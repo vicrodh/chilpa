@@ -54,6 +54,21 @@ pub struct Input {
     pub album: String,
     pub title: String,
     pub track_number: u32,
+    /// Where the sleeve puts it, "A1", on a record numbered by side, whose
+    /// `track_number` is only its order (side times a hundred plus the place).
+    #[serde(default)]
+    pub position: Option<String>,
+}
+
+impl Input {
+    /// What its file name starts with: the sleeve's place when it has one,
+    /// else the number in two digits.
+    pub(crate) fn place(&self) -> String {
+        match self.position.as_deref().map(str::trim).filter(|position| !position.is_empty()) {
+            Some(position) => crate::component(position),
+            None => format!("{:02}", self.track_number),
+        }
+    }
 }
 /// Bytes the caller makes for a source that is not a file of its own, such as one track of a
 /// disc image. A review asks only for their length; the copy reads them as it goes.

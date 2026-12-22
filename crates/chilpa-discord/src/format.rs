@@ -22,11 +22,11 @@ enum Piece {
 
 /// A format, read once and rendered for each track.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Format(Vec<Piece>);
+pub struct Format(Vec<Piece>);
 
 /// Why a format cannot be read, and at which character.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Unreadable {
+pub struct Unreadable {
     pub at: usize,
 }
 
@@ -202,7 +202,7 @@ fn plain(piece: &Piece) -> bool {
 }
 
 impl Format {
-    pub(crate) fn parse(text: &str) -> Result<Format, Unreadable> {
+    pub fn parse(text: &str) -> Result<Format, Unreadable> {
         let mut reader = Reader { chars: text.chars().collect(), at: 0 };
         reader.pieces(Inside::Top).map(Format)
     }

@@ -162,7 +162,7 @@ impl Quality {
             // One container, two codecs: `of_file` tells them by the bits.
             "m4a" | "mp4" => "m4a",
             "mp3" => "mp3",
-            "vorbis" | "ogg" => "ogg",
+            "vorbis" | "ogg" | "oga" => "ogg",
             "opus" => "opus",
             "wav" | "pcm" => "wav",
             "aiff" | "aif" => "aiff",
@@ -347,6 +347,19 @@ mod remote_tests {
         assert_eq!(Quality::of_track(cut, Some("flac"), Some(16), Some(44_100)).short(), "FLAC 16/44.1");
         assert_eq!(Quality::of_track(cut, Some("mp3"), None, Some(44_100)).tier, Tier::Lossy);
         assert_eq!(Quality::of_track(cut, None, Some(16), Some(44_100)).format, "", "no codec, nothing to say");
+    }
+
+    #[test]
+    fn every_extension_a_sheet_can_cut_names_a_format() {
+        // A cut track's codec is its audio's extension: each one the scan
+        // lists, one-bit audio aside, names it as the file itself is named.
+        let cut = "cue:/m/album.cue#1";
+        for extension in ["flac", "wav", "aiff", "aif", "m4a", "mp4", "alac", "aac", "mp3", "ogg", "oga", "opus"] {
+            let file = Quality::of_file(&format!("/m/album.{extension}"), None, Some(44_100));
+            let track = Quality::of_track(cut, Some(extension), None, Some(44_100));
+            assert_ne!(track.format, "", "{extension}");
+            assert_eq!((track.format, track.tier), (file.format, file.tier), "{extension}");
+        }
     }
 
     #[test]

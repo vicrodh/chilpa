@@ -33,7 +33,7 @@ fn sent(request: &Request) -> Value {
 
 /// Entries read as a playlist without repeats would be.
 fn read(ids: &[&str]) -> PlaylistTracks {
-    PlaylistTracks { entries: ids.iter().map(|id| Entry { id: id.to_string(), entry: id.to_string(), track: true }).collect(), whole: true }
+    PlaylistTracks { entries: ids.iter().map(|id| Entry { id: id.to_string(), entry: id.to_string(), track: true }).collect(), whole: true, cover: None }
 }
 
 #[test]

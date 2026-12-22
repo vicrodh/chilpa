@@ -156,7 +156,7 @@ impl Computer {
     fn track(&self, title: &str, artist: &str, bytes: &[u8]) -> chilpa_sync::Input {
         let source = self.sources.path().join(format!("{title}.flac"));
         std::fs::write(&source, bytes).unwrap();
-        chilpa_sync::Input { id: title.into(), source, artist: artist.into(), album: "Help!".into(), title: title.into(), track_number: 1 }
+        chilpa_sync::Input { id: title.into(), source, artist: artist.into(), album: "Help!".into(), title: title.into(), track_number: 1, position: None }
     }
     fn review(&self, device: &mut Mtp, inputs: &[chilpa_sync::Input]) -> chilpa_sync::Result<chilpa_sync::Plan> {
         let request = chilpa_sync::Request { instance: &self.instance, inputs, playlists: &[], covers: &[], removals: &[], kept: &[], remove_unselected: false, render: None };

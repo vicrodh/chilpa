@@ -7,6 +7,7 @@ members = [
     "crates/chilpa-devices",
     "crates/chilpa-dirs",
     "crates/chilpa-theme",
+    "crates/chilpa-output-routing",
     "crates/chilpa-audio",
     "crates/chilpa-tags",
     "crates/chilpa-lyrics",
@@ -17,9 +18,12 @@ members = [
     "crates/chilpa-secrets",
     "crates/chilpa-auth",
     "crates/chilpa-meta",
+    "crates/chilpa-discord",
     "crates/chilpa-servers",
     "crates/chilpa-cast",
     "crates/chilpa-i18n",
+    "crates/chilpa-genres",
+    "crates/chilpa-collate",
     "crates/chilpa-library",
     "crates/chilpa-stream",
     "crates/chilpa-decode",
@@ -85,6 +89,7 @@ chilpa-sync = { path = "crates/chilpa-sync" }
 chilpa-devices = { path = "crates/chilpa-devices" }
 chilpa-dirs = { path = "crates/chilpa-dirs" }
 chilpa-theme = { path = "crates/chilpa-theme" }
+chilpa-output-routing = { path = "crates/chilpa-output-routing" }
 chilpa-audio = { path = "crates/chilpa-audio" }
 chilpa-tags = { path = "crates/chilpa-tags" }
 chilpa-lyrics = { path = "crates/chilpa-lyrics" }
@@ -94,9 +99,13 @@ chilpa-bwrap = { path = "crates/chilpa-bwrap" }
 chilpa-secrets = { path = "crates/chilpa-secrets" }
 chilpa-auth = { path = "crates/chilpa-auth" }
 chilpa-meta = { path = "crates/chilpa-meta" }
+chilpa-discord = { path = "crates/chilpa-discord" }
 chilpa-cast = { path = "crates/chilpa-cast" }
 chilpa-servers = { path = "crates/chilpa-servers" }
 chilpa-i18n = { path = "crates/chilpa-i18n" }
+# The genre tree, read by the library and the facade.
+chilpa-genres = { path = "crates/chilpa-genres" }
+chilpa-collate = { path = "crates/chilpa-collate" }
 chilpa-library = { path = "crates/chilpa-library" }
 # DST, shared by the SACD image reader and the loose DSDIFF reader. Pinned:
 # a decoder that changes changes what reaches the DAC.
@@ -165,3 +174,9 @@ rupnp = { path = "vendor/rupnp" }
 # Response headers with a space before the colon, as some radio servers
 # send them, are read instead of failing the whole response.
 ureq-proto = { path = "vendor/ureq-proto" }
+
+# The natural order of names runs once per comparison of every sort the
+# library does in SQL. Unoptimized, a debug build pays about ten times what a
+# release build does, and the scale test's ceilings trip on that alone.
+[profile.dev.package.chilpa-collate]
+opt-level = 3

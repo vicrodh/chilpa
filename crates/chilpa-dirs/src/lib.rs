@@ -310,6 +310,14 @@ pub fn ipv4_neighbors() -> &'static std::path::Path { std::path::Path::new("/pro
 /// The running kernel's build line: a Linux kernel in WSL names Microsoft.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn kernel_version() -> &'static std::path::Path { std::path::Path::new("/proc/version") }
+/// The kernel's sound cards: `cards` lists them, and `card<N>` holds each
+/// one's details, `usbid` among them for a USB card.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub fn sound_cards() -> &'static std::path::Path { std::path::Path::new("/proc/asound") }
+/// The sound cards as devices, `card<N>` each, whose `device` leads to the
+/// bus device the card is on.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub fn sound_devices() -> &'static std::path::Path { std::path::Path::new("/sys/class/sound") }
 /// The network interfaces, one folder each, with the hardware address of
 /// each in its `address`: empty or zeros for one that has none, as a VPN's.
 #[cfg(any(target_os = "linux", target_os = "android"))]

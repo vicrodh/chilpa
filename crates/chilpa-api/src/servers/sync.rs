@@ -23,9 +23,6 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// Cover size asked for: the window's largest.
-const COVER: u32 = 1200;
-
 /// What a sync read is written when this many tracks wait, or when this
 /// long passed since it last wrote. A media server's page is one folder,
 /// often one record: written page by page, every few tracks changed the
@@ -69,11 +66,6 @@ const STUCK: Duration = Duration::from_secs(180);
 /// How often a running sync says where it is when it writes nothing.
 const BEAT: Duration = Duration::from_secs(2);
 
-/// What one run of cover fetches may take: covers and time. The rest wait
-/// behind whatever else was asked of the thread, and go on after it.
-const COVERS_PER_RUN: usize = 200;
-const COVERS_TIME: Duration = Duration::from_secs(60);
-
 /// A thread that is gone or stuck is started again at most this often.
 const REPLACE_EVERY: Duration = Duration::from_secs(10);
 
@@ -99,9 +91,17 @@ pub(crate) enum Event {
     Progress { source: i64, reading: Reading },
     /// The catalogue is in. `gone` tracks were taken out.
     Finished { source: i64, gone: usize },
-    /// Covers of the server's records came in, or are due: `next` says
-    /// where the rest start, and they are fetched after what is queued.
-    Covers { source: i64, next: Option<i64> },
+    /// A run of the server's covers ended: `next` says where the rest
+    /// start, and they are fetched after what is queued. A run that ran out
+    /// of time before its first playlist ends where it began.
+    Covers { source: i64, next: Option<CoverCursor> },
+    /// Covers of the server are due, after its catalogue or its playlists
+    /// were read: a run from the start goes behind what is queued, unless
+    /// one on its way covers them.
+    CoversDue { source: i64 },
+    /// A run of covers changed the cover of one of the server's playlists
+    /// or more: the window reads its playlists again, once for the run.
+    PlaylistCovers { source: i64 },
     Failed { source: i64, why: String, unreachable: bool },
     /// The server's playlists were read: how many came in, and how many of
     /// their entries name a track the library does not hold.
@@ -143,8 +143,8 @@ enum Order {
     /// Its playlists alone, and its catalogue after them when one of them
     /// names a track the library does not hold.
     Playlists(i64),
-    /// One run of its covers, from the record after this one.
-    Covers(i64, i64),
+    /// One run of its covers, from where the last one stopped.
+    Covers(i64, CoverCursor),
 }
 
 /// Whether the playlists are read after this end of a catalogue: after
@@ -190,7 +190,10 @@ pub(crate) struct Syncer {
     /// stopped one ends.
     again: HashSet<i64>,
     /// Servers with a run of covers queued or running, and where it starts.
-    covering: HashMap<i64, i64>,
+    covering: HashMap<i64, CoverCursor>,
+    /// Servers that gained pending covers while a run of them was on its
+    /// way: checked again from the start once that run ends.
+    covers_again: HashSet<i64>,
     /// When a thread last took the place of one gone or stuck.
     replaced_at: Option<Instant>,
     /// Servers asked to read their library again, each waited for on a
@@ -219,6 +222,7 @@ impl Syncer {
             reading: HashSet::new(),
             again: HashSet::new(),
             covering: HashMap::new(),
+            covers_again: HashSet::new(),
             replaced_at: None,
             scanning: HashSet::new(),
             waited: std::sync::mpsc::channel(),
@@ -286,6 +290,25 @@ impl Syncer {
         }
     }
 
+    /// Queues a cover run for a server, or a run from the start once the one
+    /// on its way ends. `covering` says where that run began, not how far it
+    /// went: one that began at the start may be past the playlists already,
+    /// as a change here lands from the writer's thread at any point of it.
+    pub(crate) fn ask_covers(&mut self, source: i64) {
+        if self.queued.contains(&source) {
+            return;
+        }
+        if self.covering.contains_key(&source) {
+            self.covers_again.insert(source);
+            return;
+        }
+        let start = CoverCursor::start();
+        self.covering.insert(source, start);
+        if self.orders.send(Order::Covers(source, start)).is_err() {
+            self.replace_thread("the sync thread is gone");
+        }
+    }
+
     /// Whether anything of that server is queued or running on the thread:
     /// its catalogue, its playlists or its covers.
     pub(crate) fn has(&self, source: i64) -> bool {
@@ -295,6 +318,7 @@ impl Syncer {
     /// Stops the sync of a server that is being removed, at the next page.
     pub(crate) fn cancel(&mut self, source: i64) {
         self.again.remove(&source);
+        self.covers_again.remove(&source);
         if !self.queued.contains(&source) && !self.reading.contains(&source) && !self.covering.contains_key(&source) {
             return;
         }
@@ -324,6 +348,7 @@ impl Syncer {
         self.orders = orders;
         self.events = events;
         self.again.clear();
+        self.covers_again.clear();
         // Their syncs are ordered below; the waits, stopped, order none.
         self.scanning.clear();
         for source in self.queued.clone() {
@@ -396,9 +421,21 @@ impl Syncer {
                 Event::Playlists { source, .. } | Event::PlaylistsFailed { source, .. } => {
                     self.reading.remove(source);
                 }
-                // Covers due while a run of them is on its way: that run
-                // covers them.
-                Event::Covers { source, next: Some(0) } if self.covering.contains_key(source) => {}
+                Event::PlaylistCovers { .. } => {}
+                // Covers due while a run of them is on its way: one queued at
+                // the start, behind this thread's reading, covers them; one
+                // further on is followed by another from the start.
+                Event::CoversDue { source } if self.covering.contains_key(source) => {
+                    if self.covering.get(source) != Some(&CoverCursor::start()) {
+                        self.covers_again.insert(*source);
+                    }
+                }
+                Event::CoversDue { source } => {
+                    self.covering.insert(*source, CoverCursor::start());
+                    if self.orders.send(Order::Covers(*source, CoverCursor::start())).is_err() {
+                        self.replace_thread("the sync thread is gone");
+                    }
+                }
                 // The rest of its covers wait behind what is queued now.
                 Event::Covers { source, next: Some(after) } => {
                     self.covering.insert(*source, *after);
@@ -408,6 +445,9 @@ impl Syncer {
                 }
                 Event::Covers { source, next: None } => {
                     self.covering.remove(source);
+                    if self.covers_again.remove(source) {
+                        self.ask_covers(*source);
+                    }
                 }
             }
         }
@@ -500,8 +540,12 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
     };
     let net = tools.net.as_ref();
     if let Some(after) = after {
-        let next = covers(&lib, net, &tools.keys, &tools.gate, source, after, &asked_to_stop);
+        let mut changed = false;
+        let next = covers::covers_from(&lib, net, &tools.keys, &tools.gate, source, after, &asked_to_stop, &mut changed);
         owed.store(OWE_NOTHING, Ordering::Relaxed);
+        if changed {
+            say(Event::PlaylistCovers { source });
+        }
         say(Event::Covers { source, next: next.filter(|_| !asked_to_stop()) });
         return;
     }
@@ -510,8 +554,12 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
     } else {
         let event = reading::read(&lib, net, &tools.keys, source, &tools.gate, &asked_to_stop);
         let asks = asks_for_catalogue(&event);
+        let ok = matches!(event, Event::Playlists { .. });
         owed.store(OWE_NOTHING, Ordering::Relaxed);
         say(event);
+        if ok && !asks && !asked_to_stop() && !lib.pending_server_playlist_covers_after(source, 0, 1).unwrap_or_default().is_empty() {
+            say(Event::CoversDue { source });
+        }
         asks && !asked_to_stop()
     };
     if !wanted {
@@ -534,7 +582,7 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
     }
     // Its covers are fetched in runs of their own, behind what is queued.
     if goes_on && !asked_to_stop() {
-        say(Event::Covers { source, next: Some(0) });
+        say(Event::CoversDue { source });
     }
 }
 
@@ -974,80 +1022,12 @@ pub(crate) fn covers_dir(instance: &str) -> std::path::PathBuf {
     chilpa_dirs::cache().join("servers").join(instance)
 }
 
-/// Fetches covers of the server's records that have none yet, after the
-/// record `after`: at most `COVERS_PER_RUN` of them, for at most
-/// `COVERS_TIME`. Where the next run starts, or `None` when none is left
-/// to ask for this time.
-///
-/// A cover the server says it does not have (404, 410), or that is not a
-/// picture the window draws, is not asked for again until the server names
-/// another. One it could not give now (another status, no answer) is asked
-/// for again at a later sync, up to `COVER_TRIES` times. What a cover is
-/// kept as goes by its bytes (`cover_file::kept`): an AVIF one as a JPEG.
-///
-/// The first run after a sync also asks again, once per folder, for the
-/// covers kept before that, that the window cannot draw (`cover_file::heal`).
-pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, gate: &Mutex<()>, source: i64, after: i64, stopped: &dyn Fn() -> bool) -> Option<i64> {
-    let opening = gate.lock().unwrap_or_else(|error| error.into_inner());
-    let stored = lib.server(source).ok().flatten().filter(|s| s.enabled)?;
-    let (server, key) = (net::server(&stored)?, net::key(keys, &stored)?);
-    let session = super::session::Scope::of(&stored);
-    drop(opening);
-    // Asked with the gate held, before each write.
-    let gone = || stopped() || lib.server(source).ok().flatten().is_none_or(|now| !now.enabled || !session.matches(&now));
-    let dir = covers_dir(&stored.instance);
-    let _ = std::fs::create_dir_all(&dir);
-    if after == 0 {
-        let healed = super::cover_file::heal(lib, gate, &dir, stopped, &gone);
-        if healed > 0 {
-            eprintln!("chilpa-servers: covers of source {source}: {healed} kept in a form the window cannot draw, asked again");
-        }
-    }
-    let pending = lib.pending_server_covers_after(source, after, COVERS_PER_RUN).unwrap_or_default();
-    let (began, full) = (Instant::now(), pending.len() >= COVERS_PER_RUN);
-    let (mut last, mut missed) = (after, 0);
-    for (album, cover) in pending {
-        if stopped() {
-            return None;
-        }
-        if began.elapsed() >= COVERS_TIME {
-            eprintln!("chilpa-servers: covers of source {source}: run ended after {}s at record {last}", COVERS_TIME.as_secs());
-            return Some(last);
-        }
-        last = album;
-        // A credential that may not go to the server's address holds back
-        // every cover: none is asked, and none is marked missed.
-        let Ok(request) = chilpa_servers::cover(&server, &key, &cover, COVER) else { return None };
-        // What the server gave, worked out before the library is held: an
-        // AVIF cover is decoded here. `None` is a cover it could not give
-        // now; `Some(None)`, one it has not, or that is no picture.
-        let given = match net.send(&request) {
-            Ok(reply) if reply.status == 200 => Some(super::cover_file::kept(reply.body)),
-            Ok(reply) if matches!(reply.status, 404 | 410) => Some(None),
-            Ok(_) | Err(_) => None,
-        };
-        let _publishing = gate.lock().unwrap_or_else(|error| error.into_inner());
-        if gone() { return None; }
-        let _ = match given {
-            Some(Some((bytes, ext))) => {
-                let path = dir.join(format!("{album}.{ext}"));
-                let saved = std::fs::write(&path, &bytes).is_ok().then(|| path.display().to_string());
-                lib.set_server_cover(album, saved.as_deref())
-            }
-            Some(None) => lib.set_server_cover(album, None),
-            None => {
-                missed += 1;
-                lib.missed_server_cover(album)
-            }
-        };
-    }
-    if missed > 0 {
-        eprintln!("chilpa-servers: covers of source {source}: {missed} not given now, asked again at a later sync");
-    }
-    full.then_some(last)
-}
-
+mod covers;
 mod pace;
+
+pub(crate) use covers::{sweep, CoverCursor};
+#[cfg(test)]
+use covers::{covers, COVERS_PER_RUN};
 
 #[cfg(test)]
 mod tests;

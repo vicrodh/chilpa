@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes crates/chilpa-api/data/genre-aliases.tsv from MusicBrainz's genres.
+"""Writes crates/chilpa-genres/data/genre-aliases.tsv from MusicBrainz's genres.
 
 Each line is a genre that goes by other names: its name, then each alias, a
 tab apart. The Library's filter reads it so that a genre typed by one of its
@@ -20,7 +20,7 @@ import time
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-TABLE = ROOT / "crates/chilpa-api/data/genre-aliases.tsv"
+TABLE = ROOT / "crates/chilpa-genres/data/genre-aliases.tsv"
 AGENT = "Chilpa/0.1 ( https://github.com/vicrodh/chilpa )"
 
 

@@ -169,28 +169,24 @@ impl TrackOrder {
 
     pub(super) fn keys(self) -> &'static str {
         match self {
-            TrackOrder::Artist => {
-                "coalesce(a.album_artist, t.artist) COLLATE NOCASE, CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number"
-            }
-            TrackOrder::Album => "a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number",
-            TrackOrder::Year => "CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number",
+            TrackOrder::Artist => crate::artist_sort::track_order(false),
+            TrackOrder::Album => "a.title_key, coalesce(t.release_disc, t.disc_number), t.track_number",
+            TrackOrder::Year => "CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, a.title_key, coalesce(t.release_disc, t.disc_number), t.track_number",
             TrackOrder::Added => "t.added_at DESC, coalesce(t.release_disc, t.disc_number), t.track_number",
-            // Without the spaces a tag left before it: a title that starts
-            // with one is not before the alphabet.
-            TrackOrder::Title => "ltrim(t.title) COLLATE NOCASE",
-            TrackOrder::Plays => "plays DESC, t.title COLLATE NOCASE",
-            TrackOrder::Duration => "t.duration_ms, ltrim(t.title) COLLATE NOCASE",
-            TrackOrder::DurationDescending => "t.duration_ms DESC, ltrim(t.title) COLLATE NOCASE",
-            TrackOrder::Disc => "coalesce(t.release_disc, t.disc_number), t.track_number, t.title COLLATE NOCASE",
-            TrackOrder::ArtistDescending => {
-                "coalesce(a.album_artist, t.artist) COLLATE NOCASE DESC, CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number"
-            }
-            TrackOrder::TitleDescending => "ltrim(t.title) COLLATE NOCASE DESC",
-            TrackOrder::YearDescending => "CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END DESC, a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number",
-            TrackOrder::Performer => "t.artist COLLATE NOCASE, a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number, t.title COLLATE NOCASE",
-            TrackOrder::AlbumDescending => "a.title COLLATE NOCASE DESC, coalesce(t.release_disc, t.disc_number), t.track_number",
+            // The key leaves out the spaces a tag left before a title: one
+            // that starts with them is not before the alphabet.
+            TrackOrder::Title => "t.title_key",
+            TrackOrder::Plays => "plays DESC, t.title_key",
+            TrackOrder::Duration => "t.duration_ms, t.title_key",
+            TrackOrder::DurationDescending => "t.duration_ms DESC, t.title_key",
+            TrackOrder::Disc => "coalesce(t.release_disc, t.disc_number), t.track_number, t.title_key",
+            TrackOrder::ArtistDescending => crate::artist_sort::track_order(true),
+            TrackOrder::TitleDescending => "t.title_key DESC",
+            TrackOrder::YearDescending => "CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END DESC, a.title_key, coalesce(t.release_disc, t.disc_number), t.track_number",
+            TrackOrder::Performer => crate::artist_sort::PERFORMER_ORDER,
+            TrackOrder::AlbumDescending => "a.title_key DESC, coalesce(t.release_disc, t.disc_number), t.track_number",
             TrackOrder::AddedAscending => "t.added_at, coalesce(t.release_disc, t.disc_number), t.track_number",
-            TrackOrder::PlaysAscending => "plays, t.title COLLATE NOCASE",
+            TrackOrder::PlaysAscending => "plays, t.title_key",
         }
     }
 }
@@ -377,11 +373,19 @@ const ALBUMS: &str = "FROM albums a JOIN album_rollup ar ON ar.album_id = a.id W
     AND EXISTS (SELECT 1 FROM tracks member JOIN sources visible ON visible.id = member.source_id
                 WHERE member.album_id = a.id AND member.present = 1 AND visible.enabled = 1)";
 
-const FACET_FROM: &str = "FROM tracks t LEFT JOIN albums a ON a.id = t.album_id";
+pub(super) const FACET_FROM: &str = "FROM tracks t LEFT JOIN albums a ON a.id = t.album_id";
 
 const FROM: &str = "FROM tracks t
      LEFT JOIN albums a ON a.id = t.album_id
      LEFT JOIN track_rollup r ON r.track_id = t.id";
+
+/// At most this many years pick their tracks as a set of ids; more walk the
+/// tracks once. Reading a chosen track by id costs about four times what
+/// walking past one does, so the set wins until it holds about a fifth of
+/// the library. On a copy of a real library of 79,497 tracks, its most
+/// populous years by id against the walk: four years (15% of its tracks)
+/// 16 against 24 ms, six (21%) 22 against 24, eight (27%) 29 against 24.
+const YEARS_BY_ID: usize = 4;
 
 /// The `WHERE` a filter makes under what `shown` says is hidden, and its parameters in order.
 pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec<Box<dyn ToSql>>) {
@@ -416,7 +420,13 @@ pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec
     let marks = |n: usize| vec!["?"; n].join(",");
     let mut years = f.years.clone();
     if let Some(year) = f.year.filter(|year| !years.contains(year)) { years.push(year); }
-    if !years.is_empty() {
+    if !years.is_empty() && years.len() <= YEARS_BY_ID {
+        // A set of ids from the indexes: a track on a record has the record's
+        // year, and a CASE over both walked every track (`tests/scale.rs`).
+        sql.push_str(&format!(" AND t.id IN (SELECT dated.id FROM tracks dated WHERE dated.album_id IN (SELECT id FROM albums WHERE year IN ({0}))
+            UNION ALL SELECT id FROM tracks WHERE album_id IS NULL AND release_year IN ({0}))", marks(years.len())));
+        for _ in 0..2 { args.extend(years.iter().map(|v| Box::new(*v) as Box<dyn ToSql>)); }
+    } else if !years.is_empty() {
         sql.push_str(&format!(" AND CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END IN ({})", marks(years.len())));
         args.extend(years.into_iter().map(|v| Box::new(v) as Box<dyn ToSql>));
     }
@@ -448,7 +458,7 @@ pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec
     let mut artists = f.artists.clone();
     if let Some(artist) = f.artist.as_ref().filter(|artist| !artists.iter().any(|v| v.eq_ignore_ascii_case(artist))) { artists.push(artist.clone()); }
     if !artists.is_empty() {
-        sql.push_str(&format!(" AND {}", super::albumless::artist_condition(&format!("COLLATE NOCASE IN ({})", marks(artists.len())))));
+        sql.push_str(&format!(" AND {}", super::albumless::named_artist_condition(&format!("COLLATE NOCASE IN ({})", marks(artists.len())), artists.len())));
         for _ in 0..2 { args.extend(artists.iter().cloned().map(|v| Box::new(v) as Box<dyn ToSql>)); }
     }
     let mut albums = f.albums.clone();
@@ -515,7 +525,7 @@ impl Library {
     pub fn facet_sources(&self) -> rusqlite::Result<Vec<FacetEntry>> {
         let mut stmt = self.db.prepare(&format!(
             "SELECT s.provider, s.instance, count(*), s.label, s.icon FROM tracks t JOIN sources s ON s.id = t.source_id
-             WHERE t.present = 1 AND s.enabled = 1{} GROUP BY s.id ORDER BY s.provider COLLATE NOCASE, s.instance COLLATE NOCASE",
+             WHERE t.present = 1 AND s.enabled = 1{} GROUP BY s.id ORDER BY s.provider COLLATE NATURAL_ORDER, s.instance COLLATE NATURAL_ORDER",
             self.blacklist_shown()?.track("t")
         ))?;
         let rows = stmt.query_map([], |r| {
@@ -566,24 +576,6 @@ impl Library {
         rows.collect()
     }
 
-    /// I count years under the other fields' conditions.
-    pub fn facet_years_matching(&self, filter: &Filter) -> rusqlite::Result<Vec<FacetEntry>> {
-        let (filter, args) = self.browse_clause(filter)?;
-        let sql = format!("SELECT CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM} {filter}
-            AND CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END IS NOT NULL GROUP BY CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END ORDER BY CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END DESC");
-        let mut stmt = self.db.prepare(&sql)?;
-        let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
-            let year: i32 = r.get(0)?;
-            Ok(FacetEntry { key: year.to_string(), label: year.to_string(),
-                albums: r.get::<_, i64>(1)? as usize, year: Some(year), icon: String::new() })
-        })?;
-        rows.collect()
-    }
-
-    pub fn facet_years(&self) -> rusqlite::Result<Vec<FacetEntry>> {
-        self.facet_years_matching(&Filter::default())
-    }
-
     /// The genres the chosen year leaves, by name.
     pub fn facet_genres(&self, f: &Filter) -> rusqlite::Result<Vec<FacetEntry>> {
         let mut left = f.clone();
@@ -602,7 +594,7 @@ impl Library {
             "SELECT g.name, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM}
              JOIN track_genres tg ON tg.track_id = t.id
              JOIN genres g ON g.id = tg.genre_id
-             {filter} GROUP BY g.name ORDER BY g.name COLLATE NOCASE"
+             {filter} GROUP BY g.name ORDER BY g.name COLLATE NATURAL_ORDER"
         );
         self.named_facet(&sql, args)
     }
@@ -616,7 +608,7 @@ impl Library {
         let sql = format!(
             "SELECT min(t.label), count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM}
              {filter} AND t.label IS NOT NULL AND t.label <> ''
-             GROUP BY t.label COLLATE NOCASE ORDER BY 1 COLLATE NOCASE"
+             GROUP BY t.label COLLATE NOCASE ORDER BY 1 COLLATE NATURAL_ORDER"
         );
         self.named_facet(&sql, args)
     }
@@ -631,7 +623,7 @@ impl Library {
             "SELECT c.name, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM}
              JOIN track_composers tc ON tc.track_id = t.id
              JOIN composers c ON c.id = tc.composer_id
-             {filter} GROUP BY c.name ORDER BY c.name COLLATE NOCASE"
+             {filter} GROUP BY c.name ORDER BY c.name COLLATE NATURAL_ORDER"
         );
         self.named_facet(&sql, args)
     }
@@ -662,7 +654,8 @@ impl Library {
         rows.collect()
     }
 
-    /// Album credits and contributing artists the columns to their left leave.
+    /// Album credits and contributing artists the columns to their left
+    /// leave, in no order: `sort_artist_facets` gives them theirs.
     pub fn facet_record_artists(&self, f: &Filter) -> rusqlite::Result<Vec<FacetEntry>> {
         let mut left = f.clone();
         left.queries[5..].fill(String::new());
@@ -676,7 +669,7 @@ impl Library {
                 FROM album_artist_rollup m JOIN albums a ON a.id = m.album_id
                 WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id
                               WHERE t.album_id = a.id AND t.present = 1 AND s.enabled = 1{}){}
-                GROUP BY m.artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE",
+                GROUP BY m.artist COLLATE NOCASE",
                 shown.track("t"), shown.name("m.artist")), Vec::new());
         }
         let albums: Vec<i64> = self.facet_albums(&left)?.iter().filter_map(|a| a.key.parse().ok()).collect();
@@ -691,16 +684,17 @@ impl Library {
                 artist.albums += loose.albums;
             } else { artists.push(loose); }
         }
-        artists.sort_by(|a, b| super::order_keys::nocase(&a.label, &b.label));
+        self.sort_artist_facets(&mut artists)?;
         Ok(artists)
     }
 
     /// I reuse the albums already read for the artist column's left side.
+    /// In no order, like `facet_record_artists`.
     pub fn facet_artists_for_albums(&self, albums: &[i64]) -> rusqlite::Result<Vec<FacetEntry>> {
         if albums.is_empty() { return Ok(Vec::new()); }
         let placeholders = vec!["?"; albums.len()].join(",");
         let sql = format!("SELECT min(artist), count(album_id) FROM album_artist_rollup
-            WHERE album_id IN ({placeholders}){shown} GROUP BY artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE",
+            WHERE album_id IN ({placeholders}){shown} GROUP BY artist COLLATE NOCASE",
             shown = self.blacklist_shown()?.name("artist"));
         let args = albums.iter().map(|id| Box::new(*id) as Box<dyn ToSql>).collect();
         self.named_facet(&sql, args)
@@ -713,7 +707,7 @@ impl Library {
         let (filter, args) = self.browse_clause(&left)?;
         let sql = format!(
             "SELECT a.id, a.title, a.year, count(t.id) {FACET_FROM} {filter} AND a.id IS NOT NULL
-             GROUP BY a.id ORDER BY a.title COLLATE NOCASE, a.album_artist COLLATE NOCASE, a.year"
+             GROUP BY a.id ORDER BY a.title_key, a.album_artist COLLATE NOCASE, a.year"
         );
         let mut stmt = self.db.prepare(&sql)?;
         let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
@@ -739,33 +733,6 @@ impl Library {
 
     /// The snapshot of an order: every id the filter leaves, sorted, and
     /// the totals, in one pass. The costly half of browsing; the window
-    /// Where each letter starts in a list of tracks: the first track whose
-    /// record ("album"), artist ("artist") or title (anything else) begins
-    /// with it. What does not begin with a letter from A to Z goes under
-    /// "#". The list has to be in the order of what is asked about.
-    pub fn letters(&self, ids: &[i64], by: &str) -> rusqlite::Result<Vec<(String, usize)>> {
-        let named = match by {
-            "album" => "a.title",
-            "artist" => "t.artist",
-            _ => "t.title",
-        };
-        let mut initial: std::collections::HashMap<i64, String> = std::collections::HashMap::new();
-        let mut stmt = self.db.prepare(&format!("SELECT t.id, substr(trim({named}), 1, 1) {FROM} WHERE t.present = 1"))?;
-        let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?.unwrap_or_default())))?;
-        for row in rows {
-            let (id, first) = row?;
-            initial.insert(id, letter_of(&first));
-        }
-        let mut out: Vec<(String, usize)> = Vec::new();
-        for (at, id) in ids.iter().enumerate() {
-            let letter = initial.get(id).cloned().unwrap_or_else(|| "#".into());
-            if !out.iter().any(|(seen, _)| *seen == letter) {
-                out.push((letter, at));
-            }
-        }
-        Ok(out)
-    }
-
     /// runs it off its own thread.
     pub fn browse_ids(&self, f: &Filter, order: TrackOrder) -> rusqlite::Result<Snapshot> {
         self.browse_rows(f, order, false).map(|(snapshot, _)| snapshot)
@@ -775,6 +742,7 @@ impl Library {
     /// aligned with its ids: what a merge with rows from outside needs.
     pub fn browse_rows(&self, f: &Filter, order: TrackOrder, keyed: bool) -> rusqlite::Result<(Snapshot, Vec<super::order_keys::OrderKey>)> {
         use super::order_keys::{group_join, GROUP_LABEL, GROUP_YEAR};
+        self.settle_keys_for_reading();
         let (filter, args) = self.browse_clause(f)?;
         let (from, plays) = if matches!(order, TrackOrder::Plays | TrackOrder::PlaysAscending) {
             (FROM, ", COALESCE(r.plays, 0) AS plays")
@@ -788,13 +756,15 @@ impl Library {
             "SELECT t.id, t.album_id, t.duration_ms{plays}{keys}
              {from} {join} {filter} ORDER BY {}{}",
             match f.grouped_by.as_str() {
-                "album" => format!("a.title COLLATE NOCASE{}, a.id, ", turned(order == TrackOrder::AlbumDescending)),
-                "artist" => format!("t.artist COLLATE NOCASE{}, ", turned(order == TrackOrder::ArtistDescending)),
-                "name" => format!("{}{}, ", letter_in_sql("t.title"), turned(order == TrackOrder::TitleDescending)),
+                "album" => format!("a.title_key{}, a.id, ", turned(order == TrackOrder::AlbumDescending)),
+                "artist" => crate::artist_sort::performer_group(order == TrackOrder::ArtistDescending).into(),
+                "name" => format!("{}{}, ", crate::artist_sort::letter_of_key_in_sql("t.title_key"), turned(order == TrackOrder::TitleDescending)),
                 "year" => format!("{GROUP_YEAR} DESC, "),
                 "decade" => format!("({GROUP_YEAR}) / 10 DESC, "),
-                "genre" | "composer" => "track_group.name IS NULL, track_group.name COLLATE NOCASE, ".into(),
-                "label" => format!("{GROUP_LABEL} IS NULL, {GROUP_LABEL} COLLATE NOCASE, "),
+                // One group for the spellings of one name: the order of
+                // the list decides inside it.
+                "genre" | "composer" => "track_group.name IS NULL, track_group.name COLLATE NATURAL_FOLDED, ".into(),
+                "label" => format!("{GROUP_LABEL} IS NULL, {GROUP_LABEL} COLLATE NATURAL_FOLDED, "),
                 _ => String::new(),
             },
             order.keys()
@@ -879,7 +849,7 @@ impl Library {
             let mut stmt = self.db.prepare(&format!("SELECT album_id, external_id FROM tracks
                 WHERE album_id IN ({marks}) AND present = 1 AND reachable = 1
                 AND source_id IN (SELECT id FROM sources WHERE enabled = 1)
-                ORDER BY album_id, coalesce(release_disc, disc_number), track_number, title COLLATE NOCASE, id"))?;
+                ORDER BY album_id, coalesce(release_disc, disc_number), track_number, title_key, id"))?;
             for row in stmt.query_map(params_from_iter(chunk.iter()), |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))? {
                 let (album, path) = row?;
                 found.entry(album).or_default().push(path);
@@ -916,7 +886,7 @@ impl Library {
                     count(DISTINCT coalesce(t.album_id, -t.id)), min(t.album_id)
              FROM tracks t JOIN folder_tracks ft ON ft.id = t.id LEFT JOIN albums a ON a.id = t.album_id
              WHERE instr(substr(ft.location, ?3), '/') > 0
-             GROUP BY name ORDER BY name COLLATE NOCASE"), folder_tracks()
+             GROUP BY name ORDER BY name COLLATE NATURAL_ORDER"), folder_tracks()
         ), dir);
         let mut stmt = self.db.prepare(&sql)?;
         let folders = stmt
@@ -945,7 +915,7 @@ impl Library {
         }
         let sql = separated(format!(
             "{} {ROW} {FROM} JOIN folder_tracks ft ON ft.id = t.id WHERE instr(substr(ft.location, ?3), '/') = 0
-             ORDER BY coalesce(t.release_disc, t.disc_number), t.track_number, t.external_id", folder_tracks()
+             ORDER BY coalesce(t.release_disc, t.disc_number), t.track_number, t.external_id COLLATE NATURAL_ORDER", folder_tracks()
         ), dir);
         let mut stmt = self.db.prepare(&sql)?;
         let tracks = stmt.query_map(rusqlite::params![from, to, cut], row)?.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -983,7 +953,7 @@ impl Library {
         let (from, to, _) = under(dir);
         let sql = format!(
             "{} SELECT t.external_id FROM tracks t JOIN folder_tracks ft ON ft.id = t.id
-             ORDER BY ft.location, coalesce(t.release_disc, t.disc_number), t.track_number, t.external_id", folder_tracks()
+             ORDER BY ft.location COLLATE NATURAL_ORDER, ft.location, coalesce(t.release_disc, t.disc_number), t.track_number, t.external_id COLLATE NATURAL_ORDER", folder_tracks()
         );
         let mut stmt = self.db.prepare(&sql)?;
         let rows = stmt.query_map(rusqlite::params![from, to], |r| r.get(0))?;
@@ -1014,7 +984,7 @@ impl Library {
             .prepare(&format!(
                 "SELECT min(label) FROM tracks
                  WHERE album_id IN ({marks}) AND present = 1 AND label IS NOT NULL AND label <> ''
-                 GROUP BY label COLLATE NOCASE ORDER BY count(*) DESC, 1"
+                 GROUP BY label COLLATE NOCASE ORDER BY count(*) DESC, 1 COLLATE NATURAL_ORDER"
             ))?
             .query_map(rusqlite::params_from_iter(ids.iter()), |r| r.get(0))?
             .collect()
@@ -1198,6 +1168,7 @@ mod tests {
             VALUES (40, ?1, '/outside.flac', 'Outside', ?2, 'Other label', 1, 24, 96000)", params![excluded, outside]).unwrap();
         lib.set_track_genres(40, &["Other genre".into()]).unwrap();
         lib.set_track_composers(40, &["Other writer".into()]).unwrap();
+        lib.rebuild_composers().unwrap();
         lib.rate(RatingTarget::Album(outside), 4).unwrap();
         let filter = Filter { formats: vec!["flac".into()], qualities: vec!["hires".into()],
             excluded_sources: vec!["server:excluded".into()], ..Default::default() };
@@ -1375,43 +1346,10 @@ mod tests {
     }
 }
 
-/// The letters that are filed under another: an accent does not make a
-/// letter of its own.
-const UNDER: &[(char, &str)] = &[
-    ('A', "ÁÀÂÄÃÅáàâäãå"),
-    ('E', "ÉÈÊËéèêë"),
-    ('I', "ÍÌÎÏíìîï"),
-    ('O', "ÓÒÔÖÕóòôöõ"),
-    ('U', "ÚÙÛÜúùûü"),
-    ('N', "Ññ"),
-    ('C', "Çç"),
-];
-
-/// The letter a name is filed under: its first, from A to Z, without its
-/// accent, and "#" for anything else.
-pub fn letter_of(name: &str) -> String {
-    let Some(first) = name.trim().chars().next() else { return "#".to_string() };
-    let plain = UNDER.iter().find(|(_, accented)| accented.contains(first)).map_or(first, |(letter, _)| *letter).to_ascii_uppercase();
-    if plain.is_ascii_uppercase() { plain.to_string() } else { "#".to_string() }
-}
-
-/// The same letter, worked out by the database for the text of a column, so
-/// a list can be ordered by it. "#" sorts before "A".
-pub fn letter_in_sql(column: &str) -> String {
-    let first = format!("substr(ltrim({column}), 1, 1)");
-    let accents: String = UNDER
-        .iter()
-        .map(|(letter, accented)| {
-            let list: Vec<String> = accented.chars().map(|c| format!("'{c}'")).collect();
-            format!(" WHEN {first} IN ({}) THEN '{letter}'", list.join(", "))
-        })
-        .collect();
-    format!("CASE{accents} WHEN upper({first}) BETWEEN 'A' AND 'Z' THEN upper({first}) ELSE '#' END")
-}
-
 #[cfg(test)]
 mod tracks_view_tests {
     use super::*;
+    use crate::store::letters::letter_of;
     use rusqlite::params;
 
     fn library() -> Library {
@@ -1432,7 +1370,7 @@ mod tracks_view_tests {
     fn typed_words_each_have_to_be_in_the_title_the_artist_or_the_record() {
         let lib = library();
         let found = |text: &str| lib.browse_ids(&Filter { text: text.into(), ..Filter::default() }, TrackOrder::Title).unwrap().ids;
-        assert_eq!(found("alpha"), [1, 3]);
+        assert_eq!(found("alpha"), [3, 1], "\u{c1}rbol files under A, before Zebra");
         assert_eq!(found("alpha zeb"), [1], "a title with spaces before it is in its place");
         assert_eq!(found("second"), [2]);
         assert_eq!(found("100%"), Vec::<i64>::new(), "a percent sign is a character");
@@ -1443,8 +1381,8 @@ mod tracks_view_tests {
     fn a_list_can_run_backwards_and_by_who_plays() {
         let lib = library();
         let ids = |order| lib.browse_ids(&Filter::default(), order).unwrap().ids;
-        assert_eq!(ids(TrackOrder::TitleDescending), [3, 1, 2, 4]);
-        assert_eq!(ids(TrackOrder::from_name("performer")), [1, 3, 2, 4]);
+        assert_eq!(ids(TrackOrder::TitleDescending), [1, 3, 2, 4]);
+        assert_eq!(ids(TrackOrder::from_name("performer")), [3, 1, 2, 4]);
     }
 
     #[test]
@@ -1462,11 +1400,11 @@ mod tracks_view_tests {
     fn each_letter_says_where_it_starts() {
         let lib = library();
         let ids = lib.browse_ids(&Filter::default(), TrackOrder::Title).unwrap().ids;
-        // A letter with an accent sorts after the alphabet, as everywhere
-        // in the library, and is still filed under its letter.
-        assert_eq!(ids, [4, 2, 1, 3]);
+        // A letter with an accent sorts with its letter, as everywhere in
+        // the library, and is filed under it.
+        assert_eq!(ids, [4, 2, 3, 1]);
         let letters = lib.letters(&ids, "title").unwrap();
-        assert_eq!(letters, [("#".to_string(), 0), ("A".to_string(), 1), ("Z".to_string(), 2)]);
+        assert_eq!(letters, [("#".to_string(), 0), ("A".to_string(), 1), ("Z".to_string(), 3)]);
         assert_eq!(letter_of("\u{f1}u"), "N");
         assert_eq!(letter_of("zebra"), "Z");
         assert_eq!(letter_of("  "), "#");
@@ -1478,8 +1416,8 @@ mod tracks_view_tests {
         let ids = |by: &str, order| lib.browse_ids(&Filter { grouped_by: by.into(), ..Filter::default() }, order).unwrap().ids;
         // By artist: Alpha Band's two, then beta Band, then Gamma. Inside
         // Alpha Band, the titles forwards or backwards.
-        assert_eq!(ids("artist", TrackOrder::Title), [1, 3, 2, 4]);
-        assert_eq!(ids("artist", TrackOrder::TitleDescending), [3, 1, 2, 4]);
+        assert_eq!(ids("artist", TrackOrder::Title), [3, 1, 2, 4]);
+        assert_eq!(ids("artist", TrackOrder::TitleDescending), [1, 3, 2, 4]);
         // By letter: "#", then A with its accent, then Z.
         assert_eq!(ids("name", TrackOrder::Title), [4, 2, 3, 1]);
         // An order about what the groups are named turns the groups too:

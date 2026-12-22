@@ -497,15 +497,19 @@ dependencies = [
  "chilpa-auth",
  "chilpa-bwrap",
  "chilpa-cast",
+ "chilpa-collate",
  "chilpa-core",
  "chilpa-devices",
  "chilpa-dirs",
+ "chilpa-discord",
+ "chilpa-genres",
  "chilpa-i18n",
  "chilpa-library",
  "chilpa-lyrics",
  "chilpa-meta",
  "chilpa-models",
  "chilpa-mpris",
+ "chilpa-output-routing",
  "chilpa-plugin",
  "chilpa-secrets",
  "chilpa-servers",
@@ -609,6 +613,7 @@ dependencies = [
 name = "chilpa-cast"
 version = "0.1.5"
 dependencies = [
+ "chilpa-collate",
  "chilpa-i18n",
  "futures-util",
  "getrandom 0.4.3",
@@ -632,6 +637,10 @@ dependencies = [
  "chilpa-i18n",
  "libc",
 ]
+
+[[package]]
+name = "chilpa-collate"
+version = "0.1.5"
 
 [[package]]
 name = "chilpa-core"
@@ -709,12 +718,38 @@ name = "chilpa-dirs"
 version = "0.1.5"
 
 [[package]]
+name = "chilpa-discord"
+version = "0.1.5"
+dependencies = [
+ "chilpa-dirs",
+ "chilpa-library",
+ "chilpa-meta",
+ "chilpa-models",
+ "chilpa-tags",
+ "image",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+]
+
+[[package]]
 name = "chilpa-dsd"
 version = "0.1.5"
 dependencies = [
  "chilpa-audio",
  "chilpa-i18n",
  "dst-decoder",
+]
+
+[[package]]
+name = "chilpa-genres"
+version = "0.1.5"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -736,7 +771,9 @@ dependencies = [
 name = "chilpa-library"
 version = "0.1.5"
 dependencies = [
+ "chilpa-collate",
  "chilpa-dirs",
+ "chilpa-genres",
  "chilpa-i18n",
  "chilpa-models",
  "chilpa-tags",
@@ -790,6 +827,19 @@ dependencies = [
  "wayland-client",
  "wayland-protocols-plasma",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "chilpa-output-routing"
+version = "0.1.5"
+dependencies = [
+ "chilpa-dirs",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "windows 0.62.2",
+ "windows-core",
 ]
 
 [[package]]

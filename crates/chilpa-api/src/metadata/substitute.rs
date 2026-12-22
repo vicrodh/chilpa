@@ -70,6 +70,9 @@ impl Chilpa {
             }
             _ => {}
         }
+        if changed > 0 {
+            editor.rebuild_preview();
+        }
         editor.error.clear();
         editor.notice = if changed == 0 {
             chilpa_i18n::t("nothing matched")

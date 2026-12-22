@@ -166,7 +166,7 @@ pub(super) fn compute(lib: &Library, context: &Context, filters: &Filters) -> Va
         entry.1 += 1;
     }
     let mut rail: Vec<(String, usize, usize)> = artists.into_iter().map(|(name, (albums, tracks))| (name, albums.len(), tracks)).collect();
-    rail.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()).then(a.0.cmp(&b.0)));
+    rail.sort_by(|a, b| chilpa_collate::natural(&a.0, &b.0).then(a.0.cmp(&b.0)));
     // The records of the chosen artist, each with its copies.
     let mut groups: Vec<(String, Vec<&Listed>)> = Vec::new();
     let mut place: HashMap<String, usize> = HashMap::new();
@@ -183,13 +183,16 @@ pub(super) fn compute(lib: &Library, context: &Context, filters: &Filters) -> Va
     let name = |rows: &[&Listed]| {
         let first = rows[0];
         let (_, artist) = record(first);
-        (first.track == 0, artist.to_lowercase(), first.album_title.to_lowercase())
+        (first.track == 0, artist, first.album_title.clone())
     };
     match filters.sort.as_str() {
         "recent" => groups.sort_by(|a, b| latest(&b.1).cmp(&latest(&a.1))),
         "largest" => groups.sort_by(|a, b| total(&b.1).cmp(&total(&a.1))),
         "smallest" => groups.sort_by(|a, b| total(&a.1).cmp(&total(&b.1))),
-        _ => groups.sort_by(|a, b| name(&a.1).cmp(&name(&b.1))),
+        _ => groups.sort_by(|a, b| {
+            let ((loose_a, artist_a, title_a), (loose_b, artist_b, title_b)) = (name(&a.1), name(&b.1));
+            loose_a.cmp(&loose_b).then_with(|| chilpa_collate::natural(&artist_a, &artist_b)).then_with(|| chilpa_collate::natural(&title_a, &title_b))
+        }),
     }
     let matching: usize = groups.iter().map(|group| group.1.len()).sum();
     let mut rows = Vec::new();
@@ -198,7 +201,7 @@ pub(super) fn compute(lib: &Library, context: &Context, filters: &Filters) -> Va
         if shown >= MAX_SHOWN {
             break;
         }
-        copies.sort_by(|a, b| (a.disc, a.number, a.title.to_lowercase()).cmp(&(b.disc, b.number, b.title.to_lowercase())));
+        copies.sort_by(|a, b| (a.disc, a.number).cmp(&(b.disc, b.number)).then_with(|| chilpa_collate::natural(&a.title, &b.title)));
         copies.truncate(MAX_SHOWN - shown);
         shown += copies.len();
         let first = copies[0];

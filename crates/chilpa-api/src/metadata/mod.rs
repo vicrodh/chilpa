@@ -12,6 +12,7 @@ mod apply;
 pub(crate) use apply::said as failure_message;
 mod artwork;
 pub(crate) mod beets;
+mod check;
 mod draft;
 mod drop;
 pub(crate) mod fields;
@@ -38,6 +39,8 @@ pub(crate) enum State {
     Closed,
     Opening,
     Ready,
+    /// A save waits for the album it leaves to be judged.
+    Checking,
     Saving,
 }
 
@@ -47,6 +50,7 @@ impl State {
             State::Closed => "closed",
             State::Opening => "opening",
             State::Ready => "ready",
+            State::Checking => "checking",
             State::Saving => "saving",
         }
     }
@@ -104,6 +108,15 @@ pub(crate) struct Editor {
     beets: beets::BeetsState,
     changes: Vec<preview::Change>,
     preview_matched: usize,
+    /// What was marked or unmarked by hand, for the release
+    /// `chosen_for`. A projection made again keeps it.
+    choices: preview::Choices,
+    chosen_for: String,
+    /// The form changed since the match was decided against it.
+    stale: bool,
+    /// How many times the match was decided against the form.
+    #[cfg(test)]
+    decisions: u64,
     searching: bool,
     loading: bool,
     hits: Vec<Hit>,
@@ -119,6 +132,8 @@ pub(crate) struct Editor {
     /// The homes on a server a save is going to write once the worker has
     /// landed the rest.
     pending_hosted: Vec<save::HomePlan>,
+    /// A save that waits for its check, and the check.
+    check: Option<(check::Check, save::Plan)>,
     /// The server of a record on one: what it lets be done.
     server: Option<server::ServerState>,
     /// The network and the credential every server is asked with. Tests
@@ -132,6 +147,11 @@ pub(crate) struct Editor {
     network: Arc<dyn chilpa_meta::Http>,
     credential: chilpa_meta::discogs::CredentialProvider,
     credential_epoch: Arc<std::sync::atomic::AtomicU64>,
+    /// Set once nobody waits for the release the worker is loading: a new
+    /// lookup turn or another record stops its work graph.
+    load_stop: Arc<std::sync::atomic::AtomicBool>,
+    /// Set once the composers were worked out after a save, off the window.
+    composers_landed: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Default for Editor {
@@ -156,6 +176,11 @@ impl Default for Editor {
             beets: beets::BeetsState::default(),
             changes: Vec::new(),
             preview_matched: 0,
+            choices: preview::Choices::new(),
+            chosen_for: String::new(),
+            stale: false,
+            #[cfg(test)]
+            decisions: 0,
             searching: false,
             loading: false,
             hits: Vec::new(),
@@ -168,6 +193,7 @@ impl Default for Editor {
             waiting: None,
             cover: String::new(),
             pending_hosted: Vec::new(),
+            check: None,
             server: None,
             server_access: None,
             progress: (0, 0),
@@ -178,13 +204,16 @@ impl Default for Editor {
             network: Arc::new(worker::Network::new()),
             credential: Arc::new(||chilpa_meta::discogs::Credential::Anonymous),
             credential_epoch: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            load_stop: Arc::default(),
+            composers_landed: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         }
     }
 }
 
 impl Editor {
+    /// Saving, or about to: nothing else is opened or scanned meanwhile.
     pub(crate) fn saving(&self) -> bool {
-        self.state == State::Saving
+        matches!(self.state, State::Saving | State::Checking)
     }
 
     /// Says no, and why. Always false, so it can be returned.
@@ -207,11 +236,25 @@ impl Editor {
         }
     }
 
+    /// Starts another lookup turn. A release the worker is still loading
+    /// belongs to an earlier one: it stops at its next work request.
+    fn next_lookup(&mut self) {
+        self.lookup_turn += 1;
+        self.stop_load();
+    }
+
+    fn stop_load(&mut self) {
+        self.load_stop.store(true, std::sync::atomic::Ordering::Release);
+        self.load_stop = Arc::default();
+    }
+
     /// Forgets the record that was open. What it was waiting for comes
     /// back to nobody.
     fn forget(&mut self) {
         self.beets.cancel(); self.changes.clear(); self.preview_matched = 0;
+        self.choices.clear(); self.chosen_for.clear(); self.stale = false;
         self.session += 1;
+        self.stop_load();
         self.state = State::Closed;
         self.draft = None;
         self.album = None;
@@ -230,6 +273,7 @@ impl Editor {
         self.waiting = None;
         self.cover.clear();
         self.pending_hosted.clear();
+        self.check = None;
         self.server = None;
         self.progress = (0, 0);
         self.focus = -1;
@@ -238,7 +282,39 @@ impl Editor {
     }
 }
 
+impl Editor {
+    /// Whether the composers were worked out after a save since this was
+    /// last asked.
+    pub(crate) fn composers_landed(&self) -> bool {
+        self.composers_landed.swap(false, std::sync::atomic::Ordering::AcqRel)
+    }
+}
+
 impl Chilpa {
+    /// What a save laid in the library reaches its composers off the
+    /// window: working them out reads every credit (`settle_composers`).
+    /// When it lands, `library_changed` says so and the window reads again.
+    pub(super) fn settle_composers_later(&mut self) {
+        let landed = Arc::clone(&self.metadata.composers_landed);
+        let Some(lib) = self.library() else { return };
+        let Some(path) = lib.connection().path().filter(|path| !path.is_empty()).map(std::path::PathBuf::from) else {
+            // A library with no file has no other connection to do it.
+            if lib.settle_composers().is_ok() {
+                landed.store(true, std::sync::atomic::Ordering::Release);
+            }
+            return;
+        };
+        let spawned = std::thread::Builder::new().name("chilpa-composers".into()).spawn(move || {
+            match chilpa_library::Library::open_existing(&path).and_then(|lib| lib.settle_composers()) {
+                Ok(()) => landed.store(true, std::sync::atomic::Ordering::Release),
+                Err(error) => eprintln!("chilpa-api: the composers were not worked out after a save: {error}"),
+            }
+        });
+        if let Err(error) = spawned {
+            eprintln!("chilpa-api: the composers were not worked out after a save: {error}");
+        }
+    }
+
     /// What the window sees of the editor.
     pub fn metadata_view(&self) -> &MetadataView {
         &self.metadata.view
@@ -321,6 +397,8 @@ impl Chilpa {
         }
         let set = editor.draft.as_mut().is_some_and(|draft| draft.set_album(name, value));
         if set {
+            // Decided when the edit ends: a key is not a decision.
+            editor.stale = true;
             editor.refresh();
         }
         set
@@ -338,9 +416,21 @@ impl Chilpa {
         }
         let set = draft.set_track(track_id, name, value);
         if set {
+            editor.stale = true;
             editor.refresh();
         }
         set
+    }
+
+    /// A field the window was typing in lost the keyboard, or an edit that
+    /// is whole at once was made: the match is decided against the form.
+    pub fn metadata_finish_edit(&mut self) {
+        let editor = &mut self.metadata;
+        if editor.state != State::Ready || !editor.stale {
+            return;
+        }
+        editor.rebuild_preview();
+        editor.refresh();
     }
 
     /// Puts every field back as the record opened, and lets go of the
@@ -357,6 +447,7 @@ impl Chilpa {
         editor.artwork_loading = false;
         editor.waiting = None;
         artwork::forget_waiting(editor.session);
+        editor.rebuild_preview();
         editor.refresh();
     }
 
@@ -427,6 +518,7 @@ impl Chilpa {
         for done in finished {
             self.metadata_take(done);
         }
+        self.metadata_checked();
         if self.metadata.view.lookup.beets_busy != self.metadata.beets.busy() { self.metadata.refresh(); }
         &self.metadata.view
     }

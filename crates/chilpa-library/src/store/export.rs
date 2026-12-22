@@ -11,6 +11,9 @@ pub struct ExportTrack {
     pub artist: String,
     pub album: String,
     pub number: u32,
+    /// The sleeve's place ("A1") of a track numbered by side, whose `number`
+    /// is only its order (`tracks.position`, V63).
+    pub position: Option<String>,
     pub disc: u32,
     pub available: bool,
     pub artwork: Option<String>,
@@ -30,7 +33,7 @@ impl Library {
             let mut statement = self.db.prepare(&format!("SELECT t.id,s.provider,s.instance,t.external_id,t.title,
                 coalesce(nullif(a.album_artist,''),t.artist),coalesce(a.title,''),coalesce(t.track_number,0),
                 coalesce(t.disc_number,0),t.present AND coalesce(r.reachable,1),
-                coalesce(t.release_artwork,a.artwork_path)
+                coalesce(t.release_artwork,a.artwork_path),t.position
                 FROM tracks t JOIN sources s ON s.id=t.source_id LEFT JOIN albums a ON a.id=t.album_id
                 LEFT JOIN scanned_files f ON f.path=t.external_id LEFT JOIN roots r ON r.id=f.root_id
                 WHERE t.id IN ({marks})"))?;
@@ -51,6 +54,7 @@ impl Library {
                     disc: r.get::<_, i64>(8)? as u32,
                     available: r.get::<_, bool>(9)?,
                     artwork: r.get(10)?,
+                    position: r.get::<_, Option<String>>(11)?.filter(|position| !position.is_empty()),
                 })
             })? {
                 let row = row?;
@@ -84,7 +88,7 @@ impl Library {
         let mut statement = self.db.prepare("SELECT k.key,p.name,(SELECT count(*) FROM playlist_tracks pt LEFT JOIN sources ps ON ps.id=pt.source_id
                 WHERE pt.playlist_id=p.id AND coalesce(ps.kind,'local')<>'service')
             FROM playlists p JOIN playlist_sync_keys k ON k.playlist_id=p.id JOIN sources s ON s.id=p.source_id
-            WHERE s.provider='local' ORDER BY p.name COLLATE NOCASE,p.id LIMIT 2049")?;
+            WHERE s.provider='local' ORDER BY p.name COLLATE NATURAL_ORDER,p.id LIMIT 2049")?;
         let rows = statement.query_map([], |r| {
             Ok(ExportPlaylist {
                 key: r.get(0)?,

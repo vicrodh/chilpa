@@ -57,11 +57,21 @@ Item {
         const kept = source.split(",").filter(id => sources.indexOf(id) >= 0)
         const from = kept.join(",")
         const raw = JSON.parse(PlaylistManager.json(bar.query, bar.kind, from, bar.order, bar.ascending, folderId))
-        rows = raw.map(entry => ({rowKind: entry.kind === "Folder" ? 1 : 0,
+        const next = raw.map(entry => ({rowKind: entry.kind === "Folder" ? 1 : 0,
             entryId: entry.id, name: entry.name, source: entry.source, sourceName: entry.source_name,
             artwork: entry.artwork_path || "", covers: entry.covers || [], colorName: entry.color,
             tracks: entry.track_count, local: entry.local, writable: entry.writable === true, server: !!servers[entry.source],
             visibleInSidebar: entry.visible_sidebar, unsent: entry.unsent === true}))
+        // Rows set again put the grid and the list back at their top: the same ones are not.
+        if (JSON.stringify(next) !== JSON.stringify(rows)) rows = next
+    }
+    // A playlist changed underneath, as a cover that came in: its rows are read again where the
+    // page was left, never at its top.
+    function refresh() {
+        const view = scrollView, at = view ? view.contentY - view.originY : 0
+        reload()
+        if (view && view === scrollView && Math.abs(view.contentY - view.originY - at) >= 0.5)
+            view.contentY = view.originY + Math.min(at, Math.max(0, view.contentHeight - view.height + view.bottomMargin))
     }
     function enterFolder(id, name) { folderId = id; folderName = name; reload() }
     function leaveFolder() { folderId = 0; folderName = ""; reload() }
@@ -71,7 +81,7 @@ Item {
         else Playlists.open(id)
     }
     Component.onCompleted: reload()
-    Connections { target: Playlists; function onRevChanged() { page.reload() } }
+    Connections { target: Playlists; function onRevChanged() { page.refresh() } }
 
     QtObject {
         id: playlistManager

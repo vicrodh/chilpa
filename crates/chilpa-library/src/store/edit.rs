@@ -134,7 +134,7 @@ impl Library {
                  JOIN sources s ON s.id = t.source_id
                  LEFT JOIN albums a ON a.id = t.album_id
                  WHERE t.album_id = ?1 AND t.present = 1
-                 ORDER BY t.disc_number, t.track_number, t.external_id COLLATE NOCASE",
+                 ORDER BY t.disc_number, t.track_number, t.external_id COLLATE NATURAL_ORDER",
             )?;
             let rows = stmt.query_map(params![album_id], |r| {
                 let source_id: i64 = r.get(11)?;
@@ -266,6 +266,11 @@ impl Library {
         let mut unnamed = false;
         for track in &edit.tracks {
             let before = self.naming_of(track.id)?;
+            // What a save wrote and `TrackEdit` does not carry -- a conductor,
+            // a movement, a section, a lyricist, a composer's id -- reaches the
+            // library when the file is read again. A sidecar save leaves the
+            // audio file as it was, so the read is asked for here.
+            tx.execute("UPDATE tracks SET release_evidence_read = 0 WHERE id = ?1", params![track.id])?;
             if let Put::Set(value) = track.explicit {
                 tx.execute("UPDATE tracks SET explicit = ?2 WHERE id = ?1", params![track.id, value])?;
             }
@@ -275,6 +280,11 @@ impl Library {
             }
             if artist != old_artist {
                 tx.execute("UPDATE tracks SET album_credit = ?2 WHERE id = ?1", params![track.id, artist])?;
+                // A sort tag was written for the artist it named, and the
+                // editor took it out of the files.
+                if !artist.trim().eq_ignore_ascii_case(old_artist.trim()) {
+                    tx.execute("UPDATE tracks SET album_artist_sort = '' WHERE id = ?1", params![track.id])?;
+                }
             }
             if let Put::Set(year) = &edit.year {
                 tx.execute("UPDATE tracks SET release_year = ?2 WHERE id = ?1", params![track.id, year])?;
@@ -286,7 +296,12 @@ impl Library {
                 tx.execute("UPDATE tracks SET title = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
             }
             if let Put::Set(v) = &track.artist {
-                tx.execute("UPDATE tracks SET artist = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
+                tx.execute(
+                    "UPDATE tracks SET artist = ?2,
+                     artist_sort = CASE WHEN artist <> ?2 COLLATE NOCASE THEN '' ELSE artist_sort END
+                     WHERE id = ?1",
+                    params![track.id, v.trim()],
+                )?;
             }
             // The names it states, emptied or for a credit it changed to.
             if track.artist != Put::Keep || track.artists != Put::Keep {
@@ -307,7 +322,17 @@ impl Library {
                 tx.execute("UPDATE tracks SET disc_subtitle = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
             }
             if let Put::Set(v) = &track.work {
-                tx.execute("UPDATE tracks SET work = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
+                // The work a read filed it under is not the one it names now:
+                // the track shows its new work, and its file is read again
+                // for the rest of it, also when a sidecar took the edit and
+                // the audio file did not change.
+                if tx.execute(
+                    "UPDATE tracks SET work = ?2, release_evidence_read = 0 WHERE id = ?1 AND coalesce(work, '') <> ?2",
+                    params![track.id, v.trim()],
+                )? > 0
+                {
+                    tx.execute("DELETE FROM track_works WHERE track_id = ?1", params![track.id])?;
+                }
             }
             if let Put::Set(v) = &track.recording_mbid {
                 tx.execute("UPDATE tracks SET recording_mbid = ?2 WHERE id = ?1", params![track.id, v])?;
@@ -317,11 +342,13 @@ impl Library {
                 self.set_track_genres(track.id, genres)?;
             }
             if let Put::Set(composers) = &track.composers {
-                self.set_track_composers(track.id, composers)?;
+                self.set_track_composers_from(track.id, composers, "edit")?;
             }
         }
 
         if moved {
+            // A track on another record takes that record's genres.
+            super::composer_identity::mark_stale(&tx)?;
             // The plays follow the tracks. Counted for the two records that
             // changed, and for no other.
             tx.execute(
@@ -502,6 +529,76 @@ mod tests {
         assert_eq!(kept.2, None, "the year was cleared");
         assert_eq!(kept.3.as_deref(), Some("/covers/first.jpg"), "and the cover was left alone");
         assert_eq!(lib.track_genres(1).unwrap(), ["Rock"]);
+    }
+
+    #[test]
+    fn a_work_renamed_in_the_editor_is_the_one_its_compositions_show() {
+        let lib = shelf();
+        let tags = chilpa_tags::Tags { work: Some("Old Work".into()), composers: vec!["Writer".into()], ..Default::default() };
+        lib.save_track_classical_records(1, Some(1), &tags, "tag").unwrap();
+        lib.db.execute("UPDATE tracks SET work = 'Old Work', release_evidence_read = 1 WHERE id = 1", []).unwrap();
+        let mut e = edit(1, "First", &[1, 2, 3]);
+        e.tracks[0].work = Put::Set("New Work".to_string());
+        lib.apply_edit(&e).unwrap();
+        let titles: Vec<String> = lib.compositions("", "", 0).unwrap().0.into_iter().map(|work| work.title).collect();
+        assert_eq!(titles, ["New Work"]);
+        let read: i64 = lib.db.query_row("SELECT release_evidence_read FROM tracks WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(read, 0, "and its file is read again for the rest, even when a sidecar took the edit");
+    }
+
+    /// Track 1 is read with a work and "Gustav Mahler"; tracks 1 and 2 name
+    /// the same work, as a scan of the symphony leaves them.
+    fn symphony() -> Library {
+        let lib = shelf();
+        let tags = chilpa_tags::Tags { work: Some("Symphony No. 5".into()), composers: vec!["Gustav Mahler".into()], ..Default::default() };
+        lib.save_track_classical_records(1, Some(1), &tags, "tag").unwrap();
+        lib.db.execute("UPDATE tracks SET work = 'Symphony No. 5', release_evidence_read = 1 WHERE id IN (1, 2)", []).unwrap();
+        lib.set_track_genres(1, &["Classical".to_string()]).unwrap();
+        lib.rebuild_composers().unwrap();
+        lib
+    }
+
+    fn composer_of(lib: &Library, track: i64) -> (i64, String) {
+        lib.db
+            .query_row("SELECT c.id, c.name FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = ?1", [track], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn g_mahler_set_in_the_editor_on_a_symphony_is_gustav_mahler() {
+        let lib = symphony();
+        let mut e = edit(1, "First", &[1, 2, 3]);
+        e.tracks[1].composers = Put::Set(vec!["G. Mahler".to_string()]);
+        lib.apply_edit(&e).unwrap();
+        lib.rebuild_composers().unwrap();
+        assert_eq!(composer_of(&lib, 2), composer_of(&lib, 1), "the scan's rule: a record of the Classical family names its composer the classical way");
+        assert_eq!(composer_of(&lib, 2).1, "Gustav Mahler");
+    }
+
+    #[test]
+    fn g_mahler_set_in_the_editor_on_a_record_of_another_genre_stays_as_written() {
+        let lib = shelf();
+        let mut e = edit(1, "First", &[1, 2, 3]);
+        e.tracks[1].work = Put::Set("Symphony No. 5".to_string());
+        e.tracks[1].composers = Put::Set(vec!["G. Mahler".to_string()]);
+        lib.apply_edit(&e).unwrap();
+        lib.rebuild_composers().unwrap();
+        assert_eq!(composer_of(&lib, 2).1, "G. Mahler", "a work alone does not make a record classical");
+    }
+
+    #[test]
+    fn a_track_the_editor_changed_has_its_file_read_again() {
+        let lib = symphony();
+        let mut e = edit(1, "First", &[1, 2, 3]);
+        e.tracks[1].title = Put::Set("Adagietto".to_string());
+        lib.apply_edit(&e).unwrap();
+        let read: Vec<i64> = lib.db.prepare("SELECT release_evidence_read FROM tracks WHERE id IN (1, 2) ORDER BY id").unwrap()
+            .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        // A sidecar save writes what `TrackEdit` cannot carry -- conductor,
+        // movement, section, lyricists -- and the audio file does not change.
+        assert_eq!(read, [0, 0], "every track the edit reached is read again for what only a read files");
     }
 
     #[test]

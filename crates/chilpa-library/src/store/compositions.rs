@@ -142,7 +142,7 @@ const WORKS: &str = "WITH classical_tracks(track_id) AS (
         CASE WHEN s.provider = 'local' THEN '' ELSE coalesce(nullif(s.label, ''), s.provider) END AS source,
         (SELECT json_group_array(name) FROM (SELECT c.name FROM composers c
             JOIN track_composers tc ON tc.composer_id = c.id
-            WHERE tc.track_id = t.id ORDER BY c.name COLLATE NOCASE, c.id)) AS composers,
+            WHERE tc.track_id = t.id ORDER BY c.name COLLATE NATURAL_ORDER, c.id)) AS composers,
         t.id IN (SELECT track_id FROM classical_tracks) AS classical,
         coalesce(nullif(rw.work_type, ''), nullif(t.work_type, '')) AS work_type,
         coalesce(nullif(rw.catalogue_number, ''), nullif(rw.opus, ''), nullif(t.opus, '')) AS catalogue_number,
@@ -197,7 +197,7 @@ const RUNS: &str = ", sequenced AS (
     ) WHERE ord = 1 AND previous_ordinal > 1
 ) ";
 
-const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE chilpa_composer_key(value) = chilpa_composer_key(?1)))
+const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE value = ?1 COLLATE NOCASE))
     AND (?2 = '' OR instr(chilpa_fold(title), chilpa_fold(?2)) > 0 OR EXISTS
         (SELECT 1 FROM json_each(composers) WHERE instr(chilpa_fold(value), chilpa_fold(?2)) > 0))";
 
@@ -247,7 +247,7 @@ impl Library {
         let shown = self.blacklist_shown()?;
         let total = self.composition_count_shown(shown, composer, text)?;
         let sql = format!("{}{RUNS} {SUMMARY}{condition}
-            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY, work_key LIMIT ?4 OFFSET ?5", works(shown));
+            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER, work_key LIMIT ?4 OFFSET ?5", works(shown));
         let mut statement = self.db.prepare(&sql)?;
         let rows = statement.query_map(params![composer, text.trim(), "[]", PAGE_SIZE as i64, page.saturating_mul(PAGE_SIZE).min(i64::MAX as usize) as i64], composition)?.collect::<rusqlite::Result<Vec<_>>>()?;
         Ok((rows, total))
@@ -284,7 +284,7 @@ impl Library {
               AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))"
         };
         let sql = format!("{}{RUNS} {SUMMARY}{CONDITION}{role_filter}
-            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY {direction}, work_key {direction}",
+            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER {direction}, work_key {direction}",
             works(self.blacklist_shown()?));
         let mut statement = self.db.prepare(&sql)?;
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
@@ -296,14 +296,10 @@ impl Library {
         Ok(())
     }
 
-    /// Composers with a track in one of the `classical` genres, folded.
-    pub fn composers_in_genres(&self, classical: &[String]) -> rusqlite::Result<Vec<String>> {
-        let mut statement = self.db.prepare(&format!("SELECT DISTINCT c.name FROM composers c
-            JOIN track_composers tc ON tc.composer_id = c.id JOIN tracks t ON t.id = tc.track_id AND t.present = 1{}
-            JOIN track_genres tg ON tg.track_id = t.id JOIN genres g ON g.id = tg.genre_id
-            WHERE g.name IN (SELECT value FROM json_each(?1))", self.blacklist_shown()?.track("t")))?;
-        let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
-        let rows = statement.query_map([genres], |row| row.get::<_, String>(0))?.collect();
+    /// The composers credited on a classical record (`composer_identity`).
+    pub fn classical_composers(&self) -> rusqlite::Result<Vec<String>> {
+        let mut statement = self.db.prepare("SELECT name FROM composers WHERE classical = 1 ORDER BY name")?;
+        let rows = statement.query_map([], |row| row.get::<_, String>(0))?.collect();
         rows
     }
 
@@ -330,7 +326,7 @@ impl Library {
              WHERE w.work_key = ?1
                AND (?4 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role = 'conductor' AND tc.entity_key = chilpa_fold(?4)))
                AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))
-             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
+             ORDER BY a.year, a.title_key, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id",
             works(self.blacklist_shown()?)
         );
@@ -404,7 +400,7 @@ impl Library {
         )?;
         let sql = format!(
             "{}{RUNS} {SUMMARY}{CONDITION}{role_filter}
-             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY, work_key LIMIT ?6 OFFSET ?7",
+             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER, work_key LIMIT ?6 OFFSET ?7",
             works(shown)
         );
         let mut statement = self.db.prepare(&sql)?;
@@ -462,9 +458,9 @@ impl Library {
             |row| row.get::<_, i64>(0).map(|n| n as usize),
         )?;
         let order_sql = match order {
-            "name-desc" => "min(tc.name) COLLATE NOCASE DESC, tc.entity_key DESC",
-            "albums" => "count(DISTINCT coalesce(t.album_id, -t.id)) DESC, min(tc.name) COLLATE NOCASE, tc.entity_key",
-            _ => "min(tc.name) COLLATE NOCASE, tc.entity_key",
+            "name-desc" => "min(tc.name) COLLATE NATURAL_ORDER DESC, tc.entity_key DESC",
+            "albums" => "count(DISTINCT coalesce(t.album_id, -t.id)) DESC, min(tc.name) COLLATE NATURAL_ORDER, tc.entity_key",
+            _ => "min(tc.name) COLLATE NATURAL_ORDER, tc.entity_key",
         };
         let sql = format!(
             "SELECT tc.entity_key, min(tc.name),
@@ -514,7 +510,7 @@ impl Library {
              FROM identified w JOIN tracks t ON t.id = w.id
              LEFT JOIN albums a ON a.id = t.album_id
              WHERE EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role IN ({role_list}) AND tc.entity_key = chilpa_fold(?1))
-             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
+             ORDER BY a.year, a.title_key, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id",
             works(self.blacklist_shown()?)
         );
@@ -585,7 +581,7 @@ impl Library {
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              LEFT JOIN albums a ON a.id = t.album_id
              WHERE tc.role IN ({role_list}) AND tc.entity_key = chilpa_fold(?1)
-             ORDER BY a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
+             ORDER BY a.title_key, coalesce(t.album_id, -t.id),
                       coalesce(t.release_disc, t.disc_number, 0), coalesce(t.track_number, 0), t.id"
         );
         let mut stmt = self.db.prepare(&sql)?;
@@ -710,7 +706,8 @@ mod tests {
         lib.visit_compositions_ordered("", "", false, &["baroque".into()], |work| seen.push((work.composers.clone(), work.classical_genre))).unwrap();
         assert!(seen.contains(&(vec!["First writer".into()], true)));
         assert!(seen.contains(&(vec!["Second writer".into()], false)));
-        assert_eq!(lib.composers_in_genres(&["Baroque".into()]).unwrap(), ["First writer"]);
+        lib.db.execute("UPDATE composers SET classical = 1 WHERE id = 1", []).unwrap();
+        assert_eq!(lib.classical_composers().unwrap(), ["First writer"]);
     }
 
     #[test]
@@ -767,12 +764,16 @@ mod tests {
     }
 
     #[test]
-    fn composer_aliases_join_identical_work_titles_and_filter_by_canonical_key() {
+    fn spellings_of_one_composer_join_identical_work_titles_and_filter_by_the_person() {
         let lib = library();
-        lib.db.execute_batch("INSERT INTO composers(id,name) VALUES (3,'J.S. Bach'), (4,'Bach, Johann Sebastian');
-            INSERT INTO tracks(id,source_id,external_id,title,album_id,work,added_at) VALUES
-            (30,1,'/30','I',1,'Mass in B minor',1), (31,1,'/31','I',2,'Mass in B minor',1);
-            INSERT INTO track_composers(track_id,composer_id) VALUES (30,3),(31,4);").unwrap();
+        lib.db.execute_batch("INSERT INTO tracks(id,source_id,external_id,title,album_id,work,added_at) VALUES
+            (30,1,'/30','I',1,'Mass in B minor',1), (31,1,'/31','I',2,'Mass in B minor',1);").unwrap();
+        for track in [30, 31] {
+            lib.set_track_genres(track, &["Classical".to_string()]).unwrap();
+        }
+        lib.set_track_composers(30, &["J.S. Bach".to_string()]).unwrap();
+        lib.set_track_composers(31, &["Bach, Johann Sebastian".to_string()]).unwrap();
+        lib.rebuild_composers().unwrap();
         let (works, total) = lib.compositions("Johann Sebastian Bach", "", 0).unwrap();
         assert_eq!(total, 1);
         assert_eq!(works[0].tracks, 2);

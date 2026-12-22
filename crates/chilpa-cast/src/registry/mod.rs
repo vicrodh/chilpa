@@ -91,7 +91,7 @@ impl Registry {
     pub(super) fn take_dirty(&mut self) -> bool { std::mem::take(&mut self.dirty) }
     pub(super) fn mark_dirty(&mut self) { self.dirty = true; }
     pub(super) fn stored(&self) -> Vec<Stored> { self.endpoints.iter().map(Endpoint::stored).collect() }
-    fn sort(&mut self) { self.endpoints.sort_by(|a, b| (a.name.to_lowercase(), &a.key).cmp(&(b.name.to_lowercase(), &b.key))); }
+    fn sort(&mut self) { self.endpoints.sort_by(|a, b| chilpa_collate::natural(&a.name, &b.name).then_with(|| a.key.cmp(&b.key))); }
     fn version(&mut self) -> u64 { self.versions += 1; self.versions }
     /// Applies `change` to one endpoint and counts a revision only when its
     /// row would read differently.

@@ -7,6 +7,7 @@
 //! deleted all its tracks.
 
 pub mod album_folder;
+pub mod artist_sort;
 pub mod classical;
 pub mod metadata_manifest;
 pub mod genre_index;
@@ -22,10 +23,14 @@ pub mod scan_walk;
 pub mod schema;
 pub mod sidecar;
 pub mod smart;
+mod sort_keys;
 pub mod store;
 pub mod work_titles;
 
 pub use album_folder::VARIOUS_ARTISTS;
+pub use artist_sort::{default_key, key_of, letter_of_key, strip_leading_article, ArtistKeys};
+pub use artist_sort::{RootProbe, SortTagPass, SORT_TAG_ROUND};
+pub use sort_keys::title_key;
 pub use playlist::Playlist;
 pub use scan::{scan_root, scan_root_with_cache, ScanReport};
 pub use scan_job::{ScanJob, ScanProgress};

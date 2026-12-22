@@ -141,6 +141,18 @@ pub enum Failure {
     BadId,
 }
 
+impl Failure {
+    /// Whether the same request may be answered later: the network, a wait
+    /// the other side asked for, a quota, or a server error (5xx).
+    pub fn is_transient(&self) -> bool {
+        match self {
+            Self::Unreachable(_) | Self::Busy(_) | Self::Quota(_) => true,
+            Self::Unexpected(status) => status.parse::<u16>().is_ok_and(|status| (500..600).contains(&status)),
+            Self::Credential | Self::Refused(_) | Self::BadId => false,
+        }
+    }
+}
+
 /// How long the other side asks to be left alone, in seconds.
 pub(crate) fn retry_after(reply: &Reply) -> Option<u64> {
     reply.headers.get("retry-after").and_then(|v| v.trim().parse::<u64>().ok()).filter(|s| *s > 0)
@@ -203,6 +215,17 @@ pub(crate) mod testing {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_network_a_wait_a_quota_and_a_server_error_are_transient() {
+        for failure in [Failure::Unreachable("down".into()), Failure::Busy(3), Failure::Quota(60), Failure::Unexpected("500".into()), Failure::Unexpected("504".into())] {
+            assert!(failure.is_transient(), "{failure:?}");
+        }
+        for failure in [Failure::Unexpected("400".into()), Failure::Unexpected("not found".into()), Failure::Unexpected("no recordings in the answer".into()),
+            Failure::BadId, Failure::Credential, Failure::Refused("no".into())] {
+            assert!(!failure.is_transient(), "{failure:?}");
+        }
+    }
     #[test]
     fn get_as_default_refuses_instead_of_sending_anonymous_requests() {
         struct Old;

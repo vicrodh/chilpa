@@ -150,13 +150,16 @@ impl Chilpa {
     }
 
     /// The answer: go on from the place, or start over. No answer, the
-    /// offer goes and nothing plays.
+    /// offer goes and nothing plays. Going on leaves shuffle as it was and
+    /// the list goes on in its order from the place, as QBZ restores a
+    /// session; starting over is a Play.
     pub fn answer_resume(&mut self, answer: &str) {
         let Some(offer) = self.resume_offer.take() else { return };
         match answer {
             "continue" => self.with_queue_origin(offer.origin, |api| {
-                api.shuffle = false;
+                let shuffle = std::mem::take(&mut api.shuffle);
                 api.play_from(&offer.paths, offer.at);
+                api.shuffle = shuffle;
             }),
             "restart" => self.with_queue_origin(offer.origin, |api| api.play_list(&offer.paths, false)),
             _ => {}
@@ -257,6 +260,26 @@ mod tests {
         api.browse_origin = Some(QueueOrigin { screen: "album".into(), id: 8, ..Default::default() });
         api.play_list_or_offer(&paths);
         assert_eq!(api.resume_offer_json(), "", "another album has no place");
+    }
+
+    #[test]
+    fn continue_leaves_shuffle_on_and_goes_on_in_order_from_the_place() {
+        if !own_profile("queue::resume::tests::continue_leaves_shuffle_on_and_goes_on_in_order_from_the_place") { return; }
+        let mut api = crate::Chilpa::new();
+        let paths = list(6);
+        let album = QueueOrigin { screen: "album".into(), id: 7, ..Default::default() };
+        api.queue = paths.clone();
+        api.queue_origins = vec![Some(album.clone()); paths.len()];
+        assert!(api.adjust(REMEMBER, "true"));
+        api.note_place(3, Path::new(&paths[3]));
+        api.shuffle = true;
+        api.browse_origin = Some(album);
+        api.play_list_or_offer(&paths);
+        assert!(!api.resume_offer_json().is_empty());
+        api.answer_resume("continue");
+        assert!(api.shuffle(), "Continue leaves shuffle as it was");
+        assert_eq!(api.queue_paths(), paths);
+        assert_eq!(api.full_queue_order(), (0..6).collect::<Vec<_>>(), "and goes on in the list's order from the place");
     }
 
     #[test]

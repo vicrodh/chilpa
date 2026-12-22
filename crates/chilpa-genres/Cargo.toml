@@ -1,0 +1,18 @@
+[package]
+name = "chilpa-genres"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# The genre tree: the bundled vocabulary, its parents and how a tag is
+# recognized in it. No network, no library: the library reads it while it
+# scans and the facade while it shows genres.
+[dependencies]
+# A recognition is shown to the window as it is.
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+# The pinned aliases carry the digest of their file in their version.
+sha2 = "0.10"

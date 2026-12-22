@@ -15,6 +15,7 @@ use chilpa_meta::{discogs, musicbrainz, Failure, Hit, Http, Net, Provider, Relea
 use chilpa_tags::edit::{inspect, placed, snapshot, Layers, Snapshot};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,7 +26,9 @@ pub(crate) enum Job {
     /// `reach` is how to ask the record's server, when it is on one.
     Open { session: u64, tracks: Vec<EditTrack>, hosted: Vec<HomeState>, reach: Option<Reach> },
     Search { session: u64, turn: u64, provider: Provider, title: String, artist: String, catalog_number: String },
-    Load { session: u64, turn: u64, provider: Provider, id: String },
+    /// `stop` is set once nobody waits for this load: its work graph
+    /// stops at the next request.
+    Load { session: u64, turn: u64, provider: Provider, id: String, stop: Arc<AtomicBool> },
     Beets { session: u64, turn: u64, task: super::beets::Task },
     ArtworkSearch { session: u64, turn: u64, provider: Provider, title: String, artist: String, catalog_number: String },
     ArtworkFetch { session: u64, turn: u64, provider: Provider, url: String },
@@ -226,9 +229,11 @@ fn run(job: Job, http: &dyn Http, credential: &discogs::CredentialProvider,accou
             };
             Done::Found { session, turn, account_epoch, hits }
         }
-        Job::Load { session, turn, provider, id } => {
+        Job::Load { session, turn, provider, id, stop } => {
+            let stopped = || stop.load(Ordering::Acquire);
             let release = match provider {
-                Provider::MusicBrainz => musicbrainz::release_with_works(&Net::musicbrainz(http), &id, &mut chilpa_meta::work_graph::GraphCache::default()),
+                Provider::MusicBrainz => musicbrainz::release_with_works(&Net::musicbrainz(http), &id,
+                    &mut chilpa_meta::work_graph::GraphCache::default(), &mut chilpa_meta::work_graph::Budget::per_release(&stopped)),
                 Provider::Discogs => discogs::release(&discogs_session, &id),
             };
             Done::Loaded { session, turn, account_epoch, release }

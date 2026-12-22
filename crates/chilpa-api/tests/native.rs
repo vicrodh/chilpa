@@ -341,7 +341,7 @@ fn a_slow_call_to_a_process_plugin_holds_nothing_else() {
     assert!(!chilpa.playlist_rows(mixed)[0].available);
     assert_eq!(chilpa.playlist_folders().into_iter().find(|f| f.id == playlist_folder).unwrap().playlist_count, 0);
     assert!(!folder.exists() && !data.exists() && !cache.exists());
-    assert_eq!(chilpa.preference("ui.source.com.test.native section:albums.order"), None);
+    assert!(chilpa.preference("ui.source.com.test.native section:albums.order").is_none_or(|order| order.is_empty()), "a removed plugin's preferences are blanked on disk");
     assert!(!chilpa_api::Chilpa::plugins_dir().join(".integration/com.test.native.json").exists());
     assert!(lyrics.get_from_source("com.test.native", "track:1", &song).is_none(), "asked to, uninstalling forgets the plugin's lyrics");
     assert!(caller.call("com.test.native", "echo", json!({}), Duration::from_secs(1)).is_err());

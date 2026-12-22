@@ -22,7 +22,7 @@ impl Computer {
     fn input(&self, id: &str, bytes: &[u8]) -> Input {
         let source = self.sources.path().join(format!("{id}.flac"));
         std::fs::write(&source, bytes).unwrap();
-        Input { id: format!("{}:{id}", self.instance.name), source, artist: "Artist".into(), album: "Album".into(), title: id.into(), track_number: 1 }
+        Input { id: format!("{}:{id}", self.instance.name), source, artist: "Artist".into(), album: "Album".into(), title: id.into(), track_number: 1, position: None }
     }
     fn track(&self, id: &str, bytes: &[u8], artist: &str, album: &str) -> Input {
         Input { artist: artist.into(), album: album.into(), ..self.input(id, bytes) }

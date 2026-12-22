@@ -116,15 +116,15 @@ pub fn playlist_manager_entries(mut playlists: Vec<Playlist>, mut folders: Vec<P
     });
     match sort {
         "recent" => playlists.sort_by_key(|playlist| std::cmp::Reverse(playlist.updated_at)),
-        "tracks" => playlists.sort_by_key(|playlist| (std::cmp::Reverse(playlist.track_count), playlist.name.to_lowercase())),
-        "plays" => playlists.sort_by_key(|playlist| (std::cmp::Reverse(playlist.play_count), playlist.name.to_lowercase())),
+        "tracks" => playlists.sort_by(|a, b| b.track_count.cmp(&a.track_count).then_with(|| chilpa_collate::natural(&a.name, &b.name))),
+        "plays" => playlists.sort_by(|a, b| b.play_count.cmp(&a.play_count).then_with(|| chilpa_collate::natural(&a.name, &b.name))),
         "custom" => playlists.sort_by_key(|playlist| playlist.custom_position),
-        _ => playlists.sort_by_key(|playlist| playlist.name.to_lowercase()),
+        _ => playlists.sort_by(|a, b| chilpa_collate::natural(&a.name, &b.name)),
     }
     if sort == "custom" {
         folders.sort_by_key(|folder| folder.position);
     } else {
-        folders.sort_by_key(|folder| folder.name.to_lowercase());
+        folders.sort_by(|a, b| chilpa_collate::natural(&a.name, &b.name));
     }
     if !ascending {
         playlists.reverse();
@@ -482,7 +482,7 @@ impl Chilpa {
         }
         targets.retain(|target| target.playlist.source != crate::source_opener::PROVIDER);
         if !complete { for target in &mut targets { target.accepts = false; } }
-        targets.sort_by_key(|target| target.playlist.name.to_lowercase());
+        targets.sort_by(|a, b| chilpa_collate::natural(&a.playlist.name, &b.playlist.name));
         targets
     }
 
@@ -647,6 +647,16 @@ impl Chilpa {
         self.library().map(|lib| lib.playlist_covers(playlist_id, 4).unwrap_or_default()).unwrap_or_default()
     }
 
+    /// What a playlist's page shows as its cover: its own picture alone when
+    /// it has one (a custom file or a server's cover), or the covers of its
+    /// first records for the mosaic fallback when it has none.
+    pub fn playlist_display_covers(&mut self, playlist_id: i64) -> Vec<String> {
+        if let Some(artwork) = self.playlist(playlist_id).map(|playlist| playlist.artwork_path).filter(|path| !path.is_empty()) {
+            return vec![artwork];
+        }
+        self.playlist_covers(playlist_id)
+    }
+
     /// Deletes a list. The tracks are not touched. A source's list goes from
     /// the listener's account through its plugin, as its page's Delete does.
     pub fn delete_playlist(&mut self, playlist_id: i64) {
@@ -792,6 +802,16 @@ impl Chilpa {
         self.count_playlist_play(id);
     }
 
+    /// Plays a playlist from its start, as `play_list` plays any list:
+    /// Shuffle turns shuffle on, Play leaves it as it was. A source's
+    /// playlist plays as its record does.
+    pub fn play_playlist_rows(&mut self, id: i64, shuffled: bool) {
+        if id < 0 { self.album_action(&[id], "play", shuffled); return; }
+        let paths: Vec<String> = self.playlist_rows(id).into_iter().filter(|t| t.available).map(|t| t.path).collect();
+        self.count_playlist_play(id);
+        self.play_list(&paths, shuffled);
+    }
+
     pub fn count_playlist_play(&mut self, id: i64) {
         if let Some(id) = self.playlist_storage_id(id) {
             if let Some(lib) = self.library() { let _ = lib.record_playlist_play(id); }
@@ -910,6 +930,20 @@ mod group_tests {
     }
 
     #[test]
+    fn names_and_titles_count_up_in_natural_order() {
+        let named = |id: i64, name: &str| Playlist { name: name.into(), ..listed(id, "") };
+        let playlists = vec![named(1, "Mix 10"), named(2, "Mix 2"), named(3, "mix 1"), named(4, "Mix 9")];
+        let names = |sort: &str, ascending: bool| playlist_manager_entries(playlists.clone(), Vec::new(), "", "all", "", sort, ascending, None).into_iter().map(|row| row.name).collect::<Vec<_>>();
+        assert_eq!(names("name", true), ["mix 1", "Mix 2", "Mix 9", "Mix 10"]);
+        assert_eq!(names("name", false), ["Mix 10", "Mix 9", "Mix 2", "mix 1"]);
+        assert_eq!(names("tracks", true), ["mix 1", "Mix 2", "Mix 9", "Mix 10"], "the same count, then by name");
+        let row = |title: &str| { let mut row = crate::browse::file_row("/music/a.flac"); row.title = title.into(); row };
+        let mut rows = vec![row("Track 10"), row("Track 2"), row("track 1")];
+        crate::browse::sort_playlist_rows(&mut rows, "title", true, &Default::default());
+        assert_eq!(rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["track 1", "Track 2", "Track 10"]);
+    }
+
+    #[test]
     fn each_playlist_keeps_the_order_chosen_for_it() {
         let mut api = crate::Chilpa::new();
         assert_eq!(api.playlist_track_order(7), "custom", "its own order until one is chosen");
@@ -926,10 +960,10 @@ mod group_tests {
     fn date_added_puts_the_last_to_come_in_first() {
         let row = |title: &str| { let mut row = crate::browse::file_row("/music/a.flac"); row.title = title.into(); row };
         let mut rows = vec![row("first"), row("second"), row("third")];
-        crate::browse::sort_playlist_rows(&mut rows, "added", true);
+        crate::browse::sort_playlist_rows(&mut rows, "added", true, &Default::default());
         assert_eq!(rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["third", "second", "first"]);
         let mut rows = vec![row("first"), row("second"), row("third")];
-        crate::browse::sort_playlist_rows(&mut rows, "added", false);
+        crate::browse::sort_playlist_rows(&mut rows, "added", false, &Default::default());
         assert_eq!(rows[0].title, "first", "the other way round, the first to come in first");
         let entries = vec![crate::TrackEntry::Track(row("b")), crate::TrackEntry::Track(row("a"))];
         let sorted = crate::ordered_entries(entries, "title", true);
@@ -1007,5 +1041,72 @@ mod group_tests {
         api.playlists();
         assert!(started.elapsed() < std::time::Duration::from_secs(1), "the window waited {:?} for the host", started.elapsed());
         busy.join().unwrap();
+    }
+
+    #[test]
+    fn a_playlist_with_its_own_artwork_shows_it_alone_and_one_without_falls_back_to_album_covers() {
+        let lib = chilpa_library::Library::in_memory().unwrap();
+        let source = lib
+            .add_server(&chilpa_library::NewServer {
+                provider: "subsonic".into(),
+                instance: "inst".into(),
+                label: "Lab".into(),
+                address: "http://lab.lan:4533".into(),
+                libraries: "[]".into(),
+                details: "{}".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        let generation = lib.begin_server_sync(source).unwrap();
+        let tracks: Vec<chilpa_library::ServerTrack> = ["a", "b"]
+            .iter()
+            .map(|id| chilpa_library::ServerTrack {
+                external_id: format!("remote:subsonic/inst/{id}"),
+                title: format!("Song {id}"),
+                artist: "Band".into(),
+                album: format!("Album {id}"),
+                album_artist: "Band".into(),
+                album_key: format!("al-{id}"),
+                cover: Some(format!("cov-{id}")),
+                duration_ms: 1_000,
+                ..Default::default()
+            })
+            .collect();
+        lib.save_server_tracks(source, generation, &tracks).unwrap();
+        lib.finish_server_sync(source, generation).unwrap();
+        for (album_id, _) in lib.pending_server_covers(source, 10).unwrap() {
+            lib.set_server_cover(album_id, Some(&format!("/cache/album-{album_id}.jpg"))).unwrap();
+        }
+        let entries = vec!["remote:subsonic/inst/a".into(), "remote:subsonic/inst/b".into()];
+        let with_cover = lib
+            .mirror_server_playlist(source, &chilpa_library::ServerPlaylist {
+                external_id: "pl-1".into(),
+                name: "Covered".into(),
+                description: String::new(),
+                writable: true,
+                cover: Some("pl-1_0".into()),
+                entries: entries.clone(),
+            })
+            .unwrap()
+            .id;
+        lib.set_server_playlist_cover(with_cover, "pl-1_0", Some("/cache/playlist-1.jpg")).unwrap();
+        let without_cover = lib
+            .mirror_server_playlist(source, &chilpa_library::ServerPlaylist {
+                external_id: "pl-2".into(),
+                name: "Plain".into(),
+                description: String::new(),
+                writable: true,
+                cover: None,
+                entries,
+            })
+            .unwrap()
+            .id;
+
+        let mut api = crate::Chilpa::new();
+        api.library = Some(lib);
+        assert_eq!(api.playlist_display_covers(with_cover), vec!["/cache/playlist-1.jpg"], "own cover is shown alone, not mixed into a mosaic");
+        let fallback = api.playlist_display_covers(without_cover);
+        assert_eq!(fallback.len(), 2, "without its own cover, falls back to its tracks' album covers");
+        assert!(fallback.iter().all(|path| path.starts_with("/cache/album-")), "{fallback:?}");
     }
 }

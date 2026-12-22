@@ -289,6 +289,13 @@ impl Chilpa {
             return;
         }
         self.now.playing = false;
+        // A device that leaves now takes this play with it, paused.
+        self.routing.play_failed();
+        // The output would not open and is gone, or a listing is asked to
+        // tell: the play goes on on another (`outputs/device_lock.rs`).
+        if !started && self.fall_back_from_failure(from) {
+            return;
+        }
         self.stop_after = None;
         self.sleep_until = None;
         self.now.error = message;
@@ -404,7 +411,7 @@ impl Chilpa {
         self.say_skipped();
         // The player has returned and closed its output.
         self.now.playing = false;
-        self.finish_queue();
+        self.finish_unheard_queue();
         true
     }
 

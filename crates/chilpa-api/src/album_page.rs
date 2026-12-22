@@ -42,8 +42,8 @@ impl Reader {
             } else { Default::default() };
             let versions = crate::album_versions::version_labels(self.lib.version_catalog().ok()?.choices(id));
             let discs = if crate::discs::several(&rows) { self.lib.album_discs(id).ok()? } else { Vec::new() };
-            let (_, genres, composers) = crate::album_roles::local_inputs(&self.lib, id);
-            let entries = entries(rows, discs, crate::discovery::album_is_classical(&genres, &composers), |name| self.lib.has_artist(name).unwrap_or(false));
+            let (_, genres, _) = crate::album_roles::local_inputs(&self.lib, id);
+            let entries = entries(rows, discs, chilpa_genres::any_classical(&genres), |name| self.lib.has_artist(name).unwrap_or(false));
             Some(AlbumPage { detail, heading, versions, entries, artist_information, genre_links })
         }).map_err(|error| eprintln!("chilpa-queries: album page failed: {error}")).ok().flatten()
     }
@@ -69,8 +69,8 @@ impl Chilpa {
             card.format.as_ref().map(|format| format.quality()));
         let heading = self.album_heading(&detail, &crate::format::span(detail.duration_ms));
         let versions = self.source_album_versions_for(&detail);
-        let (_, genres, composers) = self.role_inputs(id, &rows);
-        let classical = crate::discovery::album_is_classical(&genres, &composers);
+        let (_, genres, _) = self.role_inputs(id, &rows);
+        let classical = chilpa_genres::any_classical(&genres);
         let artist_information = if credits {
             let mut info = card.metadata;
             if !info.is_object() { info = serde_json::json!({}); }
@@ -104,9 +104,14 @@ pub(crate) fn entries(rows: Vec<TrackRow>, said: Vec<chilpa_library::AlbumDisc>,
     for entry in &mut entries {
         if let TrackEntry::Header(header) = entry {
             if header.work && !classical { header.composer.clear(); header.composer_target.clear(); }
-            if header.work && header.depth == 0 && classical { header.composer = chilpa_library::classical::canonical_composer_name(&header.composer); }
-            if header.work && header.depth == 0 && !header.composer.is_empty() && header.composer_target.is_empty() {
-                header.composer_target = format!("composer:{}", header.composer);
+            if header.work && header.depth == 0 && classical {
+                // Each name under the table's spelling; the link goes to the first.
+                let names: Vec<String> = crate::discs::composer_names(&header.composer).into_iter()
+                    .map(chilpa_library::classical::canonical_composer_name).collect();
+                header.composer = names.join(", ");
+                if let Some(first) = names.first().filter(|_| header.composer_target.is_empty()) {
+                    header.composer_target = format!("composer:{first}");
+                }
             }
         }
     }
@@ -156,7 +161,9 @@ pub fn entries_matching(entries: Vec<TrackEntry>, typed: &str) -> Vec<TrackEntry
 pub fn ordered_entries(entries: Vec<TrackEntry>, order: &str, ascending: bool) -> Vec<TrackEntry> {
     if order.is_empty() || order == "custom" { return entries; }
     let mut rows: Vec<TrackRow> = entries.into_iter().filter_map(|entry| match entry { TrackEntry::Track(row) => Some(row), TrackEntry::Header(_) => None }).collect();
-    crate::browse::sort_playlist_rows(&mut rows, order, ascending);
+    // A source's playlist: its artists sort as the library sorts a name it
+    // holds no tag for.
+    crate::browse::sort_playlist_rows(&mut rows, order, ascending, &Default::default());
     rows.into_iter().map(TrackEntry::Track).collect()
 }
 

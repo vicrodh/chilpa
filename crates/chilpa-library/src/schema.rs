@@ -31,10 +31,15 @@ mod tags;
 mod server_loudness;
 mod blacklist;
 mod container_claims;
+mod container_claims_index;
 mod positions;
 mod track_names;
 mod performance_roles;
 mod compositions_v2;
+mod server_playlist_covers;
+mod credit_backfill;
+mod artist_sort;
+pub(crate) mod track_addresses;
 mod rebuild;
 mod track_ids;
 #[cfg(test)]
@@ -49,7 +54,7 @@ use later::*;
 use steps::*;
 
 /// The schema version this code understands.
-pub const VERSION: i64 = 66;
+pub const VERSION: i64 = 71;
 
 /// The steps, in order. The index is the version they lead to: the first
 /// goes from 0 to 1, the second from 1 to 2.
@@ -57,12 +62,16 @@ pub const VERSION: i64 = 66;
 /// Each step runs once and is never edited after shipping: a database that
 /// already applied it will not apply it again, so changing it would only
 /// create two different shapes of the same version.
-const STEPS: &[Step] = &[Step::Sql(SCHEMA_V1), Step::Sql(MIGRATION_V2), Step::Sql(MIGRATION_V3), Step::Sql(MIGRATION_V4), Step::Sql(MIGRATION_V5), Step::Sql(MIGRATION_V6), Step::Sql(MIGRATION_V7), Step::Sql(MIGRATION_V8), Step::Sql(MIGRATION_V9), Step::Sql(MIGRATION_V10), Step::Sql(MIGRATION_V11), Step::Sql(MIGRATION_V12), Step::Sql(MIGRATION_V13), Step::Sql(MIGRATION_V14), Step::Sql(MIGRATION_V15), Step::Sql(MIGRATION_V16), Step::Sql(MIGRATION_V17), Step::Sql(MIGRATION_V18), Step::Sql(MIGRATION_V19), Step::Sql(MIGRATION_V20), Step::Sql(MIGRATION_V21), Step::Sql(MIGRATION_V22), Step::Sql(MIGRATION_V23), Step::Sql(MIGRATION_V24), Step::Sql(MIGRATION_V25), Step::Sql(MIGRATION_V26), Step::Sql(MIGRATION_V27), Step::Sql(MIGRATION_V28), Step::Sql(MIGRATION_V29), Step::Sql(MIGRATION_V30), Step::Sql(MIGRATION_V31), Step::Sql(MIGRATION_V32), Step::Sql(MIGRATION_V33), Step::Sql(MIGRATION_V34), Step::Sql(MIGRATION_V35), Step::Sql(MIGRATION_V36), Step::Sql(MIGRATION_V37), Step::Sql(MIGRATION_V38), Step::Sql(MIGRATION_V39), Step::Sql(MIGRATION_V40), Step::Sql(MIGRATION_V41), Step::Sql(MIGRATION_V42), Step::Sql(revisions::MIGRATION_V43), Step::Sql(metadata::MIGRATION_V44), Step::Sql(device_sync::MIGRATION_V45), Step::Sql(revisions::MIGRATION_V46), Step::Sql(MIGRATION_V47), Step::Sql(MIGRATION_V48), Step::Sql(MIGRATION_V49), Step::Sql(MIGRATION_V50), Step::Sql(server_sessions::MIGRATION_V51), Step::Sql(server_storage::MIGRATION_V52), Step::Sql(offline_audio::MIGRATION_V53), Step::Sql(rating_sync::MIGRATION_V54), Step::Sql(favorite_sync::MIGRATION_V55), Step::Sql(local_presentation::MIGRATION_V56), Step::Rebuild(&track_ids::TRACKS), Step::Sql(removed_albums::MIGRATION_V58), Step::Sql(tags::MIGRATION_V59), Step::Sql(server_loudness::MIGRATION_V60), Step::Sql(blacklist::MIGRATION_V61), Step::Sql(container_claims::MIGRATION_V62), Step::Sql(positions::MIGRATION_V63), Step::Sql(track_names::MIGRATION_V64), Step::Sql(performance_roles::MIGRATION_V65), Step::Sql(compositions_v2::MIGRATION_V66)];
+const STEPS: &[Step] = &[Step::Sql(SCHEMA_V1), Step::Sql(MIGRATION_V2), Step::Sql(MIGRATION_V3), Step::Sql(MIGRATION_V4), Step::Sql(MIGRATION_V5), Step::Sql(MIGRATION_V6), Step::Sql(MIGRATION_V7), Step::Sql(MIGRATION_V8), Step::Sql(MIGRATION_V9), Step::Sql(MIGRATION_V10), Step::Sql(MIGRATION_V11), Step::Sql(MIGRATION_V12), Step::Sql(MIGRATION_V13), Step::Sql(MIGRATION_V14), Step::Sql(MIGRATION_V15), Step::Sql(MIGRATION_V16), Step::Sql(MIGRATION_V17), Step::Sql(MIGRATION_V18), Step::Sql(MIGRATION_V19), Step::Sql(MIGRATION_V20), Step::Sql(MIGRATION_V21), Step::Sql(MIGRATION_V22), Step::Sql(MIGRATION_V23), Step::Sql(MIGRATION_V24), Step::Sql(MIGRATION_V25), Step::Sql(MIGRATION_V26), Step::Sql(MIGRATION_V27), Step::Sql(MIGRATION_V28), Step::Sql(MIGRATION_V29), Step::Sql(MIGRATION_V30), Step::Sql(MIGRATION_V31), Step::Sql(MIGRATION_V32), Step::Sql(MIGRATION_V33), Step::Sql(MIGRATION_V34), Step::Sql(MIGRATION_V35), Step::Sql(MIGRATION_V36), Step::Sql(MIGRATION_V37), Step::Sql(MIGRATION_V38), Step::Sql(MIGRATION_V39), Step::Sql(MIGRATION_V40), Step::Sql(MIGRATION_V41), Step::Sql(MIGRATION_V42), Step::Sql(revisions::MIGRATION_V43), Step::Sql(metadata::MIGRATION_V44), Step::Sql(device_sync::MIGRATION_V45), Step::Sql(revisions::MIGRATION_V46), Step::Sql(MIGRATION_V47), Step::Sql(MIGRATION_V48), Step::Sql(MIGRATION_V49), Step::Sql(MIGRATION_V50), Step::Sql(server_sessions::MIGRATION_V51), Step::Sql(server_storage::MIGRATION_V52), Step::Sql(offline_audio::MIGRATION_V53), Step::Sql(rating_sync::MIGRATION_V54), Step::Sql(favorite_sync::MIGRATION_V55), Step::Sql(local_presentation::MIGRATION_V56), Step::Rebuild(&track_ids::TRACKS), Step::Sql(removed_albums::MIGRATION_V58), Step::Sql(tags::MIGRATION_V59), Step::Sql(server_loudness::MIGRATION_V60), Step::Sql(blacklist::MIGRATION_V61), Step::Sql(container_claims::MIGRATION_V62), Step::Sql(positions::MIGRATION_V63), Step::Sql(track_names::MIGRATION_V64), Step::Sql(performance_roles::MIGRATION_V65), Step::Sql(compositions_v2::MIGRATION_V66), Step::Sql(server_playlist_covers::MIGRATION_V67), Step::Sql(container_claims_index::MIGRATION_V68), Step::SqlThen(credit_backfill::MIGRATION_V69, credit_backfill::backfill), Step::Run(artist_sort::upgrade), Step::Sql(track_addresses::MIGRATION_V71)];
 
-/// One step: SQL run in a transaction of its own, or a table rebuilt
-/// (`rebuild`), which needs settings a transaction cannot change.
+/// One step: SQL run in a transaction of its own, the same followed by what
+/// SQL alone cannot do in that transaction, code run in one when the step has
+/// to look before it changes something, or a table rebuilt (`rebuild`), which
+/// needs settings a transaction cannot change.
 pub(crate) enum Step {
     Sql(&'static str),
+    SqlThen(&'static str, fn(&Connection) -> rusqlite::Result<()>),
+    Run(fn(&Connection) -> rusqlite::Result<()>),
     Rebuild(&'static rebuild::Rebuild),
 }
 
@@ -70,7 +79,7 @@ impl Step {
     /// How many parts it reports while it runs.
     fn parts(&self) -> usize {
         match self {
-            Step::Sql(_) => 1,
+            Step::Sql(_) | Step::SqlThen(..) | Step::Run(_) => 1,
             Step::Rebuild(_) => rebuild::PARTS,
         }
     }
@@ -155,6 +164,11 @@ pub fn stop_at(db: &Connection, version: usize) {
     for (i, step) in STEPS.iter().take(version).enumerate() {
         match step {
             Step::Sql(sql) => db.execute_batch(sql).unwrap(),
+            Step::SqlThen(sql, then) => {
+                db.execute_batch(sql).unwrap();
+                then(db).unwrap();
+            }
+            Step::Run(run) => run(db).unwrap(),
             Step::Rebuild(rebuild) => rebuild::run(db, i as i64 + 1, rebuild, &mut |_| Ok(())).unwrap(),
         }
     }
@@ -203,13 +217,10 @@ fn steps_locked(db: &Connection, before: &mut dyn FnMut(i64, usize) -> rusqlite:
             continue;
         }
         before(target, 0)?;
-        let step = match step {
-            Step::Sql(sql) => sql,
-            Step::Rebuild(rebuild) => {
-                rebuild::run(db, target, rebuild, &mut |part| before(target, part))?;
-                continue;
-            }
-        };
+        if let Step::Rebuild(rebuild) = step {
+            rebuild::run(db, target, rebuild, &mut |part| before(target, part))?;
+            continue;
+        }
         // Each step goes in its own transaction: if it blows up halfway, the
         // version does not advance and the database stays as it was.
         let tx = rusqlite::Transaction::new_unchecked(db, rusqlite::TransactionBehavior::Immediate)?;
@@ -218,7 +229,15 @@ fn steps_locked(db: &Connection, before: &mut dyn FnMut(i64, usize) -> rusqlite:
         let applied: i64 = tx.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if applied >= target { tx.commit()?; continue; }
         if target == 23 { credits::upgrade(&tx)?; }
-        tx.execute_batch(step)?;
+        match step {
+            Step::Sql(sql) => tx.execute_batch(sql)?,
+            Step::SqlThen(sql, then) => {
+                tx.execute_batch(sql)?;
+                then(&tx)?;
+            }
+            Step::Run(run) => run(&tx)?,
+            Step::Rebuild(_) => unreachable!("rebuilt above"),
+        }
         tx.pragma_update(None, "user_version", target)?;
         tx.commit()?;
     }
@@ -665,6 +684,69 @@ mod tests {
             "EXPLAIN QUERY PLAN SELECT artist_names FROM tracks WHERE artist_names <> '' AND trim(artist) = 'x' COLLATE NOCASE ORDER BY id",
             [], |r| r.get(3)).unwrap();
         assert!(plan.contains("tracks_named"), "who still names a credit is found by its index: {plan}");
+    }
+
+    #[test]
+    fn a_library_at_sixty_six_gains_server_playlist_covers_and_keeps_its_playlists() {
+        let db = Connection::open_in_memory().unwrap();
+        apply_pragmas(&db).unwrap();
+        stop_at(&db, 66);
+        db.execute_batch(
+            "INSERT INTO sources(id, provider, instance, kind) VALUES (1, 'example-server', 'aaaa', 'server');
+             INSERT INTO playlists(id, source_id, external_id, name, created_at, updated_at) VALUES (1, 1, 'pl-1', 'Road', 0, 0);",
+        )
+        .unwrap();
+        let tables = |db: &Connection| db.query_row("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'server_playlist_covers'", [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(tables(&db), 0, "version 66 did not have it");
+        migrate(&db).unwrap();
+        assert_eq!(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), VERSION);
+        assert_eq!(tables(&db), 1);
+        db.execute("INSERT INTO server_playlist_covers (playlist_id, cover) VALUES (1, 'pl-1_0')", []).unwrap();
+        db.execute("DELETE FROM playlists WHERE id = 1", []).unwrap();
+        assert_eq!(db.query_row("SELECT count(*) FROM server_playlist_covers", [], |r| r.get::<_, i64>(0)).unwrap(), 0, "cascades with its playlist");
+    }
+
+    /// The step takes another number when the branches that also add one
+    /// meet: a library that ran it under the old number runs it again, and
+    /// one that holds another step's work under this number runs it once.
+    #[test]
+    fn the_server_playlist_covers_step_runs_again_over_a_library_that_has_its_table() {
+        let db = in_memory();
+        db.execute_batch(server_playlist_covers::MIGRATION_V67).unwrap();
+        assert_eq!(db.query_row("SELECT count(*) FROM sqlite_master WHERE name = 'server_playlist_covers'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    }
+
+    #[test]
+    fn a_library_whose_claims_lost_their_file_index_gains_it_and_one_that_has_it_is_untouched() {
+        let index = |db: &Connection| -> Option<String> {
+            db.query_row("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'container_claims_file'", [], |r| r.get(0)).ok()
+        };
+        let claims = |db: &Connection| -> Vec<(String, String)> {
+            db.prepare("SELECT container, file FROM container_claims ORDER BY container").unwrap()
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect()
+        };
+        let held = vec![("/m/a.cue".to_string(), "/m/a.flac".to_string()), ("/m/b.cue".to_string(), "/m/b.flac".to_string())];
+        // A build of version 62 made the table without its index; the library
+        // went on to the later versions without it.
+        for (stopped, without) in [(62, true), (66, true), (66, false)] {
+            let db = Connection::open_in_memory().unwrap();
+            stop_at(&db, stopped);
+            if without {
+                db.execute_batch("DROP INDEX container_claims_file").unwrap();
+            }
+            db.execute_batch("INSERT INTO container_claims (container, file) VALUES ('/m/a.cue', '/m/a.flac'), ('/m/b.cue', '/m/b.flac')").unwrap();
+            let before = index(&db);
+            migrate(&db).unwrap();
+            assert_eq!(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), VERSION);
+            let after = index(&db);
+            assert!(after.is_some(), "stopped at {stopped}, without the index: {without}");
+            if !without {
+                assert_eq!(after, before, "an index that was there is left as it was");
+            }
+            assert_eq!(claims(&db), held, "the claims are kept");
+            let plan: String = db.query_row("EXPLAIN QUERY PLAN SELECT container FROM container_claims WHERE file = '/m/a.flac'", [], |r| r.get(3)).unwrap();
+            assert!(plan.contains("container_claims_file"), "the containers of a file are found by its index: {plan}");
+        }
     }
 
     #[test]

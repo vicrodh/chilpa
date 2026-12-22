@@ -43,6 +43,16 @@ pub(crate) const INTERFACE: &str = "org.freedesktop.portal.Flatpak";
 
 /// The first version with `sandbox-expose-fd` and `sandbox-flags`.
 const MIN_VERSION: u32 = 3;
+/// The version never asked to clear the environment, which Flatpak 1.15.11
+/// to 1.16.6 and 1.17.0 speak. Asked, the portal of all but 1.17.0 starts
+/// `flatpak run` with no variable at all, and that `flatpak run` fails to
+/// save an empty environment: nothing runs. Version 8 starts `flatpak run`
+/// with an environment whatever it is asked. Version 6 is still asked:
+/// Flatpak 1.12 and 1.14 speak it and clear. So do the development releases
+/// 1.15.6 to 1.15.10, which fail as 1.16 does, before this and after.
+const NEVER_CLEARS_ENV: u32 = 7;
+/// The first version with `unset-env`.
+const UNSET_ENV_SINCE: u32 = 5;
 
 /// The bus itself, which says who owns a name.
 const BUS: &str = "org.freedesktop.DBus";
@@ -93,12 +103,39 @@ pub(crate) enum Bus {
     Address(String),
 }
 
-/// The flags of every spawn: an empty environment, a sandbox of its own,
-/// ended when Chilpa leaves the bus, and no network unless it was given.
+/// The flags of every spawn: a sandbox of its own, ended when Chilpa leaves
+/// the bus, no network unless it was given, and the environment cleared,
+/// except by a portal of the one `version` that starts nothing when asked.
+/// Only before version 7 does that flag empty the sandbox's environment;
+/// [`unset_names`] is what keeps Chilpa's variables out of it from then on.
 /// Never `EXPOSE_PIDS` or `SHARE_PIDS`.
-pub(crate) fn flags(network: bool) -> u32 {
-    let flags = CLEAR_ENV | SANDBOX | WATCH_BUS;
-    if network { flags } else { flags | NO_NETWORK }
+pub(crate) fn flags(network: bool, version: u32) -> u32 {
+    let mut flags = SANDBOX | WATCH_BUS;
+    if version != NEVER_CLEARS_ENV { flags |= CLEAR_ENV; }
+    if !network { flags |= NO_NETWORK; }
+    flags
+}
+
+/// The names a spawn asks the portal to unset: every variable of `own`,
+/// Chilpa's environment, which is what the sandbox would start with. The
+/// sandbox's first process holds what it starts with in memory the plugin
+/// may be able to read, whatever the runner hands on, so the values must
+/// not reach it.
+///
+/// Never a name in `set`: the portal lets the unset win over what the spawn
+/// sets. Nor an empty name or one with an equals sign, for which the portal
+/// refuses the spawn, nor one outside ASCII, which `flatpak run` refuses on
+/// its command line under a C locale. Such a variable stays, and so does
+/// one of the environment Chilpa was launched with that this process no
+/// longer has. The names sent, not their values, can be read in the
+/// sandbox's `/.flatpak-info`.
+pub(crate) fn unset_names(own: impl Iterator<Item = std::ffi::OsString>, set: &[(&'static str, String)]) -> Vec<String> {
+    let mut names: Vec<String> = own.filter_map(|name| name.into_string().ok())
+        .filter(|name| !name.is_empty() && name.is_ascii() && !name.contains('=') && !set.iter().any(|(kept, _)| kept == name))
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    names
 }
 
 /// What one spawn asks for.
@@ -139,6 +176,8 @@ pub(crate) struct Portal {
     conn: Connection,
     ledger: Arc<Ledger>,
     timeouts: Timeouts,
+    /// The version the portal answered with when this connected.
+    version: u32,
 }
 
 impl Portal {
@@ -182,7 +221,7 @@ impl Portal {
             // The bus is gone, and the portal ended every sandbox with it.
             reader.lose();
         }).map_err(|error| error.to_string())?;
-        Ok(Arc::new(Self { conn, ledger, timeouts }))
+        Ok(Arc::new(Self { conn, ledger, timeouts, version }))
     }
 
     /// True once the connection is gone: nothing it started still runs.
@@ -213,14 +252,17 @@ impl Portal {
             if *number < 3 || fds.contains_key(number) { return Err(format!("descriptor {number} is taken")); }
             fds.insert(*number, Fd::from(*fd));
         }
-        let options: HashMap<&str, Value<'_>> = HashMap::from([
+        let mut options: HashMap<&str, Value<'_>> = HashMap::from([
             ("sandbox-flags", Value::U32(0)),
             ("sandbox-expose-fd", exposed(&request.writable)),
             ("sandbox-expose-fd-ro", exposed(&request.readable)),
         ]);
+        if self.version >= UNSET_ENV_SINCE {
+            options.insert("unset-env", Value::from(unset_names(std::env::vars_os().map(|(name, _)| name), &request.env)));
+        }
         let env: HashMap<&str, &str> = request.env.iter().map(|(name, value)| (*name, value.as_str())).collect();
         let argv: Vec<Vec<u8>> = request.argv.iter().map(|arg| byte_string(arg)).collect();
-        let body = (byte_string(request.cwd.as_os_str()), argv, fds, env, flags(request.network), options);
+        let body = (byte_string(request.cwd.as_os_str()), argv, fds, env, flags(request.network, self.version), options);
         let reply = call(&self.conn, &self.ledger, Kind::Spawn, "Spawn", &body, self.timeouts.spawn)?;
         // The reader put it in the ledger when it read this answer, in the
         // order the portal sent it and its exit.

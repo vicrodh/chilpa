@@ -38,7 +38,7 @@ impl crate::Chilpa {
             "name":attribute(&a.name),"value":a.value,"scope":scope(a.scope)})).collect();
         let current = if self.casting.active() { self.casting.inspected_selection().map(|d| remote_id(d.kind,&d.id)).unwrap_or_default() }
             else if self.now.playing { state.route.as_ref().map(|r|r.device.clone()).unwrap_or_default() }
-            else { let kept = chilpa_core::settings::load().output;
+            else { let kept = self.routing.chosen_output().unwrap_or_default();
                 if kept.is_empty() { state.outputs.first().and_then(|o|o["id"].as_str()).unwrap_or_default().into() } else { kept } };
         Some((state.revision,json!({"revision":state.revision,"selection":state.selection,"name":selection_name,
             "current":current,"outputs":state.outputs,"inspection":inspection,"formats":formats,"attributes":attributes,

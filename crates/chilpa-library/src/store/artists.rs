@@ -63,7 +63,14 @@ struct Entry {
 }
 
 impl Library {
-    /// The artists with something present, by name.
+    /// Artist facet entries in artist order: by each artist's stored key,
+    /// then by name. Their labels stay as they are.
+    pub fn sort_artist_facets(&self, artists: &mut [super::browse::FacetEntry]) -> rusqlite::Result<()> {
+        self.artist_keys()?.sort_facets(artists);
+        Ok(())
+    }
+
+    /// The artists with something present, in artist order (`crate::artist_sort`).
     ///
     /// A record in several editions counts once while editions are grouped.
     pub fn artists_by_role(&self, role: ArtistRole) -> rusqlite::Result<Vec<StoredArtist>> {
@@ -145,7 +152,8 @@ impl Library {
             }
         }
         let catalog = if self.group_album_versions() { Some(self.version_catalog()?) } else { None };
-        Ok(found
+        let keys = self.artist_keys()?;
+        let mut artists: Vec<StoredArtist> = found
             .into_values()
             .map(|entry| {
                 let mut ids: Vec<i64> = entry.records.keys().copied().collect();
@@ -154,13 +162,16 @@ impl Library {
                     ids = catalog.collapse(&ids);
                 }
                 StoredArtist {
+                    sort_key: keys.key(&entry.name),
                     name: entry.name,
                     album_count: ids.len(),
                     track_count: ids.iter().filter_map(|id| entry.records.get(id)).sum(),
                     artwork_path: entry.artwork,
                 }
             })
-            .collect())
+            .collect();
+        artists.sort_by(|a, b| a.sort_key.cmp(&b.sort_key).then_with(|| crate::nocase(&a.name, &b.name)).then_with(|| a.name.cmp(&b.name)));
+        Ok(artists)
     }
 }
 

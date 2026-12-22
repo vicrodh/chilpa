@@ -156,6 +156,10 @@ struct Inner {
     /// Explicit retries waiting for native reads: at most one per running job.
     retry_after_running: HashSet<Job>,
     deferred: Vec<Deferred>,
+    /// A source playlist's order before a move its source has not answered
+    /// yet, and the order the move left. One per card, dropped when the
+    /// answer settles it or the card leaves the catalog.
+    reorders: HashMap<i64, (Vec<i64>, Vec<i64>)>,
     /// Each plugin's approved domains, which its covers are fetched within.
     domains: HashMap<String, Vec<String>>,
     dirty: bool,
@@ -257,6 +261,18 @@ impl Catalog {
         }), 1).unwrap();
         inner.store.cards.get_mut(&card_id).unwrap().tracks = Some(ids.clone());
         (card_id, ids)
+    }
+
+    /// The card's track order in the snapshot a save would write now, or
+    /// `None` when there is nothing to write.
+    #[cfg(test)]
+    pub(crate) fn saved_card_tracks(&self, id: i64) -> Option<Vec<i64>> {
+        let mut saved = None;
+        fetch::persist(self, |snapshot| {
+            saved = snapshot.cards.get(&id).and_then(|card| card.tracks.clone());
+            Ok(())
+        });
+        saved
     }
 
     /// Hands the catalog the plugin host, and starts its threads the first
@@ -562,7 +578,8 @@ impl Catalog {
     }
 
     /// Reorders a source playlist's cached tracks before a 0-based slot in the
-    /// list as it stood before the move. Returns false when nothing moves.
+    /// list as it stood before the move, and keeps the order it replaced for
+    /// `settle_card_reorder`. Returns false when nothing moves.
     pub(crate) fn reorder_card_tracks(&self, id: i64, rows: &[usize], before: usize) -> bool {
         let mut inner = self.lock();
         let Some(card) = inner.store.cards.get_mut(&id) else { return false };
@@ -583,11 +600,29 @@ impl Catalog {
         if *tracks == kept {
             return false;
         }
-        *tracks = kept;
+        let replaced = std::mem::replace(tracks, kept.clone());
+        let Inner { reorders, store, .. } = &mut *inner;
+        reorders.retain(|card, _| store.cards.contains_key(card));
+        reorders.insert(id, (replaced, kept));
         inner.dirty = true;
         drop(inner);
         self.changed();
         true
+    }
+
+    /// Settles the move waiting on the card `reference` of `plugin`. Unless
+    /// the source confirmed it, the order it replaced comes back, provided no
+    /// read of the list has replaced the order the move left.
+    pub(crate) fn settle_card_reorder(&self, plugin: &str, reference: &str, confirmed: bool) {
+        let mut inner = self.lock();
+        let Inner { reorders, store, .. } = &mut *inner;
+        let Some(id) = reorders.keys().copied().find(|id| store.cards.get(id).is_some_and(|card| card.plugin == plugin && card.identity == reference)) else { return };
+        let Some((before, after)) = reorders.remove(&id).filter(|_| !confirmed) else { return };
+        if store.cards.get(&id).and_then(|card| card.tracks.as_ref()) != Some(&after) { return; }
+        if let Some(card) = store.cards.get_mut(&id) { card.tracks = Some(before); }
+        inner.dirty = true;
+        drop(inner);
+        self.changed();
     }
 
     pub fn retry(&self, key: &str) {

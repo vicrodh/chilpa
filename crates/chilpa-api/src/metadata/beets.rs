@@ -115,7 +115,7 @@ pub(crate) fn release(candidate: &Candidate) -> Release {
     Release { provider:match from.provider { engine::Source::MusicBrainz => Provider::MusicBrainz },
         id:from.id.clone(), title:from.title.clone(), credits:from.credits.iter().map(credit).collect(), date:from.date.clone(),
         genres:from.genres.clone(), label:from.label.clone(), catalog_number:from.catalog_number.clone(), catalog_numbers:from.catalog_numbers.clone(),
-        country:from.country.clone(), barcode:from.barcode.clone(), discs:from.discs, media_titles:from.media_titles.clone(),
+        country:from.country.clone(), barcode:from.barcode.clone(), discs:from.discs, media_titles:from.media_titles.clone(), media_lengths:Vec::new(), pregap_discs:Vec::new(),
         release_group_id:from.release_group_id.clone(), url:from.url.clone(), album_composers:Vec::new(), tracks:from.tracks.iter().map(|track| ReleaseTrack {
             disc:track.disc, number:track.number, title:track.title.clone(), duration_ms:track.duration_ms,
             credits:track.credits.iter().map(credit).collect(), recording_id:track.recording_id.clone(), track_id:track.track_id.clone(),
@@ -186,7 +186,7 @@ impl Editor {
         let mut request = if probe { Request::probe() } else { request(draft, durations) };
         request.strict = crate::beets_runtime::tested_only(&self.beets.runtime);
         let Some(task) = self.beets.task(request) else { return self.refuse(chilpa_i18n::t("The previous beets lookup is still stopping.")); };
-        self.lookup_turn += 1; self.searching = true; self.loading = false;
+        self.next_lookup(); self.searching = true; self.loading = false;
         self.release = None; self.hits.clear(); self.changes.clear(); self.preview_matched = 0; self.error.clear(); self.notice.clear();
         let sent = self.ask(Job::Beets { session:self.session, turn:self.lookup_turn, task });
         if !sent { self.searching = false; self.error = said(Error::Unavailable); }
@@ -258,7 +258,7 @@ impl Chilpa {
         self.metadata.start_beets(false, &durations)
     }
     pub fn metadata_cancel_lookup(&mut self) {
-        self.metadata.beets.cancel(); self.metadata.lookup_turn += 1;
+        self.metadata.beets.cancel(); self.metadata.next_lookup();
         self.metadata.searching = false; self.metadata.loading = false; self.metadata.release = None;
         self.metadata.hits.clear(); self.metadata.changes.clear(); self.metadata.preview_matched = 0; self.metadata.selected_disc = 0;
         self.metadata.refresh();

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import QtTest
 import app.chilpa
+import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Components"
 import "../../qml/Patterns"
@@ -68,9 +69,11 @@ TestCase {
         Player.position = 0
         Player.path = "/test.wav"
         Player.paused = true
+        SettingsModel.preferences = ({})
+        Prefs.changed()
         rows(1)
     }
-    function cleanup() { Motion.reduced = false; if (deck) deck.destroy(); if (lyrics) lyrics.destroy(); deck = null; lyrics = null; wait(0) }
+    function cleanup() { Motion.reduced = false; SettingsModel.preferences = ({}); Prefs.changed(); if (deck) deck.destroy(); if (lyrics) lyrics.destroy(); deck = null; lyrics = null; wait(0) }
     function makeDeck() { deck = deckMaker.createObject(test); tryVerify(() => cover(2) !== undefined && cover(2).ready); return deck }
     function test_cover_instances_and_decode_survive_the_next_track_and_model_reset() {
         makeDeck()
@@ -313,6 +316,34 @@ TestCase {
         verify(!lyricFeed.synced)
         compare(lyricFeed.current, -1)
         compare(column.count, 2)
+    }
+    function test_full_lyrics_before_sync_setting_shows_all_lines_before_first_timestamp() {
+        const column = delayedLyrics("line", 7000)
+        Player.position = 2
+        prelude(column, true)
+
+        SettingsModel.keep("integrations.lyrics.fullBeforeSync", "true")
+        Prefs.changed()
+        compare(lyricFeed.waiting, false)
+        compare(findChild(column, "immersiveLyricsPrelude").visible, false)
+        compare(lyricFeed.current, -1, "no line is active before the first timestamp")
+        tryCompare(column, "count", 2)
+        tryVerify(() => column.itemAtIndex(0) !== null && column.itemAtIndex(1) !== null)
+        verify(!column.itemAtIndex(0).active)
+        compare(column.itemAtIndex(0).distance, 0)
+        compare(column.itemAtIndex(1).distance, 0)
+        compare(column.itemAtIndex(0).opacity, 1)
+        compare(column.itemAtIndex(1).opacity, 1)
+
+        Player.position = 7
+        Player.lyricsLine = 0
+        compare(lyricFeed.current, 0)
+        verify(column.itemAtIndex(0).active)
+
+        SettingsModel.keep("integrations.lyrics.fullBeforeSync", "false")
+        Prefs.changed()
+        Player.position = 2
+        prelude(column, true)
     }
 
 }

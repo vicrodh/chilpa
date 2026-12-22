@@ -98,6 +98,36 @@ TestCase {
         verify(HifiWizard.asked.indexOf("stopTest:") >= 0)
     }
 
+    function test_an_earlier_run_s_files_come_with_the_way_to_switch_them_off() {
+        show({ installed: false, undoCmd: "undo" })
+        verify(!child("wizardInstalled").visible, "nothing to undo on a clean machine")
+        HifiWizard.doc = JSON.stringify({ open: true, openSeq: 1, installed: true, undoCmd: "undo" })
+        tryCompare(child("wizardInstalled"), "visible", true)
+        compare(child("wizardInstalledUndo").command, "undo")
+    }
+
+    // The review switches an earlier run's files off before it writes, and
+    // holds no undo: pasted in order, it would take back what was applied.
+    function test_the_review_clears_an_earlier_run_and_the_end_offers_the_undo() {
+        show({ undoCmd: "undo", switchOffCmd: "off", dacConfigs: [{ name: "DAC", expanded: true, pipewireConf: "a", pulseConf: "b", wireplumberConf: "c", ratesAssumed: false }] })
+        goTo(3)
+        compare(child("wizardSwitchOff").command, "off")
+        verify(child("wizardSwitchOff").y < child("wizardConfigured").y, "before the files are written")
+        compare(child("wizardUndo"), null)
+        verify(child("wizardSinkFile0").visible)
+        verify(!child("wizardRatesAssumed0").visible)
+        goTo(5)
+        verify(child("wizardDoneUndo").visible)
+        compare(child("wizardDoneUndo").command, "undo")
+    }
+
+    function test_assumed_rates_offer_no_sink_file_and_say_so() {
+        show({ dacConfigs: [{ name: "DAC", expanded: true, pipewireConf: "a", pulseConf: "b", wireplumberConf: "", ratesAssumed: true }] })
+        goTo(3)
+        verify(!child("wizardSinkFile0").visible)
+        verify(child("wizardRatesAssumed0").visible)
+    }
+
     function test_every_open_starts_over_and_closing_only_hides() {
         show({})
         modal.step = 3

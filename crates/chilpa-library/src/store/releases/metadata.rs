@@ -5,6 +5,23 @@ use super::super::Library;
 use rusqlite::{OptionalExtension, functions::FunctionFlags};
 use std::path::Path;
 
+/// Where a save reconciles a file's release: the folder above its disc
+/// folders, with its folded title unless that folder is a box of scenes.
+pub(super) fn component(path: &str, title: &str) -> String {
+    let location = super::parts::location(path);
+    let folder = Path::new(&location);
+    let mut boxed = crate::album_folder::disc_folder(folder).is_some_and(|disc| disc.style == "scene");
+    let mut parent = folder.parent().unwrap_or(folder);
+    while crate::album_folder::disc_folder(parent).is_some_and(|disc| !disc.needs_confirmation) {
+        boxed |= crate::album_folder::disc_folder(parent).is_some_and(|disc| disc.style == "scene");
+        let Some(above) = parent.parent() else { break };
+        parent = above;
+    }
+    let title = if boxed { String::new() } else { super::parts::folded(title) };
+    let parent = parent.to_string_lossy();
+    format!("{}:{}{}", parent.len(), parent, title)
+}
+
 const MAX_COMPONENT_TRACKS: i64 = 32768;
 const MAX_COMPONENT_TEXT: i64 = 16 * 1024 * 1024;
 
@@ -37,29 +54,7 @@ impl Library {
             "metadata_container",
             2,
             FunctionFlags::SQLITE_DETERMINISTIC,
-            |context| {
-                let path = context.get::<String>(0)?;
-                let location = super::parts::location(&path);
-                let folder = Path::new(&location);
-                let mut boxed = crate::album_folder::disc_folder(folder)
-                    .is_some_and(|disc| disc.style == "scene");
-                let mut parent = folder.parent().unwrap_or(folder);
-                while crate::album_folder::disc_folder(parent)
-                    .is_some_and(|disc| !disc.needs_confirmation)
-                {
-                    boxed |= crate::album_folder::disc_folder(parent)
-                        .is_some_and(|disc| disc.style == "scene");
-                    let Some(above) = parent.parent() else { break };
-                    parent = above;
-                }
-                let title = if boxed {
-                    String::new()
-                } else {
-                    super::parts::folded(&context.get::<String>(1)?)
-                };
-                let parent = parent.to_string_lossy();
-                Ok(format!("{}:{}{}", parent.len(), parent, title))
-            },
+            |context| Ok(component(&context.get::<String>(0)?, &context.get::<String>(1)?)),
         )?;
         self.db.execute_batch("DROP TABLE IF EXISTS metadata_release_components;
             CREATE TEMP TABLE metadata_release_components(id INTEGER PRIMARY KEY,album INTEGER,source INTEGER,container TEXT,local_key TEXT);

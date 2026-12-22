@@ -1,0 +1,29 @@
+[package]
+name = "chilpa-discord"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# What a file and its sidecar say of its album, for the formats and the cover.
+chilpa-models.workspace = true
+chilpa-tags.workspace = true
+chilpa-library.workspace = true
+# The Cover Art Archive and MusicBrainz. The request is handed in.
+chilpa-meta.workspace = true
+# Where Discord leaves its socket, per platform (ADR-010 M3).
+chilpa-dirs.workspace = true
+serde_json = "1"
+sha2 = "0.10"
+url = "2"
+# The cover is sent as JPEG; the host decodes it.
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+# The one request with a binary body: the cover upload. The same build of
+# ureq chilpa-stream uses, so nothing new is compiled.
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+
+[dev-dependencies]
+# The covers the upload's tests write and read back.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+tempfile = "3"

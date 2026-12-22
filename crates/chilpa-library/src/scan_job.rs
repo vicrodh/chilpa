@@ -166,7 +166,49 @@ fn run(db_path: PathBuf, roots: Vec<PathBuf>, artwork_cache: Option<PathBuf>, co
             Err(error) => { events.send(ScanProgress::Failed(error.to_string())); return; }
         }
     }
+    let (wrote, cut) = sort_tag_pass(&lib, roots.last(), &control, &events, before, written);
+    accumulated.changed |= wrote;
+    if control.stopped() && (cut || !wrote) {
+        accumulated.interrupted = true;
+        events.send(ScanProgress::Interrupted(accumulated));
+        return;
+    }
     events.send(ScanProgress::Done(accumulated));
+}
+
+/// The sort tags of the files read before the library kept them, read after
+/// the roots (`Library::read_waiting_sort_tags`). The list of what is left
+/// is the pass's progress: a stop leaves the rest there for the next scan,
+/// and so do files that could not be opened and a round that fails, said on
+/// stderr; the scan itself is done all the same. Returns whether it wrote
+/// anything, and whether a stop cut it short.
+fn sort_tag_pass(lib: &Library, root: Option<&PathBuf>, control: &ScanControl, events: &Mailbox, done: usize, written: u64) -> (bool, bool) {
+    match lib.sort_tags_pending() {
+        Ok(0) => return (false, false),
+        Ok(_) => {}
+        Err(error) => {
+            eprintln!("chilpa-scan: sort tags left unread: {error}");
+            return (false, false);
+        }
+    }
+    events.send(ScanProgress::Phase { root: root.cloned().unwrap_or_default(), stage: ScanStage::Finalizing });
+    let mut rounds = 0u64;
+    let pass = lib.read_waiting_sort_tags(&|| control.stopped(), &mut || {
+        rounds += 1;
+        events.send(ScanProgress::Committed { done, written: written + rounds });
+    });
+    match pass {
+        Ok(pass) => {
+            if pass.gave_up {
+                eprintln!("chilpa-scan: sort tags left unread: a root of files that could not be opened did not answer");
+            }
+            (pass.rounds > 0, pass.stopped)
+        }
+        Err(error) => {
+            eprintln!("chilpa-scan: sort tags left unread: {error}");
+            (rounds > 0, false)
+        }
+    }
 }
 
 /// One root's scan, told in the job's terms: its counts run on from the
@@ -274,9 +316,14 @@ mod tests {
         assert!(events.contains(&ScanProgress::Counted { total: 1_130 }), "{events:?}");
     }
 
+    /// When a scan that never ends is given up on. Only a hang waits this
+    /// long: with every suite of the crate running at once, creating the
+    /// library alone has taken more than ten seconds.
+    const HANG: std::time::Duration = std::time::Duration::from_secs(180);
+
     /// Waits for the scan to finish and returns everything it reported.
     fn to_the_end(job: &ScanJob) -> Vec<ScanProgress> {
-        let limit = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let limit = std::time::Instant::now() + HANG;
         let mut events = Vec::new();
         while std::time::Instant::now() < limit {
             events.extend(job.poll());
@@ -449,7 +496,7 @@ mod tests {
         let db = std::env::temp_dir().join("chilpa-scanjob-test.db");
         let _ = std::fs::remove_file(&db);
         let job = ScanJob::start(db.clone(), PathBuf::from("/does/not/exist"), None);
-        let limit = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let limit = std::time::Instant::now() + HANG;
         let mut events = Vec::new();
         while std::time::Instant::now() < limit {
             events.extend(job.poll());

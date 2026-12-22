@@ -157,8 +157,8 @@ fn prepare_inner(state: &State, transport: &mut dyn Transport, inputs: &[Input],
         let extension = extension(input)?;
         let id = hash_text(&input.id);
         let version = digest.as_ref().map(|d| d.sha256.clone()).unwrap_or_else(|| format!("m{}", stamp.version()));
-        let generated = RelativePath::new(format!("Music/{}/{}/{:02} - {}--{}-{}.{}", component(&input.artist),
-            component(&input.album), input.track_number, component(&input.title), &id[..16], &version[..16], extension))?;
+        let generated = RelativePath::new(format!("Music/{}/{}/{} - {}--{}-{}.{}", component(&input.artist),
+            component(&input.album), input.place(), component(&input.title), &id[..16], &version[..16], extension))?;
         let path = previous.filter(|(_, r)| metadata_review || r.fingerprint == digest).map_or(generated, |(path, _)| path.clone());
         tracks.insert(input.id.clone(), path.clone());
         if desired.insert(path, (Managed { fingerprint:digest, source_stamp:Some(stamp), kind:AssetKind::Media, key:input.id.clone(),

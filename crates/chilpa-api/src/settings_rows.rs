@@ -173,7 +173,7 @@ impl Chilpa {
             self.remember_preference(key, value);
             return true;
         }
-        self.track_credits_setting(key, value) || self.playlist_grouping_setting(key, value) || self.search_preview_setting(key, value) || self.sidebar_entries_setting(key, value) || self.tray_setting(key, value) || self.discord_setting(key, value) || self.ambient_setting(key, value) || self.mini_setting(key, value) || self.immersive_setting(key, value) || self.play_indicator_setting(key, value) || self.title_ticker_setting(key, value) || self.graphics_setting(key, value) || self.normalization_setting(key, value) || self.shuffle_setting(key, value) || self.resume_setting(key, value) || self.back_button_setting(key, value) || self.device_lock_setting(key, value) || self.channel_mode_setting(key, value) || self.offline_limit_setting(key, value) || self.rating_switch_setting(key, value) || self.server_ratings_setting(key, value) || self.server_favorites_setting(key, value) || self.library_protection_setting(key, value)
+        self.lyrics_view_setting(key, value) || self.track_credits_setting(key, value) || self.playlist_grouping_setting(key, value) || self.search_preview_setting(key, value) || self.sidebar_entries_setting(key, value) || self.tray_setting(key, value) || self.discord_setting(key, value) || self.ambient_setting(key, value) || self.mini_setting(key, value) || self.immersive_setting(key, value) || self.play_indicator_setting(key, value) || self.title_ticker_setting(key, value) || self.graphics_setting(key, value) || self.normalization_setting(key, value) || self.shuffle_setting(key, value) || self.resume_setting(key, value) || self.back_button_setting(key, value) || self.device_lock_setting(key, value) || self.channel_mode_setting(key, value) || self.offline_limit_setting(key, value) || self.rating_switch_setting(key, value) || self.server_ratings_setting(key, value) || self.server_favorites_setting(key, value) || self.library_protection_setting(key, value)
     }
 
     /// A toggle's value from its preference, "true" or "false".
@@ -230,7 +230,7 @@ impl Chilpa {
                     let status=self.discogs();!status.user.is_empty() || status.checking
                 };
                 let lyrics_off = self.preference("integrations.lyrics.enabled").as_deref() == Some("false");
-                if (self.offline() && row.key.starts_with("integrations.") && row.key != "integrations.offline" && row.key != "integrations.lyrics.enabled" && !local_account_action)
+                if (self.offline() && row.key.starts_with("integrations.") && row.key != "integrations.offline" && row.key != "integrations.lyrics.enabled" && row.key != crate::lyrics_view::FULL_BEFORE_SYNC && !local_account_action)
                     || (lyrics_off && row.key.starts_with("integrations.lyrics.") && row.key != "integrations.lyrics.enabled") {
                     row.control = "fixed".into();
                 }
@@ -512,7 +512,7 @@ impl Chilpa {
                     row.control = "fixed".into();
                 }
             }
-            "integrations.lyrics.romanize" => row.value = self.pref_on(&row.key, false),
+            "integrations.lyrics.romanize" | crate::lyrics_view::FULL_BEFORE_SYNC => row.value = self.pref_on(&row.key, false),
             key if key.starts_with("integrations.lyrics.provider.") => {
                 row.value = self.pref_on(&row.key, true);
                 if self.preference("integrations.lyrics.service").as_deref() == Some("false") {

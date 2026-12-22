@@ -114,7 +114,7 @@ impl Query {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Outcome {
+pub enum Outcome {
     Found(String),
     /// A cover uploaded to a host that keeps it for so long.
     Uploaded(String, Duration),
@@ -166,10 +166,9 @@ pub(crate) fn find(query: &Query, archive: &dyn Http, musicbrainz: &Net, wanted:
     }
 }
 
-/// [`find`] on the network.
-pub(crate) fn find_online(query: &Query, wanted: &dyn Fn() -> bool) -> Outcome {
-    let http = crate::metadata::worker::Network::new();
-    find(query, &http, &Net::musicbrainz(&http), wanted)
+/// [`find`] on the host's network.
+pub(crate) fn find_online(query: &Query, http: &dyn Http, wanted: &dyn Fn() -> bool) -> Outcome {
+    find(query, http, &Net::musicbrainz(http), wanted)
 }
 
 /// One way to a cover.
@@ -191,11 +190,11 @@ pub(crate) fn find_first(steps: &[Step], wanted: &dyn Fn() -> bool, find: &dyn F
     Outcome::Missing
 }
 
-/// A way to a cover, on the network.
-pub(crate) fn find_step_online(step: &Step, wanted: &dyn Fn() -> bool) -> Outcome {
+/// A way to a cover, on the host's network.
+pub(crate) fn find_step_online(step: &Step, wanted: &dyn Fn() -> bool, host: &dyn crate::Host) -> Outcome {
     match step {
-        Step::MusicBrainz(query) => find_online(query, wanted),
-        Step::Upload(job) => super::upload::send_online(job, wanted),
+        Step::MusicBrainz(query) => find_online(query, host.http(), wanted),
+        Step::Upload(job) => super::upload::send_online(job, host, wanted),
     }
 }
 

@@ -1,16 +1,52 @@
 //! I rebuild local releases from persisted part evidence, independently of scans.
 
+mod after_save;
 mod parts;
 mod metadata;
 mod presentation;
 #[cfg(test)]
 mod migration;
+pub use after_save::Pending;
 pub(crate) use parts::location;
 use super::Library;
 use parts::Track;
 use rusqlite::params;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+
+/// The album title the assembly reads for a local track.
+const TITLE: &str = "CASE WHEN t.album_title = '' THEN a.title ELSE t.album_title END";
+
+/// Whether the assembly places a file: a path inside a container or a full one.
+fn placed(path: &str) -> bool {
+    chilpa_models::inside::is_inside(path) || Path::new(path).is_absolute()
+}
+
+/// The local tracks the assembly reads, `filter` added to what it asks.
+fn local_tracks(db: &rusqlite::Connection, filter: &str, params: impl rusqlite::Params) -> rusqlite::Result<Vec<Track>> {
+    Ok(local_rows(db, filter, params)?.into_iter().map(|(track, _, _)| track).filter(|t| placed(&t.path)).collect())
+}
+
+/// The same rows, placed or not, each with its album's own title and album
+/// artist: what the scan gives a neighbour without a title.
+fn local_rows(db: &rusqlite::Connection, filter: &str, params: impl rusqlite::Params)
+    -> rusqlite::Result<Vec<(Track, String, Option<String>)>> {
+    let mut stmt = db.prepare(&format!("SELECT t.id, t.album_id, t.source_id, t.external_id, {TITLE},
+        t.artist, t.album_credit, t.disc_number, t.disc_total, t.present,
+        CASE WHEN t.release_part = '' THEN coalesce(t.release_year, a.year) ELSE t.release_year END,
+        CASE WHEN t.release_part = '' THEN coalesce(t.release_artwork, a.artwork_path) ELSE t.release_artwork END,
+        local.group_key,local.title,local.artist,a.title,a.album_artist
+        FROM tracks t JOIN albums a ON a.id = t.album_id JOIN sources s ON s.id = t.source_id
+        LEFT JOIN local_release_members local ON local.track_id=t.id
+        WHERE s.provider = 'local' {filter} ORDER BY t.id"))?;
+    let rows = stmt.query_map(params, |r| Ok((Track { id: r.get(0)?, album: r.get(1)?, source: r.get(2)?, path: r.get(3)?,
+        title: r.get(4)?, artist: r.get(5)?, credit: r.get(6)?, disc: r.get(7)?, total: r.get(8)?,
+        present: r.get(9)?, year: r.get(10)?, artwork: r.get(11)?,
+        local:r.get::<_,Option<String>>(12)?.map(|key| Ok::<_,rusqlite::Error>((key,r.get::<_,String>(13)?,r.get::<_,String>(14)?))).transpose()? },
+        r.get(15)?, r.get(16)?)))?
+        .collect();
+    rows
+}
 
 impl Library {
     /// I never open media here. Running again with the same evidence makes no writes.
@@ -20,25 +56,8 @@ impl Library {
 
     fn assemble_release_scope(&self, scoped: bool) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
-        let tracks = {
-            let restriction = if scoped { "AND t.id IN (SELECT id FROM metadata_release_members)" } else { "" };
-            let mut stmt = tx.prepare(&format!("SELECT t.id, t.album_id, t.source_id, t.external_id,
-                CASE WHEN t.album_title = '' THEN a.title ELSE t.album_title END,
-                t.artist, t.album_credit, t.disc_number, t.disc_total, t.present,
-                CASE WHEN t.release_part = '' THEN coalesce(t.release_year, a.year) ELSE t.release_year END,
-                CASE WHEN t.release_part = '' THEN coalesce(t.release_artwork, a.artwork_path) ELSE t.release_artwork END,
-                local.group_key,local.title,local.artist
-                FROM tracks t JOIN albums a ON a.id = t.album_id JOIN sources s ON s.id = t.source_id
-                LEFT JOIN local_release_members local ON local.track_id=t.id
-                WHERE s.provider = 'local' {restriction} ORDER BY t.id"))?;
-            let rows = stmt.query_map([], |r| Ok(Track { id: r.get(0)?, album: r.get(1)?, source: r.get(2)?, path: r.get(3)?,
-                title: r.get(4)?, artist: r.get(5)?, credit: r.get(6)?, disc: r.get(7)?, total: r.get(8)?,
-                present: r.get(9)?, year: r.get(10)?, artwork: r.get(11)?,
-                local:r.get::<_,Option<String>>(12)?.map(|key| Ok::<_,rusqlite::Error>((key,r.get::<_,String>(13)?,r.get::<_,String>(14)?))).transpose()? }))?
-                .collect::<rusqlite::Result<Vec<_>>>()?.into_iter()
-                .filter(|t| chilpa_models::inside::is_inside(&t.path) || Path::new(&t.path).is_absolute()).collect();
-            rows
-        };
+        let restriction = if scoped { "AND t.id IN (SELECT id FROM metadata_release_members)" } else { "" };
+        let tracks = local_tracks(&tx, restriction, [])?;
         let (parts,releases,local_keys) = presentation::release_parts(tracks);
         let mut used = BTreeSet::new();
         let mut moved = BTreeMap::<i64, BTreeSet<i64>>::new();

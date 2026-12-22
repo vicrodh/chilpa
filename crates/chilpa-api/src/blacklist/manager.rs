@@ -42,7 +42,7 @@ fn document(list: &Blacklist, tab: u8, query: &str) -> Value {
                     || (kind == BlacklistKind::Album && fold(&entry.artist).contains(&needle))
             })
             .collect();
-        shown.sort_by_cached_key(|entry| (fold(&entry.name), entry.key.clone()));
+        shown.sort_by(|a, b| chilpa_collate::natural(&fold(&a.name), &fold(&b.name)).then_with(|| a.key.cmp(&b.key)));
         let rows: Vec<Value> = shown
             .into_iter()
             .map(|entry| match kind {

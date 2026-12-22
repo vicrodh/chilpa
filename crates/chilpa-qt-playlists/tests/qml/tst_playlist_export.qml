@@ -31,7 +31,7 @@ TestCase {
     function offered() { return menu().entries.map(entry => entry.action) }
     function message() { return findChild(exporter.contentItem, "playlistExportMessage").text }
 
-    function test_a_playlist_goes_out_with_its_files_or_as_plain_data() {
+    function test_a_playlist_goes_out_as_plain_data_or_with_its_files() {
         PlaylistManager.exportResult = {written: 3, left_out: 0, error: ""}
         actions.row(sidebar.rows.find(row => row.playlistId === 21), 0, 0)
         verify(offered().indexOf("export") >= 0 && offered().indexOf("exportPlain") >= 0, String(offered()))

@@ -68,7 +68,7 @@ pub fn playlists(net: &dyn Net, server: &Server, key: &Credential) -> Result<Pla
             if let Some(rating) = id(item, "ratingKey") {
                 let smart = item.get("smart").and_then(Value::as_bool) == Some(true);
                 let (name, description) = (string(item, "title").unwrap_or_default(), string(item, "summary").unwrap_or_default());
-                listing.found.push(Playlist { id: rating, name, description, editable: Some(!smart) });
+                listing.found.push(Playlist { id: rating, name, description, editable: Some(!smart), cover: None });
             }
         }
         offset += items.len() as u64;

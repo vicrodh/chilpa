@@ -7,7 +7,7 @@ use crate::http::{retry_after, Failure, Net};
 use crate::release::{display, Credit, Hit, Provider, Release, ReleaseTrack};
 use crate::text::{encode, is_uuid, query_escape};
 use serde_json::Value;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const API: &str = "https://musicbrainz.org/ws/2";
 
@@ -30,7 +30,7 @@ pub fn isrc_key(isrc: &str) -> Option<String> {
 }
 
 pub fn isrc_url(isrc: &str) -> Option<String> {
-    Some(format!("{API}/isrc/{}?inc=recordings&fmt=json", isrc_key(isrc)?))
+    Some(format!("{API}/isrc/{}?fmt=json", isrc_key(isrc)?))
 }
 
 fn relation_url(entity: &str, id: &str, include: &str) -> Result<String, Failure> {
@@ -85,11 +85,22 @@ fn work_composers(work: &Value) -> Result<Vec<String>, Failure> {
     Ok(names)
 }
 
+/// The most reads one ISRC may take: its own, one per recording and one per
+/// work the pass has not read yet. An ISRC shared by many recordings fails
+/// at the limit instead of reading them all.
+pub const ISRC_READS: usize = 16;
+
 /// I follow every recording's performed works, using writers only on works
 /// without a composer. Every read and retry goes through the caller's Net.
 pub fn composers_by_isrc(net: &Net, isrc: &str, works: &mut WorkCache) -> Result<Vec<String>, Failure> {
     let Some(url) = isrc_url(isrc) else { return Ok(Vec::new()); };
-    let answer = match get(net, &url) {
+    let mut reads = 0;
+    let mut read = |url: &str| {
+        reads += 1;
+        if reads > ISRC_READS { return Err(Failure::Unexpected("the ISRC takes more reads than its limit".into())); }
+        get(net, url)
+    };
+    let answer = match read(&url) {
         Err(Failure::Unexpected(reason)) if reason == "not found" => return Ok(Vec::new()),
         result => result?,
     };
@@ -100,12 +111,12 @@ pub fn composers_by_isrc(net: &Net, isrc: &str, works: &mut WorkCache) -> Result
     for recording in recordings {
         let id = recording["id"].as_str().ok_or(Failure::BadId)?;
         if !seen_recordings.insert(id) { continue; }
-        let recording = get(net, &relation_url("recording", id, "work-rels")?)?;
+        let recording = read(&relation_url("recording", id, "work-rels")?)?;
         let relations = recording["relations"].as_array().ok_or_else(|| Failure::Unexpected("no recording relations".into()))?;
         for relation in relations.iter().filter(|r| r["type"] == "performance") {
             let id = relation["work"]["id"].as_str().ok_or(Failure::BadId)?;
             if !works.entries.contains_key(id) {
-                let work = get(net, &relation_url("work", id, "artist-rels")?)?;
+                let work = read(&relation_url("work", id, "artist-rels")?)?;
                 works.insert(id, work_composers(&work)?);
             }
             for name in &works.entries[id] {
@@ -193,33 +204,62 @@ pub fn release_detailed_url(id: &str) -> Result<String, Failure> {
 }
 
 /// Fetches a release with full 3-level work hierarchy traversal and classical
-/// role classification.
+/// role classification. Work requests come out of `budget`: once it is spent
+/// the release still loads, with the works resolved so far. The release is
+/// asked for within [`crate::work_graph::RELEASE_WORK_TIME`], and not once
+/// nobody waits for it.
 pub fn release_with_works(
     net: &Net,
     id: &str,
     cache: &mut crate::work_graph::GraphCache,
+    budget: &mut crate::work_graph::Budget<'_>,
 ) -> Result<Release, Failure> {
-    let raw = get(net, &release_detailed_url(id)?)?;
+    let until = Instant::now() + crate::work_graph::RELEASE_WORK_TIME;
+    let raw = get_within(net, &release_detailed_url(id)?, Some(until), budget.stopped)?;
     let mut parsed = release_of(&raw)?;
-    crate::work_graph::enrich_release(net, &mut parsed, &raw, cache);
+    crate::work_graph::enrich_release(net, &mut parsed, &raw, cache, budget);
     Ok(parsed)
 }
 
 /// Asks, waiting out what MusicBrainz says to wait out: three tries for a
 /// "too many requests", two for a silence.
 pub(crate) fn get(net: &Net, url: &str) -> Result<Value, Failure> {
+    get_within(net, url, None, &|| false)
+}
+
+/// [`get`] that neither asks, waits nor retries past `until`, nor once
+/// `stopped` says nobody waits for the answer.
+pub(crate) fn get_within(net: &Net, url: &str, until: Option<Instant>, stopped: &dyn Fn() -> bool) -> Result<Value, Failure> {
+    let left = || match until {
+        None => Some(Duration::MAX),
+        Some(until) => until.checked_duration_since(Instant::now()).filter(|left| !left.is_zero()),
+    };
+    let may_wait = |wait: Duration| !stopped() && left().is_some_and(|left| left > wait);
+    // A told wait ends as soon as nobody waits for the answer.
+    let nap = |wait: Duration| {
+        let mut rest = wait;
+        while !rest.is_zero() && !stopped() {
+            let step = rest.min(Duration::from_millis(100));
+            (net.nap)(step);
+            rest -= step;
+        }
+    };
     let mut silences = 0;
     let mut refusals = 0;
     loop {
+        if stopped() || left().is_none() {
+            return Err(Failure::Busy(0));
+        }
         // Before every try, not only the first: a retry does not jump the line.
         net.pace.wait();
-        match net.http.get(url, "application/json", TIMEOUT, LARGEST) {
+        let Some(left) = left().filter(|_| !stopped()) else { return Err(Failure::Busy(0)) };
+        match net.http.get(url, "application/json", TIMEOUT.min(left), LARGEST) {
             Err(why) => {
                 silences += 1;
-                if silences >= 2 {
+                if silences >= 2 || !may_wait(Duration::from_secs(1)) {
                     return Err(Failure::Unreachable(why));
                 }
-                (net.nap)(Duration::from_secs(1));
+                nap(Duration::from_secs(1));
             }
             Ok(reply) if reply.status == 200 => {
                 return serde_json::from_slice(&reply.body).map_err(|e| Failure::Unexpected(e.to_string()));
@@ -227,10 +267,10 @@ pub(crate) fn get(net: &Net, url: &str) -> Result<Value, Failure> {
             Ok(reply) if reply.status == 429 || reply.status == 503 => {
                 let wait = retry_after(&reply).unwrap_or(1).min(8);
                 refusals += 1;
-                if refusals >= 3 {
+                if refusals >= 3 || !may_wait(Duration::from_secs(wait)) {
                     return Err(Failure::Busy(wait));
                 }
-                (net.nap)(Duration::from_secs(wait));
+                nap(Duration::from_secs(wait));
             }
             Ok(reply) if reply.status == 404 => return Err(Failure::Unexpected("not found".to_string())),
             Ok(reply) => return Err(Failure::Unexpected(reply.status.to_string())),
@@ -395,6 +435,17 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
         barcode: text(&value["barcode"]),
         discs: u16::try_from(media.len()).unwrap_or(1).max(1),
         media_titles: media.iter().map(|medium| text(&medium["title"])).collect(),
+        // As a tagger counts it: the medium's tracks, and its pregap, a
+        // hidden track before the first, given apart.
+        media_lengths: media.iter().map(|medium| {
+            let listed = match number(&medium["track-count"]) {
+                0 => medium["tracks"].as_array().map_or(0, |tracks| u16::try_from(tracks.len()).unwrap_or(u16::MAX)),
+                count => count,
+            };
+            listed.saturating_add(u16::from(medium["pregap"].is_object()))
+        }).collect(),
+        pregap_discs: media.iter().enumerate().filter(|(_, medium)| medium["pregap"].is_object())
+            .map(|(at, medium)| match number(&medium["position"]) { 0 => u16::try_from(at + 1).unwrap_or(u16::MAX), disc => disc }).collect(),
         release_group_id: text(&value["release-group"]["id"]),
         album_composers: Vec::new(),
         tracks,
@@ -562,6 +613,20 @@ mod tests {
         assert_eq!(release.media_titles, ["Scene 1", "Scene 2"]);
         assert_eq!(release.tracks.iter().map(|track| (track.disc, track.number)).collect::<Vec<_>>(), [(1, 1), (2, 1)]);
         assert!(numbered_catalogs(vec!["SVWC-1011".into(), "OTHER-500".into()], 2).is_empty());
+    }
+
+    #[test]
+    fn a_medium_counts_its_pregap_as_a_tagger_does() {
+        let value: Value = serde_json::from_str(r#"{
+            "id":"37478189-f215-47ac-8138-288d9af97224", "title":"Hidden",
+            "media":[{"position":1,"track-count":2,"pregap":{"position":0,"number":"0","title":"Hidden"},
+                      "tracks":[{"position":1,"title":"First"},{"position":2,"title":"Second"}]},
+                     {"position":2,"tracks":[{"position":1,"title":"Third"}]}]
+        }"#).unwrap();
+        let release = release_of(&value).unwrap();
+        assert_eq!(release.media_lengths, [3, 1]);
+        assert_eq!(release.pregap_discs, [1]);
+        assert_eq!(release.tracks.len(), 3, "the pregap is no track of the form");
     }
 
     #[test]

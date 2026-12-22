@@ -35,7 +35,7 @@ const REFRESH_EVERY: Duration = Duration::from_secs(5);
 /// things, the window once took the empty list of the snapshot before the
 /// answer together with the "answered" of the one after it, and played to
 /// an output called nothing.
-#[derive(Default, PartialEq)]
+#[derive(PartialEq)]
 pub(crate) struct Found {
     /// Whether the stacks have answered. False only in the snapshot that
     /// stands before they have, which is the one empty list that means "not
@@ -45,6 +45,15 @@ pub(crate) struct Found {
     pub(crate) outputs: Vec<chilpa_core::Output>,
     /// The stacks whose outputs were cut at the core's cap.
     pub(crate) clipped: Vec<chilpa_core::backends::StackKind>,
+    /// The physical device each offered output reaches, told on the
+    /// listing's thread: it reads the machine and may ask the sound server.
+    pub(crate) devices: chilpa_output_routing::Inventory,
+}
+
+impl Default for Found {
+    fn default() -> Self {
+        Self { listed: false, stacks: Vec::new(), outputs: Vec::new(), clipped: Vec::new(), devices: Default::default() }
+    }
 }
 
 /// What surveys the stacks: the real thing, or a test's stand-in for it.
@@ -145,9 +154,11 @@ pub(crate) struct Listing {
 impl Listing {
     /// Starts listing the machine's stacks.
     pub(crate) fn new() -> Self {
-        Self::with(Arc::new(|| {
+        let identifier = chilpa_output_routing::Identifier::default();
+        Self::with(Arc::new(move || {
             let found = chilpa_core::inventory();
-            Found { listed: true, stacks: found.stacks, outputs: found.outputs, clipped: found.clipped }
+            let devices = identifier.identify(found.outputs.iter().filter(|o| super::offered(o)).map(|o| o.id.as_str()));
+            Found { listed: true, stacks: found.stacks, outputs: found.outputs, clipped: found.clipped, devices }
         }))
     }
 
@@ -294,11 +305,10 @@ impl Listing {
     /// A publication is checked in short slices, so one that lands between
     /// the check and the wait costs a slice, not the whole patience.
     pub(crate) fn fresh(&self, patience: Duration) -> Option<Arc<Found>> {
-        let wanted = self.shared.begun.load(Ordering::Acquire) + 1;
-        self.ask();
+        let wanted = self.ask_fresh();
         let deadline = Instant::now() + patience;
         let mut found = lock(&self.shared.found);
-        while self.shared.standing.load(Ordering::Acquire) < wanted {
+        while !self.landed(wanted) {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return None;
@@ -307,6 +317,20 @@ impl Listing {
             found = self.shared.answered.wait_timeout(found, slice).unwrap_or_else(|e| e.into_inner()).0;
         }
         Some(Arc::clone(&found))
+    }
+
+    /// Asks for a listing made entirely after this call, as `fresh` does,
+    /// and waits for nothing: the number that listing carries, for `landed`.
+    pub(crate) fn ask_fresh(&self) -> u64 {
+        let ticket = self.shared.begun.load(Ordering::Acquire) + 1;
+        self.ask();
+        ticket
+    }
+
+    /// Whether the listing `ask_fresh` numbered `ticket`, or a later one,
+    /// stands.
+    pub(crate) fn landed(&self, ticket: u64) -> bool {
+        self.shared.standing.load(Ordering::Acquire) >= ticket
     }
 
     #[cfg(test)]
@@ -407,7 +431,8 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn answered(outputs: Vec<chilpa_core::Output>) -> Found {
-        Found { listed: true, stacks: Vec::new(), outputs, clipped: Vec::new() }
+        let devices = chilpa_output_routing::Inventory::of_ids(outputs.iter().map(|o| o.id.as_str()));
+        Found { listed: true, stacks: Vec::new(), outputs, clipped: Vec::new(), devices }
     }
 
     /// A survey that counts its calls and waits at the gate on each one.

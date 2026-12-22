@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod support;
+
 struct Fixture { directory: PathBuf, path: PathBuf }
 
 impl Drop for Fixture {
@@ -29,7 +31,7 @@ fn fixture(extension: &str, variant: &str) -> Option<Fixture> {
             "anullsrc=r=44100:cl=stereo","-t","0.2","-c:a",codec,"-metadata","title=Preservation fixture",
             "-metadata","genre=Heavy Metal"]).arg(&fixture.path).output();
         if !made.is_ok_and(|output|output.status.success()) {
-            eprintln!("ffmpeg cannot generate this fixture; skipped {extension}");
+            support::without_ffmpeg(&format!("a {extension} fixture"));
             return None;
         }
     }

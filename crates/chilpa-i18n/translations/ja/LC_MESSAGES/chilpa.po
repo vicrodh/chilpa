@@ -172,6 +172,12 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr "このアルバムのファイルにはこの一致結果に対応するトラックがないため、アルバムの項目は入力しません。"
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr "このアルバムのファイルが別のトラックまたは別のリリースであることを示しているため、この一致結果からは何も入力しません。"
+
 msgid "A folder chosen before"
 msgstr "以前に選んだフォルダ"
 
@@ -1591,6 +1597,9 @@ msgstr "ストレージを識別中"
 msgid "Checking the account…"
 msgstr "アカウントを確認中…"
 
+msgid "Checking the record before saving…"
+msgstr "保存する前にアルバムを確認しています…"
+
 msgid "Checking the result…"
 msgstr "結果を確認しています…"
 
@@ -2283,6 +2292,9 @@ msgstr ""
 
 msgid "Conductors credited across your recordings and works."
 msgstr ""
+
+msgid "Config files from an earlier run are in place"
+msgstr "以前の実行で作成した設定ファイルがあります"
 
 msgid "Config files you can create:"
 msgstr "作成できる設定ファイル："
@@ -2988,6 +3000,9 @@ msgstr "スキャンを破棄"
 
 msgid "Display settings"
 msgstr "表示設定"
+
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "最初のタイムスタンプ付き歌詞が始まるまで待機せず、同期歌詞全体を表示します。初期設定では無効です。"
 
 msgid "Distribution"
 msgstr "ディストリビューション"
@@ -4229,6 +4244,9 @@ msgstr "識別情報と出所"
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr "初めての音楽ソースなら、完了するまで待つことをおすすめします。表示されたものはその間も再生できます。"
 
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr "以前にこのウィザードを実行した場合：以前のファイルを無効にする"
+
 msgid "Ignore existing sidecars"
 msgstr "既存のサイドカーを無視"
 
@@ -5012,6 +5030,9 @@ msgstr "ログ"
 msgid "Look"
 msgstr "見た目"
 
+msgid "Look for audio outputs again"
+msgstr "オーディオ出力を再検索"
+
 msgid "Look for changes"
 msgstr "変更を確認"
 
@@ -5122,6 +5143,9 @@ msgstr "歌詞表示"
 
 msgid "Lyrics without one are sent to Chilpa's lyrics API."
 msgstr "翻訳のない歌詞は、Chilpaの歌詞APIに送信されます。"
+
+msgid "M3U playlist"
+msgstr "M3U プレイリスト"
 
 msgid "M3U8 playlist"
 msgstr "M3U8 プレイリスト"
@@ -6566,6 +6590,9 @@ msgstr "出力形式"
 msgid "Output identity could not be saved."
 msgstr "出力の識別情報を保存できませんでした。"
 
+msgid "Output switched to {}."
+msgstr "出力を {} に切り替えました。"
+
 msgid "Overture"
 msgstr "序曲"
 
@@ -6716,8 +6743,8 @@ msgstr "テーマを選ぶか、「システム」のままにしてデスクト
 msgid "Pick at least one tag for the list."
 msgstr "リストにはタグを1つ以上選んでください。"
 
-msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
-msgstr "次の曲を直前の曲に近いものから選びます。共通のジャンル、近い年、似たテンポとラウドネスで、同じアーティストが2回続くことはありません。ライブラリを初めて読み込んだ後から有効になります。アルバムやプレイリストを再生した場合は元の順序のままです。"
+msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."
+msgstr "次の曲を直前の曲に近いものから選びます。共通のジャンル、近い年、似たテンポとラウドネスで、同じアーティストが2回続くことはありません。ライブラリを初めて読み込んだ後から有効になります。"
 
 msgid "Pictures"
 msgstr "画像"
@@ -8023,6 +8050,12 @@ msgstr "カバーを保存"
 msgid "Save the image"
 msgstr "画像を保存"
 
+msgid "Save the pending album grouping before applying a release match."
+msgstr "リリースの一致結果を適用する前に、保留中のアルバムのグループ化を保存してください。"
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr "ファイルのリリースを変更する前に、保留中のアルバムのグループ化を保存してください。"
+
 msgid "Save the queue to this server"
 msgstr "キューをこのサーバーに保存"
 
@@ -8501,6 +8534,9 @@ msgstr "作曲者を表示"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "各プレイリストフォルダーを、選んだ色で表示します。"
+
+msgid "Show full lyrics before sync starts"
+msgstr "同期開始前に歌詞全体を表示"
 
 msgid "Show genre"
 msgstr "ジャンルを表示"
@@ -9577,6 +9613,12 @@ msgstr "出力はまだ再生中です"
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "この出力ではChilpaだけが再生されます。他のプログラムは、解放されるまで待ちます。"
 
+msgid "The output was disconnected."
+msgstr "出力が切断されました。"
+
+msgid "The output was disconnected; switched to {}."
+msgstr "出力が切断されたため、{} に切り替えました。"
+
 msgid "The people behind the music in your library."
 msgstr ""
 
@@ -9767,8 +9809,14 @@ msgstr ""
 msgid "The selected file is no longer in the current selection."
 msgstr ""
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr "選択したファイルにはすでにこれらの値があるため、何も変わりません。"
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr ""
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
+msgstr "選択したファイルは別のトラックであることを示しているため、この一致結果からは何も入力しません。"
 
 msgid "The selected hardware volume control is gone."
 msgstr "選択したハードウェア音量コントロールがなくなりました。"
@@ -9921,6 +9969,9 @@ msgstr "これらのアルバムのバーコードがMusicBrainzに送信され�
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "これらの曲のISRCがMusicBrainzに送信されます。"
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr "これらはChilpaだけでなく、すべてのプログラムのPipeWireを変更します。適用後に音が出なくなった場合は、下のコマンドで無効にしてください。読み込まれないようにファイル名を変更します。"
+
 msgid "Third-party"
 msgstr "サードパーティ製"
 
@@ -9941,6 +9992,9 @@ msgstr "このアドレスは別のサーバーのものです。"
 
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr ""
+
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "このアルバムは確認するファイルが多すぎるため、この一致結果からは何も入力しません。"
 
 msgid "This album is no longer in the current view."
 msgstr "このアルバムは現在の表示にありません。"
@@ -9965,6 +10019,9 @@ msgstr ""
 
 msgid "This candidate proposal is invalid."
 msgstr ""
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
+msgstr "このカードのレートを読み取れなかったため、一般的なレートを仮定し、DACにレートを固定するファイルは用意しません。"
 
 msgid "This chapter format is not supported."
 msgstr "このチャプター形式には対応していません。"
@@ -10019,6 +10076,9 @@ msgstr ""
 
 msgid "This file path cannot be represented in the metadata editor."
 msgstr ""
+
+msgid "This file says it is another track, so it takes nothing from this match."
+msgstr "このファイルは別のトラックであることを示しているため、この一致結果からは何も受け取りません。"
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr ""
@@ -10349,6 +10409,9 @@ msgstr "ジャンルをブロックするには、メニューから「このジ
 
 msgid "To block an album, open its menu and choose Block this album."
 msgstr "アルバムをブロックするには、メニューから「このアルバムをブロック」を選択してください。"
+
+msgid "To go back: switch the wizard's config files off"
+msgstr "元に戻すには：ウィザードの設定ファイルを無効にする"
 
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "アーティストを非表示にするには、そのページでメニューを使用してください。"
@@ -13065,6 +13128,9 @@ msgstr "{}をコピーできませんでした: {}"
 msgid "{} could not be reached; try again"
 msgstr "{}に接続できませんでした。もう一度お試しください"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "{} を読み取れなかったため、この一致結果からは何も入力しません。"
+
 msgid "{} could not be removed"
 msgstr "{}を削除できませんでした"
 
@@ -13307,6 +13373,9 @@ msgstr[0] "他{}件のプレイリスト..."
 
 msgid "{} musical bits"
 msgstr "音源のビット深度：{}ビット"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} が別のリリースを示しているため、この一致結果からは何も入力しません。"
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{}はアカウントを受け付けなくなりました。もう一度接続してください"
@@ -13554,6 +13623,9 @@ msgstr[0] "{}週間"
 msgid "{} work"
 msgid_plural "{} works"
 msgstr[0] ""
+
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr "{} は保存すると別のアルバムに入るため、この一致結果からは何も入力しません。"
 
 msgid "{} year"
 msgid_plural "{} years"

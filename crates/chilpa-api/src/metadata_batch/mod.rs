@@ -6,6 +6,8 @@
 //! Release reconciliation adds one component (32768 tracks, 16 MiB text) and
 //! indexed temporary SQLite tables (1 GiB). Its connection uses library pragmas.
 mod candidate;
+#[cfg(test)]
+mod candidate_tests;
 mod fields;
 mod files;
 mod grouping;
@@ -14,7 +16,13 @@ mod lookup;
 mod model;
 mod plans;
 mod progress;
+mod scope;
+#[cfg(test)]
+mod scope_tests;
 pub use progress::{MetadataBatchPhase, MetadataBatchProgress};
+// The editor judges the album its save leaves the way the batch does.
+pub(crate) use candidate::decide;
+pub(crate) use scope::album_of;
 #[cfg(test)]
 mod tests;
 mod worker;

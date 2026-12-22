@@ -29,6 +29,7 @@ impl Library {
             params![album_id, now],
         )?;
         tx.execute("UPDATE tracks SET present = 0 WHERE album_id = ?1 AND present <> 0", params![album_id])?;
+        super::composer_identity::mark_stale(&tx)?;
         tx.finish()?;
         Ok(taken)
     }
@@ -39,7 +40,7 @@ impl Library {
             "SELECT a.id, a.title, a.album_artist,
                     coalesce(a.artwork_path, max(t.release_artwork), ''), count(*), max(r.removed_at)
              FROM removed_tracks r JOIN tracks t ON t.id = r.track_id JOIN albums a ON a.id = t.album_id
-             GROUP BY a.id ORDER BY max(r.removed_at) DESC, a.title",
+             GROUP BY a.id ORDER BY max(r.removed_at) DESC, a.title_key",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok(RemovedAlbum {
@@ -68,6 +69,7 @@ impl Library {
             "DELETE FROM removed_tracks WHERE track_id IN (SELECT id FROM tracks WHERE album_id = ?1)",
             params![album_id],
         )?;
+        super::composer_identity::mark_stale(&tx)?;
         tx.finish()?;
         Ok(back)
     }

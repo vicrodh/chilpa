@@ -268,13 +268,15 @@ pub struct Found {
 /// most played first. `ascending` is each order's own way; the other way
 /// round turns the whole list. A playlist keeps no date for an entry, so
 /// when each came in is its place in the list, as QBZ reads it.
-pub fn sort_playlist_rows(rows: &mut [TrackRow], order: &str, ascending: bool) {
+pub fn sort_playlist_rows(rows: &mut [TrackRow], order: &str, ascending: bool, artists: &chilpa_library::ArtistKeys) {
+    use chilpa_collate::natural;
     match order {
-        "title" => rows.sort_by_key(|row| row.title.to_lowercase()),
-        "artist" => rows.sort_by_key(|row| (row.artist.to_lowercase(), row.title.to_lowercase())),
-        "album" => rows.sort_by_key(|row| (row.album.to_lowercase(), row.number, row.title.to_lowercase())),
+        "title" => rows.sort_by(|a, b| natural(&a.title, &b.title)),
+        // Where the library files each artist, the same key every list uses.
+        "artist" => rows.sort_by_cached_key(|row| (artists.key(&row.artist), row.artist.to_ascii_lowercase(), chilpa_library::title_key(&row.title))),
+        "album" => rows.sort_by(|a, b| natural(&a.album, &b.album).then(a.number.cmp(&b.number)).then_with(|| natural(&a.title, &b.title))),
         "duration" => rows.sort_by_key(|row| row.duration_ms),
-        "plays" => rows.sort_by_key(|row| (std::cmp::Reverse(row.plays), row.title.to_lowercase())),
+        "plays" => rows.sort_by(|a, b| b.plays.cmp(&a.plays).then_with(|| natural(&a.title, &b.title))),
         "added" => rows.reverse(),
         _ => {}
     }
@@ -287,7 +289,7 @@ pub fn sort_playlist_rows(rows: &mut [TrackRow], order: &str, ascending: bool) {
 /// is one, over the cover of a record of theirs.
 pub(crate) fn artist_of(a: chilpa_library::StoredArtist, pictures: &chilpa_library::store::artwork::ArtistPictures) -> crate::Artist {
     let artwork_path = pictures.of(&a.name).map(str::to_string).or(a.artwork_path).unwrap_or_default();
-    crate::Artist { name: a.name, album_count: a.album_count, track_count: a.track_count, artwork_path }
+    crate::Artist { name: a.name, album_count: a.album_count, track_count: a.track_count, artwork_path, sort_key: a.sort_key }
 }
 
 /// Folders side by side that each hold part of one record -- the discs of a
@@ -753,17 +755,24 @@ impl Reader {
     }
 
     pub(crate) fn library_snapshot(&self, filter: &Filter, order: TrackOrder, index: &crate::library_sources::SourceIndex,
-        facets: Option<&mut Facets>, letters_by: Option<&str>) -> (Snapshot, Vec<(usize, String)>) {
-        if index.items.is_empty() && letters_by.is_none() { return (self.snapshot(filter, order), Vec::new()); }
+        facets: Option<&mut Facets>, letters_by: Option<&str>) -> (Snapshot, Vec<(usize, String)>, Vec<(String, usize)>) {
+        if index.items.is_empty() && letters_by.is_none() { return (self.snapshot(filter, order), Vec::new(), Vec::new()); }
         let stars = crate::library_sources::Stars::read(&self.lib, index);
         let held = self.copy_grouping();
         let grouping = held.as_ref().map(|(library, versions, chosen)| crate::library_sources::Grouping { library, versions: *versions, chosen });
-        if let Some(facets) = facets { crate::library_sources::merge_facets(facets, filter, index, &stars, grouping); }
+        if let Some(facets) = facets {
+            crate::library_sources::merge_facets(facets, filter, index, &stars, grouping);
+            // A source's artists join by name; the column keeps artist order.
+            if !index.items.is_empty() {
+                self.lib.sort_artist_facets(&mut facets.artists).unwrap_or_else(|e| eprintln!("chilpa-queries: artist order failed: {e}"));
+            }
+        }
         let (local, keys) = self.lib.keyed_snapshot(filter, order).unwrap_or_else(|e| {
             eprintln!("chilpa-queries: library snapshot failed: {e}");
             Default::default()
         });
-        crate::library_sources::merge_snapshot(local, keys, filter, order, index, &stars, letters_by, grouping)
+        let artists = if index.items.is_empty() { Default::default() } else { self.lib.artist_keys().unwrap_or_default() };
+        crate::library_sources::merge_snapshot(local, keys, filter, order, index, &stars, letters_by, grouping, &artists)
     }
 
     /// The visible selection and its unfiltered baseline from the same source index.
@@ -848,7 +857,7 @@ impl Reader {
                 artist.albums += loose.albums;
             } else { artists.push(loose); }
         }
-        artists.sort_by(|a, b| chilpa_library::store::order_keys::nocase(&a.label, &b.label));
+        self.lib.sort_artist_facets(&mut artists).unwrap_or_else(|e| eprintln!("chilpa-queries: artist order failed: {e}"));
         let sources = read!(match shared { Some(sources) => Ok(sources.clone()), None => self.lib.facet_sources() });
         let years = read!(self.lib.facet_years_matching(&crate::library_query::facet_filter(f, "year")));
         Some(Facets {
@@ -1050,7 +1059,11 @@ impl Chilpa {
     /// persisted order and is the only order that may be edited.
     pub fn playlist_rows_sorted(&mut self, playlist_id: i64, order: &str, ascending: bool) -> Vec<TrackRow> {
         let mut rows = self.playlist_rows(playlist_id);
-        sort_playlist_rows(&mut rows, order, ascending);
+        let artists = match self.library() {
+            Some(lib) if order == "artist" => lib.artist_keys().unwrap_or_default(),
+            _ => Default::default(),
+        };
+        sort_playlist_rows(&mut rows, order, ascending, &artists);
         rows
     }
 
@@ -1140,8 +1153,8 @@ impl Chilpa {
     pub fn album_track_entries(&mut self, album_id: i64) -> Vec<TrackEntry> {
         let rows = self.album_track_rows(album_id);
         let said = if album_id > 0 && crate::discs::several(&rows) { self.library().and_then(|lib| lib.album_discs(album_id).ok()).unwrap_or_default() } else { Vec::new() };
-        let (_, genres, composers) = self.role_inputs(album_id, &rows);
-        crate::album_page::entries(rows, said, crate::discovery::album_is_classical(&genres, &composers), |name| album_id > 0 && self.has_artist(name))
+        let (_, genres, _) = self.role_inputs(album_id, &rows);
+        crate::album_page::entries(rows, said, chilpa_genres::any_classical(&genres), |name| album_id > 0 && self.has_artist(name))
     }
 
     /// The most played tracks. What never played is not "most played".
@@ -1217,22 +1230,24 @@ impl Chilpa {
         self.library().and_then(|lib| lib.album_quality(id).ok()).unwrap_or_default()
     }
 
-    /// The output that is remembered, or the first one there is. The boolean
-    /// is retained at this facade boundary until its callers migrate; it is
+    /// The output plays go to: what stands in while the wanted one is away,
+    /// else the wanted one, or the first one there is. The boolean is
+    /// retained at this facade boundary until its callers migrate; it is
     /// always false because bit-perfect is a result, not a requested mode.
     pub fn chosen_output(&self) -> (String, bool) {
-        let s = chilpa_core::settings::load();
-        let output = if s.output.is_empty() { self.device_or_first() } else { s.output };
+        let output = self.routing.chosen_output().filter(|output| !output.is_empty()).unwrap_or_else(|| self.device_or_first());
         (output, false)
     }
 
-    /// Plays those files as the queue, starting at `start`. What comes before
-    /// it stays in the queue, so going back reaches it.
+    /// Plays those files as the queue. Shuffle turns shuffle on and starts
+    /// anywhere in the list. Play leaves shuffle as it was, as QBZ's Play
+    /// does: on, the list starts at its first track and the rest of it is
+    /// shuffled.
     pub fn play_list(&mut self, paths: &[String], shuffled: bool) {
         let kept = self.playable(paths);
         if kept.is_empty() { return; }
-        self.shuffle = shuffled;
-        let first = self.replace_queue_from(kept, None);
+        self.shuffle |= shuffled;
+        let first = self.replace_queue_from(kept, if shuffled { None } else { Some(0) });
         let (device, exact) = self.chosen_output();
         self.spawn(first, &device, exact);
     }

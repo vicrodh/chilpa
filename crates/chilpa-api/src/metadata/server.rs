@@ -525,6 +525,7 @@ impl Chilpa {
             }
             let words = self.metadata.draft.as_ref().map(|draft| super::hosted::words(draft, &homes)).unwrap_or_default();
             let landed = self.library().map(|lib| super::hosted::land(lib, &homes, None, now, &words));
+            self.settle_composers_later();
             let editor = &mut self.metadata;
             match landed {
                 Some((_, Some(why))) => return editor.refuse(why),
@@ -544,7 +545,7 @@ impl Chilpa {
         editor.progress = (0, 0);
         editor.error.clear();
         editor.notice.clear();
-        editor.lookup_turn += 1;
+        editor.next_lookup();
         editor.artwork_turn += 1;
         editor.searching = false;
         editor.loading = false;
@@ -607,6 +608,7 @@ impl Chilpa {
                 }
             }
         }
+        self.settle_composers_later();
         let reached = outcome.sent + usize::from(outcome.cover_sent);
         let editor = &mut self.metadata;
         editor.forget();

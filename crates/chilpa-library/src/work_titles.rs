@@ -25,6 +25,7 @@ const SECTION_WORDS: &[&str] = &[
 const NUMBERED_PREFIXES: &[&str] = &[
     "op", "opus", "bwv", "k", "kv", "hob", "d", "rv", "hwv", "wwv", "buxwv", "twv", "woo", "s",
     "sz", "l", "jlb", "wq", "h", "b", "z", "p", "t", "fwv", "swv", "mwv", "anh", "bb", "ms", "trv",
+    "fk", "th", "zwv", "wab", "lwv",
 ];
 
 const TEMPO_MOVEMENT_WORDS: &[&str] = &[
@@ -307,8 +308,12 @@ fn matches_composer(prefix: &str, composers: &[String]) -> bool {
     let prefix_tokens = composer_tokens(prefix);
     if prefix_tokens.is_empty() { return false; }
     let prefix_folded = folded_words(prefix);
+    let prefix_known = crate::classical::composer(prefix).map(|known| known.name);
     composers.iter().any(|name| {
         if name.trim().is_empty() { return false; }
+        if prefix_known.is_some() && prefix_known == crate::classical::composer(name).map(|known| known.name) {
+            return true;
+        }
         if folded_words(name) == prefix_folded { return true; }
         let name_tokens = composer_tokens(name);
         !name_tokens.is_empty()
@@ -454,67 +459,6 @@ fn without_qualifiers(text: &str) -> &str {
         }
         if text == before { return text; }
     }
-}
-
-/// Short catalogue prefixes valid only when paired with their composer.
-const COMPOSER_CATALOGS: &[(&str, &str)] = &[
-    ("bwv", "bach"),
-    ("k", "mozart"),
-    ("kv", "mozart"),
-    ("hwv", "handel"),
-    ("rv", "vivaldi"),
-    ("d", "schubert"),
-    ("hob", "haydn"),
-    ("h", "haydn"),
-    ("woo", "beethoven"),
-    ("s", "liszt"),
-    ("sz", "bartok"),
-    ("b", "dvorak"),
-    ("trv", "strauss"),
-    ("ms", "paganini"),
-];
-
-fn prefix_matches_composer(prefix: &str, composers: &[String]) -> bool {
-    let lower = prefix.to_ascii_lowercase();
-    if matches!(lower.as_str(), "op" | "opus") {
-        return true;
-    }
-    let Some((_, surname)) = COMPOSER_CATALOGS.iter().find(|(code, _)| *code == lower) else {
-        return NUMBERED_PREFIXES.iter().any(|known| known.eq_ignore_ascii_case(&lower));
-    };
-    composers.iter().any(|name| {
-        let folded = fold(name);
-        folded.split(|c: char| !c.is_alphanumeric()).any(|word| word == *surname)
-    })
-}
-
-/// Extracts a work's catalogue number when the prefix matches `composers`.
-/// Short ambiguous prefixes like `D.`, `K.`, `S.`, `B.`, `H.`, `MS` only match
-/// when paired with their corresponding composer.
-pub fn catalogue_number_for(work: &str, composers: &[String]) -> Option<String> {
-    let is_num = |text: &str| {
-        text.chars().next().is_some_and(|c| c.is_ascii_digit() || matches!(c, 'I' | 'V' | 'X'))
-    };
-    fn clean_num(text: &str) -> &str {
-        text.trim_end_matches([',', ';', ')', ']'])
-    }
-    let mut previous: Option<&str> = None;
-    for word in work.split(|c: char| c.is_whitespace() || matches!(c, ',' | '(' | ')')).filter(|w| !w.is_empty()) {
-        if let Some((name, rest)) = word.split_once('.') {
-            if !name.is_empty() && name.len() <= 5 && prefix_matches_composer(name, composers) && is_num(rest) {
-                return Some(format!("{name}. {}", clean_num(rest)));
-            }
-        }
-        if let Some(prev) = previous {
-            let trimmed = prev.trim_end_matches('.');
-            if !trimmed.is_empty() && trimmed.len() <= 5 && prefix_matches_composer(trimmed, composers) && is_num(word) {
-                let dot = if prev.ends_with('.') { "." } else { "" };
-                return Some(format!("{trimmed}{dot} {}", clean_num(word)));
-            }
-        }
-        previous = Some(word);
-    }
-    None
 }
 
 /// Whether a work carries a catalogue number: "Op. 67", "BWV 887", "K. 618".

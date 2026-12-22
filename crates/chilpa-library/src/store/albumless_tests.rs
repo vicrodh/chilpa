@@ -22,6 +22,7 @@ fn library() -> Library {
         lib.set_track_genres(id, &["Jazz".into()]).unwrap();
         lib.set_track_composers(id, &["Writer".into()]).unwrap();
     }
+    lib.rebuild_composers().unwrap();
     lib
 }
 
@@ -92,5 +93,94 @@ fn keyed_order_matches_sql_with_missing_records_and_each_group() {
             assert_eq!(snapshot.ids.len(), 3);
             assert!(keys.windows(2).all(|pair| !order.compare(group, &pair[0], &pair[1]).is_gt()), "{group} {order:?}");
         }
+    }
+}
+
+/// Records credited to four artists and a guest, loose tracks by name, by a
+/// credit split into two parts and with `_` and `%` in their names, some
+/// gone and some on a source turned off.
+fn credited() -> Library {
+    let lib = Library::in_memory().unwrap();
+    let db = lib.connection();
+    let local = lib.source_id("local", "default").unwrap();
+    let off = lib.source_id("server", "off").unwrap();
+    db.execute("UPDATE sources SET enabled = 0 WHERE id = ?1", [off]).unwrap();
+    db.execute_batch("INSERT INTO credit_parts(credit,position,name,origin) VALUES
+        ('Duo X & Duo Y',0,'Duo X','stated'), ('Duo X & Duo Y',1,'Duo Y','stated')").unwrap();
+    for id in 1..=12_i64 {
+        db.execute("INSERT INTO albums(id,title,album_artist,year) VALUES(?1,?2,?3,2000)",
+            params![id, format!("Record {id}"), format!("Artist {}", id % 4)]).unwrap();
+        db.execute("INSERT INTO album_artist_rollup(album_id,artist,tracks) VALUES(?1,?2,1)", params![id, format!("Artist {}", id % 4)]).unwrap();
+    }
+    db.execute("INSERT INTO album_artist_rollup(album_id,artist,tracks) VALUES(5,'Guest',1)", []).unwrap();
+    for id in 1..=120_i64 {
+        let album = (id % 3 != 0).then_some(1 + id % 12);
+        let artist = ["Artist 1", "artist 2", "Guest", "Solo", "", "Duo X & Duo Y", "Under_score", "100% Pure"][(id % 8) as usize];
+        let source = if id % 11 == 0 { off } else { local };
+        db.execute("INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,present,duration_ms,added_at)
+            VALUES(?1,?2,?3,?4,?5,?6,?7,1000,1)",
+            params![id, source, format!("/music/{id}.flac"), format!("Song {id}"), artist, album, i64::from(id % 7 != 0)]).unwrap();
+    }
+    lib
+}
+
+/// Choosing artists picks the tracks the `OR` between a record's credits and
+/// a loose track's artist picked, by name in any case, by more names than
+/// are read by id, and by a header search with `_` and `%` in it.
+#[test]
+fn choosing_artists_picks_the_tracks_the_or_over_records_and_loose_tracks_picked() {
+    let lib = credited();
+    let db = lib.connection();
+    let ids = |sql: &str, args: Vec<Box<dyn rusqlite::ToSql>>| -> Vec<i64> {
+        let mut stmt = db.prepare(sql).unwrap();
+        let rows = stmt.query_map(rusqlite::params_from_iter(args.iter()), |r| r.get(0)).unwrap();
+        rows.map(Result::unwrap).collect()
+    };
+    let before = |suffix: &str| format!("(a.id IN (SELECT album_id FROM album_artist_rollup WHERE artist {suffix})
+        OR t.id IN (SELECT track_id FROM ({}) WHERE artist {suffix}))", super::albumless::ARTISTS);
+    let from = "SELECT t.id FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+        WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1)";
+    let mut cases = Vec::new();
+    for names in [vec!["Artist 1"], vec!["ARTIST 2", "guest"], vec!["Solo"], vec!["Nobody"], vec!["duo y"],
+                  vec!["Artist 0", "Artist 1", "artist 2", "Artist 3", "Guest", "Duo X"]] {
+        let filter = Filter { artists: names.iter().map(|n| n.to_string()).collect(), ..Filter::default() };
+        let marks = vec!["?"; names.len()].join(",");
+        let args = || names.iter().chain(names.iter()).map(|n| Box::new(n.to_string()) as Box<dyn rusqlite::ToSql>).collect::<Vec<_>>();
+        cases.push((filter, before(&format!("COLLATE NOCASE IN ({marks})")), args()));
+    }
+    for text in ["rtist", "a", "_", "0%", "duo"] {
+        let mut typed = Filter::default();
+        typed.queries[5] = text.into();
+        let pattern = format!("%{}%", text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        cases.push((typed, before("LIKE ? ESCAPE '\\'"), vec![Box::new(pattern.clone()) as Box<dyn rusqlite::ToSql>, Box::new(pattern)]));
+    }
+    for (filter, condition, args) in cases {
+        let (clause, now) = lib.browse_clause(&filter).unwrap();
+        let chosen = ids(&format!("SELECT t.id FROM tracks t LEFT JOIN albums a ON a.id = t.album_id {clause} ORDER BY t.id"), now);
+        let picked = ids(&format!("{from} AND {condition} ORDER BY t.id"), args);
+        assert_eq!(chosen, picked, "{filter:?}");
+        assert_eq!(chosen.is_empty(), filter.artists == ["Nobody"], "{filter:?}");
+    }
+}
+
+/// A few names pick their tracks by id; more names, and a header search,
+/// whose first letter matches most of a library, keep the `OR`, which walks
+/// the tracks once. On a copy of a real library of 79,497 tracks, `a`
+/// matched 26,171 tracks and took 74 ms by id and 34 ms walking. What each
+/// form costs is held by `tests/scale.rs`.
+#[test]
+fn a_few_artists_are_read_by_id_and_a_search_walks_the_tracks_once() {
+    let lib = Library::in_memory().unwrap();
+    let names = |n: usize| Filter { artists: ["Artist 0", "Artist 1", "Artist 2", "Artist 3", "Guest"][..n].iter().map(|v| v.to_string()).collect(), ..Filter::default() };
+    let mut typed = Filter::default();
+    typed.queries[5] = "a".into();
+    for (filter, by_id, walk) in [
+        (names(1), true, String::new()), (names(4), true, String::new()),
+        (names(5), false, super::albumless::artist_condition("COLLATE NOCASE IN (?,?,?,?,?)")),
+        (typed, false, super::albumless::artist_condition("LIKE ? ESCAPE '\\'")),
+    ] {
+        let (clause, _) = lib.browse_clause(&filter).unwrap();
+        assert_eq!(clause.contains("SELECT credited.id"), by_id, "{clause}");
+        assert!(walk.is_empty() || clause.contains(&walk), "{clause}");
     }
 }

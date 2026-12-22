@@ -44,15 +44,20 @@ pub mod artwork;
 pub mod advisory;
 pub mod artists;
 pub mod browse;
+mod letters;
 pub mod blacklist;
 pub mod order_keys;
+#[cfg(test)]
+mod natural_order_tests;
 pub mod query;
 mod refine;
 mod browse_candidates;
+mod browse_years;
 pub mod track_sheet;
 pub mod credits;
 mod credit_roles;
 mod classical_records;
+pub(crate) mod composer_identity;
 pub mod metadata;
 pub mod compositions;
 mod discovery;
@@ -60,6 +65,7 @@ mod track_durations;
 pub mod edit;
 pub mod favorites;
 pub mod features;
+pub mod shuffle_facts;
 pub mod analysis_runs;
 pub mod mood;
 mod genres;
@@ -95,13 +101,18 @@ pub mod removed;
 mod compilations;
 pub(crate) mod releases;
 pub mod versions;
+mod shared_versions;
+#[cfg(test)]
+mod shared_versions_tests;
 
 pub use albums::{AlbumDisc, AlbumSort, StoredAlbum, StoredArtist};
 pub use export::ExportTrack;
 pub use artists::{is_various, ArtistRole};
 pub use edit::{AlbumEdit, EditTrack, Edited, Hosted, Put, TrackEdit};
-pub use browse::{letter_of, BrowseTrack, FacetEntry, Filter, FolderEntry, Snapshot, Totals, TrackOrder};
+pub use letters::letter_of;
+pub use browse::{BrowseTrack, FacetEntry, Filter, FolderEntry, Snapshot, Totals, TrackOrder};
 pub use find::Found;
+pub use releases::Pending;
 pub use playlists::{PlaylistEdit, PlaylistEntry, PlaylistFolder, PlaylistMembership, PlaylistTrackMetadata, StoredPlaylist};
 pub use plays::{RecentRelease, Stats, TrackStat};
 pub use server_playlists::{MirroredPlaylist, ServerPlaylist};
@@ -141,7 +152,7 @@ pub struct StoredRoot {
 /// The open library.
 pub struct Library {
     pub(crate) db: Connection,
-    versions: std::cell::RefCell<Option<versions::CachedVersions>>,
+    versions: shared_versions::SharedVersions,
     related: std::cell::RefCell<Option<related::Profiles>>,
     extra_candidates: std::cell::RefCell<Option<Filter>>,
     candidate_changes: std::cell::Cell<u64>,
@@ -153,12 +164,31 @@ pub struct Library {
 /// have to know which. `finish` commits when it is ours and does nothing
 /// when it is not: whoever opened the outer one decides when it lands.
 pub(crate) enum MaybeTransaction<'a> {
-    Own(rusqlite::Transaction<'a>),
+    Own(Writing<'a>),
     Someone(&'a Connection),
 }
 
+/// A write transaction of the library's own. What it wrote lands with its
+/// sort keys filled (`crate::sort_keys::settle`): no list reads a row it
+/// cannot order.
+pub(crate) struct Writing<'a>(rusqlite::Transaction<'a>);
+
+impl Writing<'_> {
+    pub(crate) fn commit(self) -> rusqlite::Result<()> {
+        crate::sort_keys::settle(&self.0)?;
+        self.0.commit()
+    }
+}
+
+impl std::ops::Deref for Writing<'_> {
+    type Target = Connection;
+    fn deref(&self) -> &Connection {
+        &self.0
+    }
+}
+
 impl MaybeTransaction<'_> {
-    fn finish(self) -> rusqlite::Result<()> {
+    pub(crate) fn finish(self) -> rusqlite::Result<()> {
         match self {
             MaybeTransaction::Own(tx) => tx.commit(),
             MaybeTransaction::Someone(_) => Ok(()),
@@ -218,6 +248,15 @@ impl Library {
         if let Err(e) = lib.match_credits() {
             eprintln!("chilpa-library: credits were not matched this time: {e}");
         }
+        // And composers worked out by another rule, or not since their
+        // credits changed: after an upgrade, under the startup cover.
+        if let Err(e) = lib.settle_composers() {
+            eprintln!("chilpa-library: composers were not worked out this time: {e}");
+        }
+        // And sort keys a Chilpa that did not keep them left unset.
+        if let Err(e) = lib.settle_sort_keys() {
+            eprintln!("chilpa-library: sort keys were not settled this time: {e}");
+        }
         Ok(lib)
     }
 
@@ -240,6 +279,8 @@ impl Library {
 
     /// I keep every query for one page on the same committed SQLite snapshot.
     pub fn read_snapshot<T>(&self, read: impl FnOnce() -> T) -> rusqlite::Result<T> {
+        // Inside the snapshot nothing can be settled any more.
+        self.settle_keys_for_reading();
         let transaction = self.db.unchecked_transaction()?;
         let value = read();
         transaction.commit()?;
@@ -332,8 +373,8 @@ impl Library {
     }
 
     /// A transaction that holds the write lock from its first statement.
-    pub(crate) fn write_transaction(&self) -> rusqlite::Result<rusqlite::Transaction<'_>> {
-        rusqlite::Transaction::new_unchecked(&self.db, rusqlite::TransactionBehavior::Immediate)
+    pub(crate) fn write_transaction(&self) -> rusqlite::Result<Writing<'_>> {
+        rusqlite::Transaction::new_unchecked(&self.db, rusqlite::TransactionBehavior::Immediate).map(Writing)
     }
 
     /// A transaction, unless the caller already opened one.
@@ -365,8 +406,18 @@ impl Library {
     /// has no nested `BEGIN`, and a scan wraps whole batches of files in one
     /// (`scan.rs`), so opening a second here is an error and not a nicety:
     /// inside somebody else's transaction, theirs is what makes this atomic.
+    ///
+    /// A track whose genres move it in or out of the Classical family leaves
+    /// its composers to be worked out again (`composer_identity`).
     pub fn set_track_genres(&self, track_id: i64, genres: &[String]) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
+        let before: Vec<String> = tx
+            .prepare_cached("SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id WHERE tg.track_id = ?1")?
+            .query_map(params![track_id], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        if chilpa_genres::any_classical(&before) != chilpa_genres::any_classical(&split_genres(genres)) {
+            composer_identity::mark_stale(&tx)?;
+        }
         tx.prepare_cached("DELETE FROM track_genres WHERE track_id = ?1")?.execute(params![track_id])?;
         {
             let mut insert = tx.prepare_cached("INSERT OR IGNORE INTO genres (name) VALUES (?1)")?;
@@ -382,23 +433,37 @@ impl Library {
         tx.finish()
     }
 
-    /// Who wrote a track's music, each apart, replacing what it had: a
+    /// Who wrote a track's music, as its file says, replacing what it had: a
     /// value with several names in it is split at ";" and "/", never at a
     /// comma, which joins one person's names as often as it separates two
-    /// people. Inside somebody else's transaction, theirs makes it atomic.
+    /// people. Who each name is follows at the next [`Library::settle_composers`],
+    /// from every credit at once (`composer_identity`). Inside somebody
+    /// else's transaction, theirs makes it atomic.
     pub fn set_track_composers(&self, track_id: i64, composers: &[String]) -> rusqlite::Result<()> {
+        self.set_track_composers_from(track_id, composers, "tag")
+    }
+
+    /// The same, saying who wrote them: "tag", "edit" or "overlay".
+    pub(crate) fn set_track_composers_from(&self, track_id: i64, composers: &[String], origin: &str) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
-        tx.prepare_cached("DELETE FROM track_composers WHERE track_id = ?1")?.execute(params![track_id])?;
-        {
-            let mut insert = tx.prepare_cached("INSERT OR IGNORE INTO composers (name) VALUES (?1)")?;
-            let mut find = tx.prepare_cached("SELECT id FROM composers WHERE name = ?1")?;
-            let mut link = tx.prepare_cached("INSERT OR IGNORE INTO track_composers (track_id, composer_id) VALUES (?1, ?2)")?;
-            for name in split_composers(composers) {
-                insert.execute(params![name])?;
-                let id: i64 = find.query_row(params![name], |r| r.get(0))?;
-                link.execute(params![track_id, id])?;
-            }
-        }
+        composer_identity::replace_track_credits(&tx, track_id, composers, &[], &[], origin)?;
+        tx.finish()
+    }
+
+    /// Works the composers out again from every credit, writing only what
+    /// changed (`composer_identity`). It reads every credit of the library:
+    /// not for the window's thread.
+    pub fn rebuild_composers(&self) -> rusqlite::Result<()> {
+        let tx = self.own_transaction()?;
+        composer_identity::rebuild(&tx)?;
+        tx.finish()
+    }
+
+    /// The same, only when a credit, a genre or a track's presence changed
+    /// under the composers since the last time, or the rule did.
+    pub fn settle_composers(&self) -> rusqlite::Result<()> {
+        let tx = self.own_transaction()?;
+        composer_identity::settle(&tx)?;
         tx.finish()
     }
 
@@ -464,7 +529,7 @@ impl Library {
              JOIN track_genres tg ON tg.genre_id = g.id
              JOIN tracks t ON t.id = tg.track_id AND t.present = 1{}
              GROUP BY g.id
-             ORDER BY count(t.id) DESC, g.name COLLATE NOCASE",
+             ORDER BY count(t.id) DESC, g.name COLLATE NATURAL_ORDER",
             self.blacklist_shown()?.track("t")
         ))?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))?;
@@ -477,7 +542,7 @@ impl Library {
             "SELECT g.name FROM genres g
              JOIN track_genres tg ON tg.genre_id = g.id
              WHERE tg.track_id = ?1
-             ORDER BY g.name COLLATE NOCASE",
+             ORDER BY g.name COLLATE NATURAL_ORDER",
         )?;
         let rows = stmt.query_map(params![track_id], |r| r.get(0))?;
         rows.collect()
@@ -488,7 +553,7 @@ impl Library {
     /// It is what is needed to rescan without the user having to remember
     /// where their music is.
     pub fn roots(&self) -> rusqlite::Result<Vec<StoredRoot>> {
-        let mut stmt = self.db.prepare("SELECT id, path, last_scan, reachable FROM roots ORDER BY path COLLATE NOCASE")?;
+        let mut stmt = self.db.prepare("SELECT id, path, last_scan, reachable FROM roots ORDER BY path COLLATE NATURAL_ORDER")?;
         let rows = stmt.query_map([], |r| Ok(StoredRoot { id: r.get(0)?, path: r.get::<_, String>(1)?.into(), last_scan: r.get(2)?, reachable: r.get::<_, i64>(3)? != 0 }))?;
         rows.collect()
     }
@@ -571,7 +636,7 @@ impl Library {
              JOIN tracks t ON t.id = s.rowid
              LEFT JOIN albums a ON a.id = t.album_id
              WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1){}
-             ORDER BY t.artist COLLATE NOCASE, t.title COLLATE NOCASE
+             ORDER BY t.artist_key, t.artist COLLATE NOCASE, t.title_key
              LIMIT ?2",
             self.blacklist_shown()?.track("t")
         ))?;
@@ -933,6 +998,7 @@ mod tests {
         lib.db.execute("INSERT INTO tracks (id, source_id, external_id, title, added_at) VALUES (1, ?1, '/a.flac', 'A', 1)", params![source]).unwrap();
         lib.set_track_composers(1, &["Bach; Händel".to_string()]).unwrap();
         lib.set_track_composers(1, &["Bach".to_string()]).unwrap();
+        lib.rebuild_composers().unwrap();
         let names: Vec<String> = lib.db.prepare("SELECT c.name FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = 1").unwrap()
             .query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
         assert_eq!(names, ["Bach"]);

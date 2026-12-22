@@ -8,11 +8,15 @@ rust-version.workspace = true
 [dependencies]
 # Where the library file goes, per platform (ADR-010 M3).
 chilpa-dirs.workspace = true
+# Whether a record is classical is decided there, from its genres.
+chilpa-genres.workspace = true
 # Why a library could not be opened is read by the user.
 chilpa-i18n.workspace = true
 chilpa-models.workspace = true
 chilpa-tags.workspace = true
-rusqlite = { version = "0.40", features = ["functions"] }
+# "B2" before "B10": the library registers it as the NATURAL_ORDER collation.
+chilpa-collate.workspace = true
+rusqlite = { version = "0.40", features = ["functions", "collation"] }
 # A sidecar is JSON, read and written by hand so a key this version does not
 # know is kept as it came.
 serde_json = "1"

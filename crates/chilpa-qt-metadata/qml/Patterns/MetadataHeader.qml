@@ -66,6 +66,7 @@ Item {
             text: root.doc.state === "saving" && root.save.total > 0
                   ? I18n.trArgs("Saving… {} of {} files", [root.save.done, root.save.total], I18n.rev)
                   : root.doc.state === "saving" ? I18n.tr("Saving…", I18n.rev)
+                  : root.doc.state === "checking" ? I18n.tr("Checking the record before saving…", I18n.rev)
                   : root.doc.error || root.doc.notice || ""
             wrapMode: Text.WordWrap
             font.pointSize: Type.meta
@@ -102,7 +103,13 @@ Item {
                 MetadataEditor.revert()
             }
         }
-        PillButton { text: I18n.tr("Close", I18n.rev); enabled: root.doc.state !== "saving"; onClicked: root.closeAsked() }
+        PillButton { text: I18n.tr("Close", I18n.rev); enabled: root.doc.state !== "saving" && root.doc.state !== "checking"; onClicked: root.closeAsked() }
+        PillButton {
+            objectName: "metadataCancelSave"
+            visible: root.doc.state === "checking"
+            text: I18n.tr("Cancel", I18n.rev)
+            onClicked: MetadataEditor.cancelSave()
+        }
         PillButton {
             objectName: "metadataSave"
             kind: "primary"

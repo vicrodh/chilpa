@@ -1,6 +1,6 @@
 //! Explicit local album presentation. Release identifiers remain embedded tags.
 use super::Sidecar;
-use chilpa_tags::edit::Snapshot;
+use chilpa_tags::edit::{Change, FileChanges, Snapshot};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
@@ -76,6 +76,42 @@ pub fn presentation_evidence_after(snapshot: &Snapshot, changes: &Map<String, Va
         }
     }
     presentation_evidence(&next)
+}
+
+/// [`presentation_evidence_after`] for the changes a save writes to a file.
+pub fn presentation_evidence_written(snapshot: &Snapshot, changes: &FileChanges) -> String {
+    fn put<T: Clone + Into<Value>>(map: &mut Map<String, Value>, name: &str, change: &Change<T>) {
+        match change {
+            Change::Keep => {}
+            Change::Set(value) => {
+                map.insert(name.into(), value.clone().into());
+            }
+            Change::Clear => {
+                map.insert(name.into(), Value::Null);
+            }
+        }
+    }
+    let mut map = Map::new();
+    for (name, change) in [
+        ("album", &changes.album),
+        ("album_artist", &changes.album_artist),
+        ("artist_credit", &changes.artist_credit),
+        ("musicbrainz_release_id", &changes.musicbrainz_release_id),
+        ("musicbrainz_release_group_id", &changes.musicbrainz_release_group_id),
+        ("musicbrainz_recording_id", &changes.musicbrainz_recording_id),
+        ("musicbrainz_track_id", &changes.musicbrainz_track_id),
+    ] {
+        put(&mut map, name, change);
+    }
+    for (name, change) in [
+        ("disc_number", &changes.disc_number),
+        ("disc_total", &changes.disc_total),
+        ("track_number", &changes.track_number),
+        ("track_total", &changes.track_total),
+    ] {
+        put(&mut map, name, change);
+    }
+    presentation_evidence_after(snapshot, &map)
 }
 
 impl Sidecar {

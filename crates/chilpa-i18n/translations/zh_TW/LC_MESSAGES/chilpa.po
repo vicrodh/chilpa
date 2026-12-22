@@ -180,6 +180,12 @@ msgstr "此碟片的曲目位置數量超過編排上限。"
 msgid "A file appears in more than one disc assignment."
 msgstr "同一個檔案出現在多個碟片指派中。"
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr "此專輯有檔案在這個比對結果中沒有對應的曲目，因此不會填入專輯欄位。"
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr "此專輯有檔案標示為其他曲目或其他發行版本，因此不會從這個比對結果填入任何內容。"
+
 msgid "A folder chosen before"
 msgstr "先前被選定的資料夾"
 
@@ -1599,6 +1605,9 @@ msgstr "正在檢查儲存空間識別"
 msgid "Checking the account…"
 msgstr "正在檢查帳號…"
 
+msgid "Checking the record before saving…"
+msgstr "儲存前正在檢查此紀錄…"
+
 msgid "Checking the result…"
 msgstr "正在檢查結果…"
 
@@ -2291,6 +2300,9 @@ msgstr ""
 
 msgid "Conductors credited across your recordings and works."
 msgstr ""
+
+msgid "Config files from an earlier run are in place"
+msgstr "先前執行時建立的設定檔仍在"
 
 msgid "Config files you can create:"
 msgstr "您可以建立的設定檔："
@@ -2996,6 +3008,9 @@ msgstr "關閉掃描"
 
 msgid "Display settings"
 msgstr "顯示設定"
+
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "在第一句計時歌詞開始前顯示完整的同步歌詞，而不是等待它出現。預設為關閉。"
 
 msgid "Distribution"
 msgstr "發行版"
@@ -4237,6 +4252,9 @@ msgstr "識別與來源出處"
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr "如果這是你的第一個音樂來源，建議等待讀取完成。已顯示的內容在此期間可以正常播放。"
 
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr "如果先前執行過此精靈：請先停用先前的檔案"
+
 msgid "Ignore existing sidecars"
 msgstr "忽略現有的附屬檔案"
 
@@ -5020,6 +5038,9 @@ msgstr "記錄"
 msgid "Look"
 msgstr "外觀"
 
+msgid "Look for audio outputs again"
+msgstr "重新尋找音訊輸出"
+
 msgid "Look for changes"
 msgstr "尋找變更"
 
@@ -5130,6 +5151,9 @@ msgstr "歌詞檢視"
 
 msgid "Lyrics without one are sent to Chilpa's lyrics API."
 msgstr "未包含翻譯的歌詞會傳送至 Chilpa 歌詞 API。"
+
+msgid "M3U playlist"
+msgstr "M3U 播放清單"
 
 msgid "M3U8 playlist"
 msgstr "M3U8 播放清單"
@@ -6574,6 +6598,9 @@ msgstr "輸出格式"
 msgid "Output identity could not be saved."
 msgstr "無法儲存輸出識別。"
 
+msgid "Output switched to {}."
+msgstr "輸出已切換至 {}。"
+
 msgid "Overture"
 msgstr "序曲"
 
@@ -6724,8 +6751,8 @@ msgstr "選擇主題，或保持「系統」以跟隨你的桌面，選擇語言
 msgid "Pick at least one tag for the list."
 msgstr "請至少為清單選擇一個標籤。"
 
-msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
-msgstr "每首下一首歌都會挑選與上一首相近的曲目：相同的類型、相近的年份、相似的速度與響度，且不會連續播放同一位演出者。音樂庫初次讀取完成後即會啟用。播放專輯或播放清單時則維持原有順序。"
+msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."
+msgstr "每首下一首歌都會挑選與上一首相近的曲目：相同的類型、相近的年份、相似的速度與響度，且不會連續播放同一位演出者。音樂庫初次讀取完成後即會啟用。"
 
 msgid "Pictures"
 msgstr "圖片"
@@ -8031,6 +8058,12 @@ msgstr "儲存封面"
 msgid "Save the image"
 msgstr "儲存圖片"
 
+msgid "Save the pending album grouping before applying a release match."
+msgstr "套用發行版本比對結果前，請先儲存待處理的專輯分組。"
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr "變更其檔案的發行版本前，請先儲存待處理的專輯分組。"
+
 msgid "Save the queue to this server"
 msgstr "將佇列儲存到此伺服器"
 
@@ -8509,6 +8542,9 @@ msgstr "顯示作曲者"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "以選取的顏色顯示每個播放清單資料夾。"
+
+msgid "Show full lyrics before sync starts"
+msgstr "在同步開始前顯示完整歌詞"
 
 msgid "Show genre"
 msgstr "顯示類型"
@@ -9585,6 +9621,12 @@ msgstr "輸出仍在播放中"
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "該輸出僅播放 Chilpa 的音訊。其他程式需等待其釋放控制權。"
 
+msgid "The output was disconnected."
+msgstr "輸出已中斷連線。"
+
+msgid "The output was disconnected; switched to {}."
+msgstr "輸出已中斷連線，已切換至 {}。"
+
 msgid "The people behind the music in your library."
 msgstr "音樂庫作品背後的創作者與演出人員。"
 
@@ -9775,8 +9817,14 @@ msgstr "所選檔案無法儲存此欄位：{}"
 msgid "The selected file is no longer in the current selection."
 msgstr "所選檔案已不在目前的選取範圍內。"
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr "所選檔案已有這些值，因此不會有任何變更。"
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr "所選檔案對此碟片的曲目總數不一致。請設定一致的曲目總數，或改用連續編號。"
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
+msgstr "所選檔案標示為其他曲目，因此不會從這個比對結果填入任何內容。"
 
 msgid "The selected hardware volume control is gone."
 msgstr "選取的硬體音量控制項已不存在。"
@@ -9929,6 +9977,9 @@ msgstr "這些紀錄的條碼會傳送至 MusicBrainz。"
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "這些曲目的 ISRC 會傳送至 MusicBrainz。"
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr "它們會改變所有程式的 PipeWire，而不只是 Chilpa。如果套用後沒有聲音，請用下方指令停用：它會重新命名檔案，使其不再被載入。"
+
 msgid "Third-party"
 msgstr "第三方"
 
@@ -9949,6 +10000,9 @@ msgstr "此位址屬於不同的伺服器。"
 
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr "這會將變更加入檔案預覽中，點選「寫入已檢視的變更」即可儲存。"
+
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "此專輯要檢查的檔案太多，因此不會從這個比對結果填入任何內容。"
 
 msgid "This album is no longer in the current view."
 msgstr "此專輯已不在目前檢視中。"
@@ -9973,6 +10027,9 @@ msgstr "此候選項目中沒有與此檔案相符的曲目。"
 
 msgid "This candidate proposal is invalid."
 msgstr "此候選建議無效。"
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
+msgstr "無法讀取這張音效卡的取樣率，因此假定常見的取樣率，且不提供將其固定在 DAC 上的檔案。"
 
 msgid "This chapter format is not supported."
 msgstr "不支援此章節格式。"
@@ -10027,6 +10084,9 @@ msgstr "此檔案無法寫入標籤。"
 
 msgid "This file path cannot be represented in the metadata editor."
 msgstr "此檔案路徑無法在中繼資料編輯器中顯示。"
+
+msgid "This file says it is another track, so it takes nothing from this match."
+msgstr "此檔案標示為其他曲目，因此不會從這個比對結果取得任何內容。"
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr "此檔案的中繼資料超出批次編輯器上限。"
@@ -10357,6 +10417,9 @@ msgstr "若要封鎖類型，請開啟其選單並選擇「封鎖這個類型」
 
 msgid "To block an album, open its menu and choose Block this album."
 msgstr "若要封鎖專輯，請開啟其選單並選擇「封鎖這張專輯」。"
+
+msgid "To go back: switch the wizard's config files off"
+msgstr "若要還原：停用精靈的設定檔"
 
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "若要隱藏演出者，請前往其頁面並使用選單。"
@@ -13073,6 +13136,9 @@ msgstr "無法複製 {}：{}"
 msgid "{} could not be reached; try again"
 msgstr "無法連線至 {}；請再試一次"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "無法讀取 {}，因此不會從這個比對結果填入任何內容。"
+
 msgid "{} could not be removed"
 msgstr "無法移除 {}"
 
@@ -13315,6 +13381,9 @@ msgstr[0] "還有 {} 個播放清單…"
 
 msgid "{} musical bits"
 msgstr "{} 個音訊位元"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} 標示為其他發行版本，因此不會從這個比對結果填入任何內容。"
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{} 不再接受該帳號；請重新連線"
@@ -13562,6 +13631,9 @@ msgstr[0] "{}週"
 msgid "{} work"
 msgid_plural "{} works"
 msgstr[0] ""
+
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr "{} 儲存後會併入其他專輯，因此不會從這個比對結果填入任何內容。"
 
 msgid "{} year"
 msgid_plural "{} years"

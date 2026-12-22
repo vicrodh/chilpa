@@ -68,6 +68,11 @@ pub(crate) fn run(session: u64, plan: DropPlan) -> Done {
                 return failed(chilpa_i18n::t_args("the sidecar was deleted, and the library could not read the files again: {}; rescan to see them", &[&error]));
             }
         }
+        // What the files say again reaches the composers; the next scan
+        // does it when this cannot.
+        if let Err(error) = library.settle_composers() {
+            eprintln!("chilpa-api: the composers were not worked out after a sidecar went: {error}");
+        }
     }
     Done::Dropped { session, failed: None, contained: plan.contained }
 }
@@ -106,7 +111,7 @@ impl Chilpa {
         editor.progress = (0, 0);
         editor.error.clear();
         editor.notice.clear();
-        editor.lookup_turn += 1;
+        editor.next_lookup();
         editor.artwork_turn += 1;
         editor.searching = false;
         editor.loading = false;

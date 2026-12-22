@@ -5,7 +5,7 @@
 //! Rust owns state and layered QML draws it (ADR-001). This crate and
 //! `chilpa-qt-sources` are the only ones that may hold Qt types.
 
-use chilpa_qt_kit::{app, format, worker};
+use chilpa_qt_kit::{app, format, page_query, worker};
 // Linked for their QML modules, which `modules.cpp` registers: a crate
 // nothing here names is left out of the binary, and its module with it.
 use chilpa_qt_ambient as _;

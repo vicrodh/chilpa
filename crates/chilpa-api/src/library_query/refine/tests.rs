@@ -100,6 +100,7 @@ fn library() -> chilpa_library::Library {
     for (id,name) in [(1,"Jazz"),(2,"Drum and Bass"),(3,"Electronica")] { db.execute("INSERT INTO genres(id,name) VALUES (?1,?2)",rusqlite::params![id,name]).unwrap(); }
     for (track,genre) in [(1,1),(2,1),(3,2),(3,3)] { db.execute("INSERT INTO track_genres(track_id,genre_id) VALUES (?1,?2)",rusqlite::params![track,genre]).unwrap(); }
     lib.set_track_composers(1,&["A Smith".into()]).unwrap();
+    lib.rebuild_composers().unwrap();
     lib
 }
 

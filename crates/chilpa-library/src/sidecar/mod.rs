@@ -14,7 +14,7 @@
 
 pub mod document;
 mod presentation;
-pub use presentation::{Presentation,presentation_evidence,presentation_evidence_after};
+pub use presentation::{Presentation,presentation_evidence,presentation_evidence_after,presentation_evidence_written};
 pub mod files;
 pub mod qbz;
 

@@ -23,7 +23,7 @@ ListRowSurface {
             width: parent.width
             text: (row.change.title ? row.change.title + " · " : "") + (row.change.label || "")
             checked: row.change.selected === true
-            enabled: !row.busy && !(row.change.invalid || "")
+            enabled: !row.busy && !(row.change.invalid || "") && !row.change.held
             activeFocusOnTab: enabled
             contentItem: Text {
                 text:check.text; textFormat:Text.PlainText; leftPadding:check.indicator.width + check.spacing

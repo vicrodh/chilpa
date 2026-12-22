@@ -688,6 +688,98 @@ fn a_plugin_with_stream_read_off_the_loopback_is_relayed() {
     );
 }
 
+#[test]
+fn a_stream_of_the_channel_is_relayed_on_any_system_and_only_with_stream_read() {
+    let served = "stream:track/42?quality=27";
+    for (reaches_loopback, companion) in [(true, None), (false, None), (false, Some(5000))] {
+        assert_eq!(route(served, reaches_loopback, companion, true), Route::Relayed);
+        assert_eq!(
+            route(served, reaches_loopback, companion, false),
+            Route::Unanswered(ChannelFault::NoStreamRead),
+            "a plugin that does not read streams cannot serve one"
+        );
+    }
+    let long = format!("stream:{}", "a".repeat(1025));
+    for (unusable, fault) in [
+        ("stream:", ChannelFault::EmptyId),
+        ("stream:a\nb", ChannelFault::ControlCharacter),
+        ("stream:\u{7f}", ChannelFault::ControlCharacter),
+        (long.as_str(), ChannelFault::LongId),
+    ] {
+        assert!(!through_channel(unusable), "{unusable:?}");
+        assert_eq!(route(unusable, true, None, true), Route::Unanswered(fault), "{unusable:?}");
+    }
+    assert_eq!(
+        route("stream:", true, None, false),
+        Route::Unanswered(ChannelFault::NoStreamRead),
+        "the missing capability is named before the id"
+    );
+    let reasons = [ChannelFault::NoStreamRead, ChannelFault::EmptyId, ChannelFault::LongId, ChannelFault::ControlCharacter]
+        .map(ChannelFault::reason);
+    assert_eq!(reasons, ["no-stream-read", "empty-id", "id-too-long", "control-character-in-id"]);
+    assert!(through_channel(&format!("stream:{}", "a".repeat(1024))));
+    assert!(!through_channel("http://127.0.0.1:9/stream:x"));
+    assert!(!through_channel("streams:x"));
+}
+
+/// The engine's own reader reads a stream the plugin serves through its
+/// channel alone, and the plugin is asked for it by the id it gave.
+#[test]
+fn the_engines_reader_reads_a_stream_of_the_channel_byte_for_byte() {
+    const ID: &str = "stream:cmaf/7?segment=all";
+    let bytes = stream();
+    let asked = Arc::new(Mutex::new(Vec::<String>::new()));
+    let relay = Relay::default();
+    let address = {
+        let (bytes, asked) = (bytes.clone(), asked.clone());
+        relay
+            .address(PLUGIN, ID, move || {
+                reading(move |plugin, url, offset, length| {
+                    asked.lock().unwrap().push(format!("{plugin} {url}"));
+                    let total = bytes.len() as u64;
+                    let (from, to) = (
+                        offset.min(total) as usize,
+                        offset.saturating_add(length).min(total) as usize,
+                    );
+                    Ok(Chunk { total, data: bytes[from..to].to_vec(), kind: Some("audio/flac".into()) })
+                })
+            })
+            .unwrap()
+    };
+    assert!(address.starts_with("http://127.0.0.1:") && !address.contains("cmaf"), "{address}");
+    let mut track = chilpa_stream::Ranged::open(chilpa_stream::RangedRequest { url: address, headers: Vec::new() }).unwrap();
+    assert_eq!(track.len(), bytes.len() as u64);
+    // A seek past what was read, then back: each is read where it lands.
+    track.seek(SeekFrom::Start(3 * CHUNK)).unwrap();
+    let mut piece = vec![0; 4096];
+    track.read_exact(&mut piece).unwrap();
+    assert_eq!(piece, bytes[(3 * CHUNK) as usize..(3 * CHUNK) as usize + 4096]);
+    track.seek(SeekFrom::Start(0)).unwrap();
+    let mut read = Vec::new();
+    track.read_to_end(&mut read).unwrap();
+    assert!(read == *bytes, "the same bytes");
+    let asked = asked.lock().unwrap();
+    assert!(!asked.is_empty());
+    assert!(asked.iter().all(|asked| asked == &format!("{PLUGIN} {ID}")), "{asked:?}");
+    relay.forget(PLUGIN);
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn where_the_engine_reaches_the_loopback_a_stream_of_the_channel_is_still_relayed() {
+    let natives = source(false, json!({"stream_read": 1}));
+    let relayed = playable(&natives, "test.source", "stream:t1").unwrap();
+    assert!(relayed.starts_with("http://127.0.0.1:") && !relayed.contains("t1"), "{relayed}");
+    natives.stop("test.source");
+    assert!(natives.relay.running.lock().unwrap().is_none());
+    let without = source(false, json!({}));
+    assert_eq!(
+        playable(&without, "test.source", "stream:t1").unwrap_err(),
+        chilpa_i18n::t("the source gave no address to play")
+    );
+    assert!(without.relay.running.lock().unwrap().is_none(), "nothing listens for it");
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn where_the_engine_reaches_the_loopback_an_address_is_handed_over_as_it_came() {

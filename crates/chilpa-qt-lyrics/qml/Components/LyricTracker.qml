@@ -29,7 +29,18 @@ Item {
     }
     function reset() { previous = -1; request(false) }
     function center() {
-        if (!view || !live || !following || current < 0 || current >= view.count || centering) return
+        if (!view || !live || !following || current >= view.count || centering) return
+        if (current < 0) {
+            previous = -1
+            glide.stop()
+            animatePending = false
+            centering = true
+            view.forceLayout()
+            if (Math.abs(view.contentY - view.originY) > 0.5)
+                view.positionViewAtBeginning()
+            centering = false
+            return
+        }
         centering = true
         const near = previous >= 0 && Math.abs(current - previous) <= 2
         previous = current
@@ -92,6 +103,7 @@ Item {
     Connections { target: tracker.scrollBar; function onPressedChanged() { if (tracker.scrollBar.pressed) tracker.browse() } }
     WheelHandler {
         parent: tracker.view
+        blocking: false
         target: null
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => { tracker.browse(); event.accepted = false }

@@ -58,18 +58,18 @@ Rectangle {
             Rectangle { width: parent.width; height: 1; color: Theme.color.strokeHairline }
             MetadataArtwork { width: parent.width; doc: root.doc }
 
-            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("title"); onEdited: (n, v) => root.edit(n, v) }
-            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("album_artist"); onEdited: (n, v) => root.edit(n, v) }
-            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("album_artists"); onEdited: (n, v) => root.edit(n, v) }
-            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("album_composers"); onEdited: (n, v) => root.edit(n, v) }
-            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("compilation"); onEdited: (n, v) => root.edit(n, v) }
-            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("genres"); onEdited: (n, v) => root.edit(n, v) }
-            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("label"); onEdited: (n, v) => root.edit(n, v) }
+            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("title"); onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit() }
+            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("album_artist"); onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit() }
+            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("album_artists"); onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit() }
+            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("album_composers"); onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit() }
+            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("compilation"); onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit() }
+            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("genres"); onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit() }
+            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("label"); onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit() }
             Row {
                 width: parent.width
                 spacing: Metrics.gap8
-                MetadataField { width: (parent.width - parent.spacing) * 0.34; hosted: root.hosted; field: root.field("date"); onEdited: (n, v) => root.edit(n, v) } // derived: QBZ's split of the row
-                MetadataField { width: (parent.width - parent.spacing) * 0.66; hosted: root.hosted; field: root.field("catalog_number"); onEdited: (n, v) => root.edit(n, v) } // derived: QBZ's split of the row
+                MetadataField { width: (parent.width - parent.spacing) * 0.34; hosted: root.hosted; field: root.field("date"); onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit() } // derived: QBZ's split of the row
+                MetadataField { width: (parent.width - parent.spacing) * 0.66; hosted: root.hosted; field: root.field("catalog_number"); onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit() } // derived: QBZ's split of the row
             }
             // The record's loudness, which normalization reads by album.
             Row {
@@ -82,7 +82,7 @@ Rectangle {
                         width: (parent.width - parent.spacing) / 2 // derived: gain and peak share the row
                         hosted: root.hosted
                         field: root.field(modelData)
-                        onEdited: (n, v) => root.edit(n, v)
+                        onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit()
                     }
                 }
             }
@@ -120,7 +120,7 @@ Rectangle {
                         width: parent.width
                         hosted: root.hosted
                         field: root.field(modelData)
-                        onEdited: (n, v) => root.edit(n, v)
+                        onEdited: (n, v) => root.edit(n, v); onFinished: MetadataEditor.finishEdit()
                     }
                 }
             }

@@ -57,12 +57,13 @@ impl Library {
         args.extend(starts.iter().map(|w| Box::new(w.clone()) as Box<dyn ToSql>));
         args.push(Box::new(limit as i64));
         let sql = format!(
-            concat!("SELECT min(m.artist), count(a.id), sum(m.tracks), max(", album_art!("a"), ")
+            concat!("SELECT min(m.artist), count(a.id), sum(m.tracks), max(", album_art!("a"), "), min(k.sort_key)
              FROM albums a JOIN album_artist_rollup m ON m.album_id = a.id
+             LEFT JOIN artist_keys k ON k.name = m.artist
              WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
                            WHERE t.album_id = a.id AND t.present = 1{shown_track}) {artist_clause}{shown_name}{shown_album}
              GROUP BY m.artist COLLATE NOCASE
-             ORDER BY max({}) DESC, count(a.id) DESC, m.artist COLLATE NOCASE
+             ORDER BY max({}) DESC, count(a.id) DESC, m.artist COLLATE NATURAL_ORDER
              LIMIT ?"),
             score("m.artist"),
             artist_clause = artist_clause,
@@ -73,11 +74,14 @@ impl Library {
         let mut stmt = self.db.prepare(&sql)?;
         let artists = stmt
             .query_map(params_from_iter(args.iter()), |r| {
+                let name: String = r.get(0)?;
+                let sort_key = r.get::<_, Option<String>>(4)?.unwrap_or_else(|| crate::default_key(&name));
                 Ok(StoredArtist {
-                    name: r.get(0)?,
+                    name,
                     album_count: r.get::<_, i64>(1)? as usize,
                     track_count: r.get::<_, i64>(2)? as usize,
                     artwork_path: r.get(3)?,
+                    sort_key,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -102,7 +106,7 @@ impl Library {
              FROM albums a JOIN album_rollup r ON r.album_id = a.id AND r.present_tracks > 0
              WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
                            WHERE t.album_id = a.id AND t.present = 1{shown_track}) {album_clause}{shown_album}
-             ORDER BY {} DESC, {} DESC, a.album_artist COLLATE NOCASE, a.year DESC
+             ORDER BY {} DESC, {} DESC, a.album_artist COLLATE NATURAL_ORDER, a.year DESC
              LIMIT ?",
             score("a.title"),
             score("a.album_artist"),
@@ -214,6 +218,7 @@ mod tests {
     fn a_record_and_its_songs_are_found_by_who_composed_them() {
         let lib = shelf();
         lib.set_track_composers(30, &["John Cage".to_string()]).unwrap();
+        lib.rebuild_composers().unwrap();
         let found = lib.find("cage", 10).unwrap();
         assert_eq!(found.albums, [3], "Moraine, by a track's composer");
         assert_eq!(found.tracks, [30]);

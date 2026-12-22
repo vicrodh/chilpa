@@ -12,7 +12,8 @@ use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFile, TaggedFileExt};
 use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, TextInformationFrame};
 use lofty::TextEncoding;
-use lofty::picture::{MimeType, Picture, PictureType};
+use lofty::ogg::OggPictureStorage;
+use lofty::picture::{MimeType, Picture, PictureInformation, PictureType};
 use lofty::prelude::ItemKey;
 use lofty::probe::Probe;
 use lofty::tag::items::Timestamp;
@@ -348,6 +349,68 @@ fn sound(file: &TaggedFile) -> (u128, Option<u32>, Option<u8>, Option<u8>) {
     (p.duration().as_millis(), p.sample_rate(), p.bit_depth(), p.channels())
 }
 
+/// A picture as the length and hash of its bytes: enough to tell whether it
+/// is still there without holding a second copy of every cover.
+fn fingerprint(data: &[u8]) -> (usize, u64) {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    data.hash(&mut hasher);
+    (data.len(), hasher.finish())
+}
+
+fn fingerprints(tag: Option<&Tag>) -> Vec<(usize, u64)> {
+    tag.map(|tag| tag.pictures().iter().map(|picture| fingerprint(picture.data())).collect()).unwrap_or_default()
+}
+
+/// The pictures a write must leave in the file: every one when the cover is
+/// left alone; when it is set or cleared, all but the front covers, and the
+/// new cover. `put_cover` keeps the others, and so does clearing.
+///
+/// MP4 has no picture types: lofty reads and writes every picture there as
+/// `Other` (lofty `mp4/ilst/read.rs:412-413`, `mp4/ilst/mod.rs:910-913`).
+/// The first is the cover, as most players take it: a set cover takes its
+/// place and the others stay in their order, and clearing takes every one,
+/// or the next would show as the cover. For MP4 the list is in the order
+/// the file must hold them.
+fn kept_pictures(tag: Option<&Tag>, cover: &Change<Cover>) -> Vec<(usize, u64)> {
+    let Some(tag) = tag else {
+        return match cover {
+            Change::Set(new) => vec![fingerprint(&new.bytes)],
+            _ => Vec::new(),
+        };
+    };
+    if tag.tag_type() == TagType::Mp4Ilst {
+        let mut kept = fingerprints(Some(tag));
+        match cover {
+            Change::Keep => {},
+            Change::Set(new) => match kept.first_mut() {
+                Some(first) => *first = fingerprint(&new.bytes),
+                None => kept.push(fingerprint(&new.bytes)),
+            },
+            Change::Clear => kept.clear(),
+        }
+        return kept;
+    }
+    let mut kept: Vec<(usize, u64)> = tag
+        .pictures()
+        .iter()
+        .filter(|picture| cover.is_keep() || picture.pic_type() != PictureType::CoverFront)
+        .map(|picture| fingerprint(picture.data()))
+        .collect();
+    if let Change::Set(new) = cover {
+        kept.push(fingerprint(&new.bytes));
+    }
+    kept
+}
+
+/// Whether a picture of `kept` is missing from `now`. A picture there twice
+/// must be there twice after.
+fn lost_picture(kept: &[(usize, u64)], now: &[(usize, u64)]) -> bool {
+    kept.iter().any(|picture| {
+        kept.iter().filter(|other| *other == picture).count() > now.iter().filter(|other| *other == picture).count()
+    })
+}
+
 /// The same audio. The length is given a tenth of a second: where a format
 /// has no count of samples it is worked out from the file's size, which a
 /// tag changes.
@@ -374,17 +437,22 @@ fn timestamp(date: &str) -> Option<Timestamp> {
 }
 
 /// The new front cover goes first. A reader that shows the first picture
-/// it finds, and there are many, shows this one.
+/// it finds, and there are many, shows this one. In MP4 it takes the first
+/// picture's place and the others stay (`kept_pictures`); elsewhere it
+/// replaces every front cover.
 fn put_cover(tag: &mut Tag, cover: &Cover) {
-    let others: Vec<Picture> =
-        tag.pictures().iter().filter(|p| p.pic_type() != PictureType::CoverFront).cloned().collect();
+    let kind = if cover.mime == "image/png" { MimeType::Png } else { MimeType::Jpeg };
+    let new = Picture::unchecked(cover.bytes.clone()).pic_type(PictureType::CoverFront).mime_type(kind).build();
+    if tag.tag_type() == TagType::Mp4Ilst {
+        // Pushed when there is no picture (lofty `tag/mod.rs:622-628`).
+        tag.set_picture(0, new);
+        return;
+    }
+    let others: Vec<Picture> = tag.pictures().iter().filter(|p| p.pic_type() != PictureType::CoverFront).cloned().collect();
     while tag.picture_count() > 0 {
         tag.remove_picture(0);
     }
-    let kind = if cover.mime == "image/png" { MimeType::Png } else { MimeType::Jpeg };
-    tag.push_picture(
-        Picture::unchecked(cover.bytes.clone()).pic_type(PictureType::CoverFront).mime_type(kind).build(),
-    );
+    tag.push_picture(new);
     for other in others {
         tag.push_picture(other);
     }
@@ -404,6 +472,24 @@ fn apply(tag: &mut Tag, changes: &FileChanges, strict: bool) -> Result<(), &'sta
         Change::Keep => {}
         Change::Set(v) => tag.set_album(v.clone()),
         Change::Clear => tag.remove_album(),
+    }
+    // A sort tag says where the name it was written for files: a new name
+    // takes it out, or the library would file the new name under the old
+    // one. lofty reads ARTISTSORT/ALBUMARTISTSORT, TSOP/TSO2 and soar/soaa
+    // under these keys (lofty 0.25.4 src/tag/item.rs:110-112, 182-184,
+    // 282-284, 394-396), so one removal covers every container; the Vorbis
+    // comments put back after the save keep only the keys lofty does not
+    // map (src/ogg/tag.rs:538-585), so it stays out.
+    let renamed = |before: Option<&str>, after: &Change<String>| match after {
+        Change::Keep => false,
+        Change::Set(name) => !before.unwrap_or_default().trim().eq_ignore_ascii_case(name.trim()),
+        Change::Clear => before.is_some_and(|name| !name.trim().is_empty()),
+    };
+    if renamed(tag.artist().as_deref(), &changes.artist_credit) {
+        tag.remove_key(ItemKey::TrackArtistSortOrder);
+    }
+    if renamed(tag.get_string(ItemKey::AlbumArtist), &changes.album_artist) {
+        tag.remove_key(ItemKey::AlbumArtistSortOrder);
     }
     match &changes.artist_credit {
         Change::Keep => {}
@@ -492,6 +578,11 @@ fn apply(tag: &mut Tag, changes: &FileChanges, strict: bool) -> Result<(), &'sta
     match &changes.cover {
         Change::Keep => {}
         Change::Set(cover) => put_cover(tag, cover),
+        Change::Clear if tag.tag_type() == TagType::Mp4Ilst => {
+            while tag.picture_count() > 0 {
+                tag.remove_picture(0);
+            }
+        },
         Change::Clear => tag.remove_picture_type(PictureType::CoverFront),
     }
     Ok(())
@@ -531,7 +622,9 @@ fn said_list<'a>(said: &'a Snapshot, name: &str) -> &'a [String] {
 
 /// What the copy says now against what it was told to say. Only the fields
 /// that were changed are looked at. `Err` names the first that differs.
-fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges) -> Result<(), &'static str> {
+/// A set cover is the first picture; in MP4 a cleared one leaves none. The
+/// pictures beside it are checked by `one`.
+fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges, mp4: bool) -> Result<(), &'static str> {
     let text = |change: &Change<String>, now: Option<&str>| match change {
         Change::Keep => true,
         Change::Set(v) => now == Some(v.as_str()),
@@ -637,6 +730,7 @@ fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges) 
     let cover = match &changes.cover {
         Change::Keep => true,
         Change::Set(c) => first_picture == Some(c.bytes.as_slice()),
+        Change::Clear if mp4 => said.pictures == 0,
         Change::Clear => !said.front_cover,
     };
     if !cover {
@@ -652,17 +746,22 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
 
     std::fs::copy(path, copy).map_err(|error| WriteError::Copy { path: path.clone(), error })?;
 
-    let audio = {
+    let (audio, covers) = {
         let before = lofty::read_from_path(path).map_err(|e| failed(e.to_string()))?;
-        sound(&before)
+        let tag = before.tag(before.primary_tag_type()).or_else(|| before.first_tag());
+        (sound(&before), kept_pictures(tag, &changes.cover))
     };
+    // A native writer rewrites the movement as one, so the parts of it left
+    // alone are checked against what the file said before.
+    let movement_changed = !changes.movement.is_keep() || !changes.movement_number.is_keep() || !changes.movement_total.is_keep();
+    let movement_before = if movement_changed { Some(super::read::snapshot(path).map_err(|e| failed(e.to_string()))?) } else { None };
 
     let mut file = read_copy(copy).map_err(&failed)?;
     let primary = file.primary_tag_type();
     let native_comments = if primary == TagType::VorbisComments { Some(super::advisory::comments(copy).map_err(&failed)?) } else { None };
     let previous_movement_index = if primary == TagType::Id3v2 {
         let before = crate::native::open_once(copy, false, false).map(|(_, extras)| extras).unwrap_or_default();
-        match (before.movement_number, before.movement_total) {
+        match (before.movement_index(), before.movement_total) {
             (Some(n), Some(t)) => Some(format!("{n}/{t}")),
             (Some(n), None) => Some(n.to_string()),
             (None, Some(t)) => Some(format!("0/{t}")),
@@ -758,13 +857,34 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         let encoders: Vec<_> = comments.items().filter(|(key, _)| key.eq_ignore_ascii_case("ENCODER"))
             .map(|(key, value)| (key.to_string(), value.to_string())).collect();
         let mut fresh = read_copy(copy).map_err(&failed)?;
-        let tag = fresh.remove(primary).unwrap_or_else(|| Tag::new(primary));
+        let mut tag = fresh.remove(primary).unwrap_or_else(|| Tag::new(primary));
         drop(fresh);
+        // The vendor and ENCODER are put back from the captured comments.
+        // Left in, EncoderSoftware is taken by the merge with a swap that
+        // moves the tag's first item, and reverses a field such as ARTIST.
+        tag.remove_key(ItemKey::EncoderSoftware);
+        // The merge drops a picture it cannot describe, such as one under
+        // eight bytes (lofty `ogg/tag.rs:676-680`), where lofty's own save
+        // keeps it with empty information (`ogg/tag.rs:757-760`). Every
+        // picture goes back in its order, the same way. `insert_picture`
+        // keeps one icon of a kind (`ogg/picture_storage.rs:27-34`), and
+        // `set_picture` within range keeps every one (`:114-120`), so each
+        // goes in as a placeholder replaced in place. With `Some`
+        // information, `insert_picture` cannot fail.
+        let pictures: Vec<Picture> = tag.pictures().to_vec();
         let mut comments = comments.split_tag().0.merge_tag(tag);
+        drop(comments.remove_pictures());
+        for picture in pictures {
+            let information = PictureInformation::from_picture(&picture).unwrap_or_default();
+            let at = comments.pictures().len();
+            let placeholder = Picture::unchecked(Vec::new()).pic_type(PictureType::Other).build();
+            let _ = comments.insert_picture(placeholder, Some(PictureInformation::default()));
+            comments.set_picture(at, picture, information);
+        }
         comments.set_vendor(vendor);
-        drop(comments.remove("ENCODER"));
+        native::remove_vorbis(&mut comments, "ENCODER");
         for (key, value) in encoders { comments.push(key, value); }
-        if !changes.explicit.is_keep() { drop(comments.remove("ITUNESADVISORY")); }
+        if !changes.explicit.is_keep() { native::remove_vorbis(&mut comments, "ITUNESADVISORY"); }
         if let Change::Set(value) = changes.explicit {
             comments.insert("ITUNESADVISORY".into(), if value { "1" } else { "2" }.into());
         }
@@ -808,7 +928,30 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     if primary == TagType::VorbisComments { said.explicit = extras.explicit; }
     let tag = after.tag(primary);
     let picture = tag.and_then(|t| t.pictures().first()).map(Picture::data);
-    verify(&said, picture, changes).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
+    verify(&said, picture, changes, primary == TagType::Mp4Ilst).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
+    // `verify` looks only at the first picture. A native writer saves a
+    // whole tag, and lofty's Vorbis merge drops a picture it cannot describe
+    // (`ogg/tag.rs:676-679`), so every picture the write keeps is checked
+    // to still be there, as many times as it was. In MP4, where the order
+    // says which is the cover, they must be in the order `kept_pictures`
+    // gives: after a set cover, the new one first and the rest as they were.
+    let now = fingerprints(tag);
+    let lost = if primary == TagType::Mp4Ilst { now != covers } else { lost_picture(&covers, &now) };
+    if lost {
+        return Err(WriteError::Verify { path: path.clone(), field: "cover" });
+    }
+    if let Some(before) = movement_before {
+        let moved = [
+            ("movement", changes.movement.is_keep() && said.movement != before.movement),
+            ("movement_number", changes.movement_number.is_keep() && said.movement_number != before.movement_number),
+            ("movement_total", changes.movement_total.is_keep() && said.movement_total != before.movement_total),
+        ]
+        .into_iter()
+        .find_map(|(field, moved)| moved.then_some(field));
+        if let Some(field) = moved {
+            return Err(WriteError::Verify { path: path.clone(), field });
+        }
+    }
     if sided.is_some_and(|text| said.track_position != crate::position(&text).map(|place| place.label)) {
         return Err(WriteError::Verify { path: path.clone(), field: "track_number" });
     }
@@ -845,6 +988,15 @@ pub fn stage(
     for (path, refusal) in paths.iter().zip(&layers.refusals) {
         if let Some(why) = refusal {
             return Err(WriteError::Refused { path: path.clone(), why: *why });
+        }
+    }
+    // A picture lofty could not read is not in the tag a write starts
+    // from, and the write would take it out. Only clearing the cover asks
+    // for that.
+    for file in &files {
+        if !matches!(file.cover, Change::Clear) && super::covr::drops_pictures(&file.path) {
+            let reason = "its cover art holds a picture that cannot be read, and the write would drop it".to_string();
+            return Err(WriteError::Write { path: file.path.clone(), reason });
         }
     }
 
@@ -888,4 +1040,16 @@ pub fn placed(path: &Path) -> Result<Vec<&'static str>, WriteError> {
         out.extend_from_slice(&native::CLASSICAL_FIELDS);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_picture_kept_twice_must_be_there_twice() {
+        let same = super::fingerprint(b"same picture");
+        let other = super::fingerprint(b"another picture");
+        assert!(super::lost_picture(&[same, same], &[same, other]), "one of the two went");
+        assert!(!super::lost_picture(&[same, same], &[other, same, same]));
+        assert!(!super::lost_picture(&[], &[same]));
+    }
 }

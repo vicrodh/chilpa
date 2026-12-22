@@ -96,11 +96,7 @@ impl qobject::PlaylistManager {
     }
     pub fn export_list(self: Pin<&mut Self>, id: i64, plain: bool) {
         let suggested = app::with(|api| api.export_file_name(id, plain));
-        let filter = |name: String, extension: &str| (name, vec![extension.to_string()]);
-        let mut filters = vec![filter(app::t("JSON playlist"), "json"), filter(app::t("XSPF playlist"), "xspf")];
-        if !plain && id > 0 {
-            filters.insert(0, filter(app::t("M3U8 playlist"), "m3u8"));
-        }
+        let filters = app::with(|api| api.export_filters(id, plain));
         let ask = chilpa_qt_kit::dialogs::Ask::Save { suggested: chilpa_qt_kit::dialogs::file_name(&suggested), filters };
         chilpa_qt_kit::dialogs::ask(self.qt_thread(), app::t("Export playlist"), ask, move |manager, path| {
             let result = app::with(|api| api.export_list(id, &path, plain)).json();

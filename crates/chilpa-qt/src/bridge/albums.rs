@@ -145,7 +145,7 @@ pub mod qobject {
     impl cxx_qt::Threading for AlbumGridModel {}
     impl cxx_qt::Initialize for AlbumGridModel {}
 }
-use crate::{app, registry, worker};
+use crate::{app, page_query, registry, worker};
 use chilpa_api::{list_changes::{self, Step}, Album};
 use cxx_qt::{CxxQtType as _, Threading as _};
 use cxx_qt_lib::{QHash, QHashPair_i32_QByteArray, QModelIndex, QString, QUrl, QVariant, QVector};
@@ -340,7 +340,7 @@ impl qobject::AlbumGridModel {
                 let (order, group, text) = (self.rust().order.to_string(), self.rust().group.to_string(), self.rust().filter.to_string());
                 let extras = crate::browse::read(|s| s.filter.clone());
                 let scope = self.rust().key.to_string();
-                worker::query(self.qt_thread(),
+                page_query::query(self.qt_thread(),
                     move |reader| reader.collection_albums(&kind, &order, &group, &text, &extras, &scope),
                     move |model, found| model.arrive(generation, found),
                     move |model, error| model.failed(generation, error));
@@ -367,7 +367,7 @@ impl qobject::AlbumGridModel {
                 self.as_mut().rust_mut().generation = generation;
                 let role = self.rust().key.to_string();
                 let extras = crate::browse::read(|s| s.filter.clone());
-                worker::query(self.qt_thread(),
+                page_query::query(self.qt_thread(),
                     move |reader| if kind == "discoveryArtists" { reader.discovery_artists(&role) } else { reader.listed_artists(&role, &extras) },
                     move |model, artists| model.arrive_artists(generation, artists),
                     move |model, error| model.failed(generation, error));

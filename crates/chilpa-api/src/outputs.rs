@@ -20,6 +20,7 @@ pub(crate) mod channel_offer;
 mod hifi_wizard;
 mod listing;
 pub(crate) use listing::Listing;
+pub(crate) mod routing;
 
 /// How long a play with nothing remembered waits for the first listing
 /// where nothing can be named without it. Never on Linux, where the
@@ -169,15 +170,17 @@ impl crate::Chilpa {
         Self::with_listing(Listing::with(std::sync::Arc::new(move || listing::Found {
             listed: true,
             stacks: stacks.clone(),
+            devices: chilpa_output_routing::Inventory::of_ids(outputs.iter().map(|o| o.id.as_str())),
             outputs: outputs.clone(),
             clipped: Vec::new(),
         })))
     }
 
-    /// Moves to another output under the policy already chosen.
+    /// Moves to the output the user chose. It plays with its own profile's
+    /// options, or the safe ones when it has none, and becomes the most
+    /// recent choice.
     pub fn use_output_as_chosen(&mut self, output: &str) {
-        let (_, bit_perfect) = self.chosen_output();
-        self.use_output(output, bit_perfect);
+        self.use_output(output, false);
         // Whoever chose is looking at the list: it is made again now.
         self.outputs_listing.ask();
     }
@@ -401,27 +404,26 @@ impl crate::Chilpa {
     /// is opened, and given back when Chilpa closes it or lets go of it in a
     /// long pause.
     pub fn reserving(&self) -> bool {
-        self.preference(RESERVE).as_deref() == Some("true")
+        self.routing.option(RESERVE) == "true"
     }
 
+    /// The reservation is asked the next time the card opens.
     pub fn set_reserving(&mut self, on: bool) {
-        self.remember_preference(RESERVE, &on.to_string());
-        chilpa_core::backends::set_reserving(on);
+        self.set_route_option(RESERVE, &on.to_string());
     }
 
     /// Whether PipeWire's graph is set to each track's rate while Chilpa
     /// has the output alone, and set back when it stops.
     pub fn forcing_rate(&self) -> bool {
-        self.preference(FORCE_RATE).as_deref() == Some("true")
+        self.routing.option(FORCE_RATE) == "true"
     }
 
     /// The rate is set when the output opens, so what is playing is opened
     /// again where it is.
     pub fn set_forcing_rate(&mut self, on: bool) {
-        self.remember_preference(FORCE_RATE, &on.to_string());
-        chilpa_core::backends::set_forcing_rate(on);
-        let (output, bit_perfect) = self.chosen_output();
-        self.move_output(&output, bit_perfect);
+        self.set_route_option(FORCE_RATE, &on.to_string());
+        let output = self.output_in_use();
+        self.move_output(&output, false);
     }
 
     /// "hw", "plughw" or "pcm" when the chosen output is a card; empty
@@ -457,7 +459,11 @@ impl crate::Chilpa {
             _ => return,
         };
         if moved != output {
-            self.use_output_as_chosen(&moved);
+            // The plugin is how the card in use is reached: the card's
+            // profile goes with it.
+            let (_, bit_perfect) = self.chosen_output();
+            self.use_output(&moved, bit_perfect);
+            self.outputs_listing.ask();
         }
     }
 
@@ -503,6 +509,7 @@ mod tests {
                 stacks: vec![stack(StackKind::Alsa, Fidelity::Exact), stack(StackKind::PipeWire, Fidelity::Depends)],
                 outputs: vec![output("alsa:hw:1,0", "Card"), output("pipewire:card", "Card through the graph")],
                 clipped: Vec::new(),
+                devices: Default::default(),
             }
         })));
         assert!(wait_until(|| calls.load(Ordering::SeqCst) == 1, Duration::from_secs(5)), "the listing did not start");
@@ -537,6 +544,7 @@ mod tests {
             stacks: vec![stack(StackKind::PipeWire, Fidelity::Depends), stack(StackKind::Pulse, Fidelity::Never)],
             outputs: vec![output("pipewire:one", "One"), output("pulse:two", "Two")],
             clipped: vec![StackKind::PipeWire],
+            devices: Default::default(),
         })));
         assert!(wait_until(|| api.outputs_listed(), Duration::from_secs(5)));
         let stacks = api.stacks();

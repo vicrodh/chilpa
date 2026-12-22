@@ -147,3 +147,21 @@ fn a_record_s_rows_are_found_by_what_is_typed_with_the_headers_they_stand_under(
     }).collect();
     assert_eq!(matched, ["[0:Disc 1]", "[0:Figaro]", "[1:Act II]", "Porgi, amor"]);
 }
+
+#[test]
+fn a_classical_work_credited_to_two_composers_names_both_and_links_the_first() {
+    let row = |id: i64, title: &str| TrackRow {
+        id, path: String::new(), title: title.into(), artist: "Choir".into(), album: "Requiem".into(), album_id: 1,
+        disc: 1, number: id as u16, position: String::new(), duration_ms: 1000, plays: 0, bit_depth: None, quality: crate::quality::Quality::default(), artwork_path: String::new(),
+        available: true, composer: "W.A. Mozart, Franz Xaver Süssmayr".into(), disc_subtitle: String::new(), work: "Requiem in D minor, K. 626".into(), section: String::new(), root_work_id: 0, composer_target: String::new(), groups: None, ai_generated: None, explicit: None, credits: None,
+    };
+    let works: Vec<_> = entries(vec![row(1, "Introitus"), row(2, "Kyrie")], Vec::new(), true, |_| false).into_iter().filter_map(|entry| match entry {
+        TrackEntry::Header(head) if head.work => Some((head.label, head.composer, head.composer_target)),
+        _ => None,
+    }).collect();
+    assert_eq!(works, [(
+        "Requiem in D minor, K. 626".to_string(),
+        "Wolfgang Amadeus Mozart, Franz Xaver Süssmayr".to_string(),
+        "composer:Wolfgang Amadeus Mozart".to_string(),
+    )], "each name under the table's spelling; one link, to the first");
+}

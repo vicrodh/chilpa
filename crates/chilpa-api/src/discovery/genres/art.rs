@@ -37,7 +37,7 @@ fn index() -> &'static Index {
 }
 
 pub(in crate::discovery) fn art(name: &str) -> Option<Value> {
-    let graph = super::taxonomy::graph();
+    let graph = chilpa_genres::graph();
     let own = graph.nodes[super::resolve(name).node?].name;
     let index = index();
     let at = std::iter::once(own.to_string()).chain(super::breadcrumb(own).into_iter().rev().skip(1))
@@ -56,7 +56,7 @@ mod tests {
     use super::*;
     #[test]
     fn every_bundled_image_names_one_genre_of_the_taxonomy_and_every_genre_has_one() {
-        let graph = super::super::taxonomy::graph();
+        let graph = chilpa_genres::graph();
         let index = index();
         let mut keys = std::collections::HashSet::new();
         for row in &index.rows {

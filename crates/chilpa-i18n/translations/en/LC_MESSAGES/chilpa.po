@@ -172,6 +172,12 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr ""
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr ""
+
 msgid "A folder chosen before"
 msgstr ""
 
@@ -1594,6 +1600,9 @@ msgstr "Checking storage identity"
 msgid "Checking the account…"
 msgstr ""
 
+msgid "Checking the record before saving…"
+msgstr ""
+
 msgid "Checking the result…"
 msgstr ""
 
@@ -2285,6 +2294,9 @@ msgid "Conductors"
 msgstr ""
 
 msgid "Conductors credited across your recordings and works."
+msgstr ""
+
+msgid "Config files from an earlier run are in place"
 msgstr ""
 
 msgid "Config files you can create:"
@@ -2991,6 +3003,9 @@ msgstr "Dismiss scan"
 
 msgid "Display settings"
 msgstr ""
+
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
 
 msgid "Distribution"
 msgstr "Distribution"
@@ -4236,6 +4251,9 @@ msgstr ""
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr ""
 
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr ""
+
 msgid "Ignore existing sidecars"
 msgstr ""
 
@@ -5022,6 +5040,9 @@ msgstr "Logs"
 msgid "Look"
 msgstr ""
 
+msgid "Look for audio outputs again"
+msgstr "Look for audio outputs again"
+
 msgid "Look for changes"
 msgstr "Look for changes"
 
@@ -5131,6 +5152,9 @@ msgid "Lyrics view"
 msgstr ""
 
 msgid "Lyrics without one are sent to Chilpa's lyrics API."
+msgstr ""
+
+msgid "M3U playlist"
 msgstr ""
 
 msgid "M3U8 playlist"
@@ -6576,6 +6600,9 @@ msgstr "Output format"
 msgid "Output identity could not be saved."
 msgstr "Output identity could not be saved."
 
+msgid "Output switched to {}."
+msgstr "Output switched to {}."
+
 msgid "Overture"
 msgstr ""
 
@@ -6726,7 +6753,7 @@ msgstr "Pick a theme, or keep System to follow your desktop, choose your languag
 msgid "Pick at least one tag for the list."
 msgstr ""
 
-msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
+msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."
 msgstr ""
 
 msgid "Pictures"
@@ -8038,6 +8065,12 @@ msgstr ""
 msgid "Save the image"
 msgstr ""
 
+msgid "Save the pending album grouping before applying a release match."
+msgstr ""
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr ""
+
 msgid "Save the queue to this server"
 msgstr ""
 
@@ -8518,6 +8551,9 @@ msgstr "Show composers"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr ""
+
+msgid "Show full lyrics before sync starts"
+msgstr "Show full lyrics before sync starts"
 
 msgid "Show genre"
 msgstr ""
@@ -9598,6 +9634,12 @@ msgstr ""
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr ""
 
+msgid "The output was disconnected."
+msgstr "The output was disconnected."
+
+msgid "The output was disconnected; switched to {}."
+msgstr "The output was disconnected; switched to {}."
+
 msgid "The people behind the music in your library."
 msgstr ""
 
@@ -9789,7 +9831,13 @@ msgstr ""
 msgid "The selected file is no longer in the current selection."
 msgstr ""
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr ""
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
+msgstr ""
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
 msgstr ""
 
 msgid "The selected hardware volume control is gone."
@@ -9944,6 +9992,9 @@ msgstr "These records' barcodes are sent to MusicBrainz."
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "These tracks' ISRCs are sent to MusicBrainz."
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr ""
+
 msgid "Third-party"
 msgstr ""
 
@@ -9963,6 +10014,9 @@ msgid "This address belongs to a different server."
 msgstr ""
 
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
+msgstr ""
+
+msgid "This album has too many files to check, so nothing is filled from this match."
 msgstr ""
 
 msgid "This album is no longer in the current view."
@@ -9987,6 +10041,9 @@ msgid "This candidate has no matching track for this file."
 msgstr ""
 
 msgid "This candidate proposal is invalid."
+msgstr ""
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
 msgstr ""
 
 msgid "This chapter format is not supported."
@@ -10041,6 +10098,9 @@ msgid "This file cannot be tagged."
 msgstr ""
 
 msgid "This file path cannot be represented in the metadata editor."
+msgstr ""
+
+msgid "This file says it is another track, so it takes nothing from this match."
 msgstr ""
 
 msgid "This file's metadata exceeds the batch editor limit."
@@ -10371,6 +10431,9 @@ msgid "To block a genre, open its menu and choose Block this genre."
 msgstr ""
 
 msgid "To block an album, open its menu and choose Block this album."
+msgstr ""
+
+msgid "To go back: switch the wizard's config files off"
 msgstr ""
 
 msgid "To hide an artist, go to their page and use the menu."
@@ -13103,6 +13166,9 @@ msgstr ""
 msgid "{} could not be reached; try again"
 msgstr ""
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr ""
+
 msgid "{} could not be removed"
 msgstr ""
 
@@ -13374,6 +13440,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{} musical bits"
+msgstr ""
+
+msgid "{} names another release, so nothing is filled from this match."
 msgstr ""
 
 msgid "{} no longer accepts the account; connect again"
@@ -13650,6 +13719,9 @@ msgid "{} work"
 msgid_plural "{} works"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr ""
 
 msgid "{} year"
 msgid_plural "{} years"

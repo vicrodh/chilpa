@@ -97,7 +97,7 @@ impl Library {
             .db
             .prepare(
                 "SELECT g.name FROM genres g JOIN track_genres tg
-            ON tg.genre_id = g.id WHERE tg.track_id = ?1 ORDER BY g.name",
+            ON tg.genre_id = g.id WHERE tg.track_id = ?1 ORDER BY g.name COLLATE NATURAL_ORDER",
             )?
             .query_map([track_id], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;

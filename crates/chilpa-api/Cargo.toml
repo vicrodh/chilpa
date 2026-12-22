@@ -14,17 +14,25 @@ chilpa-core.workspace = true
 chilpa-cast.workspace = true
 chilpa-models.workspace = true
 chilpa-library.workspace = true
+# The genre tree the discovery pages walk.
+chilpa-genres.workspace = true
+# Every list of names counts up: "B2" before "B10".
+chilpa-collate.workspace = true
 chilpa-tags.workspace = true
 chilpa-lyrics.workspace = true
 chilpa-plugin.workspace = true
 chilpa-secrets.workspace = true
 chilpa-auth.workspace = true
 chilpa-meta.workspace = true
+# Discord Rich Presence: the thread that keeps Discord told.
+chilpa-discord.workspace = true
 # My servers' protocols (ADR-017).
 chilpa-servers.workspace = true
 chilpa-i18n.workspace = true
 # The theme palettes and their colour math, from QBZ.
 chilpa-theme.workspace = true
+# Output profiles per device and the switch when one comes or goes.
+chilpa-output-routing.workspace = true
 # The window's controls, where they are the system's.
 chilpa-appkit.workspace = true
 # Approvals are kept as JSON, readable by hand on purpose.
@@ -55,8 +63,9 @@ sha2 = "0.10"
 # The signature on requests to Chilpa's own services; the build already in the tree.
 hmac = "0.12"
 url = "2"
-# The one request with a binary body: the Discord presence's cover upload.
-# The same build of ureq chilpa-stream uses, so nothing new is compiled.
+# The requests the shared fetch does not make, like a process plugin's call
+# to its desktop companion. The same build of ureq chilpa-stream uses, so
+# nothing new is compiled.
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
 roxmltree = "0.21"
 zip = { version = "8.6", default-features = false, features = ["deflate"] }

@@ -3,6 +3,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/NaturalOrder.js" as NaturalOrder
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // The rail is always A-Z, even when the grid's grouping is off.
@@ -12,11 +13,11 @@ Item {
     property string selectedId: ""
     signal artistSelected(string id)
     readonly property var entries: {
-        var sorted = artists.slice().sort(function (a, b) { return String(a.title || a.name || "").localeCompare(String(b.title || b.name || "")) })
+        var sortKey = function (a) { return NaturalOrder.artistKey(a.title || a.name) }
+        var sorted = artists.slice().sort(function (a, b) { return NaturalOrder.compare(sortKey(a), sortKey(b)) || NaturalOrder.compare(a.title || a.name, b.title || b.name) })
         var buckets = ({}), keys = []
         for (var i = 0; i < sorted.length; ++i) {
-            var c = String(sorted[i].title || sorted[i].name || "").charAt(0).toUpperCase()
-            var key = c >= "A" && c <= "Z" ? c : "#"
+            var key = NaturalOrder.initial(sortKey(sorted[i]))
             if (buckets[key] === undefined) { buckets[key] = []; keys.push(key) }
             buckets[key].push(sorted[i])
         }

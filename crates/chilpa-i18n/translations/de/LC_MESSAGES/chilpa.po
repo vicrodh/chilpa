@@ -172,6 +172,12 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr "Eine Datei dieses Albums hat in diesem Treffer keinen Titel, daher werden die Albumfelder nicht ausgefüllt."
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr "Eine Datei dieses Albums ist laut ihren Angaben ein anderer Titel oder gehört zu einer anderen Veröffentlichung, daher wird aus diesem Treffer nichts ausgefüllt."
+
 msgid "A folder chosen before"
 msgstr "Ein früher gewählter Ordner"
 
@@ -1594,6 +1600,9 @@ msgstr "Speicheridentität prüfen"
 msgid "Checking the account…"
 msgstr "Konto wird geprüft…"
 
+msgid "Checking the record before saving…"
+msgstr "Das Album wird vor dem Speichern geprüft…"
+
 msgid "Checking the result…"
 msgstr "Ergebnis wird geprüft…"
 
@@ -2286,6 +2295,9 @@ msgstr ""
 
 msgid "Conductors credited across your recordings and works."
 msgstr ""
+
+msgid "Config files from an earlier run are in place"
+msgstr "Konfigurationsdateien eines früheren Durchlaufs sind vorhanden"
 
 msgid "Config files you can create:"
 msgstr "Konfigurationsdateien, die du erstellen kannst:"
@@ -2991,6 +3003,9 @@ msgstr "Scan verwerfen"
 
 msgid "Display settings"
 msgstr "Anzeigeeinstellungen"
+
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "Zeigt den vollständigen synchronisierten Songtext an, bevor die erste zeitgesteuerte Zeile beginnt, statt auf sie zu warten. Standardmäßig deaktiviert."
 
 msgid "Distribution"
 msgstr "Distribution"
@@ -4236,6 +4251,9 @@ msgstr "Identität und Herkunft"
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr "Wenn das deine erste Musikquelle ist, warte am besten, bis alles gelesen ist. Was schon erschienen ist, lässt sich währenddessen abspielen."
 
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr "Falls du diesen Assistenten schon einmal ausgeführt hast: die früheren Dateien abschalten"
+
 msgid "Ignore existing sidecars"
 msgstr "Vorhandene Begleitdateien ignorieren"
 
@@ -5022,6 +5040,9 @@ msgstr "Protokolle"
 msgid "Look"
 msgstr "Optik"
 
+msgid "Look for audio outputs again"
+msgstr "Erneut nach Audioausgängen suchen"
+
 msgid "Look for changes"
 msgstr "Nach Änderungen suchen"
 
@@ -5132,6 +5153,9 @@ msgstr "Songtext-Ansicht"
 
 msgid "Lyrics without one are sent to Chilpa's lyrics API."
 msgstr "Songtexte ohne Übersetzung werden an die Songtext-API von Chilpa gesendet."
+
+msgid "M3U playlist"
+msgstr "M3U-Playlist"
 
 msgid "M3U8 playlist"
 msgstr "M3U8-Playlist"
@@ -6576,6 +6600,9 @@ msgstr "Ausgabeformat"
 msgid "Output identity could not be saved."
 msgstr "Die Ausgabeidentität konnte nicht gespeichert werden."
 
+msgid "Output switched to {}."
+msgstr "Ausgabe gewechselt zu {}."
+
 msgid "Overture"
 msgstr "Ouvertüre"
 
@@ -6726,8 +6753,8 @@ msgstr "Wähle ein Theme oder behalte System, um deinem Desktop zu folgen, wähl
 msgid "Pick at least one tag for the list."
 msgstr "Wähle mindestens einen Tag für die Liste."
 
-msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
-msgstr "Wählt jeden nächsten Song nah am vorigen: ein gemeinsames Genre, ein nahes Jahr, ähnliches Tempo und ähnliche Lautheit, und nie zweimal hintereinander derselbe Künstler. Es beginnt, sobald die Bibliothek zum ersten Mal gelesen wurde. Wiedergabe eines Albums oder einer Playlist behält ihre Reihenfolge."
+msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."
+msgstr "Wählt jeden nächsten Song nah am vorigen: ein gemeinsames Genre, ein nahes Jahr, ähnliches Tempo und ähnliche Lautheit, und nie zweimal hintereinander derselbe Künstler. Es beginnt, sobald die Bibliothek zum ersten Mal gelesen wurde."
 
 msgid "Pictures"
 msgstr "Bilder"
@@ -8038,6 +8065,12 @@ msgstr "Cover speichern"
 msgid "Save the image"
 msgstr "Bild speichern"
 
+msgid "Save the pending album grouping before applying a release match."
+msgstr "Speichere die ausstehende Albumgruppierung, bevor du einen Veröffentlichungstreffer anwendest."
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr "Speichere die ausstehende Albumgruppierung, bevor du die Veröffentlichung ihrer Dateien änderst."
+
 msgid "Save the queue to this server"
 msgstr "Warteschlange auf diesem Server speichern"
 
@@ -8518,6 +8551,9 @@ msgstr "Komponisten anzeigen"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Zeigt jeden Playlist-Ordner in der gewählten Farbe an."
+
+msgid "Show full lyrics before sync starts"
+msgstr "Vollständigen Songtext vor Synchronisationsbeginn anzeigen"
 
 msgid "Show genre"
 msgstr "Genre anzeigen"
@@ -9598,6 +9634,12 @@ msgstr "Die Ausgabe spielt noch"
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "Die Ausgabe spielt nur Chilpa. Andere Programme warten, bis Chilpa sie freigibt."
 
+msgid "The output was disconnected."
+msgstr "Die Ausgabe wurde getrennt."
+
+msgid "The output was disconnected; switched to {}."
+msgstr "Die Ausgabe wurde getrennt; gewechselt zu {}."
+
 msgid "The people behind the music in your library."
 msgstr ""
 
@@ -9789,8 +9831,14 @@ msgstr ""
 msgid "The selected file is no longer in the current selection."
 msgstr ""
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr "Die ausgewählten Dateien enthalten diese Werte bereits, daher ändert sich nichts."
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr ""
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
+msgstr "Die ausgewählten Dateien sind laut ihren Angaben andere Titel, daher wird aus diesem Treffer nichts ausgefüllt."
 
 msgid "The selected hardware volume control is gone."
 msgstr "Der ausgewählte Hardware-Lautstärkeregler ist nicht mehr vorhanden."
@@ -9944,6 +9992,9 @@ msgstr "Die Barcodes dieser Alben werden an MusicBrainz gesendet."
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "Die ISRCs dieser Titel werden an MusicBrainz gesendet."
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr "Sie ändern PipeWire für jedes Programm, nicht nur für Chilpa. Wenn der Ton nach dem Anwenden ausgefallen ist, schalte sie mit dem Befehl unten ab: Er benennt sie um, damit sie nicht mehr geladen werden."
+
 msgid "Third-party"
 msgstr "Drittanbieter"
 
@@ -9964,6 +10015,9 @@ msgstr "Diese Adresse gehört zu einem anderen Server."
 
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr ""
+
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "Dieses Album hat zu viele Dateien zum Prüfen, daher wird aus diesem Treffer nichts ausgefüllt."
 
 msgid "This album is no longer in the current view."
 msgstr "Dieses Album ist nicht mehr in der aktuellen Ansicht."
@@ -9988,6 +10042,9 @@ msgstr ""
 
 msgid "This candidate proposal is invalid."
 msgstr ""
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
+msgstr "Die Raten dieser Karte konnten nicht gelesen werden, daher wird der übliche Satz angenommen und keine Datei legt sie am DAC fest."
 
 msgid "This chapter format is not supported."
 msgstr "Dieses Kapitelformat wird nicht unterstützt."
@@ -10042,6 +10099,9 @@ msgstr ""
 
 msgid "This file path cannot be represented in the metadata editor."
 msgstr ""
+
+msgid "This file says it is another track, so it takes nothing from this match."
+msgstr "Diese Datei ist laut ihren Angaben ein anderer Titel, daher übernimmt sie nichts aus diesem Treffer."
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr ""
@@ -10372,6 +10432,9 @@ msgstr "Um ein Genre zu blockieren, öffne sein Menü und wähle Dieses Genre bl
 
 msgid "To block an album, open its menu and choose Block this album."
 msgstr "Um ein Album zu blockieren, öffne sein Menü und wähle Dieses Album blockieren."
+
+msgid "To go back: switch the wizard's config files off"
+msgstr "Zurück zum alten Zustand: die Konfigurationsdateien des Assistenten abschalten"
 
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "Um einen Künstler auszublenden, öffne seine Seite und verwende das Menü."
@@ -13103,6 +13166,9 @@ msgstr "{} konnte nicht kopiert werden: {}"
 msgid "{} could not be reached; try again"
 msgstr "{} war nicht erreichbar; versuche es erneut"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "{} konnte nicht gelesen werden, daher wird aus diesem Treffer nichts ausgefüllt."
+
 msgid "{} could not be removed"
 msgstr "{} konnte nicht entfernt werden"
 
@@ -13375,6 +13441,9 @@ msgstr[1] "{} weitere Playlists..."
 
 msgid "{} musical bits"
 msgstr "{} Signalbits"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} nennt eine andere Veröffentlichung, daher wird aus diesem Treffer nichts ausgefüllt."
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{} akzeptiert das Konto nicht mehr; verbinde es erneut"
@@ -13650,6 +13719,9 @@ msgid "{} work"
 msgid_plural "{} works"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr "{} käme beim Speichern in ein anderes Album, daher wird aus diesem Treffer nichts ausgefüllt."
 
 msgid "{} year"
 msgid_plural "{} years"

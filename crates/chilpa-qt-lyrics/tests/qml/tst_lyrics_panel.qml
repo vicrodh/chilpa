@@ -2,6 +2,7 @@ import QtQuick
 import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns"
 import QtTest
 import app.chilpa
+import app.chilpa.kit
 import "../../../chilpa-qt/qml/Patterns"
 import "../../../chilpa-qt-kit/qml/Theme"
 
@@ -61,6 +62,7 @@ TestCase {
         Player.title = "Fixture track"
         Player.artist = "Fixture artist"
         SettingsModel.preferences = ({})
+        Prefs.changed()
         options().reset()
         show("", false, -1)
     }
@@ -436,5 +438,45 @@ TestCase {
         compare(notice.text, "Lyrics copied")
         show("", false, -1)
         verify(!options().canCopy, "nothing to copy without lyrics")
+    }
+
+    function test_full_lyrics_before_sync_setting_shows_lines_instead_of_prelude() {
+        const delayed = JSON.stringify({ status: "found", source: "File", translation: null, document: { schema: 1, timing: "line", lines: [
+            { start_ms: 10000, text: "First verse" }, { start_ms: 15000, text: "Second verse" } ] } })
+        show(delayed, true, -1)
+        Player.position = 0
+        const prelude = findChild(panel, "lyricsPrelude")
+        const list = findChild(panel, "lyricsList")
+        tryCompare(prelude, "visible", true)
+        compare(list.visible, false)
+
+        SettingsModel.keep("integrations.lyrics.fullBeforeSync", "true")
+        Prefs.changed()
+        tryCompare(prelude, "visible", false)
+        compare(list.visible, true)
+        compare(list.count, 2)
+        compare(row(0).lit, 1, "before the first line every verse is lit")
+        compare(row(1).lit, 1)
+        verify(!row(0).sung && !row(0).past)
+        verify(row(0).mapToItem(list, 0, 0).y < list.height / 4, "full lyrics start near the top before sync begins")
+
+        Player.position = 10
+        Player.lyricsLine = 0
+        verify(row(0).sung, "once the first line starts it becomes active")
+        verify(row(1).lit < 1, "and surrounding lines dim")
+        const middle = (item) => item.mapToItem(list, 0, item.height / 2).y
+        tryVerify(() => Math.abs(middle(row(0)) - list.height / 2) < 2, 1000, "active line centers once sync starts")
+
+        Player.position = 2
+        Player.lyricsLine = -1
+        tryCompare(prelude, "visible", false)
+        compare(list.visible, true)
+        verify(!row(0).sung)
+        tryVerify(() => row(0).mapToItem(list, 0, 0).y < list.height / 4, 1000, "seeking before the intro returns to the top")
+
+        SettingsModel.keep("integrations.lyrics.fullBeforeSync", "false")
+        Prefs.changed()
+        tryCompare(prelude, "visible", true)
+        compare(list.visible, false)
     }
 }

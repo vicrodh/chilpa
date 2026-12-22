@@ -139,7 +139,7 @@ Modal {
                 width: flick.width
                 topPadding: Metrics.gap10
                 bottomPadding: Metrics.gap10
-                WizardWelcome { visible: modal.step === 0; width: parent.width; accepted: modal.welcomeConfirmed; onToggled: modal.welcomeConfirmed = !modal.welcomeConfirmed }
+                WizardWelcome { visible: modal.step === 0; width: parent.width; doc: modal.doc; accepted: modal.welcomeConfirmed; onToggled: modal.welcomeConfirmed = !modal.welcomeConfirmed }
                 WizardCheck { visible: modal.step === 1; width: parent.width; doc: modal.doc }
                 WizardDacs { id: dacs; visible: modal.step === 2; width: parent.width; doc: modal.doc; manual: modal.showManual; onManualToggled: modal.showManual = !modal.showManual }
                 WizardConfigure {

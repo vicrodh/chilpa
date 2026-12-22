@@ -137,14 +137,16 @@ impl Reader {
         let query = TracksQuery::parse(query);
         let filter = query.filter(extras);
         let by = if query.group == "name" { "title" } else { query.group.as_str() };
-        let (mut snapshot, mut sections) = self.library_snapshot(
+        let (mut snapshot, mut sections, artist_letters) = self.library_snapshot(
             &filter, query.order(), index, None, (!filter.grouped_by.is_empty()).then_some(by));
         if query.group == "plays" {
             let grouped = crate::library_sources::plays::tracks(&self.lib, snapshot.ids, index);
             snapshot.ids = grouped.ids;
             sections = grouped.groups;
         }
-        let letters = if query.grouped() { letters_of(&sections, by) } else { String::new() };
+        let letters = if !query.grouped() { String::new() }
+            else if by == "artist" { serde_json::to_string(&artist_letters).unwrap_or_default() }
+            else { letters_of(&sections, by) };
         FoundTracks { snapshot, letters, group: query.group, sections, entries: None }
     }
 

@@ -270,6 +270,8 @@ posix
 powf
 pragma
 pragmas
+# A hidden track before a disc's first, as MusicBrainz names it.
+pregap
 println
 proc
 propertykey
@@ -1295,3 +1297,41 @@ latin
 # Lofty MP4 AtomIdent::Freeform and container module lofty::iff.
 freeform
 iff
+# The MP4 atom that holds a file's pictures.
+covr
+# MP4 atoms on the way to the pictures: moov.udta.meta.ilst.covr.
+moov
+udta
+# Composers the classical tests name.
+haydn
+joseph
+michael
+gustav
+mahler
+strauss
+williams
+vaughan
+# The output devices' watcher on Linux: the kernel's uevent socket, poll and
+# eventfd, from libc. A burst of device events is told twice: its "tellings".
+uevent
+uevents
+netlink
+kobject
+sockaddr
+nl
+socklen
+sa
+nfds
+pollnval
+dontwait
+eventfd
+efd
+enobufs
+eagain
+tellings
+# The output devices' watcher on macOS: fcntl's F_SETFL, from libc.
+setfl
+# Output routing: an output a device profile can follow, ALSA's default PCM, a listing not yet judged.
+routable
+sysdefault
+unjudged

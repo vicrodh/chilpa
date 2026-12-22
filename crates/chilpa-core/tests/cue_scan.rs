@@ -806,3 +806,196 @@ fn the_tracks_cut_from_a_file_carry_its_codec_and_an_old_library_gets_it_on_resc
     scan(&lib, dir.path());
     assert_eq!(codecs(&lib), vec![Some("wav".to_owned()); 3], "the next scan fills it in");
 }
+
+// ---------------------------------------------------------------------
+// A sheet cuts the file its FILE line names and no other, as QBZ does: a
+// named file that is missing cuts nothing, whatever lies beside it.
+
+/// One second of silence, as the decoder's own tests have it.
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../chilpa-decode/tests/fixtures/offline").join(name)
+}
+
+/// Two halves of one second.
+const HALVES: &str = "PERFORMER \"The Band\"\nTITLE \"The Album\"\nFILE \"image.wav\" WAVE\n TRACK 01 AUDIO\n  TITLE \"One\"\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  TITLE \"Two\"\n  INDEX 01 00:00:37\n";
+
+/// Every file a sheet holds, as the library keeps it.
+fn held_files(lib: &Library) -> Vec<String> {
+    let mut stmt = lib.connection().prepare("SELECT file FROM container_claims ORDER BY file").unwrap();
+    stmt.query_map([], |r| r.get::<_, String>(0)).unwrap().map(Result::unwrap).collect()
+}
+
+fn ids_of(lib: &Library, paths: &[String]) -> Vec<i64> {
+    paths.iter().map(|path| id_of(lib, path)).collect()
+}
+
+fn sorted(mut paths: Vec<String>) -> Vec<String> {
+    paths.sort();
+    paths
+}
+
+#[test]
+fn a_sheet_of_files_converted_one_by_one_lists_each_file_and_cuts_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut text = String::from("PERFORMER \"The Band\"\nTITLE \"The Album\"\n");
+    let mut files = Vec::new();
+    for (number, name) in ["01. One", "02. Two", "03. Three"].iter().enumerate() {
+        let flac = dir.path().join(format!("{name}.flac"));
+        std::fs::copy(fixture("silence.flac"), &flac).unwrap();
+        files.push(flac.display().to_string());
+        text.push_str(&format!("FILE \"{name}.wav\" WAVE\n TRACK {:02} AUDIO\n  TITLE \"{name}\"\n  INDEX 01 00:00:00\n", number + 1));
+    }
+    std::fs::write(dir.path().join("The Album.cue"), text).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), sorted(files), "each file is a track of its own");
+    assert!(held_files(&lib).is_empty(), "the sheet holds nothing");
+}
+
+#[test]
+fn a_sheet_naming_a_missing_wav_does_not_cut_the_flac_of_its_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let flac = dir.path().join("image.flac");
+    std::fs::copy(fixture("silence.flac"), &flac).unwrap();
+    let sheet = dir.path().join("image.cue");
+    std::fs::write(&sheet, HALVES).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), vec![flac.display().to_string()], "the FLAC is listed whole");
+    assert!(held_files(&lib).is_empty(), "the sheet holds nothing");
+    assert!(chilpa_core::cue_tracks::open_decoder(&path_of(&sheet, 1)).is_err(), "the sheet has no track to play");
+}
+
+#[test]
+fn a_leftover_sheet_in_a_subfolder_does_not_take_the_file_a_sheet_above_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let album = dir.path().join("Album");
+    let flac_dir = album.join("flac");
+    std::fs::create_dir_all(&flac_dir).unwrap();
+    std::fs::copy(fixture("silence.flac"), flac_dir.join("image.flac")).unwrap();
+    let named = album.join("Artist - Album.cue");
+    std::fs::write(&named, HALVES.replace("image.wav", "flac/image.flac")).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let tracks = cue_paths(&named, &[1, 2]);
+    assert_eq!(present(&lib), tracks);
+    let before = ids_of(&lib, &tracks);
+    std::fs::write(flac_dir.join("image.cue"), HALVES).unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), tracks, "the sheet above keeps the file it names");
+    assert_eq!(ids_of(&lib, &tracks), before, "and its tracks keep their ids");
+    let fresh = Library::in_memory().unwrap();
+    scan(&fresh, dir.path());
+    assert_eq!(present(&fresh), tracks, "found together, the same");
+}
+
+#[test]
+fn files_arriving_beside_a_named_file_do_not_change_what_its_tracks_play() {
+    let dir = tempfile::tempdir().unwrap();
+    let flac = dir.path().join("x.flac");
+    std::fs::copy(fixture("silence.flac"), &flac).unwrap();
+    let sheet = dir.path().join("x.cue");
+    std::fs::write(&sheet, HALVES.replace("image.wav", "x.flac")).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let tracks = cue_paths(&sheet, &[1, 2]);
+    assert_eq!(present(&lib), tracks);
+    let before = ids_of(&lib, &tracks);
+    let ogg = dir.path().join("x.ogg");
+    let aiff = dir.path().join("x.aiff");
+    std::fs::copy(fixture("silence.ogg"), &ogg).unwrap();
+    std::fs::copy(fixture("silence.aiff"), &aiff).unwrap();
+    // An AppleDouble file a Mac leaves on a share, and a sheet naming the
+    // WAV the FLAC was converted from.
+    std::fs::write(dir.path().join("._x.cue"), [0u8, 5, 22, 7, 0, 2, 0, 0]).unwrap();
+    std::fs::write(dir.path().join("y.cue"), HALVES.replace("image.wav", "x.wav")).unwrap();
+    let plays = |when: &str| {
+        for number in [1, 2] {
+            let track = path_of(&sheet, number);
+            assert!(chilpa_core::cue_tracks::open_decoder(&track).is_ok(), "track {number} plays {when}");
+            let played = chilpa_core::cue_tracks::range_of(&track).map(|range| range.0);
+            assert_eq!(played.as_ref(), Some(&flac), "track {number} plays the file it names {when}");
+        }
+    };
+    plays("before the next scan");
+    scan(&lib, dir.path());
+    plays("after it");
+    let mut listed = tracks.clone();
+    listed.extend([aiff.display().to_string(), ogg.display().to_string()]);
+    assert_eq!(present(&lib), sorted(listed), "the new audio files are tracks of their own");
+    assert_eq!(ids_of(&lib, &tracks), before, "the sheet's tracks keep their ids");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_named_subfolder_that_cannot_be_listed_leaves_the_file_of_its_name_beside_the_sheet() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let sub = dir.path().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::copy(fixture("silence.flac"), sub.join("x.flac")).unwrap();
+    let beside = dir.path().join("x.flac");
+    std::fs::copy(fixture("silence.flac"), &beside).unwrap();
+    let sheet = dir.path().join("x.cue");
+    std::fs::write(&sheet, HALVES.replace("image.wav", "sub/x.flac")).unwrap();
+    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let blocked = std::fs::read_dir(&sub).is_err();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let listed = present(&lib);
+    let played = chilpa_core::cue_tracks::range_of(&path_of(&sheet, 1)).map(|range| range.0);
+    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(blocked, "the folder must not be listable: run as a user its permissions bind");
+    assert_eq!(listed, cue_paths(&sheet, &[1, 2]), "the sheet cuts the file of its name beside it");
+    assert_eq!(played, Some(beside), "and that file plays");
+}
+
+#[test]
+fn a_named_file_gone_after_the_scan_plays_no_other_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("x.wav");
+    write_wav(&wav, RATE);
+    let flac = dir.path().join("x.flac");
+    std::fs::copy(fixture("silence.flac"), &flac).unwrap();
+    let sheet = dir.path().join("x.cue");
+    std::fs::write(&sheet, HALVES.replace("image.wav", "x.wav")).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let mut listed = cue_paths(&sheet, &[1, 2]);
+    listed.push(flac.display().to_string());
+    assert_eq!(present(&lib), sorted(listed), "the sheet cuts the WAV and the FLAC is a track of its own");
+    std::fs::remove_file(&wav).unwrap();
+    for number in [1, 2] {
+        let track = path_of(&sheet, number);
+        assert!(chilpa_core::cue_tracks::open_decoder(&track).is_err(), "track {number} plays nothing");
+        assert_eq!(chilpa_core::cue_tracks::range_of(&track), None, "track {number} is cut from no file");
+        assert_eq!(chilpa_core::cue_tracks::audio_codec(&track), None, "track {number} names no codec");
+    }
+}
+
+#[test]
+fn what_plays_is_the_file_the_scan_holds_in_every_layout_a_sheet_names() {
+    // On disk, and as the FILE line names it.
+    let layouts = [
+        ("image.flac", "image.flac"),
+        ("Image.FLAC", "image.flac"),
+        ("image.flac", "C:\\rips\\image.flac"),
+        ("flac/image.flac", "flac/image.flac"),
+    ];
+    for (on_disk, named) in layouts {
+        let dir = tempfile::tempdir().unwrap();
+        let audio = dir.path().join(on_disk);
+        std::fs::create_dir_all(audio.parent().unwrap()).unwrap();
+        std::fs::copy(fixture("silence.flac"), &audio).unwrap();
+        let sheet = dir.path().join("image.cue");
+        std::fs::write(&sheet, HALVES.replace("image.wav", named)).unwrap();
+        let lib = Library::in_memory().unwrap();
+        scan(&lib, dir.path());
+        assert_eq!(present(&lib), cue_paths(&sheet, &[1, 2]), "{named}: the sheet cuts its file");
+        let held = held_files(&lib);
+        for number in [1, 2] {
+            let played = chilpa_core::cue_tracks::range_of(&path_of(&sheet, number)).map(|range| std::fs::canonicalize(range.0).unwrap().display().to_string());
+            assert_eq!(played.map(|file| vec![file]), Some(held.clone()), "{named}: track {number} plays the file the scan holds");
+        }
+    }
+}

@@ -1,6 +1,6 @@
 //! Native tag fields that lofty's generic `Tag` drops or conflates.
 //!
-//! Reads Vorbis comments, ID3v2 frames (`TXXX`, `TSOC`, `TEXT`, `TPE4`,
+//! Reads Vorbis comments, ID3v2 frames (`TXXX`, `TSOC`, `TEXT`,
 //! `MVNM`, `MVIN`, `TCOM`, `TPE3`, `TIT1`, `TIPL`/`TMCL`), and MP4 `ilst`
 //! atoms (`----:com.apple.iTunes:*`, `©wrk`, `©mvn`, `©mvi`, `©mvc`, `©wrt`,
 //! `©grp`, `soco`) without loading audio properties or cover art.
@@ -32,7 +32,11 @@ pub(crate) struct Extras {
     pub movement_name: Option<String>,
     pub movement_text: Option<String>,
     pub part: Option<String>,
+    /// The number under a key that holds only one: MOVEMENTNUMBER, MVIN,
+    /// the MP4 atom.
     pub movement_number: Option<u16>,
+    /// A MOVEMENT that is a number, the standard Vorbis place for it.
+    pub numeric_movement: Option<u16>,
     pub movement_total: Option<u16>,
     pub work_type: Option<String>,
     pub opus: Option<String>,
@@ -49,6 +53,21 @@ pub(crate) struct Extras {
     pub choirs: Vec<String>,
     pub performers: Vec<String>,
     pub explicit: Option<bool>,
+}
+
+impl Extras {
+    /// The movement's number. In Vorbis comments a numeric MOVEMENT is the
+    /// standard place, and it wins. MOVEMENTNUMBER wins only beside a
+    /// MOVEMENT that is not a number: a writer that put the name under
+    /// MOVEMENT put the number under MOVEMENTNUMBER, and a numeric MOVEMENT
+    /// beside them is older.
+    pub fn movement_index(&self) -> Option<u16> {
+        if self.movement_text.is_some() {
+            self.movement_number.or(self.numeric_movement)
+        } else {
+            self.numeric_movement.or(self.movement_number)
+        }
+    }
 }
 
 /// Resolved 3-level work hierarchy for a track.
@@ -86,7 +105,7 @@ fn parse_pos_u16(text: &str) -> Option<u16> {
     (value > 0).then_some(value)
 }
 
-fn parse_index_pair(text: &str) -> (Option<u16>, Option<u16>) {
+pub(crate) fn parse_index_pair(text: &str) -> (Option<u16>, Option<u16>) {
     let trimmed = text.trim();
     if let Some((num, total)) = trimmed.split_once('/') {
         (parse_pos_u16(num), parse_pos_u16(total))
@@ -95,7 +114,7 @@ fn parse_index_pair(text: &str) -> (Option<u16>, Option<u16>) {
     }
 }
 
-fn apply_field(extras: &mut Extras, key: &str, value: &str) {
+pub(crate) fn apply_field(extras: &mut Extras, key: &str, value: &str) {
     let trimmed = value.trim();
     if trimmed.is_empty() {
         return;
@@ -106,10 +125,12 @@ fn apply_field(extras: &mut Extras, key: &str, value: &str) {
         "SECTION" => set_first(&mut extras.section, trimmed),
         "GROUPING" | "CONTENTGROUP" | "TIT1" => set_first(&mut extras.grouping, trimmed),
         "MOVEMENTNAME" | "MVNM" => set_first(&mut extras.movement_name, trimmed),
+        // The standard says MOVEMENT is the number and MOVEMENTNAME the
+        // name; a MOVEMENT that is not a number is taken as the name.
         "MOVEMENT" => {
             if let Some(n) = parse_pos_u16(trimmed) {
-                if extras.movement_number.is_none() {
-                    extras.movement_number = Some(n);
+                if extras.numeric_movement.is_none() {
+                    extras.numeric_movement = Some(n);
                 }
             } else {
                 set_first(&mut extras.movement_text, trimmed);
@@ -174,6 +195,12 @@ pub(crate) fn from_vorbis(comments: &VorbisComments) -> Extras {
     extras
 }
 
+/// Whether a role in ID3's involved people list names an arranger. TPE4 is
+/// the remixer, never an arranger.
+pub(crate) fn is_arranger_role(role: &str) -> bool {
+    matches!(role.trim().to_ascii_lowercase().as_str(), "arranger" | "instrument arranger" | "vocal arranger" | "orchestrator")
+}
+
 pub(crate) fn from_id3v2(tag: &Id3v2Tag) -> Extras {
     let mut extras = Extras::default();
     for frame in tag {
@@ -190,7 +217,6 @@ pub(crate) fn from_id3v2(tag: &Id3v2Tag) -> Extras {
                         "TIT1" => set_first(&mut extras.grouping, part),
                         "TSOC" => push_unique(&mut extras.composer_sort, part),
                         "TEXT" => push_unique(&mut extras.lyricists, part),
-                        "TPE4" => push_unique(&mut extras.arrangers, part),
                         "TPE3" => push_unique(&mut extras.conductors, part),
                         "MVNM" => set_first(&mut extras.movement_name, part),
                         "MVIN" => apply_field(&mut extras, "MVIN", part),
@@ -207,9 +233,7 @@ pub(crate) fn from_id3v2(tag: &Id3v2Tag) -> Extras {
                             continue;
                         }
                         match role.trim().to_ascii_lowercase().as_str() {
-                            "arranger" | "instrument arranger" | "vocal arranger" | "orchestrator" => {
-                                push_unique(&mut extras.arrangers, person);
-                            }
+                            role if is_arranger_role(role) => push_unique(&mut extras.arrangers, person),
                             "lyricist" => push_unique(&mut extras.lyricists, person),
                             other => {
                                 if let Some(kind) = crate::role_of(other) {
@@ -303,10 +327,10 @@ fn read_concrete<R: std::io::Read + std::io::Seek>(
     mut reader: R,
     kind: FileType,
     options: ParseOptions,
-) -> Result<(TaggedFile, Extras), String> {
+) -> Result<(TaggedFile, Extras), crate::TagError> {
     match kind {
         FileType::Flac => {
-            let file = FlacFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = FlacFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = file
                 .vorbis_comments()
                 .map(from_vorbis)
@@ -315,37 +339,37 @@ fn read_concrete<R: std::io::Read + std::io::Seek>(
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Vorbis => {
-            let file = VorbisFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = VorbisFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = from_vorbis(file.vorbis_comments());
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Opus => {
-            let file = OpusFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = OpusFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = from_vorbis(file.vorbis_comments());
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Speex => {
-            let file = SpeexFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = SpeexFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = from_vorbis(file.vorbis_comments());
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Mpeg => {
-            let file = MpegFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = MpegFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = file.id3v2().map(from_id3v2).unwrap_or_default();
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Aiff => {
-            let file = AiffFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = AiffFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = file.id3v2().map(from_id3v2).unwrap_or_default();
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Wav => {
-            let file = WavFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = WavFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = file.id3v2().map(from_id3v2).unwrap_or_default();
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Mp4 => {
-            let file = Mp4File::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = Mp4File::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = file.ilst().map(from_mp4).unwrap_or_default();
             Ok((TaggedFile::from(file), extras))
         }
@@ -354,10 +378,31 @@ fn read_concrete<R: std::io::Read + std::io::Seek>(
                 .set_file_type(other)
                 .options(options)
                 .read()
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| failed(&e))?;
             Ok((tagged, Extras::default()))
         }
     }
+}
+
+/// The error of a read that failed. An `io::Error` among its sources keeps
+/// its kind (`TagError::Open`) unless it is a format error
+/// (`TagError::is_io`): a disk, a share or a permission that said no is not
+/// a file that is not audio. lofty keeps the `io::Error` a read gave as the
+/// `source()` of its `FileParseError` (lofty 0.25.4, `src/error.rs:78-91`),
+/// and `Probe::guess_file_type` returns it as it is (`src/probe.rs:306`).
+fn failed(error: &(dyn std::error::Error + 'static)) -> crate::TagError {
+    let mut cause = Some(error);
+    while let Some(error_here) = cause {
+        if let Some(io) = error_here.downcast_ref::<std::io::Error>() {
+            let open = crate::TagError::Open(std::io::Error::new(io.kind(), io.to_string()));
+            if open.is_io() {
+                return open;
+            }
+            break;
+        }
+        cause = error_here.source();
+    }
+    crate::TagError::Unreadable(error.to_string())
 }
 
 /// Opens and parses a file once, returning both the generic `Tag` and native
@@ -368,24 +413,24 @@ pub(crate) fn open_once(
     read_cover_art: bool,
 ) -> Result<(TaggedFile, Extras), crate::TagError> {
     let parse = |mode: ParsingMode| -> Result<(TaggedFile, Extras), crate::TagError> {
-        let probe = Probe::open(path)
-            .map_err(|e| crate::TagError::Unreadable(e.to_string()))?
-            .guess_file_type()
-            .map_err(|e| crate::TagError::Unreadable(e.to_string()))?;
+        let probe = Probe::open(path).map_err(|e| failed(&e))?.guess_file_type().map_err(|e| failed(&e))?;
         let options = ParseOptions::new()
             .read_properties(read_properties)
             .read_cover_art(read_cover_art)
             .parsing_mode(mode);
         let Some(kind) = probe.file_type() else {
-            let tagged = probe
-                .options(options)
-                .read()
-                .map_err(|e| crate::TagError::Unreadable(e.to_string()))?;
+            let tagged = probe.options(options).read().map_err(|e| failed(&e))?;
             return Ok((tagged, Extras::default()));
         };
-        read_concrete(probe.into_inner(), kind, options).map_err(crate::TagError::Unreadable)
+        read_concrete(probe.into_inner(), kind, options)
     };
-    parse(ParsingMode::BestAttempt).or_else(|_| parse(ParsingMode::Relaxed))
+    match parse(ParsingMode::BestAttempt) {
+        // Read again only what was read and not understood: on a share that
+        // does not answer, every try waits as long as the mount allows.
+        Err(error) if error.is_io() => Err(error),
+        Err(_) => parse(ParsingMode::Relaxed),
+        read => read,
+    }
 }
 
 /// Opens a file once and takes its primary (or first) tag and properties.
@@ -440,7 +485,7 @@ pub(crate) fn resolve_work(tag: &Tag, extras: &Extras) -> WorkLevels {
         .or_else(|| extras.part.clone());
 
     let movement_number = extras
-        .movement_number
+        .movement_index()
         .or_else(|| tag.get_string(ItemKey::MovementNumber).and_then(parse_pos_u16));
     let movement_total = extras
         .movement_total
@@ -501,12 +546,12 @@ mod tests {
         assert_eq!(overall_levels.section.as_deref(), Some("Act I"));
         assert_eq!(overall_levels.movement.as_deref(), Some("No. 1 Duettino: Cinque, dieci"));
 
-        // WORK + SECTION + text MOVEMENT + MOVEMENTNUMBER + MOVEMENTTOTAL.
+        // WORK + SECTION + MOVEMENTNAME + numeric MOVEMENT + MOVEMENTTOTAL.
         let mut sectioned = VorbisComments::default();
         sectioned.push("WORK".into(), "Don Giovanni, K. 527".into());
         sectioned.push("SECTION".into(), "Act II".into());
-        sectioned.push("MOVEMENT".into(), "Finale".into());
-        sectioned.push("MOVEMENTNUMBER".into(), "14".into());
+        sectioned.push("MOVEMENTNAME".into(), "Finale".into());
+        sectioned.push("MOVEMENT".into(), "14".into());
         sectioned.push("MOVEMENTTOTAL".into(), "24".into());
         let section_levels = resolve_work(&Tag::new(TagType::VorbisComments), &from_vorbis(&sectioned));
         assert_eq!(section_levels.work.as_deref(), Some("Don Giovanni, K. 527"));
@@ -514,6 +559,25 @@ mod tests {
         assert_eq!(section_levels.movement.as_deref(), Some("Finale"));
         assert_eq!(section_levels.movement_number, Some(14));
         assert_eq!(section_levels.movement_total, Some(24));
+
+        // The keys swapped: the name under MOVEMENT, the number under
+        // MOVEMENTNUMBER, which wins over a numeric MOVEMENT before it.
+        let mut swapped = VorbisComments::default();
+        swapped.push("MOVEMENT".into(), "1".into());
+        swapped.push("MOVEMENT".into(), "Finale".into());
+        swapped.push("MOVEMENTNUMBER".into(), "14".into());
+        let swapped_levels = resolve_work(&Tag::new(TagType::VorbisComments), &from_vorbis(&swapped));
+        assert_eq!(swapped_levels.movement.as_deref(), Some("Finale"));
+        assert_eq!(swapped_levels.movement_number, Some(14));
+
+        // Both numbers and no name under MOVEMENT: the standard key wins.
+        let mut both = VorbisComments::default();
+        both.push("MOVEMENTNAME".into(), "Finale".into());
+        both.push("MOVEMENTNUMBER".into(), "5".into());
+        both.push("MOVEMENT".into(), "2".into());
+        let both_levels = resolve_work(&Tag::new(TagType::VorbisComments), &from_vorbis(&both));
+        assert_eq!(both_levels.movement.as_deref(), Some("Finale"));
+        assert_eq!(both_levels.movement_number, Some(2), "a numeric MOVEMENT wins without a name under MOVEMENT");
 
         // WORK + distinct GROUPING + MOVEMENTNAME + numeric MOVEMENT.
         let mut grouped = VorbisComments::default();

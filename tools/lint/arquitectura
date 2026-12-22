@@ -23,7 +23,11 @@ ROOT = Path(__file__).resolve().parents[2]
 # el texto que lee el usuario tiene que poder escribirse donde se sabe el
 # detalle, no solo en la fachada. Lo que NO se relaja es al revés:
 # chilpa-i18n no depende de nadie.
-ABIERTO = {"chilpa-i18n", "chilpa-dirs"}
+#
+# The natural order is the same: whatever puts a list in front of a person
+# orders it the same way, "B2" before "B10", from the library's SQL to a
+# device list. It depends on nothing.
+ABIERTO = {"chilpa-i18n", "chilpa-dirs", "chilpa-collate"}
 
 # Quién puede depender de quién, dentro del workspace.
 ALLOWED = {
@@ -33,9 +37,14 @@ ALLOWED = {
     "chilpa-models": set(),
     # Dónde van los archivos de Chilpa, por plataforma. No depende de nadie.
     "chilpa-dirs": set(),
+    # The natural order of names: "B2" before "B10". No Qt, no SQLite; the
+    # library registers it as a collation.
+    "chilpa-collate": set(),
     # The theme palettes ported from QBZ and their colour math. It reads the
     # desktop's colours through chilpa-dirs and nothing else.
     "chilpa-theme": set(),
+    # Per-device output profiles and pure hotplug routing state machine.
+    "chilpa-output-routing": set(),
     "chilpa-audio": {"chilpa-models"},
     "chilpa-tags": {"chilpa-models"},
     # Las letras que vienen con la música. No habla con nadie por la red.
@@ -66,6 +75,10 @@ ALLOWED = {
     # It has no network of its own. Whoever calls it hands in the request,
     # so every test runs without one.
     "chilpa-meta": set(),
+    # Discord Rich Presence: the thread that keeps Discord told, the cover it
+    # looks up or uploads, and Discord's local RPC. It knows nothing of the
+    # player; the facade lends it the network and the covers through a trait.
+    "chilpa-discord": {"chilpa-models", "chilpa-tags", "chilpa-library", "chilpa-meta"},
     # The three protocols of my servers (ADR-017). No network of its own,
     # like chilpa-meta: the request is handed in. It is the only crate that
     # names them.
@@ -74,7 +87,9 @@ ALLOWED = {
     # Los catálogos de traducción. No dependen de nada, y viven aparte del
     # shell a propósito: cambiar de ventana no debe poder romper el idioma.
     "chilpa-i18n": set(),
-    "chilpa-library": {"chilpa-models", "chilpa-tags"},
+    # The genre tree and how a tag is recognized in it. Depends on nobody.
+    "chilpa-genres": set(),
+    "chilpa-library": {"chilpa-genres", "chilpa-models", "chilpa-tags"},
     "chilpa-stream": set(),
     "chilpa-decode": {"chilpa-audio", "chilpa-stream"},
     "chilpa-dsd": {"chilpa-audio"},
@@ -119,7 +134,7 @@ ALLOWED = {
     # stopped at the return address. The facade runs it; nothing links it.
     "chilpa-web-sign-in": set(),
     "chilpa-core": {"chilpa-models", "chilpa-audio", "chilpa-tags", "chilpa-library", "chilpa-analysis", "chilpa-decode", "chilpa-stream", "chilpa-dsd", "chilpa-sacd", "chilpa-cd", "chilpa-alsa", "chilpa-pipewire", "chilpa-pulse", "chilpa-jack", "chilpa-coreaudio", "chilpa-wasapi", "chilpa-asio"},
-    "chilpa-api": {"chilpa-sync", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-cast", "chilpa-models", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
+    "chilpa-api": {"chilpa-sync", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-output-routing", "chilpa-cast", "chilpa-models", "chilpa-genres", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-discord", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
     # El shell solo ve la fachada. Nunca el core ni los modelos.
     "chilpa-qt": {"chilpa-qt-blacklist", "chilpa-qt-pages", "chilpa-api", "chilpa-qt-kit", "chilpa-qt-sources", "chilpa-qt-discovery", "chilpa-qt-controls", "chilpa-qt-lyrics", "chilpa-qt-metadata", "chilpa-qt-gallery", "chilpa-qt-folders", "chilpa-qt-ambient", "chilpa-qt-mini", "chilpa-qt-dsp", "chilpa-qt-immersive", "chilpa-qt-waveform", "chilpa-qt-artwork", "chilpa-qt-about", "chilpa-qt-stats", "chilpa-qt-tags", "chilpa-qt-slop-lists", "chilpa-qt-graphics", "chilpa-qt-link", "chilpa-qt-query", "chilpa-qt-wizard", "chilpa-qt-playlists", "chilpa-qt-devices", "chilpa-qt-offline", "chilpa-qt-server-playback", "chilpa-qt-servers", "chilpa-qt-themes"},
     # La segunda mitad del shell: lo que traen los sources, como su propio

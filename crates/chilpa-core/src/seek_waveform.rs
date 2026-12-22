@@ -101,9 +101,12 @@ mod tests {
     use std::sync::atomic::AtomicBool;
 
     fn wav(frames: u32, loud_from: u32) -> std::path::PathBuf {
+        // A file of its own: two tests that ask for the same sound run at once.
+        static MADE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let made = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("chilpa-seek-waveform-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join(format!("{frames}-{loud_from}.wav"));
+        let path = dir.join(format!("{made}-{frames}-{loud_from}.wav"));
         let data_len = frames * 2;
         let mut bytes = Vec::with_capacity(44 + data_len as usize);
         bytes.extend_from_slice(b"RIFF");

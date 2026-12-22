@@ -104,7 +104,8 @@ fn greeting_advertises_native_articles_and_collections_without_embedded_web() {
         assert_eq!(greeting["protocol"], PROTOCOL);
         assert_eq!(greeting["features"], json!({
             "source_navigation": 1, "collection_pages": 1, "article_pages": 1, "page_subtabs": 1,
-            "settings_path_picker": 1, "settings_refresh": 1, "resolve_purpose": 1, "stream_read": 1
+            "settings_path_picker": 1, "settings_refresh": 1, "resolve_purpose": 1, "stream_read": 1,
+            "channel_streams": 1
         }));
         assert!(greeting["features"].get("web_pages").is_none());
         assert!(greeting.get("web_pages").is_none());

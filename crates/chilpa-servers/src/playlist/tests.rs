@@ -60,6 +60,7 @@ fn a_playlist_s_tracks_leave_out_what_is_not_a_track() {
     let read = PlaylistTracks {
         entries: vec![Entry { id: "a".into(), entry: "1".into(), track: true }, Entry { id: "v".into(), entry: "2".into(), track: false }, Entry { id: "a".into(), entry: "3".into(), track: true }],
         whole: true,
+        cover: None,
     };
     assert_eq!(read.tracks(), ["a", "a"], "with its repeats");
     assert_eq!(read.skipped(), 1);

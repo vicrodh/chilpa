@@ -170,6 +170,9 @@ pub fn scan_root(lib: &Library, root: &Path) -> rusqlite::Result<ScanReport> {
     scan_root_with(lib, root, None, &|_| {}, &NoContainers)
 }
 
+/// The root a library track `t` was scanned from, as SQL.
+pub(crate) const ROOT_OF: &str = "(SELECT r.path FROM scanned_files sf JOIN roots r ON r.id=sf.root_id WHERE sf.track_id=t.id LIMIT 1)";
+
 /// Reconcile one already indexed file after an explicit metadata write. This
 /// never imports an external file, prunes a root, or opens another media file.
 /// The caller assembles releases once after the batch has reconciled its files.
@@ -177,8 +180,8 @@ pub fn reconcile_metadata_file(lib: &Library, id: i64, expected: &str, path: &Pa
     lib.prepare_metadata_reconcile().map_err(|error| error.to_string())?;
     let tx = lib.db.unchecked_transaction().map_err(|error| error.to_string())?;
     let (source, external, root): (i64,String,Option<String>) = tx.query_row(
-        "SELECT t.source_id,t.external_id,(SELECT r.path FROM scanned_files sf JOIN roots r ON r.id=sf.root_id WHERE sf.track_id=t.id LIMIT 1)
-         FROM tracks t JOIN sources s ON s.id=t.source_id WHERE t.id=?1 AND s.provider='local'", [id],
+        &format!("SELECT t.source_id,t.external_id,{ROOT_OF}
+         FROM tracks t JOIN sources s ON s.id=t.source_id WHERE t.id=?1 AND s.provider='local'"), [id],
         |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?))).map_err(|error| error.to_string())?;
     if external != expected { return Err(chilpa_i18n::t("The library entry changed while metadata was being edited.")); }
     let mut info = chilpa_tags::read(path).map_err(|error| error.to_string())?;
@@ -194,12 +197,14 @@ pub fn reconcile_metadata_file(lib: &Library, id: i64, expected: &str, path: &Pa
     let before = lib.naming_of(id).map_err(|error| error.to_string())?;
     save_track(lib,source,&external,Some(&info),&name,path,root.as_deref().map(Path::new),now,None)
         .map_err(|error| error.to_string())?;
+    read_whole_file(lib,id).map_err(|error| error.to_string())?;
     // A credit it stopped naming apart is matched again, as a scan would.
     if before.left_by(&lib.naming_of(id).map_err(|error| error.to_string())?) {
         lib.match_credits().map_err(|error| error.to_string())?;
     }
     lib.set_file_presentation(id,presentation.as_ref()).map_err(|error| error.to_string())?;
     lib.metadata_release_changed(id).map_err(|error| error.to_string())?;
+    crate::sort_keys::settle(&tx).map_err(|error| error.to_string())?;
     tx.commit().map_err(|error| error.to_string())
 }
 
@@ -417,6 +422,7 @@ pub fn scan_watched(
     let mut tx = lib.write_transaction()?;
     for (examined, file) in files.iter().enumerate() {
         if control.stopped() {
+            crate::store::composer_identity::settle(&lib.db)?;
             tx.commit()?;
             watch.transaction();
             report.interrupted = true;
@@ -429,6 +435,8 @@ pub fn scan_watched(
             watch.advanced(examined.max(handled));
         }
         if examined == FIRST_BATCH || (examined > 0 && examined % BATCH == 0) {
+            // The composers follow what the batch read before it shows.
+            crate::store::composer_identity::settle(&lib.db)?;
             tx.commit()?;
             watch.committed(examined, written());
             watch.transaction();
@@ -544,6 +552,7 @@ pub fn scan_watched(
         report.read += 1;
     }
 
+    crate::store::composer_identity::settle(&lib.db)?;
     tx.commit()?;
     watch.transaction();
     watch.advanced(files.len());
@@ -577,6 +586,9 @@ pub fn scan_watched(
     own_disc_covers(lib, root, cache)?;
     // What came in can be the artist a joined credit was waiting for.
     lib.match_credits()?;
+    // And the composers follow which files are here now and which records
+    // they make: written only where that changed something.
+    lib.rebuild_composers()?;
     if lib.db.total_changes() != before_reconcile {
         report.changed = true;
         // Shown now, not when every other root has been read too.
@@ -871,12 +883,26 @@ fn save_file(
     seen: &Seen,
 ) -> rusqlite::Result<(i64, bool)> {
     let external_id = path.display().to_string();
-    let info = overlaid(chilpa_tags::read(path).ok(), seen, &home.key(&external_id));
+    let read = chilpa_tags::read(path).ok();
+    let read_whole = read.is_some();
+    let info = overlaid(read, seen, &home.key(&external_id));
     let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let saved = save_track(lib, source, &external_id, info.as_ref(), &name, path, Some(root), now, cache)?;
+    // A read that failed says nothing of the file's sort tags: the pass
+    // tries it again.
+    if read_whole {
+        read_whole_file(lib, saved.0)?;
+    }
     seen.cover_onto(lib, home, saved.0)?;
     seen.presentation_onto(lib,path,saved.0)?;
     Ok(saved)
+}
+
+/// A file read whole: its sort tags are the file's now, and its track no
+/// longer waits for them (`Library::read_waiting_sort_tags`).
+fn read_whole_file(lib: &Library, track_id: i64) -> rusqlite::Result<()> {
+    lib.db.prepare_cached("DELETE FROM artist_sort_pending WHERE track_id = ?1")?.execute([track_id])?;
+    Ok(())
 }
 
 /// A track into the library: its row, its album and its genres, and the
@@ -908,37 +934,20 @@ fn save_track(
     if let Some(label) = &position {
         tags.track_number = chilpa_tags::position(label).map(|place| place.order);
     }
-    let mut joined = None;
-    let mut from_folder = false;
-    if let Some(root) = root {
-        let place = crate::from_path::from_path(Path::new(external_id), Some(root));
-        if tags.album.is_none() {
-            joined = neighbours_album(lib, source, external_id, None)?;
-            match &joined {
-                Some((_, title, artist)) => {
-                    tags.album = Some(title.clone());
-                    tags.album_artist = tags.album_artist.take().or_else(|| artist.clone());
-                }
-                None => {
-                    from_folder = place.album.is_some();
-                    tags.album = place.album.clone();
-                    tags.album_artist = tags.album_artist.take().or_else(|| place.album_artist.clone());
-                }
-            }
-        }
-        // A year left blank in the tags is the one the folder says.
-        if tags.year().is_none() {
-            tags.date = place.year.map(|year| year.to_string()).or(tags.date.take());
-        }
-        tags.title = tags.title.take().or_else(|| place.title.clone());
-        tags.track_number = tags.track_number.or(place.track);
-        tags.disc_number = tags.disc_number.or(place.disc);
-        if tags.artists.is_empty() {
-            tags.artists = place.artist.clone().or_else(|| tags.album_artist.clone()).into_iter().collect();
-        }
-    }
+    let (joined, from_folder) = settle(lib, source, external_id, &mut tags, root)?;
     let title = tags.title.clone().unwrap_or_else(|| name.to_string());
     let artist = tags.artist_line();
+    // The sort tags as the file, or its sidecar, gives them. One that changed
+    // changes the key of the artist it is for (`crate::sort_keys`).
+    let artist_sort = tags.artist_sort.as_deref().map(str::trim).unwrap_or_default();
+    // A record's sort tag is for the album artist it names: without one,
+    // it is nobody's (`read_waiting_sort_tags` takes it the same way).
+    let album_artist_sort = tags.album_artist.as_deref().filter(|named| !named.trim().is_empty())
+        .and(tags.album_artist_sort.as_deref()).map(str::trim).unwrap_or_default();
+    let sorted_before: Option<(String, String)> = lib.db
+        .prepare_cached("SELECT artist_sort, album_artist_sort FROM tracks WHERE source_id = ?1 AND external_id = ?2")?
+        .query_row(params![source, external_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
     // Who the credit names: what the file or its sidecar gives apart from
     // it, or the artists of a file with a field for each.
     let names = if tags.artist_names.is_empty() { &tags.artists } else { &tags.artist_names };
@@ -983,10 +992,11 @@ fn save_track(
             present, added_at, label, explicit,
             album_credit, album_title, disc_total, release_part, release_year, release_artwork,
             release_date, disc_subtitle, work, release_evidence_read, position,
-            section, movement, movement_number, movement_total, work_type, opus, work_mbid, recording_work_mbid)
+            section, movement, movement_number, movement_total, work_type, opus, work_mbid, recording_work_mbid,
+            artist_sort, album_artist_sort)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 1, ?14, ?15, ?16,
                  ?17, ?18, ?19, ?20, ?21, (SELECT artwork_path FROM albums WHERE id = ?5),
-                 ?22, ?23, ?24, 1, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33)
+                 ?22, ?23, ?24, 1, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35)
          ON CONFLICT(source_id, external_id) DO UPDATE SET
            title = excluded.title, artist = excluded.artist, album_id = excluded.album_id,
            track_number = excluded.track_number, disc_number = excluded.disc_number,
@@ -1004,7 +1014,8 @@ fn save_track(
            section = excluded.section, movement = excluded.movement,
            movement_number = excluded.movement_number, movement_total = excluded.movement_total,
            work_type = excluded.work_type, opus = excluded.opus,
-           work_mbid = excluded.work_mbid, recording_work_mbid = excluded.recording_work_mbid",
+           work_mbid = excluded.work_mbid, recording_work_mbid = excluded.recording_work_mbid,
+           artist_sort = excluded.artist_sort, album_artist_sort = excluded.album_artist_sort",
     )?.execute(
         params![
             source,
@@ -1039,19 +1050,28 @@ fn save_track(
             tags.work_type,
             tags.opus,
             tags.musicbrainz_work_id,
-            tags.musicbrainz_recording_work_id
+            tags.musicbrainz_recording_work_id,
+            artist_sort,
+            album_artist_sort
         ],
     )?;
     let track_id: i64 = lib.db.prepare_cached(
         "SELECT id FROM tracks WHERE source_id = ?1 AND external_id = ?2",
     )?.query_row(params![source, external_id], |r| r.get(0))?;
+    if sorted_before.is_none_or(|(artist, album)| artist != artist_sort || album != album_artist_sort) {
+        lib.db.prepare_cached(
+            "INSERT INTO artist_sort_stale(name)
+             SELECT trim(artist) FROM tracks WHERE id = ?1 UNION ALL SELECT trim(album_credit) FROM tracks WHERE id = ?1",
+        )?.execute([track_id])?;
+    }
     // What it names now, and a credit it stopped naming taken back. The
     // scan matches credits again when it ends.
     lib.name_track(track_id, &before, names)?;
     // Genres go in their own table: a file declares several, and joining
     // them into one string makes none of them usable for filtering.
     lib.set_track_genres(track_id, &tags.genres)?;
-    lib.set_track_composers(track_id, &tags.composers)?;
+    // One way to a composer, with a work or without: the record below links
+    // the file's composers itself, with their ids.
     if tags.work.is_some()
         || !tags.roles.is_empty()
         || !tags.performers.is_empty()
@@ -1062,8 +1082,68 @@ fn save_track(
         || !tags.arrangers.is_empty()
     {
         lib.save_track_classical_records(track_id, album_id, &tags, "tag")?;
+    } else {
+        // A work or a role the file no longer names leaves no row behind,
+        // and it is gone before the composers are linked: a role an earlier
+        // read kept would make them classical.
+        lib.clear_track_classical_records(track_id)?;
+        lib.set_track_composers(track_id, &tags.composers)?;
     }
     Ok((track_id, from_folder))
+}
+
+/// The record, the year, the title, the place and the artists the scan
+/// gives a file whose tags leave them out, from its neighbours or its
+/// folder under `root`. Returns the album of the neighbours it joined, and
+/// whether its folder named the record.
+pub(crate) fn settle(
+    lib: &Library,
+    source: i64,
+    external_id: &str,
+    tags: &mut chilpa_tags::Tags,
+    root: Option<&Path>,
+) -> rusqlite::Result<(Option<(i64, String, Option<String>)>, bool)> {
+    settle_with(external_id, tags, root, || neighbours_album(lib, source, external_id, None))
+}
+
+/// [`settle`], the record the folder's other files share given by
+/// `neighbours`, which is asked only for a file without a title.
+pub(crate) fn settle_with(
+    external_id: &str,
+    tags: &mut chilpa_tags::Tags,
+    root: Option<&Path>,
+    neighbours: impl FnOnce() -> rusqlite::Result<Option<(i64, String, Option<String>)>>,
+) -> rusqlite::Result<(Option<(i64, String, Option<String>)>, bool)> {
+    let mut joined = None;
+    let mut from_folder = false;
+    if let Some(root) = root {
+        let place = crate::from_path::from_path(Path::new(external_id), Some(root));
+        if tags.album.is_none() {
+            joined = neighbours()?;
+            match &joined {
+                Some((_, title, artist)) => {
+                    tags.album = Some(title.clone());
+                    tags.album_artist = tags.album_artist.take().or_else(|| artist.clone());
+                }
+                None => {
+                    from_folder = place.album.is_some();
+                    tags.album = place.album.clone();
+                    tags.album_artist = tags.album_artist.take().or_else(|| place.album_artist.clone());
+                }
+            }
+        }
+        // A year left blank in the tags is the one the folder says.
+        if tags.year().is_none() {
+            tags.date = place.year.map(|year| year.to_string()).or(tags.date.take());
+        }
+        tags.title = tags.title.take().or_else(|| place.title.clone());
+        tags.track_number = tags.track_number.or(place.track);
+        tags.disc_number = tags.disc_number.or(place.disc);
+        if tags.artists.is_empty() {
+            tags.artists = place.artist.clone().or_else(|| tags.album_artist.clone()).into_iter().collect();
+        }
+    }
+    Ok((joined, from_folder))
 }
 
 /// The record the other files of `external_id`'s folder share, when they
@@ -1273,6 +1353,9 @@ fn inode(_: &std::fs::Metadata) -> Option<i64> {
 fn now_unix() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
+
+#[cfg(test)]
+mod classical_tests;
 
 #[cfg(test)]
 mod tests {

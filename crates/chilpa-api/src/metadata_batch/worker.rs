@@ -158,7 +158,7 @@ pub(super) struct Session {
     // Drop the connection before deleting its directory, including on Windows.
     _directory: tempfile::TempDir,
     pub number: u64,
-    library_path: PathBuf,
+    pub(super) library_path: PathBuf,
     pub(super) revision: u64,
     error: String,
     notice: String,
@@ -166,6 +166,19 @@ pub(super) struct Session {
     outcome: Arc<Mutex<Value>>,
     library_changed: Arc<AtomicBool>,
     pub(super) progress: Progress,
+    /// How many files of an album outside the session a release match
+    /// reads, at most.
+    pub(super) scope_cap: std::cell::Cell<usize>,
+    /// How many files outside the session were read to judge a match.
+    pub(super) scope_reads: std::cell::Cell<usize>,
+    /// What each file outside the session says, as it and its sidecar
+    /// were on the disk.
+    pub(super) scope_cache: std::cell::RefCell<std::collections::HashMap<String, (super::scope::Seen, serde_json::Map<String, Value>)>>,
+    /// The library, read only, opened once a match asks for an album.
+    pub(super) library: std::cell::RefCell<Option<Library>>,
+    /// Cancels the scope read once this many files were read.
+    #[cfg(test)]
+    pub(super) cancel_at_read: std::cell::Cell<Option<usize>>,
 }
 
 impl Session {
@@ -189,6 +202,12 @@ impl Session {
             outcome: Arc::new(Mutex::new(json!({"completedFileSaves":0,"items":[]}))),
             library_changed: Arc::new(AtomicBool::new(false)),
             progress: Progress::default(),
+            scope_cap: std::cell::Cell::new(super::scope::MOST),
+            scope_reads: std::cell::Cell::new(0),
+            scope_cache: Default::default(),
+            library: std::cell::RefCell::new(None),
+            #[cfg(test)]
+            cancel_at_read: std::cell::Cell::new(None),
         })
     }
 
@@ -655,6 +674,8 @@ impl Session {
     }
 
     pub fn save(&self, cancel: &AtomicBool) -> Result<(), String> {
+        // What the disk said before is not what it says after.
+        self.scope_cache.borrow_mut().clear();
         self.recover_record()?;
         let total = self.manifest.save_target_count().map_err(|error| error.to_string())?;
         self.progress.update(|p| { p.total = total; p.total_known = true; });
@@ -722,6 +743,11 @@ impl Session {
                 .unwrap()
                 .assemble_metadata_releases()
                 .map_err(|error| error.to_string());
+            // What the files say now reaches the composers; the next scan
+            // does it when this cannot.
+            if let Err(error) = library.as_ref().unwrap().settle_composers() {
+                eprintln!("chilpa-api: the composers were not worked out after a batch: {error}");
+            }
             let mut after = 0;
             while let Some(entry) = self
                 .manifest
@@ -825,7 +851,7 @@ fn run(
                 drop(permit);
                 result
             }
-            Job::Candidate(request) => session.candidate(&request),
+            Job::Candidate(request) => session.candidate_with(&request, cancel),
             Job::GroupPlan(request) => session.group_plan(&request, cancel),
             Job::ApplyPlan(id) => session.apply_plan(&id),
             Job::Page {

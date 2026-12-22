@@ -169,6 +169,9 @@ INSERT OR IGNORE INTO blacklist_hidden_names (name)
 WITH names AS MATERIALIZED (SELECT DISTINCT name FROM composers)
 INSERT OR IGNORE INTO blacklist_hidden_names (name)
     SELECT name FROM names WHERE name <> '' AND chilpa_name_key(name) IN (SELECT key FROM blacklist_artists);
+WITH names AS MATERIALIZED (SELECT DISTINCT credit AS name FROM composer_credits)
+INSERT OR IGNORE INTO blacklist_hidden_names (name)
+    SELECT name FROM names WHERE name <> '' AND chilpa_name_key(name) IN (SELECT key FROM blacklist_artists);
 INSERT OR IGNORE INTO blacklist_hidden_names (name)
     SELECT DISTINCT credit FROM credit_parts WHERE name IN (SELECT name FROM blacklist_hidden_names);
 WITH names AS MATERIALIZED (SELECT DISTINCT artist AS name FROM tracks)
@@ -203,6 +206,8 @@ INSERT OR IGNORE INTO blacklist_hidden_tracks (track_id)
     SELECT t.id FROM blacklist_hidden_names h JOIN composers c ON c.name = h.name
     JOIN track_composers tc ON tc.composer_id = c.id JOIN tracks t ON t.id = tc.track_id;
 INSERT OR IGNORE INTO blacklist_hidden_tracks (track_id)
+    SELECT cc.track_id FROM blacklist_hidden_names h JOIN composer_credits cc ON cc.credit = h.name;
+INSERT OR IGNORE INTO blacklist_hidden_tracks (track_id)
     SELECT t.id FROM blacklist_genre_names b JOIN genres g ON g.name = b.name
     JOIN track_genres tg ON tg.genre_id = g.id JOIN tracks t ON t.id = tg.track_id;
 WITH touched AS MATERIALIZED (
@@ -222,7 +227,7 @@ impl Library {
         for kind in BlacklistKind::ALL {
             let mut stmt = self.db.prepare(&format!(
                 "SELECT key, name, artist, artwork, origin, added_at FROM {}
-                 ORDER BY added_at DESC, name COLLATE NOCASE",
+                 ORDER BY added_at DESC, name COLLATE NATURAL_ORDER",
                 kind.table()
             ))?;
             let rows = stmt.query_map([], |r| {
@@ -295,7 +300,7 @@ impl Library {
     /// blocked genre is resolved against. `genre_names` is Discovery's and
     /// leaves out what the blacklist hides.
     pub fn all_genre_names(&self) -> rusqlite::Result<Vec<String>> {
-        let mut stmt = self.db.prepare("SELECT name FROM genres ORDER BY name COLLATE NOCASE")?;
+        let mut stmt = self.db.prepare("SELECT name FROM genres ORDER BY name COLLATE NATURAL_ORDER")?;
         let rows = stmt.query_map([], |r| r.get(0))?;
         rows.collect()
     }

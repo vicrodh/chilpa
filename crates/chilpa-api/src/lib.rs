@@ -337,6 +337,9 @@ pub struct NowPlaying {
     /// Its place in the queue and how many tracks it has.
     pub index: usize,
     pub queue_len: usize,
+    /// The queue played to its end: nothing is in front of the window, and
+    /// `index` is the track heard last. Every other state leaves it false.
+    pub ended: bool,
     /// What the analysis says about what is playing: "128 BPM - 8B". Empty
     /// if it has not been analysed yet.
     pub analysis: String,
@@ -593,6 +596,9 @@ pub struct Artist {
     pub album_count: usize,
     pub track_count: usize,
     pub artwork_path: String,
+    /// Where the artist sorts: the library's key for them
+    /// (`chilpa_library::ArtistKeys`), never shown.
+    pub sort_key: String,
 }
 
 /// A track from the library.
@@ -665,6 +671,8 @@ pub struct Chilpa {
     /// Counts the times the queue's rows were put in the place of others: a
     /// play is about the rows it was launched on (`queue/rows.rs`).
     rows_epoch: u64,
+    /// A long shuffle still being weighed (`queue/shuffle/later.rs`).
+    shuffle_later: Option<queue::shuffle::later::Pending>,
     /// Sends listens to ListenBrainz; started by the window, never by a test.
     scrobbler: Option<scrobble::Scrobbler>,
     /// The current queue's paths, whole and in the order they were queued.
@@ -769,6 +777,8 @@ pub struct Chilpa {
     /// window reads what was found and never asks the stacks itself: on
     /// PipeWire asking starts a process, and it froze the window.
     outputs_listing: outputs::Listing,
+    /// The output profiles per device, and the switch when one comes or goes.
+    routing: chilpa_output_routing::Session,
     /// The metadata editor, and the record open in it if there is one.
     metadata: metadata::Editor,
     metadata_batch: metadata_batch::BatchEditor,
@@ -811,7 +821,11 @@ impl Default for Chilpa {
 }
 
 impl Chilpa {
-    pub fn new() -> Self { Self::with_listing(outputs::Listing::new()) }
+    pub fn new() -> Self {
+        let mut api = Self::with_listing(outputs::Listing::new());
+        api.routing.follow_the_machine();
+        api
+    }
     /// `new`, reading the outputs from that listing instead of one of the machine's (tests).
     pub(crate) fn with_listing(outputs_listing: outputs::Listing) -> Self {
         #[cfg(test)]
@@ -827,10 +841,6 @@ impl Chilpa {
         chilpa_i18n::set_language(if saved.language.is_empty() { chilpa_i18n::from_environment() } else { &saved.language });
         #[cfg(test)]
         chilpa_i18n::set_language("en");
-        let on = |key| saved.window.get(key).is_some_and(|v| v == "true");
-        chilpa_core::backends::set_reserving(on(outputs::RESERVE));
-        chilpa_core::backends::set_forcing_rate(on(outputs::FORCE_RATE));
-        chilpa_core::backends::set_output_locked(on(outputs::device_lock::LOCK));
         chilpa_library::sidecar::set_ignored(library_protection::Protection::kept().ignores_sidecars());
         let catalog = source_catalog::Catalog::new();
         library_query::refine::access::attach(&catalog);
@@ -843,6 +853,7 @@ impl Chilpa {
             upgrade: library_upgrade::LibraryUpgrade::detect(chilpa_library::Library::default_path()),
             plays: Default::default(),
             rows_epoch: 0,
+            shuffle_later: None,
             scrobbler: None,
             queue: Vec::new(),
             queue_work: Default::default(),
@@ -909,6 +920,7 @@ impl Chilpa {
             home: home::Home::default(),
             sample_rate: 0,
             outputs_listing,
+            routing: Default::default(),
             metadata: metadata::Editor::default(),
             metadata_batch: metadata_batch::BatchEditor::default(),
             native_collections: None,
@@ -924,6 +936,13 @@ impl Chilpa {
             unavailable: Default::default(),
         };
         chilpa.migrate_output_identity();
+        // The output, the lock and the options in force are read from the
+        // routing session from here on; its profiles are read on a thread of
+        // their own, and the first reader waits 50 ms at most.
+        chilpa.begin_routing(chilpa_output_routing::Session::default());
+        chilpa_core::backends::set_reserving(chilpa.reserving());
+        chilpa_core::backends::set_forcing_rate(chilpa.forcing_rate());
+        chilpa_core::backends::set_output_locked(chilpa.device_locked());
         if let Some(tabs) = chilpa.restored_tabs() {
             chilpa.protect_tabs(&tabs);
         }
@@ -1044,20 +1063,20 @@ impl Chilpa {
     /// Chooses the output, remembers it and moves what is playing there at
     /// the same place. The retired boolean is ignored for source compatibility.
     pub fn use_output(&mut self, output: &str, _legacy_bit_perfect: bool) {
-        self.remember(output, false);
+        // A play waiting for a listing is the one moved, by the choice.
+        if self.choose_output(output) {
+            return;
+        }
         self.apply_playback_options(false);
         self.move_output(output, false);
     }
 
-    /// Remembers the chosen output. The retired boolean is ignored for source
-    /// compatibility with callers that have not migrated yet.
+    /// Remembers the chosen output: the wanted one from now on, with its
+    /// own profile or the safe options. The settings are written behind
+    /// it. The retired boolean is ignored for source compatibility with
+    /// callers that have not migrated yet.
     pub fn remember(&mut self, output: &str, _legacy_bit_perfect: bool) {
-        if self.chosen_output().0!=output { self.reset_channel_consent(); }
-        let mut s = chilpa_core::settings::load();
-        s.output = output.to_string();
-        // If it cannot be saved, the session carries on: it is a
-        // preference, not a part of the player.
-        let _ = chilpa_core::settings::save(&s);
+        self.choose_output(output);
     }
 
     /// Remembers which visualizer is being drawn.
@@ -1285,6 +1304,8 @@ impl Chilpa {
 
     /// Skips to the next track in the queue.
     pub fn next_track(&mut self) {
+        // A play waiting for a listing does not go on after a Next.
+        self.routing.new_intent();
         if self.casting.active() { self.cast_next(false); return; }
         // Before the player hears of it: what it opens for the skip is
         // what the listener waits for. A stream from an address plays on
@@ -1345,6 +1366,7 @@ impl Chilpa {
     ///
     /// Previous follows the retained listening order, including shuffle.
     pub fn previous_track(&mut self, device: &str, bit_perfect: bool) {
+        self.routing.new_intent();
         if self.casting.active() { self.cast_previous(); return; }
         let order = self.full_queue_order();
         let at = order.iter().position(|&i| i == self.now.index).unwrap_or(0);
@@ -1367,6 +1389,7 @@ impl Chilpa {
         // what plays leaves the window, and what it says while it unwinds is
         // not about it any more.
         self.plays.retire(plays::Fate::Stopped);
+        self.routing.play_cleared();
         self.now.playing = false; self.now.paused = false;
         self.stop_after = None; self.sleep_until = None;
         if let Some(p) = &self.player {
@@ -1389,6 +1412,7 @@ impl Chilpa {
         self.advance_plugins();
         self.advance_dsp();
         self.advance_audio_output();
+        self.advance_output_routing();
         self.advance_search();
         self.advance_sources();
         self.advance_catalog();
@@ -1408,6 +1432,9 @@ impl Chilpa {
         }
         self.follow_playing_documents();
         let started = self.read_player_events();
+        // After the player's news: a weighed shuffle goes on where the
+        // window has heard which track plays.
+        self.advance_shuffle();
         self.now.loading = self.awaiting_audio();
         if self.plays.settled() {
             if let Some(openers) = &self.sources.openers { openers.listener_heard(); }
@@ -1446,12 +1473,17 @@ impl Drop for Chilpa {
     fn drop(&mut self) {
         self.interrupt_scan_on_shutdown();
         self.catalog.genre_window(false); self.catalog.composer_window(false);
+        // A composer pass in flight would be cut off with the process.
+        self.catalog.save_composers();
         self.appimage_updates.take();
         self.persist_queue_session();
         self.retire_player(plays::Leaving::Drained);
         self.settle_plays();
         self.shutdown_cast();
         if let Some(natives) = self.catalog.natives() { natives.flush_playback(); }
+        // The routing state is written behind it: what is pending reaches
+        // the disk before the process ends.
+        self.routing.flush(std::time::Duration::from_secs(2));
     }
 }
 

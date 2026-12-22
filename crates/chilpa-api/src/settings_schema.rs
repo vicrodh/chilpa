@@ -155,7 +155,7 @@ pub const SECTIONS: &[Section] = &[
                 title: Chilpa::mark("Shuffle"),
                 settings: &[
                     setting(crate::queue::shuffle::WORKS, Chilpa::mark("Keep classical works together when shuffling"), Chilpa::mark("Shuffle moves whole works: their movements play together, in order."), Control::Toggle),
-                    setting(crate::queue::shuffle::SMOOTH, Chilpa::mark("Smooth shuffle"), Chilpa::mark("Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."), Control::Toggle),
+                    setting(crate::queue::shuffle::SMOOTH, Chilpa::mark("Smooth shuffle"), Chilpa::mark("Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."), Control::Toggle),
                 ],
             },
         ],
@@ -436,6 +436,7 @@ pub const SECTIONS: &[Section] = &[
                 setting("integrations.lyrics.service", Chilpa::mark("Chilpa lyrics API"), Chilpa::mark("Look up lyrics through Chilpa's lyrics service when the file and its source have none."), Control::Toggle),
                 setting("integrations.lyrics.translate", Chilpa::mark("Translate lyrics"), Chilpa::mark("Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."), Control::Toggle),
                 setting("integrations.lyrics.romanize", Chilpa::mark("Pronunciation"), Chilpa::mark("Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."), Control::Toggle),
+                setting(crate::lyrics_view::FULL_BEFORE_SYNC, Chilpa::mark("Show full lyrics before sync starts"), Chilpa::mark("Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."), Control::Toggle),
                 setting("integrations.lyrics.provider.lrclib", "LRCLIB", Chilpa::mark("Allow results from LRCLIB through Chilpa's lyrics API."), Control::Toggle),
                 setting("integrations.lyrics.provider.netease", "NetEase", Chilpa::mark("Allow results from NetEase."), Control::Toggle),
                 setting("integrations.lyrics.provider.qq", "QQ Music", Chilpa::mark("Allow results from QQ Music."), Control::Toggle),

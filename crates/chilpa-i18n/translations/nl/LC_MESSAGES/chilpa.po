@@ -172,6 +172,12 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr "Een bestand van dit album heeft geen nummer in deze overeenkomst, dus worden de albumvelden niet ingevuld."
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr "Een bestand van dit album zegt een ander nummer of een andere uitgave te zijn, dus wordt er niets ingevuld uit deze overeenkomst."
+
 msgid "A folder chosen before"
 msgstr "Een eerder gekozen map"
 
@@ -1594,6 +1600,9 @@ msgstr "Opslagidentiteit controleren"
 msgid "Checking the account…"
 msgstr "Het account controleren…"
 
+msgid "Checking the record before saving…"
+msgstr "Het album wordt gecontroleerd voor het opslaan…"
+
 msgid "Checking the result…"
 msgstr "Resultaat controleren…"
 
@@ -2286,6 +2295,9 @@ msgstr ""
 
 msgid "Conductors credited across your recordings and works."
 msgstr ""
+
+msgid "Config files from an earlier run are in place"
+msgstr "Er staan configuratiebestanden van een eerdere keer"
 
 msgid "Config files you can create:"
 msgstr "Configuratiebestanden die je kunt aanmaken:"
@@ -2991,6 +3003,9 @@ msgstr "Scan sluiten"
 
 msgid "Display settings"
 msgstr "Weergave-instellingen"
+
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "Toont de volledige gesynchroniseerde songtekst voordat de eerste getimede regel begint, in plaats van erop te wachten. Standaard uitgeschakeld."
 
 msgid "Distribution"
 msgstr "Distributie"
@@ -4236,6 +4251,9 @@ msgstr "Identiteit en herkomst"
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr "Is dit je eerste muziekbron, wacht dan liefst tot het klaar is. Wat al verschenen is, kun je intussen afspelen."
 
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr "Als je deze wizard eerder hebt uitgevoerd: schakel de eerdere bestanden uit"
+
 msgid "Ignore existing sidecars"
 msgstr "Bestaande sidecars negeren"
 
@@ -5022,6 +5040,9 @@ msgstr "Logboeken"
 msgid "Look"
 msgstr "Vormgeving"
 
+msgid "Look for audio outputs again"
+msgstr "Opnieuw naar audio-uitvoer zoeken"
+
 msgid "Look for changes"
 msgstr "Wijzigingen zoeken"
 
@@ -5132,6 +5153,9 @@ msgstr "Songtekstweergave"
 
 msgid "Lyrics without one are sent to Chilpa's lyrics API."
 msgstr "Songteksten zonder vertaling worden naar de songtekst-API van Chilpa gestuurd."
+
+msgid "M3U playlist"
+msgstr "M3U-afspeellijst"
 
 msgid "M3U8 playlist"
 msgstr "M3U8-afspeellijst"
@@ -6576,6 +6600,9 @@ msgstr "Uitvoerformaat"
 msgid "Output identity could not be saved."
 msgstr "De uitvoeridentiteit kon niet worden opgeslagen."
 
+msgid "Output switched to {}."
+msgstr "Uitvoer overgeschakeld naar {}."
+
 msgid "Overture"
 msgstr "Ouverture"
 
@@ -6726,8 +6753,8 @@ msgstr "Kies een thema of houd Systeem aan om je bureaublad te volgen, kies je t
 msgid "Pick at least one tag for the list."
 msgstr "Kies minstens één tag voor de lijst."
 
-msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
-msgstr "Kiest elk volgend nummer dicht bij het vorige: een gedeeld genre, een nabij jaar, vergelijkbaar tempo en luidheid, en nooit twee keer achter elkaar dezelfde artiest. Het begint zodra de bibliotheek voor het eerst is ingelezen. Afspelen van een album of playlist houdt de volgorde."
+msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."
+msgstr "Kiest elk volgend nummer dicht bij het vorige: een gedeeld genre, een nabij jaar, vergelijkbaar tempo en luidheid, en nooit twee keer achter elkaar dezelfde artiest. Het begint zodra de bibliotheek voor het eerst is ingelezen."
 
 msgid "Pictures"
 msgstr "Afbeeldingen"
@@ -8038,6 +8065,12 @@ msgstr "Hoes opslaan"
 msgid "Save the image"
 msgstr "Afbeelding opslaan"
 
+msgid "Save the pending album grouping before applying a release match."
+msgstr "Sla de openstaande albumgroepering op voordat je een gevonden uitgave toepast."
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr "Sla de openstaande albumgroepering op voordat je de uitgave van de bestanden wijzigt."
+
 msgid "Save the queue to this server"
 msgstr "Wachtrij op deze server opslaan"
 
@@ -8518,6 +8551,9 @@ msgstr "Componisten tonen"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Toon elke afspeellijstmap in de gekozen kleur."
+
+msgid "Show full lyrics before sync starts"
+msgstr "Volledige songtekst tonen voordat synchronisatie begint"
 
 msgid "Show genre"
 msgstr "Genre tonen"
@@ -9598,6 +9634,12 @@ msgstr "De uitvoer speelt nog"
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "De uitvoer speelt alleen Chilpa af. Andere programma's wachten tot Chilpa loslaat."
 
+msgid "The output was disconnected."
+msgstr "De uitvoer is losgekoppeld."
+
+msgid "The output was disconnected; switched to {}."
+msgstr "De uitvoer is losgekoppeld; overgeschakeld naar {}."
+
 msgid "The people behind the music in your library."
 msgstr ""
 
@@ -9789,8 +9831,14 @@ msgstr ""
 msgid "The selected file is no longer in the current selection."
 msgstr ""
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr "De geselecteerde bestanden bevatten deze waarden al, dus verandert er niets."
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr ""
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
+msgstr "De geselecteerde bestanden zeggen andere nummers te zijn, dus wordt er niets ingevuld uit deze overeenkomst."
 
 msgid "The selected hardware volume control is gone."
 msgstr "De geselecteerde hardwarevolumeregeling bestaat niet meer."
@@ -9944,6 +9992,9 @@ msgstr "De barcodes van deze albums worden naar MusicBrainz verzonden."
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "De ISRC's van deze nummers worden naar MusicBrainz verzonden."
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr "Ze wijzigen PipeWire voor elk programma, niet alleen voor Chilpa. Als het geluid na het toepassen niet meer werkte, schakel ze dan uit met het commando hieronder: het hernoemt ze zodat ze niet meer worden geladen."
+
 msgid "Third-party"
 msgstr "Van derden"
 
@@ -9964,6 +10015,9 @@ msgstr "Dit adres hoort bij een andere server."
 
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr ""
+
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "Dit album heeft te veel bestanden om te controleren, dus wordt er niets ingevuld uit deze overeenkomst."
 
 msgid "This album is no longer in the current view."
 msgstr "Dit album staat niet meer in de huidige weergave."
@@ -9988,6 +10042,9 @@ msgstr ""
 
 msgid "This candidate proposal is invalid."
 msgstr ""
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
+msgstr "De rates van deze kaart konden niet worden gelezen, dus wordt de gangbare set aangenomen en legt geen bestand ze vast op de DAC."
 
 msgid "This chapter format is not supported."
 msgstr "Dit hoofdstukformaat wordt niet ondersteund."
@@ -10042,6 +10099,9 @@ msgstr ""
 
 msgid "This file path cannot be represented in the metadata editor."
 msgstr ""
+
+msgid "This file says it is another track, so it takes nothing from this match."
+msgstr "Dit bestand zegt een ander nummer te zijn, dus neemt het niets over uit deze overeenkomst."
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr ""
@@ -10372,6 +10432,9 @@ msgstr "Om een genre te blokkeren, open je het menu en kies je Dit genre blokker
 
 msgid "To block an album, open its menu and choose Block this album."
 msgstr "Om een album te blokkeren, open je het menu en kies je Dit album blokkeren."
+
+msgid "To go back: switch the wizard's config files off"
+msgstr "Om terug te gaan: de configuratiebestanden van de wizard uitschakelen"
 
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "Om een artiest te verbergen, ga naar de artiestenpagina en gebruik het menu."
@@ -13103,6 +13166,9 @@ msgstr "{} kon niet worden gekopieerd: {}"
 msgid "{} could not be reached; try again"
 msgstr "{} kon niet worden bereikt; probeer het opnieuw"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "{} kon niet worden gelezen, dus wordt er niets ingevuld uit deze overeenkomst."
+
 msgid "{} could not be removed"
 msgstr "{} kon niet worden verwijderd"
 
@@ -13375,6 +13441,9 @@ msgstr[1] "Nog {} afspeellijsten..."
 
 msgid "{} musical bits"
 msgstr "{} signaalbits"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} noemt een andere uitgave, dus wordt er niets ingevuld uit deze overeenkomst."
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{} accepteert het account niet meer; verbind opnieuw"
@@ -13650,6 +13719,9 @@ msgid "{} work"
 msgid_plural "{} works"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr "{} zou bij het opslaan in een ander album komen, dus wordt er niets ingevuld uit deze overeenkomst."
 
 msgid "{} year"
 msgid_plural "{} years"

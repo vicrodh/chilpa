@@ -77,6 +77,7 @@ fn record(lib: &Library, album: &str) -> (i64, String, String, Option<i64>, Opti
 }
 
 fn composers(lib: &Library, track: i64) -> Vec<String> {
+    lib.rebuild_composers().unwrap();
     let mut stmt = lib.db.prepare("SELECT c.name FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = ?1 ORDER BY c.name").unwrap();
     stmt.query_map(params![track], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
 }
@@ -222,6 +223,23 @@ fn cleared_value_and_absent_lay_three_different_things() {
     assert!(lib.track_genres(one).unwrap().is_empty());
     assert_eq!(record(&lib, "One").3, None);
     assert_eq!(composers(&lib, one), ["Else", "Somebody"]);
+}
+
+#[test]
+fn a_composer_an_overlay_lays_follows_the_genre_of_its_record() {
+    for (genre, expected) in [("Classical", "Gustav Mahler"), ("Rock", "G. Mahler")] {
+        let lib = Library::in_memory().unwrap();
+        let source = lib.add_server(&new_server("aaaa")).unwrap();
+        let mut one = track("1", "One");
+        one.genres = vec![genre.into()];
+        synced(&lib, source, &[one]);
+        let mut sidecar = Sidecar::new(0);
+        sidecar.track_mut("1").composers = Override::Value(vec!["G. Mahler".into()]);
+        lib.store_overlay(&home(source), &sidecar, None, 5).unwrap();
+        lib.rebuild_composers().unwrap();
+        let (id, _, _, _, _, _) = row(&lib, "1");
+        assert_eq!(composers(&lib, id), [expected], "on a record of {genre}");
+    }
 }
 
 #[test]

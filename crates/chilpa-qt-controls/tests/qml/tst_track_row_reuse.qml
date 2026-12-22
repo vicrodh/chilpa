@@ -944,7 +944,7 @@ TestCase {
         sheetView.forceLayout()
         wait(0)
         for (const row of shownRows()) checkSheetRow(row)
-        // A still pointer over an artist; the sheet scrolls sideways under it, and the next frame hovers the album.
+        // A still pointer over an artist; the sheet scrolls sideways under it, and the album is hovered.
         page.contentX = 0
         sheetView.positionViewAtBeginning()
         waitForRendering(page)
@@ -953,8 +953,8 @@ TestCase {
         mouseMove(sheetView, x, y)
         tryCompare(sheetView, "artistHovered", 3)
         page.contentX = cols.albumX - cols.artistX
-        waitForRendering(page)
+        // Qt hands the hover out again on a frame of its own, not always the first one drawn after the scroll.
+        tryCompare(sheetView, "albumHovered", 3, 1000, "the album came under it")
         compare(sheetView.artistHovered, -1, "the artist left the pointer")
-        compare(sheetView.albumHovered, 3, "the album came under it")
     }
 }

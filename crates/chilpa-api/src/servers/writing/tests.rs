@@ -121,7 +121,7 @@ impl Lab {
         let lab = Lab::server(new, chilpa_servers::Credential::Token { token: "t".into() }, &[FIRST_SONG_1, COMP_TRACK_1, COMP_TRACK_2]);
         let read =
             chilpa_servers::playlist_tracks(&Answers::default().with(200, &items(road)), &net::server(&lab.stored).unwrap(), &chilpa_servers::Credential::Token { token: "t".into() }, ROAD).unwrap();
-        let playlist = Playlist { id: ROAD.into(), name: "Road Trip".into(), description: String::new(), editable: Some(true) };
+        let playlist = Playlist { id: ROAD.into(), name: "Road Trip".into(), description: String::new(), editable: Some(true), cover: None };
         let id = mirror(&lab.lib, &lab.stored, &playlist, true, &read).unwrap().id;
         (lab, id)
     }
@@ -132,6 +132,17 @@ impl Lab {
 
     fn entry(&self, id: &str) -> String {
         net::entry(&self.stored, id)
+    }
+
+    /// A cover of the playlist's kept in its server's folder, under the name
+    /// a run of covers gives it.
+    fn with_cover(&self, playlist: i64) -> std::path::PathBuf {
+        let dir = crate::servers::covers_dir(&self.stored.instance);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join(format!("playlist-{playlist}-0000000000000001.jpg"));
+        std::fs::write(&file, [0xFF, 0xD8, 0xFF, 0xE0]).unwrap();
+        self.lib.connection().execute("UPDATE playlists SET artwork_path = ?1 WHERE id = ?2", (file.display().to_string(), playlist)).unwrap();
+        file
     }
 
     /// The tracks of a playlist in the library, by their ids on the server.
@@ -200,11 +211,14 @@ fn rows_move_around_what_the_library_does_not_show() {
 #[test]
 fn a_playlist_the_server_no_longer_has_leaves_here_too() {
     let (lab, road) = Lab::new(&[FIRST_SONG_1]);
+    let cover = lab.with_cover(road);
     let net = Answers::default().with(404, "Playlist not found");
     let written = lab.apply(&net, road, Change::Edit { name: Some("Night".into()), description: None });
     assert!(written.why.contains("no longer has this playlist"), "{}", written.why);
     assert_eq!(written.playlist, 0);
     assert!(lab.lib.playlists().unwrap().is_empty(), "gone there, gone here");
+    assert!(!cover.exists(), "and its cover with it");
+    let _ = std::fs::remove_dir_all(cover.parent().unwrap());
 }
 
 #[test]
@@ -220,11 +234,14 @@ fn a_change_the_account_may_not_make_is_said_and_the_playlist_is_read_only_after
 #[test]
 fn deleting_takes_the_playlist_out_there_and_here_and_creating_reads_the_new_one_in() {
     let (lab, road) = Lab::new(&[FIRST_SONG_1]);
+    let cover = lab.with_cover(road);
     let net = Answers::default().with(204, "");
     let written = lab.apply(&net, road, Change::Delete);
     assert_eq!((written.why.as_str(), written.playlist), ("", 0));
     assert_eq!(net.asked()[0], ("DELETE".to_string(), format!("http://jf.lan:8096/Items/{ROAD}")));
     assert!(lab.lib.playlists().unwrap().is_empty());
+    assert!(!cover.exists(), "its cover goes with it");
+    let _ = std::fs::remove_dir_all(cover.parent().unwrap());
 
     let made = "0a1b2c3d4e5f60718293a4b5c6d7e8f9";
     let net = Answers::default().with(200, &format!(r#"{{"Id":"{made}"}}"#)).with(200, &items(&[COMP_TRACK_2, FIRST_SONG_1]));

@@ -7,6 +7,7 @@ pub mod app;
 pub mod dialogs;
 pub mod format;
 pub mod worker;
+pub mod page_query;
 pub mod browse;
 pub mod album_pages;
 pub mod album_rows;

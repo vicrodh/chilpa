@@ -429,8 +429,8 @@ impl Library {
         }
         match &track.composers {
             Override::Absent => {}
-            Override::Cleared => self.set_track_composers(id, &[])?,
-            Override::Value(composers) => self.set_track_composers(id, composers)?,
+            Override::Cleared => self.set_track_composers_from(id, &[], "overlay")?,
+            Override::Value(composers) => self.set_track_composers_from(id, composers, "overlay")?,
         }
         match track.explicit {
             Override::Absent => {}

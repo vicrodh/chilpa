@@ -73,6 +73,10 @@ pub(crate) struct Play {
     pub fresh: bool,
     /// Whether the last track of it that started there sent audio out.
     pub sounded: bool,
+    /// Whether the player passed over a track of it in front of the window
+    /// since the last one that started there: it opens another the window
+    /// has not heard of.
+    pub passed: bool,
     pub fate: Fate,
     pub ledger: Ledger<InProgress>,
     /// What names its tracks, as it was when the play was launched.
@@ -117,6 +121,12 @@ impl Plays {
         self.current().is_some_and(|play| play.waiting)
     }
 
+    /// Whether the player passed over a track of the play in front of the
+    /// window and opens another the window has not heard of.
+    pub fn passing(&self) -> bool {
+        self.current().is_some_and(|play| play.passed)
+    }
+
     /// Whether the listener waits for nothing: what they asked for sent
     /// audio out, or nothing plays in front of the window.
     pub fn settled(&self) -> bool {
@@ -142,7 +152,7 @@ impl Plays {
 
     /// A launch went out: it is the play in front of the window.
     pub fn push(&mut self, id: u64, from: usize, epoch: u64, cards: Cards) {
-        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, fresh: false, sounded: false, fate: Fate::Current, ledger: Ledger::default(), cards });
+        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, fresh: false, sounded: false, passed: false, fate: Fate::Current, ledger: Ledger::default(), cards });
     }
 
     fn take(&mut self, id: u64) -> Option<Play> {

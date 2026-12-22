@@ -53,6 +53,31 @@ struct SavedGroup {
     collapsed: bool,
 }
 
+/// Puts `added` in `order` where `placement` says: at the end, right after
+/// the playing track, or after what was queued to play next and later.
+fn place(order: &mut Vec<usize>, playing: usize, placement: QueuePlacement, placed: &[QueuePlacement], added: std::ops::Range<usize>) {
+    let mut at = if placement == QueuePlacement::Original { order.len() }
+        else { order.iter().position(|&i| i == playing).map_or(order.len(), |i| i + 1) };
+    while placement == QueuePlacement::Later && at < order.len()
+        && matches!(placed.get(order[at]), Some(QueuePlacement::Next | QueuePlacement::Later)) { at += 1; }
+    order.splice(at..at, added);
+}
+
+/// Puts `added` in `linear`, the order shuffle goes back to, as QBZ's queue
+/// does while shuffled: each track queued next or later goes right after
+/// the playing one, before what was queued earlier (`add_track_next` and
+/// `add_track_later`, `qbz-player/src/queue.rs`). A batch queued next keeps
+/// its order, since QBZ inserts it last first; one queued later comes back
+/// last first, since QBZ inserts it first first.
+fn place_linear(linear: &mut Vec<usize>, playing: usize, placement: QueuePlacement, placed: &[QueuePlacement], added: std::ops::Range<usize>) {
+    if placement != QueuePlacement::Later {
+        place(linear, playing, placement, placed, added);
+        return;
+    }
+    let at = linear.iter().position(|&i| i == playing).map_or(linear.len(), |i| i + 1);
+    linear.splice(at..at, added.rev());
+}
+
 fn queue_session_path() -> std::path::PathBuf {
     chilpa_dirs::data().join("queue.json")
 }
@@ -63,6 +88,8 @@ impl Chilpa {
     }
 
     pub(crate) fn replace_queue_from(&mut self, queue: Vec<String>, start: Option<usize>) -> usize {
+        // A play waiting for a listing was of the queue that goes.
+        self.routing.new_intent();
         self.before_queue_replace();
         self.set_stop_after(None);
         self.swap_rows(queue);
@@ -72,6 +99,9 @@ impl Chilpa {
         self.queue_groups.clear();
         self.removed = vec![false; self.queue.len()];
         self.restored_at = None;
+        // A new queue is walked in its own order: the mix stays with the
+        // queue it was made of.
+        self.mix = false;
         let order = if self.shuffle { self.shuffle_order(start, crate::now_unix() as u64) } else { (0..self.queue.len()).collect() };
         let first = start.unwrap_or_else(|| order.first().copied().unwrap_or(0));
         // The play that follows is launched with it.
@@ -213,8 +243,12 @@ impl Chilpa {
         why: Relaunch,
     ) {
         self.plugin_update_activity(true);
+        // A failure stands until a play starts or stops.
+        self.routing.play_cleared();
         // What is playing is about to be left: an episode keeps its place.
         self.keep_place(true);
+        // A place kept for Play is spent by any launch.
+        self.restored_at = None;
         if self.casting.disconnecting {
             // I wait for the renderer's teardown before opening a local sink.
             self.casting.local_start = Some((from, device.to_string(), start_at));
@@ -272,8 +306,6 @@ impl Chilpa {
             );
         }
         self.base = 0;
-        // I retain the complete order while changing only the cursor.
-        self.mix = false;
         let (repeat, total) = (self.repeat, self.queue.len());
         let (gapless, normalize, exclusive) = (self.gapless(), self.normalize(), self.exclusive());
         // The track starting is `from`, whatever played before.
@@ -453,17 +485,19 @@ impl Chilpa {
         if !self.queue.iter().any(|path| gone(path)) {
             return;
         }
-        let playing = self.player.is_some() && !self.now.paused;
+        // A player left from a queue that ran out is not playing.
+        let playing = self.player.is_some() && self.now.playing && !self.now.paused;
         let keeps_current = self.queue.get(self.now.index).is_some_and(|path| !gone(path));
         let seconds = if keeps_current { self.now.seconds.max(0.0) } else { 0.0 };
-        let kept_origins: Vec<_> = self.queue_order().into_iter().filter(|&i| !gone(&self.queue[i]))
-            .map(|i| self.queue_origins.get(i).cloned().flatten()).collect();
-        let kept: Vec<(String, QueuePlacement, Option<QueueGroup>)> = self
-            .queue_order()
-            .into_iter()
-            .filter(|&i| !gone(&self.queue[i]))
-            .map(|i| (self.queue[i].clone(), self.queue_placement.get(i).copied().unwrap_or_default(), self.queue_group_at(i).cloned()))
+        let staying: Vec<usize> = self.queue_order().into_iter().filter(|&i| !gone(&self.queue[i])).collect();
+        let kept_origins: Vec<_> = staying.iter().map(|&i| self.queue_origins.get(i).cloned().flatten()).collect();
+        let kept: Vec<(String, QueuePlacement, Option<QueueGroup>)> = staying
+            .iter()
+            .map(|&i| (self.queue[i].clone(), self.queue_placement.get(i).copied().unwrap_or_default(), self.queue_group_at(i).cloned()))
             .collect();
+        // What shuffle goes back to, of what stays.
+        let linear = self.listen.buffers.iter().find(|b| b.id == self.listen.active).filter(|_| self.shuffle)
+            .map(|b| shuffle::kept_order(&b.linear, self.queue.len(), &staying));
         let next_group = self.next_queue_group;
         self.clear_queue_state();
         self.retire_player(crate::plays::Leaving::Drained);
@@ -488,6 +522,9 @@ impl Chilpa {
         self.queue_origins = kept_origins;
         self.swap_rows(kept.into_iter().map(|(path, _, _)| path).collect());
         self.removed = vec![false; self.queue.len()];
+        if let (Some(linear), Some(b)) = (linear, self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active)) {
+            b.linear = linear;
+        }
         self.now = NowPlaying {
             path: self.queue[0].clone(),
             playing: true,
@@ -520,7 +557,12 @@ impl Chilpa {
         self.queue_placement.clear();
         self.queue_groups.clear();
         self.base = 0;
+        self.mix = false;
         self.now.queue_len = 0;
+        // What is added to the emptied queue starts at its first track, from
+        // its start.
+        self.now.index = 0;
+        self.now.seconds = 0.0;
     }
 
     /// Marks a position in the whole queue as the last one to play. The
@@ -591,16 +633,20 @@ impl Chilpa {
     pub(crate) fn insert_queued(&mut self, tracks: &[std::path::PathBuf], placement: QueuePlacement) {
         let first = self.queue.len();
         let mut order = self.full_queue_order();
-        let mut at = if placement == QueuePlacement::Original { order.len() }
-            else { order.iter().position(|&i| i == self.now.index).map_or(order.len(), |i| i + 1) };
-        while placement == QueuePlacement::Later && at < order.len()
-            && matches!(self.queue_placement.get(order[at]), Some(QueuePlacement::Next | QueuePlacement::Later)) { at += 1; }
         self.queue_origins.resize(first, None);
         self.queue_origins.extend(std::iter::repeat_n(self.browse_origin.clone(), tracks.len()));
         self.extend_rows(tracks.iter().map(|p| p.display().to_string()));
         self.queue_placement.resize(self.queue.len(), placement);
         self.removed.resize(self.queue.len(), false);
-        order.splice(at..at, first..self.queue.len());
+        let added = first..self.queue.len();
+        place(&mut order, self.now.index, placement, &self.queue_placement, added.clone());
+        // The order shuffle goes back to takes them too.
+        if self.shuffle {
+            if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) {
+                if b.linear.is_empty() { b.linear = (0..first).collect(); }
+                place_linear(&mut b.linear, self.now.index, placement, &self.queue_placement, added);
+            }
+        }
         if let Some(launch) = self.current_launch() {
             launch.enqueue(tracks); launch.set_order(order.clone(), self.queue.len());
         }
@@ -817,10 +863,14 @@ impl Chilpa {
 
         let order = order_by_tempo(&bpms, current.min(paths.len().saturating_sub(1)));
         if self.casting.active() { self.casting.order = order.clone(); }
-        self.set_walk_order(order, paths.len());
+        if !self.set_walk_order(order.clone(), paths.len()) && self.player.is_none() {
+            // Nothing plays: the queue keeps the mix for the launch that follows.
+            if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.order = order; }
+        }
         // Mixing and shuffling are two forms of the same thing: they cannot
-        // both be on.
+        // both be on, and the mix leaves the shuffle nothing to go back to.
         self.shuffle = false;
+        if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.linear.clear(); }
         with_tempo
     }
 
@@ -846,44 +896,30 @@ impl Chilpa {
         self.apply_playback_options(false);
     }
 
-    /// Whether the output is asked for alone.
+    /// Whether the output is asked for alone: an option of the device in use.
     pub fn exclusive(&self) -> bool {
-        self.preference(EXCLUSIVE).as_deref() == Some("true")
+        self.routing.option(EXCLUSIVE) == "true"
     }
 
     /// Asking for the output alone or not happens when it opens, so what is
-    /// playing is opened again where it is.
+    /// playing is opened again where it is. Where the volume lives can
+    /// follow it: on a Mac, alone, it is the device's own.
     pub fn set_exclusive(&mut self, on: bool) {
-        self.remember_preference(EXCLUSIVE, &on.to_string());
-        if let Some(p) = &self.player {
-            p.set_exclusive(on);
-        }
-        // Where the volume lives can follow it: on a Mac, alone, it is the
-        // device's own.
-        self.apply_volume();
-        let (output, _) = self.chosen_output();
+        self.set_route_option(EXCLUSIVE, &on.to_string());
+        let output = self.output_in_use();
         self.move_output(&output, false);
     }
 
-    /// The explicit one-bit delivery selected for DSD tracks.
+    /// The explicit one-bit delivery selected for DSD tracks on the device
+    /// in use.
     pub fn dsd_mode(&self) -> chilpa_core::queue_playback::DsdMode {
-        chilpa_core::queue_playback::DsdMode::from_key(
-            // Existing installations played direct ALSA DSD as DoP before
-            // this became an explicit three-way choice. Preserve that route
-            // until the user chooses Native or PCM. Anywhere else DoP is
-            // never assumed: a DAC that does not decode it plays it as loud
-            // noise, so it is chosen by whoever knows the DAC.
-            self.preference(DSD_MODE).as_deref().unwrap_or(if cfg!(target_os = "linux") { "dop" } else { "pcm" }),
-        )
+        chilpa_core::queue_playback::DsdMode::from_key(&self.routing.option(DSD_MODE))
     }
 
     pub fn set_dsd_mode(&mut self, mode: &str) {
         let mode = chilpa_core::queue_playback::DsdMode::from_key(mode);
-        self.remember_preference(DSD_MODE, mode.key());
-        if let Some(player) = &self.player {
-            player.set_dsd_mode(mode);
-        }
-        let (output, _) = self.chosen_output();
+        self.set_route_option(DSD_MODE, mode.key());
+        let output = self.output_in_use();
         self.move_output(&output, false);
     }
 
@@ -933,17 +969,55 @@ impl Chilpa {
         self.shuffle
     }
 
-    /// Shuffles the queue or returns it to its order. It takes effect when
-    /// the playing track ends: shuffling does not cut the audio.
+    /// Shuffles what is still to play, or puts the queue back in order. On,
+    /// what was walked up to the playing track stays behind it and only
+    /// what is left is shuffled. With nothing in front, all of it is
+    /// shuffled, but for the track heard last when the queue ran out, and
+    /// the queue waits at the first of the shuffle, which Play starts, as
+    /// in QBZ (`qbz-player/src/queue.rs`, `qbz-qt/src/playback_qt.rs`). It
+    /// never waits at the track that just played. Off, what the shuffle walked stays
+    /// behind it and the rest goes back to the order it had before, so a
+    /// queue reordered by hand keeps that order. It takes effect when the
+    /// playing track ends: shuffling does not cut the audio.
     pub fn set_shuffle(&mut self, shuffle: bool) {
+        let (was, mixed) = (self.shuffle, self.mix);
         self.shuffle = shuffle;
         // Shuffling and the mix are two orders: one replaces the other.
         self.mix = false;
-        let order = if shuffle { self.shuffle_order(Some(self.now.index), shuffle::seed_now()) }
-            else { (0..self.queue.len()).collect() };
+        let len = self.queue.len();
+        let walk = self.full_queue_order();
+        let current = (!self.queue_ran_out()).then_some(self.now.index);
+        let last = self.queue_ended().then_some(self.now.index);
+        let mut order = match (was, shuffle) {
+            (false, true) => {
+                // Off, a mix goes back to the order things were queued in.
+                let linear = if mixed { (0..len).collect() } else { walk.clone() };
+                if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.linear = linear; }
+                self.shuffle_ahead(&walk)
+            }
+            (true, false) => {
+                let linear = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active)
+                    .map(|b| std::mem::take(&mut b.linear)).unwrap_or_default();
+                shuffle::in_order(&walk, &linear, current)
+            }
+            (false, false) if mixed => (0..len).collect(),
+            // Already walked as asked: an order made by hand stays.
+            _ => return,
+        };
+        // Shuffled with nothing in front, the queue waits at the first of the
+        // shuffle that can play, moved up to lead it: a row passed over to get
+        // there stays ahead, never behind as heard. The track heard last stays
+        // behind it.
+        let first = (shuffle && current.is_none()).then(|| order.iter().copied()
+            .find(|&i| Some(i) != last && !self.removed.get(i).copied().unwrap_or(false) && !self.marked_at(i))).flatten();
+        if let Some(first) = first {
+            let lead = order.iter().position(|&i| Some(i) != last).unwrap_or(0);
+            if let Some(at) = order.iter().position(|&i| i == first) { order.remove(at); order.insert(lead, first); }
+        }
         self.casting.order = order.clone();
         if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.order = order.clone(); }
-        self.set_walk_order(order, self.queue.len());
+        self.set_walk_order(order, len);
+        if let Some(first) = first { self.wait_at(first); }
         self.apply_normalization();
     }
 
@@ -1068,4 +1142,14 @@ mod sleep_tests {
             assert_eq!(sleep_left(seconds), said, "{seconds} s");
         }
     }
+}
+
+/// The DSD delivery `settings` hold. Existing installations played direct
+/// ALSA DSD as DoP before this became an explicit three-way choice, and that
+/// route stays until the user chooses Native or PCM. Anywhere else DoP is
+/// never assumed: a DAC that does not decode it plays it as loud noise, so
+/// it is chosen by whoever knows the DAC.
+pub(crate) fn dsd_mode_of(settings: &chilpa_core::settings::Settings) -> chilpa_core::queue_playback::DsdMode {
+    let unset = if cfg!(target_os = "linux") { "dop" } else { "pcm" };
+    chilpa_core::queue_playback::DsdMode::from_key(settings.window.get(DSD_MODE).map(String::as_str).unwrap_or(unset))
 }

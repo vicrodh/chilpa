@@ -6,20 +6,15 @@
 //! seek -- and hands a snapshot to a thread of its own, which lives only
 //! while the presence is on. That thread reads the file's tags, fills in
 //! the three track formats, looks for the cover and talks to Discord
-//! (`presence`). The settings are this feature's, here; the window's
-//! bridge learns none of their keys (frontend ADR-0015).
+//! (`chilpa-discord`); the facade lends it the network and the covers on
+//! disk. The settings are this feature's, here; the window's bridge learns
+//! none of their keys (frontend ADR-0015).
 //!
 //! Chilpa keeps its own Discord application, its icon, its "cover" asset
 //! and its button; the behaviour is Fooyin's.
 
-mod artwork;
-mod format;
-mod ipc;
-mod presence;
-mod upload;
-
 use crate::Chilpa;
-use presence::{Message, Options, Playing, Source};
+use chilpa_discord::{Message, Options, Playing, Source};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -114,8 +109,34 @@ fn unix_seconds() -> f64 {
 
 impl Default for Discord {
     fn default() -> Self {
-        Self { enabled: None, options: None, worker: None, told: None, serve: presence::serve, clock: unix_seconds }
+        Self { enabled: None, options: None, worker: None, told: None, serve, clock: unix_seconds }
     }
+}
+
+/// What the presence's thread borrows from the facade: the network the
+/// metadata editor asks on, the listener's network switches and the cover
+/// decoder with its budget.
+struct Host {
+    http: crate::metadata::worker::Network,
+}
+
+impl chilpa_discord::Host for Host {
+    fn http(&self) -> &dyn chilpa_meta::Http {
+        &self.http
+    }
+
+    fn allows(&self, url: &str) -> Result<(), String> {
+        chilpa_core::network::check(url)
+    }
+
+    fn with_cover(&self, path: &std::path::Path, use_picture: &mut dyn FnMut(image::DynamicImage) -> Option<Vec<u8>>) -> Option<Option<Vec<u8>>> {
+        crate::covers::with_cover(path, use_picture)
+    }
+}
+
+/// The presence's thread, on the facade's network and covers.
+fn serve(messages: Receiver<Message>, tell: Sender<Message>) {
+    chilpa_discord::serve(messages, tell, Arc::new(Host { http: crate::metadata::worker::Network::new() }));
 }
 
 impl Chilpa {
@@ -234,7 +255,7 @@ impl Chilpa {
             row.value = self.discord_switch(key).to_string();
         } else {
             row.value = self.discord_format(key);
-            if let Err(unreadable) = format::Format::parse(&row.value) {
+            if let Err(unreadable) = chilpa_discord::Format::parse(&row.value) {
                 let from = (unreadable.at + 1).to_string();
                 row.description = chilpa_i18n::t_args("This format cannot be read from character {}, so Discord gets an empty line. Close every %, [, ( and quote, and use only the functions listed under Title.", &[&from]);
             }
@@ -397,7 +418,7 @@ mod tests {
 
     #[test]
     fn the_upload_is_off_until_chosen_and_its_rows_follow_it() {
-        assert_eq!(RETENTIONS.map(|(hours, _)| hours.parse::<u32>().unwrap()), upload::HOURS, "the host's times");
+        assert_eq!(RETENTIONS.map(|(hours, _)| hours.parse::<u32>().unwrap()), chilpa_discord::HOURS, "the host's times");
         let mut api = Chilpa::new();
         if api.offline() {
             return;

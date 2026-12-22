@@ -117,6 +117,8 @@ fn grouping_twenty_thousand_tracks_and_fourteen_hundred_records_is_bounded() {
         INSERT INTO track_rollup(track_id, plays) SELECT id, CASE WHEN album_id % 3 = 0 THEN 0
             WHEN album_id % 3 = 1 THEN 1 ELSE 10 END FROM tracks;
         COMMIT;").unwrap();
+    // Filled by hand: the keys a scan's commit fills, filled here.
+    lib.settle_sort_keys().unwrap();
     let reader = Reader::of(lib);
     let index = SourceIndex::default();
     let before = reader.lib.connection().total_changes();

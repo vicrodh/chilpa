@@ -313,7 +313,7 @@ impl Chilpa {
         if matches!(action, "install" | "install_native" | "install_local" | "updates_apply") { self.release_paused_play(); }
         self.plugin_update_activity(self.plugin_playback_active());
         if matches!(action, "disable" | "uninstall" | "restart") {
-            if let Some(id) = input["id"].as_str() { self.sources.native_actions.remove(id); }
+            if let Some(id) = input["id"].as_str() { let action = self.sources.native_actions.remove(id).unwrap_or_default(); self.settle_source_move(id, &action["rollback_ref"], false); }
         }
         if matches!(action, "install" | "install_native" | "install_local" | "enable" | "disable" | "uninstall" | "grant_network" | "restart") { self.invalidate_source_menus(); }
         if let Some(center) = &self.plugin_center { center.command(action, input); }

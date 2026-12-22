@@ -15,7 +15,8 @@ Column {
         remediations: [{ caption: "Install the ALSA bridge so playback can reach PipeWire", command: "sudo emerge pipewire-alsa" }],
         candidates: [{ id: "alsa_output.usb-dac", description: "USB DAC Analog Stereo", bus: "usb", isDefault: true, checked: true, ratesLabel: "44.1 / 96 / 192 kHz" }],
         hasEnumeration: true, backupCmd: "mkdir -p \"$BACKUP\"", restartCmd: "systemctl --user restart pipewire",
-        dacConfigs: [{ name: "USB DAC", pipewireConf: "context.properties = {}", pulseConf: "stream.rules = []", wireplumberConf: "monitor.alsa.rules = []", expanded: true }],
+        dacConfigs: [{ name: "USB DAC", pipewireConf: "context.properties = {}", pulseConf: "stream.rules = []", wireplumberConf: "monitor.alsa.rules = []", ratesAssumed: false, expanded: true }],
+        installed: true, switchOffCmd: "find ~/.config/pipewire -name '99-chilpa-*.conf'", undoCmd: "find ~/.config/pipewire -name '99-chilpa-*.conf'\nsystemctl --user restart pipewire",
         testTracks: ["24-bit / 96 kHz — Generated test signal"], testPlaying: true, testRequestedLabel: "Chilpa requesting 96 kHz · 24-bit",
         testNegotiatedLabel: "DAC: 96 kHz · S32_LE · 2 ch", testRateMatched: true, createdPaths: ["~/.config/pipewire/pipewire.conf.d/99-chilpa-dac-usb-dac.conf"]
     })
@@ -34,7 +35,7 @@ Column {
     HifiWizardModal {}
     WizardBanner { variant: "success"; title: "Audio stack ready"; body: "Your audio stack is ready for bit-perfect playback." }
     CommandBlock { caption: "A command"; command: "wpctl status" }
-    WizardWelcome { width: parent.width }
+    WizardWelcome { width: parent.width; doc: gallery.sample }
     WizardCheck { width: parent.width; doc: gallery.sample }
     WizardDacs { width: parent.width; doc: gallery.sample }
     WizardConfigure { width: parent.width; doc: gallery.sample }

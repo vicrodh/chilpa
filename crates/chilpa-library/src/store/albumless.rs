@@ -15,6 +15,23 @@ pub(super) fn artist_condition(suffix: &str) -> String {
         OR t.id IN (SELECT track_id FROM ({ARTISTS}) WHERE artist {suffix}))")
 }
 
+/// At most this many names pick their tracks as a set of ids; more walk the
+/// tracks once, as a header search does. On a copy of a real library of
+/// 79,497 tracks, its most credited artists by id against the walk: four
+/// (16% of its tracks) 17 against 29 ms, eight (24%) 25 against 29, sixteen
+/// (36%) 38 against 30.
+const NAMES_BY_ID: usize = 4;
+
+/// `artist_condition` for `names` exact names, with the same placeholders.
+/// A few names are one set of track ids from the indexes: the `OR` between
+/// a record and a track walked every track (`tests/scale.rs`).
+pub(super) fn named_artist_condition(suffix: &str, names: usize) -> String {
+    if names > NAMES_BY_ID { return artist_condition(suffix); }
+    format!("t.id IN (SELECT credited.id FROM tracks credited
+        WHERE credited.album_id IN (SELECT album_id FROM album_artist_rollup WHERE artist {suffix})
+        UNION ALL SELECT track_id FROM ({ARTISTS}) WHERE artist {suffix})")
+}
+
 impl Library {
     /// Artist choices contributed by tracks without a record, under the same
     /// left-side conditions as record artists. No extra cache or stored grouping.
@@ -27,7 +44,7 @@ impl Library {
         let sql = format!("SELECT min(credits.artist), count(DISTINCT t.id)
             FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
             JOIN ({ARTISTS}) credits ON credits.track_id = t.id {clause}
-            GROUP BY credits.artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE");
+            GROUP BY credits.artist COLLATE NOCASE ORDER BY 1 COLLATE NATURAL_ORDER");
         let mut stmt = self.connection().prepare(&sql)?;
         let rows = stmt.query_map(params_from_iter(args.iter()), |row| {
             let name: String = row.get(0)?;
