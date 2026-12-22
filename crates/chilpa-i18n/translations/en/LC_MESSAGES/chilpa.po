@@ -6324,6 +6324,9 @@ msgstr ""
 msgid "Only tracks from this source go in its playlists"
 msgstr ""
 
+msgid "Only tracks of the library can go in a playlist."
+msgstr "Only tracks of the library can go in a playlist."
+
 msgid "Only what I don't have yet"
 msgstr ""
 
@@ -13782,11 +13785,17 @@ msgstr ""
 msgid "“{}”"
 msgstr ""
 
+msgid "“{}” cannot be changed."
+msgstr "“{}” cannot be changed."
+
 msgid "“{}” cannot be the name of a header."
 msgstr ""
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "“{}” has changes that were not saved. They will get lost if you open this album."
+
+msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
+msgstr "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
 
 msgid "“{}” saved"
 msgstr ""

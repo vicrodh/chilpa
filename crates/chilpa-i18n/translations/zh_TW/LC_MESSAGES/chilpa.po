@@ -6322,6 +6322,9 @@ msgstr "只有來自此伺服器的曲目才會進入其播放清單"
 msgid "Only tracks from this source go in its playlists"
 msgstr "只有來自此伺服器的曲目才會進入其播放清單"
 
+msgid "Only tracks of the library can go in a playlist."
+msgstr "只有音樂庫中的曲目可以加入播放清單。"
+
 msgid "Only what I don't have yet"
 msgstr "只要我還沒有的"
 
@@ -13693,11 +13696,17 @@ msgstr "練習曲"
 msgid "“{}”"
 msgstr "「{}」"
 
+msgid "“{}” cannot be changed."
+msgstr "無法變更「{}」。"
+
 msgid "“{}” cannot be the name of a header."
 msgstr "「{}」不能作為標頭名稱。"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "「{}」有未儲存的變更。開啟此紀錄將會遺失這些變更。"
+
+msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
+msgstr "「{}」只接受來自 {} 的曲目。若要混合來源，請將曲目儲存到混合播放清單。"
 
 msgid "“{}” saved"
 msgstr "已儲存「{}」"

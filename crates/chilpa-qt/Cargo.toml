@@ -17,6 +17,7 @@ chilpa-qt-mini.workspace = true
 chilpa-qt-dsp.workspace = true
 chilpa-qt-immersive.workspace = true
 chilpa-qt-waveform.workspace = true
+chilpa-qt-drag.workspace = true
 chilpa-qt-player.workspace = true
 chilpa-qt-themes.workspace = true
 chilpa-qt-graphics.workspace = true

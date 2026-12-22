@@ -1,6 +1,6 @@
 import QtQuick
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
-import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
+import "qrc:/qt/qml/app/chilpa/drag/qml/Primitives"
 
 // Drag-and-drop reordering over the side queue list: captures left presses on
 // movable rows so the list does not scroll instead of dragging, while leaving

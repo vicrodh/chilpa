@@ -26,6 +26,8 @@ Item {
     readonly property var shown: row.artwork !== "" && row.artwork.indexOf("://") < 0 ? [row.artwork] : row.covers
     property bool active: false
     property bool editing: false
+    // Tracks dragged over it would go to it.
+    property bool dropping: false
     property string sourceIcon: ""
     property bool showSourceBadge: false
     // A server's own that the account may change there: renamed there.
@@ -45,7 +47,16 @@ Item {
         rowIndex: row.index
         radius: Metrics.radiusControl
         selected: row.active
-        hovered: hover.hovered
+        hovered: hover.hovered || row.dropping
+    }
+    Rectangle {
+        objectName: "playlistDropEdge"
+        anchors.fill: parent
+        visible: row.dropping
+        radius: Metrics.radiusControl
+        color: "transparent"
+        border.width: Metrics.gap2
+        border.color: Theme.color.accent
     }
 
     // The icon's place, as wide as the collage and centered where the icon

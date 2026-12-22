@@ -21,6 +21,7 @@ QtObject {
     readonly property string arrowsMove: "\uf22f"
     readonly property string arrowsShuffle: "\uf000"
     readonly property string arrowsSort: "\ueb5a"
+    readonly property string ban: "\uea2e"
     readonly property string books: "\ueff2"
     readonly property string brackets: "\uebcd"
     readonly property string bracketsContain: "\uf1e5"

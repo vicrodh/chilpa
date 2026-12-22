@@ -71,6 +71,10 @@ pub mod qobject {
         fn select(self: Pin<&mut TrackListModel>, row: i32, modifiers: i32);
         #[qinvokable]
         fn queue(self: Pin<&mut TrackListModel>, row: i32);
+        /// Queues the row, or its whole selection, at that row of the queue
+        /// panel; at its end when `to` is negative.
+        #[qinvokable]
+        fn queue_at(self: Pin<&mut TrackListModel>, row: i32, to: i32);
         #[qinvokable]
         fn play_chosen(self: Pin<&mut TrackListModel>, row: i32);
         #[qinvokable]
@@ -464,6 +468,16 @@ impl qobject::TrackListModel {
             return;
         }
         self.with_selection(chilpa_api::Chilpa::enqueue_here);
+    }
+
+    pub fn queue_at(self: Pin<&mut Self>, row: i32, to: i32) {
+        if self.pending_collection() { return; }
+        let to = usize::try_from(to).ok();
+        if self.in_selection(row) {
+            self.with_selection(move |api, paths| chilpa_qt_drag::enqueue_at(api, paths, to));
+        } else if let Some(track) = self.rust().track(row.max(0) as usize) {
+            app::with(|api| chilpa_qt_drag::enqueue_at(api, &[track.path], to));
+        }
     }
 
     pub fn play_chosen(self: Pin<&mut Self>, row: i32) {

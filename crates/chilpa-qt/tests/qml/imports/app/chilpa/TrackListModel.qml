@@ -34,6 +34,8 @@ ListModel {
     function select(row, mode) { lastAction = "select"; lastRow = row }
     function isTrack(row) { return row >= 0 && row < count && get(row).rowKind === 0 && !get(row).missing }
     function queue(row) { lastAction = "queue"; lastRow = row }
+    property int queuedTo: -2
+    function queueAt(row, to) { lastAction = "queueAt"; lastRow = row; queuedTo = to }
     function favoriteChosen(row, favorite) { lastAction = favorite ? "favorite" : "unfavorite"; lastRow = row }
     function play(row) { lastAction = "play"; lastRow = row; playedKey = key }
     // The key the list had when it played, and every key it loaded, in order.

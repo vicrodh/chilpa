@@ -6334,6 +6334,9 @@ msgstr "В его плейлисты попадают только треки э
 msgid "Only tracks from this source go in its playlists"
 msgstr "В её плейлисты попадают только треки этого источника"
 
+msgid "Only tracks of the library can go in a playlist."
+msgstr "В плейлист можно добавить только треки из медиатеки."
+
 msgid "Only what I don't have yet"
 msgstr "Только то, чего у меня ещё нет"
 
@@ -13879,11 +13882,17 @@ msgstr "Этюд"
 msgid "“{}”"
 msgstr "«{}»"
 
+msgid "“{}” cannot be changed."
+msgstr "«{}» нельзя изменить."
+
 msgid "“{}” cannot be the name of a header."
 msgstr "«{}» не может быть именем заголовка."
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "В «{}» есть несохранённые изменения. При открытии этой записи они будут потеряны."
+
+msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
+msgstr "«{}» принимает только треки из {}. Чтобы объединить источники, сохраните треки в смешанный плейлист."
 
 msgid "“{}” saved"
 msgstr "«{}» сохранён"

@@ -62,6 +62,7 @@ TitledFlow {
         width:Metrics.settingsMaxWidth
         cells:[{field:"title",label:"Item",x:0,width:Metrics.discoveryEntryWidth},{field:"year",label:"Year",x:Metrics.discoveryEntryWidth,width:Metrics.colYear,center:true}]
     }
+    CollectionDrag { list:section; actions:sampleActions }
     CollectionList { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; page:samplePage; collection:collectionWindow; actions:sampleActions; viewMode:sampleMode; filtering:sampleFiltering }
     CollectionFooter { width:Metrics.settingsMaxWidth; page:samplePage; collection:collectionWindow; filtering:sampleFiltering }
     CollectionGrid { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; page:samplePage; collection:collectionWindow; actions:sampleActions }

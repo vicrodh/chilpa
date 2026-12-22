@@ -112,6 +112,59 @@ TestCase {
         compare(menus.count,1)
         menus.target=null
     }
+    function test_a_dragged_track_keeps_its_row_prepared_until_it_is_let_go() {
+        const page=createTemporaryObject(collectionFactory,test)
+        const window=findChild(page,"nativeCollectionModel"),held=actions(page)
+        const spy=createTemporaryObject(spyFactory,test,{target:held,signalName:"carried"})
+        held.requestAction({rowToken:"row:3",kind:"track"},"drag",0,0,false,3)
+        tryCompare(spy,"count",1)
+        compare(spy.signalArguments[0][1],1,"the row of the track in its own list")
+        wait(20)
+        verify(window.action !== "{}","the lease is held while it is dragged")
+        held.endDrag()
+        tryCompare(window,"action","{}")
+        held.requestAction({rowToken:"row:0",kind:"album"},"drag",0,0,false,0)
+        wait(20)
+        compare(spy.count,1,"a record is not a track")
+        compare(window.action,"{}")
+    }
+    // The row a list shows, found by what its drag area says.
+    function dragArea(page,title) { return findItem(page,item=>item.tapped !== undefined && item.title === title && item.row !== undefined) }
+    function lift(area) {
+        mousePress(area,200,8)
+        mouseMove(area,240,10,-1,Qt.LeftButton)
+        mouseMove(area,280,30,-1,Qt.LeftButton)
+    }
+    function trackList() {
+        Sources.pages={"fixture native:saved:all":document({kinds:["track"],items:[
+            {rowToken:"row:0",kind:"track",ref:"track:1",title:"First song",artist:"Singer",_host:{track_row:0}},
+            {rowToken:"row:1",kind:"track",ref:"track:2",title:"Second song",artist:"Singer",_host:{track_row:1}}]})}
+        Sources.revision++
+        const page=createTemporaryObject(collectionFactory,test)
+        tryVerify(()=>dragArea(page,"Second song") !== null)
+        return page
+    }
+    function test_a_row_of_the_list_lifts_with_its_own_ghost() {
+        const page=trackList(),window=findChild(page,"nativeCollectionModel"),area=dragArea(page,"Second song")
+        const ghost=findChild(page,"collectionDragGhost")
+        lift(area)
+        tryCompare(ghost,"visible",true)
+        compare(ghost.title,"Second song")
+        tryCompare(ghost,"tracks","[42,43]")
+        verify(window.action !== "{}")
+        mouseRelease(area,280,30)
+        verify(!ghost.visible)
+        tryCompare(window,"action","{}")
+    }
+    function test_a_row_let_go_before_it_was_prepared_leaves_nothing_held() {
+        const page=trackList(),window=findChild(page,"nativeCollectionModel"),held=actions(page)
+        held.requestAction({rowToken:"row:1",kind:"track"},"drag",0,0,false,1)
+        held.endDrag() // before the answer is taken in
+        wait(30)
+        compare(window.action,"{}")
+        compare(held.pendingAction,null)
+        verify(!held.carrying)
+    }
     function test_an_article_opens_its_typed_route_without_a_music_lease() {
         const page=createTemporaryObject(collectionFactory,test)
         const window=findChild(page,"nativeCollectionModel")

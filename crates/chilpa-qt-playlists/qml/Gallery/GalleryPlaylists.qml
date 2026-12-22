@@ -28,6 +28,9 @@ Item {
         function folderColor(name) { return Theme.color.accent }
     }
     PlaylistPickerModal {}
+    PlaylistGive {}
+    ListView { id: droppable; width: Metrics.sidebarWidth; height: Metrics.rowRich }
+    SidebarPlaylistDrop { anchors.fill: droppable; rows: droppable }
     PlaylistsFlyout {}
     SidebarPlaylistsHead { width: Metrics.sidebarWidth }
     PlaylistTree { id: playlistTree }

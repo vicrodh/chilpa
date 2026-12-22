@@ -6324,6 +6324,9 @@ msgstr "Seules les pistes de ce serveur vont dans ses playlists"
 msgid "Only tracks from this source go in its playlists"
 msgstr "Seules les pistes de cette source vont dans ses playlists"
 
+msgid "Only tracks of the library can go in a playlist."
+msgstr "Seules les pistes de la bibliothèque peuvent aller dans une playlist."
+
 msgid "Only what I don't have yet"
 msgstr "Seulement ce que je n'ai pas encore"
 
@@ -13782,11 +13785,17 @@ msgstr "Étude"
 msgid "“{}”"
 msgstr "« {} »"
 
+msgid "“{}” cannot be changed."
+msgstr "« {} » ne peut pas être modifiée."
+
 msgid "“{}” cannot be the name of a header."
 msgstr "« {} » ne peut pas être le nom d'un en-tête."
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "« {} » contient des modifications non enregistrées. Si vous ouvrez ce disque, elles seront perdues."
+
+msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
+msgstr "« {} » n'accepte que des pistes de {}. Pour mélanger les sources, enregistrez ses pistes dans une playlist mixte."
 
 msgid "“{}” saved"
 msgstr "« {} » enregistrée"

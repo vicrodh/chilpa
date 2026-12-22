@@ -20,6 +20,14 @@ pub mod qobject {
         #[qinvokable]
         fn show(self: Pin<&mut AddToPlaylist>, tracks: &QString);
 
+        /// Those tracks were dropped on that playlist: they go to it, and the
+        /// picker opens only when something has to be asked or said.
+        #[qinvokable]
+        fn give(self: Pin<&mut AddToPlaylist>, tracks: &QString, playlist: i64);
+
+        #[qsignal]
+        fn given(self: Pin<&mut AddToPlaylist>, tracks: QString, playlist: i64);
+
         #[qinvokable]
         fn finish(self: Pin<&mut AddToPlaylist>);
 
@@ -42,15 +50,25 @@ use std::pin::Pin;
 
 #[derive(Default)]
 pub struct AddToPlaylistRust {
-    hold: Option<chilpa_api::SelectionHold>,
+    /// One for each selection shown or dropped, until all are answered.
+    holds: Vec<chilpa_api::SelectionHold>,
 }
 
 impl qobject::AddToPlaylist {
     pub fn show(mut self: Pin<&mut Self>, tracks: &QString) {
-        let ids: Vec<i64> = serde_json::from_str(&tracks.to_string()).unwrap_or_default();
-        self.as_mut().rust_mut().hold = Some(chilpa_qt_kit::app::with(|api| api.hold_playlist_tracks(&ids)));
+        self.as_mut().keep(tracks);
         self.asked(tracks.clone());
     }
-    pub fn finish(self: Pin<&mut Self>) { self.rust_mut().hold = None; }
+    pub fn give(mut self: Pin<&mut Self>, tracks: &QString, playlist: i64) {
+        self.as_mut().keep(tracks);
+        self.given(tracks.clone(), playlist);
+    }
+    /// The tracks stay known until the answer, whatever page they came from.
+    fn keep(self: Pin<&mut Self>, tracks: &QString) {
+        let ids: Vec<i64> = serde_json::from_str(&tracks.to_string()).unwrap_or_default();
+        let hold = chilpa_qt_kit::app::with(|api| api.hold_playlist_tracks(&ids));
+        self.rust_mut().holds.push(hold);
+    }
+    pub fn finish(self: Pin<&mut Self>) { self.rust_mut().holds.clear(); }
     pub fn save_queue(self: Pin<&mut Self>, name: &QString, queue: i64) { self.queue_asked(name.clone(), queue); }
 }

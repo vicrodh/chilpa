@@ -1,8 +1,10 @@
 import QtQuick
 import app.chilpa
+import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "qrc:/qt/qml/app/chilpa/drag/qml/Primitives"
 
 // Hover and clicks are resolved once for the whole list, and again a turn after the rows change under a still pointer, in place too.
 MouseArea {
@@ -19,23 +21,27 @@ MouseArea {
     property TrackMenu menu
     property QueueMenu groupMenu
     property CreditLine measure
-    cursorShape: Qt.PointingHandCursor
+    cursorShape: dragging ? (carry.ghost && carry.ghost.refusal !== "" ? Qt.ForbiddenCursor : Qt.ClosedHandCursor) : Qt.PointingHandCursor
 
     property Item sourceTip: null
     Component.onDestruction: if (sourceTip) TipState.hide(sourceTip)
 
-    property int pressedRow: -1
-    property real pressedY: 0
-    property bool dragging: false
     property bool pressedRating: false
-    // What is being dragged, for the ghost that follows the pointer.
-    property string dragTitle
-    property string dragDetail
-    property int dragCount: 1
-    property bool dropped: false
+    readonly property alias pressedRow: carry.pressedRow
+    readonly property alias dragging: carry.dragging
+    readonly property alias drag: carry
+    TrackDrag { id: carry; model: pointer.host ? pointer.host.model : null; reorderable: !!pointer.host && pointer.host.reorderable; onLifted: take(pressedRow) }
+    TrackDragOverlay {
+        parent: pointer.host
+        anchors.fill: parent
+        pointer: pointer
+        rows: pointer.rows
+        cols: pointer.cols
+        several: I18n.trCount("{} track", "{} tracks", carry.count, I18n.rev)
+    }
     // Where what is dragged would land: on that row, after it when it comes
     // from above and before it when it comes from below.
-    readonly property int dropRow: dragging && containsMouse ? rowAt(mouseY) : -1
+    readonly property int dropRow: dragging && host.reorderable && containsMouse ? rowAt(mouseY) : -1
     readonly property bool dropAfter: dropRow > pressedRow
 
     // The inline header and footer own their controls. Only track rows receive
@@ -48,8 +54,7 @@ MouseArea {
 
     hoverEnabled: true
     onWheel: (wheel) => { host.userScrollStarted(); wheel.accepted = false }
-    // A movable row owns its press so the page cannot steal it for scrolling.
-    preventStealing: pressedRow >= 0
+    preventStealing: carry.holding
     acceptedButtons: Qt.LeftButton | Qt.RightButton
 
     function rowAt(y) { return rows.indexAt(Metrics.gap2, contentY(y)) }
@@ -120,40 +125,21 @@ MouseArea {
 
     onPressed: (mouse) => {
         if (mouse.button === Qt.LeftButton && host.reorderable) host.userScrollStarted()
-        dropped = false
+        carry.dropped = false
         pressedRating = ratingAt(rowAt(mouse.y), mouse.x, mouse.y) > 0
         const pressed = rows.itemAtIndex(rowAt(mouse.y))
         const onAction = actionAt(rowAt(mouse.y), mouse.x, mouse.y) > 0 || moveAt(rowAt(mouse.y), mouse.x, mouse.y) > 0
-        if (mouse.button === Qt.LeftButton && host.reorderable && !pressedRating && !onAction && pressed && !pressed.header && pressed.available) {
-            pressedRow = rowAt(mouse.y)
-            pressedY = mouse.y
-            dragging = false
-            dragCount = pressed.selected && host.model.selectedCount > 1 ? host.model.selectedCount : 1
-            dragTitle = pressed.title
-            dragDetail = [pressed.artist, pressed.album].filter((part) => part !== "").join(" · ")
-        }
+        if (mouse.button === Qt.LeftButton && !pressedRating && !onAction && pressed && !pressed.header && pressed.available)
+            carry.press(rowAt(mouse.y), mouse.x, mouse.y, pressed.title, [pressed.artist, pressed.album], pressed.selected ? Math.max(1, host.model.selectedCount) : 1)
     }
-    onPositionChanged: (mouse) => {
-        track()
-        if (pressedRow >= 0 && Math.abs(mouse.y - pressedY) > Qt.styleHints.startDragDistance)
-            dragging = true
-    }
-    onReleased: (mouse) => {
-        // The release that ends a drag is a drop, not also a click.
-        dropped = dragging
-        if (dragging && pressedRow >= 0) {
-            const target = rowAt(mouse.y)
-            if (target >= 0)
-                host.model.moveInPlaylistTo(pressedRow, target)
-        }
-        pressedRow = -1
-        dragging = false
-    }
+    onPositionChanged: (mouse) => { track(); carry.move(mouse.x, mouse.y) }
+    onReleased: (mouse) => carry.release(mouse.x >= 0 && mouse.x <= width && mouse.y >= 0 && mouse.y <= height ? rowAt(mouse.y) : -1)
+    onCanceled: carry.reset()
     onContainsMouseChanged: track()
     onClicked: (mouse) => {
         const row = rowAt(mouse.y), header = rows.itemAtIndex(row)
         // A slot whose track left the list takes no click: no cursor, selection or menu.
-        if (row < 0 || dropped || !header || !header.header && !host.model.isTrack(row))
+        if (row < 0 || carry.dropped || !header || !header.header && !host.model.isTrack(row))
             return
         const groupAction = groupActionAt(row, mouse.x, mouse.y)
         if (mouse.button === Qt.LeftButton && groupAction > 0) {

@@ -6324,6 +6324,9 @@ msgstr "In seine Playlists kommen nur Titel dieses Servers"
 msgid "Only tracks from this source go in its playlists"
 msgstr "In ihre Playlists kommen nur Titel dieser Quelle"
 
+msgid "Only tracks of the library can go in a playlist."
+msgstr "Nur Titel aus der Bibliothek können in eine Playlist."
+
 msgid "Only what I don't have yet"
 msgstr "Nur, was ich noch nicht habe"
 
@@ -13782,11 +13785,17 @@ msgstr "Etüde"
 msgid "“{}”"
 msgstr "„{}“"
 
+msgid "“{}” cannot be changed."
+msgstr "„{}“ kann nicht geändert werden."
+
 msgid "“{}” cannot be the name of a header."
 msgstr "„{}“ kann nicht der Name eines Headers sein."
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "„{}“ hat Änderungen, die nicht gespeichert wurden. Beim Öffnen dieses Albums gehen sie verloren."
+
+msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
+msgstr "„{}“ nimmt nur Titel aus {} auf. Um Quellen zu mischen, speichere die Titel in einer gemischten Playlist."
 
 msgid "“{}” saved"
 msgstr "„{}“ gespeichert"

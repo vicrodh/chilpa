@@ -1,0 +1,2 @@
+module app.chilpa.drag
+singleton TrackDrop 1.0 TrackDrop.qml

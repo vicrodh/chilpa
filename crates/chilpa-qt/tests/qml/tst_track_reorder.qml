@@ -154,11 +154,22 @@ TestCase {
         verify(line.visible, "a line marks where it would land")
         const under = to.mapToItem(list, 0, to.height)
         verify(Math.abs(line.y + line.height / 2 - under.y) < 1, "under the target, coming from above")
-        compare(ghost.title, "Track 1")
+        compare(ghost.title, count > 1 ? "3 tracks" : "Track 1")
         mouseRelease(list, end.x, end.y)
         verify(!ghost.visible)
         verify(!findChild(list, "dropLine").visible)
         compare(tracks.lastAction, "move"); compare(tracks.lastRow, 0); compare(tracks.movedTo, 2)
+    }
+    function test_a_row_let_go_outside_its_list_stays_where_it_was() {
+        const from = row(list, 1), start = from.mapToItem(list, from.width / 3, from.height / 2)
+        for (const out of [Qt.point(start.x, -40), Qt.point(start.x, list.height + 30), Qt.point(list.width + 30, start.y)]) {
+            mousePress(list, start.x, start.y)
+            mouseMove(list, start.x + 20, start.y + 12, -1, Qt.LeftButton)
+            mouseMove(list, out.x, out.y, -1, Qt.LeftButton)
+            verify(findChild(list, "dragGhost").visible)
+            mouseRelease(list, out.x, out.y)
+            compare(tracks.lastAction, "", "at " + out)
+        }
     }
     function test_dragging_a_row_does_not_scroll_the_page_it_is_in() {
         list.visible = false; plain.visible = false; page.visible = true
