@@ -279,6 +279,23 @@ fn a_file_without_a_title_joins_the_one_saved_before_it() {
     assert_eq!(paths(&album), ["t1.mp3", "t2.mp3"]);
 }
 
+/// T4 has a title pending that would part it from the album, and is not
+/// selected: the save leaves it where it is, and so does the prediction.
+#[test]
+fn a_changed_file_the_save_skips_stays_in_its_album() {
+    let directory = tempfile::tempdir().unwrap();
+    let music = directory.path().join("music");
+    let files: Vec<_> = (1..=4).map(|track| file(&music, &format!("t{track}"), 1, track, Some("X"), None)).collect();
+    let session = library_session(directory.path(), &music);
+    session.open(&files, &AtomicBool::new(false)).unwrap();
+    select(&session, &files[3..]);
+    set(&session, "album", "Y");
+    select(&session, &files[..1]);
+    set(&session, "label", "A label");
+    let album = predicted_is_saved("skipped", directory.path(), &session, &files[..1]);
+    assert_eq!(paths(&album), ["t1.mp3", "t2.mp3", "t3.mp3", "t4.mp3"]);
+}
+
 /// Another artist on the second disc folder parts it from the first, as
 /// the save reads the artist field.
 #[test]

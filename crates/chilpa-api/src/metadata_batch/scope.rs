@@ -1,9 +1,11 @@
 //! The album a release match is judged over. The library says which files
 //! will be one album once the session is saved, by its own assembly; the
 //! batch only reads them. The session's files count with what they would
-//! say once saved; the rest are read from the disk once per session,
-//! without their pictures, the sidecar of a folder once. The editor asks
-//! the same of the files it saves, with no session ([`album_of`]).
+//! say once saved; a changed file the save skips counts twice, as it reads
+//! now and as its changes leave it. The rest are read from the disk once
+//! per session, without their pictures, the sidecar of a folder once. The
+//! editor asks the same of the files it saves, with no session
+//! ([`album_of`]).
 use super::{files, model::{Row, Stamp}, worker::Session};
 use chilpa_library::{store::Pending, Library};
 use serde_json::{Map, Value};
@@ -54,6 +56,12 @@ fn pending(path: &str, values: &Map<String, Value>) -> Pending {
         disc: number("disc_number"),
         disc_total: number("disc_total"),
     }
+}
+
+/// Whether the save leaves `entry`, which holds changes, as it reads now:
+/// it writes the selected files only (`worker.rs`, `save`).
+fn skipped(entry: &chilpa_library::metadata_manifest::Entry) -> bool {
+    entry.dirty && !entry.selected
 }
 
 /// The library at `path`, read only. Without one, the files are grouped
@@ -140,7 +148,9 @@ impl Session {
     /// The album `targets` will be in once the session is saved, the
     /// files in `after` with those values: the files the library puts in
     /// it, and every file of the session that is in `group`, each with
-    /// what it says now. Stops on `cancel`; over the cap, reads nothing
+    /// what it would say once saved. A changed file the save skips is in
+    /// it twice, as it reads now and as its changes leave it, and either
+    /// can refuse a match. Stops on `cancel`; over the cap, reads nothing
     /// more and says so; a file that is there and cannot be read stops it
     /// too.
     pub(super) fn album_scope(&self, group: &str, targets: &[(i64, &Row)], after: &HashMap<i64, Map<String, Value>>,
@@ -158,6 +168,11 @@ impl Session {
             known.insert(row.library_path.clone());
             let target = targets.iter().any(|(id, _)| *id == entry.id);
             if target || entry.group == group || listed.contains(&row.path) || listed.contains(&row.library_path) {
+                if skipped(&entry) {
+                    files.push(File { entry: Some(entry.id), path: row.path.clone(), values: row.effective.clone() });
+                }
+                // Last, so the place `candidate::decide` gives the
+                // entry is what the plan reads: its pending values.
                 files.push(File { entry: Some(entry.id), path: row.path.clone(), values: row.proposed() });
             }
         }
@@ -181,29 +196,52 @@ impl Session {
     /// The files the library puts in one album with `targets` once the
     /// session is saved: every changed file of the session, every file
     /// of `planned` with those values, and every file the library does
-    /// not hold, goes in as it will read.
+    /// not hold, goes in as it will read. A changed file the save skips
+    /// stays as it reads now, and its changes are saved later: the album
+    /// is the one of either moment, together.
     pub(super) fn library_album(&self, targets: &[(i64, &Row)], planned: &HashMap<i64, Map<String, Value>>,
         cancel: &AtomicBool) -> Result<Vec<String>, String> {
         if targets.is_empty() {
             return Ok(Vec::new());
         }
-        let mut saved = Vec::new();
+        // The files as this save leaves them, and as a later one does.
+        let (mut now, mut later) = (Vec::new(), Vec::new());
+        let mut skips = false;
         let mut after = 0;
         while let Some(entry) = self.manifest.next(after).map_err(|error| error.to_string())? {
             after = entry.id;
             let row = Row::read(&entry)?;
-            if let Some(values) = planned.get(&entry.id) {
-                saved.push(pending(&row.library_path, values));
+            let file = if let Some(values) = planned.get(&entry.id) {
+                pending(&row.library_path, values)
+            } else if skipped(&entry) {
+                skips = true;
+                later.push(pending(&row.library_path, &row.proposed()));
+                // A file the library holds reads now as the library has it.
+                if row.track_id.is_none() {
+                    now.push(pending(&row.library_path, &row.effective));
+                }
+                continue;
             } else if entry.dirty || row.track_id.is_none() {
-                saved.push(pending(&row.library_path, &row.proposed()));
-            }
+                pending(&row.library_path, &row.proposed())
+            } else {
+                continue;
+            };
+            now.push(file.clone());
+            later.push(file);
         }
         let mut library = self.library.borrow_mut();
         if library.is_none() {
             *library = Some(open(&self.library_path)?);
         }
+        let library = library.as_ref().unwrap();
         let targets: Vec<String> = targets.iter().map(|(_, row)| row.library_path.clone()).collect();
-        listed(library.as_ref().unwrap(), &targets, &saved, cancel)
+        let mut files = listed(library, &targets, &now, cancel)?;
+        if skips {
+            let mut seen: HashSet<String> = files.iter().cloned().collect();
+            let then = listed(library, &targets, &later, cancel)?;
+            files.extend(then.into_iter().filter(|file| seen.insert(file.clone())));
+        }
+        Ok(files)
     }
 
     /// What a file outside the session says, read once while it and its
