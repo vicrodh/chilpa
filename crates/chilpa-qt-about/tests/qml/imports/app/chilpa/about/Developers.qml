@@ -9,6 +9,7 @@ QtObject {
     property bool uploading: false
     property string uploadError: ""
     property int bundled: 0
+    property string uploaded: ""
     property int allCopied: 0
     property int uploads: 0
     property int urlCopied: 0
@@ -30,9 +31,9 @@ QtObject {
     function closeReport() { review=""; status="" }
     function copyReport() { copied++; status="Copied" }
     function exportReport() { saved++; status="Report saved" }
-    function copyLogs(level,search) { allCopied++; status="Copied" }
-    function copyBundle() { bundled++; status="Copied" }
-    function uploadBundle() { uploads++; uploadError=""; uploadedUrl="https://paste.invalid/abc" }
+    function copyLogs() { allCopied++; status="Copied" }
+    function prepareBundle() { bundled++; review="Reviewed fixture bundle\n[hidden]"; status="" }
+    function uploadReviewed() { uploads++; uploaded=review; uploadError=""; uploadedUrl="https://paste.invalid/abc" }
     function copyUrl() { urlCopied++; status="Copied" }
     function logUrl() { return "" }
 }

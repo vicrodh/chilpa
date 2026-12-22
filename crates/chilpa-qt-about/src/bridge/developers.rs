@@ -37,11 +37,11 @@ pub mod qobject {
         #[qinvokable]
         fn export_report(self: Pin<&mut Developers>);
         #[qinvokable]
-        fn copy_logs(self: Pin<&mut Developers>, level: &QString, search: &QString);
+        fn copy_logs(self: Pin<&mut Developers>);
         #[qinvokable]
-        fn copy_bundle(self: Pin<&mut Developers>);
+        fn prepare_bundle(self: Pin<&mut Developers>);
         #[qinvokable]
-        fn upload_bundle(self: Pin<&mut Developers>);
+        fn upload_reviewed(self: Pin<&mut Developers>);
         #[qinvokable]
         fn copy_url(self: Pin<&mut Developers>);
         #[qinvokable]
@@ -85,18 +85,21 @@ impl qobject::Developers {
     }
     pub fn close_report(mut self: Pin<&mut Self>) { self.as_mut().set_review(QString::default()); self.as_mut().set_status(QString::default()); }
     pub fn copy_report(mut self: Pin<&mut Self>) {
-        let text = self.review().to_string();
+        match developer::reviewed(&self.review().to_string()) {
+            Ok(text) => self.as_mut().copy_text(&text),
+            Err(error) => self.as_mut().set_status(QString::from(&error)),
+        }
+    }
+    /// The rows the viewer shows, as plain text.
+    pub fn copy_logs(mut self: Pin<&mut Self>) {
+        let text = developer::logs::text_of(&self.logs().to_string());
         self.as_mut().copy_text(&text);
     }
-    /// Every row the viewer's filter matches, as plain text.
-    pub fn copy_logs(mut self: Pin<&mut Self>, level: &QString, search: &QString) {
-        let text = developer::logs::filtered_text(&level.to_string(), &search.to_string());
-        self.as_mut().copy_text(&text);
-    }
-    /// The shareable block: a header, the diagnostics report and the last log lines.
-    pub fn copy_bundle(mut self: Pin<&mut Self>) {
-        let text = developer::bundle(&developer::report(&native_snapshot()));
-        self.as_mut().copy_text(&text);
+    /// The shareable block, to be read before it is copied or uploaded: a
+    /// header, the diagnostics, the plugins and the last log lines.
+    pub fn prepare_bundle(mut self: Pin<&mut Self>) {
+        let text = developer::bundle(&native_snapshot());
+        self.as_mut().set_review(QString::from(&text)); self.as_mut().set_status(QString::default());
     }
     pub fn copy_url(mut self: Pin<&mut Self>) {
         let text = self.uploaded_url().to_string();
@@ -109,18 +112,18 @@ impl qobject::Developers {
             self.as_mut().set_status(QString::from(&app::t("Copied")));
         }
     }
-    /// Posts the bundle to a public paste. The request runs on a thread of
+    /// Posts the text under review, as it was shown, to a public paste. The request runs on a thread of
     /// its own and the address is handed back to the window's thread; one
     /// upload at a time.
-    pub fn upload_bundle(mut self: Pin<&mut Self>) {
+    pub fn upload_reviewed(mut self: Pin<&mut Self>) {
         if *self.uploading() { return; }
         self.as_mut().set_uploading(true);
         self.as_mut().set_uploaded_url(QString::default());
         self.as_mut().set_upload_error(QString::default());
-        let bundle = developer::bundle(&developer::report(&native_snapshot()));
+        let reviewed = self.review().to_string();
         let thread = self.qt_thread();
         std::thread::spawn(move || {
-            let result = developer::upload(&bundle);
+            let result = developer::upload(&reviewed);
             let _ = thread.queue(move |mut developers| {
                 match result {
                     Ok(address) => developers.as_mut().set_uploaded_url(QString::from(&address)),

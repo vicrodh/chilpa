@@ -89,7 +89,7 @@ ALLOWED = {
     "chilpa-i18n": set(),
     # The session log, its redaction and the report a listener shares. It has
     # no network and knows nothing of the player: the facade composes it.
-    "chilpa-diagnostics": set(),
+    "chilpa-diagnostics": {"chilpa-plugin"},
     # The genre tree and how a tag is recognized in it. Depends on nobody.
     "chilpa-genres": set(),
     "chilpa-library": {"chilpa-genres", "chilpa-models", "chilpa-tags"},

@@ -7343,6 +7343,9 @@ msgstr ""
 msgid "Read from the selected endpoint"
 msgstr ""
 
+msgid "Read it before you share it. Chilpa removes what it recognizes as private, but it cannot recognize everything."
+msgstr "Read it before you share it. Chilpa removes what it recognizes as private, but it cannot recognize everything."
+
 msgid "Read less"
 msgstr ""
 

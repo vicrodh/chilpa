@@ -1335,3 +1335,5 @@ setfl
 routable
 sysdefault
 unjudged
+# The system call that makes a named pipe.
+mkfifo

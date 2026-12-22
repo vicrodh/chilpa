@@ -28,6 +28,7 @@ impl Run {
             ts: self.entry.ts,
             level: self.entry.level,
             target: self.entry.target.clone(),
+            plugin: None,
             message: format!(
                 "[log] previous message repeated {} additional times over {} ms: {}",
                 self.repeats,
@@ -70,7 +71,7 @@ mod tests {
     use super::*;
 
     fn entry(message: &str) -> Entry {
-        Entry { ts: 0, level: "info", target: "application".into(), message: message.into() }
+        Entry { ts: 0, level: "info", target: "application".into(), message: message.into(), plugin: None }
     }
     fn messages(lines: [Option<Entry>; 2]) -> Vec<String> {
         lines.into_iter().flatten().map(|entry| entry.message).collect()

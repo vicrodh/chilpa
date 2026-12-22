@@ -720,6 +720,7 @@ version = "0.1.5"
 dependencies = [
  "chilpa-dirs",
  "chilpa-i18n",
+ "chilpa-plugin",
  "libc",
  "serde",
  "serde_json",

@@ -7343,6 +7343,9 @@ msgstr "Apparatuurdetails lezen"
 msgid "Read from the selected endpoint"
 msgstr "Gelezen van het geselecteerde eindpunt"
 
+msgid "Read it before you share it. Chilpa removes what it recognizes as private, but it cannot recognize everything."
+msgstr "Lees het voordat je het deelt. Chilpa verwijdert wat het als privé herkent, maar kan niet alles herkennen."
+
 msgid "Read less"
 msgstr "Minder lezen"
 

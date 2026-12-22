@@ -2,7 +2,6 @@
 //! the reviewed diagnostics report and the last lines of the log, ready to
 //! paste into an issue.
 use super::logs::{self, Entry};
-use super::redaction;
 
 /// Lines of the log the bundle carries.
 pub const BUNDLE_LINES: usize = 200;
@@ -20,15 +19,16 @@ fn render(version: &str, locale: &str, report: &str, tail: &[Entry]) -> String {
     out.push_str("\n```log\n");
     for entry in tail {
         // The ring is already redacted; the bundle never trusts that.
-        out.push_str(&format!("{} {} {} {}\n", logs::format_ts(entry.ts), entry.level.to_ascii_uppercase(), entry.target, redaction::clean(&entry.message)));
+        out.push_str(&logs::line_of(&entry.shared()));
     }
     out.push_str("```\n</details>\n");
-    out
+    super::gate(&out)
 }
 
-/// The bundle for `report`, the diagnostics text the window shows.
-pub fn bundle(report: &str) -> String {
-    render(env!("CARGO_PKG_VERSION"), chilpa_i18n::current_language(), report, &logs::tail(BUNDLE_LINES))
+/// The bundle for the diagnostics document the window has. It is shown as it
+/// is before it is copied or uploaded.
+pub fn bundle(document: &str) -> String {
+    render(env!("CARGO_PKG_VERSION"), chilpa_i18n::current_language(), &super::report::facts(document), &logs::tail(BUNDLE_LINES))
 }
 
 #[cfg(test)]
@@ -36,7 +36,7 @@ mod tests {
     use super::*;
 
     fn entry(ts: i64, message: &str) -> Entry {
-        Entry { ts, level: "info", target: "net".into(), message: message.into() }
+        Entry { ts, level: "info", target: "net".into(), message: message.into(), plugin: None }
     }
 
     #[test]

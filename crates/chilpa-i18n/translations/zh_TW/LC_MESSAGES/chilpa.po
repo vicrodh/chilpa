@@ -7340,6 +7340,9 @@ msgstr "讀取設備詳細資訊"
 msgid "Read from the selected endpoint"
 msgstr "從選取的端點讀取"
 
+msgid "Read it before you share it. Chilpa removes what it recognizes as private, but it cannot recognize everything."
+msgstr "分享前請先閱讀。Chilpa 會移除它辨識為私人的內容，但無法辨識所有內容。"
+
 msgid "Read less"
 msgstr "收合資訊"
 
