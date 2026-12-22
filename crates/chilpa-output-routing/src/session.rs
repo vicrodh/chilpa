@@ -67,8 +67,14 @@ struct State {
     /// can name yet, or one remembered before profiles while it waits to
     /// be listed.
     loose: Option<String>,
+    /// The output the user chose that no listing named yet: plays go to it,
+    /// and the next listing that names it makes it the wanted one, with
+    /// the options set while it waited.
+    pending: Option<String>,
+    /// The lock, as the settings held it, until the profiles keep it.
     locked: bool,
-    /// Options set for an output in use whose device nobody can name.
+    /// Options set for an output in use whose device nobody can name: those
+    /// of a choice waiting to be named.
     unkeyed: BTreeMap<String, String>,
     /// The profiles arrived after the first play gave up waiting for them.
     late: bool,
@@ -97,6 +103,8 @@ pub struct Session {
     started: bool,
     /// The device a play failed on, until a play starts or stops.
     failed_on: Option<String>,
+    /// The output the last play was opened on.
+    launched: Option<String>,
     writer: Writer,
 }
 
@@ -116,6 +124,7 @@ impl Default for Session {
                 load: Load::NotBegun,
                 legacy: Legacy::default(),
                 loose: None,
+                pending: None,
                 locked: false,
                 unkeyed: BTreeMap::new(),
                 late: false,
@@ -132,6 +141,7 @@ impl Default for Session {
             refresh_at: None,
             started: false,
             failed_on: None,
+            launched: None,
             writer: Writer::default(),
         }
     }
@@ -277,14 +287,14 @@ impl Session {
         let (path, debounce) = (self.path(), self.debounce_ms);
         let state = self.state.get_mut().unwrap_or_else(|e| e.into_inner());
         state.router(&path, debounce, None);
-        let State { load, legacy, loose, locked, unkeyed, .. } = state;
+        let State { load, legacy, loose, pending, locked, unkeyed, .. } = state;
         let Load::Ready(router) = load else { unreachable!("the profiles were just read") };
         let before = router.store().clone();
-        let chosen_before = router.wanted().map(|wanted| wanted.output.clone()).or_else(|| loose.clone());
-        let mut shared = Shared { legacy, loose, locked, unkeyed, mirrored: Vec::new() };
+        let chosen_before = pending.clone().or_else(|| router.wanted().map(|wanted| wanted.output.clone())).or_else(|| loose.clone());
+        let mut shared = Shared { legacy, loose, pending, locked, unkeyed, mirrored: Vec::new() };
         let result = change(router, &mut shared);
         let mut mirrored = std::mem::take(&mut shared.mirrored);
-        let chosen_after = router.wanted().map(|wanted| wanted.output.clone()).or_else(|| shared.loose.clone());
+        let chosen_after = shared.pending.clone().or_else(|| router.wanted().map(|wanted| wanted.output.clone())).or_else(|| shared.loose.clone());
         if chosen_after != chosen_before {
             mirrored.push((OUTPUT_KEY.to_string(), chosen_after.unwrap_or_default()));
         }
@@ -313,11 +323,19 @@ impl Session {
         state.router(&path, debounce, None).expect("the profiles were just read")
     }
 
-    /// The output plays go to: the stand-in, else the wanted one, else the
-    /// one remembered without a device. `None` when nothing is.
+    /// The output plays go to: a choice waiting to be named, else the
+    /// stand-in, else the wanted one, else the one remembered without a
+    /// device. `None` when nothing is.
     pub fn chosen_output(&self) -> Option<String> {
-        let unread = lock_state(&self.state).loose.clone();
-        self.read(unread, |router, state| router.chosen().map(|route| route.output.clone()).or_else(|| state.loose.clone()))
+        let unread = Self::unnamed(&lock_state(&self.state));
+        self.read(unread, |router, state| {
+            state.pending.clone().or_else(|| router.chosen().map(|route| route.output.clone())).or_else(|| state.loose.clone())
+        })
+    }
+
+    /// The output chosen or remembered with no device to want it by.
+    fn unnamed(state: &State) -> Option<String> {
+        state.pending.clone().or_else(|| state.loose.clone())
     }
 
     /// The output the user wants, and its device.
@@ -327,8 +345,15 @@ impl Session {
 
     /// The output the user wants, with or without a device.
     pub fn wanted_output(&self) -> Option<String> {
-        let unread = lock_state(&self.state).loose.clone();
-        self.read(unread, |router, state| router.wanted().map(|route| route.output.clone()).or_else(|| state.loose.clone()))
+        let unread = Self::unnamed(&lock_state(&self.state));
+        self.read(unread, |router, state| {
+            state.pending.clone().or_else(|| router.wanted().map(|route| route.output.clone())).or_else(|| state.loose.clone())
+        })
+    }
+
+    /// The output the last play opened, or the one followed to.
+    pub fn in_use_output(&self) -> Option<String> {
+        self.read(None, |router, _| router.in_use().map(|route| route.output.clone()))
     }
 
     /// What stands in while the wanted device is away.
@@ -336,15 +361,23 @@ impl Session {
         self.read(None, |router, _| router.effective().cloned())
     }
 
-    /// Whether the output is locked.
+    /// Whether the output is locked: as the profiles keep it once the
+    /// settings moved to them, so a late write of an old copy of the
+    /// settings cannot turn it off.
     pub fn locked(&self) -> bool {
-        lock_state(&self.state).locked
+        let unread = lock_state(&self.state).locked;
+        self.read(unread, |router, state| match router.store().locked() {
+            Some(locked) if router.store().migrated() => locked,
+            _ => state.locked,
+        })
     }
 
-    /// The lock, put in force now and written behind.
+    /// The lock, put in force now, kept with the profiles and written
+    /// behind to the settings.
     pub fn set_locked(&mut self, on: bool) {
-        self.change(|_, shared| {
+        self.change(|router, shared| {
             *shared.locked = on;
+            router.store_mut().set_locked(on);
             shared.mirrored.push((LOCK_KEY.to_string(), on.to_string()));
         });
     }
@@ -389,28 +422,58 @@ impl Session {
     }
 
     /// The user chose `output`, or the lock pinned it: it is the wanted one,
-    /// with its own profile, or a new one on the safe options. One nobody
-    /// can name is remembered without a device. Says which options changed.
+    /// with its own profile, or a new one on the safe options. One no
+    /// listing names yet waits for the listing that names it, and the
+    /// wanted one stays until then. One no profile is kept for (the file
+    /// capture) is remembered without a device. Says which options changed.
     pub fn choose(&mut self, output: &str, inventory: &Inventory) -> Vec<String> {
         let before = self.options();
         let device = if routable(output) { self.device_now(output, inventory) } else { None };
         self.change(|router, shared| {
             let migrated = router.store().migrated();
-            router.store_mut().set_migrated(true);
+            settle_migration(router, *shared.locked);
+            // Chosen before its migration, the remembered output keeps what
+            // the settings held for it.
+            let kept = (!migrated && output == shared.legacy.output).then(|| shared.legacy.options.clone());
+            *shared.pending = None;
             match device {
                 Some(device) => {
-                    // Chosen before its migration, the remembered output
-                    // keeps what the settings held for it.
-                    let options = if !migrated && output == shared.legacy.output { shared.legacy.options.clone() } else { options_for_route(None) };
-                    router.chose(Profile::new(device, output, options));
+                    router.chose(Profile::new(device, output, kept.unwrap_or_else(|| options_for_route(None))));
                     *shared.loose = None;
+                }
+                None if routable(output) => {
+                    router.drop_stand_in();
+                    router.set_in_use(Some(Route::new("", output)));
+                    *shared.pending = Some(output.to_string());
+                    *shared.unkeyed = kept.unwrap_or_default();
                 }
                 None => {
                     router.forget_wanted();
-                    router.set_in_use(routable(output).then(|| Route::new("", output)));
+                    router.set_in_use(None);
                     *shared.loose = Some(output.to_string()).filter(|output| !output.is_empty());
                 }
             }
+        });
+        changed(&before, &self.options())
+    }
+
+    /// A choice no listing named before is named by `inventory`: it is the
+    /// wanted output from now on, a chosen profile with the options set
+    /// while it waited. Says which options changed.
+    pub fn resolve_choice(&mut self, inventory: &Inventory) -> Vec<String> {
+        let state = self.state.get_mut().unwrap_or_else(|e| e.into_inner());
+        let named = state.pending.as_deref().and_then(|output| inventory.key_of(output).map(|device| (output.to_string(), device.to_string())));
+        let Some((output, device)) = named else {
+            return Vec::new();
+        };
+        let before = self.options();
+        self.change(|router, shared| {
+            let set = std::mem::take(shared.unkeyed);
+            router.chose(Profile::new(device.clone(), output.clone(), options_for_route(Some(&set))));
+            let mut options = options_for_route(router.store().get(&device).map(|profile| &profile.options));
+            options.extend(set);
+            router.store_mut().keep_options(Profile::new(device, output, options));
+            *shared.pending = None;
         });
         changed(&before, &self.options())
     }
@@ -558,6 +621,16 @@ impl Session {
         })
     }
 
+    /// A play is opened on `output`.
+    pub fn launching(&mut self, output: &str) {
+        self.launched = Some(output.to_string());
+    }
+
+    /// The output the last play was opened on.
+    pub fn launched(&self) -> Option<&str> {
+        self.launched.as_deref()
+    }
+
     /// A play failed on the device in use.
     pub fn play_failed(&mut self) {
         self.failed_on = self.router().in_use().map(|route| route.device.clone()).filter(|device| !device.is_empty());
@@ -578,6 +651,7 @@ impl Session {
 struct Shared<'a> {
     legacy: &'a mut Legacy,
     loose: &'a mut Option<String>,
+    pending: &'a mut Option<String>,
     locked: &'a mut bool,
     unkeyed: &'a mut BTreeMap<String, String>,
     /// Settings keys to write behind the change.
@@ -596,6 +670,8 @@ fn changed(before: &BTreeMap<String, String>, after: &BTreeMap<String, String>) 
 /// options set by hand go to the device in use, else the first one listed.
 fn migrate(router: &mut Router, shared: &mut Shared<'_>, inventory: &Inventory) {
     if router.store().migrated() {
+        // Profiles kept before the lock moved to them take the settings' one.
+        settle_migration(router, *shared.locked);
         return;
     }
     let legacy = &*shared.legacy;
@@ -607,11 +683,11 @@ fn migrate(router: &mut Router, shared: &mut Shared<'_>, inventory: &Inventory) 
                 router.store_mut().keep_options(Profile::new(device, output, legacy.options.clone()));
             }
         }
-        router.store_mut().set_migrated(true);
+        settle_migration(router, *shared.locked);
         return;
     }
     if !routable(&legacy.output) {
-        router.store_mut().set_migrated(true);
+        settle_migration(router, *shared.locked);
         return;
     }
     let Some(device) = inventory.key_of(&legacy.output).map(str::to_string).or_else(|| pure_key(&legacy.output)) else {
@@ -623,11 +699,20 @@ fn migrate(router: &mut Router, shared: &mut Shared<'_>, inventory: &Inventory) 
     let store = router.store_mut();
     store.remember(profile);
     store.set_wanted(Some(route.clone()));
-    store.set_migrated(true);
+    settle_migration(router, *shared.locked);
     if router.in_use().is_none_or(|in_use| in_use.output == route.output) {
         router.set_in_use(Some(route));
     }
     *shared.loose = None;
+}
+
+/// The settings are moved to profiles from now on, the lock with them.
+fn settle_migration(router: &mut Router, locked: bool) {
+    let store = router.store_mut();
+    store.set_migrated(true);
+    if store.locked().is_none() {
+        store.set_locked(locked);
+    }
 }
 
 /// Saves the profiles, and the settings keys written behind them, on a

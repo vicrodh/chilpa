@@ -61,8 +61,12 @@ pub struct Router {
     /// What stands in while the wanted device is away.
     effective: Option<Route>,
     /// The device a play opened, when the caller said so: what the options
-    /// in force belong to, and what leaves when nothing is wanted.
+    /// in force belong to, what every decision is weighed against, and what
+    /// leaves when nothing is wanted.
     in_use: Option<Route>,
+    /// The device in use left and a hold let go of the play on it: its
+    /// options stay in force, but nothing is open on it.
+    released: bool,
     /// The devices of the last settled listing; `None` before the first.
     settled: Option<BTreeSet<String>>,
     /// Devices that differ from the settled ones, and when they were first
@@ -80,7 +84,7 @@ pub struct Router {
 impl Router {
     /// A router over `store`, with [`DEFAULT_DEBOUNCE_MS`].
     pub fn new(store: ProfileStore) -> Self {
-        Self { store, effective: None, in_use: None, settled: None, pending: None, awaiting: None, held: None, debounce_ms: DEFAULT_DEBOUNCE_MS }
+        Self { store, effective: None, in_use: None, released: false, settled: None, pending: None, awaiting: None, held: None, debounce_ms: DEFAULT_DEBOUNCE_MS }
     }
 
     /// The same, with another debounce.
@@ -119,6 +123,12 @@ impl Router {
 
     pub fn set_in_use(&mut self, in_use: Option<Route>) {
         self.in_use = in_use;
+        self.released = false;
+    }
+
+    /// Whether a play holds `device` open: nothing to switch to it.
+    fn open_on(&self, device: &str) -> bool {
+        !self.released && self.in_use.as_ref().is_some_and(|in_use| in_use.device == device)
     }
 
     /// The user chose an output, or the lock pinned the one in use: it is
@@ -136,7 +146,15 @@ impl Router {
         self.effective = None;
         self.awaiting = None;
         self.held = None;
-        self.in_use = Some(route);
+        self.set_in_use(Some(route));
+    }
+
+    /// The user chose an output no listing names yet: nothing stands in
+    /// any more, and the wanted one stays until the choice is named.
+    pub fn drop_stand_in(&mut self) {
+        self.effective = None;
+        self.awaiting = None;
+        self.held = None;
     }
 
     /// Nothing is wanted any more: what plays goes to the first output.
@@ -220,7 +238,8 @@ impl Router {
 
     /// Moves to `to.device`, by its own path or another of its paths in the
     /// same stack, and it becomes the wanted one; waits for one when its
-    /// stack lists none yet.
+    /// stack lists none yet. A play that opened it already, before the
+    /// listing settled, is where it goes: nothing is cut or said.
     fn switch_to(&mut self, to: &Route, inventory: &Inventory, ctx: RouteContext) -> Option<Decision> {
         let Some(path) = inventory.path_for(&to.device, &to.output).map(str::to_string) else {
             self.awaiting = Some(to.clone());
@@ -235,16 +254,21 @@ impl Router {
         }
         self.store.set_output(&to.device, &path);
         self.store.touch(&to.device);
-        self.in_use = Some(route);
+        if self.open_on(&to.device) {
+            return None;
+        }
+        self.set_in_use(Some(route));
         let options = options_for_route(self.store.get(&to.device).map(|profile| &profile.options));
         Some(Decision::Switch { device: to.device.clone(), to: path, options, pause: ctx.playing })
     }
 
     /// The device in use (the stand-in, else the wanted one, else the one a
-    /// play opened) is in no path of the settled listing: what plays pauses
-    /// and the first other output stands in. A sound server that listed
-    /// nothing has not answered, which says nothing about its devices. A
-    /// device nobody can name has nothing to leave.
+    /// play opened) is in no path of the settled listing: the first other
+    /// output stands in, and a play on the device that left pauses. A play
+    /// that opened another device before the listing settled, the stand-in
+    /// included, is not cut: the stand-in is only noted. A sound server
+    /// that listed nothing has not answered, which says nothing about its
+    /// devices. A device nobody can name has nothing to leave.
     fn departure(&mut self, inventory: &Inventory, ctx: RouteContext) -> Option<Decision> {
         let current = self
             .effective
@@ -259,21 +283,32 @@ impl Router {
         if is_server_stack(stack) && !inventory.stack_answered(stack) {
             return None;
         }
+        let left_in_use = self.in_use.as_ref().is_none_or(|in_use| in_use.device == current.device);
         let Some(to) = inventory.first_other(&current.device).map(str::to_string) else {
             self.effective = None;
             if self.held.as_deref() == Some(current.device.as_str()) {
                 return None;
             }
             self.held = Some(current.device);
+            if !left_in_use {
+                return None;
+            }
+            self.released = true;
             return Some(Decision::Hold { pause: ctx.playing });
         };
         self.held = None;
         let device = inventory.key_of(&to).unwrap_or_default().to_string();
         let options = options_for_route(self.store.get(&device).map(|profile| &profile.options));
-        self.effective = Some(Route::new(device, to.clone()));
+        let stand_in = Route::new(device, to.clone());
+        self.effective = Some(stand_in.clone());
+        if !left_in_use {
+            return None;
+        }
         if ctx.locked {
+            self.released = true;
             return Some(Decision::Hold { pause: ctx.playing });
         }
+        self.set_in_use(Some(stand_in));
         Some(Decision::FallBack { to, options, pause: ctx.playing })
     }
 }
@@ -454,6 +489,34 @@ mod tests {
         assert_eq!(router.observe(&unsure, PLAYING, 10), None);
         assert_eq!(router.observe(&unsure, PLAYING, 20), None);
         assert_eq!(router.recheck_at(), None);
+    }
+
+    // Round 3: every decision is weighed against the device in use.
+
+    #[test]
+    fn a_play_already_away_from_the_device_that_left_is_not_paused() {
+        for (ctx, sounding) in [(PLAYING, DEFAULT), (LOCKED, DEFAULT), (PLAYING, "alsa:hw:0,0")] {
+            let mut router = Router::new(ProfileStore::new()).with_debounce(0);
+            router.chose(dac_profile(DAC_HW));
+            // A play opened elsewhere before the router judged anything.
+            let device = if sounding == DEFAULT { DEFAULT } else { SPEAKERS };
+            router.set_in_use(Some(Route::new(device, sounding)));
+            assert_eq!(settle(&mut router, &without_dac(), ctx, 0), None, "{ctx:?} on {sounding}: a play not on the DAC was paused");
+            assert_eq!(router.effective().map(|route| route.output.as_str()), Some(DEFAULT), "{ctx:?}: nothing stood in");
+            assert_eq!(wanted(&router), Some(DAC));
+        }
+    }
+
+    #[test]
+    fn a_play_already_on_the_dac_that_is_back_is_not_paused() {
+        let mut router = on_the_dac(&with_dac());
+        assert!(matches!(settle(&mut router, &without_dac(), PLAYING, 10), Some(Decision::FallBack { .. })));
+        // Back, and a play opened it before the router settled.
+        assert_eq!(router.observe(&with_dac(), PLAYING, 20), None);
+        router.set_in_use(Some(Route::new(DAC, DAC_HW)));
+        assert_eq!(router.observe(&with_dac(), PLAYING, 20), None, "a play already on the DAC was switched");
+        assert_eq!(router.effective(), None);
+        assert_eq!(router.chosen().map(|route| route.output.as_str()), Some(DAC_HW));
     }
     // The routing test matrix, router layer.
 

@@ -23,6 +23,10 @@ struct StoreFile {
     /// Whether the options the settings held were moved to profiles.
     #[serde(default)]
     migrated: bool,
+    /// Whether the output is locked. Missing in a file kept before the lock
+    /// moved here, which takes the settings' lock once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    locked: Option<bool>,
 }
 
 /// Default filename under Chilpa's configuration directory.
@@ -40,6 +44,7 @@ pub struct ProfileStore {
     profiles: Vec<Profile>,
     wanted: Option<Route>,
     migrated: bool,
+    locked: Option<bool>,
     max_profiles: usize,
     max_file_bytes: usize,
 }
@@ -58,7 +63,7 @@ impl ProfileStore {
 
     /// Creates an empty store with explicit profile count and file size caps.
     pub fn with_limits(max_profiles: usize, max_file_bytes: usize) -> Self {
-        Self { profiles: Vec::new(), wanted: None, migrated: false, max_profiles, max_file_bytes }
+        Self { profiles: Vec::new(), wanted: None, migrated: false, locked: None, max_profiles, max_file_bytes }
     }
 
     /// Loads profiles from `path` with default limits.
@@ -104,7 +109,7 @@ impl ProfileStore {
         }
 
         let wanted = doc.wanted.filter(Route::is_valid);
-        Self { profiles, wanted, migrated: doc.migrated, max_profiles, max_file_bytes }
+        Self { profiles, wanted, migrated: doc.migrated, locked: doc.locked, max_profiles, max_file_bytes }
     }
 
     /// Writes profiles atomically via a temporary file beside `path` and rename.
@@ -114,6 +119,7 @@ impl ProfileStore {
             wanted: self.wanted.clone(),
             profiles: self.profiles.clone(),
             migrated: self.migrated,
+            locked: self.locked,
         };
         let bytes = serde_json::to_vec_pretty(&doc)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -216,6 +222,15 @@ impl ProfileStore {
 
     pub fn set_migrated(&mut self, migrated: bool) {
         self.migrated = migrated;
+    }
+
+    /// Whether the output is locked; `None` until it is kept here.
+    pub fn locked(&self) -> Option<bool> {
+        self.locked
+    }
+
+    pub fn set_locked(&mut self, locked: bool) {
+        self.locked = Some(locked);
     }
 
     /// Looks up a profile by stable device key.

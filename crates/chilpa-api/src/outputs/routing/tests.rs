@@ -3,8 +3,9 @@
 //! or options. The numbers in the comments are the rows of the routing
 //! test matrix.
 //!
-//! The ALSA-shaped ids name card numbers no machine here has (7, 8, 9), and
-//! no test opens an output: nothing a test does can reach a device.
+//! The ALSA-shaped ids name card numbers no machine here has (7, 8, 9). A
+//! test that launches a play uses a Mac's ids, which no machine has, and a
+//! file that is not audio: nothing a test does can reach a device.
 
 use super::super::device_lock::LOCK;
 use super::super::listing::tests::{output, wait_until};
@@ -377,7 +378,7 @@ fn at_start_without_the_locked_output_play_goes_to_the_default_and_the_dac_takes
     relist(&mut api);
     relist(&mut api);
     let asked = api.chosen_output().0;
-    let (to, said) = api.launch_output_seeing(&asked, "g1".into()).unwrap();
+    let (to, said) = api.launch_output(&asked).unwrap();
     assert_eq!(to, DEFAULT.0, "the play did not sound on the stand-in");
     assert!(said.contains("locked output"), "the lock's notice was not said: {said:?}");
     sounding(&mut api, 3.0);
@@ -601,7 +602,7 @@ fn a_card_renumbered_after_an_unplug_is_not_the_dac() {
     *held.lock().unwrap() = vec![DEFAULT, SPEAKERS, HEADSET_ON_8];
     assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some());
     let asked = api.chosen_output().0;
-    let (to, said) = api.launch_output_seeing(&asked, "g1".into()).unwrap();
+    let (to, said) = api.launch_output(&asked).unwrap();
     assert_ne!(to, HEADSET_ON_8.0, "the headset was taken for the DAC");
     assert!(said.contains("disconnected"), "the play elsewhere was not said: {said:?}");
     assert!(!api.exclusive(), "the output played on took the DAC's options");
@@ -694,17 +695,21 @@ fn a_locked_output_that_is_gone_plays_the_fallback_on_its_own_options() {
     lock(&mut api, true);
     api.set_exclusive(true);
     api.set_dsd_mode("native");
-    // Gone, and listed as gone.
+    // Gone, and listed as gone: the play opens the DAC, which does not open.
     *held.lock().unwrap() = vec![MAC_SPEAKERS];
     assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some());
-    let (to, said) = api.launch_output_seeing(MAC_DAC.0, "g2".into()).unwrap();
-    assert_eq!(to, MAC_SPEAKERS.0);
-    assert!(!said.is_empty());
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    api.replace_queue(vec![track.path().display().to_string()]);
+    api.spawn(0, MAC_DAC.0, false);
+    api.player_failed("The output could not be opened.".into(), 0, false);
+    assert_eq!(in_use(&mut api), MAC_SPEAKERS.0);
+    assert!(api.now.error.contains("locked output"), "{}", api.now.error);
     assert_eq!(in_force(&api), (false, false, false, "pcm"), "the fallback opened with the locked DAC's options");
     let store = saved(&api);
     assert_eq!(option(&store, MAC_DAC.2, OPTION_EXCLUSIVE), Some("true"), "the pinned DAC has no profile");
+    api.stop();
     *held.lock().unwrap() = vec![MAC_SPEAKERS, MAC_DAC];
-    assert_eq!(api.launch_output_seeing(MAC_DAC.0, "g3".into()), Some((MAC_DAC.0.to_string(), String::new())));
+    assert_eq!(api.launch_output(MAC_DAC.0), Some((MAC_DAC.0.to_string(), String::new())));
     assert_eq!(in_force(&api), (true, false, false, "native"), "the DAC came back without its options");
 }
 
@@ -725,4 +730,173 @@ fn a_stopped_play_stays_stopped_when_its_device_leaves() {
     assert_eq!(api.chosen_output().0, MAC_SPEAKERS.0);
     assert!(!api.now.playing, "a stopped play was turned into a paused one");
     assert_eq!(api.restored_at, None);
+}
+
+// Round 3: the router decides against what sounds, and a play never waits.
+
+/// A play from the window, answered as the machine answers it: an output
+/// that is not listed does not open. The track is a file that is there and
+/// is not audio, and the ids are a Mac's, so nothing sounds.
+fn play_on_the_machine(api: &mut crate::Chilpa, held: &Listed, track: &tempfile::NamedTempFile) {
+    api.replace_queue(vec![track.path().display().to_string()]);
+    let asked = api.chosen_output().0;
+    api.spawn(0, &asked, false);
+    let opened = in_use(api);
+    if !held.lock().unwrap().iter().any(|(id, _, _)| *id == opened) {
+        api.player_failed("The output could not be opened.".into(), 0, false);
+    }
+}
+
+/// The output the last play opened.
+fn in_use(api: &mut crate::Chilpa) -> String {
+    api.routing.router().in_use().map(|route| route.output.clone()).unwrap_or_default()
+}
+
+#[test]
+fn a_play_before_the_first_listing_settles_goes_on_where_it_sounds() {
+    // 3a, case A: Chilpa starts without the DAC and Play comes before the
+    // first listing settles.
+    if !own("a_play_before_the_first_listing_settles_goes_on_where_it_sounds") {
+        return;
+    }
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    for locked in [false, true] {
+        let (mut api, _held) = machine(&[MAC_SPEAKERS, MAC_DAC], 0);
+        chosen_and_settled(&mut api, MAC_DAC);
+        lock(&mut api, locked);
+        let (mut api, held) = restart(api, &[MAC_SPEAKERS]);
+        play_on_the_machine(&mut api, &held, &track);
+        assert!(api.now.playing && !api.now.paused, "locked={locked}: the play did not go on");
+        assert_eq!(in_use(&mut api), MAC_SPEAKERS.0, "locked={locked}: the play is not on the stand-in");
+        let notice = if locked { "locked output" } else { "disconnected" };
+        assert!(api.now.error.contains(notice) && api.now.error.contains("speakers"), "locked={locked}: {}", api.now.error);
+        relist(&mut api);
+        relist(&mut api);
+        assert!(!api.now.paused, "locked={locked}: the settled listing paused the play on the stand-in");
+        assert!(api.now.error.contains("speakers"), "locked={locked}: the notice changed: {}", api.now.error);
+        assert_eq!(api.chosen_output().0, MAC_SPEAKERS.0, "locked={locked}");
+        api.stop();
+    }
+}
+
+#[test]
+fn a_play_inside_the_debounce_after_the_dac_is_back_opens_it_and_is_left_alone() {
+    // 3a, case B: the DAC is plugged in again and Play comes before the
+    // router settles its return.
+    if !own("a_play_inside_the_debounce_after_the_dac_is_back_opens_it_and_is_left_alone") {
+        return;
+    }
+    for locked in [false, true] {
+        let (mut api, held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+        chosen_and_settled(&mut api, DAC);
+        lock(&mut api, locked);
+        plug(&mut api, &held, &[DEFAULT, SPEAKERS]);
+        assert_eq!(api.chosen_output().0, DEFAULT.0, "locked={locked}: nothing stood in");
+        *held.lock().unwrap() = vec![DEFAULT, SPEAKERS, DAC];
+        relist(&mut api);
+        let asked = api.chosen_output().0;
+        let (to, said) = api.launch_output(&asked).unwrap();
+        assert_eq!((to.as_str(), said.as_str()), (DAC.0, ""), "locked={locked}: the play did not open the DAC that is back");
+        sounding(&mut api, 1.0);
+        relist(&mut api);
+        assert!(!api.now.paused, "locked={locked}: the router paused a play already on the DAC");
+        assert_eq!(api.chosen_output().0, DAC.0, "locked={locked}");
+    }
+}
+
+#[test]
+fn a_play_after_a_hotplug_does_not_wait_for_the_listing() {
+    // 3b I-1: any device comes or goes, and listing the stacks takes 2 s.
+    if !own("a_play_after_a_hotplug_does_not_wait_for_the_listing") {
+        return;
+    }
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let slow = Arc::new(AtomicBool::new(false));
+    let held: Listed = Arc::new(Mutex::new(vec![DEFAULT, SPEAKERS, DAC]));
+    let (answering, waiting) = (Arc::clone(&held), Arc::clone(&slow));
+    let mut api = crate::Chilpa::with_listing(Listing::with(Arc::new(move || {
+        if waiting.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_secs(2));
+        }
+        answered_with(&answering.lock().unwrap())
+    })));
+    assert!(wait_until(|| api.outputs_listed(), Duration::from_secs(5)), "the stand-in listing did not answer");
+    follow(&mut api, 0);
+    chosen_and_settled(&mut api, DAC);
+    *held.lock().unwrap() = vec![DEFAULT, SPEAKERS, DAC, HEADSET];
+    slow.store(true, Ordering::SeqCst);
+    // The stacks moved since the last look.
+    api.outputs_listing.generation = "before".into();
+    let asked = api.chosen_output().0;
+    let started = std::time::Instant::now();
+    let (to, _) = api.launch_output(&asked).unwrap();
+    let took = started.elapsed();
+    assert_eq!(to, DAC.0);
+    assert!(took < Duration::from_millis(50), "the play waited {took:?} for the listing");
+}
+
+#[test]
+fn a_locked_play_whose_output_does_not_open_goes_on_on_the_stand_in_and_says_so() {
+    // The DAC is unplugged, listed once and not judged yet.
+    if !own("a_locked_play_whose_output_does_not_open_goes_on_on_the_stand_in_and_says_so") {
+        return;
+    }
+    let (mut api, held) = machine(&[MAC_SPEAKERS, MAC_DAC], 0);
+    chosen_and_settled(&mut api, MAC_DAC);
+    lock(&mut api, true);
+    *held.lock().unwrap() = vec![MAC_SPEAKERS];
+    relist(&mut api);
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    api.replace_queue(vec![track.path().display().to_string()]);
+    let asked = api.chosen_output().0;
+    api.spawn(0, &asked, false);
+    api.player_failed("The output could not be opened.".into(), 0, false);
+    assert!(api.now.playing, "the play stopped instead of going on on the stand-in");
+    assert!(api.now.error.contains("locked output") && api.now.error.contains("speakers"), "{}", api.now.error);
+    assert_eq!(in_use(&mut api), MAC_SPEAKERS.0);
+    assert_eq!(api.routing.wanted_output().as_deref(), Some(MAC_DAC.0), "the stand-in took the lock");
+    assert!(api.device_locked());
+    api.stop();
+}
+
+#[test]
+fn an_old_copy_of_the_settings_saved_late_keeps_the_lock_on() {
+    // 3a M-1: the window loaded the settings before the lock was turned on
+    // and saves them after.
+    if !own("an_old_copy_of_the_settings_saved_late_keeps_the_lock_on") {
+        return;
+    }
+    let (mut api, _held) = machine(&[DEFAULT, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    // Turned off once before, so the old copy holds the key.
+    lock(&mut api, false);
+    assert!(api.routing.flush(Duration::from_secs(5)));
+    let stale = chilpa_core::settings::load();
+    assert_eq!(stale.window.get(LOCK).map(String::as_str), Some("false"));
+    lock(&mut api, true);
+    assert!(api.routing.flush(Duration::from_secs(5)));
+    chilpa_core::settings::save(&stale).unwrap();
+    let (mut api, _held) = restart(api, &[DEFAULT, DAC]);
+    relist(&mut api);
+    assert!(api.device_locked(), "an old copy of the settings turned the lock off");
+}
+
+#[test]
+fn a_choice_the_listing_does_not_name_yet_is_wanted_with_its_options_once_listed() {
+    // 3a M-4: the DAC through ALSA's plug, chosen before a listing names it.
+    if !own("a_choice_the_listing_does_not_name_yet_is_wanted_with_its_options_once_listed") {
+        return;
+    }
+    const DAC_PLUG: Path = ("alsaplug:plughw:8,0", "dac", DAC_KEY);
+    let (mut api, held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    api.use_output_as_chosen(DAC_PLUG.0);
+    assert_eq!(api.chosen_output().0, DAC_PLUG.0);
+    api.set_exclusive(true);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS, DAC, DAC_PLUG]);
+    assert_eq!(wanted(&api), DAC_KEY, "the choice was dropped");
+    assert_eq!(written(&api)["wanted"]["output"].as_str(), Some(DAC_PLUG.0));
+    assert_eq!(option(&saved(&api), DAC_KEY, OPTION_EXCLUSIVE), Some("true"), "the option set while it waited was lost");
+    assert!(api.exclusive());
+    assert_eq!(api.chosen_output().0, DAC_PLUG.0);
 }

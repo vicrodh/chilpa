@@ -173,6 +173,7 @@ impl crate::Chilpa {
     pub(crate) fn advance_output_routing(&mut self) {
         if self.routing.take_late_load() {
             self.apply_all_options();
+            chilpa_core::backends::set_output_locked(self.device_locked());
         }
         let now = now_ms();
         if self.routing.wants_listing(now) {
@@ -190,10 +191,15 @@ impl crate::Chilpa {
         }
         if !self.routing.started() {
             self.routing.start();
-            let output = self.output_in_use();
+            // A play opened before the first listing keeps the device it
+            // opened: the router weighs its decisions against it.
+            let output = self.routing.in_use_output().unwrap_or_else(|| self.output_in_use());
             let changed = self.routing.use_output(&output, &found.devices);
             self.apply_options(&changed);
         }
+        // A choice no listing named before is named by this one.
+        let changed = self.routing.resolve_choice(&found.devices);
+        self.apply_options(&changed);
         let context = self.route_context();
         if let Some(decision) = self.routing.observe(&found.devices, context, now) {
             self.apply_route(decision);

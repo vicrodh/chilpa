@@ -289,11 +289,16 @@ impl Chilpa {
             return;
         }
         self.now.playing = false;
+        // A device that leaves now takes this play with it, paused.
+        self.routing.play_failed();
+        // The wanted output would not open and is not listed: the play goes
+        // on on another (`outputs/device_lock.rs`).
+        if !started && self.fall_back_from_failure(from) {
+            return;
+        }
         self.stop_after = None;
         self.sleep_until = None;
         self.now.error = message;
-        // A device that leaves now takes this play with it, paused.
-        self.routing.play_failed();
     }
 
     /// Grows when the marks change: the queue's rows are read again.

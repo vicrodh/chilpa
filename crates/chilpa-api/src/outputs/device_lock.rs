@@ -8,12 +8,14 @@
 //! lock on, the output a play opens on is remembered, so the next play
 //! finds it there.
 //!
-//! A locked output that is gone is not played to: the play falls back to the
-//! first output listed and says so, and the lock stays on the missing one.
-//! The lock itself is read from the routing session, which writes the
-//! setting behind it.
-//! Gone is only judged from a listing made after the play asked, so a stale
-//! snapshot never moves playback away from a DAC that is there.
+//! Where a play goes is the router's to say, and a play never waits for a
+//! listing: it goes to the stand-in the router settled, saying so when the
+//! output is locked, or to the wanted output when the last listing shows it
+//! back, or before the router settled anything. A play that cannot open the
+//! wanted output, which the last listing does not show, goes on on the first
+//! output of another device and says so; the lock stays on the missing one
+//! (ADR-011). The lock itself is read from the routing session, which keeps
+//! it with the profiles and writes the setting behind it.
 //!
 //! Locked, a stream that shares PipeWire's graph also moves the graph to
 //! its rate while Chilpa plays; the playback crates decide that, told
@@ -25,7 +27,7 @@
 //! the facade, so the bridge learns no key (frontend ADR-0015).
 
 use super::listing::Found;
-use super::{offered, own_stack, FIRST_ANSWER};
+use super::{offered, own_stack};
 use crate::Chilpa;
 
 pub(crate) const LOCK: &str = "audio.lockDevice";
@@ -53,10 +55,10 @@ pub(crate) fn presence(found: &Found, output: &str) -> Presence {
     Presence::Gone
 }
 
-/// Where a play goes when its locked output is gone: the first output
-/// offered, which is the system default on every platform.
-fn fallback<'a>(found: &'a Found, gone: &str) -> Option<&'a chilpa_core::Output> {
-    found.outputs.iter().find(|o| offered(o) && o.id != gone)
+/// Whether a listing says anything about `output`: a receiver or the file
+/// capture is never judged by one.
+fn judged_by_listing(output: &str) -> bool {
+    matches!(own_stack(output), stack if !stack.is_empty() && stack != "file" && stack != "cast")
 }
 
 impl Chilpa {
@@ -94,22 +96,27 @@ impl Chilpa {
     }
 
     /// The output a play opens on, and what to say about it: empty, or why
-    /// it is not the locked one. `None` when no output is known yet.
+    /// it is not the wanted one. `None` when no output is known yet. The
+    /// play opens with the options of the device it reaches: a stand-in
+    /// never gets those of the device it stands in for.
     pub(crate) fn launch_output(&mut self, asked: &str) -> Option<(String, String)> {
-        self.launch_output_seeing(asked, chilpa_core::backends::generation())
-    }
-
-    /// The same, with the stacks' generation read by the caller. The play
-    /// opens with the options of the device it reaches: a fallback never
-    /// gets those of the device it stands in for.
-    pub(crate) fn launch_output_seeing(&mut self, asked: &str, generation: String) -> Option<(String, String)> {
         let asked = self.output_for_play(asked)?;
         let (output, said) = match self.taken_by_another(&asked) {
             Some(taken) => taken,
-            None => self.present_output(asked, generation),
+            None => self.present_output(asked),
         };
+        self.routing.launching(&output);
         self.options_for_play(&output);
         Some((output, said))
+    }
+
+    /// Why a play is not on the wanted output: `label` stands in for it.
+    fn stand_in_notice(&self, label: &str) -> String {
+        if self.device_locked() {
+            chilpa_i18n::t_args("The locked output is not connected; playing on {}.", &[&label])
+        } else {
+            chilpa_i18n::t_args("The output was disconnected; switched to {}.", &[&label])
+        }
     }
 
     /// The wanted output's path reaches another device than the one it was
@@ -128,61 +135,77 @@ impl Chilpa {
         }
         let to = found.outputs.iter().find(|o| offered(o) && o.id != asked && found.devices.key_of(&o.id).is_some_and(|key| key != wanted.device))?;
         chilpa_core::trace_playback("facade", "output_taken", format_args!("asked={asked:?} to={:?}", to.id));
-        let said = if self.device_locked() {
-            chilpa_i18n::t_args("The locked output is not connected; playing on {}.", &[&to.label])
-        } else {
-            chilpa_i18n::t_args("The output was disconnected; switched to {}.", &[&to.label])
-        };
-        Some((to.id.clone(), said))
+        Some((to.id.clone(), self.stand_in_notice(&to.label)))
     }
 
-    /// Where a play goes: the output asked for, pinned now if the lock has
-    /// nothing pinned, or the first output listed when the wanted one is
-    /// gone. A play on the stand-in for a locked output that is away says
-    /// so. Before the router settles its first listing the presence is
-    /// judged here, locked or not.
-    fn present_output(&mut self, asked: String, generation: String) -> (String, String) {
+    /// Where a play goes, from what the router settled and the last
+    /// listing, never waiting for one: the output asked for, pinned now if
+    /// the lock has nothing pinned. A play asked on the stand-in goes to the
+    /// wanted device instead when the last listing shows it back, so the
+    /// router finds it there once it settles; locked, a play on the stand-in
+    /// says the locked output is not there.
+    fn present_output(&mut self, asked: String) -> (String, String) {
         let locked = self.device_locked();
-        // A device came or went since the last play: the snapshot that lists
-        // the output may be from before it went. The first look only takes
-        // note.
-        let moved = !self.outputs_listing.generation.is_empty() && self.outputs_listing.generation != generation;
-        self.outputs_listing.generation = generation;
-        if locked && self.routing.effective().is_some_and(|standing| standing.output == asked) {
-            let label = self.output_names(&asked).0;
-            return (asked, chilpa_i18n::t_args("The locked output is not connected; playing on {}.", &[&label]));
-        }
-        let Some(wanted) = self.routing.wanted_output() else {
-            if locked {
-                chilpa_core::trace_playback("facade", "lock_pinned", format_args!("device={asked:?}"));
-                self.choose_output(&asked);
+        if self.routing.effective().is_some_and(|standing| standing.output == asked) {
+            if let Some(back) = self.wanted_back() {
+                return (back, String::new());
             }
-            return (asked, String::new());
-        };
-        // Somebody named another output for this play; it goes there. A
-        // receiver or the file capture is never judged by a listing.
-        if asked != wanted || !matches!(own_stack(&asked), stack if !stack.is_empty() && stack != "file" && stack != "cast") {
-            return (asked, String::new());
+            let said = if locked { self.stand_in_notice(&self.output_names(&asked).0) } else { String::new() };
+            return (asked, said);
         }
-        if !moved && presence(&self.outputs_listing.found(), &asked) == Presence::Here {
-            return (asked, String::new());
+        if locked && self.routing.wanted_output().is_none() {
+            chilpa_core::trace_playback("facade", "lock_pinned", format_args!("device={asked:?}"));
+            self.choose_output(&asked);
         }
-        let Some(found) = self.outputs_listing.fresh(FIRST_ANSWER) else {
-            return (asked, String::new());
-        };
-        if presence(&found, &asked) != Presence::Gone {
-            return (asked, String::new());
+        (asked, String::new())
+    }
+
+    /// The wanted device's output in the last listing, by its own path or
+    /// another of its paths in the same stack.
+    fn wanted_back(&self) -> Option<String> {
+        let wanted = self.routing.wanted()?;
+        self.outputs_listing.found().devices.path_for(&wanted.device, &wanted.output).map(str::to_string)
+    }
+
+    /// A play that could not open the wanted output goes on on the first
+    /// output of another device and says so, when the last listing does not
+    /// show the wanted one or nothing answered yet; the router settles the
+    /// stand-in once it judges a listing. A device that is listed and failed
+    /// keeps its error, and a stand-in that fails is not left in turn.
+    /// Says whether the play went on.
+    pub(crate) fn fall_back_from_failure(&mut self, from: usize) -> bool {
+        if self.casting.active() {
+            return false;
         }
-        let Some(to) = fallback(&found, &asked) else {
-            return (asked, String::new());
+        let (Some(failed), Some(wanted)) = (self.routing.launched().map(str::to_string), self.routing.wanted()) else {
+            return false;
         };
-        chilpa_core::trace_playback("facade", "output_fell_back", format_args!("wanted={asked:?} to={:?} locked={locked}", to.id));
-        let said = if locked {
-            chilpa_i18n::t_args("The locked output is not connected; playing on {}.", &[&to.label])
+        let found = self.outputs_listing.found();
+        let reaches_wanted = failed == wanted.output || found.devices.key_of(&failed) == Some(wanted.device.as_str());
+        if !reaches_wanted || !judged_by_listing(&failed) || presence(&found, &failed) == Presence::Here {
+            return false;
+        }
+        let to = if found.listed {
+            let other = |o: &&chilpa_core::Output| offered(o) && o.id != failed && found.devices.key_of(&o.id) != Some(wanted.device.as_str());
+            found.outputs.iter().find(other).map(|o| (o.id.clone(), o.label.clone()))
         } else {
-            chilpa_i18n::t_args("The output was disconnected; switched to {}.", &[&to.label])
+            chilpa_core::backends::standing_output().filter(|id| *id != failed).map(|id| {
+                let label = self.output_names(&id).0;
+                (id, label)
+            })
         };
-        (to.id.clone(), said)
+        let Some((to, label)) = to else {
+            return false;
+        };
+        chilpa_core::trace_playback("facade", "output_fell_back", format_args!("wanted={failed:?} to={to:?}"));
+        let said = self.stand_in_notice(&label);
+        let start_at = (self.now.index == from && self.now.seconds > 0.0).then(|| std::time::Duration::from_secs_f64(self.now.seconds));
+        self.spawn_from(from, &to, false, start_at, crate::Relaunch::Track);
+        if !self.now.playing {
+            return false;
+        }
+        self.now.error = said;
+        true
     }
 }
 
@@ -233,9 +256,19 @@ mod tests {
     /// What every play passes in: the local library's `play_from`, a
     /// plugin's stream (`sources.rs`, `sound`) and its queue entries all
     /// take `chosen_output` and go through `spawn_from`.
-    fn play(api: &mut Chilpa, generation: &str) -> (String, String) {
+    fn play(api: &mut Chilpa) -> (String, String) {
         let asked = api.chosen_output().0;
-        api.launch_output_seeing(&asked, generation.into()).expect("an output is known")
+        api.launch_output(&asked).expect("an output is known")
+    }
+
+    /// The play just launched does not open: a file that is there and is
+    /// not audio is queued, so the play that goes on elsewhere sounds
+    /// nothing either.
+    fn does_not_open(api: &mut Chilpa) -> tempfile::NamedTempFile {
+        let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+        api.replace_queue(vec![track.path().display().to_string()]);
+        api.player_failed("The output could not be opened.".into(), 0, false);
+        track
     }
 
     #[test]
@@ -248,10 +281,10 @@ mod tests {
         // speakers; the next play, a plugin's, came out of the speakers.
         let (mut api, held) = machine(&[DAC, SPEAKERS]);
         start(&mut api, true);
-        assert_eq!(play(&mut api, "g1"), (DAC.to_string(), String::new()), "the local track");
+        assert_eq!(play(&mut api), (DAC.to_string(), String::new()), "the local track");
         assert_eq!(api.routing.wanted_output().as_deref(), Some(DAC), "the output that played is the locked one");
         outputs_become(&api, &held, &[SPEAKERS, DAC]);
-        assert_eq!(play(&mut api, "g1").0, DAC, "the plugin stream went to the new default");
+        assert_eq!(play(&mut api).0, DAC, "the plugin stream went to the new default");
     }
 
     #[test]
@@ -261,10 +294,10 @@ mod tests {
         }
         let (mut api, held) = machine(&[DAC, SPEAKERS]);
         start(&mut api, false);
-        assert_eq!(play(&mut api, "g1").0, DAC);
+        assert_eq!(play(&mut api).0, DAC);
         assert_eq!(api.routing.wanted_output(), None, "nothing is remembered without the lock");
         outputs_become(&api, &held, &[SPEAKERS, DAC]);
-        assert_eq!(play(&mut api, "g1").0, SPEAKERS, "the behavior the lock is for");
+        assert_eq!(play(&mut api).0, SPEAKERS, "the behavior the lock is for");
     }
 
     #[test]
@@ -274,15 +307,18 @@ mod tests {
         }
         let (mut api, held) = machine(&[DAC, SPEAKERS]);
         start(&mut api, true);
-        play(&mut api, "g1");
-        // Unplugged while the snapshot still lists it: the generation moved.
-        *held.lock().unwrap() = listed(&[SPEAKERS]);
-        let (device, said) = play(&mut api, "g2");
-        assert_eq!(device, SPEAKERS);
-        assert!(said.contains("speakers"), "the fallback was not said: {said:?}");
+        play(&mut api);
+        // Unplugged and listed as gone: nothing judged it, so the play opens
+        // the DAC, which does not open.
+        outputs_become(&api, &held, &[SPEAKERS]);
+        assert_eq!(play(&mut api).0, DAC, "the play judged a listing itself");
+        let _track = does_not_open(&mut api);
+        assert_eq!(api.routing.launched(), Some(SPEAKERS), "the play did not go on on the speakers");
+        assert!(api.now.error.contains("speakers"), "the fallback was not said: {:?}", api.now.error);
         assert_eq!(api.routing.wanted_output().as_deref(), Some(DAC), "the fallback took the lock");
+        api.stop();
         outputs_become(&api, &held, &[SPEAKERS, DAC]);
-        assert_eq!(play(&mut api, "g3"), (DAC.to_string(), String::new()), "the DAC came back and was not used");
+        assert_eq!(play(&mut api), (DAC.to_string(), String::new()), "the DAC came back and was not used");
     }
 
     #[test]
@@ -293,15 +329,17 @@ mod tests {
         let (mut api, _held) = machine(&[SPEAKERS]);
         start(&mut api, false);
         api.remember(DAC, false);
-        let (device, said) = play(&mut api, "g1");
-        assert_eq!(device, SPEAKERS, "a play went to an output that is not there");
-        assert!(said.contains("speakers"), "the fallback was not said: {said:?}");
+        assert_eq!(play(&mut api).0, DAC);
+        let _track = does_not_open(&mut api);
+        assert_eq!(api.routing.launched(), Some(SPEAKERS), "a play stopped on an output that is not there");
+        assert!(api.now.error.contains("speakers"), "the fallback was not said: {:?}", api.now.error);
         assert_eq!(api.routing.wanted_output().as_deref(), Some(DAC), "the fallback became the wanted output");
+        api.stop();
     }
 
     #[test]
-    fn a_stale_snapshot_without_the_locked_output_is_checked_before_falling_back() {
-        if !own("a_stale_snapshot_without_the_locked_output_is_checked_before_falling_back") {
+    fn a_stale_snapshot_without_the_locked_output_does_not_move_the_play() {
+        if !own("a_stale_snapshot_without_the_locked_output_does_not_move_the_play") {
             return;
         }
         // Plugged in after the last listing: the snapshot lacks it, the
@@ -310,7 +348,7 @@ mod tests {
         start(&mut api, true);
         api.remember(DAC, false);
         *held.lock().unwrap() = listed(&[SPEAKERS, DAC]);
-        assert_eq!(play(&mut api, "g1"), (DAC.to_string(), String::new()));
+        assert_eq!(play(&mut api), (DAC.to_string(), String::new()));
     }
 
     #[test]
@@ -338,13 +376,13 @@ mod tests {
         let (mut api, held) = machine(&[DAC, SPEAKERS]);
         start(&mut api, true);
         api.remember(DAC, false);
-        *held.lock().unwrap() = listed(&[SPEAKERS]);
-        api.outputs_listing.generation = "before".into();
+        outputs_become(&api, &held, &[SPEAKERS]);
         // A file that is there, so the play is launched; it is not audio and
         // the fixture outputs do not exist, so nothing sounds.
         let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
         api.replace_queue(vec![track.path().display().to_string()]);
         api.spawn(0, DAC, false);
+        api.player_failed("The output could not be opened.".into(), 0, false);
         assert!(api.now.error.contains("speakers"), "the window was not told: {:?}", api.now.error);
         api.stop();
     }
