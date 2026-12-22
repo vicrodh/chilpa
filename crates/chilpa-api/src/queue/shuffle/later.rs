@@ -228,6 +228,7 @@ mod tests {
             ).unwrap();
             lib.set_track_composers(row as i64 + 1, &["Composer".into()]).unwrap();
         }
+        lib.settle_composers().unwrap();
         lib.connection().execute_batch("COMMIT").unwrap();
         let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
         api.library = Some(lib);

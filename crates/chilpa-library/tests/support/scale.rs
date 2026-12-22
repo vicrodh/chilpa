@@ -71,6 +71,9 @@ pub fn library_of(records: i64) -> Library {
         }
     }
     tx.commit().unwrap();
+    // A scan fills the sort keys as it writes; these rows were written around
+    // it, and the first list read would pay for all of them.
+    lib.settle_sort_keys().unwrap();
     // A real library gets this from its scan; this one was filled by hand.
     // Without it the planner works from the statistics of an empty database,
     // which is what made the smart lists slow before anyone noticed.

@@ -75,6 +75,7 @@ mod tests {
         let lib = sample_library();
         lib.set_track_composers(1, &["Ludwig van Beethoven".into(), "Anonymous".into()]).unwrap();
         lib.set_track_composers(3, &["Ludwig van Beethoven".into()]).unwrap();
+        lib.settle_composers().unwrap();
         lib.db.execute_batch(
             "UPDATE tracks SET artist = 'Creedence', title = 'Symphony No. 5: I. Allegro con brio', work = 'Tagged work' WHERE id = 1;
              UPDATE tracks SET artist = 'Tull', work = '  ' WHERE id = 2;

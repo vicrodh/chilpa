@@ -316,9 +316,14 @@ mod tests {
         assert!(events.contains(&ScanProgress::Counted { total: 1_130 }), "{events:?}");
     }
 
+    /// When a scan that never ends is given up on. Only a hang waits this
+    /// long: with every suite of the crate running at once, creating the
+    /// library alone has taken more than ten seconds.
+    const HANG: std::time::Duration = std::time::Duration::from_secs(180);
+
     /// Waits for the scan to finish and returns everything it reported.
     fn to_the_end(job: &ScanJob) -> Vec<ScanProgress> {
-        let limit = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let limit = std::time::Instant::now() + HANG;
         let mut events = Vec::new();
         while std::time::Instant::now() < limit {
             events.extend(job.poll());
@@ -491,7 +496,7 @@ mod tests {
         let db = std::env::temp_dir().join("chilpa-scanjob-test.db");
         let _ = std::fs::remove_file(&db);
         let job = ScanJob::start(db.clone(), PathBuf::from("/does/not/exist"), None);
-        let limit = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let limit = std::time::Instant::now() + HANG;
         let mut events = Vec::new();
         while std::time::Instant::now() < limit {
             events.extend(job.poll());
