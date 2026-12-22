@@ -61,6 +61,21 @@ TestCase {
         verify(!button.enabled)
     }
 
+    function test_a_save_waiting_for_its_check_can_be_cancelled() {
+        const cancel = findChild(header, "metadataCancelSave")
+        verify(!cancel.visible, "nothing waits while the form is ready")
+        const checking = JSON.parse(JSON.stringify(test.files))
+        checking.state = "checking"
+        checking.dirty = true
+        header.doc = checking
+        verify(cancel.visible && cancel.enabled)
+        verify(!findChild(header, "metadataSave").enabled, "no second save while the first waits")
+        verify(!findChild(header, "metadataReplace").enabled)
+        const before = MetadataEditor.saveCancels
+        cancel.clicked()
+        compare(MetadataEditor.saveCancels, before + 1)
+    }
+
     function test_a_record_of_files_chooses_where_a_save_goes() {
         verify(findChild(header, "metadataSaveTo").visible, "the sidecar or the files")
         verify(!findChild(header, "metadataSaveToServer").visible)

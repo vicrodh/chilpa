@@ -61,6 +61,8 @@ pub mod qobject {
         #[qinvokable] fn artwork_from_file(self: Pin<&mut MetadataEditor>);
         #[qinvokable] fn clear_artwork(self: Pin<&mut MetadataEditor>);
         #[qinvokable] fn save(self: Pin<&mut MetadataEditor>) -> bool;
+        /// Stops the check a save waits for; nothing is saved.
+        #[qinvokable] fn cancel_save(self: Pin<&mut MetadataEditor>);
         /// Deletes what the record's sidecars say of it.
         #[qinvokable] fn drop_sidecar(self: Pin<&mut MetadataEditor>) -> bool;
         /// Replaces a text in one field: `key` is one of the view's `replaceable`.
@@ -123,6 +125,7 @@ impl qobject::MetadataEditor {
     pub fn choose_artwork(self: Pin<&mut Self>, candidate: i32) -> bool { self.then(|api| api.metadata_choose_artwork(candidate.max(0) as usize)) }
     pub fn clear_artwork(self: Pin<&mut Self>) { self.then(|api| api.metadata_clear_artwork()) }
     pub fn save(self: Pin<&mut Self>) -> bool { self.then(|api| api.metadata_save()) }
+    pub fn cancel_save(self: Pin<&mut Self>) { self.then(|api| api.metadata_cancel_save()) }
     pub fn drop_sidecar(self: Pin<&mut Self>) -> bool { self.then(|api| api.metadata_drop_sidecar()) }
     pub fn substitute(self: Pin<&mut Self>, key: &QString, find: &QString, replace: &QString, whole: bool, match_case: bool) -> i32 {
         let (key, find, replace) = (key.to_string(), find.to_string(), replace.to_string());
@@ -171,7 +174,7 @@ impl qobject::MetadataEditor {
         let (open, saving) = (state != "closed", state == "saving");
         let was_saving = std::mem::replace(&mut self.as_mut().rust_mut().saving, saving);
         self.as_mut().set_open(open);
-        self.as_mut().set_busy(state == "opening" || saving || waiting);
+        self.as_mut().set_busy(state == "opening" || state == "checking" || saving || waiting);
         self.as_mut().set_discogs_quota(app::with(|api|api.discogs_quota_pending()));
         self.as_mut().set_rev(rev);
         if was_saving && !saving {

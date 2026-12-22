@@ -1603,6 +1603,9 @@ msgstr "Проверка идентификатора накопителя"
 msgid "Checking the account…"
 msgstr "Проверка учётной записи…"
 
+msgid "Checking the record before saving…"
+msgstr "Проверка записи перед сохранением…"
+
 msgid "Checking the result…"
 msgstr "Проверка результата…"
 

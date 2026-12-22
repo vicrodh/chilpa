@@ -12,7 +12,7 @@ pub use super::preview::ChangeView;
 pub struct MetadataView {
     /// Moves with every change, for the bindings that read it.
     pub rev: u32,
-    /// "closed" | "opening" | "ready" | "saving"
+    /// "closed" | "opening" | "ready" | "checking" | "saving"
     pub state: &'static str,
     pub session: u64,
     pub album_id: i64,

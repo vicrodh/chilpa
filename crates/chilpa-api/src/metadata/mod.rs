@@ -12,6 +12,7 @@ mod apply;
 pub(crate) use apply::said as failure_message;
 mod artwork;
 pub(crate) mod beets;
+mod check;
 mod draft;
 mod drop;
 pub(crate) mod fields;
@@ -38,6 +39,8 @@ pub(crate) enum State {
     Closed,
     Opening,
     Ready,
+    /// A save waits for the album it leaves to be judged.
+    Checking,
     Saving,
 }
 
@@ -47,6 +50,7 @@ impl State {
             State::Closed => "closed",
             State::Opening => "opening",
             State::Ready => "ready",
+            State::Checking => "checking",
             State::Saving => "saving",
         }
     }
@@ -128,6 +132,8 @@ pub(crate) struct Editor {
     /// The homes on a server a save is going to write once the worker has
     /// landed the rest.
     pending_hosted: Vec<save::HomePlan>,
+    /// A save that waits for its check, and the check.
+    check: Option<(check::Check, save::Plan)>,
     /// The server of a record on one: what it lets be done.
     server: Option<server::ServerState>,
     /// The network and the credential every server is asked with. Tests
@@ -185,6 +191,7 @@ impl Default for Editor {
             waiting: None,
             cover: String::new(),
             pending_hosted: Vec::new(),
+            check: None,
             server: None,
             server_access: None,
             progress: (0, 0),
@@ -201,8 +208,9 @@ impl Default for Editor {
 }
 
 impl Editor {
+    /// Saving, or about to: nothing else is opened or scanned meanwhile.
     pub(crate) fn saving(&self) -> bool {
-        self.state == State::Saving
+        matches!(self.state, State::Saving | State::Checking)
     }
 
     /// Says no, and why. Always false, so it can be returned.
@@ -262,6 +270,7 @@ impl Editor {
         self.waiting = None;
         self.cover.clear();
         self.pending_hosted.clear();
+        self.check = None;
         self.server = None;
         self.progress = (0, 0);
         self.focus = -1;
@@ -474,6 +483,7 @@ impl Chilpa {
         for done in finished {
             self.metadata_take(done);
         }
+        self.metadata_checked();
         if self.metadata.view.lookup.beets_busy != self.metadata.beets.busy() { self.metadata.refresh(); }
         &self.metadata.view
     }

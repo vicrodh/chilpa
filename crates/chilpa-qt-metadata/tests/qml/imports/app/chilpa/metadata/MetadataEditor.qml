@@ -23,6 +23,8 @@ QtObject {
     function document(rev) { return JSON.stringify(view) }
     function openAlbum(album, track) { opened = opened.concat([album]) }
     function save() { ++saved }
+    property int saveCancels: 0
+    function cancelSave() { ++saveCancels }
     function close() { ++closed }
     function setEngine(engine) { engineCalls = engineCalls.concat([engine]); updateLookup({engine:engine,provider:"musicbrainz"}); return true }
     function setProvider(provider) { updateLookup({provider:provider}); return true }

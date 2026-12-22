@@ -1600,6 +1600,9 @@ msgstr "Verificando a identidade do armazenamento"
 msgid "Checking the account…"
 msgstr "Verificando a conta…"
 
+msgid "Checking the record before saving…"
+msgstr "Verificando o disco antes de salvar…"
+
 msgid "Checking the result…"
 msgstr "Verificando o resultado…"
 

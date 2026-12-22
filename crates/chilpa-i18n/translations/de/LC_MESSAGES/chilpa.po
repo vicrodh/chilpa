@@ -1600,6 +1600,9 @@ msgstr "Speicheridentität prüfen"
 msgid "Checking the account…"
 msgstr "Konto wird geprüft…"
 
+msgid "Checking the record before saving…"
+msgstr "Das Album wird vor dem Speichern geprüft…"
+
 msgid "Checking the result…"
 msgstr "Ergebnis wird geprüft…"
 

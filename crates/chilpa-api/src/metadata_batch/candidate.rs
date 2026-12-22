@@ -373,7 +373,7 @@ fn name(path: &str) -> String {
 
 /// Decides over the album `scope`, the files of the lookup paired by
 /// `mappings`, and says where each looked-up file is in it.
-fn decide(scope: &Scope, mappings: &HashMap<i64, &Mapping>, offer: &Offer) -> (Decision, HashMap<i64, usize>) {
+pub(crate) fn decide(scope: &Scope, mappings: &HashMap<i64, &Mapping>, offer: &Offer) -> (Decision, HashMap<i64, usize>) {
     let members = scope
         .files
         .iter()

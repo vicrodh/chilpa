@@ -20,6 +20,9 @@ mod scope;
 #[cfg(test)]
 mod scope_tests;
 pub use progress::{MetadataBatchPhase, MetadataBatchProgress};
+// The editor judges the album its save leaves the way the batch does.
+pub(crate) use candidate::decide;
+pub(crate) use scope::album_of;
 #[cfg(test)]
 mod tests;
 mod worker;
