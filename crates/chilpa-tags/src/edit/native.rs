@@ -416,9 +416,48 @@ fn set_id3_text(id3: &mut Id3v2Tag, frame_id: &'static str, change: &Change<Stri
     }
 }
 
-/// Arrangers go in the involved people list, TIPL, under the role
-/// "arranger": TPE4 is the remixer and is left alone. The list's other
-/// roles stay, and every arranger role the reader takes is replaced. A list
+/// TIPL and TMCL, the lists of people and their roles.
+fn people_list(list: &KeyValueFrame<'_>) -> bool {
+    matches!(list.id().as_str(), "TIPL" | "TMCL")
+}
+
+/// The arrangers to write with their roles, in the order given. One who was
+/// in the file keeps every arranger role it had there, "orchestrator" or
+/// "vocal arranger", under the spelling given: a name in another case is the
+/// same person, as it is in the editor. One who is new is an "arranger".
+fn id3_arranger_pairs(id3: &Id3v2Tag, change: &Change<Vec<String>>) -> Vec<(String, String)> {
+    let Change::Set(values) = change else { return Vec::new() };
+    let mut before: Vec<(&str, String)> = Vec::new();
+    for frame in id3 {
+        let Frame::KeyValue(list) = frame else { continue };
+        if !people_list(list) {
+            continue;
+        }
+        for (role, person) in list.key_value_pairs.iter() {
+            let pair = (role.as_ref(), person.trim().to_lowercase());
+            if crate::native::is_arranger_role(role) && !before.contains(&pair) {
+                before.push(pair);
+            }
+        }
+    }
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for name in values.iter().map(|value| value.trim()).filter(|value| !value.is_empty()) {
+        if pairs.iter().any(|(_, written)| written == name) {
+            continue;
+        }
+        let person = name.to_lowercase();
+        let had = pairs.len();
+        pairs.extend(before.iter().filter(|(_, known)| *known == person).map(|(role, _)| (role.to_string(), name.to_string())));
+        if pairs.len() == had {
+            pairs.push(("arranger".to_string(), name.to_string()));
+        }
+    }
+    pairs
+}
+
+/// Arrangers go in the involved people list, TIPL: TPE4 is the remixer and
+/// is left alone. The list's other roles stay, and the arrangers the reader
+/// takes are replaced by the ones given, each with the role it had. A list
 /// that changes is written in UTF-8: one read from Latin-1 keeps that
 /// encoding, and a name outside Latin-1 fails the save (lofty's
 /// key_value_frame.rs:142-153 with lossy encoding off).
@@ -426,22 +465,14 @@ fn set_id3_arrangers(id3: &mut Id3v2Tag, change: &Change<Vec<String>>) {
     if change.is_keep() {
         return;
     }
-    let mut added: Vec<(Cow<'static, str>, Cow<'static, str>)> = match change {
-        Change::Set(values) => values
-            .iter()
-            .map(|value| value.trim())
-            .filter(|value| !value.is_empty())
-            .map(|value| (Cow::Borrowed("arranger"), Cow::Owned(value.to_string())))
-            .collect(),
-        _ => Vec::new(),
-    };
+    let mut added: Vec<(Cow<'static, str>, Cow<'static, str>)> =
+        id3_arranger_pairs(id3, change).into_iter().map(|(role, person)| (Cow::Owned(role), Cow::Owned(person))).collect();
     id3.retain_mut(|frame| {
         let Frame::KeyValue(list) = frame else { return true };
-        let id = list.id().as_str();
-        if id != "TIPL" && id != "TMCL" {
+        if !people_list(list) {
             return true;
         }
-        let involved = id == "TIPL";
+        let involved = list.id().as_str() == "TIPL";
         let pairs = list.key_value_pairs.to_mut();
         let before = pairs.len();
         pairs.retain(|(role, _)| !crate::native::is_arranger_role(role));
