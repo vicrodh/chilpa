@@ -1037,8 +1037,9 @@ fn a_composer_step_cut_halfway_leaves_the_library_one_step_before_it() {
     drop(db);
     assert!(upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).is_err());
     let db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-    // The steps before it (playlist covers, the claims index) stay applied.
-    assert_eq!(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), VERSION - 1);
+    // The steps before it (playlist covers, the claims index) stay applied:
+    // the composer step is 69, so the library stays at 68.
+    assert_eq!(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 68);
     let seeded: i64 = db.query_row("SELECT count(*) FROM sqlite_master WHERE name = 'composer_credits'", [], |r| r.get(0)).unwrap();
     assert_eq!(seeded, 0, "nothing the step wrote stays");
     assert_eq!(rows_of(&db, "SELECT name, mbid FROM composers"), ["Text(\"Richard Wagner\")|Text(\"88888888-8888-4888-8888-888888888888\")"]);
