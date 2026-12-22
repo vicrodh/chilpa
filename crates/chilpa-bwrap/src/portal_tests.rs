@@ -69,6 +69,82 @@ fn a_spawn_asks_for_a_sandbox_of_its_own_and_hands_over_three_descriptors() {
     assert!(fake.signals().is_empty(), "a process that ended on its own is not signalled");
 }
 
+/// A variable of this process, which cargo sets for every test run.
+const INHERITED: &str = "CARGO_MANIFEST_DIR";
+
+/// Asked to clear the environment, a version 7 portal starts `flatpak run`
+/// with no variable at all, which Flatpak 1.16 cannot do: nothing starts.
+/// Not asked, it hands the sandbox the environment Chilpa was started with.
+#[test]
+fn a_version_7_portal_is_told_what_to_unset_and_not_to_clear() {
+    assert!(std::env::var_os(INHERITED).is_some(), "the test needs a variable of its own to lose");
+    let bus = PrivateBus::start();
+    let fake = FakePortal::serve(&bus, 7);
+    let portal = Portal::connect(&bus.bus()).unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let script = format!("printf '%s %s\\n' \"${{{INHERITED}-gone}}\" \"$MARK\"");
+    let (confined, _input, mut output) = spawn(&portal, root.path(), &script, false, &[], &[]);
+    let mut line = String::new();
+    output.read_line(&mut line).unwrap();
+    assert_eq!(line.trim_end(), "gone set", "no variable of Chilpa's own is in the sandbox, and what the spawn sets is");
+    let (connected, _input, _output) = spawn(&portal, root.path(), "exit 0", true, &[], &[]);
+    confined.wait();
+    connected.wait();
+    let spawned = fake.spawned();
+    assert_eq!(spawned[0].flags, SANDBOX | WATCH_BUS | NO_NETWORK);
+    assert_eq!(spawned[1].flags, SANDBOX | WATCH_BUS);
+    let unset = spawned[0].unset_env.as_ref().expect("it names what to unset");
+    assert!(unset.iter().any(|name| name == INHERITED), "{unset:?}");
+    assert!(!unset.iter().any(|name| name == "MARK"), "what the spawn sets is never unset: the portal lets the unset win");
+}
+
+/// Every other version starts the sandbox when asked to clear the
+/// environment, so it is asked. The names go too from version 5, the first
+/// with `unset-env`: a version 8 portal does not empty what the sandbox
+/// starts with.
+#[test]
+fn every_other_version_is_asked_to_clear_and_from_version_5_what_to_unset() {
+    for (version, names) in [(3, false), (4, false), (5, true), (6, true), (8, true)] {
+        let bus = PrivateBus::start();
+        let fake = FakePortal::serve(&bus, version);
+        let portal = Portal::connect(&bus.bus()).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let (process, _input, _output) = spawn(&portal, root.path(), "exit 0", false, &[], &[]);
+        process.wait();
+        let spawned = &fake.spawned()[0];
+        assert_eq!(spawned.flags, CLEAR_ENV | SANDBOX | WATCH_BUS | NO_NETWORK, "version {version}");
+        assert_eq!(spawned.unset_env.is_some(), names, "version {version}");
+        assert!(spawned.unset_env.iter().flatten().any(|name| name == INHERITED) == names, "version {version}");
+    }
+}
+
+/// A version 8 portal starts the sandbox from Chilpa's environment even
+/// when asked to clear it: only the names to unset keep a variable out.
+#[test]
+fn behind_a_version_8_portal_only_the_unset_keeps_a_variable_out() {
+    assert!(std::env::var_os(INHERITED).is_some(), "the test needs a variable of its own to lose");
+    let bus = PrivateBus::start();
+    let _fake = FakePortal::serve(&bus, 8);
+    let portal = Portal::connect(&bus.bus()).unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let script = format!("printf '%s %s\\n' \"${{{INHERITED}-gone}}\" \"$MARK\"");
+    let (process, _input, mut output) = spawn(&portal, root.path(), &script, false, &[], &[]);
+    let mut line = String::new();
+    output.read_line(&mut line).unwrap();
+    assert_eq!(line.trim_end(), "gone set");
+    process.wait();
+}
+
+#[test]
+fn only_names_the_portal_takes_and_the_spawn_does_not_set_are_unset() {
+    use std::os::unix::ffi::OsStringExt;
+    let own = ["TOKEN", "PATH", "", "A=B", "HOME", "TOKEN", "SESSION", "A\u{d1}O"].map(std::ffi::OsString::from).into_iter()
+        .chain([std::ffi::OsString::from_vec(vec![b'N', 0xff])]);
+    let set = [("PATH", "/usr/bin".to_string()), ("HOME", "/data".to_string())];
+    assert_eq!(unset_names(own, &set), ["SESSION", "TOKEN"],
+        "sorted and once each; no name the spawn sets, none empty or with an equals sign, which the portal refuses, and none outside ASCII, which `flatpak run` refuses under a C locale");
+}
+
 #[test]
 fn an_exit_wakes_whoever_waits_and_a_second_end_sends_nothing() {
     let bus = PrivateBus::start();
