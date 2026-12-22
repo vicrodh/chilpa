@@ -29,8 +29,7 @@ impl Fixture {
         let base = root.path().canonicalize().unwrap();
         let folder = base.join("plugin");
         std::fs::create_dir(&folder).unwrap();
-        std::fs::write(folder.join("plugin"), TELLS_ITS_FOLDERS).unwrap();
-        std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::test_program::write(&folder.join("plugin"), TELLS_ITS_FOLDERS);
         let runner = base.join("runner");
         std::fs::write(&runner, "").unwrap();
         let paths = NativePaths { folder, data: base.join("data"), cache: base.join("cache"), export: None, private: Vec::new() };
@@ -162,7 +161,7 @@ fn a_documents_portal_folder_goes_over_as_its_descriptor_and_is_named_by_it() {
     let fake = FakePortal::serve(&bus, 8);
     let mut fixture = Fixture::new();
     let base = fixture.base();
-    std::fs::write(fixture.paths.folder.join("plugin"), WRITES_ITS_EXPORT).unwrap();
+    crate::test_program::write(&fixture.paths.folder.join("plugin"), WRITES_ITS_EXPORT);
     let chosen = base.join("doc/a1b2c3/Music");
     std::fs::create_dir_all(&chosen).unwrap();
     fixture.paths.export = Some(chosen.clone());
@@ -377,8 +376,7 @@ fn a_documents_folder_takes_the_plugin_s_writes_until_it_is_revoked_through_the_
     let base = root.path().canonicalize().unwrap();
     let folder = base.join("plugin");
     std::fs::create_dir(&folder).unwrap();
-    std::fs::write(folder.join("plugin"), WRITES_AND_LOOKS_ABOVE).unwrap();
-    std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::test_program::write(&folder.join("plugin"), WRITES_AND_LOOKS_ABOVE);
     let bus = zbus::blocking::Connection::session().unwrap();
     let chosen = base.join("chosen");
     std::fs::create_dir(&chosen).unwrap();

@@ -144,11 +144,9 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn closing_the_owner_releases_the_helper_input() {
-        use std::os::unix::fs::PermissionsExt;
         let root = tempfile::tempdir().unwrap();
         let helper = root.path().join("helper");
-        std::fs::write(&helper, "#!/bin/sh\nprintf '%s\\n' '{\"protocol\":1,\"port\":12345,\"key\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}'\ncat >/dev/null\ntouch \"$3/closed\"\n").unwrap();
-        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o700)).unwrap();
+        crate::test_program::write(&helper, "#!/bin/sh\nprintf '%s\\n' '{\"protocol\":1,\"port\":12345,\"key\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}'\ncat >/dev/null\ntouch \"$3/closed\"\n");
         let (owner, _) = start(root.path(), "helper", root.path(), root.path()).unwrap();
         assert!(!root.path().join("closed").exists());
         drop(owner);

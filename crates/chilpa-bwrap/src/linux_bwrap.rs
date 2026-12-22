@@ -233,7 +233,6 @@ mod tests {
 
     #[test]
     fn the_export_bubblewrap_binds_is_the_folder_that_was_checked() {
-        use std::os::unix::fs::PermissionsExt;
         let root = tempfile::tempdir().unwrap();
         let base = root.path().canonicalize().unwrap();
         let folder = base.join("plugin");
@@ -245,8 +244,7 @@ while IFS= read -r line; do
   printf '{"jsonrpc":"2.0","id":%s,"result":{}}\n' "$id"
 done
 "#;
-        std::fs::write(folder.join("plugin"), script).unwrap();
-        std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::test_program::write(&folder.join("plugin"), script);
         for dir in ["music/export", "private/export"] { std::fs::create_dir_all(base.join(dir)).unwrap(); }
         let paths = NativePaths { folder, data: base.join("data"), cache: base.join("cache"),
             export: Some(base.join("music/export")), private: vec![base.join("private")] };
@@ -265,7 +263,6 @@ done
 
     #[test]
     fn bwrap_names_its_private_roots_before_and_in_initialize_and_stops_once() {
-        use std::os::unix::fs::PermissionsExt;
         assert_eq!(Bwrap.availability(), Ok(()), "this test starts bwrap");
         let root = tempfile::tempdir().unwrap();
         let folder = root.path().join("plugin");
@@ -276,8 +273,7 @@ while IFS= read -r line; do
   printf '{"jsonrpc":"2.0","id":%s,"result":{"data":"%s","cache":"%s"}}\n' "$id" "$CHILPA_PLUGIN_DATA_DIR" "$CHILPA_PLUGIN_CACHE_DIR"
 done
 "#;
-        std::fs::write(folder.join("plugin"), script).unwrap();
-        std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::test_program::write(&folder.join("plugin"), script);
         let paths = NativePaths { folder, data: root.path().join("data"), cache: root.path().join("cache"), export: None, private: Vec::new() };
         let launched = Bwrap.launch(&paths, "test", 512 * 1024 * 1024, false, Box::new(|_: &str, _: &Value| {})).unwrap();
         assert_eq!(launched.guest_directories, (PathBuf::from("/data"), PathBuf::from("/cache")));
