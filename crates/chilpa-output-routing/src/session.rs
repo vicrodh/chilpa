@@ -76,9 +76,28 @@ struct State {
     /// Options set for an output in use whose device nobody can name: those
     /// of a choice waiting to be named.
     unkeyed: BTreeMap<String, String>,
+    /// The output a play opened before the profiles were read, and its
+    /// device as the listing named it: in use once they are.
+    opened_unread: Option<(String, Option<String>)>,
     /// The profiles arrived after the first play gave up waiting for them.
     late: bool,
     gave_up: bool,
+}
+
+/// A play whose output did not open while the last listing still showed
+/// it: it waits for a listing to say whether the output is gone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Awaiting {
+    /// Where the play was launched from.
+    pub from: usize,
+    /// The output that did not open.
+    pub output: String,
+    /// The device it reaches, when anybody could name it.
+    pub device: Option<String>,
+    /// How many listings were published when it failed.
+    pub published: u64,
+    /// The number of the first listing begun after it failed.
+    pub ticket: u64,
 }
 
 /// The routing state of one facade.
@@ -105,6 +124,11 @@ pub struct Session {
     failed_on: Option<String>,
     /// The output the last play was opened on.
     launched: Option<String>,
+    /// A play that did not open, waiting for a listing to say whether its
+    /// output is gone.
+    awaiting: Option<Awaiting>,
+    /// How long the profiles' reader waits before it reads (a test).
+    read_delay: Duration,
     writer: Writer,
 }
 
@@ -127,6 +151,7 @@ impl Default for Session {
                 pending: None,
                 locked: false,
                 unkeyed: BTreeMap::new(),
+                opened_unread: None,
                 late: false,
                 gave_up: false,
             }),
@@ -142,6 +167,8 @@ impl Default for Session {
             started: false,
             failed_on: None,
             launched: None,
+            awaiting: None,
+            read_delay: Duration::ZERO,
             writer: Writer::default(),
         }
     }
@@ -178,7 +205,15 @@ impl State {
                 },
             };
             self.late |= self.gave_up;
-            self.load = Load::Ready(Router::new(store).with_debounce(debounce_ms));
+            let mut router = Router::new(store).with_debounce(debounce_ms);
+            // A play opened while they were read: its device is in use, named
+            // as listed, else by the profile kept for its output, else by its id.
+            if let Some((output, listed)) = self.opened_unread.take() {
+                let kept = || router.store().profiles().iter().find(|profile| profile.output_id == output).map(|profile| profile.device_key.clone());
+                let device = listed.or_else(kept).or_else(|| pure_key(&output)).unwrap_or_default();
+                router.set_in_use(Some(Route::new(device, output)));
+            }
+            self.load = Load::Ready(router);
         }
         match &mut self.load {
             Load::Ready(router) => Some(router),
@@ -220,6 +255,13 @@ impl Session {
         self
     }
 
+    /// Profiles read only after `delay`, later than a play waits for them
+    /// (a test).
+    pub fn reading_after(mut self, delay: Duration) -> Self {
+        self.read_delay = delay;
+        self
+    }
+
     pub fn follows(&self) -> bool {
         self.follows
     }
@@ -237,9 +279,10 @@ impl Session {
     /// settings held before profiles existed and the hook that writes the
     /// settings keys behind this state.
     pub fn begin(&mut self, legacy: Legacy, mirror: Option<Mirror>) {
-        let path = self.path();
+        let (path, delay) = (self.path(), self.read_delay);
         let (send, read) = mpsc::channel();
         let reader = std::thread::Builder::new().name("chilpa-profiles-read".into()).spawn(move || {
+            std::thread::sleep(delay);
             let _ = send.send(ProfileStore::load(&path));
         });
         let state = self.state.get_mut().unwrap_or_else(|e| e.into_inner());
@@ -413,7 +456,10 @@ impl Session {
         }
         let before = self.options();
         if !self.await_load(Duration::ZERO) {
-            // The profiles are late: the play goes on the safe options.
+            // The profiles are late: the play goes on the safe options, and
+            // its device is in use once they are read, so the router does not
+            // take the device it sounds on for one that left.
+            lock_state(&self.state).opened_unread = Some((output.to_string(), inventory.key_of(output).map(str::to_string)));
             return Vec::new();
         }
         let device = self.device_now(output, inventory).unwrap_or_default();
@@ -636,9 +682,26 @@ impl Session {
         self.failed_on = self.router().in_use().map(|route| route.device.clone()).filter(|device| !device.is_empty());
     }
 
-    /// A play started or stopped: no failure stands.
+    /// A play started or stopped: no failure stands, and nothing waits.
     pub fn play_cleared(&mut self) {
         self.failed_on = None;
+        self.awaiting = None;
+    }
+
+    /// A play that did not open waits for a listing, until one judges it or
+    /// a play starts or stops.
+    pub fn await_listing(&mut self, awaiting: Awaiting) {
+        self.awaiting = Some(awaiting);
+    }
+
+    /// The play waiting for a listing, if one is.
+    pub fn awaiting(&self) -> Option<&Awaiting> {
+        self.awaiting.as_ref()
+    }
+
+    /// The play waiting for a listing, which waits no more.
+    pub fn stop_awaiting(&mut self) -> Option<Awaiting> {
+        self.awaiting.take()
     }
 
     /// The device a play failed on, while that failure stands.
@@ -808,6 +871,19 @@ fn write_all(state: &(Mutex<Pending>, Condvar), mirror: Option<&Mirror>) {
 mod tests {
     use super::*;
     use crate::OPTION_EXCLUSIVE;
+
+    #[test]
+    fn a_device_opened_before_the_profiles_are_read_is_in_use_once_they_are() {
+        // 4a M-2: a play opened while the profiles were late left nothing in
+        // use, and the router took the device it sounds on for gone.
+        const SPEAKERS: &str = "coreaudio:uid:fixture-speakers";
+        let mut session = Session::default();
+        let (send, read) = mpsc::channel();
+        session.state.get_mut().unwrap().load = Load::Reading(read);
+        session.use_output(SPEAKERS, &Inventory::of_ids([SPEAKERS]));
+        send.send(ProfileStore::default()).unwrap();
+        assert_eq!(session.in_use_output().as_deref(), Some(SPEAKERS), "the device the play opened is not in use");
+    }
 
     #[test]
     fn profiles_are_written_off_the_caller_and_the_latest_wins() {

@@ -900,3 +900,96 @@ fn a_choice_the_listing_does_not_name_yet_is_wanted_with_its_options_once_listed
     assert!(api.exclusive());
     assert_eq!(api.chosen_output().0, DAC_PLUG.0);
 }
+
+// Round 4: a play that does not open never stays stopped while another
+// output is there.
+
+/// The poll runs until `what` holds, `most` at most. Says whether it did.
+fn polled_until(api: &mut crate::Chilpa, what: impl Fn(&crate::Chilpa) -> bool, most: Duration) -> bool {
+    let deadline = std::time::Instant::now() + most;
+    while std::time::Instant::now() < deadline {
+        api.advance_output_routing();
+        if what(api) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    false
+}
+
+#[test]
+fn a_play_on_a_listing_that_still_shows_the_unplugged_dac_goes_on_on_the_stand_in() {
+    // 4b I-1, 4a M-1: the DAC is unplugged and no listing was made since,
+    // and nothing else will make one. The play opens it and fails; the
+    // listing asked then says it is gone.
+    if !own("a_play_on_a_listing_that_still_shows_the_unplugged_dac_goes_on_on_the_stand_in") {
+        return;
+    }
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    for locked in [false, true] {
+        let (mut api, held) = machine(&[MAC_SPEAKERS, MAC_DAC], 0);
+        chosen_and_settled(&mut api, MAC_DAC);
+        lock(&mut api, locked);
+        *held.lock().unwrap() = vec![MAC_SPEAKERS];
+        play_on_the_machine(&mut api, &held, &track);
+        assert!(polled_until(&mut api, |api| api.now.playing, Duration::from_secs(5)), "locked={locked}: the play stopped and stayed stopped");
+        assert!(!api.now.paused, "locked={locked}: a play that was asked for was paused");
+        assert_eq!(in_use(&mut api), MAC_SPEAKERS.0, "locked={locked}: the play is not on the stand-in");
+        let notice = if locked { "locked output" } else { "disconnected" };
+        assert!(api.now.error.contains(notice) && api.now.error.contains("speakers"), "locked={locked}: {}", api.now.error);
+        relist(&mut api);
+        relist(&mut api);
+        assert!(!api.now.paused, "locked={locked}: the settled listing paused the play on the stand-in");
+        assert!(api.now.error.contains(notice), "locked={locked}: the notice changed: {}", api.now.error);
+        assert_eq!(api.routing.wanted_output().as_deref(), Some(MAC_DAC.0), "locked={locked}: the stand-in became the wanted output");
+        api.stop();
+    }
+}
+
+#[test]
+fn a_dac_that_is_there_and_does_not_open_keeps_its_error() {
+    // The DAC is busy or refuses the format: the listing asked after the
+    // failure still shows it, so nothing stands in for it.
+    if !own("a_dac_that_is_there_and_does_not_open_keeps_its_error") {
+        return;
+    }
+    let (mut api, _held) = machine(&[MAC_SPEAKERS, MAC_DAC], 0);
+    chosen_and_settled(&mut api, MAC_DAC);
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    api.replace_queue(vec![track.path().display().to_string()]);
+    api.spawn(0, MAC_DAC.0, false);
+    let published = api.outputs_listing.published();
+    api.player_failed("The output could not be opened.".into(), 0, false);
+    assert!(wait_until(|| api.outputs_listing.published() > published, Duration::from_secs(5)), "no listing was asked after the failure");
+    api.advance_output_routing();
+    relist(&mut api);
+    assert!(!api.now.playing, "a device that is there was left for a stand-in");
+    assert_eq!(api.now.error, "The output could not be opened.");
+    assert_eq!(in_use(&mut api), MAC_DAC.0);
+}
+
+#[test]
+fn a_play_while_the_profiles_are_late_goes_on_on_the_stand_in_and_is_not_paused() {
+    // 4a M-2: the first start after an update, the profiles read later than
+    // a play waits for them, and the remembered DAC gone.
+    if !own("a_play_while_the_profiles_are_late_goes_on_on_the_stand_in_and_is_not_paused") {
+        return;
+    }
+    before_profiles(MAC_DAC.0, &[]);
+    let held: Listed = Arc::new(Mutex::new(vec![MAC_SPEAKERS]));
+    let answering = Arc::clone(&held);
+    let mut api = crate::Chilpa::with_listing(Listing::with(Arc::new(move || answered_with(&answering.lock().unwrap()))));
+    assert!(wait_until(|| api.outputs_listed(), Duration::from_secs(5)), "the stand-in listing did not answer");
+    api.begin_routing(Session::default().following(0).reading_after(Duration::from_millis(500)));
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    play_on_the_machine(&mut api, &held, &track);
+    // At the play, not once the router judges a listing.
+    assert!(api.now.playing && !api.now.paused, "the play stopped instead of going on on the stand-in");
+    assert_eq!(in_use(&mut api), MAC_SPEAKERS.0, "the play is not on the stand-in");
+    assert!(api.now.error.contains("disconnected") && api.now.error.contains("speakers"), "{}", api.now.error);
+    relist(&mut api);
+    relist(&mut api);
+    assert!(api.now.playing && !api.now.paused, "the router paused the play on the stand-in");
+    assert!(api.now.error.contains("speakers"), "the notice changed: {}", api.now.error);
+    api.stop();
+}

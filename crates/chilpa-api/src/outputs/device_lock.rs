@@ -11,11 +11,13 @@
 //! Where a play goes is the router's to say, and a play never waits for a
 //! listing: it goes to the stand-in the router settled, saying so when the
 //! output is locked, or to the wanted output when the last listing shows it
-//! back, or before the router settled anything. A play that cannot open the
-//! wanted output, which the last listing does not show, goes on on the first
-//! output of another device and says so; the lock stays on the missing one
-//! (ADR-011). The lock itself is read from the routing session, which keeps
-//! it with the profiles and writes the setting behind it.
+//! back, or before the router settled anything. A play that cannot open its
+//! output never stays stopped while another is there: when the output is
+//! gone, at once by the last listing or by the one asked at the failure, it
+//! goes on on the first output of another device and says so; the lock stays
+//! on the missing one (ADR-011). The lock itself is read from the routing
+//! session, which keeps it with the profiles and writes the setting behind
+//! it.
 //!
 //! Locked, a stream that shares PipeWire's graph also moves the graph to
 //! its rate while Chilpa plays; the playback crates decide that, told
@@ -29,6 +31,7 @@
 use super::listing::Found;
 use super::{offered, own_stack};
 use crate::Chilpa;
+use chilpa_output_routing::Awaiting;
 
 pub(crate) const LOCK: &str = "audio.lockDevice";
 
@@ -167,29 +170,83 @@ impl Chilpa {
         self.outputs_listing.found().devices.path_for(&wanted.device, &wanted.output).map(str::to_string)
     }
 
-    /// A play that could not open the wanted output goes on on the first
-    /// output of another device and says so, when the last listing does not
-    /// show the wanted one or nothing answered yet; the router settles the
-    /// stand-in once it judges a listing. A device that is listed and failed
-    /// keeps its error, and a stand-in that fails is not left in turn.
-    /// Says whether the play went on.
+    /// A play whose output did not open goes on on the first output of
+    /// another device and says so when that output is gone: at once when
+    /// the last listing does not show it or nothing answered yet, and else
+    /// when the listing asked now leaves it out. A listing made after the
+    /// failure that still shows it leaves the error standing: the device is
+    /// there and failed for another reason, busy or a format. Judged by the
+    /// output that failed, not by the wanted one, so a choice no listing
+    /// named and profiles not read yet are covered; a stand-in that fails is
+    /// left only once it is gone too. The router settles the stand-in when
+    /// it judges a listing. Says whether the play went on.
     pub(crate) fn fall_back_from_failure(&mut self, from: usize) -> bool {
         if self.casting.active() {
             return false;
         }
-        let (Some(failed), Some(wanted)) = (self.routing.launched().map(str::to_string), self.routing.wanted()) else {
+        let Some(failed) = self.routing.launched().map(str::to_string) else {
             return false;
         };
-        let found = self.outputs_listing.found();
-        let reaches_wanted = failed == wanted.output || found.devices.key_of(&failed) == Some(wanted.device.as_str());
-        if !reaches_wanted || !judged_by_listing(&failed) || presence(&found, &failed) == Presence::Here {
+        if !judged_by_listing(&failed) {
             return false;
         }
+        let published = self.outputs_listing.published();
+        let found = self.outputs_listing.found();
+        // The device that failed: as listed, else as the play opened it.
+        let device = found
+            .devices
+            .key_of(&failed)
+            .map(str::to_string)
+            .or_else(|| self.routing.failed_on().map(str::to_string))
+            .or_else(|| chilpa_output_routing::pure_key(&failed));
+        let ticket = self.outputs_listing.ask_fresh();
+        if presence(&found, &failed) == Presence::Here {
+            chilpa_core::trace_playback("facade", "output_awaited", format_args!("failed={failed:?}"));
+            self.routing.await_listing(Awaiting { from, output: failed, device, published, ticket });
+            return false;
+        }
+        self.go_on_elsewhere(from, &failed, device.as_deref(), &found)
+    }
+
+    /// From the poll: the play waiting for a listing goes on on another
+    /// device once a listing published since its failure leaves its output
+    /// out, and keeps its error once one made after its failure shows it.
+    pub(crate) fn advance_awaited_play(&mut self) {
+        let Some(awaiting) = self.routing.awaiting() else {
+            return;
+        };
+        if self.now.playing || self.casting.active() {
+            self.routing.stop_awaiting();
+            return;
+        }
+        if self.outputs_listing.published() == awaiting.published {
+            return;
+        }
+        let found = self.outputs_listing.found();
+        let gone = found.listed && presence(&found, &awaiting.output) != Presence::Here;
+        if !gone && !self.outputs_listing.landed(awaiting.ticket) {
+            return;
+        }
+        let Some(awaiting) = self.routing.stop_awaiting() else {
+            return;
+        };
+        if gone {
+            self.go_on_elsewhere(awaiting.from, &awaiting.output, awaiting.device.as_deref(), &found);
+        }
+    }
+
+    /// The play launched from `from` goes on on the first output of another
+    /// device than `failed`'s, as `found` lists them, or on the output that
+    /// stands without asking when nothing answered yet, and says so. Says
+    /// whether it went on; when it did not, the failure's error stands.
+    fn go_on_elsewhere(&mut self, from: usize, failed: &str, device: Option<&str>, found: &Found) -> bool {
         let to = if found.listed {
-            let other = |o: &&chilpa_core::Output| offered(o) && o.id != failed && found.devices.key_of(&o.id) != Some(wanted.device.as_str());
+            let other = |o: &&chilpa_core::Output| {
+                offered(o) && o.id != failed && device.is_none_or(|device| found.devices.key_of(&o.id) != Some(device))
+            };
             found.outputs.iter().find(other).map(|o| (o.id.clone(), o.label.clone()))
         } else {
-            chilpa_core::backends::standing_output().filter(|id| *id != failed).map(|id| {
+            chilpa_core::backends::standing_output().filter(|id| id != failed).map(|id| {
                 let label = self.output_names(&id).0;
                 (id, label)
             })
@@ -197,7 +254,7 @@ impl Chilpa {
         let Some((to, label)) = to else {
             return false;
         };
-        chilpa_core::trace_playback("facade", "output_fell_back", format_args!("wanted={failed:?} to={to:?}"));
+        chilpa_core::trace_playback("facade", "output_fell_back", format_args!("failed={failed:?} to={to:?}"));
         let said = self.stand_in_notice(&label);
         let start_at = (self.now.index == from && self.now.seconds > 0.0).then(|| std::time::Duration::from_secs_f64(self.now.seconds));
         self.spawn_from(from, &to, false, start_at, crate::Relaunch::Track);
@@ -337,19 +394,8 @@ mod tests {
         api.stop();
     }
 
-    #[test]
-    fn a_stale_snapshot_without_the_locked_output_does_not_move_the_play() {
-        if !own("a_stale_snapshot_without_the_locked_output_does_not_move_the_play") {
-            return;
-        }
-        // Plugged in after the last listing: the snapshot lacks it, the
-        // listing made for this play has it.
-        let (mut api, held) = machine(&[SPEAKERS]);
-        start(&mut api, true);
-        api.remember(DAC, false);
-        *held.lock().unwrap() = listed(&[SPEAKERS, DAC]);
-        assert_eq!(play(&mut api), (DAC.to_string(), String::new()));
-    }
+    // A listing that still shows an output gone: `outputs::routing::tests::
+    // a_play_on_a_listing_that_still_shows_the_unplugged_dac_goes_on_on_the_stand_in`.
 
     #[test]
     fn turning_the_lock_on_locks_what_is_in_use() {

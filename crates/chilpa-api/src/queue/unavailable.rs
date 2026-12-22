@@ -291,8 +291,8 @@ impl Chilpa {
         self.now.playing = false;
         // A device that leaves now takes this play with it, paused.
         self.routing.play_failed();
-        // The wanted output would not open and is not listed: the play goes
-        // on on another (`outputs/device_lock.rs`).
+        // The output would not open and is gone, or a listing is asked to
+        // tell: the play goes on on another (`outputs/device_lock.rs`).
         if !started && self.fall_back_from_failure(from) {
             return;
         }

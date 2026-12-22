@@ -20,6 +20,6 @@ pub use profile::{
     OPTION_RESERVE, Profile, Route, SAFE_OPTIONS, is_allowed_option_key, options_for_route, sanitize_options,
 };
 pub use router::{DEFAULT_DEBOUNCE_MS, Decision, RouteContext, Router};
-pub use session::{now_ms, Legacy, Mirror, Session, LOCK_KEY, OUTPUT_KEY, REFRESH_DELAY_MS};
+pub use session::{now_ms, Awaiting, Legacy, Mirror, Session, LOCK_KEY, OUTPUT_KEY, REFRESH_DELAY_MS};
 pub use store::{DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_PROFILES, FILE_NAME, ProfileStore};
 pub use watch::{StandIn, Watcher};

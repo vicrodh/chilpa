@@ -305,11 +305,10 @@ impl Listing {
     /// A publication is checked in short slices, so one that lands between
     /// the check and the wait costs a slice, not the whole patience.
     pub(crate) fn fresh(&self, patience: Duration) -> Option<Arc<Found>> {
-        let wanted = self.shared.begun.load(Ordering::Acquire) + 1;
-        self.ask();
+        let wanted = self.ask_fresh();
         let deadline = Instant::now() + patience;
         let mut found = lock(&self.shared.found);
-        while self.shared.standing.load(Ordering::Acquire) < wanted {
+        while !self.landed(wanted) {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return None;
@@ -318,6 +317,20 @@ impl Listing {
             found = self.shared.answered.wait_timeout(found, slice).unwrap_or_else(|e| e.into_inner()).0;
         }
         Some(Arc::clone(&found))
+    }
+
+    /// Asks for a listing made entirely after this call, as `fresh` does,
+    /// and waits for nothing: the number that listing carries, for `landed`.
+    pub(crate) fn ask_fresh(&self) -> u64 {
+        let ticket = self.shared.begun.load(Ordering::Acquire) + 1;
+        self.ask();
+        ticket
+    }
+
+    /// Whether the listing `ask_fresh` numbered `ticket`, or a later one,
+    /// stands.
+    pub(crate) fn landed(&self, ticket: u64) -> bool {
+        self.shared.standing.load(Ordering::Acquire) >= ticket
     }
 
     #[cfg(test)]

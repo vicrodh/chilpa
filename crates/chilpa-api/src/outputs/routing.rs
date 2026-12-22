@@ -166,7 +166,8 @@ impl crate::Chilpa {
         self.routing.list_after(now_ms(), REFRESH_DELAY_MS);
     }
 
-    /// From the poll: a listing is asked for when device events settled, a
+    /// From the poll: a play that did not open is judged by the listing it
+    /// waits for; a listing is asked for when device events settled, a
     /// change waits to be confirmed or the refresh button's wait is over;
     /// each listing published is judged by the router, and its decision is
     /// applied. A few comparisons when nothing happened.
@@ -175,6 +176,9 @@ impl crate::Chilpa {
             self.apply_all_options();
             chilpa_core::backends::set_output_locked(self.device_locked());
         }
+        // Before the router judges the same listing, so it finds the play
+        // where it went on.
+        self.advance_awaited_play();
         let now = now_ms();
         if self.routing.wants_listing(now) {
             self.outputs_listing.ask();
