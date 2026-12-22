@@ -21,12 +21,13 @@ Column {
     signal openRequested(var entry)
     signal tabRequested(int tab)
     spacing: Metrics.gap12
-    // A composer's page says who it is in its header instead.
+    // A composer's page says who it is in its header instead, and a label's is its name.
     Text {
-        visible: !root.overview && !root.composer
+        visible: !root.overview && !root.composer && root.selected.kind !== "label"
         width: parent.width
         text: root.work ? I18n.tr("Available parts, grouped by album and performer. Work tags do not confirm a complete recording.", I18n.rev)
             : root.mode === "genres" ? I18n.tr("Follow a style into its subgenres, or search for one directly.", I18n.rev)
+            : root.mode === "labels" ? I18n.tr("The labels that released the albums in your library.", I18n.rev)
             : root.mode === "composers" ? I18n.tr("The people behind the music in your library.", I18n.rev)
             : root.mode === "conductors" ? I18n.tr("Conductors credited across your recordings and works.", I18n.rev)
             : root.mode === "ensembles" ? I18n.tr("Orchestras, ensembles, and choirs credited across your library.", I18n.rev)

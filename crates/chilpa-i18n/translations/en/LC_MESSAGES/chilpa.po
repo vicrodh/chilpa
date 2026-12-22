@@ -5832,6 +5832,9 @@ msgstr "No label"
 msgid "No label info"
 msgstr ""
 
+msgid "No labels with albums in this selection"
+msgstr "No labels with albums in this selection"
+
 msgid "No listens match."
 msgstr ""
 
@@ -6416,6 +6419,9 @@ msgstr "Open media without adding it to your library."
 
 msgid "Open music link"
 msgstr ""
+
+msgid "Open page"
+msgstr "Open page"
 
 msgid "Open playlist"
 msgstr "Open playlist"
@@ -8663,6 +8669,9 @@ msgstr "Sidebar"
 msgid "Sidebar entries"
 msgstr "Sidebar entries"
 
+msgid "Sidebar view"
+msgstr "Sidebar view"
+
 msgid "Sidecar"
 msgstr ""
 
@@ -9467,6 +9476,9 @@ msgid "The installer did not match its pinned checksum."
 msgstr ""
 
 msgid "The installer exceeded its output limit."
+msgstr ""
+
+msgid "The labels that released the albums in your library."
 msgstr ""
 
 msgid "The last track that played here was “{}”, {} of {}."

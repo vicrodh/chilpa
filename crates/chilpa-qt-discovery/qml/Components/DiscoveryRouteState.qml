@@ -23,19 +23,21 @@ QtObject {
     readonly property bool ensemble: selected.kind === "ensemble"
     readonly property bool roleEntity: conductor || ensemble
     readonly property bool genre: selected.kind === "genre"
+    readonly property bool label: selected.kind === "label"
     readonly property bool overview: genre && tab === 0
     readonly property bool compositionsFamily: mode === "compositions" || mode === "conductors" || mode === "ensembles"
     readonly property bool rootTabsVisible: !detail && compositionsFamily
     readonly property int defaultTab: !detail && mode === "conductors" ? 1 : !detail && mode === "ensembles" ? 2 : 0
     readonly property string activeMode: rootTabsVisible ? (tab === 1 ? "conductors" : tab === 2 ? "ensembles" : "compositions") : mode
     readonly property string rootTitle: mode === "genres" ? I18n.tr("Genres", I18n.rev)
+        : mode === "labels" ? I18n.tr("Labels", I18n.rev)
         : mode === "composers" ? I18n.tr("Composers", I18n.rev)
         : detail && mode === "conductors" ? I18n.tr("Conductors", I18n.rev)
         : detail && mode === "ensembles" ? I18n.tr("Orchestras & Ensembles", I18n.rev)
         : I18n.tr("Compositions", I18n.rev)
     readonly property string memory: "discovery." + mode + "." + routeKey + (visit ? "\u001f" + visit : "")
     // The reader resolves inherited sources from the album. Its answer updates the picker without changing the requested route.
-    readonly property string collectionKey: mode !== "genres" || selected.albumScope === true && !sourceOverride
+    readonly property string collectionKey: (mode !== "genres" && mode !== "labels") || selected.albumScope === true && !sourceOverride
         ? routeKey
         : JSON.stringify(Object.assign({}, selected, {excluded_sources: excludedSources}, selected.albumScope ? {albumScope: false} : {}))
     readonly property var breadcrumb: (selected.trail || []).length > 1 ? selected.trail : about.breadcrumb || selected.trail || []
@@ -45,6 +47,7 @@ QtObject {
     readonly property string queryKind: recordingsListing ? "recordings" : (roleEntity && tab === 0 ? "compositions" : activeMode)
     readonly property bool needsMetadata: !selected.recording && (listing || genre)
     readonly property var choices: rootTabsVisible ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Conductors", I18n.rev), I18n.tr("Orchestras & Ensembles", I18n.rev)]
+        : label ? [I18n.tr("Albums", I18n.rev), I18n.tr("Artists", I18n.rev), I18n.tr("Tracks", I18n.rev)]
         : composer ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Albums", I18n.rev), I18n.tr("Tracks", I18n.rev)]
         : roleEntity ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Recordings", I18n.rev), I18n.tr("Albums", I18n.rev)]
         : work ? [I18n.tr("Recordings", I18n.rev), I18n.tr("Albums", I18n.rev)]
@@ -74,6 +77,7 @@ QtObject {
     function openEntry(entry) {
         if (!entry || !entry.kind) return
         if (entry.kind === "performer") { Navigation.openArtist(entry.name); return }
+        if (entry.kind === "label") { Navigation.goKey("labels", JSON.stringify({kind: "label", name: entry.name})); return }
         if (entry.kind === "conductor") { Navigation.goKey("conductors", JSON.stringify({kind: "conductor", name: entry.name})); return }
         if (entry.kind === "ensemble") { Navigation.goKey("ensembles", JSON.stringify({kind: "ensemble", name: entry.name})); return }
         if (entry.kind === "recording") {

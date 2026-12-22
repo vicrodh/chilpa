@@ -5832,6 +5832,9 @@ msgstr "Sem gravadora"
 msgid "No label info"
 msgstr "Sem informação da gravadora"
 
+msgid "No labels with albums in this selection"
+msgstr "Nenhuma gravadora com álbuns nesta seleção"
+
 msgid "No listens match."
 msgstr "Nenhuma reprodução corresponde."
 
@@ -6416,6 +6419,9 @@ msgstr "Abre mídia sem adicioná-la à sua biblioteca."
 
 msgid "Open music link"
 msgstr "Abrir link de música"
+
+msgid "Open page"
+msgstr "Abrir página"
 
 msgid "Open playlist"
 msgstr "Abrir playlist"
@@ -8663,6 +8669,9 @@ msgstr ""
 msgid "Sidebar entries"
 msgstr "Entradas da barra lateral"
 
+msgid "Sidebar view"
+msgstr "Visualização lateral"
+
 msgid "Sidecar"
 msgstr "Arquivo auxiliar"
 
@@ -9468,6 +9477,9 @@ msgstr ""
 
 msgid "The installer exceeded its output limit."
 msgstr ""
+
+msgid "The labels that released the albums in your library."
+msgstr "As gravadoras que lançaram os álbuns da sua biblioteca."
 
 msgid "The last track that played here was “{}”, {} of {}."
 msgstr "A última faixa que tocou aqui foi “{}”, {} de {}."

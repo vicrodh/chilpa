@@ -127,19 +127,24 @@ Column {
             Flow {
                 id: chips
                 objectName: "albumChips"
-                readonly property bool labelled: header.cardId !== 0 && !!header.info.label_ref
+                readonly property var links: header.record && header.info.kind === "album" ? JSON.parse(header.record.genreLinks || "{}") : ({})
+                // The source's page for the label, or Chilpa's, which has this record only when it is integrated.
+                readonly property bool labelled: header.cardId !== 0 && (!!header.info.label_ref || !!header.info.label && links.integrated === true)
                 width: parent.width; spacing: Metrics.gap6
                 visible: genres.shown || labelled || !!header.chipTail
                 AlbumGenreLine {
                     id: genres
                     width: Math.min(naturalWidth, chips.width); contrasted: header.contrasted
-                    document: header.record && header.info.kind === "album" ? JSON.parse(header.record.genreLinks || "{}") : ({})
+                    document: chips.links
                     onMoreRequested: header.genresRequested()
                 }
                 PillButton {
                     objectName: "albumLabel"; visible: chips.labelled; compact: true; maximumWidth: chips.width
                     glyph: Icons.disc; text: header.info.label || I18n.tr("Label", I18n.rev); kind: header.contrasted ? "backdrop" : "secondary"
-                    onClicked: header.follow(header.info.label_ref)
+                    onClicked: {
+                        if (header.info.label_ref) header.follow(header.info.label_ref)
+                        else Navigation.goKey("labels", JSON.stringify({ kind: "label", name: header.info.label }))
+                    }
                 }
                 Loader { visible: item !== null; width: item ? Math.min(item.naturalWidth, chips.width) : 0; sourceComponent: header.chipTail }
             }

@@ -5832,6 +5832,9 @@ msgstr "Geen label"
 msgid "No label info"
 msgstr "Geen labelinformatie"
 
+msgid "No labels with albums in this selection"
+msgstr "Geen labels met albums in deze selectie"
+
 msgid "No listens match."
 msgstr "Geen treffers."
 
@@ -6416,6 +6419,9 @@ msgstr "Open media zonder het aan je bibliotheek toe te voegen."
 
 msgid "Open music link"
 msgstr "Muzieklink openen"
+
+msgid "Open page"
+msgstr "Pagina openen"
 
 msgid "Open playlist"
 msgstr "Afspeellijst openen"
@@ -8663,6 +8669,9 @@ msgstr ""
 msgid "Sidebar entries"
 msgstr "Items in de zijbalk"
 
+msgid "Sidebar view"
+msgstr "Zijbalkweergave"
+
 msgid "Sidecar"
 msgstr "Sidecar"
 
@@ -9468,6 +9477,9 @@ msgstr ""
 
 msgid "The installer exceeded its output limit."
 msgstr ""
+
+msgid "The labels that released the albums in your library."
+msgstr "De labels die de albums in je bibliotheek hebben uitgebracht."
 
 msgid "The last track that played here was “{}”, {} of {}."
 msgstr "Het laatste nummer dat hier speelde was ‘{}’, {} van {}."

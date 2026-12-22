@@ -17,6 +17,7 @@ QtObject {
         { screen: "artists", glyph: SourceGlyphs.musicArtist, family: SourceGlyphs.font, text: I18n.tr("Artists", I18n.rev) },
         { screen: "albums", glyph: Icons.disc, text: I18n.tr("Albums", I18n.rev) },
         { screen: "tracks", glyph: Icons.music, text: I18n.tr("Tracks", I18n.rev) },
+        { screen: "labels", glyph: Icons.building, text: I18n.tr("Labels", I18n.rev) },
         { screen: "genres", glyph: SourceGlyphs.genresTree, family: SourceGlyphs.font, text: I18n.tr("Genres", I18n.rev) },
         { screen: "tags", glyph: Icons.tag, text: I18n.tr("Tags", I18n.rev) },
         { screen: "slopLists", glyph: Lucide.botMessageSquare, family: Lucide.font, text: I18n.tr("AI Lists", I18n.rev), when: "slopLists" },

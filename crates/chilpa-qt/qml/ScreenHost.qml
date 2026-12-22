@@ -53,7 +53,7 @@ PageTransition {
         case "albums": return albums
         case "tracks": return tracks
         case "artists": return artists
-        case "genres": case "composers": case "compositions": case "conductors": case "ensembles": return discovery
+        case "genres": case "labels": case "composers": case "compositions": case "conductors": case "ensembles": return discovery
         case "artist": return artist
         case "artistScene": return artistScene
         case "settings": return settings
@@ -84,7 +84,7 @@ PageTransition {
     Component { id: album; AlbumScreen { albumId: host.routeIdOf(parent) } }
     Component { id: albums; AlbumsScreen {} }
     Component { id: tracks; TracksScreen {} }
-    Component { id: artists; ArtistsScreen {} }
+    Component { id: artists; ArtistsScreen { visit: (parent?.pageRoute || "").split("\u001f")[4] || "" } }
     Component { id: discovery; DiscoveryScreen { mode: (parent?.pageRoute || "").split("\u001f")[1] || "genres"; routeKey: host.routeKeyOf(parent); visit: (parent?.pageRoute || "").split("\u001f")[4] || "" } }
     // The library's artist is drawn by the same page as a source's.
     Component { id: artist; ArtistPage { key: "local artist:" + host.routeKeyOf(parent) } }

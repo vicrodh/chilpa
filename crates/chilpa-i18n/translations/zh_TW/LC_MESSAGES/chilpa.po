@@ -5830,6 +5830,9 @@ msgstr "無廠牌"
 msgid "No label info"
 msgstr "無廠牌資訊"
 
+msgid "No labels with albums in this selection"
+msgstr "此選取範圍內沒有包含專輯的廠牌"
+
 msgid "No listens match."
 msgstr "沒有符合的聆聽紀錄。"
 
@@ -6414,6 +6417,9 @@ msgstr "開啟媒體而不將其新增至音樂庫。"
 
 msgid "Open music link"
 msgstr "開啟音樂連結"
+
+msgid "Open page"
+msgstr "開啟頁面"
 
 msgid "Open playlist"
 msgstr "開啟播放清單"
@@ -8654,6 +8660,9 @@ msgstr "側邊欄"
 msgid "Sidebar entries"
 msgstr "側邊欄項目"
 
+msgid "Sidebar view"
+msgstr "側邊欄檢視"
+
 msgid "Sidecar"
 msgstr "附屬檔案（Sidecar）"
 
@@ -9455,6 +9464,9 @@ msgstr "安裝程式與其鎖定的總和檢查碼（Checksum）不符。"
 
 msgid "The installer exceeded its output limit."
 msgstr "安裝程式超出輸出上限。"
+
+msgid "The labels that released the albums in your library."
+msgstr "發行你音樂庫中專輯的唱片公司。"
 
 msgid "The last track that played here was “{}”, {} of {}."
 msgstr "這裡最後播放的是「{}」，第 {} 首，共 {} 首。"

@@ -192,6 +192,26 @@ TestCase {
         verify(Math.abs(top - row) < 1, "in the row of buttons: " + top + " " + row)
         Sources.state = kept
     }
+    // Chilpa's own label page only has the records its library shows.
+    function test_a_plain_label_is_a_chip_only_on_an_integrated_record() {
+        const label = findChild(header, "albumLabel")
+        header.cardId = -9
+        header.info = {kind:"album",title:"Album",label:"Harbour"}
+        header.record = {versions:"[]",selectedId:-9,info:"",genreLinks:JSON.stringify({integrated:false})}
+        verify(!label.visible)
+        header.record = {versions:"[]",selectedId:-9,info:""}
+        verify(!label.visible, "not known yet")
+        header.record = {versions:"[]",selectedId:-9,info:"",genreLinks:JSON.stringify({integrated:true})}
+        tryCompare(label, "visible", true)
+        Navigation.went = []
+        label.clicked()
+        compare(Navigation.went[0], "labels")
+        compare(JSON.parse(Navigation.went[1]), {kind:"label",name:"Harbour"})
+        header.record = {versions:"[]",selectedId:-9,info:"",genreLinks:"{}"}
+        header.info = {kind:"album",title:"Album",label:"Harbour",label_ref:"label:9"}
+        tryCompare(label, "visible", true)
+        header.cardId = 0
+    }
     function test_favorites_are_filled_and_wait_for_the_matching_source_reply() {
         header.info = {kind:"album",title:"Album",plugin:"fixture",ref:"album:seed",favorite:true}
         const button = findChild(header, "sourceFavorite")

@@ -183,6 +183,8 @@ pub struct AlbumGridRust {
     list: Albums,
     /// Where each group starts, and the rows that leaves at this width.
     groups: Vec<(usize, String)>,
+    /// Where each letter starts among the artists; their rows have no groups.
+    letters: Vec<(usize, String)>,
     group_index: QString,
     choices: QString,
     rows: Vec<chilpa_api::GridRow>,
@@ -419,8 +421,10 @@ impl qobject::AlbumGridModel {
 
     /// The artists the filter leaves, as cards.
     fn show_artists(mut self: Pin<&mut Self>) {
-        let (cards, shown) = chilpa_api::artist_cards_ordered(&self.rust().artists, &self.rust().filter.to_string(), &self.rust().order.to_string());
+        let order = self.rust().order.to_string();
+        let (cards, shown, letters) = chilpa_api::artist_cards_ordered(&self.rust().artists, &self.rust().filter.to_string(), &order);
         self.as_mut().rust_mut().artist_cards = shown;
+        self.as_mut().rust_mut().letters = letters;
         self.show(Albums::Loaded(cards));
     }
 
@@ -435,7 +439,8 @@ impl qobject::AlbumGridModel {
 
     fn show_as(mut self: Pin<&mut Self>, mut list: Albums, identity: Identity) {
         self.as_mut().set_error(QString::default());
-        let groups = serde_json::to_string(&self.rust().groups).unwrap_or_else(|_| "[]".into());
+        let artists = matches!(self.rust().kind.to_string().as_str(), "artists" | "discoveryArtists");
+        let groups = serde_json::to_string(if artists { &self.rust().letters } else { &self.rust().groups }).unwrap_or_else(|_| "[]".into());
         self.as_mut().set_group_index(QString::from(groups));
         let same = self.rust().loaded.as_ref() == Some(&identity);
         let rows = list_changes::album_rows(list.len(), self.rust().columns.max(0) as usize, self.rust().max_rows.max(0) as usize, &self.rust().groups);

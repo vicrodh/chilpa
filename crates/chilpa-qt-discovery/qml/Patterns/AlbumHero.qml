@@ -140,11 +140,8 @@ Item {
                 glyph: Icons.disc
                 text: hero.label
                 kind: hero.contrasted ? "backdrop" : "secondary"
-                // The Library, narrowed to the label's records.
-                onClicked: {
-                    Library.applyQuery("label:\"" + hero.label.replace(/[\\"]/g, "\\$&") + "\"")
-                    Navigation.go("library", 0)
-                }
+                // Chilpa's unified Labels page for this record's label.
+                onClicked: Navigation.goKey("labels", JSON.stringify({ kind: "label", name: hero.label }))
             }
             Loader {
                 visible: item !== null
