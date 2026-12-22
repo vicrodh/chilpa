@@ -142,13 +142,15 @@ pub struct Failure<'a> {
     pub code: &'a str,
     /// The plugin's own words.
     pub reason: &'a str,
+    /// Chilpa's words, when it is the one that says why.
+    pub own_reason: &'a str,
     /// What the plugin added to classify it.
     pub kind: &'a str,
     pub elapsed: std::time::Duration,
 }
 
 pub fn failed(id: &str, failure: &Failure<'_>) {
-    let reason = if failure.reason.len() > REASON { foreign::HIDDEN.into() } else if failure.reason.is_empty() { String::new() } else { foreign::text(failure.reason) };
+    let reason = if failure.reason.len() > REASON { foreign::HIDDEN.into() } else if !failure.own_reason.is_empty() { crate::redaction::clean(failure.own_reason) } else if failure.reason.is_empty() { String::new() } else { foreign::text(failure.reason) };
     // A code of the protocol, an exit code, or a word of Chilpa's.
     let number = failure.code.strip_prefix('-').unwrap_or(failure.code);
     let code = if number.bytes().all(|byte| byte.is_ascii_digit()) && number.len() > if number == failure.code { 3 } else { 5 } { foreign::HIDDEN } else if number != failure.code { failure.code } else { foreign::identifier(failure.code) };

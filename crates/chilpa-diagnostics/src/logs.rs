@@ -43,7 +43,7 @@ const CONTINUATION: u8 = 3;
 /// Before the facts of what an interface printed.
 const INTERFACE: &str = "interface: ";
 /// How what Chilpa's own interface prints starts.
-const OWN_NOTES: &[&str] = &["qml: AmbientField: ", "qml: AtmosphereField: ", "qml: startup: ", "qml: ShaderSceneLayer: ", "qml: PlayingBars: "];
+const OWN_NOTES: &[&str] = &["qml: AmbientField: ", "qml: AtmosphereField: ", "qml: startup: ", "qml: ShaderSceneLayer: ", "qml: PlayingBars: ", "qml: main window "];
 
 fn regular(path: &Path) -> std::io::Result<bool> {
     match std::fs::symlink_metadata(path) {

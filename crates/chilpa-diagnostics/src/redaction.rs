@@ -18,11 +18,12 @@ pub fn version(text: &str) -> String {
 /// word like any other says nothing private. Only a shape does, as when a
 /// file with no tags has its path for a title.
 pub fn name(text: &str) -> String {
-    let text: String = shapes::visible(text).split_whitespace().collect::<Vec<_>>().join(" ");
+    let text: String = crate::foreign::without_heard(&shapes::visible(text)).split_whitespace().collect::<Vec<_>>().join(" ");
     let private = |word: &str| word.split_once('=').is_some_and(|(name, value)| !value.is_empty() && shapes::label(name) == Label::Credential);
     if text.contains('\\') || text.split(' ').any(|word| shapes::path_like(word) || private(word)) { return clean(&text); }
     shapes::masked(&secrets::take_out(&text)).split(' ').map(|word| match shapes::hidden(word) {
         Some("[path]") | None => word,
+        Some("[identity]") if !shapes::mail_like(word) => word,
         Some(stand_in) => stand_in,
     }).collect::<Vec<_>>().join(" ")
 }
@@ -34,7 +35,7 @@ pub fn device(text: &str) -> String {
 }
 
 pub fn clean(text: &str) -> String {
-    let text = without_bytes(&shapes::masked(&shapes::unescaped(&secrets::take_out(&shapes::visible(text)))));
+    let text = without_bytes(&shapes::masked(&shapes::unescaped(&secrets::take_out(&crate::foreign::without_heard(&shapes::visible(text))))));
     let lower = without_fixed(&text.to_ascii_lowercase());
     if ["password", "passwd", "passphrase", "token", "bearer", "authorization", "cookie", "secret", "credential",
         "api_key", "api-key", "apikey", "access_key", "session=", "session_id", "sessionid", "private key", "username", "user_name",
@@ -106,7 +107,9 @@ fn words(text: &str) -> String {
             while at + 1 < words.len() && !ordinary(words[at + 1]) && shapes::hidden(words[at + 1]).is_none() { at += 1; }
         } else {
             // What is asked of a plugin, and of which: no host is called so.
-            let own = ["plugin=", "operation=", "method=", "job="].iter().any(|start| word.strip_prefix(start).is_some_and(|value| crate::foreign::identifier(value) == value));
+            // Nor is an event of the player, which comes after its thread.
+            let event = text.starts_with("[playback +") && at > 0 && words[at - 1].ends_with(']') && words[..at - 1].iter().all(|word| !word.ends_with(']')) && crate::foreign::identifier(word) == word;
+            let own = event || ["plugin=", "operation=", "method=", "job="].iter().any(|start| word.strip_prefix(start).is_some_and(|value| crate::foreign::identifier(value) == value));
             out.push(if own { word.into() } else { shapes::masked_host(word).map_or(word.into(), Into::into) });
         }
         at += 1;
@@ -145,7 +148,9 @@ fn labelled(text: &str) -> String {
         out.push_str(&rest[..=mark]);
         rest = after;
         // The name of a part of Chilpa, and how ALSA calls a device.
-        let own = (name == "web-sign-in" && ["web-sign-in", "warning: web-sign-in"].contains(&out[..out.len() - 1].trim())) || (name == "CARD" && out.ends_with("hw:CARD="));
+        let own = (name == "web-sign-in" && ["web-sign-in", "warning: web-sign-in"].contains(&out[..out.len() - 1].trim())) || (name == "CARD" && out.ends_with("hw:CARD=")) || name == "no-session"
+            // The number of a card, of a source: a person's is longer.
+            || (["card", "id"].contains(&name) && { let value = after.trim_start(); let digits = value.bytes().take_while(u8::is_ascii_digit).count(); (1..=3).contains(&digits) && !value[digits..].starts_with(|next: char| next.is_alphanumeric() || "-_.".contains(next)) });
         match if own { Label::Other } else { shapes::label(name) } {
             Label::Credential => return SENSITIVE.into(),
             Label::Person if !after.trim_start().starts_with("[identity]") => {

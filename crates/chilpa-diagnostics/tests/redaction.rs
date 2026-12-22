@@ -80,7 +80,7 @@ fn a_failure_says_which_plugin_what_was_asked_and_why() {
     logs::clear();
     plugins::starting(PLUGIN, "0.1.9");
     plugins::failed(PLUGIN, &plugins::Failure { operation: "library.list", code: "-32000", kind: "service_outage",
-        reason: "HTTP 503 from https://api.fixture.invalid/x?user_id=88123456 while loading the library", elapsed: std::time::Duration::from_millis(8500) });
+        reason: "HTTP 503 from https://api.fixture.invalid/x?user_id=88123456 while loading the library", elapsed: std::time::Duration::from_millis(8500), ..Default::default() });
     for (output, text) in outputs() {
         for needed in [PLUGIN, "operation=library.list", "code=-32000", "elapsed_ms=8500", "kind=service_outage", "HTTP 503"] {
             assert!(text.contains(needed), "{output} lacks {needed}: {text}");
@@ -109,7 +109,9 @@ fn a_server_is_not_located_whatever_its_name_ends_in() {
         ("removing source 3 (music.kestrel.duckdns.org); stopped", "removing source 3 (music.xx.org); stopped"),
         ("removing source 3 (io.kestrel.dev); stopped", "removing source 3 (xx.dev); stopped"), ("removing source 3 (net.kestrel.dev:8096); stopped", "removing source 3 (xx.dev:8096); stopped"),
         ("web-sign-in: step=reached host=Some(\"io.kestrel.net\")", "web-sign-in: step=reached host=Some(\"xx.net\")"), ("removing source 3 (org.kde.kestrel.net); stopped", "removing source 3 (xx.net); stopped"),
-        ("removing source 3 (81.44.23.7.kestrel.net); stopped", "removing source 3 [address] stopped"), ("removing source 3 (media.network); stopped", "removing source 3 (xx.network); stopped"),
+        ("removing source 3 (81.44.23.7.kestrel.net); stopped", "removing source 3 [address] stopped"), ("removing source 3 (qt.kestrel.se); stopped", "removing source 3 (xx.se); stopped"), ("removing source 3 (org.kde.kestrel.club); stopped", "removing source 3 (xx.club); stopped"),
+        ("opened alsa_output.usb-Topping_D10s_7C2A91F0B3-00.analog-stereo", "opened alsa_output.usb-Topping_D10s_xxx-00.analog-stereo"),
+        ("removing source 3 (media.network); stopped", "removing source 3 (xx.network); stopped"),
         ("asked for user id 88123456 not found", "asked for user id [identity] not found"),
         ("removing source 3 (kestrel.fixture.rs); stopped", "removing source 3 (xx.rs); stopped"),
         ("removing source 3 (xn--kstrel-bva.xn--p1ai); stopped", "removing source 3 (xx.xn--p1ai); stopped")] {
@@ -120,8 +122,10 @@ fn a_server_is_not_located_whatever_its_name_ends_in() {
         "org.freedesktop.DBus.Error.ServiceUnknown", "org.mpris.MediaPlayer2 lost", "custom_theme.json was not read", "kernel 7.3.9-gentoo-bfc", "qt.qpa.wayland: no output", "module QtQuick.Dialogs is not installed", "source-catalog: plugin=org.kestrel.source job=library ok=true", "cast.stall receiver=kitchen", "opened hw:CARD=K7,DEV=0",
         "web-sign-in: step=closed reason=limit elapsed_ms=812", "scrobble.kept service=Last.fm listens=3 why=token", "ratings: a change was not taken (token expired); tried again in 30s",
         "thread 'main' panicked at crates/chilpa-api/src/lib.rs:12:5:", "qrc:/qt/qml/app/chilpa/kit/Components/Row.qml:33: TypeError: Cannot read property 'width' of null", "http: status code is 503",
-        "FLAC 24/96"] {
-        assert_eq!(redaction::clean(line), line);
+        "FLAC 24/96", "[playback +  8120.345ms #000212 chilpa-render] render.started format=S32 rate=96000", "[playback + 812.345ms #000213 worker] reserve.parked card=1 turn=3",
+        "thread 'chilpa-hotplug' panicked at crates/chilpa-output-routing/src/watch/linux.rs:70:9:", "the return code is 3", "the helper crashed 0xC0000005", "qml: main window constructed"] {
+        // Spaces that only align are one.
+        assert_eq!(redaction::clean(line), line.split_whitespace().collect::<Vec<_>>().join(" "));
     }
 }
 
@@ -174,7 +178,7 @@ fn a_title_and_a_device_are_shown_as_they_are() {
 fn what_a_plugin_stores_does_not_mask_what_is_playing() {
     let _alone = ALONE.lock().unwrap_or_else(|error| error.into_inner());
     plugins::starting("org.fixture.keeps", "0.1.9");
-    chilpa_diagnostics::secrets::remember_of("org.fixture.keeps", "state", br#"{"last_title":"Heron Meadow","output":{"device_id":"Kestrel Audio K7"},"plugin_id":"org.fixture.keeps","session":"willow-pond-three"}"#);
+    chilpa_diagnostics::secrets::remember_of("org.fixture.keeps", "state", br#"{"last_title":"Heron Meadow","output":{"id":"Kestrel Audio K7"},"plugin_id":"org.fixture.keeps","session":"willow-pond-three"}"#);
     let line = redaction::clean("Heron Meadow on Kestrel Audio K7 by org.fixture.keeps with willow-pond-three");
     assert_eq!(line, "Heron Meadow on Kestrel Audio K7 by org.fixture.keeps with [private]");
 }
@@ -236,4 +240,45 @@ fn a_device_is_named_and_not_located() {
             assert!(!text.to_lowercase().contains("kestrel"), "{name}: {text}");
         }
     }
+}
+
+/// An error of a plugin becomes a text like any other, and is said again by
+/// parts of Chilpa that do not know whose it is.
+#[test]
+fn a_sentence_of_a_plugin_is_known_wherever_it_is_repeated() {
+    use chilpa_plugin::{native::NativeError, PluginError, Reply};
+    let _alone = ALONE.lock().unwrap_or_else(|error| error.into_inner());
+    logs::clear();
+    let said = ["Subscription of Ana Kestrel ended; 88123456 is not entitled", "the \"kestrelpond\" login failed\nfor music99 again", "contrase\u{f1}a incorrecta: music99"];
+    let _ = chilpa_diagnostics::failures::asked(PLUGIN, "track.resolve", || Err::<(), _>(NativeError::Rpc { code: -32000, message: said[0].into(), data: None }));
+    let now = std::time::Instant::now();
+    chilpa_diagnostics::failures::answered(PLUGIN, "source.browse", &Ok(Reply::Error(said[1].into())), now);
+    chilpa_diagnostics::failures::answered(PLUGIN, "source.browse", &Err(PluginError::Crashed(said[2].into())), now);
+    let mut document = Vec::new();
+    for said in said {
+        logs::append(&format!("[playback + 1.5ms #000003 worker] facade.unavailable_passed play=3 index=0 why={said:?}"));
+        for line in format!("[playback + 1.5ms #000003 worker] queue.preload_retried path=\"x\" error={said}").lines() { logs::append(line); }
+        document.push(serde_json::json!({"label": "Playback error", "runtime": format!("Fixture Source: {said}")}));
+    }
+    let document = facts(document.into());
+    let mut texts = outputs();
+    texts.extend([("row report", report(&document)), ("row bundle", bundle(&document))]);
+    for (output, text) in texts {
+        for private in ["Kestrel", "kestrelpond", "88123456", "music99", "incorrecta"] { assert!(!text.contains(private), "{output}: {private} in {text}"); }
+    }
+    let text = report(&document);
+    for kept in ["facade.unavailable_passed play=3 index=0 why=", "not entitled", "login failed", "Playback error: Fixture Source: "] { assert!(text.contains(kept), "{kept}: {text}"); }
+    // What Chilpa says of the same failure is whole.
+    let own = report(&facts(serde_json::json!([{"label": "Playback error", "runtime": "the device does not accept S32 at 192000 Hz on hw:1,0"}])));
+    assert!(own.contains("the device does not accept S32 at 192000 Hz on hw:1,0"), "{own}");
+    chilpa_diagnostics::failures::told(PLUGIN, "desktop.start", "desktop_start", "the helper exited before it was ready, code=3");
+    assert!(report("{}").contains("the helper exited before it was ready, code=3"));
+    logs::clear();
+}
+
+/// The name of a concert is no address of mail.
+#[test]
+fn a_title_with_an_at_sign_is_whole() {
+    let document = facts(serde_json::json!([{"label": "Track album", "format": "name", "runtime": "Live @ Wembley"}]));
+    assert!(bundle(&document).contains("Track album: Live @ Wembley\n"));
 }

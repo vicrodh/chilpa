@@ -28,6 +28,7 @@ certificate has expired
 certificate verify failed
 choose an installed executable
 closed before signing in
+compatibility worker initialization failed
 connection aborted
 connection closed
 connection refused
@@ -84,13 +85,14 @@ invalid reply
 invalid request
 invalid response
 is a directory
+is missing
 is not a type
 is not available
 is not available for full streaming
 is not defined
 is not installed
-library request started
 library not found
+library request started
 login failed
 login required
 login succeeded
@@ -102,6 +104,7 @@ name or service not known
 network is down
 network is unreachable
 network unreachable
+no active subscription
 no address associated with hostname
 no content
 no lossless audio
@@ -114,6 +117,7 @@ no such process
 not authenticated
 not available
 not enough memory
+not entitled
 not found
 not implemented
 not logged in
@@ -148,8 +152,16 @@ signed out
 startup timed out
 stopped delivering media
 stream ended
+subscription expired
+subscription required
 temporary failure in name resolution
+the compatibility worker could not access private storage
+the compatibility worker disconnected
+the compatibility worker exceeded the host request limit
+the compatibility worker exceeded the response size limit
+the compatibility worker returned an invalid message
 the handshake operation timed out
+the helper program is missing
 the plugin crashed
 the plugin is not running
 the request timed out

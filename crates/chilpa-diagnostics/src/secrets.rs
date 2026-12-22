@@ -96,7 +96,7 @@ fn texts(key: &str, plain: &[u8]) -> Vec<(String, Label)> {
     let mut found = Vec::new();
     let label = named(key, Label::Other);
     match serde_json::from_str::<serde_json::Value>(text) {
-        Ok(value @ (serde_json::Value::Object(_) | serde_json::Value::Array(_) | serde_json::Value::String(_))) => leaves(&value, 0, label, &mut found),
+        Ok(value @ (serde_json::Value::Object(_) | serde_json::Value::Array(_) | serde_json::Value::String(_))) => leaves(&value, 0, label, false, &mut found),
         // One long word by itself is a token far more often than a title.
         _ => {
             let word = text.trim();
@@ -107,19 +107,25 @@ fn texts(key: &str, plain: &[u8]) -> Vec<(String, Label)> {
     found
 }
 
+fn is_thing(name: &str) -> bool {
+    const THINGS: &[&str] = &["plugin", "device", "output", "track", "album", "artist", "playlist", "genre", "item", "source", "image", "station", "show", "episode"];
+    vocabulary::parts(name).iter().any(|part| THINGS.contains(&part.to_ascii_lowercase().trim_end_matches('s')))
+}
+
 /// What `name` says of its value, inside one that `around` already told of.
 /// The id of a track or of a device is no person's.
 fn named(name: &str, around: Label) -> Label {
-    const THINGS: &[&str] = &["plugin", "device", "output", "track", "album", "artist", "playlist", "genre", "item", "source", "image", "station", "show", "episode"];
     match shapes::label(name) {
         Label::Credential => Label::Credential,
-        Label::Person if around == Label::Other && vocabulary::parts(name).iter().any(|part| THINGS.contains(&part.to_ascii_lowercase().as_str())) => Label::Other,
+        Label::Person if around == Label::Other && is_thing(name) => Label::Other,
         Label::Person if around != Label::Credential => Label::Person,
         _ => around,
     }
 }
 
-fn leaves(value: &serde_json::Value, depth: usize, label: Label, found: &mut Vec<(String, Label)>) {
+/// `thing` when it is inside one that is named after no person: its id is not
+/// a person's either.
+fn leaves(value: &serde_json::Value, depth: usize, label: Label, thing: bool, found: &mut Vec<(String, Label)>) {
     use serde_json::Value;
     if depth > 16 { return; }
     match value {
@@ -127,8 +133,11 @@ fn leaves(value: &serde_json::Value, depth: usize, label: Label, found: &mut Vec
         Value::String(text) if !text.contains("://") => found.push((text.clone(), label)),
         // An id or a code that is a number, when its name says so.
         Value::Number(number) if label != Label::Other => found.push((number.to_string(), label)),
-        Value::Array(items) => items.iter().for_each(|item| leaves(item, depth + 1, label, found)),
-        Value::Object(fields) => fields.iter().for_each(|(name, item)| leaves(item, depth + 1, named(name, label), found)),
+        Value::Array(items) => items.iter().for_each(|item| leaves(item, depth + 1, label, thing, found)),
+        Value::Object(fields) => fields.iter().for_each(|(name, item)| {
+            let label = if thing && matches!(name.as_str(), "id" | "ids") { label } else { named(name, label) };
+            leaves(item, depth + 1, label, is_thing(name), found)
+        }),
         _ => {}
     }
 }

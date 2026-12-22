@@ -5,7 +5,7 @@
 //! been there. There is nothing to remember from one line to the next.
 use crate::shapes::{self, Label};
 use crate::{secrets, vocabulary};
-use std::{collections::HashMap, sync::LazyLock};
+use std::{collections::{HashMap, VecDeque}, sync::{LazyLock, RwLock}};
 
 pub(crate) const HIDDEN: &str = "[hidden]";
 /// After the facts of a line that said something else.
@@ -58,6 +58,54 @@ pub fn line(raw: &str) -> Option<String> {
     out.push_str(&facts.found.join("; "));
     if facts.more { out.push(' '); out.push_str(MORE); }
     Some(out)
+}
+
+/// Whole sentences of plugins, as they came, each with its facts. An error
+/// becomes a text like any other on its way to the listener, and whoever
+/// writes it in the log no longer knows whose words it has: they are known by
+/// themselves.
+static HEARD: LazyLock<RwLock<VecDeque<(String, String)>>> = LazyLock::new(RwLock::default);
+const MOST_HEARD: usize = 256;
+
+/// Notes what a plugin said, before anyone else can repeat it.
+pub(crate) fn heard(said: &str) {
+    let said = shapes::visible(said);
+    // A line that breaks is logged as several.
+    let lines = said.lines().filter(|_| said.contains('\n'));
+    let mut heard = HEARD.write().unwrap_or_else(|error| error.into_inner());
+    for one in std::iter::once(said.as_str()).chain(lines).map(str::trim) {
+        // One word of any program says nothing of its own.
+        if one.len() < 4 || vocabulary::knows(one) || heard.iter().any(|(known, _)| known == one) { continue; }
+        heard.push_back((one.into(), text(one)));
+        if heard.len() > MOST_HEARD { heard.pop_front(); }
+    }
+}
+
+/// `text` with the facts of every sentence a plugin said in the place of it.
+pub(crate) fn without_heard(text: &str) -> String {
+    let heard = HEARD.read().unwrap_or_else(|error| error.into_inner());
+    // The longest first: one can be part of another.
+    let mut found: Vec<_> = heard.iter().flat_map(|(said, facts)| {
+        let printed = format!("{said:?}");
+        [Some(said.clone()), (printed.len() > said.len() + 2).then(|| printed[1..printed.len() - 1].to_string())].into_iter().flatten().map(move |form| (form, facts))
+    }).filter(|(form, _)| text.contains(form.as_str())).collect();
+    found.sort_by_key(|(form, _)| std::cmp::Reverse(form.len()));
+    let mut out = text.to_string();
+    for (form, facts) in found {
+        let (mut done, mut rest) = (String::with_capacity(out.len()), out.as_str());
+        while let Some(at) = rest.find(&form) {
+            let end = at + form.len();
+            // Not inside of a longer word.
+            let edge = |near: Option<char>, own: Option<char>| !(near.is_some_and(char::is_alphanumeric) && own.is_some_and(char::is_alphanumeric));
+            let alone = edge(rest[..at].chars().next_back().or(done.chars().next_back()), form.chars().next()) && edge(rest[end..].chars().next(), form.chars().next_back());
+            done.push_str(&rest[..at]);
+            done.push_str(if alone { facts } else { &form });
+            rest = &rest[end..];
+        }
+        done.push_str(rest);
+        out = done;
+    }
+    out
 }
 
 /// One text by itself, such as the message of an error.
@@ -143,6 +191,7 @@ impl Facts {
         while at < words.len() {
             let here = words[at].text;
             // A value belongs to its name and is read by nothing else.
+            if let Some(name) = error_type(here) { self.add(name.into()); at += 1; continue; }
             if let Some(value) = words.get(at + 1).filter(|next| assigns(next.before)) {
                 if shapes::label(here) != Label::Other { self.more = true; at += 2; continue; }
                 // "os error: 2", "status code: 503".
@@ -182,6 +231,17 @@ fn decimal(text: &str, most: usize) -> bool {
 
 fn http(text: &str) -> bool { digits(text, 3) && text.len() == 3 && ('1'..='5').contains(&text.chars().next().unwrap_or('0')) }
 
+/// The statuses a server refuses with. A number of three digits by itself
+/// can be anything else.
+fn refusal(text: &str) -> bool {
+    matches!(text, "400" | "401" | "402" | "403" | "404" | "405" | "406" | "408" | "409" | "410" | "412" | "413" | "415" | "416" | "422" | "425" | "429" | "451" | "500" | "501" | "502" | "503" | "504" | "520" | "521" | "522" | "523" | "524")
+}
+
+/// Words of the names of errors that no list of ordinary ones has.
+const OF_ERRORS: &[&str] = &["Operational", "Cert", "Verification", "Integrity", "Programming", "Decode", "Encode", "Unicode", "Attribute", "Runtime", "Assertion", "Key", "Index", "Type", "Value", "Import", "Module",
+    "Called", "Process", "Recursion", "Memory", "Stop", "Iteration", "Broken", "Pipe", "File", "Exists", "Child", "Interrupted", "Permission", "Reset", "Refused", "Aborted", "Incomplete", "Read", "Remote", "Disconnected",
+    "Max", "Retry", "Chunked", "Encoding", "Proxy", "Connect", "Connection", "Not", "Found", "Json", "Database", "Browser", "Session", "Protocol"];
+
 fn known(name: &str) -> bool {
     let parts = vocabulary::parts(name);
     !parts.is_empty() && name.len() <= 64 && name.bytes().all(|byte| byte.is_ascii_alphabetic() || b"_.-".contains(&byte)) && parts.iter().all(|part| vocabulary::knows(part))
@@ -193,7 +253,7 @@ fn error_type(word: &str) -> Option<&str> {
     let shaped = name.starts_with(|character: char| character.is_ascii_uppercase()) && name.bytes().all(|byte| byte.is_ascii_alphanumeric())
         && ["Error", "Exception", "Timeout", "Interrupt", "Warning"].iter().any(|end| name.ends_with(end));
     let parts = vocabulary::parts(name);
-    (shaped && parts.len() > 1 && parts.iter().all(|part| digits(part, 2) || matches!(*part, "O" | "S" | "OS" | "IO" | "URL" | "SSL" | "HTTP" | "JSON" | "DNS" | "UTF" | "Utf") || vocabulary::knows(part))).then_some(name)
+    (shaped && parts.len() > 1 && parts.iter().all(|part| digits(part, 2) || matches!(*part, "O" | "S" | "OS" | "IO" | "URL" | "SSL" | "HTTP" | "JSON" | "DNS" | "UTF" | "Utf") || OF_ERRORS.contains(part) || vocabulary::knows(part))).then_some(name)
 }
 
 /// The value of a name Chilpa knows, when it has the form it must have.
@@ -209,7 +269,7 @@ pub(crate) fn field(name: &str, value: &str) -> Option<String> {
         || (is(COUNTS) && decimal(value, 6)) || (is(SIZES) && digits(value, 12))
         || (is(STATUSES) && http(value)) || (is(CODES) && digits(signed, 5))
         // The codes of the protocol are negative.
-        || (is(&["code", "error_code"]) && value.starts_with('-') && digits(signed, 5))
+        || (is(&["code", "error_code"]) && ((value.starts_with('-') && digits(signed, 5)) || refusal(value)))
         || (is(VERSIONS) && version())
         || (is(NAMES) && (error_type(value).is_some() || known(value)))
         || (matches!(value, "true" | "false" | "True" | "False" | "null" | "None") && known(name)));
@@ -241,7 +301,7 @@ fn fact(words: &[Word<'_>], at: usize, first: bool) -> Option<(String, usize)> {
     if let Some(name) = error_type(here) { return Some((name.into(), 1)); }
     if desktop_error(here) { return Some((here.into(), 1)); }
     // A status of Windows, which says what failed.
-    if here.len() == 10 && ["0x8", "0xC", "0xc"].iter().any(|start| here.starts_with(start)) && here[2..].bytes().all(|byte| byte.is_ascii_hexdigit()) { return Some((here.into(), 1)); }
+    if shapes::windows_status(here) { return Some((here.into(), 1)); }
     if here.eq_ignore_ascii_case("http") {
         // "HTTP 503", "HTTP/1.1 503", "HTTP Error 503", "HTTP status code: 503".
         let mut by = 1;
@@ -257,6 +317,10 @@ fn fact(words: &[Word<'_>], at: usize, first: bool) -> Option<(String, usize)> {
             let pair = format!("{} {}", here.to_ascii_lowercase(), next(1).unwrap_or("").to_ascii_lowercase());
             if ["exit code", "exit status", "os error"].contains(&pair.as_str()) || (pair == "status code" && http(code)) { return Some((format!("{pair} {code}"), 3)); }
         }
+    }
+    // "401 Unauthorized", "error 403", "response code 403".
+    if refusal(here) && !after_private && (before(&["error", "code"]) || next(1).is_some_and(|word| spaced(1) && ["unauthorized", "forbidden", "not", "too", "internal", "bad", "service", "gateway"].iter().any(|reason| word.eq_ignore_ascii_case(reason)))) {
+        return Some((format!("status {here}"), 1));
     }
     // "failed with 503".
     if before(&["with", "got", "returned", "answered", "status"]) && http(here) && here >= "400" { return Some((format!("status {here}"), 1)); }
@@ -295,7 +359,7 @@ mod tests {
         for (said, told) in [
             ("HTTP 503 while loading the library after 8500 ms", "HTTP 503; 8500 ms [+text]"),
             ("HTTP/1.1 503 Service Unavailable", "HTTP 503; service unavailable"),
-            ("HTTP Error 404: Not Found", "HTTP 404; not found"),
+            ("HTTP Error 404: Not Found", "HTTP 404; not found"), ("401 Unauthorized", "status 401 [+text]"), ("KeyError: 'kestrel'", "KeyError [+text]"), ("sqlite3.OperationalError: disk full", "OperationalError; disk full"), ("{\"code\":403}", "code=403"),
             ("TimeoutError: the request timed out", "TimeoutError; the request timed out"),
             ("requests.exceptions.ConnectionError: Max retries exceeded", "ConnectionError; max retries exceeded"),
             ("org.freedesktop.DBus.Error.NoReply: no reply", "org.freedesktop.DBus.Error.NoReply [+text]"),

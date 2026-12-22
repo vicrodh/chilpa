@@ -54,7 +54,10 @@ pub(crate) fn device(word: &str) -> bool {
 }
 
 fn serial(piece: &str) -> bool {
-    key_like(piece) || (piece.len() >= 8 && piece.bytes().all(|byte| byte.is_ascii_digit()))
+    // A model has a letter or two beside its number; a serial goes back and
+    // forth.
+    let turns = piece.as_bytes().windows(2).filter(|pair| pair[0].is_ascii_digit() != pair[1].is_ascii_digit()).count();
+    key_like(piece) || (piece.len() >= 8 && (turns >= 4 || piece.bytes().all(|byte| byte.is_ascii_digit())))
 }
 
 /// The names of devices, without the long number that is of one unit alone.
@@ -100,10 +103,12 @@ const FILES: &[&str] = &["flac", "mp3", "m4a", "ogg", "oga", "opus", "wav", "aif
     "log", "db", "conf", "toml", "qml", "txt", "lrc", "exe", "dll", "js", "cpp", "sqlite", "html", "xml", "desktop"];
 /// What Chilpa's own events are called, and the public services it names.
 const EXACT: &[&str] = &["scrobble.kept", "scrobble.sent", "scrobble.held", "scrobble.dropped", "scrobble.dropping", "scrobble.refused", "scrobble.playing_now", "listening.record_failed", "cast.stall",
-    "last.fm", "listenbrainz.org", "chilpa.app", "api.chilpa.app"];
+    "cast.positions", "last.fm", "listenbrainz.org", "chilpa.app", "api.chilpa.app"];
 /// How the names of the desktop's services, of Qt's modules and of its
 /// messages start.
 const PROGRAMS: &[&str] = &["org.freedesktop.", "org.mpris.", "org.kde.", "org.gnome.", "org.bluez.", "app.chilpa.", "qtquick.", "qtqml.", "qtmultimedia.", "qt.", "kf."];
+/// What a message of Qt is about, after its "qt.".
+const OF_QT: &[&str] = &["qpa", "qml", "quick", "core", "gui", "network", "multimedia", "svg", "dbus", "widgets", "text", "scenegraph", "rhi", "shadertools", "tlsbackend", "permissions", "accessibility", "labs", "modeltest", "kirigami", "config", "coreaddons", "windowsystem", "iconthemes", "i18n"];
 /// Endings that make a host of whatever starts like one of those.
 const HOSTS: &[&str] = &["com", "net", "org", "io", "me", "dev", "app", "info", "xyz", "cloud", "eu", "uk", "us", "mx", "es", "de", "fr", "ai", "gg", "tv", "co", "casa", "home", "house"];
 
@@ -111,11 +116,16 @@ const HOSTS: &[&str] = &["com", "net", "org", "io", "me", "dev", "app", "info", 
 fn known_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     let last = lower.rsplit('.').next().unwrap_or("");
-    crate::plugins::is_plugin(name) || EXACT.contains(&lower.as_str()) || FILES.contains(&last) || (last == "so" && lower.starts_with("lib")) || of_a_program(&lower)
+    crate::plugins::is_plugin(name) || EXACT.contains(&lower.as_str()) || FILES.contains(&last) || (last == "so" && lower.starts_with("lib")) || of_a_program(name)
 }
 
-fn of_a_program(lower: &str) -> bool {
-    PROGRAMS.iter().any(|start| lower.starts_with(start)) && !HOSTS.contains(&lower.rsplit('.').next().unwrap_or("")) && lower.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._".contains(&byte))
+fn of_a_program(name: &str) -> bool {
+    let lower = &name.to_ascii_lowercase();
+    // A service and a module are written with a capital; a host is not.
+    let own = |label: &str| label.starts_with(|first: char| first.is_ascii_uppercase()) || matches!(label, "portal" | "login1" | "systemd1" | "impl");
+    let shaped = if lower.starts_with("qt.") || lower.starts_with("kf.") { lower.split('.').nth(1).is_some_and(|label| OF_QT.contains(&label)) }
+        else if lower.starts_with("qt") { true } else if lower.starts_with("app.") { name.split('.').count() == 3 } else { name.split('.').nth(2).is_some_and(own) };
+    shaped && PROGRAMS.iter().any(|start| lower.starts_with(start)) && !HOSTS.contains(&lower.rsplit('.').next().unwrap_or("")) && lower.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._".contains(&byte))
 }
 
 /// A file of Chilpa's own source, which is public: where it panicked, or the
@@ -162,16 +172,26 @@ pub(crate) fn hidden(word: &str) -> Option<&'static str> {
     // Most words are short and plain: nothing below is found in them.
     if word.len() < 8 && word.bytes().all(|byte| byte.is_ascii_alphanumeric()) { return None; }
     if device(word) && !word.split(|character: char| !character.is_ascii_alphanumeric()).any(serial) && masked_hardware(word) == word { return None; }
-    if own_source(word) { return None; }
+    if own_source(word) || windows_status(word.trim_matches(|character: char| !character.is_ascii_alphanumeric())) { return None; }
     let lower = word.to_ascii_lowercase();
     if lower.contains("://") || lower.contains("www.") || lower.contains("data:") { return Some("[url]"); }
     if word.contains('@') { return Some("[identity]"); }
     if word.contains('\\') || (word.contains('/') && !protocol(word)) || word.starts_with('~') { return Some("[path]"); }
     if address(&lower) { return Some("[address]"); }
     let runs = || word.split(|character: char| !(character.is_ascii_alphanumeric() || "_-+.=%".contains(character)));
-    if runs().flat_map(|run| run.split('=')).any(|run| run.len() >= 32 && !crate::plugins::is_plugin(run.trim_matches('.')) && !of_a_program(&run.to_ascii_lowercase())) { return Some("[identifier]"); }
+    if runs().flat_map(|run| run.split('=')).any(|run| run.len() >= 32 && !crate::plugins::is_plugin(run.trim_matches('.')) && !of_a_program(run)) { return Some("[identifier]"); }
     if word.split(|character: char| !character.is_ascii_alphanumeric()).any(key_like) { return Some("[identifier]"); }
     None
+}
+
+/// An address of mail, or somebody at a computer, and not "Live @ Wembley".
+pub(crate) fn mail_like(word: &str) -> bool {
+    word.match_indices('@').any(|(at, _)| word[..at].ends_with(char::is_alphanumeric) && word[at + 1..].starts_with(char::is_alphanumeric))
+}
+
+/// A status of Windows: `0xC0000005`, `0x80070005`.
+pub(crate) fn windows_status(word: &str) -> bool {
+    word.len() == 10 && ["0x80", "0xC0", "0xc0"].iter().any(|start| word.starts_with(start)) && word[2..].bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// Whether a word of a title or of a device's name is where a file is, and
@@ -272,7 +292,7 @@ pub(crate) fn armor(line: &str) -> Option<u8> {
 
 /// Codes sent to a person to prove who they are.
 pub(crate) fn proves_identity(lower: &str) -> bool {
-    let lower = ["status code", "exit code", "error code"].iter().fold(lower.to_string(), |text, what| text.replace(what, "status"));
-    ["verification code", "one time code", "pairing code", "access code", "enter code", "your code", "auth code", "authorization code", "activation code", "code sent", "code is", "one-time", "passcode", "2fa", "two factor", "two-factor", "sms code", "login code", "sign-in code", "security code", "otp"]
-        .iter().any(|words| lower.contains(words))
+    let lower = ["status code", "exit code", "error code", "return code"].iter().fold(lower.to_string(), |text, what| text.replace(what, "status"));
+    ["verification code", "one time code", "pairing code", "access code", "enter code", "your code", "auth code", "authorization code", "activation code", "code sent", "code is", "one-time", "passcode", "2fa", "two factor", "two-factor", "sms code", "login code", "sign-in code", "security code"]
+        .iter().any(|words| lower.contains(words)) || lower.split(|character: char| !character.is_ascii_alphanumeric()).any(|word| word == "otp")
 }

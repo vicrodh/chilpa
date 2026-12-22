@@ -38,7 +38,7 @@ impl Chilpa {
             row(chilpa_i18n::mark("Position"), "", &format!("{:.1} s", now.seconds), false),
             name_row(chilpa_i18n::mark("Output format"), "", &now.format),
             row(chilpa_i18n::mark("Bit-perfect"), "", &verdict, false),
-            row(chilpa_i18n::mark("Playback error"), "", &chilpa_diagnostics::playback_error(&now.error, crate::source_opener::of_plugin(&now.path).is_some()), false),
+            row(chilpa_i18n::mark("Playback error"), "", &now.error, false),
             row(chilpa_i18n::mark("Duration"), "", &format!("{:.1} s", now.total_seconds), false),
             name_row(chilpa_i18n::mark("Track title"), "", &now.title),
             name_row(chilpa_i18n::mark("Track artist"), "", &now.artist),

@@ -35,6 +35,7 @@ pub fn gate(text: &str) -> String {
             let body = word.trim_end();
             match shapes::hidden(body) {
                 Some("[path]") if named && !body.contains('\\') && !shapes::path_like(body) => out.push_str(word),
+                Some("[identity]") if named && !shapes::mail_like(body) => out.push_str(word),
                 Some(stand_in) => { out.push_str(stand_in); out.push_str(&word[body.len()..]); }
                 None => out.push_str(word),
             }
