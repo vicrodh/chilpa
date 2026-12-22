@@ -1,18 +1,8 @@
 //! Update selection and startup validation share the normal plugin host.
 use crate::{plugins::Plugins, PluginRepositories};
 use serde_json::{json, Value};
+pub(crate) use chilpa_plugin_center::newer;
 use std::{path::Path, sync::{Arc, Mutex}};
-
-pub(crate) fn newer(candidate: &str, installed: &str) -> bool {
-    fn version(value: &str) -> Option<semver::Version> {
-        let mut normalized = value.to_string();
-        if value.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
-            for _ in value.split('.').count()..3 { normalized.push_str(".0"); }
-        }
-        semver::Version::parse(&normalized).ok()
-    }
-    match (version(candidate), version(installed)) { (Some(next), Some(current)) => next.cmp_precedence(&current).is_gt(), _ => false }
-}
 
 pub(crate) fn native(root: &Path, plugins: &Arc<Mutex<Plugins>>, repositories: &PluginRepositories,
     input: &Value, state: &mut Value, automatic: bool, active: &std::sync::atomic::AtomicBool) -> Result<Option<String>, String> {

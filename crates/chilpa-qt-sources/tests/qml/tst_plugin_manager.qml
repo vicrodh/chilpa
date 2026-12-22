@@ -72,23 +72,25 @@ TestCase {
         compare(backend.calls[backend.calls.length - 1][1].enabled, false)
         manager.detailsView.close()
     }
-    function test_account_setup_polls_only_while_waiting() {
+    function test_account_setup_polls_only_while_the_host_says_so() {
         const plugin = {id: "account", name: "Account", native: true, settings: true, enabled: true}
         backend.state = {installed: [plugin], settings_id: plugin.id, busy: false}
         manager.read(); manager.settings(plugin)
         const timer = findChild(manager, "accountSetupPoll")
-        verify(timer !== null)
-        for (const fixture of [
-            ["ready", undefined, false], ["failed", undefined, false],
-            ["expired", true, false], ["pending", false, false],
-            ["pending", true, true], ["pending", undefined, true], ["running", true, true]
+        const wait = {every: 2000, over: false}
+        for (const [more, runs] of [
+            [{}, false], [{wait: wait}, true], [{wait: {every: 2000, over: true}}, false],
+            [{wait: wait, settings_loading_id: plugin.id}, false], [{wait: wait, settings_id: "another"}, false], [{wait: wait}, true]
         ]) {
-            backend.state = {installed: [plugin], settings_id: plugin.id, busy: false,
-                form: {revision: 1, status: {phase: fixture[0]}, wizard: {waiting: fixture[1]},
-                    values: {}, form: {fields: [], actions: []}}}
+            backend.state = Object.assign({installed: [plugin], settings_id: plugin.id, busy: false,
+                form: {revision: 1, values: {}, form: {fields: [], actions: []}}}, more)
             manager.read()
-            tryCompare(timer, "running", fixture[2])
+            compare(timer.running, runs, JSON.stringify(more))
         }
+        compare(timer.interval, 2000)
+        manager.detailsView.tab = "about"
+        compare(timer.running, false)
+        manager.detailsView.tab = "settings"
         manager.detailsView.close()
         tryCompare(timer, "running", false)
     }

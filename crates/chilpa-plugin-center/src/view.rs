@@ -2,7 +2,7 @@
 use serde_json::{json, Value};
 use std::sync::{Mutex, atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering}};
 
-pub(super) struct View {
+pub struct View {
     document: Mutex<Value>,
     revision: AtomicU64,
     busy: AtomicUsize,
@@ -30,7 +30,7 @@ impl View {
     // Every writer publishes its revision after changing the observable fields.
     fn changed(&self) { self.revision.fetch_add(1, Ordering::Release); }
 
-    pub(super) fn publish(&self, document: &Value) {
+    pub fn publish(&self, document: &Value) {
         if let Ok(mut previous) = self.document.lock() {
             if *previous != *document {
                 *previous = document.clone();
@@ -39,7 +39,7 @@ impl View {
         }
     }
 
-    pub(super) fn begin(&self, background: bool, action: &str) -> bool {
+    pub fn begin(&self, background: bool, action: &str) -> bool {
         if background {
             if self.foreground.load(Ordering::Acquire)
                 || self.busy.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire).is_err() { return false; }
@@ -52,7 +52,7 @@ impl View {
         true
     }
 
-    pub(super) fn finish(&self, background: bool) {
+    pub fn finish(&self, background: bool) {
         if !background {
             if let Ok(mut operation) = self.operation.lock() { operation.clear(); }
             self.foreground.store(false, Ordering::Release);
@@ -61,17 +61,14 @@ impl View {
         self.changed();
     }
 
-    pub(super) fn reject(&self, background: bool) {
+    pub fn reject(&self, background: bool) {
         // Preserve the legacy rejected-command document, including its operation label.
         if !background { self.foreground.store(false, Ordering::Release); }
         self.busy.fetch_sub(1, Ordering::AcqRel);
         self.changed();
     }
 
-    #[cfg(test)]
-    pub(super) fn working(&self) -> usize { self.busy.load(Ordering::Acquire) }
-
-    pub(super) fn snapshot(&self) -> Value {
+    pub fn snapshot(&self) -> Value {
         #[cfg(test)]
         self.document_reads.fetch_add(1, Ordering::Relaxed);
         let mut value = self.document.lock().map(|value| value.clone()).unwrap_or(json!({}));
@@ -81,7 +78,7 @@ impl View {
         value
     }
 
-    pub(super) fn snapshot_since(&self, seen: Option<u64>) -> Option<(u64, String)> {
+    pub fn snapshot_since(&self, seen: Option<u64>) -> Option<(u64, String)> {
         // Capture before reading the document. A concurrent publication may enter this
         // snapshot, but its later revision remains visible to the next call.
         let revision = self.revision.load(Ordering::Acquire);

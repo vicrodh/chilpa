@@ -10,7 +10,7 @@ StatusArea {
     property string problem: ""
     property bool inspection: true
     readonly property color light: phase === "passed" || phase === "ready" ? Theme.color.statusPositive
-        : phase === "failed" ? Theme.color.statusNegative : phase === "running" ? Theme.color.statusWarning : Theme.color.textTertiary
+        : phase === "failed" ? Theme.color.statusNegative : phase === "running" || phase === "waiting" ? Theme.color.statusWarning : Theme.color.textTertiary
     labelColor: light
     labelObjectName: "validationLabel"
     label: inspection ? phase === "running" ? I18n.tr("Inspecting plugin…", I18n.rev)

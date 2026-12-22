@@ -1,0 +1,10 @@
+[package]
+name = "chilpa-plugin-center"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+semver = "1"
+serde_json = "1"

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.Basic
 import app.chilpa
 import app.chilpa.kit
@@ -16,6 +17,10 @@ Item {
     property Component purchaseCard: null
     property var view: ({})
     property var settingsDocument: ({})
+    // The last sign-in that ended, as the host counts them; -1 before the
+    // first read, so that a new page tells of none that is past.
+    property int settled: -1
+    property var owner: Window.window
     property var catalogRows: []
     property var installedRows: []
     property string selected: ""
@@ -44,6 +49,11 @@ Item {
         if (JSON.stringify(installedRows) !== JSON.stringify(view.installed || [])) installedRows = view.installed || []
         if (hadSelection && selectedPlugin === null) { selected = ""; details.close() }
         if (JSON.stringify(settingsDocument) !== JSON.stringify(view.form || {})) settingsDocument = view.form || ({})
+        const done = view.settled || {number: 0}
+        if (settled !== done.number) {
+            if (settled >= 0) { Sources.refresh(); if (done.front && details.opened && owner) owner.requestActivate() }
+            settled = done.number
+        }
         const identity = (view.proposal || {}).id || ""
         if (identity !== proposalIdentity) {
             proposalIdentity = identity
@@ -76,16 +86,16 @@ Item {
     Component.onCompleted: { mounted = true; if (visible) read() }
     onVisibleChanged: if (mounted && visible) read()
     Timer { interval: Motion.poll; repeat: true; running: manager.mounted && manager.visible; onTriggered: manager.read() }
+    // Asks a plugin that waits for a sign-in, quietly, as often as the host
+    // says. It goes on with the window minimized: the end brings it up.
     Timer {
         objectName: "accountSetupPoll"
-        interval: Motion.accountCheck
+        interval: (manager.view.wait || {}).every || Motion.accountCheck
         repeat: true
-        running: manager.visible && details.opened && manager.selected !== "" && details.tab === "settings"
-            && manager.view.settings_id === manager.selected
-            && manager.view.settings_loading_id !== manager.selected
-            && ["pending", "running"].includes((manager.view.form || {}).status?.phase)
-            && (manager.view.form.wizard || {}).waiting !== false
-        onTriggered: manager.command("settings", {id: manager.selected})
+        running: manager.visible && details.opened && details.mode === "settings" && details.tab === "settings" && manager.selected !== ""
+            && manager.view.settings_id === manager.selected && !manager.view.settings_loading_id
+            && !!manager.view.wait && !manager.view.wait.over
+        onTriggered: manager.command("settings", {id: manager.selected, refresh: true})
     }
     Timer { interval: Motion.refresh; repeat: true; running: manager.visible && manager.downloadsOpen && !manager.view.busy; onTriggered: manager.command("downloads_tick", {id: manager.downloadsId}) }
     Timer {

@@ -1,6 +1,5 @@
 import "qrc:/qt/qml/app/chilpa/wizard/qml/Components"
 import QtQuick
-import QtQuick.Window
 import app.chilpa
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -16,6 +15,8 @@ Column {
     property string hostStatus: ""
     property bool hostBusy: false
     property var shownFields: []
+    property var shownActions: []
+    property var shownLinks: []
     property string fieldScope: ""
     property var values: ({})
     signal submitted(string action, var values, var scope)
@@ -23,25 +24,12 @@ Column {
     property bool captures: false
     signal linked(string url)
     signal captured(var link)
-    signal refreshed()
-    property bool wasWaiting: false
-    property double refreshDeadline: 0
-    Timer {
-        interval: Math.max(1000, Math.min(5000, Number((form.document.wizard || {}).refresh_ms) || 2000))
-        running: form.visible && (!form.Window.window || (form.Window.window.visible && form.Window.window.visibility !== Window.Minimized))
-            && form.enabled && !form.hostBusy && (form.document.wizard || {}).waiting === true
-            && Number((form.document.wizard || {}).refresh_ms) > 0 && Date.now() < form.refreshDeadline
-        repeat: true
-        onTriggered: form.refreshed()
-    }
+    // The host stopped asking a plugin that waits.
+    property bool waitOver: false
     spacing: Metrics.gap12
     onDocumentChanged: {
         values = visible ? Object.assign({}, document.values || {}) : ({})
         updateFields()
-        const waiting = (document.wizard || {}).waiting === true
-        if (wasWaiting && !waiting && visible && Window.window) Window.window.requestActivate()
-        if (waiting && !wasWaiting) refreshDeadline = Date.now() + 600000 // bounded: ten-minute sign-in window
-        wasWaiting = waiting
     }
     onVisibleChanged: {
         if (visible) { values = Object.assign({}, (document || {}).values || {}); updateFields() }
@@ -52,7 +40,11 @@ Column {
         const doc = document || {}, wizard = doc.wizard || {}
         const scope = JSON.stringify([pluginId,doc.page || "",wizard.step ?? ""])
         const fields = (doc.form || {}).fields || []
-        const waiting = wizard.waiting === true || (doc.status || {}).phase === "running"
+        const waiting = wizard.waiting === true || ["running", "waiting"].includes((doc.status || {}).phase)
+        // Equal ones stay the same objects: a press is not lost to a new message.
+        const actions = (doc.form || {}).actions || [], links = doc.links || []
+        if (JSON.stringify(shownActions) !== JSON.stringify(actions)) shownActions = actions
+        if (JSON.stringify(shownLinks) !== JSON.stringify(links)) shownLinks = links
         if (!visible) { shownFields = []; return }
         if (scope !== fieldScope || !waiting || fields.length > 0) shownFields = fields
         fieldScope = scope
@@ -102,6 +94,7 @@ Column {
         phase: form.hostBusy ? "running" : (form.document.status || {}).phase || "pending"
         label: (form.document.status || {}).label || ""
         problem: form.statusMessage
+        indeterminate: (form.document.wizard || {}).waiting === true && !form.waitOver
         progress: (form.document.progress || {}).total > 0
             ? ((form.document.progress || {}).done || 0) / form.document.progress.total : -1
     }
@@ -116,7 +109,7 @@ Column {
         }
     }
     Repeater {
-        model: form.document.links || []
+        model: form.shownLinks
         PillButton {
             required property var modelData
             text: modelData.label || modelData.url
@@ -129,7 +122,7 @@ Column {
         width: parent.width
         spacing: Metrics.gap8
         Repeater {
-            model: (form.document.form || {}).actions || []
+            model: form.shownActions
             PillButton {
                 required property var modelData
                 required property int index

@@ -511,6 +511,7 @@ dependencies = [
  "chilpa-mpris",
  "chilpa-output-routing",
  "chilpa-plugin",
+ "chilpa-plugin-center",
  "chilpa-secrets",
  "chilpa-servers",
  "chilpa-stream",
@@ -876,6 +877,14 @@ name = "chilpa-plugin-api"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "chilpa-plugin-center"
+version = "0.1.5"
+dependencies = [
+ "semver",
+ "serde_json",
 ]
 
 [[package]]

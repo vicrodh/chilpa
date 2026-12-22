@@ -1,10 +1,11 @@
 //! Background catalog, installation and compatibility settings workflow.
 #[path = "plugin_export.rs"]
 pub(crate) mod export;
-mod view;
+#[cfg(test)]
+mod waiting_tests;
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
-use view::View;
+use chilpa_plugin_center::{latest_per_plugin, matches_filter, Page, View};
 use crate::{plugins::Plugins, Chilpa, PluginRepositories, PreparedPlugin};
 use serde_json::{json, Value};
 use std::{path::PathBuf, sync::{Arc, Mutex, mpsc, atomic::{AtomicBool, Ordering}}};
@@ -17,11 +18,17 @@ pub(crate) struct PluginCenter {
     refreshed: Arc<Mutex<Vec<String>>>,
     inbox: Arc<Mutex<crate::plugin_notifications::Inbox>>,
     playback: Arc<AtomicBool>,
+    /// A quiet question is in the mailbox, not read yet: no other goes in.
+    asking: Arc<AtomicBool>,
 }
+
+/// Room for one command of the user, one of maintenance and the answers of
+/// the calls in flight, so that an answer never costs a click.
+const MAILBOX: usize = 16;
 
 impl PluginCenter {
     fn start(plugins: Arc<Mutex<Plugins>>, root: PathBuf, catalog: Arc<crate::source_catalog::Catalog>, playback_active: bool) -> Self {
-        let (sender, receiver) = mpsc::sync_channel::<(String, Value)>(2);
+        let (sender, receiver) = mpsc::sync_channel::<(String, Value)>(MAILBOX);
         let commands = Arc::new(sender);
         let view = Arc::new(View::default());
         let shared = view.clone();
@@ -36,6 +43,8 @@ impl PluginCenter {
         let playback = Arc::new(AtomicBool::new(playback_active));
         let playing = playback.clone();
         let completions = Arc::downgrade(&commands);
+        let asking = Arc::new(AtomicBool::new(false));
+        let asked = asking.clone();
         std::thread::spawn(move || {
             let launcher = plugins.lock().ok().and_then(|host| host.compatibility_launcher());
             let mut evidence = crate::plugin_evidence::Evidence::load(&root.join(".repositories"),
@@ -43,6 +52,7 @@ impl PluginCenter {
             let mut pending: Option<PreparedPlugin> = None;
             let mut state = json!({"repositories":[],"catalog":[],"installed":[],"form":null,"proposal":null,
                 "web_sign_in":crate::web_sign_in::executable().is_some()});
+            let mut page = Page::default();
             let mut updates = crate::plugin_notifications::Inbox::load(&root.join(".repositories"));
             *notifications.lock().unwrap() = updates.clone();
             loop {
@@ -78,32 +88,56 @@ impl PluginCenter {
                     })();
                     if updates.revision() != previous_revision { *notifications.lock().unwrap() = updates.clone(); }
                     if let Err(error) = result { state["error"] = error.into(); manager_changed = true; }
+                    // An update applied took the page with it.
+                    if manager_changed && state["settings_id"].is_null() { page.turn(&mut state, None, false); }
                     if manager_changed { shared.publish(&state); }
                     shared.finish(action == "updates_tick");
                     continue;
                 }
-                if action == "native_settings_result" {
+                // A plugin that waits is asked without a word of it: its page changes with the answer.
+                if action == "settings_asked" {
+                    asked.store(false, Ordering::Release);
+                    let id = input["id"].as_str().unwrap_or("").to_string();
+                    let native = plugins.lock().ok().and_then(|host| host.natives.is_native(&id).then(|| host.natives.clone()));
+                    if let (Some(natives), Some(sender)) = (native, completions.upgrade()) {
+                        if let Some(turn) = page.ask(&mut state, &id, std::time::Instant::now()) {
+                            std::thread::spawn(move || { let _ = sender.send(("settings_answered".into(), ask(&natives, &id, "settings", json!({}), turn))); });
+                        }
+                    }
+                    shared.publish(&state);
+                    continue;
+                }
+                if action == "settings_closed" {
+                    page.turn(&mut state, None, false);
+                    shared.publish(&state);
+                    continue;
+                }
+                if matches!(action.as_str(), "native_settings_result" | "settings_answered") {
                     // A sign-in window that cannot open stays off until the next start: the
                     // link then opens the browser, as without one.
                     if input["web_sign_in_failed"] == true { state["web_sign_in"] = false.into(); }
-                    crate::plugin_evidence::log_event(&root.join(".repositories"), input["action"].as_str().unwrap_or("settings"),
-                        input.get("form").is_some(), std::time::Duration::from_millis(input["elapsed_ms"].as_u64().unwrap_or(0)));
-                    if state["settings_loading_id"] == input["id"] {
-                        state["settings_loading_id"] = Value::Null;
-                        if let Some(form) = input.get("form") {
-                            let refresh_catalog = settings_completed(&state["form"], form, &input["action"]);
-                            state["form"] = form.clone();
-                            state["pages"] = json!([]);
-                            state["error"] = Value::Null;
-                            state["maintenance_failed"] = false.into();
-                            if refresh_catalog {
-                                if let Some(id) = input["id"].as_str() { reload.lock().unwrap().push(id.to_string()); }
-                            }
-                        } else {
-                            state["error"] = input["error"].clone();
-                        }
-                        shared.publish(&state);
+                    let quiet = action == "settings_answered";
+                    let (id, turn, failed) = (input["id"].as_str().unwrap_or(""), input["turn"].as_u64().unwrap_or(0), !input["error"].is_null());
+                    if !quiet || failed {
+                        crate::plugin_evidence::log_event(&root.join(".repositories"), input["action"].as_str().unwrap_or("settings"),
+                            !failed, std::time::Duration::from_millis(input["elapsed_ms"].as_u64().unwrap_or(0)));
                     }
+                    // What an action did stands, though its page is gone.
+                    let mut completed = input["action"] == "submit" && !failed;
+                    if quiet {
+                        let answer = if failed { Err(input["error"].as_str().unwrap_or("").to_string()) } else { Ok(input["form"].clone()) };
+                        completed = page.answered(&mut state, id, turn, answer);
+                    } else if page.counts(turn) {
+                        state["settings_loading_id"] = Value::Null;
+                        state["error"] = input["error"].clone();
+                        if let Some(form) = input.get("form") {
+                            state["pages"] = json!([]);
+                            state["maintenance_failed"] = false.into();
+                            completed |= page.show(&mut state, form.clone());
+                        }
+                    }
+                    if completed { reload.lock().unwrap().push(id.to_string()); }
+                    shared.publish(&state);
                     continue;
                 }
                 if action == "web_sign_in" {
@@ -116,8 +150,7 @@ impl PluginCenter {
                         else if window.is_none() { "no-window" } else { "closing" };
                     if let (Some((natives, name)), Some(capture), Some(window), Some(sender)) =
                         (native, capture, window, completions.upgrade()) {
-                        state["settings_loading_id"] = id.clone().into();
-                        state["settings_id"] = id.clone().into();
+                        let turn = page.turn(&mut state, Some(&id), true);
                         state["error"] = Value::Null;
                         shared.publish(&state);
                         let revision = input["revision"].clone();
@@ -127,21 +160,13 @@ impl PluginCenter {
                             let failed = matches!(outcome, crate::web_sign_in::Outcome::Failed(_));
                             // The reached address goes back as the plugin's own action; a
                             // closed or failed window only refreshes its page.
-                            let (completed, result) = match outcome {
-                                crate::web_sign_in::Outcome::Reached(address) => {
-                                    let mut values = serde_json::Map::new();
-                                    values.insert(capture.field.clone(), address.into());
-                                    ("submit", natives.call(&id, "settings.submit",
-                                        json!({"revision":revision,"action":capture.action,"values":values}), std::time::Duration::from_secs(15)))
-                                }
-                                _ => ("settings", natives.call(&id, "settings.open", json!({}), std::time::Duration::from_secs(15))),
-                            };
-                            let mut result_input = json!({"id":id,"action":completed,"elapsed_ms":started.elapsed().as_millis() as u64,
-                                "web_sign_in_failed":failed});
-                            match result {
-                                Ok(form) => result_input["form"] = form,
-                                Err(error) => result_input["error"] = error.into(),
-                            }
+                            let mut result_input = if let crate::web_sign_in::Outcome::Reached(address) = outcome {
+                                let mut values = serde_json::Map::new();
+                                values.insert(capture.field.clone(), address.into());
+                                ask(&natives, &id, "submit", json!({"revision":revision,"action":capture.action,"values":values}), turn)
+                            } else { ask(&natives, &id, "settings", json!({}), turn) };
+                            result_input["elapsed_ms"] = (started.elapsed().as_millis() as u64).into();
+                            result_input["web_sign_in_failed"] = failed.into();
                             let _ = sender.send(("native_settings_result".into(), result_input));
                         });
                     } else {
@@ -156,31 +181,19 @@ impl PluginCenter {
                     let id = input["id"].as_str().unwrap_or("");
                     let native = plugins.lock().ok().and_then(|host| host.natives.is_native(id).then(|| host.natives.clone()));
                     if let Some(natives) = native {
-                        let method = if action == "submit" { "settings.submit" } else { "settings.open" };
                         let params = if action == "submit" { input["submission"].clone() } else { json!({}) };
-                        state["settings_loading_id"] = id.into();
-                        state["settings_id"] = id.into();
-                        if input["refresh"] != true { state["form"] = Value::Null; }
+                        let turn = page.turn(&mut state, Some(id), false);
                         state["error"] = Value::Null;
                         shared.publish(&state);
                         let id = id.to_string();
                         let completed_action = action.clone();
                         if let Some(sender) = completions.upgrade() {
-                            std::thread::spawn(move || {
-                                let started = std::time::Instant::now();
-                                let result = natives.call(&id, method, params, std::time::Duration::from_secs(15));
-                                let input = match result {
-                                    Ok(form) => json!({"id":id,"action":completed_action,"elapsed_ms":started.elapsed().as_millis() as u64,"form":form}),
-                                    Err(error) => json!({"id":id,"action":completed_action,"elapsed_ms":started.elapsed().as_millis() as u64,
-                                        "error":if error == "the plugin did not answer in time" { chilpa_i18n::t("The plugin did not answer within 15 seconds. Its account status is unknown.") }
-                                            else { error }}),
-                                };
-                                let _ = sender.send(("native_settings_result".into(), input));
-                            });
+                            std::thread::spawn(move || { let _ = sender.send(("native_settings_result".into(), ask(&natives, &id, &completed_action, params, turn))); });
                         }
                         shared.finish(false);
                         continue;
                     }
+                    page.turn(&mut state, Some(id), action == "submit");
                     state["settings_loading_id"] = Value::Null;
                 }
                 let started = std::time::Instant::now();
@@ -197,6 +210,9 @@ impl PluginCenter {
                 if result.is_ok() && matches!(action.as_str(), "submit" | "integration" | "enable" | "restart" | "grant_network") { if let Some(id) = input["id"].as_str() { reload.lock().unwrap().push(id.to_string()); } }
                 if result.is_ok() && action == "uninstall" { if let Some(id) = input["id"].as_str() { catalog.genre_source(id, false); catalog.composer_source(id, false); deleted.lock().unwrap().push(id.to_string()); } }
                 if result.is_ok() && matches!(action.as_str(), "library_visibility" | "integration" | "sidebar_position" | "download_access" | "enable" | "disable" | "restart" | "grant_network" | "uninstall" | "tint" | "icon") { changed.store(true, Ordering::Release); }
+                if result.is_ok() && matches!(action.as_str(), "restart" | "enable" | "disable" | "uninstall" | "grant_network" | "export_folder" | "install" | "install_native" | "install_local") {
+                    page.turn(&mut state, None, false);
+                }
                 if action == "prepare" {
                     state["validation"] = json!({"id":input["id"],"repository_id":input["repository"],
                         "state":if result.is_ok() {"passed"} else {"failed"},
@@ -216,9 +232,15 @@ impl PluginCenter {
                 shared.finish(matches!(action.as_str(), "tick" | "downloads_tick"));
             }
         });
-        Self { commands, view, library_dirty, removed, refreshed, inbox, playback }
+        Self { commands, view, library_dirty, removed, refreshed, inbox, playback, asking }
     }
     fn command(&self, action: &str, input: Value) {
+        // Neither shows as activity: a question of a page that waits, and its closing.
+        if action == "settings" && input["refresh"] == true {
+            if !self.asking.swap(true, Ordering::AcqRel) && self.commands.try_send(("settings_asked".into(), input)).is_err() { self.asking.store(false, Ordering::Release); }
+            return;
+        }
+        if action == "settings_closed" { let _ = self.commands.try_send((action.into(), input)); return; }
         let background = matches!(action, "tick" | "downloads_tick" | "updates_tick");
         if !self.view.begin(background, action) { return; }
         // One foreground action can wait behind maintenance without being lost.
@@ -318,6 +340,30 @@ impl Chilpa {
         if matches!(action, "install" | "install_native" | "install_local" | "enable" | "disable" | "uninstall" | "grant_network" | "restart") { self.invalidate_source_menus(); }
         if let Some(center) = &self.plugin_center { center.command(action, input); }
     }
+}
+
+/// A process plugin's settings call, as the manager's own mailbox takes its
+/// answer. An action refused comes back with the page as it is now.
+fn ask(natives: &Arc<crate::natives::Natives>, id: &str, action: &str, params: Value, turn: u64) -> Value {
+    use chilpa_plugin::native::NativeError;
+    let (started, limit) = (std::time::Instant::now(), std::time::Duration::from_secs(15));
+    let method = if action == "submit" { "settings.submit" } else { "settings.open" };
+    let mut answer = json!({"id":id,"action":action,"turn":turn});
+    match natives.call_raw(id, method, params, limit) {
+        Ok(form) => answer["form"] = form,
+        Err(error) => {
+            if action == "submit" && matches!(error, NativeError::Rpc { .. }) {
+                if let Ok(form) = natives.call(id, "settings.open", json!({}), limit) { answer["form"] = form; }
+            }
+            answer["error"] = match error {
+                NativeError::Timeout => chilpa_i18n::t("The plugin did not answer within 15 seconds. Its account status is unknown."),
+                NativeError::Closed => chilpa_i18n::t("the plugin is not running"),
+                error => error.to_string(),
+            }.into();
+        }
+    }
+    answer["elapsed_ms"] = (started.elapsed().as_millis() as u64).into();
+    answer
 }
 
 fn run(action: &str, input: &Value, root: &std::path::Path, plugins: &Arc<Mutex<Plugins>>,
@@ -647,39 +693,6 @@ fn native_offer(root: &std::path::Path, entry: &chilpa_plugin::catalog::CatalogE
     Some(row)
 }
 
-/// One row per plugin, whichever catalogs offer it: the highest version stays
-/// as the row and the others go under `older`, for the second view. Versions
-/// that are equal or that do not read keep the order the catalogs gave.
-fn latest_per_plugin(rows: Vec<Value>) -> Vec<Value> {
-    let mut groups: Vec<Vec<Value>> = Vec::new();
-    for row in rows {
-        match groups.iter_mut().find(|group| group[0]["id"] == row["id"]) {
-            Some(group) => group.push(row),
-            None => groups.push(vec![row]),
-        }
-    }
-    groups.into_iter().map(|mut group| {
-        let version = |row: &Value| row["version"].as_str().unwrap_or("").to_owned();
-        for i in 1..group.len() {
-            let mut at = i;
-            while at > 0 && crate::plugin_updates::newer(&version(&group[at]), &version(&group[at - 1])) {
-                group.swap(at, at - 1);
-                at -= 1;
-            }
-        }
-        let mut latest = group.remove(0);
-        latest["older"] = json!(group);
-        latest
-    }).collect()
-}
-
-fn matches_filter(name: &str, description: &str, category: &str, state: &Value) -> bool {
-    let query = state["query"].as_str().unwrap_or("");
-    let selected = state["category"].as_str().unwrap_or("");
-    (selected.is_empty() || category == selected)
-        && (name.to_lowercase().contains(query) || description.to_lowercase().contains(query))
-}
-
 /// Who publishes a third-party plugin, as its repository says; empty for
 /// Chilpa's own plugins and for repositories that are not on GitHub.
 fn third_party_by(third_party: &std::collections::HashSet<String>, entry: &chilpa_plugin::catalog::CatalogEntry) -> String {
@@ -721,13 +734,13 @@ mod tests {
     }
     fn wait_finished(center: &PluginCenter) -> Value {
         let deadline = Instant::now() + Duration::from_secs(10);
-        while center.view.working() != 0 {
+        while center.snapshot()["working"] != false {
             assert!(Instant::now() < deadline, "manager operation timed out");
             std::thread::sleep(Duration::from_millis(5));
         }
         center.snapshot()
     }
-    fn quiet_center(playback: bool) -> (PluginCenter, mpsc::Receiver<(String, Value)>) {
+    pub(super) fn quiet_center(playback: bool) -> (PluginCenter, mpsc::Receiver<(String, Value)>) {
         let (commands, received) = mpsc::sync_channel(2);
         let center = PluginCenter {
             commands: Arc::new(commands),
@@ -737,6 +750,7 @@ mod tests {
             refreshed: Arc::new(Mutex::new(Vec::new())),
             inbox: Arc::new(Mutex::new(Default::default())),
             playback: Arc::new(AtomicBool::new(playback)),
+            asking: Arc::default(),
         };
         (center, received)
     }
@@ -1021,14 +1035,6 @@ mod tests {
         assert_eq!(received.try_recv().unwrap().0, "tick");
         assert_eq!(received.try_recv().unwrap().0, "settings");
         assert!(received.try_recv().is_err());
-    }
-    #[test]
-    fn live_filters_combine_category_with_name_or_description() {
-        let query = json!({"query":"radio", "category":"music"});
-        assert!(matches_filter("Radio browser", "", "music", &query));
-        assert!(matches_filter("Guest", "Live RADIO", "music", &query));
-        assert!(!matches_filter("Radio browser", "", "tools", &query));
-        assert!(!matches_filter("Guest", "Unrelated", "music", &query));
     }
     #[test]
     fn maintenance_ignores_wasm_plugins_and_requests_left_after_uninstall() {
@@ -1334,53 +1340,4 @@ pub(crate) fn permission_review(root: &std::path::Path, id: &str) -> Result<Valu
     Ok(json!({"id":id,"name":manifest.name,"description":value["description"],"version":manifest.version,
         "permissions":manifest.permissions(),
         "revision":format!("{:x}", sha2::Sha256::digest(&bytes))}))
-}
-
-fn settings_completed(previous: &Value, current: &Value, action: &Value) -> bool {
-    action == "submit" || (previous["status"]["phase"] != "ready" && current["status"]["phase"] == "ready")
-}
-
-#[cfg(test)]
-mod grouping_tests {
-    use super::*;
-
-    #[test]
-    fn automatic_account_completion_refreshes_catalog_once() {
-        let pending = json!({"status":{"phase":"running"}});
-        let ready = json!({"status":{"phase":"ready"}});
-        assert!(settings_completed(&pending, &ready, &json!("settings")));
-        assert!(!settings_completed(&ready, &ready, &json!("settings")));
-        assert!(!settings_completed(&pending, &pending, &json!("settings")));
-        assert!(settings_completed(&ready, &ready, &json!("submit")));
-    }
-
-
-    fn row(id: &str, version: &str, repository: &str) -> Value {
-        json!({"id": id, "version": version, "repository_id": repository})
-    }
-
-    #[test]
-    fn a_plugin_in_two_catalogs_is_one_row_with_the_rest_under_older() {
-        let rows = latest_per_plugin(vec![
-            row("one", "0.1.18", "native"), row("two", "1.0.0", "native"),
-            row("one", "0.2.0", "third-party"), row("one", "0.1.9", "other"),
-        ]);
-        assert_eq!(rows.len(), 2);
-        assert_eq!((rows[0]["id"].as_str(), rows[0]["version"].as_str(), rows[0]["repository_id"].as_str()), (Some("one"), Some("0.2.0"), Some("third-party")));
-        let older: Vec<_> = rows[0]["older"].as_array().unwrap().iter().map(|row| row["version"].as_str().unwrap()).collect();
-        assert_eq!(older, ["0.1.18", "0.1.9"], "the newer of the rest comes first");
-        assert!(rows[1]["older"].as_array().unwrap().is_empty());
-    }
-
-    #[test]
-    fn versions_are_compared_as_numbers_not_as_text() {
-        let rows = latest_per_plugin(vec![row("one", "0.9.0", "a"), row("one", "0.10.0", "b")]);
-        assert_eq!(rows[0]["version"], "0.10.0");
-    }
-
-    #[test]
-    fn equal_or_unreadable_versions_keep_the_catalogs_order() {
-        let rows = latest_per_plugin(vec![row("one", "1.0.0", "a"), row("one", "1.0.0", "b"), row("one", "next", "c")]);
-        assert_eq!(rows[0]["repository_id"], "a");
-    }
 }

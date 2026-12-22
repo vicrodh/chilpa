@@ -22,7 +22,7 @@ P.Modal {
         ? (manager.view.operation === "install" ? I18n.tr("Installing plugin…", I18n.rev) : I18n.tr("Loading…", I18n.rev))
         : manager.view.error || ""
     property alias domains: domains.text
-    onClosed: { manager.selected = ""; if (mode === "permissions" && manager.view.approval) manager.command("cancel_permissions", {}) }
+    onClosed: { manager.selected = ""; if (mode === "settings" && plugin.settings === true) manager.command("settings_closed", {}); if (mode === "permissions" && manager.view.approval) manager.command("cancel_permissions", {}) }
     preferredWidth: Math.min(Metrics.settingsMaxWidth, parent ? parent.width - Metrics.modalInsets : Metrics.confirmWidth)
     Column {
         width: parent.width
@@ -163,7 +163,7 @@ P.Modal {
                     document: details.manager.settingsDocument
                     enabled: !details.manager.view.busy && !details.settingsLoading
                     onSubmitted: (action, values, scope) => details.manager.command("submit", {id: scope.plugin, submission: {revision: scope.revision, action: action, values: values}})
-                    onRefreshed: details.manager.command("settings", {id: details.plugin.id, refresh: true})
+                    waitOver: (details.manager.view.wait || {}).over === true
                     captures: details.manager.view.web_sign_in === true
                     onLinked: (url) => /^https?:\/\//i.test(url) ? Qt.openUrlExternally(url) : details.manager.command("settings", {id: details.plugin.id, page: url.replace(/^\//, "")})
                     onCaptured: (link) => details.manager.command("web_sign_in", {id: details.plugin.id, url: link.url, capture: link.capture,
