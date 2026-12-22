@@ -921,6 +921,7 @@ dependencies = [
  "chilpa-qt-mini",
  "chilpa-qt-offline",
  "chilpa-qt-pages",
+ "chilpa-qt-player",
  "chilpa-qt-playlists",
  "chilpa-qt-query",
  "chilpa-qt-server-playback",
@@ -1174,6 +1175,18 @@ dependencies = [
  "cxx-qt-build",
  "cxx-qt-lib",
  "serde_json",
+]
+
+[[package]]
+name = "chilpa-qt-player"
+version = "0.1.5"
+dependencies = [
+ "chilpa-api",
+ "chilpa-qt-kit",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
 ]
 
 [[package]]

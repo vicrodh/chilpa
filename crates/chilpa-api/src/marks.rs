@@ -104,41 +104,29 @@ impl Chilpa {
         rated(kind, id).is_some_and(|target| self.rate(target, stars))
     }
 
-    /// Marks what plays as a favorite, or takes the mark off. False when
-    /// nothing plays or it is not something that can be marked.
-    /// Whether what plays can be marked, and whether it is, for a heart
-    /// over it: (markable, favorite).
-    pub fn playing_favorite(&mut self) -> (bool, bool) {
+    /// The id of what plays, the one its marks go by: 0 when nothing does
+    /// or no list knows it.
+    pub fn playing_track_id(&mut self) -> i64 {
         if self.now.path.is_empty() {
-            return (false, false);
+            return 0;
         }
         let path = self.now.path.clone();
-        let Some(id) = self.rows_for_paths(&[path]).first().map(|track| track.id).filter(|id| *id != 0) else { return (false, false) };
-        let key = id.to_string();
-        match self.marks() {
-            Some(marks) if marks.markable("track", &key) => (true, marks.favorite("track", &key)),
-            _ => (false, false),
-        }
+        self.rows_for_paths(&[path]).first().map_or(0, |track| track.id)
     }
 
+    /// Marks what plays as a favorite, or takes the mark off. False when
+    /// nothing plays or it is not something that can be marked.
     pub fn like_playing(&mut self) -> bool {
         if !self.now.playing {
             return false;
         }
-        let path = self.now.path.clone();
-        let Some(id) = self.rows_for_paths(&[path]).first().map(|track| track.id).filter(|id| *id != 0) else { return false };
+        let id = self.playing_track_id();
+        if id == 0 {
+            return false;
+        }
         let key = id.to_string();
         let Some(marks) = self.marks().filter(|marks| marks.markable("track", &key)) else { return false };
         self.set_tracks_favorite(&[id], !marks.favorite("track", &key))
-    }
-
-    pub fn playing_favorite_pending(&self) -> bool {
-        if !self.source_favorites.has_pending() || self.now.path.is_empty() { return false; }
-        self.catalog.track_by_path(&self.now.path).is_some_and(|(track, _)| {
-            let reference = track.metadata["ref"].as_str().unwrap_or(&track.path);
-            let song = crate::source_catalog::song_of(reference);
-            self.source_favorites.pending(&track.plugin, song)
-        })
     }
 
     /// False when the kind is unknown or the mark could not be kept.

@@ -11,6 +11,7 @@ import app.chilpa.immersive
 import app.chilpa.waveform
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "qrc:/qt/qml/app/chilpa/qml/Components"
 import "../Components"
 import "qrc:/qt/qml/app/chilpa/controls/qml/Components" as Parts
 import "qrc:/qt/qml/app/chilpa/waveform/qml/Components" as Wave
@@ -181,6 +182,7 @@ Item {
         anchors.verticalCenter: body.verticalCenter
         spacing: Metrics.gap4
 
+        PlayingHeart { anchors.verticalCenter: parent.verticalCenter }
         // How the window looks: today the background behind it; the other
         // views of the player join this menu as they come.
         IconButton {

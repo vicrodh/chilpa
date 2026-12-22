@@ -69,6 +69,14 @@ Item {
         anchors.right: parent.right
         height: Card.microControls
 
+        // At the edge, where the transport's own centering does not see it.
+        MiniHeart {
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            side: Card.microButton
+            iconSize: Card.microIconShuffle
+            lightForeground: micro.lightForeground
+        }
         MiniTransport {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter

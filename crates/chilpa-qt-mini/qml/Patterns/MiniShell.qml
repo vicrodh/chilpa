@@ -65,7 +65,7 @@ Rectangle {
         case "playback.mute": if (!Player.volumeLocked) Player.chooseMuted(!Player.muted); break
         case "playback.shuffle": Player.toggleShuffle(); break
         case "playback.repeat": Player.cycleRepeat(); break
-        case "playback.favorite": Mini.likePlaying(); break
+        case "playback.favorite": Mini.likePlaying(); Ratings.refresh(); break
         case "playback.seekForward": Player.nudge(5); break
         case "playback.seekBack": Player.nudge(-5); break
         }

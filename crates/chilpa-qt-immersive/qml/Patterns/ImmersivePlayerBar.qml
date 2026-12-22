@@ -4,6 +4,7 @@ import QtQuick.Effects
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.immersive
+import app.chilpa.player
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives" as Kit
 import "../Primitives"
@@ -85,16 +86,17 @@ Item {
         border.color: Theme.color.immersiveGlassEdge
 
         GhostButton {
+            objectName: "immersiveHeart"
             x: Stage.ghostFirst
             y: Stage.ghostTop
-            glyph: Immersive.favorite ? Icons.heartFilled : Icons.heart
-            filled: Immersive.favorite
-            active: Immersive.favorite
-            able: Immersive.markable
-            busy: Immersive.favoritePending
+            glyph: active ? Icons.heartFilled : Icons.heart
+            filled: active
+            active: Ratings.favorite("track", PlayingMark.key, Ratings.rev)
+            able: PlayingMark.key !== "0" && Ratings.markable("track", PlayingMark.key, Ratings.rev)
+            busy: Ratings.pending("track", PlayingMark.key, Ratings.rev)
             clock: Pulse
             animationActive: root.opacity > 0
-            onClicked: Immersive.likePlaying()
+            onClicked: Ratings.setFavorite("track", PlayingMark.key, !active)
         }
         GhostButton {
             x: Stage.ghostFirst + Stage.ghostStep

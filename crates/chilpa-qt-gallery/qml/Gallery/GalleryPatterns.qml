@@ -9,6 +9,7 @@ import app.chilpa.kit
 import app.chilpa.controls
 import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns" as QueueTools
 import "qrc:/qt/qml/app/chilpa/controls/qml/Primitives" as Driving
+import "qrc:/qt/qml/app/chilpa/player/qml/Patterns"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
