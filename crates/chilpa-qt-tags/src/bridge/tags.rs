@@ -122,7 +122,7 @@ pub mod qobject {
     impl cxx_qt::Threading for Tags {}
 }
 
-use chilpa_qt_kit::{app, worker};
+use chilpa_qt_kit::{app, page_query};
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 use std::pin::Pin;
@@ -237,7 +237,7 @@ impl qobject::Tags {
     pub fn suggest(self: Pin<&mut Self>) {
         let state: serde_json::Value = serde_json::from_str(&app::with(|api| api.tags_mood_state_json())).unwrap_or_default();
         let mood = state["state"] == "ready";
-        worker::query(
+        page_query::query(
             self.qt_thread(),
             move |reader| reader.tags_suggestions_json(mood),
             |tags, doc| tags.suggested(QString::from(&doc)),

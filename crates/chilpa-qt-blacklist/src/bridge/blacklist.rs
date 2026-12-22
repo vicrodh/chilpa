@@ -95,7 +95,7 @@ pub mod qobject {
     impl cxx_qt::Threading for Blacklist {}
 }
 
-use chilpa_qt_kit::{app, worker};
+use chilpa_qt_kit::{app, page_query};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use std::pin::Pin;
@@ -164,7 +164,7 @@ impl qobject::Blacklist {
         self.as_mut().rust_mut().generation = generation;
         let tab = u8::try_from(*self.tab()).unwrap_or(0);
         let query = self.query().to_string();
-        worker::query(
+        page_query::query(
             self.qt_thread(),
             move |reader| reader.blacklist_json(tab, &query),
             move |list, doc| list.arrive(generation, Some(doc)),
