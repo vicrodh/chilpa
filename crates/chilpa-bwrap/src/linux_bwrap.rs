@@ -3,7 +3,8 @@
 
 use crate::flatpak::Exposed;
 use crate::linux::{canonical_directory, spawn};
-use crate::process::{log_errors, ChildProcess, LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE};
+use crate::errors::drain;
+use crate::process::{ChildProcess, LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE};
 use crate::{NativePaths, Unavailable};
 
 use chilpa_plugin::{bridge::BridgeError, native::NativeClient, pipe_transport::PipeTransport};
@@ -86,6 +87,8 @@ pub fn launch(paths: &RuntimePaths, guest: &Path, memory_bytes: usize) -> Result
     let libraries = canonical_directory(&paths.libraries)?;
     let adapter = canonical_directory(&paths.adapter)?;
     let guest = canonical_directory(guest)?;
+    // An installed package's folder has its id for a name.
+    let package = guest.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let mut command = Command::new(&paths.sandbox);
     command.env_clear().args(["--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL"])
         .arg("--ro-bind").arg(&system).arg("/usr");
@@ -102,10 +105,11 @@ pub fn launch(paths: &RuntimePaths, guest: &Path, memory_bytes: usize) -> Result
         .arg(format!("--as={memory_bytes}"))
         .args(["--nproc=0", "--nofile=64", "--fsize=1048576", "--cpu=120:120", "--core=0", "--",
             "/usr/bin/perl", "/bridge/worker.pl"])
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = spawn(command).map_err(|_| BridgeError::Disconnected)?;
     let input = child.stdin.take().ok_or(BridgeError::Disconnected)?;
     let output = child.stdout.take().ok_or(BridgeError::Disconnected)?;
+    if let Some(errors) = child.stderr.take() { drain(&package, "", errors); }
     Ok(PipeTransport::isolated(input, output, move || {
         // The PID namespace dies with its init, and nproc prevents the guest
         // from creating siblings that retain its pipes or memory budget.
@@ -202,7 +206,7 @@ fn launch_with(paths: &NativePaths, export: Option<Exposed>, name: &str, memory_
     let input = child.stdin.take().ok_or(BridgeError::Disconnected)?;
     let output = child.stdout.take().ok_or(BridgeError::Disconnected)?;
     // What the plugin prints goes to the log under its name.
-    if let Some(errors) = child.stderr.take() { log_errors(name, errors); }
+    if let Some(errors) = child.stderr.take() { drain(name, "", errors); }
     let process = Arc::new(ChildProcess::new(child, false));
     let ended = process.clone();
     let client = NativeClient::start(input, output, move || { ended.terminate(); ended.wait(); }, notice);

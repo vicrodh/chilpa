@@ -18,7 +18,8 @@ impl Keys {
             return known;
         }
         let read = self.headers_file(instance).filter(|file| file.exists()).map(|file| {
-            std::fs::read(&file).ok().and_then(|sealed| self.secrets()?.open_sealed(&sealed).ok()).and_then(|plain| serde_json::from_slice(&plain).ok())
+            std::fs::read(&file).ok().and_then(|sealed| self.secrets()?.open_sealed(&sealed).ok())
+                .inspect(|plain| chilpa_diagnostics::secrets::remember_sealed(plain)).and_then(|plain| serde_json::from_slice(&plain).ok())
         });
         let found: Vec<(String, String)> = match read {
             None => Vec::new(),

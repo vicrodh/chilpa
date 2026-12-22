@@ -1,5 +1,6 @@
 //! Seatbelt confines each worker to its own package, state and cache.
-use crate::process::{log_errors, ChildProcess, LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE};
+use crate::errors::drain;
+use crate::process::{ChildProcess, LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE};
 use crate::{NativePaths, Unavailable};
 use chilpa_plugin::{bridge::BridgeError, native::NativeClient};
 use std::{ffi::OsString, path::{Path, PathBuf}, process::{Command, Stdio}, sync::Arc};
@@ -127,7 +128,7 @@ impl NativeLauncher for Seatbelt {
         let mut child = sandboxed.spawn().map_err(|_| BridgeError::Disconnected)?;
         let input = child.stdin.take().ok_or(BridgeError::Disconnected)?;
         let output = child.stdout.take().ok_or(BridgeError::Disconnected)?;
-        if let Some(errors) = child.stderr.take() { log_errors(name, errors); }
+        if let Some(errors) = child.stderr.take() { drain(name, "", errors); }
         // The process leads its own group (`setpgid` above), and the sandbox
         // also denies it forks.
         let process = Arc::new(ChildProcess::new(child, true));

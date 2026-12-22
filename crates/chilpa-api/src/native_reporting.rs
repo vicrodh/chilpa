@@ -70,7 +70,7 @@ impl Reports {
                     let natives = natives.upgrade()?;
                     let client = natives.client(plugin)?;
                     let started = event["kind"] == "started";
-                    let answer = client.call("playback.event", event, Duration::from_secs(2)).ok()?;
+                    let answer = chilpa_diagnostics::failures::asked(plugin, "playback.event", || client.call("playback.event", event, Duration::from_secs(2))).ok()?;
                     if answer["accepted"] == true { if started { natives.history_changed(plugin); } Some(Receipt::Accepted) }
                     else if answer["accepted"] == false && answer["discard"] == true { Some(Receipt::Discard) }
                     else { None }

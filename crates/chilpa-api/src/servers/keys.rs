@@ -120,6 +120,7 @@ impl Keys {
             _ => "unreadable-file",
         })?;
         let plain = self.secrets().ok_or("no-box")?.open_sealed(&sealed).map_err(|e| e.kind())?;
+        chilpa_diagnostics::secrets::remember_sealed(&plain);
         serde_json::from_slice(&plain).map_err(|_| "bad-json")
     }
 
@@ -162,6 +163,7 @@ impl Keys {
     /// Seals `plain` into `file`, whole or not at all.
     fn seal_to(&self, file: &Path, plain: &[u8]) -> Result<(), &'static str> {
         let secrets = self.secrets().ok_or("no-box")?;
+        chilpa_diagnostics::secrets::remember_sealed(plain);
         let sealed = secrets.seal(plain).map_err(|e| e.kind())?;
         let dir = file.parent().ok_or("bad-instance")?;
         std::fs::create_dir_all(dir).map_err(|_| "unwritable-folder")?;

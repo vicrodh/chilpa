@@ -1,9 +1,8 @@
-//! What every process backend shares: the launcher contract, the handle on
-//! a started process and the reader of its standard error.
+//! What every process backend shares: the launcher contract and the handle on
+//! a started process.
 
 use crate::{Incompatible, NativePaths, Unavailable};
 use chilpa_plugin::{bridge::BridgeError, native::NativeClient};
-use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 #[cfg(unix)]
 use std::process::Child;
@@ -15,10 +14,6 @@ use std::sync::Mutex;
 pub(crate) const DATA_DIR_VARIABLE: &str = "CHILPA_PLUGIN_DATA_DIR";
 /// What a plugin reads before `initialize` to find its cache folder.
 pub(crate) const CACHE_DIR_VARIABLE: &str = "CHILPA_PLUGIN_CACHE_DIR";
-
-/// Longest piece of a plugin's standard error logged as one line. A longer
-/// line is logged in pieces, so one that never ends cannot grow its buffer.
-const ERROR_PIECE: u64 = 8192;
 
 /// What the plugin sends on its own, such as a log line or a host request.
 pub type Notice = Box<dyn Fn(&str, &serde_json::Value) + Send + 'static>;
@@ -139,40 +134,18 @@ impl NativeProcess for ChildProcess {
     }
 }
 
-/// Logs what a plugin prints on its standard error under its name.
-pub(crate) fn log_errors(name: &str, errors: impl Read + Send + 'static) {
-    let name = name.to_string();
-    let _ = std::thread::Builder::new().name("chilpa-native-err".into()).spawn(move || {
-        error_lines(errors, |line| eprintln!("plugin[{name}]: {line}"));
-    });
-}
-
-fn error_lines(errors: impl Read, mut each: impl FnMut(&str)) {
-    let mut errors = BufReader::new(errors);
-    let mut line = Vec::new();
-    loop {
-        line.clear();
-        if errors.by_ref().take(ERROR_PIECE).read_until(b'\n', &mut line).unwrap_or(0) == 0 { break; }
-        each(String::from_utf8_lossy(&line).trim_end());
-    }
-}
-
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    #[cfg(unix)]
     use std::process::{Command, Stdio};
-    #[cfg(unix)]
     use std::time::{Duration, Instant};
 
-    #[cfg(unix)]
     fn shell(script: &str) -> Child {
         Command::new("/bin/sh").args(["-c", script])
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap()
     }
 
     #[test]
-    #[cfg(unix)]
     fn a_process_that_exits_is_seen_before_its_pipes_close() {
         // The background command keeps the pipe after the shell exits.
         let mut child = shell("sleep 3 & exit 0");
@@ -190,7 +163,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
     fn ending_and_waiting_twice_is_harmless() {
         let process = ChildProcess::new(shell("exec sleep 30"), false);
         assert!(process.alive());
@@ -200,15 +172,5 @@ mod tests {
         process.wait();
         assert!(!process.alive());
         process.terminate();
-    }
-
-    #[test]
-    fn a_long_error_line_is_logged_in_bounded_pieces() {
-        let long = "x".repeat(20_000);
-        let mut pieces = Vec::new();
-        error_lines(std::io::Cursor::new(format!("{long}\nnext\n")), |piece| pieces.push(piece.to_string()));
-        assert!(pieces.iter().all(|piece| piece.len() as u64 <= ERROR_PIECE), "{:?}", pieces.iter().map(String::len).collect::<Vec<_>>());
-        assert_eq!(pieces.last().map(String::as_str), Some("next"));
-        assert_eq!(pieces[..pieces.len() - 1].concat(), long, "nothing of the long line is lost");
     }
 }

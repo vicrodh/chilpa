@@ -102,14 +102,14 @@ impl WorkerLauncher for FlatpakWorker {
             self.perl.as_os_str(), worker.as_os_str()];
         let (child_input, input) = std::io::pipe().map_err(|_| BridgeError::Disconnected)?;
         let (output, child_output) = std::io::pipe().map_err(|_| BridgeError::Disconnected)?;
-        let errors = std::fs::OpenOptions::new().write(true).open("/dev/null").map_err(|_| BridgeError::Disconnected)?;
+        let (errors, child_errors) = std::io::pipe().map_err(|_| BridgeError::Disconnected)?;
         let mut readable = vec![guest.fd.as_fd()];
         readable.extend(handed.iter().map(|exposed| exposed.fd.as_fd()));
         let request = Spawn {
             cwd: &guest.path,
             argv,
             env,
-            stdio: [child_input.as_fd(), child_output.as_fd(), errors.as_fd()],
+            stdio: [child_input.as_fd(), child_output.as_fd(), child_errors.as_fd()],
             descriptors: Vec::new(),
             network: false,
             writable: Vec::new(),
@@ -120,7 +120,9 @@ impl WorkerLauncher for FlatpakWorker {
             BridgeError::Disconnected
         })?;
         drop(request);
-        drop((child_input, child_output, errors));
+        drop((child_input, child_output, child_errors));
+        // An installed package's folder has its id for a name.
+        crate::errors::drain(&guest.path.file_name().unwrap_or_default().to_string_lossy(), "", errors);
         Ok(Box::new(PipeTransport::isolated(input, output, move || { process.terminate(); process.wait(); })))
     }
 }
