@@ -115,7 +115,7 @@ fn ready(output: &mut std::io::PipeReader, bound: Duration) -> bool {
     }
 }
 
-/// What the plugin starts with, the environment being otherwise empty.
+/// What the plugin starts with: the runner hands on these and no other.
 fn environment(data: &Path, cache: &Path) -> Result<Vec<(&'static str, String)>, BridgeError> {
     Ok(vec![
         ("PATH", "/usr/bin".into()),
@@ -294,7 +294,7 @@ impl NativeLauncher for Flatpak {
         drop((child_input, child_output, child_errors, child_started));
         log_errors(name, errors);
         if !ready(&mut started, READY_WAIT) {
-            eprintln!("flatpak: plugin {name} did not start: its runner refused it or could not execute it, its reason above, or said nothing within {} s",
+            eprintln!("flatpak: plugin {name} did not start: its sandbox could not be started, or its runner refused it or could not execute it, the reason above, or nothing was said within {} s",
                 READY_WAIT.as_secs());
             process.terminate();
             process.wait();

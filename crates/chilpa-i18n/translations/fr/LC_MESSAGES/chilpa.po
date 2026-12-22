@@ -2296,6 +2296,9 @@ msgstr ""
 msgid "Conductors credited across your recordings and works."
 msgstr ""
 
+msgid "Config files from an earlier run are in place"
+msgstr "Des fichiers de configuration d'une exécution précédente sont en place"
+
 msgid "Config files you can create:"
 msgstr "Fichiers de configuration que vous pouvez créer :"
 
@@ -4247,6 +4250,9 @@ msgstr "Identité et provenance"
 
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr "Si c'est votre première source de musique, nous vous conseillons d'attendre la fin. Ce qui est déjà apparu peut être écouté en attendant."
+
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr "Si vous avez déjà utilisé cet assistant : désactivez les fichiers précédents"
 
 msgid "Ignore existing sidecars"
 msgstr "Ignorer les fichiers annexes existants"
@@ -6741,8 +6747,8 @@ msgstr "Choisissez un thème ou gardez Système pour suivre votre bureau, choisi
 msgid "Pick at least one tag for the list."
 msgstr "Choisissez au moins un tag pour la liste."
 
-msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
-msgstr "Choisit chaque morceau suivant proche du précédent : un genre en commun, une année proche, un tempo et une sonie semblables, et jamais deux fois de suite le même artiste. Cela commence une fois la bibliothèque lue pour la première fois. Lire un album ou une playlist garde son ordre."
+msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."
+msgstr "Choisit chaque morceau suivant proche du précédent : un genre en commun, une année proche, un tempo et une sonie semblables, et jamais deux fois de suite le même artiste. Cela commence une fois la bibliothèque lue pour la première fois."
 
 msgid "Pictures"
 msgstr "Images"
@@ -9977,6 +9983,9 @@ msgstr "Les codes-barres de ces disques sont envoyés à MusicBrainz."
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "Les ISRC de ces pistes sont envoyés à MusicBrainz."
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr "Ils modifient PipeWire pour tous les programmes, pas seulement pour Chilpa. Si le son a cessé de fonctionner après les avoir appliqués, désactivez-les avec la commande ci-dessous : elle les renomme pour qu'ils ne soient plus chargés."
+
 msgid "Third-party"
 msgstr "Tiers"
 
@@ -10024,6 +10033,9 @@ msgstr ""
 
 msgid "This candidate proposal is invalid."
 msgstr ""
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
+msgstr "Les fréquences de cette carte n'ont pas pu être lues : l'ensemble courant est supposé et aucun fichier ne les fixe sur le DAC."
 
 msgid "This chapter format is not supported."
 msgstr "Ce format de chapitres n'est pas pris en charge."
@@ -10411,6 +10423,9 @@ msgstr "Pour bloquer un genre, ouvrez son menu et choisissez Bloquer ce genre."
 
 msgid "To block an album, open its menu and choose Block this album."
 msgstr "Pour bloquer un album, ouvrez son menu et choisissez Bloquer cet album."
+
+msgid "To go back: switch the wizard's config files off"
+msgstr "Pour revenir en arrière : désactiver les fichiers de configuration de l'assistant"
 
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "Pour masquer un artiste, accédez à sa page et utilisez le menu."

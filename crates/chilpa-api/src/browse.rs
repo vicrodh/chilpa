@@ -1239,13 +1239,15 @@ impl Chilpa {
         (output, false)
     }
 
-    /// Plays those files as the queue, starting at `start`. What comes before
-    /// it stays in the queue, so going back reaches it.
+    /// Plays those files as the queue. Shuffle turns shuffle on and starts
+    /// anywhere in the list. Play leaves shuffle as it was, as QBZ's Play
+    /// does: on, the list starts at its first track and the rest of it is
+    /// shuffled.
     pub fn play_list(&mut self, paths: &[String], shuffled: bool) {
         let kept = self.playable(paths);
         if kept.is_empty() { return; }
-        self.shuffle = shuffled;
-        let first = self.replace_queue_from(kept, None);
+        self.shuffle |= shuffled;
+        let first = self.replace_queue_from(kept, if shuffled { None } else { Some(0) });
         let (device, exact) = self.chosen_output();
         self.spawn(first, &device, exact);
     }

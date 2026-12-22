@@ -56,6 +56,26 @@ fn byte_string(text: impl AsRef<OsStr>) -> Vec<u8> {
     bytes
 }
 
+/// A version 7 portal is not asked to clear the environment, so the sandbox
+/// starts from Chilpa's: the plugin's own variables must survive the list of
+/// names to unset, which carries HOME, PATH and TMPDIR when Chilpa has them.
+#[test]
+fn behind_a_version_7_portal_a_plugin_still_gets_the_variables_it_is_started_with() {
+    let bus = PrivateBus::start();
+    let fake = FakePortal::serve(&bus, 7);
+    let fixture = Fixture::new();
+    let base = fixture.base();
+    let flatpak = Flatpak::on(bus.bus(), fixture.runner.clone());
+    let launched = flatpak.launch(&fixture.paths, "test", MEMORY, false, quiet()).unwrap();
+    let (data, cache) = (base.join("data"), base.join("cache"));
+    assert_eq!(launched.client.call("inspect", json!({}), Duration::from_secs(5)).unwrap(),
+        json!({"data": data, "cache": cache, "home": data, "temporary": cache.join("tmp"), "cwd": data}));
+    let spawned = fake.spawned().remove(0);
+    assert_eq!(spawned.flags, SANDBOX | WATCH_BUS | NO_NETWORK);
+    let unset = spawned.unset_env.expect("it names what to unset");
+    assert!(spawned.env.keys().all(|name| !unset.contains(name)), "{unset:?}");
+}
+
 #[test]
 fn a_plugin_gets_its_folders_as_descriptors_and_is_told_their_paths() {
     let bus = PrivateBus::start();

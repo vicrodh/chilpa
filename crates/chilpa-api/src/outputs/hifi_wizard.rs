@@ -44,6 +44,7 @@ struct ConfigRow {
     pipewire_conf: String,
     pulse_conf: String,
     wireplumber_conf: String,
+    rates_assumed: bool,
     expanded: bool,
 }
 
@@ -85,6 +86,12 @@ struct Doc {
     backup_cmd: String,
     restart_cmd: String,
     created_paths: Vec<String>,
+    /// Switches the wizard's files off and restarts: the way back.
+    undo_cmd: String,
+    /// Switches them off alone: the review runs it before it writes.
+    switch_off_cmd: String,
+    /// An earlier run's files are in place.
+    installed: bool,
 }
 
 /// One format's test track: the library's file, or none yet.
@@ -218,6 +225,7 @@ impl Chilpa {
                 if !s.doc.restart_cmd.is_empty() {
                     s.doc.restart_cmd = core::restart_command_for(s.doc.init_index);
                 }
+                s.doc.undo_cmd = core::undo_command_for(s.doc.init_index);
             }),
             "runDetect" => {
                 change(|s| s.doc.detecting = true);
@@ -262,7 +270,7 @@ impl Chilpa {
                         s.doc.created_paths = core::created_paths(&configs);
                         s.doc.dac_configs = configs
                             .into_iter()
-                            .map(|d| ConfigRow { name: d.name, node_name: d.node_name, pipewire_conf: d.pipewire_conf, pulse_conf: d.pulse_conf, wireplumber_conf: d.wireplumber_conf, expanded: single })
+                            .map(|d| ConfigRow { name: d.name, node_name: d.node_name, pipewire_conf: d.pipewire_conf, pulse_conf: d.pulse_conf, wireplumber_conf: d.wireplumber_conf, rates_assumed: d.rates_assumed, expanded: single })
                             .collect();
                         s.doc.backup_cmd = core::BACKUP_CMD.to_string();
                         s.doc.restart_cmd = core::restart_command_for(s.doc.init_index);
@@ -360,6 +368,7 @@ impl Chilpa {
         let sandbox = core::sandbox_name();
         change(|s| {
             let seq = s.doc.open_seq.wrapping_add(1);
+            let init_index = core::detected_init_index();
             *s = State {
                 revision: s.revision,
                 doc: Doc {
@@ -368,7 +377,9 @@ impl Chilpa {
                     distro_options: core::distro_options(),
                     distro_index: core::detected_distro_index(),
                     init_options: core::init_options(),
-                    init_index: core::detected_init_index(),
+                    init_index,
+                    undo_cmd: core::undo_command_for(init_index),
+                    switch_off_cmd: core::switch_off_command(),
                     sandboxed: !sandbox.is_empty(),
                     sandbox_name: sandbox.to_string(),
                     health_summary: chilpa_i18n::t("Checking your audio stack…"),
@@ -381,7 +392,9 @@ impl Chilpa {
         background("open", || {
             let health = core::probe_health();
             let (tracks, lines) = find_tracks();
+            let installed = core::installed();
             change(|s| {
+                s.doc.installed = installed;
                 s.health = Some(health);
                 recompute_check(s);
                 s.tracks = tracks;
@@ -420,7 +433,7 @@ mod tests {
     fn the_document_reads_as_the_modal_expects() {
         let doc = Doc { open: true, open_seq: 2, any_dac_selected: true, ..Doc::default() };
         let json: serde_json::Value = serde_json::to_value(&doc).unwrap();
-        for key in ["open", "openSeq", "distroOptions", "healthOk", "candidates", "anyDacSelected", "manualValid", "testPlaying", "testTracks", "dacConfigs", "backupCmd", "restartCmd", "createdPaths"] {
+        for key in ["open", "openSeq", "distroOptions", "healthOk", "candidates", "anyDacSelected", "manualValid", "testPlaying", "testTracks", "dacConfigs", "backupCmd", "restartCmd", "createdPaths", "undoCmd", "switchOffCmd", "installed"] {
             assert!(json.get(key).is_some(), "{key}");
         }
     }

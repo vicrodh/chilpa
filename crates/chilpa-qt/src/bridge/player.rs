@@ -351,8 +351,8 @@ impl qobject::Player {
     }
 
     pub fn toggle_shuffle(mut self: Pin<&mut Self>) {
-        let on = !self.rust().shuffle;
-        app::with(|api| api.set_shuffle(on));
+        // From what the facade holds: a list's Shuffle turns it on too.
+        let on = app::with(|api| { let on = !api.shuffle(); api.set_shuffle(on); on });
         self.as_mut().set_shuffle(on);
         // Shuffling replaces the mix.
         self.as_mut().set_automix(false);
@@ -373,12 +373,19 @@ impl qobject::Player {
     fn tick(mut self: Pin<&mut Self>) {
         let lyrics_shown = self.rust().lyrics_shown;
         let origin_seen = &self.rust().origin_seen;
-        let (now, origin, changed, casting, remote, queue_busy, outputs_rev, channel_rev, volume_rev) = app::with(|api| {
+        let (now, origin, changed, casting, remote, queue_busy, outputs_rev, channel_rev, volume_rev, modes) = app::with(|api| {
             let now = chilpa_api::playback_view::PlaybackView::read(api.poll(), lyrics_shown);
             let origin = (api.playing_origin() != origin_seen.as_ref())
                 .then(|| (api.playing_origin().cloned(), api.playing_origin_json()));
-            (now, origin, api.library_changed(), api.cast_destination().is_some(), api.source_revisions(), api.queue_busy(), api.outputs_revision(), api.channel_offer_revision(), api.volume_revision())
+            (now, origin, api.library_changed(), api.cast_destination().is_some(), api.source_revisions(), api.queue_busy(), api.outputs_revision(), api.channel_offer_revision(), api.volume_revision(),
+                (api.shuffle(), api.automix_on(), api.repeat() as i32))
         });
+        // A list's Shuffle, a mix, another queue: the buttons show what the
+        // facade holds, whoever changed it.
+        let (shuffle, mix, repeat) = modes;
+        if shuffle != self.rust().shuffle { self.as_mut().set_shuffle(shuffle); }
+        if mix != self.rust().automix { self.as_mut().set_automix(mix); }
+        if repeat != self.rust().repeat { self.as_mut().set_repeat(repeat); }
         // The stacks answered, or a card came or went: the route follows, and the panel tells the lists.
         if chilpa_qt_controls::bridge::audio_output::publish(outputs_rev, channel_rev) { self.as_mut().read_route(); }
         if let Some((seen, json)) = origin {
@@ -406,9 +413,6 @@ impl qobject::Player {
             self.as_mut().read_volume();
             self.as_mut().rust_mut().shown = now.path.clone();
             self.as_mut().rust_mut().shown_art = now.artwork_path.clone();
-            // A new queue drops the mix; the switch follows.
-            let mix = app::with(|api| api.automix_on());
-            self.as_mut().set_automix(mix);
             self.as_mut().set_title(QString::from(&now.title));
             self.as_mut().set_artist(QString::from(&now.artist));
             self.as_mut().set_album(QString::from(&now.album));

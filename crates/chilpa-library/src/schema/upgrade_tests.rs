@@ -720,6 +720,33 @@ fn a_kill_right_after_the_marker_keeps_both_copies_of_the_library_from_before() 
 }
 
 #[test]
+fn v66_on_disk_upgrades_to_an_index_for_addresses_and_the_step_runs_again_harmlessly() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("library.db");
+    at(&path, 66);
+    // Analyzed by a scan: statistics for every index but the new one.
+    Connection::open(&path).unwrap().execute_batch("ANALYZE").unwrap();
+    upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
+    assert_eq!(version_of(&path), VERSION);
+
+    let db = Connection::open(&path).unwrap();
+    let indexed = |db: &Connection| -> i64 {
+        db.query_row("SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'tracks_external_id'", [], |r| r.get(0)).unwrap()
+    };
+    let stats = |db: &Connection| -> (i64, String) {
+        let rows = db.query_row("SELECT count(*) FROM sqlite_stat1", [], |r| r.get(0)).unwrap();
+        (rows, db.query_row("SELECT stat FROM sqlite_stat1 WHERE idx = 'tracks_external_id'", [], |r| r.get(0)).unwrap())
+    };
+    assert_eq!(indexed(&db), 1);
+    let analyzed = stats(&db);
+    assert_eq!(analyzed.1, "1 1", "the index carries its own statistics");
+    db.execute_batch(track_addresses::MIGRATION_V71).unwrap();
+    assert_eq!(indexed(&db), 1, "run again, it builds nothing more");
+    assert_eq!(stats(&db), analyzed);
+    assert_eq!(db.query_row("SELECT title FROM tracks WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap(), "Song");
+}
+
+#[test]
 fn v65_with_classical_data_upgrades_additively_to_v66() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("library.db");
@@ -765,7 +792,7 @@ fn v65_with_classical_data_upgrades_additively_to_v66() {
         })
         .unwrap();
     assert_eq!(record, (1, "Wolfgang Amadeus Mozart".to_string(), "rollup".to_string()));
-    // V67 shows the conductor V65 kept until the file is read again.
+    // V69 shows the conductor V65 kept until the file is read again.
     let credited: (String, String) = db.query_row("SELECT role, name FROM track_credits WHERE track_id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     assert_eq!(credited, ("conductor".to_string(), "Sir Georg Solti".to_string()));
     let _: (Option<String>, Option<String>) = db.query_row("SELECT mbid, sort_name FROM composers WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
@@ -932,7 +959,7 @@ fn a_v65_library_seeds_its_credits_from_its_names_and_rebuilds_like_a_new_one() 
     stop_at(&db, 65);
     db.execute_batch(V65_SHELF).unwrap();
     // V66 marks every file with a composer for its works and roles, and the
-    // scan after it reads them; what is measured is that V67 marks none.
+    // scan after it reads them; what is measured is that V69 marks none.
     db.execute_batch(super::compositions_v2::MIGRATION_V66).unwrap();
     db.execute_batch("PRAGMA user_version = 66; UPDATE tracks SET release_evidence_read = 1;").unwrap();
     drop(db);

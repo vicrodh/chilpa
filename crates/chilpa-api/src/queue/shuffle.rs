@@ -11,6 +11,8 @@
 
 use crate::Chilpa;
 
+pub(crate) mod later;
+
 /// The toggles under Playback.
 pub const WORKS: &str = "playback.shuffleWorks";
 pub const SMOOTH: &str = "playback.smoothShuffle";
@@ -21,6 +23,10 @@ const HANDFUL: usize = 48;
 /// A queue longer than this is shuffled plainly: reading what weighs for
 /// each of its tracks would hold the window.
 const WEIGHED_AT_MOST: usize = 20_000;
+/// Up to this many tracks are weighed on the calling thread, the window's
+/// for Play. More start on a plain shuffle and are weighed on a thread of
+/// their own (`later.rs`).
+const WEIGHED_HERE_AT_MOST: usize = 1_000;
 
 /// What the order knows of one track of the queue.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -178,6 +184,96 @@ pub(crate) fn order(facts: &[Facts], first: Option<usize>, works: bool, smooth: 
     out
 }
 
+/// Any order of `len` positions, `first` first.
+fn plain(len: usize, first: Option<usize>, seed: u64) -> Vec<usize> {
+    let mut positions = chilpa_core::queue_playback::shuffled(len, seed);
+    if let Some(at) = first.and_then(|first| positions.iter().position(|&at| at == first)) {
+        positions.swap(0, at);
+    }
+    positions
+}
+
+/// What the order knows of each of `paths`; a track the library does not
+/// hold has no facts and goes on its own.
+pub(crate) fn facts_of(lib: &chilpa_library::Library, paths: &[String], smooth: bool) -> Vec<Facts> {
+    let found = lib.shuffle_tracks_by_paths(paths).unwrap_or_else(|_| vec![None; paths.len()]);
+    let ids: Vec<i64> = found.iter().flatten().map(|track| track.id).collect();
+    let close = if smooth { lib.closeness_for(&ids, chilpa_core::analysis_job::ANALYZER).unwrap_or_default() } else { Default::default() };
+    found
+        .iter()
+        .map(|track| {
+            let Some(track) = track else { return Facts::default() };
+            let composers: Vec<String> = track.composers.split(", ").filter(|c| !c.is_empty()).map(str::to_string).collect();
+            let work = track.work.clone().filter(|w| !w.trim().is_empty())
+                .or_else(|| chilpa_library::work_titles::work_from_title(&track.title, &composers));
+            let unknown = serde_json::json!(track.album_id.unwrap_or(-track.id));
+            let close = close.get(&track.id).cloned().unwrap_or_default();
+            Facts {
+                work: work.map(|work| chilpa_library::store::compositions::work_key(&work, &composers, unknown)),
+                artist: track.artist.clone(),
+                year: close.year,
+                genres: close.genres,
+                bpm: close.bpm,
+                lufs: close.loudness_lufs,
+            }
+        })
+        .collect()
+}
+
+/// Each index below `len` once, where it first comes.
+fn once_each(indices: impl IntoIterator<Item = usize>, len: usize) -> Vec<usize> {
+    let mut seen = vec![false; len];
+    indices.into_iter().filter(|&index| index < len && !std::mem::replace(&mut seen[index], true)).collect()
+}
+
+/// How much of `walk` stands behind the playing track, the track
+/// included: none when nothing plays.
+fn behind(walk: &[usize], current: Option<usize>) -> usize {
+    current.and_then(|current| walk.iter().position(|&index| index == current)).map_or(0, |at| at + 1)
+}
+
+/// What is left to play of `walk`, from the playing track on, in the order
+/// it was queued: all of it when nothing plays.
+pub(crate) fn left(walk: &[usize], current: Option<usize>) -> Vec<usize> {
+    let mut left = walk[behind(walk, current).saturating_sub(1)..].to_vec();
+    left.sort_unstable();
+    left
+}
+
+/// The order shuffle turns on to: the queue as walked up to the playing
+/// track stays behind it, and `shuffled`, what was left, follows.
+pub(crate) fn ahead(walk: &[usize], current: Option<usize>, shuffled: Vec<usize>) -> Vec<usize> {
+    once_each(walk[..behind(walk, current)].iter().copied().chain(shuffled), walk.len())
+}
+
+/// The order a queue that ran out shuffles to: the track that played
+/// `last` stays behind, heard, and `shuffled`, all the rest, follows it.
+fn after(last: usize, shuffled: Vec<usize>, len: usize) -> Vec<usize> {
+    once_each(std::iter::once(last).chain(shuffled), len)
+}
+
+/// The order shuffle turns off to: what the shuffle walked up to the
+/// playing track stays behind it, and the rest goes back to `linear`, the
+/// order it had before. What `linear` does not hold follows in the order
+/// it was queued.
+pub(crate) fn in_order(walk: &[usize], linear: &[usize], current: Option<usize>) -> Vec<usize> {
+    once_each(walk[..behind(walk, current)].iter().chain(linear).copied().chain(0..walk.len()), walk.len())
+}
+
+/// `linear`, of a queue of `len`, for what is left once only `kept` stays,
+/// `kept[n]` becoming index n: the same order, of what stayed. An empty
+/// `linear` is the order things were queued in.
+pub(crate) fn kept_order(linear: &[usize], len: usize, kept: &[usize]) -> Vec<usize> {
+    let mut to = vec![None; len];
+    for (new, &old) in kept.iter().enumerate() {
+        if let Some(slot) = to.get_mut(old) {
+            *slot = Some(new);
+        }
+    }
+    let place = |old: usize| to.get(old).copied().flatten();
+    if linear.is_empty() { (0..len).filter_map(place).collect() } else { linear.iter().copied().filter_map(place).collect() }
+}
+
 impl Chilpa {
     /// Whether a work's movements stay together in a shuffle. On unless
     /// turned off: it changes nothing for a queue without works.
@@ -192,17 +288,50 @@ impl Chilpa {
 
     /// The shuffled order of the queue, `first` first.
     pub(crate) fn shuffle_order(&mut self, first: Option<usize>, seed: u64) -> Vec<usize> {
-        let len = self.queue.len();
+        let all: Vec<usize> = (0..self.queue.len()).collect();
+        self.shuffle_tracks(&all, first, seed)
+    }
+
+    /// `walk`, the order the queue is walked in, shuffled from the track in
+    /// front of the window on: what was walked up to it stays behind it, the
+    /// track opens what is shuffled, and rows taken out go last, since
+    /// chained in they would leave a seam. With nothing in front, all of it
+    /// is shuffled with no opener, as QBZ shuffles a queue nothing plays in
+    /// (`regenerate_shuffle_order_internal`, `qbz-player/src/queue.rs`);
+    /// a queue that ran out keeps the track heard last behind, out of it.
+    pub(crate) fn shuffle_ahead(&mut self, walk: &[usize]) -> Vec<usize> {
+        let at = self.now.index;
+        let current = (!self.queue_ran_out()).then_some(at);
+        let last = self.queue_ended().then_some(at);
+        let (left, out): (Vec<usize>, Vec<usize>) = left(walk, current).into_iter()
+            .filter(|&i| Some(i) != last)
+            .partition(|&i| Some(i) == current || !self.removed.get(i).copied().unwrap_or(false));
+        let mut shuffled = self.shuffle_tracks(&left, current, seed_now());
+        shuffled.extend(out);
+        match last { Some(last) => after(last, shuffled, walk.len()), None => ahead(walk, current, shuffled) }
+    }
+
+    /// `tracks` of the queue shuffled, `first` first. Only they are weighed:
+    /// a smooth chain of what is left to play has no seam where a track
+    /// already heard stood.
+    pub(crate) fn shuffle_tracks(&mut self, tracks: &[usize], first: Option<usize>, seed: u64) -> Vec<usize> {
+        // A shuffle asked for now replaces one still being weighed.
+        self.shuffle_later = None;
         let (works, smooth) = (self.shuffle_works(), self.smooth_shuffle() && self.library_read_once());
-        if (!works && !smooth) || len > WEIGHED_AT_MOST {
-            let mut order = chilpa_core::queue_playback::shuffled(len, seed);
-            if let Some(at) = first.and_then(|first| order.iter().position(|&index| index == first)) {
-                order.swap(0, at);
+        let first = first.and_then(|first| tracks.iter().position(|&index| index == first));
+        let positions = if (!works && !smooth) || tracks.len() > WEIGHED_AT_MOST {
+            plain(tracks.len(), first, seed)
+        } else if tracks.len() > WEIGHED_HERE_AT_MOST {
+            let positions = plain(tracks.len(), first, seed);
+            if self.weigh_later(tracks, &positions, works, smooth, seed) {
+                positions
+            } else {
+                order(&self.queue_facts(tracks, smooth), first, works, smooth, seed)
             }
-            return order;
-        }
-        let facts = self.queue_facts(smooth);
-        order(&facts, first, works, smooth, seed)
+        } else {
+            order(&self.queue_facts(tracks, smooth), first, works, smooth, seed)
+        };
+        positions.into_iter().map(|at| tracks[at]).collect()
     }
 
     /// Whether a folder was scanned or a server synced, once.
@@ -212,33 +341,13 @@ impl Chilpa {
             || lib.servers().is_ok_and(|servers| servers.iter().any(|server| server.synced_at.is_some()))
     }
 
-    /// What the order knows of each track of the queue; a track the library
-    /// does not hold has no facts and goes on its own.
-    fn queue_facts(&mut self, smooth: bool) -> Vec<Facts> {
-        let paths = self.queue.clone();
-        let Some(lib) = self.library() else { return vec![Facts::default(); paths.len()] };
-        let found = lib.tracks_by_paths(&paths).unwrap_or_else(|_| vec![None; paths.len()]);
-        let ids: Vec<i64> = found.iter().flatten().map(|track| track.id).collect();
-        let close = if smooth { lib.closeness_for(&ids, chilpa_core::analysis_job::ANALYZER).unwrap_or_default() } else { Default::default() };
-        found
-            .iter()
-            .map(|track| {
-                let Some(track) = track else { return Facts::default() };
-                let composers: Vec<String> = track.composers.split(", ").filter(|c| !c.is_empty()).map(str::to_string).collect();
-                let work = track.work.clone().filter(|w| !w.trim().is_empty())
-                    .or_else(|| chilpa_library::work_titles::work_from_title(&track.title, &composers));
-                let unknown = serde_json::json!(track.album_id.unwrap_or(-track.id));
-                let close = close.get(&track.id).cloned().unwrap_or_default();
-                Facts {
-                    work: work.map(|work| chilpa_library::store::compositions::work_key(&work, &composers, unknown)),
-                    artist: track.artist.clone(),
-                    year: close.year,
-                    genres: close.genres,
-                    bpm: close.bpm,
-                    lufs: close.loudness_lufs,
-                }
-            })
-            .collect()
+    /// What the order knows of each of `tracks` of the queue.
+    fn queue_facts(&mut self, tracks: &[usize], smooth: bool) -> Vec<Facts> {
+        let paths: Vec<String> = tracks.iter().map(|&index| self.queue[index].clone()).collect();
+        match self.library() {
+            Some(lib) => facts_of(lib, &paths, smooth),
+            None => vec![Facts::default(); paths.len()],
+        }
     }
 
     pub(crate) fn shuffle_setting(&mut self, key: &str, value: &str) -> bool {

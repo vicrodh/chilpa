@@ -165,17 +165,7 @@ impl qobject::Playlists {
     }
 
     pub fn play(mut self: Pin<&mut Self>, id: i64, shuffled: bool) {
-        if id < 0 {
-            app::with(|api| api.album_action(&[id], "play", shuffled));
-            self.as_mut().changed();
-            return;
-        }
-        let paths = paths_of(id);
-        app::with(|api| {
-            api.set_shuffle(shuffled);
-            api.count_playlist_play(id);
-            api.play_from(&paths, 0);
-        });
+        app::with(|api| api.play_playlist_rows(id, shuffled));
         self.as_mut().changed();
     }
 

@@ -226,10 +226,16 @@ fn shuffle_starts_at_the_front_and_retains_every_occurrence() {
         let mut sorted = order; sorted.sort_unstable();
         assert_eq!(sorted, (0..count).collect::<Vec<_>>());
         for _ in 0..8 {
+            // Nothing heard yet: what stays behind the playing track is
+            // only itself, off and on again.
             let current = api.now_playing().index;
+            api.set_shuffle(false);
+            let order = api.queue_order();
+            assert_eq!(order.len(), count, "off, every occurrence is still ahead");
+            assert_eq!(order[0], current);
             api.set_shuffle(true);
             let order = api.queue_order();
-            assert_eq!(order.len(), count, "toggling shuffle must not create a played prefix");
+            assert_eq!(order.len(), count, "on again, every occurrence is still ahead");
             assert_eq!(order[0], current);
             let id = state(&api)["active"].as_str().unwrap().parse().unwrap();
             let sidebar = api.listen_rows(id, "", false).1;

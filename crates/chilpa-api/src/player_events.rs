@@ -49,6 +49,7 @@ impl Chilpa {
                         play.started = true;
                         play.fresh = true;
                         play.sounded = false;
+                        play.passed = false;
                         // Paused, it waits for the listener now.
                         play.waiting &= !paused;
                     }
@@ -108,6 +109,9 @@ impl Chilpa {
                 }
                 chilpa_core::trace_playback("facade", "unavailable_passed", format_args!("play={id} index={index} shown={shown} why={message:?}"));
                 if shown {
+                    if let Some(play) = self.plays.get_mut(id) {
+                        play.passed = true;
+                    }
                     // The open the listener waited for was passed over: the
                     // next one is what they wait for now.
                     if self.plays.waiting() {

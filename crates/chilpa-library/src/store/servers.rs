@@ -130,6 +130,11 @@ pub struct Removal {
 
 const TRACKS_OF: &str = "SELECT id FROM tracks WHERE source_id = ?1";
 
+/// The entries the library holds and cannot play, followed by the list of
+/// addresses asked for: found by `tracks_external_id` (schema V71).
+pub(crate) const UNPLAYABLE: &str = "SELECT external_id FROM tracks
+    WHERE NOT (present = 1 AND reachable = 1) AND present <> 2 AND external_id IN";
+
 
 /// How many times a cover a server did not give is asked for, once per
 /// run of fetches, before it is left until the server names another.
@@ -579,7 +584,7 @@ impl Library {
         let mut out = std::collections::HashSet::new();
         for chunk in entries.chunks(500) {
             let marks = vec!["?"; chunk.len()].join(",");
-            let sql = format!("SELECT external_id FROM tracks WHERE external_id IN ({marks}) AND NOT (present = 1 AND reachable = 1) AND present <> 2");
+            let sql = format!("{UNPLAYABLE} ({marks})");
             let mut stmt = self.db.prepare(&sql)?;
             for entry in stmt.query_map(rusqlite::params_from_iter(chunk.iter()), |r| r.get::<_, String>(0))? {
                 out.insert(entry?);

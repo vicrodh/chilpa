@@ -2299,6 +2299,9 @@ msgstr ""
 msgid "Conductors credited across your recordings and works."
 msgstr ""
 
+msgid "Config files from an earlier run are in place"
+msgstr "Найдены файлы конфигурации от предыдущего запуска"
+
 msgid "Config files you can create:"
 msgstr "Файлы конфигурации, которые можно создать:"
 
@@ -4254,6 +4257,9 @@ msgstr "Идентификатор и происхождение данных"
 
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr "Если это ваш первый источник музыки, советуем дождаться окончания. То, что уже появилось, можно слушать и сейчас."
+
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr "Если вы уже запускали этот мастер: отключите прежние файлы"
 
 msgid "Ignore existing sidecars"
 msgstr "Игнорировать существующие вспомогательные файлы"
@@ -6751,8 +6757,8 @@ msgstr "Выберите тему или оставьте «Системный»
 msgid "Pick at least one tag for the list."
 msgstr "Выберите хотя бы один тег для списка."
 
-msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
-msgstr "Выбирает каждую следующую песню близкой к предыдущей: общий жанр, близкий год, похожие темп и громкость, и никогда один и тот же исполнитель дважды подряд. Начинает работать после первого чтения библиотеки. Воспроизведение альбома или плейлиста сохраняет их порядок."
+msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."
+msgstr "Выбирает каждую следующую песню близкой к предыдущей: общий жанр, близкий год, похожие темп и громкость, и никогда один и тот же исполнитель дважды подряд. Начинает работать после первого чтения библиотеки."
 
 msgid "Pictures"
 msgstr "Изображения"
@@ -10000,6 +10006,9 @@ msgstr "Штрихкоды этих альбомов отправляются в
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "ISRC этих треков отправляются в MusicBrainz."
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr "Они меняют PipeWire для всех программ, а не только для Chilpa. Если после их применения пропал звук, отключите их командой ниже: она переименовывает файлы, чтобы они больше не загружались."
+
 msgid "Third-party"
 msgstr "Сторонний"
 
@@ -10047,6 +10056,9 @@ msgstr ""
 
 msgid "This candidate proposal is invalid."
 msgstr ""
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
+msgstr "Частоты этой карты прочитать не удалось, поэтому принят обычный набор, и ни один файл не закрепляет их за ЦАП."
 
 msgid "This chapter format is not supported."
 msgstr "Этот формат глав не поддерживается."
@@ -10434,6 +10446,9 @@ msgstr "Чтобы заблокировать жанр, откройте его 
 
 msgid "To block an album, open its menu and choose Block this album."
 msgstr "Чтобы заблокировать альбом, откройте его меню и выберите «Заблокировать этот альбом»."
+
+msgid "To go back: switch the wizard's config files off"
+msgstr "Чтобы вернуть как было: отключить файлы конфигурации мастера"
 
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "Чтобы скрыть исполнителя, перейдите на его страницу и используйте меню."

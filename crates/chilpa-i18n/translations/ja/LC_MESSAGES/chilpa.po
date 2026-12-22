@@ -2293,6 +2293,9 @@ msgstr ""
 msgid "Conductors credited across your recordings and works."
 msgstr ""
 
+msgid "Config files from an earlier run are in place"
+msgstr "以前の実行で作成した設定ファイルがあります"
+
 msgid "Config files you can create:"
 msgstr "作成できる設定ファイル："
 
@@ -4240,6 +4243,9 @@ msgstr "識別情報と出所"
 
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr "初めての音楽ソースなら、完了するまで待つことをおすすめします。表示されたものはその間も再生できます。"
+
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr "以前にこのウィザードを実行した場合：以前のファイルを無効にする"
 
 msgid "Ignore existing sidecars"
 msgstr "既存のサイドカーを無視"
@@ -6731,8 +6737,8 @@ msgstr "テーマを選ぶか、「システム」のままにしてデスクト
 msgid "Pick at least one tag for the list."
 msgstr "リストにはタグを1つ以上選んでください。"
 
-msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
-msgstr "次の曲を直前の曲に近いものから選びます。共通のジャンル、近い年、似たテンポとラウドネスで、同じアーティストが2回続くことはありません。ライブラリを初めて読み込んだ後から有効になります。アルバムやプレイリストを再生した場合は元の順序のままです。"
+msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."
+msgstr "次の曲を直前の曲に近いものから選びます。共通のジャンル、近い年、似たテンポとラウドネスで、同じアーティストが2回続くことはありません。ライブラリを初めて読み込んだ後から有効になります。"
 
 msgid "Pictures"
 msgstr "画像"
@@ -9954,6 +9960,9 @@ msgstr "これらのアルバムのバーコードがMusicBrainzに送信され�
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "これらの曲のISRCがMusicBrainzに送信されます。"
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr "これらはChilpaだけでなく、すべてのプログラムのPipeWireを変更します。適用後に音が出なくなった場合は、下のコマンドで無効にしてください。読み込まれないようにファイル名を変更します。"
+
 msgid "Third-party"
 msgstr "サードパーティ製"
 
@@ -10001,6 +10010,9 @@ msgstr ""
 
 msgid "This candidate proposal is invalid."
 msgstr ""
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
+msgstr "このカードのレートを読み取れなかったため、一般的なレートを仮定し、DACにレートを固定するファイルは用意しません。"
 
 msgid "This chapter format is not supported."
 msgstr "このチャプター形式には対応していません。"
@@ -10388,6 +10400,9 @@ msgstr "ジャンルをブロックするには、メニューから「このジ
 
 msgid "To block an album, open its menu and choose Block this album."
 msgstr "アルバムをブロックするには、メニューから「このアルバムをブロック」を選択してください。"
+
+msgid "To go back: switch the wizard's config files off"
+msgstr "元に戻すには：ウィザードの設定ファイルを無効にする"
 
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "アーティストを非表示にするには、そのページでメニューを使用してください。"
