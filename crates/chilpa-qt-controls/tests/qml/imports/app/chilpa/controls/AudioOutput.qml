@@ -17,6 +17,8 @@ QtObject {
     signal outputsListed()
     property bool watching: false
     function watchOutputs(shown) { watching = shown }
+    property int refreshes: 0
+    function refreshOutputs() { refreshes++ }
     property string pathAnswer: "{}"
     property int pathReads: 0
     function signalPath() { pathReads++; return pathAnswer }

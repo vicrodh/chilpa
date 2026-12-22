@@ -509,6 +509,7 @@ dependencies = [
  "chilpa-meta",
  "chilpa-models",
  "chilpa-mpris",
+ "chilpa-output-routing",
  "chilpa-plugin",
  "chilpa-secrets",
  "chilpa-servers",
@@ -826,6 +827,19 @@ dependencies = [
  "wayland-client",
  "wayland-protocols-plasma",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "chilpa-output-routing"
+version = "0.1.5"
+dependencies = [
+ "chilpa-dirs",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "windows 0.62.2",
+ "windows-core",
 ]
 
 [[package]]

@@ -5034,6 +5034,9 @@ msgstr "Journaux"
 msgid "Look"
 msgstr "Aspect"
 
+msgid "Look for audio outputs again"
+msgstr "Rechercher à nouveau les sorties audio"
+
 msgid "Look for changes"
 msgstr "Rechercher les changements"
 
@@ -6584,6 +6587,9 @@ msgstr "Format de sortie"
 
 msgid "Output identity could not be saved."
 msgstr "Impossible d’enregistrer l’identité de la sortie."
+
+msgid "Output switched to {}."
+msgstr "Sortie basculée vers {}."
 
 msgid "Overture"
 msgstr "Ouverture"
@@ -9612,6 +9618,12 @@ msgstr "La sortie est encore en lecture"
 
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "La sortie ne lit que Chilpa. Les autres programmes attendent qu'il la libère."
+
+msgid "The output was disconnected."
+msgstr "La sortie a été déconnectée."
+
+msgid "The output was disconnected; switched to {}."
+msgstr "La sortie a été déconnectée ; basculement vers {}."
 
 msgid "The people behind the music in your library."
 msgstr ""

@@ -5,6 +5,7 @@ import app.chilpa.controls
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
+import "qrc:/qt/qml/app/chilpa/controls/qml/Primitives" as Driving
 Item {
     id: row
     required property int rowKind
@@ -95,16 +96,11 @@ Item {
     }
     Component {
         id: select
-        SelectField {
-            objectName: "settingSelect." + row.key
-            // Its options whole, in the field and in the list, as far as the row goes.
-            width: Math.min(wholeWidth, row.width - texts.x)
-            menuWidthLimit: Math.max(Metrics.menuMaxWidth, row.width - texts.x)
-            enabled: row.control !== "fixed"
-            options: row.options
-            values: row.optionValues
-            marks: row.marks
+        Driving.SettingSelect {
+            setting: row; room: row.width - texts.x
+            refreshTip: I18n.tr("Look for audio outputs again", I18n.rev)
             value: row.key === "navigation.playerLayout" ? PlayerLayout.mode : row.value
+            onRefresh: AudioOutput.refreshOutputs()
             onPicked: (value) => {
                 if (row.key === "navigation.playerLayout") PlayerLayout.mode = value
                 else row.page.set(row.key, value)

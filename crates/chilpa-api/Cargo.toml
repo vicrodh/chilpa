@@ -31,6 +31,8 @@ chilpa-servers.workspace = true
 chilpa-i18n.workspace = true
 # The theme palettes and their colour math, from QBZ.
 chilpa-theme.workspace = true
+# Output profiles per device and the switch when one comes or goes.
+chilpa-output-routing.workspace = true
 # The window's controls, where they are the system's.
 chilpa-appkit.workspace = true
 # Approvals are kept as JSON, readable by hand on purpose.

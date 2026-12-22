@@ -5,6 +5,7 @@ import app.chilpa.controls
 import "../../qml/Components"
 import "../../qml/Patterns"
 import "../../qml/Gallery"
+import "qrc:/qt/qml/app/chilpa/qml/Components" as Shell
 
 TestCase {
     id: test
@@ -80,6 +81,21 @@ TestCase {
         compare(request.format.sample_rate_hz,96000)
         compare(request.format.channels,2)
         compare(request.exclusive,true)
+    }
+    QtObject { id: settingsPage; property var writes: []; function set(key, value) { writes = writes.concat([[key, value]]) } }
+    Shell.SettingsRow { id: device; y: 700; width: 600; rowKind: 1; key: "audio.device"; title: "Output device"; description: ""; control: "device"; action: ""; value: "fixture:dac"; options: ["Fixture DAC", "Speakers"]; optionValues: ["fixture:dac", "fixture:speakers"]; marks: ["BP", ""]; page: settingsPage }
+    Shell.SettingsRow { id: stack; y: 760; width: 600; rowKind: 1; key: "audio.backend"; title: "Audio stack"; description: ""; control: "select"; action: ""; value: "alsa"; options: ["ALSA"]; optionValues: ["alsa"]; marks: []; page: settingsPage }
+    function test_the_output_device_lists_the_outputs_again_beside_its_select() {
+        const refresh = findChild(device, "outputsRefresh"), select = findChild(device, "settingSelect.audio.device")
+        verify(refresh && refresh.visible && refresh.mapToItem(device, 0, 0).x >= select.mapToItem(device, 0, 0).x + select.width, "no refresh button beside the output device")
+        verify(refresh.mapToItem(device, refresh.width, 0).x <= device.width, "the button overflows the row")
+        const asked = AudioOutput.refreshes
+        mouseClick(refresh)
+        compare(AudioOutput.refreshes, asked + 1)
+        compare(settingsPage.writes.length, 0, "refreshing chose an output")
+        select.picked("fixture:speakers")
+        compare(settingsPage.writes[0], ["audio.device", "fixture:speakers"])
+        verify(!findChild(stack, "outputsRefresh").visible, "a plain select grew the refresh button")
     }
     function test_an_explicit_output_selection_refreshes_the_existing_player_controls() {
         const reads = Player.switchReads

@@ -9,7 +9,6 @@ use crate::Chilpa;
 const VOLUME: &str = "playback.volume";
 const MUTED: &str = "playback.muted";
 pub(crate) const HARDWARE: &str = "audio.hwVolume";
-const LEGACY_HARDWARE: &str = "advanced.hwVolume";
 
 /// What the player bar shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -123,7 +122,7 @@ impl Chilpa {
     pub fn hardware_volume(&self) -> bool {
         let (output, _) = self.chosen_output();
         self.stack_of(&output) == "alsa" && self.alsa_plugin() == "hw"
-            && self.preference(HARDWARE).or_else(|| self.preference(LEGACY_HARDWARE)).as_deref() == Some("true")
+            && self.routing.option(HARDWARE) == "true"
     }
 
     pub fn set_hardware_volume(&mut self, on: bool) {
@@ -143,8 +142,9 @@ impl Chilpa {
             let _ = (on, output);
             false
         };
-        self.remember_preference(HARDWARE, &enabled.to_string());
-        self.apply_volume();
+        // An option of the device in use, like exclusive: kept in its
+        // profile.
+        self.set_route_option(HARDWARE, &enabled.to_string());
     }
 
     /// What the samples are multiplied by. One when the device's knob does

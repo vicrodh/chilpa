@@ -1311,3 +1311,27 @@ mahler
 strauss
 williams
 vaughan
+# The output devices' watcher on Linux: the kernel's uevent socket, poll and
+# eventfd, from libc. A burst of device events is told twice: its "tellings".
+uevent
+uevents
+netlink
+kobject
+sockaddr
+nl
+socklen
+sa
+nfds
+pollnval
+dontwait
+eventfd
+efd
+enobufs
+eagain
+tellings
+# The output devices' watcher on macOS: fcntl's F_SETFL, from libc.
+setfl
+# Output routing: an output a device profile can follow, ALSA's default PCM, a listing not yet judged.
+routable
+sysdefault
+unjudged

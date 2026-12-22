@@ -101,7 +101,7 @@ impl crate::Chilpa {
         let selected = if action == "open" {
             self.casting.inspected_selection().map(|d| remote_id(d.kind,&d.id)).unwrap_or_else(|| {
                 self.audio_output.route.as_ref().filter(|_| self.now.playing).map(|r|r.device.clone())
-                    .unwrap_or_else(|| chilpa_core::settings::load().output)
+                    .unwrap_or_else(|| self.routing.chosen_output().unwrap_or_default())
             })
         } else if action == "inspect" { argument.to_string() } else { self.audio_output.selection.clone() };
         let result = match action {

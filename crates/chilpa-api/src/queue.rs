@@ -63,6 +63,8 @@ impl Chilpa {
     }
 
     pub(crate) fn replace_queue_from(&mut self, queue: Vec<String>, start: Option<usize>) -> usize {
+        // A play waiting for a listing was of the queue that goes.
+        self.routing.new_intent();
         self.before_queue_replace();
         self.set_stop_after(None);
         self.swap_rows(queue);
@@ -213,6 +215,8 @@ impl Chilpa {
         why: Relaunch,
     ) {
         self.plugin_update_activity(true);
+        // A failure stands until a play starts or stops.
+        self.routing.play_cleared();
         // What is playing is about to be left: an episode keeps its place.
         self.keep_place(true);
         if self.casting.disconnecting {
@@ -846,44 +850,30 @@ impl Chilpa {
         self.apply_playback_options(false);
     }
 
-    /// Whether the output is asked for alone.
+    /// Whether the output is asked for alone: an option of the device in use.
     pub fn exclusive(&self) -> bool {
-        self.preference(EXCLUSIVE).as_deref() == Some("true")
+        self.routing.option(EXCLUSIVE) == "true"
     }
 
     /// Asking for the output alone or not happens when it opens, so what is
-    /// playing is opened again where it is.
+    /// playing is opened again where it is. Where the volume lives can
+    /// follow it: on a Mac, alone, it is the device's own.
     pub fn set_exclusive(&mut self, on: bool) {
-        self.remember_preference(EXCLUSIVE, &on.to_string());
-        if let Some(p) = &self.player {
-            p.set_exclusive(on);
-        }
-        // Where the volume lives can follow it: on a Mac, alone, it is the
-        // device's own.
-        self.apply_volume();
-        let (output, _) = self.chosen_output();
+        self.set_route_option(EXCLUSIVE, &on.to_string());
+        let output = self.output_in_use();
         self.move_output(&output, false);
     }
 
-    /// The explicit one-bit delivery selected for DSD tracks.
+    /// The explicit one-bit delivery selected for DSD tracks on the device
+    /// in use.
     pub fn dsd_mode(&self) -> chilpa_core::queue_playback::DsdMode {
-        chilpa_core::queue_playback::DsdMode::from_key(
-            // Existing installations played direct ALSA DSD as DoP before
-            // this became an explicit three-way choice. Preserve that route
-            // until the user chooses Native or PCM. Anywhere else DoP is
-            // never assumed: a DAC that does not decode it plays it as loud
-            // noise, so it is chosen by whoever knows the DAC.
-            self.preference(DSD_MODE).as_deref().unwrap_or(if cfg!(target_os = "linux") { "dop" } else { "pcm" }),
-        )
+        chilpa_core::queue_playback::DsdMode::from_key(&self.routing.option(DSD_MODE))
     }
 
     pub fn set_dsd_mode(&mut self, mode: &str) {
         let mode = chilpa_core::queue_playback::DsdMode::from_key(mode);
-        self.remember_preference(DSD_MODE, mode.key());
-        if let Some(player) = &self.player {
-            player.set_dsd_mode(mode);
-        }
-        let (output, _) = self.chosen_output();
+        self.set_route_option(DSD_MODE, mode.key());
+        let output = self.output_in_use();
         self.move_output(&output, false);
     }
 
@@ -1068,4 +1058,14 @@ mod sleep_tests {
             assert_eq!(sleep_left(seconds), said, "{seconds} s");
         }
     }
+}
+
+/// The DSD delivery `settings` hold. Existing installations played direct
+/// ALSA DSD as DoP before this became an explicit three-way choice, and that
+/// route stays until the user chooses Native or PCM. Anywhere else DoP is
+/// never assumed: a DAC that does not decode it plays it as loud noise, so
+/// it is chosen by whoever knows the DAC.
+pub(crate) fn dsd_mode_of(settings: &chilpa_core::settings::Settings) -> chilpa_core::queue_playback::DsdMode {
+    let unset = if cfg!(target_os = "linux") { "dop" } else { "pcm" };
+    chilpa_core::queue_playback::DsdMode::from_key(settings.window.get(DSD_MODE).map(String::as_str).unwrap_or(unset))
 }

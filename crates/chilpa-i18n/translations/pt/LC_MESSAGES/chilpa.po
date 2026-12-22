@@ -5034,6 +5034,9 @@ msgstr "Registros"
 msgid "Look"
 msgstr "Visual"
 
+msgid "Look for audio outputs again"
+msgstr "Buscar saídas de áudio novamente"
+
 msgid "Look for changes"
 msgstr "Buscar alterações"
 
@@ -6584,6 +6587,9 @@ msgstr "Formato de saída"
 
 msgid "Output identity could not be saved."
 msgstr "Não foi possível salvar a identidade da saída."
+
+msgid "Output switched to {}."
+msgstr "A saída mudou para {}."
 
 msgid "Overture"
 msgstr "Abertura"
@@ -9612,6 +9618,12 @@ msgstr "A saída ainda está tocando"
 
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "A saída toca apenas o Chilpa. Os outros programas esperam até que ela seja liberada."
+
+msgid "The output was disconnected."
+msgstr "A saída foi desconectada."
+
+msgid "The output was disconnected; switched to {}."
+msgstr "A saída foi desconectada; mudou para {}."
 
 msgid "The people behind the music in your library."
 msgstr ""

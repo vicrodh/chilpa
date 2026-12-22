@@ -5034,6 +5034,9 @@ msgstr "Logs"
 msgid "Look"
 msgstr ""
 
+msgid "Look for audio outputs again"
+msgstr "Look for audio outputs again"
+
 msgid "Look for changes"
 msgstr "Look for changes"
 
@@ -6584,6 +6587,9 @@ msgstr "Output format"
 
 msgid "Output identity could not be saved."
 msgstr "Output identity could not be saved."
+
+msgid "Output switched to {}."
+msgstr "Output switched to {}."
 
 msgid "Overture"
 msgstr ""
@@ -9612,6 +9618,12 @@ msgstr ""
 
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr ""
+
+msgid "The output was disconnected."
+msgstr "The output was disconnected."
+
+msgid "The output was disconnected; switched to {}."
+msgstr "The output was disconnected; switched to {}."
 
 msgid "The people behind the music in your library."
 msgstr ""

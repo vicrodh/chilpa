@@ -5044,6 +5044,9 @@ msgstr "Журналы"
 msgid "Look"
 msgstr "Оформление"
 
+msgid "Look for audio outputs again"
+msgstr "Повторно найти аудиовыходы"
+
 msgid "Look for changes"
 msgstr "Проверить изменения"
 
@@ -6594,6 +6597,9 @@ msgstr "Формат вывода"
 
 msgid "Output identity could not be saved."
 msgstr "Не удалось сохранить идентификатор выхода."
+
+msgid "Output switched to {}."
+msgstr "Вывод переключён на {}."
 
 msgid "Overture"
 msgstr "Увертюра"
@@ -9633,6 +9639,12 @@ msgstr "Вывод всё ещё воспроизводится"
 
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "Вывод воспроизводит только Chilpa. Другие программы ждут, пока Chilpa его не освободит."
+
+msgid "The output was disconnected."
+msgstr "Устройство вывода отключено."
+
+msgid "The output was disconnected; switched to {}."
+msgstr "Устройство вывода отключено; вывод переключён на {}."
 
 msgid "The people behind the music in your library."
 msgstr ""

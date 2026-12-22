@@ -43,6 +43,8 @@ ALLOWED = {
     # The theme palettes ported from QBZ and their colour math. It reads the
     # desktop's colours through chilpa-dirs and nothing else.
     "chilpa-theme": set(),
+    # Per-device output profiles and pure hotplug routing state machine.
+    "chilpa-output-routing": set(),
     "chilpa-audio": {"chilpa-models"},
     "chilpa-tags": {"chilpa-models"},
     # Las letras que vienen con la música. No habla con nadie por la red.
@@ -132,7 +134,7 @@ ALLOWED = {
     # stopped at the return address. The facade runs it; nothing links it.
     "chilpa-web-sign-in": set(),
     "chilpa-core": {"chilpa-models", "chilpa-audio", "chilpa-tags", "chilpa-library", "chilpa-analysis", "chilpa-decode", "chilpa-stream", "chilpa-dsd", "chilpa-sacd", "chilpa-cd", "chilpa-alsa", "chilpa-pipewire", "chilpa-pulse", "chilpa-jack", "chilpa-coreaudio", "chilpa-wasapi", "chilpa-asio"},
-    "chilpa-api": {"chilpa-sync", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-cast", "chilpa-models", "chilpa-genres", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-discord", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
+    "chilpa-api": {"chilpa-sync", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-output-routing", "chilpa-cast", "chilpa-models", "chilpa-genres", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-discord", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
     # El shell solo ve la fachada. Nunca el core ni los modelos.
     "chilpa-qt": {"chilpa-qt-blacklist", "chilpa-qt-pages", "chilpa-api", "chilpa-qt-kit", "chilpa-qt-sources", "chilpa-qt-discovery", "chilpa-qt-controls", "chilpa-qt-lyrics", "chilpa-qt-metadata", "chilpa-qt-gallery", "chilpa-qt-folders", "chilpa-qt-ambient", "chilpa-qt-mini", "chilpa-qt-dsp", "chilpa-qt-immersive", "chilpa-qt-waveform", "chilpa-qt-artwork", "chilpa-qt-about", "chilpa-qt-stats", "chilpa-qt-tags", "chilpa-qt-slop-lists", "chilpa-qt-graphics", "chilpa-qt-link", "chilpa-qt-query", "chilpa-qt-wizard", "chilpa-qt-playlists", "chilpa-qt-devices", "chilpa-qt-offline", "chilpa-qt-server-playback", "chilpa-qt-servers", "chilpa-qt-themes"},
     # La segunda mitad del shell: lo que traen los sources, como su propio

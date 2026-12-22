@@ -27,6 +27,8 @@ pub mod qobject {
         /// The audio settings are shown, or no longer: the listing keeps
         /// itself current while they are.
         #[qinvokable] fn watch_outputs(self: Pin<&mut AudioOutput>, shown: bool);
+        /// The button beside the output device: the outputs are listed again now.
+        #[qinvokable] fn refresh_outputs(self: Pin<&mut AudioOutput>);
         #[qsignal] fn output_selected(self: Pin<&mut AudioOutput>);
         /// The stacks and outputs as listed changed: they first answered,
         /// or a card came or went. Whoever draws them reads them again.
@@ -71,6 +73,9 @@ impl qobject::AudioOutput {
     }
     pub fn watch_outputs(self: Pin<&mut Self>, shown: bool) {
         chilpa_qt_kit::app::with(|api| api.watch_outputs(shown));
+    }
+    pub fn refresh_outputs(self: Pin<&mut Self>) {
+        chilpa_qt_kit::app::with(|api| api.refresh_outputs());
     }
     pub fn show(mut self: Pin<&mut Self>, tab: &QString) {
         self.as_mut().set_tab(tab.clone());

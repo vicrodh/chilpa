@@ -5024,6 +5024,9 @@ msgstr "ログ"
 msgid "Look"
 msgstr "見た目"
 
+msgid "Look for audio outputs again"
+msgstr "オーディオ出力を再検索"
+
 msgid "Look for changes"
 msgstr "変更を確認"
 
@@ -6574,6 +6577,9 @@ msgstr "出力形式"
 
 msgid "Output identity could not be saved."
 msgstr "出力の識別情報を保存できませんでした。"
+
+msgid "Output switched to {}."
+msgstr "出力を {} に切り替えました。"
 
 msgid "Overture"
 msgstr "序曲"
@@ -9591,6 +9597,12 @@ msgstr "出力はまだ再生中です"
 
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "この出力ではChilpaだけが再生されます。他のプログラムは、解放されるまで待ちます。"
+
+msgid "The output was disconnected."
+msgstr "出力が切断されました。"
+
+msgid "The output was disconnected; switched to {}."
+msgstr "出力が切断されたため、{} に切り替えました。"
 
 msgid "The people behind the music in your library."
 msgstr ""

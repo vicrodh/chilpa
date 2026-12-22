@@ -1230,12 +1230,12 @@ impl Chilpa {
         self.library().and_then(|lib| lib.album_quality(id).ok()).unwrap_or_default()
     }
 
-    /// The output that is remembered, or the first one there is. The boolean
-    /// is retained at this facade boundary until its callers migrate; it is
+    /// The output plays go to: what stands in while the wanted one is away,
+    /// else the wanted one, or the first one there is. The boolean is
+    /// retained at this facade boundary until its callers migrate; it is
     /// always false because bit-perfect is a result, not a requested mode.
     pub fn chosen_output(&self) -> (String, bool) {
-        let s = chilpa_core::settings::load();
-        let output = if s.output.is_empty() { self.device_or_first() } else { s.output };
+        let output = self.routing.chosen_output().filter(|output| !output.is_empty()).unwrap_or_else(|| self.device_or_first());
         (output, false)
     }
 
