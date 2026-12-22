@@ -123,7 +123,7 @@ fn fixture_child() {
     chilpa.approve_plugin(BROKEN);
     chilpa.native_call(ID, "library.list", json!({}), Duration::from_secs(5)).unwrap_err();
     let until = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < until && !["ready after", "browser started", "cannot start", "library request"].iter().all(|said| logs::export().contains(said)) {
+    while Instant::now() < until && !["3 attempts", "812 ms", "cannot start", "library request started"].iter().all(|said| logs::export().contains(said)) {
         std::thread::sleep(Duration::from_millis(20));
     }
     let document = chilpa.developer_document("{}", "", "");
@@ -169,14 +169,14 @@ fn nothing_a_plugin_or_its_helper_says_gets_out_and_what_helps_does() {
     // Which plugin, what was asked, the code and why.
     for name in outputs {
         let text = read(name);
-        for needed in [ID, "operation=library.list", "code=-32000", "kind=service_outage", "HTTP 503", "while loading the library"] {
+        for needed in [ID, "operation=library.list", "code=-32000", "kind=service_outage", "HTTP 503"] {
             assert!(text.contains(needed), "{name} lacks {needed}:\n{text}");
         }
     }
     for name in ["report", "bundle"] {
         let text = read(name);
-        for needed in ["Plugin org.fixture.source 0.1.9", "Plugin org.fixture.broken 0.1.9", "ready after 3 attempts", "plugin[org.fixture.source:helper] browser started in 812 ms",
-            "library request started", "  playback.log\n", "\"event\": \"capture_failed\"", "  playback.previous.log\n", "operation=plugin.load", "failed error=TimeoutError"] {
+        for needed in ["Plugin org.fixture.source 0.1.9", "Plugin org.fixture.broken 0.1.9", "ready; 3 attempts", "plugin[org.fixture.source:helper] 812 ms",
+            "library request started", "  playback.log\n", "event=capture_failed", "  playback.previous.log\n", "operation=plugin.load", "8.000s; failed; TimeoutError; timed out"] {
             assert!(text.contains(needed), "{name} lacks {needed}:\n{text}");
         }
         // The one whose first log is a link has no such log; the other does.

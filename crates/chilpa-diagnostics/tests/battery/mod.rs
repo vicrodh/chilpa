@@ -104,4 +104,11 @@ pub const FROM_A_PLUGIN: &[Case] = &[
     case("4821 alone", &[r#"password 4821 ms"#], &["4821"]),
     case("a pin on the next line", &["PIN:", "4821"], &["4821"]),
     case("a failed conversion", &["FromUtf8Error { bytes: [104, 117, 110, 116, 101, 114, 50, 255], error: Utf8Error { valid_up_to: 7 } }"], &["104", "117"]),
+    // Ordinary words and short numbers, which nothing around them explains.
+    case("a name in words", &["login failed for player123"], &["player123"]),
+    case("a password in a call", &["login('ana', 'music99')"], &["music99", "ana'"]),
+    case("a first name", &[r#"{"first_name": "Will", "ok": true}"#], &["Will"]),
+    case("a card's code", &["cvv code: 482", "code=482"], &["482"]),
+    case("a code with an underscore", &["verification_code=1103"], &["1103"]),
+    case("a password after an empty line", &["Password:", "", "music99"], &["music99"]),
 ];

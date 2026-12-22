@@ -1,6 +1,6 @@
 //! I compare saved preferences with reported runtime facts, never a hardware guess.
 use crate::{Chilpa, graphics_boot};
-use chilpa_diagnostics::rows::{name_row, row, version_row};
+use chilpa_diagnostics::rows::{device_row, name_row, row, version_row};
 use serde_json::{Value, json};
 
 fn playback_state(playing: bool, paused: bool) -> &'static str {
@@ -50,8 +50,8 @@ impl Chilpa {
         let (output, _) = self.chosen_output();
         let (_, route) = self.output_route();
         let audio = vec![
-            name_row(chilpa_i18n::mark("Selected output"), &saved.output, &output),
-            name_row(chilpa_i18n::mark("Requested output route"), "", &route),
+            device_row(chilpa_i18n::mark("Selected output"), &saved.output, &output),
+            device_row(chilpa_i18n::mark("Requested output route"), "", &route),
             row(chilpa_i18n::mark("Exclusive mode"), &self.routing.option("audio.exclusive"), "", false),
             row(chilpa_i18n::mark("Gapless playback"), &pref("playback.gapless", ""), "", false),
             row(chilpa_i18n::mark("Normalization"), &pref("playback.normalize", ""), "", false),
@@ -77,7 +77,7 @@ impl Chilpa {
         let cast_rows = vec![
             row(chilpa_i18n::mark("Cast state"), "", cast["state"].as_str().unwrap_or(""), false),
             row(chilpa_i18n::mark("Cast protocol"), "", cast["protocol"].as_str().unwrap_or(""), false),
-            name_row(chilpa_i18n::mark("Cast destination"), "", cast["name"].as_str().unwrap_or("")),
+            device_row(chilpa_i18n::mark("Cast destination"), "", cast["name"].as_str().unwrap_or("")),
         ];
         json!({"sections":[
             {"title":chilpa_i18n::t("System"),"rows":system},

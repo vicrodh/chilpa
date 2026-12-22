@@ -29,10 +29,12 @@ pub fn gate(text: &str) -> String {
     for line in secrets::take_out(&shapes::visible(text)).split_inclusive('\n') {
         let bare = line.trim_end();
         let version = VERSIONS.iter().find_map(|label| bare.strip_prefix(label)).is_some_and(|value| value.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.'));
-        if MARKUP.contains(&bare) || version || named.iter().any(|row| row == bare) { out.push_str(line); continue; }
+        if MARKUP.contains(&bare) || version { out.push_str(line); continue; }
+        let named = named.iter().any(|row| row == bare);
         for word in line.split_inclusive(char::is_whitespace) {
             let body = word.trim_end();
             match shapes::hidden(body) {
+                Some("[path]") if named && !body.contains('\\') && !shapes::path_like(body) => out.push_str(word),
                 Some(stand_in) => { out.push_str(stand_in); out.push_str(&word[body.len()..]); }
                 None => out.push_str(word),
             }

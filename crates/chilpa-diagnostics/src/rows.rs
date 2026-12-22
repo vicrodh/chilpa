@@ -24,7 +24,14 @@ pub fn version_row(label: &str, runtime: &str) -> Value {
     value
 }
 
-/// What is playing, its quality, or the device it plays on.
+/// The device something plays on.
+pub fn device_row(label: &str, saved: &str, runtime: &str) -> Value {
+    let mut value = typed(label, saved, runtime, redaction::device);
+    value["format"] = json!("device");
+    value
+}
+
+/// What is playing, or its quality.
 pub fn name_row(label: &str, saved: &str, runtime: &str) -> Value {
     let mut value = typed(label, saved, runtime, redaction::name);
     value["format"] = json!("name");

@@ -3,7 +3,7 @@
 //! stay in this process's memory, as they already are, and are written
 //! nowhere.
 use crate::{shapes::{self, Label}, vocabulary};
-use aho_corasick::{AhoCorasick, MatchKind};
+use aho_corasick::AhoCorasick;
 use std::{collections::{BTreeMap, VecDeque}, sync::{Arc, LazyLock, Mutex, RwLock}};
 
 pub(crate) const TAKEN_OUT: &str = "[private]";
@@ -22,12 +22,16 @@ const PLUGINS: usize = 64;
 /// The secrets of one owner and what looks for all of them at once. Each
 /// owner has its own, so a new secret costs only what that owner keeps.
 #[derive(Default, Clone)]
-struct Kept { values: VecDeque<String>, finder: Option<Arc<AhoCorasick>> }
+struct Kept { values: VecDeque<String>, people: VecDeque<String>, finder: Option<Arc<AhoCorasick>> }
 
 impl Kept {
-    fn hold(&mut self, secret: &str) -> bool {
-        if self.values.iter().any(|value| value == secret) { return false; }
-        self.values.push_back(secret.into());
+    /// Whether it is new. People have a place of their own, so that a list of
+    /// them cannot push out a token.
+    fn hold(&mut self, secret: &str, person: bool, bounded: bool) -> bool {
+        if self.values.iter().chain(&self.people).any(|value| value == secret) { return false; }
+        let of = if person { &mut self.people } else { &mut self.values };
+        of.push_back(secret.into());
+        while bounded && (of.len() > OF_A_PLUGIN || of.iter().map(String::len).sum::<usize>() > BYTES_OF_A_PLUGIN) { of.pop_front(); }
         true
     }
 }
@@ -48,18 +52,16 @@ fn worth(secret: &str) -> Option<&str> {
 }
 
 /// Adds to what `owner` keeps. When it returns the secrets are looked for.
-fn add<'a>(owner: &str, secrets: impl Iterator<Item = &'a str>) {
+fn add<'a>(owner: &str, secrets: impl Iterator<Item = (&'a str, bool)>) {
     let _adding = ADDING.lock().unwrap_or_else(|error| error.into_inner());
     let known = known();
     if !owner.is_empty() && !known.contains_key(owner) && known.len() > PLUGINS { return; }
     let mut kept = known.get(owner).map(|kept| Kept::clone(kept)).unwrap_or_default();
     let mut added = false;
-    for secret in secrets { added |= kept.hold(secret); }
+    for (secret, person) in secrets { added |= kept.hold(secret, person, !owner.is_empty()); }
     if !added { return; }
-    let mut bytes = kept.values.iter().map(String::len).sum::<usize>();
-    while !owner.is_empty() && (kept.values.len() > OF_A_PLUGIN || bytes > BYTES_OF_A_PLUGIN) { bytes -= kept.values.pop_front().map_or(0, |value| value.len()); }
-    let forms = kept.values.iter().flat_map(|secret| spellings(secret));
-    kept.finder = AhoCorasick::builder().ascii_case_insensitive(true).match_kind(MatchKind::LeftmostLongest).build(forms).ok().map(Arc::new);
+    let forms = kept.values.iter().chain(&kept.people).flat_map(|secret| spellings(secret));
+    kept.finder = AhoCorasick::builder().ascii_case_insensitive(true).build(forms).ok().map(Arc::new);
     KNOWN.write().unwrap_or_else(|error| error.into_inner()).insert(owner.into(), Arc::new(kept));
 }
 
@@ -67,13 +69,13 @@ fn add<'a>(owner: &str, secrets: impl Iterator<Item = &'a str>) {
 /// ones already in memory included: they are cleaned again on their way out.
 /// Gives back what it was given.
 pub fn remember<T: AsRef<str>>(given: T) -> T {
-    add("", worth(given.as_ref()).into_iter());
+    add("", worth(given.as_ref()).into_iter().map(|secret| (secret, false)));
     given
 }
 
 /// The same for what Chilpa seals: every text of a JSON value, or the bytes
 /// as one text.
-pub fn remember_sealed(plain: &[u8]) { add("", texts("", plain).iter().filter_map(|(text, _)| worth(text))); }
+pub fn remember_sealed(plain: &[u8]) { add("", texts("", plain).iter().filter_map(|(text, _)| Some((worth(text)?, false)))); }
 
 /// The same for what a plugin keeps in its storage under `key`, when a name
 /// or its shape says it is private: it also keeps there what it plays, and on
@@ -81,11 +83,10 @@ pub fn remember_sealed(plain: &[u8]) { add("", texts("", plain).iter().filter_ma
 pub fn remember_of<T: AsRef<[u8]>>(plugin: &str, key: &str, given: T) -> T {
     let mut found = texts(key, given.as_ref());
     found.retain(|(text, label)| *label != Label::Other || shapes::hidden(text) == Some("[identifier]"));
-    // Those of a person are looked at first, so they are the first to leave.
-    found.sort_by_key(|(_, label)| *label != Label::Person);
+    let (people, own): (Vec<_>, Vec<_>) = found.iter().filter_map(|(text, label)| Some((worth(text)?, *label == Label::Person))).partition(|(_, person)| *person);
     // The last ones are kept, so more than those are not even looked at.
-    found.drain(..found.len().saturating_sub(OF_A_PLUGIN));
-    add(plugin, found.iter().filter_map(|(text, _)| worth(text)));
+    let last = |of: &[(&'_ str, bool)]| of.len().saturating_sub(OF_A_PLUGIN);
+    add(plugin, people[last(&people)..].iter().chain(&own[last(&own)..]).copied());
     given
 }
 
@@ -124,6 +125,8 @@ fn leaves(value: &serde_json::Value, depth: usize, label: Label, found: &mut Vec
     match value {
         // An address is caught by its shape, whole.
         Value::String(text) if !text.contains("://") => found.push((text.clone(), label)),
+        // An id or a code that is a number, when its name says so.
+        Value::Number(number) if label != Label::Other => found.push((number.to_string(), label)),
         Value::Array(items) => items.iter().for_each(|item| leaves(item, depth + 1, label, found)),
         Value::Object(fields) => fields.iter().for_each(|(name, item)| leaves(item, depth + 1, named(name, label), found)),
         _ => {}
@@ -174,7 +177,7 @@ pub(crate) fn take_out(text: &str) -> String {
     let mut found = Vec::new();
     for kept in known().values() {
         let Some(finder) = &kept.finder else { return shapes::SENSITIVE.into() };
-        found.extend(finder.find_iter(text).map(|at| (at.start(), at.end())).filter(|at| !own.iter().any(|(start, end)| *start <= at.0 && at.1 <= *end)));
+        found.extend(finder.find_overlapping_iter(text).map(|at| (at.start(), at.end())).filter(|at| !own.iter().any(|(start, end)| *start <= at.0 && at.1 <= *end)));
     }
     found.sort_unstable();
     let mut out = String::with_capacity(text.len());
@@ -236,5 +239,15 @@ mod tests {
         remember("wren-orchard-five");
         remember_of("org.fixture.shares", "token", b"orchard-five-stone");
         assert_eq!(take_out("a wren-orchard-five-stone b"), "a [private] b");
+        remember("five-stone-bridge");
+        assert_eq!(take_out("a wren-orchard-five-stone-bridge b"), "a [private] b");
+    }
+    #[test]
+    fn an_id_that_is_a_number_is_known_and_people_do_not_push_out_a_token() {
+        remember_of("org.fixture.numbers", "state", br#"{"user_id":88123456,"session":"heath-lantern-six","count":99123456}"#);
+        assert_eq!(take_out("88123456 99123456"), "[private] 99123456");
+        let people: Vec<String> = (0..500).map(|index| format!("friend {index} v")).collect();
+        remember_of("org.fixture.numbers", "friends", &serde_json::to_vec(&serde_json::json!({"users": people})).unwrap());
+        assert_eq!(take_out("heath-lantern-six"), "[private]");
     }
 }

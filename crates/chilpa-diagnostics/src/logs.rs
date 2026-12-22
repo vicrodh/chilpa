@@ -23,7 +23,9 @@ impl Entry {
     /// said it, and of any secret Chilpa learned after it came in.
     pub(crate) fn shared(&self) -> Self {
         let message = match self.plugin {
-            Some(_) => super::foreign::text(&self.message),
+            // Only facts were kept of it, in words of Chilpa's.
+            Some(_) => super::secrets::take_out(&self.message),
+            None if self.message.starts_with(INTERFACE) => super::secrets::take_out(&self.message),
             None => redaction::clean(&self.message),
         };
         Self { message, target: self.target.clone(), plugin: self.plugin.clone(), ..*self }
@@ -38,6 +40,10 @@ struct Store {
 /// Lines dropped after one that ends where a secret would begin: another
 /// thread's line may come before the secret does.
 const CONTINUATION: u8 = 3;
+/// Before the facts of what an interface printed.
+const INTERFACE: &str = "interface: ";
+/// How what Chilpa's own interface prints starts.
+const OWN_NOTES: &[&str] = &["qml: AmbientField: ", "qml: AtmosphereField: ", "qml: startup: ", "qml: ShaderSceneLayer: ", "qml: PlayingBars: "];
 
 fn regular(path: &Path) -> std::io::Result<bool> {
     match std::fs::symlink_metadata(path) {
@@ -93,12 +99,14 @@ impl Store {
         self.private_key = armor.unwrap_or(self.private_key.saturating_sub(1));
         // What an interface prints says nothing of whose it is, and a plugin
         // can bring its own.
-        let interface = ["qml: ", "js: ", "file://"].iter().any(|start| text.starts_with(start));
-        let cleaned = if interface { format!("interface: {}", super::foreign::text(text)) } else { redaction::clean(text) };
+        let interface = ["qml: ", "js: ", "file://"].iter().any(|start| text.starts_with(start)) && !OWN_NOTES.iter().any(|start| text.starts_with(start));
+        let own = redaction::clean(text);
+        let sensitive = own == SENSITIVE;
+        let cleaned = if interface { format!("{INTERFACE}{}", super::foreign::text(text)) } else { own };
         let message = if oversized || cleaned.len() > MAX_LINE { "[log entry exceeded the line limit]".into() }
             else if private_key || self.redact_continuation > 0 { SENSITIVE.into() } else { cleaned.clone() };
         let open = text.trim_end().trim_end_matches(['"', '\'']).ends_with([':', '=']);
-        self.redact_continuation = if cleaned == SENSITIVE && open { CONTINUATION } else { self.redact_continuation.saturating_sub(1) };
+        self.redact_continuation = if sensitive && open { CONTINUATION } else { self.redact_continuation.saturating_sub(1) };
         if message.is_empty() { return; }
         let level = level_of(&message);
         let target = message.split_once(':').map(|(prefix, _)| prefix).filter(|prefix| prefix.len() <= 48 && !prefix.contains(' ')).unwrap_or("application").to_string();

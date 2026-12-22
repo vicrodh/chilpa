@@ -14,31 +14,44 @@ pub fn version(text: &str) -> String {
     }
 }
 
-/// What is playing, its quality or the device it plays on: a value with a
-/// field of its own, where a word like any other says nothing private. Only
-/// a shape does, as when a file with no tags has its path for a title.
+/// What is playing or its quality: a value with a field of its own, where a
+/// word like any other says nothing private. Only a shape does, as when a
+/// file with no tags has its path for a title.
 pub fn name(text: &str) -> String {
     let text: String = shapes::visible(text).split_whitespace().collect::<Vec<_>>().join(" ");
-    let path = text.contains('\\') || text.contains("://") || text.split(' ').any(|word| {
-        let word = word.trim_start_matches(['"', '\'', '(']);
-        (word.starts_with(['/', '~']) && word.len() > 1) || word.matches('/').count() > 2
-    }) || (text.contains('/') && ends_a_file(&text));
-    if path { return clean(&text); }
+    let private = |word: &str| word.split_once('=').is_some_and(|(name, value)| !value.is_empty() && shapes::label(name) == Label::Credential);
+    if text.contains('\\') || text.split(' ').any(|word| shapes::path_like(word) || private(word)) { return clean(&text); }
     shapes::masked(&secrets::take_out(&text)).split(' ').map(|word| match shapes::hidden(word) {
         Some("[path]") | None => word,
         Some(stand_in) => stand_in,
     }).collect::<Vec<_>>().join(" ")
 }
 
+/// The device something plays on. One on the network can be called by its
+/// host.
+pub fn device(text: &str) -> String {
+    name(text).split(' ').map(|word| shapes::masked_host(word).unwrap_or_else(|| word.into())).collect::<Vec<_>>().join(" ")
+}
+
 pub fn clean(text: &str) -> String {
     let text = without_bytes(&shapes::masked(&shapes::unescaped(&secrets::take_out(&shapes::visible(text)))));
-    let lower = text.to_ascii_lowercase();
+    let lower = without_fixed(&text.to_ascii_lowercase());
     if ["password", "passwd", "passphrase", "token", "bearer", "authorization", "cookie", "secret", "credential",
         "api_key", "api-key", "apikey", "access_key", "session=", "session_id", "sessionid", "private key", "username", "user_name",
         "signature", "client_id", "client-id"].iter().any(|key| lower.contains(key)) || shapes::proves_identity(&lower) {
         return SENSITIVE.into();
     }
     labelled(&words(&text))
+}
+
+/// Without what Chilpa itself says of a token and gives none away: why
+/// something was kept, and what a plugin said, in its words for it.
+fn without_fixed(lower: &str) -> String {
+    let mut text = lower.strip_suffix("why=token").unwrap_or(lower).to_string();
+    for said in ["token expired", "token was rejected"] {
+        for end in [")", ";", " [+text]"] { text = text.replace(&format!("{said}{end}"), end); }
+    }
+    text
 }
 
 /// A list of numbers can be a text byte by byte, which is how a failed
@@ -85,11 +98,17 @@ fn words(text: &str) -> String {
         let before = |back: usize, one_of: &[&str]| at.checked_sub(back).is_some_and(|index| one_of.iter().any(|name| words[index].eq_ignore_ascii_case(name)));
         let named = before(1, &["user", "account", "username", "login"]) || (before(1, &["as"]) && before(2, &["in", "logged", "signed", "authenticated"]));
         let number = word.trim_matches(|character: char| !character.is_alphanumeric());
+        // "user id 88123456", "uid 88123456".
+        let named = named || before(1, &["uid", "userid", "user_id", "account_id"]) || (before(1, &["id"]) && before(2, &["user", "account", "member", "customer"]));
         let id = !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit());
         if named && (id || !ordinary(word)) {
             out.push("[identity]".into());
             while at + 1 < words.len() && !ordinary(words[at + 1]) && shapes::hidden(words[at + 1]).is_none() { at += 1; }
-        } else { out.push(shapes::masked_host(word).map_or(word.into(), Into::into)); }
+        } else {
+            // What is asked of a plugin, and of which: no host is called so.
+            let own = ["plugin=", "operation=", "method=", "job="].iter().any(|start| word.strip_prefix(start).is_some_and(|value| crate::foreign::identifier(value) == value));
+            out.push(if own { word.into() } else { shapes::masked_host(word).map_or(word.into(), Into::into) });
+        }
         at += 1;
     }
     out.join(" ")
@@ -125,7 +144,9 @@ fn labelled(text: &str) -> String {
         let after = &rest[mark + 1..];
         out.push_str(&rest[..=mark]);
         rest = after;
-        match shapes::label(name) {
+        // The name of a part of Chilpa, and how ALSA calls a device.
+        let own = (name == "web-sign-in" && ["web-sign-in", "warning: web-sign-in"].contains(&out[..out.len() - 1].trim())) || (name == "CARD" && out.ends_with("hw:CARD="));
+        match if own { Label::Other } else { shapes::label(name) } {
             Label::Credential => return SENSITIVE.into(),
             Label::Person if !after.trim_start().starts_with("[identity]") => {
                 let end = after.find([',', ';', '}', '&', ')']).unwrap_or(after.len());

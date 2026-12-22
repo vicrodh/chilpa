@@ -2,7 +2,7 @@
 //! report is made. The same folder holds the helper's key and the browser
 //! profile with the listener's session: three names are opened there and no
 //! other, and the folder is never listed.
-use crate::{foreign::{self, Carry}, plugins};
+use crate::{foreign, plugins};
 use std::{fs::File, io::{Read, Seek, SeekFrom}, path::Path};
 
 const NAMES: [&str; 3] = ["startup.log", "playback.log", "playback.previous.log"];
@@ -67,12 +67,10 @@ fn tail(path: &Path) -> Option<Vec<String>> {
     let mut bytes = Vec::new();
     file.take(BYTES).read_to_end(&mut bytes).ok()?;
     let text = String::from_utf8_lossy(&bytes);
-    let mut carry = Carry::default();
     let mut lines = text.split('\n').filter(|line| !line.trim().is_empty());
-    // The first line of a cut file has lost its beginning: it is read only
-    // for what it leaves pending.
-    if from > 0 { if let Some(cut) = lines.next() { foreign::line(&mut carry, cut.trim_end()); } }
-    let kept: Vec<String> = lines.filter_map(|line| foreign::line(&mut carry, line.trim_end())).collect();
+    // The first line of a cut file has lost its beginning.
+    if from > 0 { lines.next(); }
+    let kept: Vec<String> = lines.filter_map(|line| foreign::line(line.trim_end())).collect();
     Some(kept[kept.len().saturating_sub(LINES)..].to_vec())
 }
 
@@ -98,8 +96,8 @@ mod tests {
         std::fs::write(own.join("playback.log"), "2026-12-22T04:12:33Z {\"event\": \"capture_failed\", \"track\": \"385640363\"}\n").unwrap();
         let found = read(root.path(), "org.fixture.source");
         assert_eq!(found.iter().map(|tail| tail.name).collect::<Vec<_>>(), ["startup.log", "playback.log"]);
-        assert_eq!(found[0].lines, ["0.010s started pid=4821", "8.000s failed error=TimeoutError: browser timed out"]);
-        assert_eq!(found[1].lines, ["2026-12-22T04:12:33 {\"event\": \"capture_failed\", \"track\": \"xxx\"}"]);
+        assert_eq!(found[0].lines, ["0.010s; started [+text]", "8.000s; failed; TimeoutError; timed out [+text]"]);
+        assert_eq!(found[1].lines, ["2026-12-22T04:12:33 event=capture_failed [+text]"]);
         assert!(read(root.path(), "../plugin-desktop/org.fixture.source").is_empty());
     }
 
@@ -107,10 +105,10 @@ mod tests {
     fn a_long_log_is_read_from_its_end_and_a_cut_line_is_left_out() {
         let root = tempfile::tempdir().unwrap();
         let own = folder(root.path());
-        std::fs::write(own.join("playback.log"), format!("{}\nretry last\n", "ready again\n".repeat(20_000))).unwrap();
+        std::fs::write(own.join("playback.log"), format!("{}\nclosed last\n", "ready again\n".repeat(20_000))).unwrap();
         let found = read(root.path(), "org.fixture.source");
         assert_eq!(found[0].lines.len(), LINES);
-        assert_eq!(found[0].lines.last().unwrap(), "retry last");
+        assert_eq!(found[0].lines.last().unwrap(), "closed [+text]");
         std::fs::write(own.join("playback.log"), "retry ".repeat(20_000)).unwrap();
         assert!(read(root.path(), "org.fixture.source").is_empty(), "one line longer than what is read");
     }

@@ -1,6 +1,6 @@
 //! What each plugin and its helper say, kept apart from Chilpa's log and
 //! within bounds of its own: a noisy plugin loses its own lines.
-use crate::{foreign::{self, Carry}, logs::{self, Entry}};
+use crate::{foreign, logs::{self, Entry}};
 use std::{collections::{BTreeMap, VecDeque}, sync::{LazyLock, RwLock}, time::Instant};
 
 /// Plugins remembered in one run.
@@ -42,8 +42,6 @@ struct Plugin {
     seen: VecDeque<(String, usize)>,
     allowance: Option<(f64, Instant)>,
     dropped: usize,
-    /// What the last note left pending: the next one can bring its value.
-    notes: Carry,
     written: usize,
 }
 
@@ -58,7 +56,7 @@ impl Plugins {
         self.known.values().flat_map(|plugin| plugin.failures.iter().chain(&plugin.said))
     }
     pub(crate) fn clear(&mut self) {
-        for plugin in self.known.values_mut() { plugin.said.clear(); plugin.failures.clear(); plugin.seen.clear(); plugin.bytes = 0; plugin.dropped = 0; plugin.notes = Carry::default(); }
+        for plugin in self.known.values_mut() { plugin.said.clear(); plugin.failures.clear(); plugin.seen.clear(); plugin.bytes = 0; plugin.dropped = 0; }
     }
     pub(crate) fn told(&self) -> Vec<Told> {
         self.known.iter().map(|(id, plugin)| Told { id: id.clone(), version: plugin.version.clone(),
@@ -108,34 +106,32 @@ impl Plugins {
 /// A plugin is about to start: from here on the report has a section for it,
 /// started or not.
 pub fn starting(id: &str, version: &str) {
-    // A version is numbers and a few known words, or it is not shown.
-    let plain = version.split('.').count() <= 3 && version.split('.').all(|part| (1..=3).contains(&part.len()) && part.bytes().all(|byte| byte.is_ascii_digit()));
-    let version = if plain { version.to_string() } else if version.len() <= 32 && !version.contains(char::is_whitespace) { foreign::text(version) } else { foreign::HIDDEN.into() };
+    // A version is numbers and perhaps how finished it is, or it is not shown.
+    let (numbers, rest) = version.split_once('-').unwrap_or((version, ""));
+    let short = |part: &str| (1..=3).contains(&part.len()) && part.bytes().all(|byte| byte.is_ascii_digit());
+    let plain = numbers.split('.').count() <= 3 && numbers.split('.').all(short)
+        && rest.split('.').filter(|part| !part.is_empty()).all(|part| short(part) || ["alpha", "beta", "rc", "dev", "pre"].contains(&part.trim_end_matches(|character: char| character.is_ascii_digit())));
+    let version = if plain && version.len() <= 24 { version.to_string() } else { foreign::HIDDEN.into() };
     logs::with_plugins(|plugins| {
         if let Some(plugin) = plugins.of(id) { plugin.version = version; }
         ((), Vec::new())
     });
 }
 
-/// Takes the lines of one stream of a plugin: its standard error, its
-/// helper's, the notes it sends. `None` stands for a line that could not be
-/// read. What one stream leaves pending no other one uses up.
+/// Takes the lines of one stream of a plugin: its standard error or its
+/// helper's. `None` stands for a line that could not be read.
 pub fn listen(id: &str, part: &'static str) -> impl FnMut(Option<&str>) + Send + 'static {
-    let (id, mut carry) = (id.to_string(), Carry::default());
+    let id = id.to_string();
     move |line| {
-        // An unreadable line can end where a secret begins.
-        let line = foreign::line(&mut carry, line.unwrap_or("\u{fffd}"));
+        let line = line.and_then(foreign::line);
         logs::with_plugins(|plugins| ((), plugins.say(&id, part, line, Instant::now())));
     }
 }
 
-/// One note a plugin sends. Its notes are one stream.
+/// One note a plugin sends.
 pub fn say(id: &str, line: &str) {
-    logs::with_plugins(|plugins| {
-        let Some(plugin) = plugins.of(id) else { return ((), Vec::new()) };
-        let line = foreign::line(&mut plugin.notes, line);
-        ((), plugins.say(id, "", line, Instant::now()))
-    });
+    let line = foreign::line(line);
+    logs::with_plugins(|plugins| ((), plugins.say(id, "", line, Instant::now())));
 }
 
 /// Why something asked of a plugin failed.
@@ -153,9 +149,12 @@ pub struct Failure<'a> {
 
 pub fn failed(id: &str, failure: &Failure<'_>) {
     let reason = if failure.reason.len() > REASON { foreign::HIDDEN.into() } else if failure.reason.is_empty() { String::new() } else { foreign::text(failure.reason) };
-    let same = foreign::text(&format!("operation={} code={}", failure.operation, failure.code));
+    // A code of the protocol, an exit code, or a word of Chilpa's.
+    let number = failure.code.strip_prefix('-').unwrap_or(failure.code);
+    let code = if number.bytes().all(|byte| byte.is_ascii_digit()) && number.len() > if number == failure.code { 3 } else { 5 } { foreign::HIDDEN } else if number != failure.code { failure.code } else { foreign::identifier(failure.code) };
+    let same = format!("operation={} code={code}", foreign::identifier(failure.operation));
     let mut why = String::new();
-    if !failure.kind.is_empty() { why.push_str(&format!(" kind={}", foreign::text(failure.kind))); }
+    if !failure.kind.is_empty() { why.push_str(&format!(" {}", foreign::field("kind", failure.kind).unwrap_or_else(|| format!("kind={}", foreign::HIDDEN)))); }
     if !reason.is_empty() { why.push_str(&format!(" reason={reason}")); }
     logs::with_plugins(|plugins| {
         let Some(plugin) = plugins.of(id) else { return ((), Vec::new()) };
@@ -216,9 +215,8 @@ mod tests {
     fn nothing_private_is_kept_in_memory() {
         let mut plugins = Plugins::default();
         for case in crate::battery::CASES {
-            let mut carry = Carry::default();
             for line in case.lines {
-                let line = foreign::line(&mut carry, line);
+                let line = foreign::line(line);
                 plugins.say("org.fixture.memory", "", line, Instant::now());
             }
             for entry in plugins.entries() {

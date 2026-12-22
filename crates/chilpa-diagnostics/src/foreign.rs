@@ -1,75 +1,76 @@
-//! What a plugin or its helper wrote. Nobody here chose the words, so the
-//! rule is turned around: a word stays when `words.txt` has it, a number
-//! when what stands next to it says it is a code, a measure or a version.
-//! Everything else is masked where it stands, so the line can still be read;
-//! a line with nothing left is dropped.
+//! What a plugin or its helper wrote. Nobody here chose the words, and what a
+//! word is cannot be told without knowing what the sentence means. So none is
+//! copied: a line is searched for facts Chilpa knows, each with a form of its
+//! own, and those are written instead. What is no fact is only said to have
+//! been there. There is nothing to remember from one line to the next.
 use crate::shapes::{self, Label};
 use crate::{secrets, vocabulary};
+use std::{collections::HashMap, sync::LazyLock};
 
 pub(crate) const HIDDEN: &str = "[hidden]";
-/// What a number leaves. Always the same, so it does not tell its length.
-pub(crate) const NUMBER: &str = "xxx";
-/// A longer line is dropped whole: cutting it could part a name from its value.
+/// After the facts of a line that said something else.
+const MORE: &str = "[+text]";
+/// A longer line is dropped whole.
 pub(crate) const LONGEST: usize = 4096;
-const MARKS: &str = ":=,;()[]{}<>\"'&?!|*#";
-/// What may follow the name of a credential or of a person when neither is
-/// being given away.
-const STATES: &[&str] = &["expired", "expires", "invalid", "missing", "rejected", "required", "refused", "refresh", "refreshed", "refreshing", "renewed", "renewal",
-    "revoked", "not", "was", "is", "are", "were", "has", "did", "does", "could", "cannot", "can", "be", "been", "for", "from", "of", "in", "on", "to", "and", "or", "the", "a", "an",
-    "error", "failed", "failure", "denied", "absent", "empty", "wrong", "unavailable", "unsupported", "file", "request", "requested", "response", "check", "verification",
-    "exchange", "endpoint", "type", "storage", "found", "with", "by", "while", "after", "before", "http", "status", "code", "stored", "saved", "loaded", "read", "accepted", "used",
-    "server", "again", "no", "timeout", "timed", "out", "changed", "closed", "ended", "started", "lost", "logged", "connected", "disconnected", "signed", "opened", "library", "mismatch"];
-const UNITS: &[&str] = &["ms", "s", "sec", "min", "hz", "Hz", "kHz", "khz", "KB", "MB", "GB", "KiB", "MiB", "GiB", "B", "%", "kbps"];
-/// Names whose number is a measure, by any of their words.
-const MEASURES: &[&str] = &["ms", "elapsed", "duration", "count", "total", "timeout", "limit", "rate", "times", "decoded", "seconds", "wait", "attempt", "attempts", "retries",
-    "tries", "port", "pid", "ppid", "width", "height", "bits", "channels", "hz"];
-/// Those that count bytes or samples, which grow longer.
-const SIZES: &[&str] = &["bytes", "size", "frames", "samples", "length", "offset", "position"];
-/// Names and words whose number says what went wrong.
-const CODES: &[&str] = &["http", "status", "errno", "error", "code", "winerror", "exit", "signal", "attempt", "retry", "try", "step"];
-/// What can be counted in words: "3 attempts".
-const COUNTED: &[&str] = &["attempts", "tries", "retries", "times", "items", "tracks", "albums", "artists", "playlists", "bytes", "frames", "samples", "pages", "requests",
-    "lines", "files", "rows", "windows", "tabs", "processes", "connections", "entries", "seconds", "minutes", "hours", "days", "milliseconds"];
-const VERSIONED: &[&str] = &["version", "python", "firefox", "chrome", "chromium", "browser", "chilpa", "protocol", "runtime", "ssl", "ffmpeg", "qt", "windows", "kernel"];
 
-/// What one source of lines left pending. Each stream has its own, so a line
-/// of another plugin cannot use it up.
-#[derive(Default)]
-pub struct Carry { pending: bool, armored: u8 }
+/// By their first word, the longest first.
+static PHRASES: LazyLock<HashMap<&'static str, Vec<Vec<&'static str>>>> = LazyLock::new(|| {
+    let mut found: HashMap<_, Vec<Vec<_>>> = HashMap::new();
+    for line in include_str!("phrases.txt").lines().filter(|line| !line.starts_with('#') && !line.is_empty()) {
+        let words: Vec<_> = line.split(' ').collect();
+        found.entry(words[0]).or_default().push(words);
+    }
+    found.values_mut().for_each(|phrases| phrases.sort_by_key(|words| std::cmp::Reverse(words.len())));
+    found
+});
 
-#[derive(Debug)]
-enum Piece<'a> { Atom(&'a str), Mark(char), Space, Bad }
+/// What a line can start with to say how far something got.
+const STAGES: &[&str] = &["started", "starting", "prepared", "listening", "handshake", "detected", "failed", "ready", "stopped", "stopping", "closed", "exited", "retrying", "connected", "disconnected", "loaded", "finished"];
+const SYSTEM_ERRORS: &[&str] = &["ECONNREFUSED", "ECONNRESET", "ECONNABORTED", "ETIMEDOUT", "EPIPE", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "ENETDOWN", "EADDRINUSE", "EADDRNOTAVAIL",
+    "EACCES", "EPERM", "ENOENT", "EEXIST", "ENOSPC", "EMFILE", "ENFILE", "ENOMEM", "EIO", "EBUSY", "EINVAL", "EAGAIN", "EINTR", "EISDIR", "ENOTDIR", "ENODEV", "ENOEXEC", "ESRCH", "ECHILD", "EROFS", "ELOOP",
+    "SIGKILL", "SIGTERM", "SIGSEGV", "SIGABRT", "SIGBUS", "SIGILL", "SIGPIPE", "SIGHUP", "SIGINT"];
+/// Seconds, with or without their unit.
+const TIMES: &[&str] = &["elapsed", "duration", "timeout", "age", "took", "latency", "retry_s", "limit_s", "wait_s", "elapsed_s", "duration_s", "timeout_s", "retry_after"];
+const COUNTS: &[&str] = &["attempt", "attempts", "retries", "count", "total", "items", "tracks", "albums", "artists", "playlists", "pages", "page", "windows", "tabs", "processes", "found", "segments",
+    "chunks", "frames", "samples", "queue", "channels", "bits", "bit_depth", "sample_rate", "rate", "bitrate", "quality", "lines", "times"];
+const SIZES: &[&str] = &["size", "bytes", "served", "content_length"];
+const STATUSES: &[&str] = &["status", "status_code", "http_status", "http", "http_code"];
+const CODES: &[&str] = &["exit_code", "exit_status", "returncode", "exit", "signal", "errno", "winerror", "os_error"];
+const VERSIONS: &[&str] = &["version", "python", "firefox", "browser_version", "ffmpeg", "openssl", "chrome", "chromium", "protocol", "api_version"];
+/// Names whose value is a word a programmer chose.
+const NAMES: &[&str] = &["event", "stage", "step", "phase", "kind", "type", "operation", "method", "error_type", "exception"];
+const UNITS: &[&str] = &["ms", "s", "sec", "seconds", "milliseconds", "minutes", "Hz", "kHz", "kbps", "bit"];
+const SOURCES: &[&str] = &["py", "rs", "js", "mjs", "ts", "cpp", "qml"];
 
-#[derive(PartialEq, Clone, Copy)]
-enum Hiding {
-    No,
-    /// After a person's name, before the mark that gives its value.
-    Named,
-    /// Inside that value; how many brackets are open in it.
-    Field(usize),
-    /// After a person, with no mark: until a word that says what happened.
-    Person,
-    /// After a credential: only what says its state.
-    Credential,
-    /// After a credential and a mark: nothing, to the end of the line.
-    Rest,
-}
-
-/// The line without anything but what is known to be harmless; `None` when it
-/// is dropped.
-pub fn line(carry: &mut Carry, raw: &str) -> Option<String> {
-    if raw.len() > LONGEST || raw.contains('\u{fffd}') { carry.pending = true; return None; }
-    if let Some(after) = shapes::armor(raw) { carry.armored = after; carry.pending = false; return None; }
-    if carry.armored > 0 { carry.armored -= 1; return None; }
-    let text = shapes::masked(&shapes::unescaped(&secrets::take_out(&shapes::visible(raw)).replace(secrets::TAKEN_OUT, HIDDEN)));
-    let (kept, pending) = kept(&text);
-    let was_pending = std::mem::replace(&mut carry.pending, pending);
-    if was_pending { None } else { kept }
+/// The facts of a line; `None` when it has none.
+pub fn line(raw: &str) -> Option<String> {
+    if raw.len() > LONGEST { return None; }
+    let text = secrets::take_out(&shapes::visible(raw)).replace(secrets::TAKEN_OUT, " \u{0} ");
+    let (stamp, rest) = stamp(&text);
+    let mut facts = Facts::default();
+    match serde_json::from_str::<serde_json::Value>(rest.trim()) {
+        Ok(value @ serde_json::Value::Object(_)) => facts.object(&value, 0),
+        _ => facts.text(rest, true),
+    }
+    if facts.found.is_empty() { return None; }
+    let mut out = String::new();
+    if !stamp.is_empty() { out.push_str(stamp); out.push(' '); }
+    out.push_str(&facts.found.join("; "));
+    if facts.more { out.push(' '); out.push_str(MORE); }
+    Some(out)
 }
 
 /// One text by itself, such as the message of an error.
 pub fn text(raw: &str) -> String {
-    line(&mut Carry::default(), &raw.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_else(|| HIDDEN.into())
+    line(&raw.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_else(|| HIDDEN.into())
+}
+
+/// An identifier that Chilpa itself gives, such as an operation: it is shown
+/// as it is, or not at all.
+pub(crate) fn identifier(text: &str) -> &str {
+    let plain = (1..=64).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+        && shapes::hidden(text).is_none() && text.bytes().filter(u8::is_ascii_digit).count() <= 2;
+    if plain { text } else { HIDDEN }
 }
 
 /// The date and time a line starts with, and what follows. A zone is left out.
@@ -77,279 +78,260 @@ fn stamp(text: &str) -> (&str, &str) {
     let shape = |from: usize, shape: &str| text.as_bytes().get(from..from + shape.len())
         .is_some_and(|bytes| bytes.iter().zip(shape.bytes()).all(|(byte, wanted)| if wanted == b'0' { byte.is_ascii_digit() } else { *byte == wanted }));
     // Of these years, which no date of birth is.
-    if !shape(0, "0000-00-00") || !("2024".."2100").contains(&&text[..4]) { return ("", text); }
-    let mut end = 10;
-    if shape(10, " 00:00:00") || shape(10, "T00:00:00") { end = 19; }
-    let mut rest = &text[end..];
+    if !(shape(0, "0000-00-00 00:00:00") || shape(0, "0000-00-00T00:00:00")) || !("2024".."2100").contains(&&text[..4]) { return ("", text); }
+    let mut rest = &text[19..];
     if let Some(fraction) = rest.strip_prefix(['.', ',']) { rest = fraction.trim_start_matches(|character: char| character.is_ascii_digit()); }
     if let Some(utc) = rest.strip_prefix('Z') { rest = utc; }
     let zone = rest.trim_start();
     if zone.len() >= 5 && zone.starts_with(['+', '-']) && zone.as_bytes()[1..5].iter().all(u8::is_ascii_digit) { rest = &zone[5..]; }
     // A date stuck to something else is not a stamp.
     if rest.starts_with(|character: char| !character.is_whitespace()) { return ("", text); }
-    (&text[..end], rest)
+    (&text[..19], rest)
 }
 
-fn pieces(text: &str) -> Vec<Piece<'_>> {
-    let mut found = Vec::new();
-    for (index, word) in text.split_whitespace().enumerate() {
-        if index > 0 { found.push(Piece::Space); }
-        let mut rest = word;
-        while !rest.is_empty() {
-            if let Some(after) = rest.strip_prefix(HIDDEN) { found.push(Piece::Bad); rest = after; continue; }
-            // My own stand-ins come back as they were.
-            let (now, later) = rest.split_at(rest.find(HIDDEN).unwrap_or(rest.len()));
-            let strange = now.chars().any(|character| !(character.is_ascii_alphanumeric() || "_-.+%/".contains(character) || MARKS.contains(character)));
-            if strange || shapes::hidden(now).is_some() {
-                found.push(Piece::Bad);
-                // Its name may still be waiting for a value.
-                if let Some(mark @ (':' | '=')) = now.chars().last() { found.push(Piece::Mark(mark)); }
-            } else {
-                let mut start = 0;
-                for (at, character) in now.char_indices().filter(|(_, character)| MARKS.contains(*character)) {
-                    if at > start { found.push(Piece::Atom(&now[start..at])); }
-                    found.push(Piece::Mark(character));
-                    start = at + 1;
-                }
-                if start < now.len() { found.push(Piece::Atom(&now[start..])); }
-            }
-            rest = later;
-        }
+/// A run of letters, digits and what joins them, and what stands before it.
+struct Word<'a> { text: &'a str, before: &'a str }
+
+fn words(text: &str) -> (Vec<Word<'_>>, &str) {
+    let part = |character: char| character.is_alphanumeric() || matches!(character, '_' | '.' | '-' | '\u{0}' | '\u{fffd}');
+    let (mut found, mut rest) = (Vec::new(), text);
+    while let Some(start) = rest.find(part) {
+        let end = rest[start..].find(|character| !part(character)).map_or(rest.len(), |end| start + end);
+        let word = rest[start..end].trim_end_matches(['.', '-']);
+        // Dots alone are no word, and stay in what stands before the next.
+        if word.is_empty() { found.push(Word { text: "", before: &rest[..start] }); } else { found.push(Word { text: word, before: &rest[..start] }); }
+        rest = &rest[start + word.len()..];
+        if word.is_empty() { rest = &rest[end - start..]; }
     }
-    found
+    (found, rest)
 }
 
-fn kept(text: &str) -> (Option<String>, bool) {
-    let (stamp, text) = stamp(text);
-    let proof = shapes::proves_identity(&text.to_ascii_lowercase());
-    let pieces = pieces(text);
-    // The name a value follows: what stands before a colon or an equals sign.
-    let named = |at: usize| pieces[at + 1..].iter().find(|piece| !matches!(piece, Piece::Space | Piece::Mark('"' | '\'')))
-        .is_some_and(|piece| matches!(piece, Piece::Mark(':' | '=')));
-    let mut out = String::new();
-    // A name nobody knows, or a private one, that a line ends on.
-    let (mut hiding, mut useful, mut open) = (Hiding::No, false, false);
-    // The last name was a measure: its value does not open a credential's.
-    let mut measured = false;
-    for (at, piece) in pieces.iter().enumerate() {
-        match piece {
-            Piece::Space => {
-                let covered = matches!(hiding, Hiding::Rest | Hiding::Field(_)) && !out.ends_with([':', '=']);
-                if !covered && !out.ends_with(' ') { out.push(' '); }
-            }
-            Piece::Mark(mark) => {
-                hiding = match (hiding, mark) {
-                    (Hiding::Rest, _) => continue,
-                    (Hiding::Field(depth), '[' | '(' | '{') => { hiding = Hiding::Field(depth + 1); continue; }
-                    (Hiding::Field(depth), ']' | ')' | '}') if depth > 0 => { hiding = Hiding::Field(depth - 1); continue; }
-                    (Hiding::Field(0), ',' | ';' | '}' | '&') => Hiding::No,
-                    (Hiding::Field(_), _) => continue,
-                    (Hiding::Named, ':' | '=') => Hiding::Field(0),
-                    (Hiding::Person, ',' | ';' | '}' | '&' | ':' | '=') => Hiding::No,
-                    (Hiding::Credential, ':' | '=') if !measured => Hiding::Rest,
-                    (hiding, _) => hiding,
-                };
-                out.push(*mark);
-            }
-            Piece::Bad => {
-                if hiding == Hiding::Credential { hiding = Hiding::Rest; }
-                open = named(at);
-                let end = out.trim_end().len();
-                if !matches!(hiding, Hiding::Rest | Hiding::Field(_)) || !out[..end].ends_with(NUMBER) { hide(&mut out); }
-            }
-            Piece::Atom(atom) => {
-                let is_name = named(at);
-                let label = shapes::label(atom);
-                if matches!(hiding, Hiding::Rest | Hiding::Field(_)) {
-                    // One mask for all of it, whatever it was made of.
-                    let end = out.trim_end().len();
-                    if !out[..end].ends_with(HIDDEN) && !out[..end].ends_with(NUMBER) { mask(&mut out, atom); }
+#[derive(Default)]
+struct Facts { found: Vec<String>, more: bool }
+
+impl Facts {
+    fn add(&mut self, fact: String) { if self.found.len() < 24 && !self.found.contains(&fact) { self.found.push(fact); } }
+
+    fn object(&mut self, value: &serde_json::Value, depth: usize) {
+        use serde_json::Value;
+        let Value::Object(fields) = value else { return };
+        for (name, value) in fields {
+            if shapes::label(name) != Label::Other || depth > 4 { self.more = true; continue; }
+            let one = match value {
+                Value::String(text) => field(name, text),
+                Value::Number(number) => field(name, &number.to_string()),
+                Value::Bool(yes) => field(name, if *yes { "true" } else { "false" }),
+                // The times of each step.
+                Value::Object(steps) if name.ends_with("_ms") => {
+                    for (step, took) in steps { match field(&format!("{step}_ms"), &took.to_string()) { Some(fact) => self.add(fact), None => self.more = true } }
                     continue;
                 }
-                let numeric = atom.trim_start_matches('-').starts_with(|character: char| character.is_ascii_digit());
-                let state = STATES.contains(&atom.trim_end_matches('.').to_ascii_lowercase().as_str());
-                let good = masked(atom) || if numeric { !proof && explained(&pieces, at) } else {
-                    harmless(atom) && match hiding {
-                        Hiding::Person => state,
-                        Hiding::Credential => state || label == Label::Credential,
-                        _ => true,
-                    }
-                };
-                match hiding {
-                    Hiding::Person if state && !numeric => hiding = Hiding::No,
-                    Hiding::Credential if !good => hiding = Hiding::Rest,
-                    _ => {}
-                }
-                if good { out.push_str(atom); useful |= !masked(atom); } else { mask(&mut out, atom); }
-                open = is_name && (!good || label != Label::Other || hiding != Hiding::No);
-                if is_name { measured = measures(atom); }
-                match label {
-                    Label::Credential if hiding != Hiding::Rest => { hiding = Hiding::Credential; measured = false; }
-                    // The id of a plugin is no person's.
-                    Label::Person if hiding == Hiding::No && good && !plugin_follows(&pieces, at) => hiding = if is_name { Hiding::Named } else { Hiding::Person },
-                    // "signed in as", with whoever it is after it.
-                    _ if greets(&pieces, at) => hiding = if hiding == Hiding::No { Hiding::Person } else { hiding },
-                    _ => {}
-                }
-                if !good && label == Label::Person && hiding == Hiding::No { hiding = if is_name { Hiding::Named } else { Hiding::Person }; }
+                Value::Object(_) => { self.object(value, depth + 1); continue; }
+                _ => None,
+            };
+            match (one, value) {
+                (Some(fact), _) => self.add(fact),
+                (None, Value::String(text)) => self.text(text, false),
+                _ => self.more = true,
             }
         }
     }
-    let ends_open = pieces.iter().rev().find(|piece| !matches!(piece, Piece::Space | Piece::Mark('"' | '\''))).is_some_and(|piece| matches!(piece, Piece::Mark(':' | '=')));
-    let out = out.trim();
-    let kept = useful.then(|| if stamp.is_empty() { out.to_string() } else { format!("{stamp} {out}") });
-    (kept, ends_open && open)
+
+    fn text(&mut self, text: &str, first: bool) {
+        let (words, _) = words(text);
+        let mut at = 0;
+        while at < words.len() {
+            let here = words[at].text;
+            // A value belongs to its name and is read by nothing else.
+            if let Some(value) = words.get(at + 1).filter(|next| assigns(next.before)) {
+                if shapes::label(here) != Label::Other { self.more = true; at += 2; continue; }
+                // "os error: 2", "status code: 503".
+                let whole = if at > 0 && words[at].before.trim().is_empty() { format!("{}_{here}", words[at - 1].text) } else { String::new() };
+                if let Some(fact) = field(here, value.text).or_else(|| if matches!(here, "code" | "error" | "status") { field(&whole, value.text) } else { None }) { self.add(fact); at += 2; continue; }
+            }
+            if let Some(long) = phrase(&words, at) {
+                self.add(words[at..at + long].iter().map(|word| word.text.to_ascii_lowercase()).collect::<Vec<_>>().join(" "));
+                at += long;
+                continue;
+            }
+            match fact(&words, at, first) {
+                Some((fact, long)) => { self.add(fact); at += long; }
+                None => { self.more |= !here.is_empty(); at += 1; }
+            }
+        }
+    }
 }
 
-/// The word before this one, with nothing but a space between.
-fn word_before<'a>(pieces: &[Piece<'a>], at: usize) -> Option<&'a str> {
-    match (pieces.get(at.checked_sub(2)?)?, pieces.get(at - 1)?) { (Piece::Atom(atom), Piece::Space) => Some(atom), _ => None }
+/// `": "`, `=`, `": "` with the quotes of a dictionary.
+fn assigns(between: &str) -> bool {
+    let mark = between.trim_matches([' ', '"', '\'']);
+    mark == ":" || mark == "="
 }
 
-fn greets(pieces: &[Piece<'_>], at: usize) -> bool {
-    let is = |atom: Option<&str>, words: &[&str]| atom.is_some_and(|atom| words.iter().any(|word| atom.eq_ignore_ascii_case(word)));
-    let Piece::Atom(atom) = &pieces[at] else { return false };
-    is(Some(atom), &["hello", "hi", "welcome"]) || (is(Some(atom), &["as"]) && is(word_before(pieces, at), &["in", "logged", "signed", "authenticated"]))
+fn phrase(words: &[Word<'_>], at: usize) -> Option<usize> {
+    let first = words[at].text.to_ascii_lowercase();
+    PHRASES.get(first.as_str())?.iter().find(|phrase| phrase.iter().enumerate().all(|(index, wanted)| words.get(at + index)
+        .is_some_and(|word| word.text.eq_ignore_ascii_case(wanted) && (index == 0 || word.before.chars().all(|character| character == ' '))))).map(Vec::len)
 }
 
-/// `plugin_id=` a plugin there is.
-fn plugin_follows(pieces: &[Piece<'_>], at: usize) -> bool {
-    pieces[at + 1..].iter().find_map(|piece| match piece { Piece::Atom(atom) => Some(*atom), Piece::Bad => Some(""), _ => None }).is_some_and(crate::plugins::is_plugin)
+fn digits(text: &str, most: usize) -> bool { !text.is_empty() && text.len() <= most && text.bytes().all(|byte| byte.is_ascii_digit()) }
+
+fn decimal(text: &str, most: usize) -> bool {
+    match text.split_once('.') { Some((whole, part)) => digits(whole, most) && digits(part, 6), None => digits(text, most) }
 }
 
-/// Says once that something was here.
-fn hide(out: &mut String) {
-    let end = out.trim_end_matches([' ', '"', '\'', '(', ')', '[', '.', '-']).len();
-    let own = out[..end].ends_with(HIDDEN.trim_end_matches(']')) || out[..end].ends_with(HIDDEN);
-    if own { out.truncate(out.trim_end_matches(' ').len()); } else { out.push_str(HIDDEN); }
+fn http(text: &str) -> bool { digits(text, 3) && text.len() == 3 && ('1'..='5').contains(&text.chars().next().unwrap_or('0')) }
+
+fn known(name: &str) -> bool {
+    let parts = vocabulary::parts(name);
+    !parts.is_empty() && name.len() <= 64 && name.bytes().all(|byte| byte.is_ascii_alphabetic() || b"_.-".contains(&byte)) && parts.iter().all(|part| vocabulary::knows(part))
 }
 
-/// A number leaves a number's mask, and a run of them only one: how many
-/// there were can be the length of a password.
-fn mask(out: &mut String, atom: &str) {
-    if !atom.starts_with(|character: char| character.is_ascii_digit() || character == '-') && atom != NUMBER { return hide(out); }
-    let end = out.trim_end_matches([' ', ',', ';', ':', '-', '|']).len();
-    if out[..end].ends_with(NUMBER) { out.truncate(end); } else { out.push_str(NUMBER); }
+/// The name of an error, without the module it is from.
+fn error_type(word: &str) -> Option<&str> {
+    let name = word.rsplit('.').next().unwrap_or("");
+    let shaped = name.starts_with(|character: char| character.is_ascii_uppercase()) && name.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        && ["Error", "Exception", "Timeout", "Interrupt", "Warning"].iter().any(|end| name.ends_with(end));
+    let parts = vocabulary::parts(name);
+    (shaped && parts.len() > 1 && parts.iter().all(|part| digits(part, 2) || matches!(*part, "O" | "S" | "OS" | "IO" | "URL" | "SSL" | "HTTP" | "JSON" | "DNS" | "UTF" | "Utf") || vocabulary::knows(part))).then_some(name)
 }
 
-/// What this module or `shapes` left there before.
-fn masked(atom: &str) -> bool {
-    atom == NUMBER || atom == "xx" || atom.strip_prefix("xx.xx.xx.").is_some_and(|last| digits(last.trim_end_matches('.'), 3))
+/// The value of a name Chilpa knows, when it has the form it must have.
+pub(crate) fn field(name: &str, value: &str) -> Option<String> {
+    let lower = name.to_ascii_lowercase().replace('-', "_");
+    let is = |names: &[&str]| names.contains(&lower.as_str());
+    let seconds = |value: &str| decimal(value.strip_suffix("ms").or_else(|| value.strip_suffix('s')).unwrap_or(value), 7);
+    let signed = value.strip_prefix('-').unwrap_or(value);
+    let version = || value.split('.').count() <= 3 && value.split('.').all(|part| digits(part, 3));
+    let good = shapes::label(name) == Label::Other && (
+        (is(TIMES) && seconds(value))
+        || (lower.ends_with("_ms") && known(name) && decimal(value, 9))
+        || (is(COUNTS) && decimal(value, 6)) || (is(SIZES) && digits(value, 12))
+        || (is(STATUSES) && http(value)) || (is(CODES) && digits(signed, 5))
+        // The codes of the protocol are negative.
+        || (is(&["code", "error_code"]) && value.starts_with('-') && digits(signed, 5))
+        || (is(VERSIONS) && version())
+        || (is(NAMES) && (error_type(value).is_some() || known(value)))
+        || (matches!(value, "true" | "false" | "True" | "False" | "null" | "None") && known(name)));
+    if good { return Some(format!("{lower}={value}")); }
+    if lower == "system" { return system(value).map(|system| format!("system={system}")); }
+    None
 }
 
-fn digits(text: &str, most: usize) -> bool {
-    !text.is_empty() && text.len() <= most && text.bytes().all(|byte| byte.is_ascii_digit())
+/// `Windows-10-10.0.19045`, without what follows, which a person can choose.
+fn system(value: &str) -> Option<String> {
+    let mut parts = value.split('-');
+    let name = parts.next().filter(|name| ["Windows", "Linux", "macOS", "Darwin"].contains(name))?;
+    let numbers: Vec<_> = parts.take_while(|part| part.len() <= 16 && part.split('.').all(|part| digits(part, 5)) && part.split('.').count() <= 3).take(2).collect();
+    (!numbers.is_empty()).then(|| format!("{name}-{}", numbers.join("-")))
 }
 
-fn measures(name: &str) -> bool {
-    has_part(name, MEASURES) || has_part(name, SIZES) || has_part(name, CODES)
-}
-
-fn has_part(name: &str, of: &[&str]) -> bool {
-    vocabulary::parts(name).iter().any(|part| of.contains(&part.to_ascii_lowercase().as_str()))
-}
-
-/// Whether what stands next to a number says what it is. Without that it can
-/// be an id, a telephone, a code to sign in, a byte of a key.
-fn explained(pieces: &[Piece<'_>], at: usize) -> bool {
-    let Piece::Atom(atom) = &pieces[at] else { return false };
-    let atom = atom.trim_end_matches('.');
-    let number = atom.strip_prefix('-').unwrap_or(atom);
-    let decimal = |text: &str, most: usize| match text.split_once('.') { Some((whole, part)) => digits(whole, most) && digits(part, 3), None => digits(text, most) };
-    if UNITS.iter().any(|unit| number.strip_suffix(unit).is_some_and(|number| decimal(number, 7))) { return true; }
+/// A fact that starts at `at`, and how many words it takes.
+fn fact(words: &[Word<'_>], at: usize, first: bool) -> Option<(String, usize)> {
+    let here = words[at].text;
+    let next = |by: usize| words.get(at + by).map(|word| word.text);
+    let spaced = |by: usize| words.get(at + by).is_some_and(|word| word.before.trim_matches([' ', '#', ':', '[', '(']).is_empty());
+    let before = |one_of: &[&str]| at > 0 && words[at].before.chars().all(|character| matches!(character, ' ' | '(')) && one_of.iter().any(|word| words[at - 1].text.eq_ignore_ascii_case(word));
+    let after_private = at > 0 && shapes::label(words[at - 1].text) != Label::Other;
+    // The seconds since a helper started, before what it says.
+    let start = first && (at == 0 || (at == 1 && uptime(words[0].text)));
+    if first && at == 0 && uptime(here) { return Some((here.into(), 1)); }
+    if start && STAGES.contains(&here) { return Some((here.into(), 1)); }
+    if SYSTEM_ERRORS.contains(&here) { return Some((here.into(), 1)); }
+    if let Some(name) = error_type(here) { return Some((name.into(), 1)); }
+    if desktop_error(here) { return Some((here.into(), 1)); }
     // A status of Windows, which says what failed.
-    if atom.len() == 10 && (atom.starts_with("0x8") || atom.starts_with("0xC") || atom.starts_with("0xc")) && atom[2..].bytes().all(|byte| byte.is_ascii_hexdigit()) { return true; }
-    let version = || atom.split('.').count() <= 3 && atom.split('.').all(|part| digits(part, 3));
-    // Windows numbers its network errors from 10000.
-    let code = || digits(number, 3) || (digits(number, 5) && (atom.starts_with('-') || number.starts_with("100") || number.starts_with("110")));
-    // What follows a person or a credential is theirs, whatever comes next.
-    if word_before(pieces, at).is_some_and(|word| shapes::label(word) != Label::Other) { return false; }
-    if let (Some(Piece::Space), Some(Piece::Atom(next))) = (pieces.get(at + 1), pieces.get(at + 2)) {
-        let next = next.trim_end_matches('.');
-        if UNITS.contains(&next) && decimal(number, 7) { return true; }
-        if COUNTED.iter().any(|word| next.eq_ignore_ascii_case(word)) && digits(number, 5) { return true; }
+    if here.len() == 10 && ["0x8", "0xC", "0xc"].iter().any(|start| here.starts_with(start)) && here[2..].bytes().all(|byte| byte.is_ascii_hexdigit()) { return Some((here.into(), 1)); }
+    if here.eq_ignore_ascii_case("http") {
+        // "HTTP 503", "HTTP/1.1 503", "HTTP Error 503", "HTTP status code: 503".
+        let mut by = 1;
+        if words.get(at + 1).is_some_and(|word| word.before == "/" && decimal(word.text, 1)) { by += 1; }
+        while by < 4 && next(by).is_some_and(|word| ["error", "status", "code"].iter().any(|known| word.eq_ignore_ascii_case(known))) { by += 1; }
+        if let Some(status) = next(by).filter(|status| http(status) && spaced(by)) { return Some((format!("HTTP {status}"), by + 1)); }
     }
-    if let Some(word) = word_before(pieces, at) {
-        let is = |words: &[&str]| words.iter().any(|known| word.eq_ignore_ascii_case(known));
-        if is(&["with", "got", "returned", "answered"]) && digits(number, 3) && ('4'..='5').contains(&number.chars().next().unwrap_or('0')) { return true; }
-        if (is(CODES) && code()) || (is(&["line"]) && digits(number, 5)) || (is(VERSIONED) && version()) { return true; }
+    if let (Some(code), true) = (next(1), spaced(1)) {
+        if here.eq_ignore_ascii_case("status") && http(code) { return Some((format!("status {code}"), 2)); }
+        let signed = code.strip_prefix('-').unwrap_or(code);
+        if ["errno", "winerror", "signal"].iter().any(|name| here.eq_ignore_ascii_case(name)) && digits(signed, 5) { return Some((format!("{} {code}", here.to_ascii_lowercase()), 2)); }
+        if let Some(code) = next(2).filter(|code| spaced(2) && digits(code.strip_prefix('-').unwrap_or(code), 5)) {
+            let pair = format!("{} {}", here.to_ascii_lowercase(), next(1).unwrap_or("").to_ascii_lowercase());
+            if ["exit code", "exit status", "os error"].contains(&pair.as_str()) || (pair == "status code" && http(code)) { return Some((format!("{pair} {code}"), 3)); }
+        }
     }
-    // The name before the mark, whatever quotes and spaces lie between.
-    let mut before = pieces[..at].iter().rev().filter(|piece| !matches!(piece, Piece::Space | Piece::Mark('"' | '\'')));
-    let (Some(Piece::Mark(':' | '=')), Some(Piece::Atom(name))) = (before.next(), before.next()) else { return false };
-    if masked(name) && name.contains('.') { return digits(number, 5); }
-    if shapes::label(name) != Label::Other { return false; }
-    let ending = name.rsplit_once('.').map_or("", |(_, ending)| ending);
-    (has_part(name, SIZES) && decimal(number, 12)) || (has_part(name, MEASURES) && decimal(number, 7)) || (has_part(name, CODES) && code())
-        || (has_part(name, VERSIONED) && version()) || (matches!(ending, "py" | "rs" | "js" | "cpp" | "qml") && digits(number, 5)) || (has_part(name, &["line"]) && digits(number, 5))
+    // "failed with 503".
+    if before(&["with", "got", "returned", "answered", "status"]) && http(here) && here >= "400" { return Some((format!("status {here}"), 1)); }
+    // `browser.py:123`, `browser.py", line 123`.
+    if here.rsplit_once('.').is_some_and(|(stem, ending)| SOURCES.contains(&ending) && known(stem)) {
+        let by = if words.get(at + 1).is_some_and(|word| word.text == "line" && word.before.trim_matches('"') == ", ") { 2 } else { 1 };
+        let joined = words.get(at + by).is_some_and(|word| if by == 2 { word.before == " " } else { word.before == ":" });
+        if let Some(line) = next(by).filter(|line| joined && digits(line, 5)) { return Some((format!("{here}:{line}"), by + 1)); }
+    }
+    // "after 8500 ms", "in 30s", "after 3 attempts".
+    if before(&["after", "in", "took", "within", "for", "at"]) && !after_private {
+        if let Some(unit) = next(1).filter(|unit| UNITS.contains(unit) && spaced(1) && decimal(here, 6)) { return Some((format!("{here} {unit}"), 2)); }
+        if let Some(what) = next(1).filter(|what| ["attempts", "tries", "retries", "times"].contains(what) && spaced(1) && digits(here, 3)) { return Some((format!("{here} {what}"), 2)); }
+        if ["ms", "s", "Hz", "kHz"].iter().any(|unit| here.strip_suffix(unit).is_some_and(|number| decimal(number, 6))) { return Some((here.into(), 1)); }
+    }
+    None
 }
 
-fn harmless(atom: &str) -> bool {
-    let atom = atom.trim_end_matches('.');
-    if atom.is_empty() || crate::plugins::is_plugin(atom) || matches!(atom, "-" | "--" | "->" | "HTTP/1.0" | "HTTP/1.1" | "HTTP/2" | "HTTP/3" | "I/O") { return true; }
-    if atom.contains(['/', '+', '%']) { return false; }
-    if vocabulary::knows(atom) || UNITS.contains(&atom) { return true; }
-    if atom.strip_prefix(['v', 'V']).is_some_and(|version| version.split('.').count() == 3 && version.split('.').all(|part| digits(part, 3))) { return true; }
-    let parts = vocabulary::parts(atom);
-    let (numbers, names): (Vec<&str>, Vec<&str>) = parts.iter().partition(|part| digits(part, usize::MAX));
-    !names.is_empty() && names.iter().all(|part| vocabulary::knows(part))
-        && (numbers.is_empty() || (numbers.len() == 1 && numbers[0].len() <= 3 && shapes::label(atom) == Label::Other))
+fn uptime(word: &str) -> bool {
+    word.strip_suffix('s').and_then(|number| number.split_once('.')).is_some_and(|(whole, part)| digits(whole, 5) && part.len() == 3 && digits(part, 3))
+}
+
+/// `org.freedesktop.DBus.Error.NoReply`.
+fn desktop_error(word: &str) -> bool {
+    word.strip_prefix("org.freedesktop.").is_some_and(|rest| rest.contains(".Error.") && rest.bytes().all(|byte| byte.is_ascii_alphabetic() || byte == b'.')
+        && rest.split('.').all(|part| matches!(part, "DBus" | "portal") || known(part)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn one(text: &str) -> String { line(&mut Carry::default(), text).unwrap_or_default() }
+    fn one(text: &str) -> String { line(text).unwrap_or_default() }
 
     #[test]
-    fn what_explains_a_failure_survives() {
-        for line in ["HTTP 503 while loading the library after 8500 ms", "TimeoutError: the request timed out", "browser.py:123 failed",
-            "connection refused (ECONNREFUSED)", "token expired", "the session token was rejected with 401", "0.512s started python=3.12.1 frozen=false",
-            "{\"event\": \"capture_failed\", \"attempt\": 2, \"elapsed_ms\": 1234567}", "retry in 30 s", "code=-32000", "CreateProcess failed 0x80070005"] {
-            assert_eq!(one(line), line);
+    fn what_explains_a_failure_is_told() {
+        for (said, told) in [
+            ("HTTP 503 while loading the library after 8500 ms", "HTTP 503; 8500 ms [+text]"),
+            ("HTTP/1.1 503 Service Unavailable", "HTTP 503; service unavailable"),
+            ("HTTP Error 404: Not Found", "HTTP 404; not found"),
+            ("TimeoutError: the request timed out", "TimeoutError; the request timed out"),
+            ("requests.exceptions.ConnectionError: Max retries exceeded", "ConnectionError; max retries exceeded"),
+            ("org.freedesktop.DBus.Error.NoReply: no reply", "org.freedesktop.DBus.Error.NoReply [+text]"),
+            ("  File \"/home/kestrel/x/browser.py\", line 123, in login", "browser.py:123 [+text]"),
+            ("browser.py:123 failed", "browser.py:123 [+text]"),
+            ("connect ECONNREFUSED 192.168.7.41:8096", "ECONNREFUSED [+text]"),
+            ("[Errno 111] Connection refused", "errno 111; connection refused"),
+            ("Connection refused (os error 111)", "connection refused; os error 111"),
+            ("CreateProcess failed 0x80070005", "0x80070005 [+text]"),
+            ("the helper ended with exit code 3", "exit code 3 [+text]"),
+            ("account token expired", "token expired [+text]"),
+            ("   8.000s failed error=TimeoutError: Firefox startup timed out at=driver.py:77 < companion.py:1051", "8.000s; failed; TimeoutError; startup timed out; driver.py:77; companion.py:1051 [+text]"),
+            ("   0.010s started pid=4821 python=3.12.1 frozen=False system=Windows-10-10.0.19045-SP0 age=0.120s", "0.010s; started; python=3.12.1; frozen=False; system=Windows-10-10.0.19045; age=0.120s [+text]"),
+            ("2026-12-22T04:12:33Z {\"event\": \"capture_failed\", \"track\": \"385640363\", \"quality\": 27, \"type\": \"TimeoutError\", \"elapsed_ms\": {\"browser\": 300, \"preparation_slot\": 12}}",
+                "2026-12-22T04:12:33 browser_ms=300; preparation_slot_ms=12; event=capture_failed; quality=27; type=TimeoutError [+text]"),
+        ] { assert_eq!(one(said), told, "{said}"); }
+    }
+    #[test]
+    fn no_word_of_a_line_is_copied() {
+        for line in ["login failed for player123", "login('ana', 'music99')", "library", "password is retry", "the user library signed in", "password: login failed", "\"token\": \"timed out\"",
+            "cvv code: 482", "code=482", "status: 4821", "password 4821 ms", "user 482 ready", "call 612.345.678", "1987-03-14 is the date", "\u{fffd}\u{fffd}"] {
+            let told = one(line);
+            assert!(["", "login failed [+text]"].contains(&told.as_str()), "{line}: {told}");
         }
-        assert_eq!(one("2026-12-22T04:12:33Z {\"event\": \"playback_start\"}"), "2026-12-22T04:12:33 {\"event\": \"playback_start\"}");
-        assert_eq!(one("2026-12-22 04:12:33 -0600"), "", "a stamp by itself says nothing");
+        assert_eq!(one(&"timed out ".repeat(LONGEST)), "");
+        assert_eq!(text("music99"), HIDDEN);
     }
     #[test]
-    fn what_is_not_known_to_be_harmless_does_not() {
-        assert_eq!(one("could not open Midnight Lantern by Kestrel"), "could not open [hidden] by [hidden]");
-        assert_eq!(one("track 385640363 failed"), "track xxx failed");
-        assert_eq!(one("call 55 1234 5678 now"), "call xxx now");
-        assert_eq!(one("elapsed=5s 88123456"), "elapsed=5s xxx");
-        assert_eq!(one("password is retry"), "password is [hidden]");
-        assert_eq!(one("h u n t e r"), "");
-        assert_eq!(one("contraseña: retry"), "[hidden]: retry");
+    fn a_name_chilpa_gives_is_shown_or_is_not() {
+        for name in ["library.list", "account.sign_in", "playlist.get", "-32000", "not_started"] { if name.starts_with('-') { continue; } assert_eq!(identifier(name), name); }
+        for name in ["", "a b", "Zq8vT2mWc5RyLp0sXe7b", "88123456", "/home/x"] { assert_eq!(identifier(name), HIDDEN); }
     }
     #[test]
-    fn a_line_keeps_its_shape_around_what_is_hidden() {
-        assert_eq!(one(r#"{"event":"login","user":{"id":88123456,"name":"Jo Kestrel"}}"#), r#"{"event":"login","user":[hidden]}"#);
-        assert_eq!(one("user=kestrel plan=retry; ready"), "user=[hidden]; ready");
-    }
-    #[test]
-    fn a_line_cleaned_again_stays_as_it_was() {
-        for text in ["could not open Midnight Lantern by Kestrel", "{\"event\": \"x\", \"key\": \"abc\", \"n\": 3}", "user=ana, retry 3", "Authorization: Bearer abc",
-            "open /home/ana/x y z failed: 3", "id: 5; code=7", "token abc", "a (b) [c] \"d\" failed", "device 3c:22:fb:9a:10:7e lost"] {
-            let first = one(text);
-            assert_eq!(one(&first), first, "{text}");
-        }
-    }
-    #[test]
-    fn a_pending_value_is_of_its_own_stream() {
-        let (mut first, mut second) = (Carry::default(), Carry::default());
-        assert_eq!(line(&mut first, "Authorization:").as_deref(), Some("Authorization:"));
-        assert_eq!(line(&mut second, "ready").as_deref(), Some("ready"));
-        assert_eq!(line(&mut first, "retry"), None);
-        assert_eq!(line(&mut first, "retry").as_deref(), Some("retry"));
-        assert_eq!(line(&mut first, "-----BEGIN PRIVATE KEY-----"), None);
-        assert_eq!(line(&mut second, "ready").as_deref(), Some("ready"));
-        assert_eq!(line(&mut first, "retry"), None);
-        assert_eq!(line(&mut first, "-----END PRIVATE KEY-----"), None);
-        assert_eq!(line(&mut first, "retry").as_deref(), Some("retry"));
-    }
-    #[test]
-    fn a_line_that_cannot_be_read_is_dropped() {
-        assert_eq!(one(&"ready ".repeat(LONGEST)), "");
-        assert_eq!(one("ready \u{fffd}"), "");
+    fn the_phrases_are_whole_plain_and_without_repeats() {
+        let phrases: Vec<_> = include_str!("phrases.txt").lines().filter(|line| !line.starts_with('#')).collect();
+        assert!(phrases.iter().all(|phrase| phrase.split(' ').count() > 1 && phrase.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b' ')));
+        assert_eq!(phrases.iter().collect::<std::collections::HashSet<_>>().len(), phrases.len());
     }
 }
