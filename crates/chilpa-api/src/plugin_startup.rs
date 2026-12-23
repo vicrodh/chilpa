@@ -46,7 +46,9 @@ impl Chilpa {
             plugins.load_all_with(|done, total, name| {
                 if let Ok(mut at) = progress.lock() { *at = (done, total, name.to_string()); }
             });
-            crate::plugin_library::keep_states(&plugins.catalog_states());
+            if let Err(error) = crate::plugin_library::keep_states(&plugins.catalog_states()) {
+                eprintln!("plugins: the library was not told which are on, the plugin center tells it: {error}");
+            }
             Some(plugins)
         });
     }

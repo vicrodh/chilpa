@@ -5,7 +5,7 @@ pub(crate) mod export;
 mod waiting_tests;
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
-use chilpa_plugin_center::{latest_per_plugin, matches_filter, Page, View};
+use chilpa_plugin_center::{latest_per_plugin, matches_filter, Page, Teller, View};
 use crate::{plugins::Plugins, Chilpa, PluginRepositories, PreparedPlugin};
 use serde_json::{json, Value};
 use std::{path::PathBuf, sync::{Arc, Mutex, mpsc, atomic::{AtomicBool, Ordering}}};
@@ -45,7 +45,11 @@ impl PluginCenter {
         let completions = Arc::downgrade(&commands);
         let asking = Arc::new(AtomicBool::new(false));
         let asked = asking.clone();
+        let teller = Teller::new(changed.clone(), std::time::Duration::from_secs(3),
+            |plugins: &Mutex<Plugins>| plugins.lock().ok().map(|host| host.catalog_states()), |states| crate::plugin_library::keep_states(states));
         std::thread::spawn(move || {
+            // The start tells it once; a library busy then is told here.
+            teller.until_kept(&plugins);
             let launcher = plugins.lock().ok().and_then(|host| host.compatibility_launcher());
             let mut evidence = crate::plugin_evidence::Evidence::load(&root.join(".repositories"),
                 launcher.and_then(|launcher| launcher.inspection_revision()));
@@ -80,7 +84,7 @@ impl PluginCenter {
                         if checked || applied {
                             manager_changed = true;
                             let _ = run("filter", &json!({}), &root, &plugins, &mut pending, &mut state, &mut evidence, &playing)?;
-                            tell_states(&plugins, &catalog);
+                            teller.tell(&plugins, |states| catalog.set_source_states(states.clone()));
                             changed.store(true, Ordering::Release);
                         }
                         Ok::<(), String>(())
@@ -199,11 +203,11 @@ impl PluginCenter {
                 let result = run(&action, &input, &root, &plugins, &mut pending, &mut state, &mut evidence, &playing);
                 if let Ok(Some(id)) = &result { reload.lock().unwrap().push(id.clone()); }
                 if result.is_ok() && action == "integration" && matches!(input["field"].as_str(), Some("genres_from_musicbrainz" | "composers_from_musicbrainz")) {
-                    tell_states(&plugins, &catalog);
+                    teller.tell(&plugins, |states| catalog.set_source_states(states.clone()));
                 }
                 // Said after a failure too: one that would not start can leave the version before it running.
                 if matches!(action.as_str(), "enable" | "disable" | "install" | "install_native" | "install_local" | "restart" | "grant_network") {
-                    tell_states(&plugins, &catalog);
+                    teller.tell(&plugins, |states| catalog.set_source_states(states.clone()));
                     changed.store(true, Ordering::Release);
                 }
                 if result.is_ok() && matches!(action.as_str(), "submit" | "integration" | "enable" | "restart" | "grant_network") { if let Some(id) = input["id"].as_str() { reload.lock().unwrap().push(id.to_string()); } }
@@ -339,13 +343,6 @@ impl Chilpa {
         if matches!(action, "install" | "install_native" | "install_local" | "enable" | "disable" | "uninstall" | "grant_network" | "restart") { self.invalidate_source_menus(); }
         if let Some(center) = &self.plugin_center { center.command(action, input); }
     }
-}
-
-/// Which plugins are on now, for the library and the catalog.
-fn tell_states(plugins: &Mutex<Plugins>, catalog: &crate::source_catalog::Catalog) {
-    let Some(states) = plugins.lock().ok().map(|host| host.catalog_states()) else { return };
-    crate::plugin_library::keep_states(&states);
-    catalog.set_source_states(states);
 }
 
 /// A process plugin's settings call, as the manager's own mailbox takes its

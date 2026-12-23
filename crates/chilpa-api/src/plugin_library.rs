@@ -27,10 +27,9 @@ pub(crate) fn import(plugins: Arc<Mutex<Plugins>>, id: &str, name: &str, at: &st
 }
 
 /// Tells the library which plugins are on. Never on the window's thread: a write can wait for a scan.
-pub(crate) fn keep_states(states: &[(String, bool)]) {
-    if let Err(error) = chilpa_core::open_library().and_then(|library| library.set_plugins_enabled(states)) {
-        eprintln!("plugins: the library was not told which are on: {error}");
-    }
+/// Says whether anything changed.
+pub(crate) fn keep_states(states: &[(String, bool)]) -> Result<bool, String> {
+    chilpa_core::open_library().and_then(|library| library.set_plugins_enabled(states)).map_err(|error| error.to_string())
 }
 
 fn collect(id: &str, at: &str, mut request: impl FnMut(&str, Value) -> Result<Vec<u8>, String>) -> Result<Vec<chilpa_library::ServerTrack>, String> {
