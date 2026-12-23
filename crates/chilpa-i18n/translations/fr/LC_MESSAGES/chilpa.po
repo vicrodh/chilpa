@@ -4155,6 +4155,9 @@ msgstr "Masquer les exemples définitivement"
 msgid "Hide them"
 msgstr "Les masquer"
 
+msgid "Hide this panel"
+msgstr "Masquer ce panneau"
+
 msgid "Hide token"
 msgstr "Masquer le jeton"
 
@@ -5019,6 +5022,9 @@ msgstr "Limites et nettoyage"
 msgid "Line Bed"
 msgstr "Line Bed"
 
+msgid "Line by line"
+msgstr "Ligne par ligne"
+
 msgid "Linked peak compression keeps stereo balance. The sidechain high-pass changes detection only. The separate limiter controls sample peaks, including makeup gain; it is not a true-peak limiter."
 msgstr ""
 
@@ -5237,6 +5243,9 @@ msgstr "Impossible de récupérer les paroles. Réessayez dans un instant."
 
 msgid "Lyrics show here while a track plays."
 msgstr "Les paroles s'affichent ici pendant la lecture d'une piste."
+
+msgid "Lyrics source"
+msgstr "Source des paroles"
 
 msgid "Lyrics source:"
 msgstr "Source des paroles :"
@@ -5991,6 +6000,9 @@ msgstr "Aucune ouverture n’a été confirmée"
 msgid "No orchestra or ensemble credits yet."
 msgstr ""
 
+msgid "No other source has them"
+msgstr "Aucune autre source ne les a"
+
 msgid "No physical readback is available for this route."
 msgstr "Aucune lecture des paramètres physiques n’est disponible pour ce parcours."
 
@@ -6216,6 +6228,9 @@ msgstr "Non précisé"
 msgid "Not stated"
 msgstr "Non précisé"
 
+msgid "Not synced"
+msgstr "Non synchronisées"
+
 msgid "Not through this stack: it mixes by design."
 msgstr "Pas avec cette pile : elle mixe par conception."
 
@@ -6236,6 +6251,9 @@ msgstr "Rien n'est encore choisi. Choisissez au moins une bibliothèque."
 
 msgid "Nothing found for “{}”"
 msgstr "Aucun résultat pour « {} »"
+
+msgid "Nothing goes here this week."
+msgstr "Rien ici cette semaine."
 
 msgid "Nothing has been saved. Closing the editor loses what was changed."
 msgstr "Rien n'a été enregistré. Si vous fermez l'éditeur, les modifications seront perdues."
@@ -6699,6 +6717,9 @@ msgstr "Autre cache"
 msgid "Other fields stay unchanged."
 msgstr ""
 
+msgid "Other tracks come on Monday. Save it to keep these."
+msgstr "D’autres pistes arrivent lundi. Enregistrez-la pour garder celles-ci."
+
 msgid "Out of date"
 msgstr "Obsolète"
 
@@ -7061,6 +7082,9 @@ msgstr "Gestionnaire de playlists"
 msgid "Playlist name"
 msgstr "Nom de la playlist"
 
+msgid "Playlist of the week"
+msgstr "Playlist de la semaine"
+
 msgid "Playlist options"
 msgstr "Options de la playlist"
 
@@ -7078,6 +7102,9 @@ msgstr "Les playlists des services de streaming ne peuvent pas être copiées su
 
 msgid "Playlists in this folder move to the root."
 msgstr "Les playlists de ce dossier seront déplacées à la racine."
+
+msgid "Playlists of the week"
+msgstr "Playlists de la semaine"
 
 msgid "Plays"
 msgstr "Lectures"
@@ -8705,6 +8732,9 @@ msgstr "Afficher les compositeurs"
 msgid "Show each playlist folder in its chosen color."
 msgstr "Affiche chaque dossier de playlists dans la couleur choisie."
 
+msgid "Show folders"
+msgstr "Afficher les dossiers"
+
 msgid "Show full lyrics before sync starts"
 msgstr "Afficher les paroles complètes avant le début de la synchronisation"
 
@@ -8776,6 +8806,9 @@ msgstr "Afficher la traduction"
 
 msgid "Show visualization"
 msgstr "Afficher la visualisation"
+
+msgid "Show what is playing"
+msgstr "Afficher la lecture en cours"
 
 msgid "Show what you're listening to as your Discord status. Opt-in — Discord must be running."
 msgstr "Affiche ce que vous écoutez comme statut Discord. Facultatif — Discord doit être en cours d'exécution."
@@ -8973,6 +9006,9 @@ msgstr "Certains morceaux n’ont pas pu être téléchargés depuis votre serve
 
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Certaines sources n’acceptent qu’une partie de ces caractères et peuvent tronquer le nom."
+
+msgid "Some sources did not answer"
+msgstr "Certaines sources n’ont pas répondu"
 
 msgid "Some tracks come from your sources"
 msgstr "Certaines pistes viennent de vos sources"
@@ -10778,6 +10814,9 @@ msgstr "Listes de pistes"
 msgid "Track menu"
 msgstr "Menu de la piste"
 
+msgid "Track number"
+msgstr "Numéro de piste"
+
 msgid "Track peak"
 msgstr "Crête de la piste"
 
@@ -11479,6 +11518,9 @@ msgstr "Sans règles, toute la bibliothèque est incluse ; le tri et la limite s
 
 msgid "Without {}"
 msgstr "Sans {}"
+
+msgid "Word by word"
+msgstr "Mot à mot"
 
 msgid "Word widened from {} to {} bits without sample loss"
 msgstr "Mot élargi de {} à {} bits sans perte d’échantillons"

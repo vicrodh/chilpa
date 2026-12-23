@@ -4155,6 +4155,9 @@ msgstr "Hide the examples for good"
 msgid "Hide them"
 msgstr ""
 
+msgid "Hide this panel"
+msgstr ""
+
 msgid "Hide token"
 msgstr "Hide token"
 
@@ -5019,6 +5022,9 @@ msgstr ""
 msgid "Line Bed"
 msgstr ""
 
+msgid "Line by line"
+msgstr ""
+
 msgid "Linked peak compression keeps stereo balance. The sidechain high-pass changes detection only. The separate limiter controls sample peaks, including makeup gain; it is not a true-peak limiter."
 msgstr ""
 
@@ -5236,6 +5242,9 @@ msgid "Lyrics could not be retrieved. Try again shortly."
 msgstr "Lyrics could not be retrieved. Try again shortly."
 
 msgid "Lyrics show here while a track plays."
+msgstr ""
+
+msgid "Lyrics source"
 msgstr ""
 
 msgid "Lyrics source:"
@@ -5991,6 +6000,9 @@ msgstr ""
 msgid "No orchestra or ensemble credits yet."
 msgstr ""
 
+msgid "No other source has them"
+msgstr ""
+
 msgid "No physical readback is available for this route."
 msgstr ""
 
@@ -6216,6 +6228,9 @@ msgstr "Not specified"
 msgid "Not stated"
 msgstr ""
 
+msgid "Not synced"
+msgstr ""
+
 msgid "Not through this stack: it mixes by design."
 msgstr ""
 
@@ -6235,6 +6250,9 @@ msgid "Nothing chosen yet. Choose at least one library."
 msgstr ""
 
 msgid "Nothing found for “{}”"
+msgstr ""
+
+msgid "Nothing goes here this week."
 msgstr ""
 
 msgid "Nothing has been saved. Closing the editor loses what was changed."
@@ -6699,6 +6717,9 @@ msgstr ""
 msgid "Other fields stay unchanged."
 msgstr ""
 
+msgid "Other tracks come on Monday. Save it to keep these."
+msgstr ""
+
 msgid "Out of date"
 msgstr ""
 
@@ -7061,6 +7082,9 @@ msgstr ""
 msgid "Playlist name"
 msgstr ""
 
+msgid "Playlist of the week"
+msgstr ""
+
 msgid "Playlist options"
 msgstr "Playlist options"
 
@@ -7078,6 +7102,9 @@ msgstr ""
 
 msgid "Playlists in this folder move to the root."
 msgstr "Playlists in this folder move to the root."
+
+msgid "Playlists of the week"
+msgstr ""
 
 msgid "Plays"
 msgstr ""
@@ -8705,6 +8732,9 @@ msgstr "Show composers"
 msgid "Show each playlist folder in its chosen color."
 msgstr ""
 
+msgid "Show folders"
+msgstr ""
+
 msgid "Show full lyrics before sync starts"
 msgstr "Show full lyrics before sync starts"
 
@@ -8776,6 +8806,9 @@ msgstr ""
 
 msgid "Show visualization"
 msgstr "Show visualization"
+
+msgid "Show what is playing"
+msgstr ""
 
 msgid "Show what you're listening to as your Discord status. Opt-in — Discord must be running."
 msgstr "Show what you're listening to as your Discord status. Opt-in — Discord must be running."
@@ -8972,6 +9005,9 @@ msgid "Some songs could not be downloaded from your server. The device was not c
 msgstr ""
 
 msgid "Some sources accept only part of these characters and may cut the name short."
+msgstr ""
+
+msgid "Some sources did not answer"
 msgstr ""
 
 msgid "Some tracks come from your sources"
@@ -10778,6 +10814,9 @@ msgstr ""
 msgid "Track menu"
 msgstr ""
 
+msgid "Track number"
+msgstr ""
+
 msgid "Track peak"
 msgstr ""
 
@@ -11478,6 +11517,9 @@ msgid "Without rules the whole library is in; the order and the limit still appl
 msgstr ""
 
 msgid "Without {}"
+msgstr ""
+
+msgid "Word by word"
 msgstr ""
 
 msgid "Word widened from {} to {} bits without sample loss"

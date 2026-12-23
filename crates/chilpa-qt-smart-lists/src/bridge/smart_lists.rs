@@ -19,6 +19,7 @@ pub mod qobject {
         #[qproperty(bool, loading, READ, NOTIFY)]
         #[qproperty(QString, page, READ, NOTIFY)]
         #[qproperty(i32, evaluated, READ, NOTIFY)]
+        #[qproperty(QString, weekly, READ, NOTIFY)]
         type SmartLists = super::SmartListsRust;
 
         /// A page arrived: its rules run once. Answers the visit, which
@@ -31,6 +32,11 @@ pub mod qobject {
         /// Runs the rules of the page on screen again.
         #[qinvokable]
         fn refresh(self: Pin<&mut SmartLists>);
+
+        /// Asks for the Home's lists of the week, which `weekly` answers; it is
+        /// empty until the first answer.
+        #[qinvokable]
+        fn look_weekly(self: &SmartLists);
 
         /// Every list by name and rules, as JSON; none is run.
         #[qinvokable]
@@ -123,6 +129,7 @@ pub struct SmartListsRust {
     page: QString,
     /// Moves when the tracks on screen are others.
     evaluated: i32,
+    weekly: QString,
     visit: i32,
     // The last run and the last preview asked for: an older one that
     // arrives late is dropped.
@@ -217,6 +224,16 @@ impl qobject::SmartLists {
         self.as_mut().page_changed();
         self.as_mut().evaluated_changed();
         self.set_loading(false);
+    }
+
+    pub fn look_weekly(&self) {
+        let answer = |mut lists: Pin<&mut Self>, found: String| {
+            let found = QString::from(&found);
+            if lists.rust().weekly == found { return; }
+            lists.as_mut().rust_mut().weekly = found;
+            lists.weekly_changed();
+        };
+        page_query::query(self.qt_thread(), |reader| reader.weekly_lists(), answer, move |lists, _| if lists.rust().weekly.is_empty() { answer(lists, "[]".into()) });
     }
 
     pub fn catalog(&self, _rev: i32) -> QString { QString::from(&app::with(|api| api.smart_lists_json())) }

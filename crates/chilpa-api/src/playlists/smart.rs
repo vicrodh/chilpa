@@ -4,7 +4,7 @@
 use crate::navigation::{Route, Screen};
 use crate::rating_switch::on;
 use crate::{Chilpa, Reader, TrackRow};
-use chilpa_smart_lists::{document, eval, from_json, store};
+use chilpa_smart_lists::{document, eval, from_json, store, weekly};
 use serde_json::json;
 
 impl Reader {
@@ -13,6 +13,9 @@ impl Reader {
         let (page, rows) = document::page(&self.lib, id, eval::now(), on());
         (page.to_string(), rows.into_iter().map(crate::browse::row_of).collect())
     }
+
+    /// The Home's lists of the week, as JSON.
+    pub fn weekly_lists(&self) -> String { weekly::shelf(&self.lib, eval::now()).to_string() }
 
     /// What rules being edited would choose.
     pub fn smart_list_preview(&self, rules: &str) -> String { document::preview(&self.lib, rules, eval::now(), on()).to_string() }
@@ -40,7 +43,7 @@ impl Chilpa {
     pub fn smart_list_json(&mut self, id: i64) -> String { self.library().map_or_else(|| json!({ "id": 0 }), |lib| document::stored(lib, id, on())).to_string() }
 
     pub(crate) fn smart_list_name(&mut self, id: i64) -> String {
-        self.library().and_then(|lib| store::get(lib, id).ok().flatten()).map(|list| list.name).unwrap_or_default()
+        self.library().map(|lib| document::name(lib, id)).unwrap_or_default()
     }
 
     /// Keeps the rules under a name, as a new list when `id` is zero.
@@ -78,7 +81,7 @@ impl Chilpa {
             "later" => { api.play_later_here(paths, &name); }
             _ => {
                 if !api.start_list(paths, action == "shuffle") { return; }
-                if let Some(Err(error)) = api.library().map(|lib| store::record_play(lib, id, eval::now())) {
+                if let Some(Err(error)) = api.library().filter(|_| id > 0).map(|lib| store::record_play(lib, id, eval::now())) {
                     eprintln!("smart-lists: the play was not counted: {error}");
                 }
             }
@@ -92,8 +95,8 @@ impl Chilpa {
 
     /// Writes a smart playlist's rows to a file, as any list.
     pub fn export_smart_list(&mut self, id: i64, rows: Vec<TrackRow>, path: &std::path::Path, plain: bool) -> crate::playlist_export::Exported {
-        let list = self.library().and_then(|lib| store::get(lib, id).ok().flatten());
-        let (name, description) = list.map(|list| (list.name, list.description)).unwrap_or_default();
+        let description = self.library().and_then(|lib| store::get(lib, id).ok().flatten()).map(|list| list.description).unwrap_or_default();
+        let name = self.smart_list_name(id);
         self.export_rows((name, description, rows), path, plain)
     }
 }

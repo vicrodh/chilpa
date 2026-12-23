@@ -5,7 +5,7 @@ use crate::eval::{count_matching, evaluate, why_empty, EvalError};
 use crate::model::{Definition, Field, Operator, SortField, EXPLICIT_VALUES, FORMATS, QUALITIES, RELEASE_TYPES};
 use crate::store::{self, SmartPlaylist};
 use crate::validate::{from_json, operator_allowed, MAX_CONDITIONS, MAX_EDITOR_DEPTH, MAX_EVALUATED_TRACKS, MAX_MINUTES, MAX_PER_ARTIST};
-use crate::{presets, words};
+use crate::{presets, weekly, words};
 use chilpa_i18n as i18n;
 use crate::from_refine::definition_from_refine_node;
 use chilpa_library::store::query::{Field as RefineField, Node};
@@ -132,9 +132,15 @@ pub fn stored(lib: &Library, id: i64, stars: bool) -> Value {
     out
 }
 
+/// The name of a smart playlist or of one of the week's lists.
+pub fn name(lib: &Library, id: i64) -> String {
+    if id < 0 { weekly::name(id) } else { store::get(lib, id).ok().flatten().map(|list| list.name).unwrap_or_default() }
+}
+
 /// A smart playlist run now: what its page says, and the tracks chosen, in
 /// their order. A read that fails is said and gives none.
 pub fn page(lib: &Library, id: i64, now: i64, stars: bool) -> (Value, Vec<BrowseTrack>) {
+    if id < 0 { return weekly::page(lib, id, now); }
     let Ok(Some(list)) = store::get(lib, id) else { return (json!({ "id": 0 }), Vec::new()) };
     let mut out = summary(lib, &list, stars);
     out["at"] = json!(now);
@@ -193,7 +199,7 @@ fn empty(lib: &Library, definition: &Definition, now: i64) -> String {
     why_empty(lib, definition, now).map(|why| words::emptiness(&why, definition, &|at| day(lib, at))).unwrap_or_default()
 }
 
-fn failure(error: &EvalError) -> String {
+pub(crate) fn failure(error: &EvalError) -> String {
     match error {
         EvalError::Invalid(error) => words::invalid(error),
         EvalError::Library(error) => chilpa_i18n::t_args(chilpa_i18n::mark("The library could not be read: {}"), &[&error.to_string()]),

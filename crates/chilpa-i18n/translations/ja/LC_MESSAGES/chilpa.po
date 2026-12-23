@@ -4151,6 +4151,9 @@ msgstr "例を今後表示しない"
 msgid "Hide them"
 msgstr "非表示"
 
+msgid "Hide this panel"
+msgstr "このパネルを非表示"
+
 msgid "Hide token"
 msgstr "トークンを非表示"
 
@@ -5009,6 +5012,9 @@ msgstr "上限とクリーンアップ"
 msgid "Line Bed"
 msgstr "Line Bed"
 
+msgid "Line by line"
+msgstr "行ごと"
+
 msgid "Linked peak compression keeps stereo balance. The sidechain high-pass changes detection only. The separate limiter controls sample peaks, including makeup gain; it is not a true-peak limiter."
 msgstr ""
 
@@ -5227,6 +5233,9 @@ msgstr "歌詞を取得できませんでした。しばらくしてからもう
 
 msgid "Lyrics show here while a track plays."
 msgstr "トラックの再生中にここに歌詞が表示されます。"
+
+msgid "Lyrics source"
+msgstr "歌詞のソース"
 
 msgid "Lyrics source:"
 msgstr "歌詞のソース:"
@@ -5981,6 +5990,9 @@ msgstr "オープンは確認されていません"
 msgid "No orchestra or ensemble credits yet."
 msgstr ""
 
+msgid "No other source has them"
+msgstr "他のソースにはありません"
+
 msgid "No physical readback is available for this route."
 msgstr "この経路では物理フォーマットを読み取れません。"
 
@@ -6206,6 +6218,9 @@ msgstr "未指定"
 msgid "Not stated"
 msgstr "記載なし"
 
+msgid "Not synced"
+msgstr "同期なし"
+
 msgid "Not through this stack: it mixes by design."
 msgstr "このスタックでは利用できません。設計上、ミックスされます。"
 
@@ -6226,6 +6241,9 @@ msgstr "まだ何も選ばれていません。ライブラリを1つ以上選�
 
 msgid "Nothing found for “{}”"
 msgstr "「{}」は見つかりませんでした"
+
+msgid "Nothing goes here this week."
+msgstr "今週は該当するものがありません。"
 
 msgid "Nothing has been saved. Closing the editor loses what was changed."
 msgstr "何も保存されていません。エディターを閉じると変更が失われます。"
@@ -6689,6 +6707,9 @@ msgstr "その他のキャッシュ"
 msgid "Other fields stay unchanged."
 msgstr ""
 
+msgid "Other tracks come on Monday. Save it to keep these."
+msgstr "月曜日に別のトラックに入れ替わります。今のトラックを残すには保存してください。"
+
 msgid "Out of date"
 msgstr "情報が古い"
 
@@ -7050,6 +7071,9 @@ msgstr "プレイリストマネージャー"
 msgid "Playlist name"
 msgstr "プレイリスト名"
 
+msgid "Playlist of the week"
+msgstr "今週のプレイリスト"
+
 msgid "Playlist options"
 msgstr "プレイリストのオプション"
 
@@ -7067,6 +7091,9 @@ msgstr "ストリーミングサービスのプレイリストはデバイスに
 
 msgid "Playlists in this folder move to the root."
 msgstr "このフォルダー内のプレイリストをルートに移動します。"
+
+msgid "Playlists of the week"
+msgstr "今週のプレイリスト"
 
 msgid "Plays"
 msgstr "再生回数"
@@ -8688,6 +8715,9 @@ msgstr "作曲者を表示"
 msgid "Show each playlist folder in its chosen color."
 msgstr "各プレイリストフォルダーを、選んだ色で表示します。"
 
+msgid "Show folders"
+msgstr "フォルダーを表示"
+
 msgid "Show full lyrics before sync starts"
 msgstr "同期開始前に歌詞全体を表示"
 
@@ -8759,6 +8789,9 @@ msgstr "翻訳を表示"
 
 msgid "Show visualization"
 msgstr "ビジュアライザーを表示"
+
+msgid "Show what is playing"
+msgstr "再生中の情報を表示"
 
 msgid "Show what you're listening to as your Discord status. Opt-in — Discord must be running."
 msgstr "聴いている曲をDiscordのステータスとして表示します。オプトイン制で、Discordが起動している必要があります。"
@@ -8955,6 +8988,9 @@ msgstr "一部の曲をサーバーからダウンロードできませんでし
 
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "一部のソースはこれらの文字の一部しか受け付けず、名前が途中で切れることがあります。"
+
+msgid "Some sources did not answer"
+msgstr "一部のソースから応答がありません"
 
 msgid "Some tracks come from your sources"
 msgstr "一部のトラックはソースのものです"
@@ -10755,6 +10791,9 @@ msgstr "トラック一覧"
 msgid "Track menu"
 msgstr "トラックメニュー"
 
+msgid "Track number"
+msgstr "トラック番号"
+
 msgid "Track peak"
 msgstr "トラックピーク"
 
@@ -11453,6 +11492,9 @@ msgstr "ルールがない場合はライブラリ全体が対象です。並べ
 
 msgid "Without {}"
 msgstr "{} なし"
+
+msgid "Word by word"
+msgstr "単語ごと"
 
 msgid "Word widened from {} to {} bits without sample loss"
 msgstr "サンプルを失わずにワード幅を{}ビットから{}ビットに拡張"

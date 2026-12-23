@@ -4159,6 +4159,9 @@ msgstr "不再顯示範例"
 msgid "Hide them"
 msgstr "隱藏"
 
+msgid "Hide this panel"
+msgstr "隱藏此面板"
+
 msgid "Hide token"
 msgstr "隱藏權杖"
 
@@ -5017,6 +5020,9 @@ msgstr "限制與清理"
 msgid "Line Bed"
 msgstr "線條床（Line Bed）"
 
+msgid "Line by line"
+msgstr "逐行"
+
 msgid "Linked peak compression keeps stereo balance. The sidechain high-pass changes detection only. The separate limiter controls sample peaks, including makeup gain; it is not a true-peak limiter."
 msgstr "連動峰值壓縮可維持立體聲平衡。側鏈高通濾波器僅影響偵測訊號。獨立限制器則控制取樣峰值（包含補償增益），但並非真峰值（True-peak）限制器。"
 
@@ -5235,6 +5241,9 @@ msgstr "無法取得歌詞。請稍後再試。"
 
 msgid "Lyrics show here while a track plays."
 msgstr "播放曲目時，歌詞會顯示於此。"
+
+msgid "Lyrics source"
+msgstr "歌詞來源"
 
 msgid "Lyrics source:"
 msgstr "歌詞來源："
@@ -5989,6 +5998,9 @@ msgstr "未確認開啟"
 msgid "No orchestra or ensemble credits yet."
 msgstr ""
 
+msgid "No other source has them"
+msgstr "其他來源都沒有"
+
 msgid "No physical readback is available for this route."
 msgstr "此路徑無可用的實體讀回。"
 
@@ -6214,6 +6226,9 @@ msgstr "未指定"
 msgid "Not stated"
 msgstr "未標示"
 
+msgid "Not synced"
+msgstr "未同步"
+
 msgid "Not through this stack: it mixes by design."
 msgstr "不通過此堆疊：其設計即會進行混音。"
 
@@ -6234,6 +6249,9 @@ msgstr "尚未選擇任何項目。請至少選擇一個音樂庫。"
 
 msgid "Nothing found for “{}”"
 msgstr "找不到「{}」的相關內容"
+
+msgid "Nothing goes here this week."
+msgstr "本週這裡沒有內容。"
 
 msgid "Nothing has been saved. Closing the editor loses what was changed."
 msgstr "未儲存任何內容。關閉編輯器將遺失已變更的內容。"
@@ -6697,6 +6715,9 @@ msgstr "其他快取"
 msgid "Other fields stay unchanged."
 msgstr "其他欄位保持不變。"
 
+msgid "Other tracks come on Monday. Save it to keep these."
+msgstr "星期一會換成其他曲目。儲存即可保留這些曲目。"
+
 msgid "Out of date"
 msgstr "已過期"
 
@@ -7058,6 +7079,9 @@ msgstr "播放清單管理員"
 msgid "Playlist name"
 msgstr "播放清單名稱"
 
+msgid "Playlist of the week"
+msgstr "本週播放清單"
+
 msgid "Playlist options"
 msgstr "播放清單選項"
 
@@ -7075,6 +7099,9 @@ msgstr "串流服務的播放清單無法傳送到裝置。"
 
 msgid "Playlists in this folder move to the root."
 msgstr "此資料夾中的播放清單將移至根目錄。"
+
+msgid "Playlists of the week"
+msgstr "本週播放清單"
 
 msgid "Plays"
 msgstr "播放數"
@@ -8696,6 +8723,9 @@ msgstr "顯示作曲者"
 msgid "Show each playlist folder in its chosen color."
 msgstr "以選取的顏色顯示每個播放清單資料夾。"
 
+msgid "Show folders"
+msgstr "顯示資料夾"
+
 msgid "Show full lyrics before sync starts"
 msgstr "在同步開始前顯示完整歌詞"
 
@@ -8767,6 +8797,9 @@ msgstr "顯示翻譯"
 
 msgid "Show visualization"
 msgstr "顯示視覺化效果"
+
+msgid "Show what is playing"
+msgstr "顯示正在播放的內容"
 
 msgid "Show what you're listening to as your Discord status. Opt-in — Discord must be running."
 msgstr "將你正在聆聽的內容顯示為 Discord 個人狀態。需手動啟用 — 且 Discord 必須正在執行。"
@@ -8963,6 +8996,9 @@ msgstr "無法從您的伺服器下載部分歌曲。裝置未變更。請重新
 
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "部分來源只接受其中一部分字元，名稱可能會被截短。"
+
+msgid "Some sources did not answer"
+msgstr "部分來源沒有回應"
 
 msgid "Some tracks come from your sources"
 msgstr "部分曲目來自您的來源"
@@ -10763,6 +10799,9 @@ msgstr "曲目清單"
 msgid "Track menu"
 msgstr "曲目選單"
 
+msgid "Track number"
+msgstr "曲目編號"
+
 msgid "Track peak"
 msgstr "曲目峰值"
 
@@ -11461,6 +11500,9 @@ msgstr "沒有規則時會納入整個音樂庫；排序與上限仍然適用。
 
 msgid "Without {}"
 msgstr "不包含 {}"
+
+msgid "Word by word"
+msgstr "逐字"
 
 msgid "Word widened from {} to {} bits without sample loss"
 msgstr "字組寬度已從 {} 位元擴展至 {} 位元（無取樣損失）"

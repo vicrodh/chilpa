@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa
+import app.chilpa.kit
 import app.chilpa.playlists
 import app.chilpa.smart.lists
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -8,6 +9,7 @@ import "../../qml/Patterns"
 import "../../qml/Screens"
 import "../../qml/Components"
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Components"
+import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
 
 // Where smart playlists are met: their page runs the rules once per visit,
 // the block above the playlists runs none, and the questions their menus ask
@@ -21,6 +23,18 @@ TestCase {
     height: 800
 
     Component { id: pageOf; SmartPlaylistScreen { width: 1100; height: 800; listId: 3 } }
+    Component { id: weeklyOf; SmartPlaylistScreen { width: 1100; height: 800; listId: -1 } }
+    Component { id: weeklyCard; PlaylistCard {
+        objectName: "weeklyCard"
+        name: parent?.list.name || ""
+        covers: parent?.list.covers || []
+        origin: ({ chilpa: true })
+        detail: I18n.trCount("{} track", "{} tracks", parent?.list.count || 0, I18n.rev)
+        hasMenu: false
+        onActivated: parent.open()
+        onPlayed: parent.play()
+    } }
+    Component { id: shelfOf; WeeklyShelf { card: weeklyCard; width: 1000; entry: ({ title: "Playlists of the week" }) } }
     Component { id: hostOf; SmartListsHost {} }
     Component { id: blockOf; SmartListBlock { width: 240 } }
     Component { id: sidebarOf; SidebarPlaylists { width: 240; height: 600 } }
@@ -97,6 +111,48 @@ TestCase {
         tryVerify(() => rows.count > 0 && rows.height >= Metrics.playlistRowHeight - 1)
         flyout.close()
         Playlists.catalog = before
+    }
+
+    SignalSpy { id: saving; target: SmartLists; signalName: "freezeAsked" }
+    function test_a_page_is_saved_from_a_button_in_sight() {
+        saving.clear()
+        const page = createTemporaryObject(pageOf, test)
+        const save = findChild(page, "smartSave")
+        verify(!save.enabled, "nothing to save yet")
+        SmartLists.page = JSON.stringify(Object.assign({ at: 1, count: 2, matched: 2, duration_ms: 1000, empty: "", covers: [] }, evening))
+        verify(save.visible && save.enabled)
+        compare(save.glyph, Lucide.save)
+        save.clicked()
+        compare([saving.signalArguments[0][0], saving.signalArguments[0][1]], [3, "Evening"])
+    }
+
+    function test_a_list_of_the_week_can_be_saved_and_not_edited() {
+        saving.clear()
+        const page = createTemporaryObject(weeklyOf, test)
+        compare(SmartLists.asked, ["open:-1"])
+        SmartLists.page = JSON.stringify({ id: -1, weekly: true, name: "Never played", description: "", visible: false, mode: "", rules: [], bounds: ["Random"], error: "", count: 2, matched: 2, duration_ms: 1000, empty: "", covers: [] })
+        verify(!findChild(page, "smartRefresh").visible && !findChild(page, "smartEdit").visible)
+        verify(findChild(page, "smartHint").text.indexOf("Monday") >= 0)
+        compare(findChild(page, "smartHero").description, "Random", "it does not claim to be the whole library")
+        findChild(page, "smartSave").clicked()
+        compare([saving.signalArguments[0][0], saving.signalArguments[0][1]], [-1, "Never played"])
+    }
+
+    function test_the_shelf_of_the_week_opens_and_plays_its_lists() {
+        SmartLists.weekly = ""
+        const shelf = createTemporaryObject(shelfOf, test)
+        verify(!shelf.ready, "it waits for its lists")
+        compare(SmartLists.asked, ["weekly"])
+        SmartLists.weekly = JSON.stringify([{ id: -1, name: "Never played", count: 200, covers: [] }, { id: -2, name: "Most played", count: 1, covers: [] }])
+        verify(shelf.ready && shelf.shown)
+        const card = findChild(shelf, "weeklyCard")
+        compare([card.name, card.detail], ["Never played", "200 tracks"])
+        card.activated()
+        compare([Navigation.page, Navigation.selectedId], ["smartPlaylist", -1])
+        card.played()
+        compare(SmartLists.asked, ["weekly", "play:-1"])
+        SmartLists.weekly = "[]"
+        verify(shelf.ready && !shelf.shown, "with nothing there is no shelf")
     }
 
     function test_an_empty_page_says_why() {

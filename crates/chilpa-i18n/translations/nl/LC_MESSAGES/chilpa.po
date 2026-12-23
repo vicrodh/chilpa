@@ -4155,6 +4155,9 @@ msgstr "Voorbeelden voorgoed verbergen"
 msgid "Hide them"
 msgstr "Verbergen"
 
+msgid "Hide this panel"
+msgstr "Dit paneel verbergen"
+
 msgid "Hide token"
 msgstr "Token verbergen"
 
@@ -5019,6 +5022,9 @@ msgstr "Limieten en opschonen"
 msgid "Line Bed"
 msgstr "Line Bed"
 
+msgid "Line by line"
+msgstr "Regel voor regel"
+
 msgid "Linked peak compression keeps stereo balance. The sidechain high-pass changes detection only. The separate limiter controls sample peaks, including makeup gain; it is not a true-peak limiter."
 msgstr ""
 
@@ -5237,6 +5243,9 @@ msgstr "De songtekst kon niet worden opgehaald. Probeer het zo meteen opnieuw."
 
 msgid "Lyrics show here while a track plays."
 msgstr "Songteksten verschijnen hier terwijl een nummer wordt afgespeeld."
+
+msgid "Lyrics source"
+msgstr "Bron van de songtekst"
 
 msgid "Lyrics source:"
 msgstr "Songtekstbron:"
@@ -5991,6 +6000,9 @@ msgstr "Er is geen opening bevestigd"
 msgid "No orchestra or ensemble credits yet."
 msgstr ""
 
+msgid "No other source has them"
+msgstr "Geen andere bron heeft ze"
+
 msgid "No physical readback is available for this route."
 msgstr "Er zijn geen teruggelezen fysieke formaatgegevens beschikbaar voor dit pad."
 
@@ -6216,6 +6228,9 @@ msgstr "Niet opgegeven"
 msgid "Not stated"
 msgstr "Niet vermeld"
 
+msgid "Not synced"
+msgstr "Niet gesynchroniseerd"
+
 msgid "Not through this stack: it mixes by design."
 msgstr "Niet via deze stack: die is gemaakt om te mixen."
 
@@ -6236,6 +6251,9 @@ msgstr "Nog niets gekozen. Kies minstens één bibliotheek."
 
 msgid "Nothing found for “{}”"
 msgstr "Niets gevonden voor ‘{}'"
+
+msgid "Nothing goes here this week."
+msgstr "Deze week staat hier niets."
 
 msgid "Nothing has been saved. Closing the editor loses what was changed."
 msgstr "Er is niets opgeslagen. Als je de editor sluit, gaan de wijzigingen verloren."
@@ -6699,6 +6717,9 @@ msgstr "Overige cache"
 msgid "Other fields stay unchanged."
 msgstr ""
 
+msgid "Other tracks come on Monday. Save it to keep these."
+msgstr "Maandag komen er andere nummers. Sla de lijst op om deze te bewaren."
+
 msgid "Out of date"
 msgstr "Verouderd"
 
@@ -7061,6 +7082,9 @@ msgstr "Afspeellijstbeheer"
 msgid "Playlist name"
 msgstr "Naam van afspeellijst"
 
+msgid "Playlist of the week"
+msgstr "Afspeellijst van de week"
+
 msgid "Playlist options"
 msgstr "Afspeellijstopties"
 
@@ -7078,6 +7102,9 @@ msgstr "Afspeellijsten van streamingdiensten kunnen niet naar een apparaat."
 
 msgid "Playlists in this folder move to the root."
 msgstr "Afspeellijsten in deze map worden naar de hoofdmap verplaatst."
+
+msgid "Playlists of the week"
+msgstr "Afspeellijsten van de week"
 
 msgid "Plays"
 msgstr "Afgespeeld"
@@ -8705,6 +8732,9 @@ msgstr "Componisten tonen"
 msgid "Show each playlist folder in its chosen color."
 msgstr "Toon elke afspeellijstmap in de gekozen kleur."
 
+msgid "Show folders"
+msgstr "Mappen tonen"
+
 msgid "Show full lyrics before sync starts"
 msgstr "Volledige songtekst tonen voordat synchronisatie begint"
 
@@ -8776,6 +8806,9 @@ msgstr "Vertaling tonen"
 
 msgid "Show visualization"
 msgstr "Visualisatie tonen"
+
+msgid "Show what is playing"
+msgstr "Tonen wat er speelt"
 
 msgid "Show what you're listening to as your Discord status. Opt-in — Discord must be running."
 msgstr "Toon wat je aan het luisteren bent als je Discord-status. Opt-in — Discord moet actief zijn."
@@ -8973,6 +9006,9 @@ msgstr "Sommige nummers konden niet van je server worden gedownload. Het apparaa
 
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Sommige bronnen accepteren maar een deel van deze tekens en kunnen de naam inkorten."
+
+msgid "Some sources did not answer"
+msgstr "Sommige bronnen antwoordden niet"
 
 msgid "Some tracks come from your sources"
 msgstr "Sommige nummers komen uit je bronnen"
@@ -10778,6 +10814,9 @@ msgstr "Nummerlijsten"
 msgid "Track menu"
 msgstr "Nummermenu"
 
+msgid "Track number"
+msgstr "Tracknummer"
+
 msgid "Track peak"
 msgstr "Nummerpiek"
 
@@ -11479,6 +11518,9 @@ msgstr "Zonder regels telt de hele bibliotheek mee; de volgorde en de limiet gel
 
 msgid "Without {}"
 msgstr "Zonder {}"
+
+msgid "Word by word"
+msgstr "Woord voor woord"
 
 msgid "Word widened from {} to {} bits without sample loss"
 msgstr "Woord verbreed van {} naar {} bits zonder sampleverlies"

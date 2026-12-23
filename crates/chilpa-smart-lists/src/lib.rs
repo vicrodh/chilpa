@@ -12,6 +12,7 @@ pub mod model;
 pub mod presets;
 pub mod store;
 pub mod validate;
+pub mod weekly;
 pub mod words;
 #[cfg(test)]
 mod tests;

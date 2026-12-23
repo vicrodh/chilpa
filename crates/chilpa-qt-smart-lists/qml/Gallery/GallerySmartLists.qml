@@ -31,4 +31,5 @@ TitledFlow {
     SmartListMenu { id: menu }
     SmartPlaylistEditor { visible: false }
     SmartListsHost {}
+    WeeklyShelf { width: SmartTheme.editorWide; entry: ({ title: "Playlists of the week" }); card: Component { Item {} } }
 }

@@ -28,21 +28,21 @@ TestCase {
     }
 
     function test_the_library_shelves_come_first_in_their_own_order() {
-        compare(shelves(), ["library.recentlyPlayed", "everywhere.recentlyPlayed", "library.recentPlaylists", "everywhere.recentPlaylists", "library.recentlyAdded", "library.mostPlayed"])
+        compare(shelves(), ["library.recentlyPlayed", "everywhere.recentlyPlayed", "library.recentPlaylists", "everywhere.recentPlaylists", "library.recentlyAdded", "library.mostPlayed", "library.weekly"])
     }
 
     function test_a_shelf_turned_off_is_gone_and_a_moved_one_moves() {
         home.change(5, "enabled", false)
-        tryVerify(() => shelves().length === 5)
-        compare(shelves(), ["library.recentlyPlayed", "everywhere.recentlyPlayed", "library.recentPlaylists", "everywhere.recentPlaylists", "library.recentlyAdded"])
+        tryVerify(() => shelves().length === 6)
+        compare(shelves(), ["library.recentlyPlayed", "everywhere.recentlyPlayed", "library.recentPlaylists", "everywhere.recentPlaylists", "library.recentlyAdded", "library.weekly"])
         home.move(1, -1)
         tryVerify(() => shelves()[0] === "everywhere.recentlyPlayed")
-        compare(shelves(), ["everywhere.recentlyPlayed", "library.recentlyPlayed", "library.recentPlaylists", "everywhere.recentPlaylists", "library.recentlyAdded"])
+        compare(shelves(), ["everywhere.recentlyPlayed", "library.recentlyPlayed", "library.recentPlaylists", "everywhere.recentPlaylists", "library.recentlyAdded", "library.weekly"])
         const kept = JSON.parse(SettingsModel.kept("ui.home.sections"))
         compare(kept[0].id, "everywhere.recentlyPlayed", "kept for the next time")
         compare(kept[5].enabled, false)
         home.keep([])
-        tryVerify(() => shelves().length === 6, 1000, "restoring brings them back")
+        tryVerify(() => shelves().length === 7, 1000, "restoring brings them back")
     }
 
     function test_a_source_s_shelf_joins_after_the_library_s() {
@@ -54,12 +54,12 @@ TestCase {
         Sources.show({homeLibraries: [{id: "fixture", name: "Fixture", enabled: true}]})
         home.homeRefresh++
         // Refresh retains cached descriptors until the source's next frame.
-        tryVerify(() => shelves().length === 7 && shelves()[6] === "source:fixture:recent")
-        compare(home.sections.length, 8, "disabled source shelves remain available for Customize")
-        home.change(7, "enabled", true)
-        tryVerify(() => shelves().length === 8, 1000, "a disabled source shelf can be chosen for Home")
-        home.change(7, "enabled", false)
-        home.move(6, -6)
+        tryVerify(() => shelves().length === 8 && shelves()[7] === "source:fixture:recent")
+        compare(home.sections.length, 9, "disabled source shelves remain available for Customize")
+        home.change(8, "enabled", true)
+        tryVerify(() => shelves().length === 9, 1000, "a disabled source shelf can be chosen for Home")
+        home.change(8, "enabled", false)
+        home.move(7, -7)
         tryVerify(() => shelves()[0] === "source:fixture:recent", 1000, "it goes wherever it is put")
         Sources.show({homeLibraries: []})
     }
@@ -141,7 +141,7 @@ TestCase {
     function test_customize_lists_every_shelf() {
         findChild(home, "homeCustomize").clicked()
         const list = findChild(home, "customizeSourceChoices")
-        tryVerify(() => list !== null && list.count === 6)
+        tryVerify(() => list !== null && list.count === 7)
         compare(findChild(home, "homeCustomizer").groups[0].name, "Chilpa")
     }
 
@@ -151,7 +151,7 @@ TestCase {
         Sources.pages = {"fixture native:discover:home": JSON.stringify({shelves:modules})}
         Sources.show({homeLibraries:[{id:"fixture", name:"Fixture", enabled:true}]})
         home.homeRefresh++
-        tryVerify(() => shelves().length === 46)
+        tryVerify(() => shelves().length === 47)
         wait(100)
         let mounted = 0
         const walk = item => { for (const child of item.children) { if (child.objectName === "homeModuleLoader" && child.item) mounted++; walk(child) } }

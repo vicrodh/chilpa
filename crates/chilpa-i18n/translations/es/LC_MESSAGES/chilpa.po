@@ -4155,6 +4155,9 @@ msgstr "Ocultar los ejemplos para siempre"
 msgid "Hide them"
 msgstr "Ocultarlas"
 
+msgid "Hide this panel"
+msgstr "Ocultar este panel"
+
 msgid "Hide token"
 msgstr "Ocultar token"
 
@@ -5019,6 +5022,9 @@ msgstr "Límites y limpieza"
 msgid "Line Bed"
 msgstr "Lecho de líneas"
 
+msgid "Line by line"
+msgstr "Línea por línea"
+
 msgid "Linked peak compression keeps stereo balance. The sidechain high-pass changes detection only. The separate limiter controls sample peaks, including makeup gain; it is not a true-peak limiter."
 msgstr "La compresión de pico enlazada conserva el balance estéreo. El filtro pasaaltos del detector solo cambia la detección. El limitador separado controla picos de muestras, incluida la ganancia de compensación; no es un limitador true-peak."
 
@@ -5237,6 +5243,9 @@ msgstr "No se pudo obtener la letra. Vuelve a intentarlo en unos momentos."
 
 msgid "Lyrics show here while a track plays."
 msgstr "La letra aparece aquí mientras suena una pista."
+
+msgid "Lyrics source"
+msgstr "Fuente de la letra"
 
 msgid "Lyrics source:"
 msgstr "Fuente de la letra:"
@@ -5991,6 +6000,9 @@ msgstr "No se confirmó ninguna apertura"
 msgid "No orchestra or ensemble credits yet."
 msgstr ""
 
+msgid "No other source has them"
+msgstr "Ninguna otra fuente la tiene"
+
 msgid "No physical readback is available for this route."
 msgstr "No hay una lectura física disponible para esta ruta."
 
@@ -6216,6 +6228,9 @@ msgstr "Sin especificar"
 msgid "Not stated"
 msgstr "Sin indicar"
 
+msgid "Not synced"
+msgstr "Sin sincronizar"
+
 msgid "Not through this stack: it mixes by design."
 msgstr "No con esta pila: mezcla por diseño."
 
@@ -6236,6 +6251,9 @@ msgstr "Aún no eliges nada. Elige al menos una biblioteca."
 
 msgid "Nothing found for “{}”"
 msgstr "Sin resultados para “{}”"
+
+msgid "Nothing goes here this week."
+msgstr "Esta semana no hay nada aquí."
 
 msgid "Nothing has been saved. Closing the editor loses what was changed."
 msgstr "No se ha guardado nada. Si cierras el editor se pierde lo que cambiaste."
@@ -6699,6 +6717,9 @@ msgstr "Otros datos en caché"
 msgid "Other fields stay unchanged."
 msgstr "Los demás campos se conservan."
 
+msgid "Other tracks come on Monday. Save it to keep these."
+msgstr "El lunes llegan otras pistas. Guárdala para conservar estas."
+
 msgid "Out of date"
 msgstr "Obsoleto"
 
@@ -7061,6 +7082,9 @@ msgstr "Administrador de playlists"
 msgid "Playlist name"
 msgstr "Nombre de la playlist"
 
+msgid "Playlist of the week"
+msgstr "Playlist de la semana"
+
 msgid "Playlist options"
 msgstr "Opciones de playlists"
 
@@ -7078,6 +7102,9 @@ msgstr "Las playlists de servicios de streaming no se pueden pasar a un disposit
 
 msgid "Playlists in this folder move to the root."
 msgstr "Las playlists de esta carpeta se trasladan a la raíz."
+
+msgid "Playlists of the week"
+msgstr "Playlists de la semana"
 
 msgid "Plays"
 msgstr "Reproducciones"
@@ -8705,6 +8732,9 @@ msgstr "Mostrar compositores"
 msgid "Show each playlist folder in its chosen color."
 msgstr "Muestra cada folder de playlists con el color elegido."
 
+msgid "Show folders"
+msgstr "Mostrar folders"
+
 msgid "Show full lyrics before sync starts"
 msgstr "Mostrar la letra completa antes de que empiece la sincronización"
 
@@ -8776,6 +8806,9 @@ msgstr "Mostrar traducción"
 
 msgid "Show visualization"
 msgstr "Mostrar visualización"
+
+msgid "Show what is playing"
+msgstr "Mostrar lo que suena"
 
 msgid "Show what you're listening to as your Discord status. Opt-in — Discord must be running."
 msgstr "Muestra lo que estás escuchando como tu estado de Discord. Opcional: Discord debe estar abierto."
@@ -8973,6 +9006,9 @@ msgstr "No se pudieron descargar algunas canciones de tu servidor. El dispositiv
 
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Algunas fuentes aceptan solo una parte de estos caracteres y pueden recortar el nombre."
+
+msgid "Some sources did not answer"
+msgstr "Algunas fuentes no respondieron"
 
 msgid "Some tracks come from your sources"
 msgstr "Algunas pistas vienen de tus fuentes"
@@ -10778,6 +10814,9 @@ msgstr "Listas de pistas"
 msgid "Track menu"
 msgstr "Menú de la pista"
 
+msgid "Track number"
+msgstr "Número de pista"
+
 msgid "Track peak"
 msgstr "Pico de la pista"
 
@@ -11479,6 +11518,9 @@ msgstr "Sin reglas entra toda la biblioteca; el orden y el límite se aplican ig
 
 msgid "Without {}"
 msgstr "Sin {}"
+
+msgid "Word by word"
+msgstr "Palabra por palabra"
 
 msgid "Word widened from {} to {} bits without sample loss"
 msgstr "Palabra ampliada de {} a {} bits sin pérdida de muestras"

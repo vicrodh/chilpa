@@ -4159,6 +4159,9 @@ msgstr "Больше не показывать примеры"
 msgid "Hide them"
 msgstr "Скрыть их"
 
+msgid "Hide this panel"
+msgstr "Скрыть эту панель"
+
 msgid "Hide token"
 msgstr "Скрыть токен"
 
@@ -5029,6 +5032,9 @@ msgstr "Ограничения и очистка"
 msgid "Line Bed"
 msgstr "Line Bed"
 
+msgid "Line by line"
+msgstr "По строкам"
+
 msgid "Linked peak compression keeps stereo balance. The sidechain high-pass changes detection only. The separate limiter controls sample peaks, including makeup gain; it is not a true-peak limiter."
 msgstr ""
 
@@ -5247,6 +5253,9 @@ msgstr "Не удалось получить текст песни. Повтор
 
 msgid "Lyrics show here while a track plays."
 msgstr "Текст песни появится здесь во время воспроизведения трека."
+
+msgid "Lyrics source"
+msgstr "Источник текста"
 
 msgid "Lyrics source:"
 msgstr "Источник текста:"
@@ -6001,6 +6010,9 @@ msgstr "Открытие не подтверждено"
 msgid "No orchestra or ensemble credits yet."
 msgstr ""
 
+msgid "No other source has them"
+msgstr "В других источниках текста нет"
+
 msgid "No physical readback is available for this route."
 msgstr "Для этого пути недоступно чтение физических параметров."
 
@@ -6226,6 +6238,9 @@ msgstr "Не указано"
 msgid "Not stated"
 msgstr "Не указано"
 
+msgid "Not synced"
+msgstr "Без синхронизации"
+
 msgid "Not through this stack: it mixes by design."
 msgstr "Не через этот стек: по своему устройству он микширует."
 
@@ -6246,6 +6261,9 @@ msgstr "Пока ничего не выбрано. Выберите хотя б�
 
 msgid "Nothing found for “{}”"
 msgstr "Ничего не найдено по запросу «{}»"
+
+msgid "Nothing goes here this week."
+msgstr "На этой неделе здесь ничего нет."
 
 msgid "Nothing has been saved. Closing the editor loses what was changed."
 msgstr "Ничего не сохранено. При закрытии редактора изменения будут потеряны."
@@ -6709,6 +6727,9 @@ msgstr "Прочий кэш"
 msgid "Other fields stay unchanged."
 msgstr ""
 
+msgid "Other tracks come on Monday. Save it to keep these."
+msgstr "В понедельник здесь будут другие треки. Сохраните плейлист, чтобы оставить эти."
+
 msgid "Out of date"
 msgstr "Устарело"
 
@@ -7072,6 +7093,9 @@ msgstr "Управление плейлистами"
 msgid "Playlist name"
 msgstr "Название плейлиста"
 
+msgid "Playlist of the week"
+msgstr "Плейлист недели"
+
 msgid "Playlist options"
 msgstr "Параметры плейлиста"
 
@@ -7089,6 +7113,9 @@ msgstr "Плейлисты стриминговых сервисов нельз�
 
 msgid "Playlists in this folder move to the root."
 msgstr "Плейлисты из этой папки будут перемещены в корень."
+
+msgid "Playlists of the week"
+msgstr "Плейлисты недели"
 
 msgid "Plays"
 msgstr "Воспроизведения"
@@ -8722,6 +8749,9 @@ msgstr "Показывать композиторов"
 msgid "Show each playlist folder in its chosen color."
 msgstr "Показывать каждую папку плейлистов выбранным для неё цветом."
 
+msgid "Show folders"
+msgstr "Показывать папки"
+
 msgid "Show full lyrics before sync starts"
 msgstr "Показывать полный текст до начала синхронизации"
 
@@ -8793,6 +8823,9 @@ msgstr "Показать перевод"
 
 msgid "Show visualization"
 msgstr "Показать визуализацию"
+
+msgid "Show what is playing"
+msgstr "Показать, что играет"
 
 msgid "Show what you're listening to as your Discord status. Opt-in — Discord must be running."
 msgstr "Показывать, что вы слушаете, в статусе Discord. По желанию — Discord должен быть запущен."
@@ -8991,6 +9024,9 @@ msgstr "Не удалось загрузить некоторые песни с 
 
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Некоторые источники принимают лишь часть этих символов и могут обрезать название."
+
+msgid "Some sources did not answer"
+msgstr "Некоторые источники не ответили"
 
 msgid "Some tracks come from your sources"
 msgstr "Часть треков из ваших источников"
@@ -10801,6 +10837,9 @@ msgstr "Списки треков"
 msgid "Track menu"
 msgstr "Меню трека"
 
+msgid "Track number"
+msgstr "Номер трека"
+
 msgid "Track peak"
 msgstr "Пик трека"
 
@@ -11505,6 +11544,9 @@ msgstr "Без правил берётся вся библиотека; сорт
 
 msgid "Without {}"
 msgstr "Без {}"
+
+msgid "Word by word"
+msgstr "По словам"
 
 msgid "Word widened from {} to {} bits without sample loss"
 msgstr "Слово расширено с {} до {} бит без потери отсчётов"

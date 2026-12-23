@@ -4,12 +4,14 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.sources
 import app.chilpa.folders
+import app.chilpa.smart.lists
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/SectionChoices.js" as SectionChoices
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Patterns"
 import "../Components"
 import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/smart/lists/qml/Patterns"
 
 // I compose Home from local and source modules in the chosen order and size.
 ListView {
@@ -36,7 +38,8 @@ ListView {
         { id: "library.recentPlaylists", title: I18n.tr("Recently played playlists in the library", I18n.rev), kind: "playlists", allSources: false },
         { id: "everywhere.recentPlaylists", title: I18n.tr("Recently played playlists", I18n.rev), kind: "playlists", allSources: true },
         { id: "library.recentlyAdded", title: I18n.tr("Recently added albums", I18n.rev), kind: "albums", source: "recentlyAdded" },
-        { id: "library.mostPlayed", title: I18n.tr("Most played tracks", I18n.rev), kind: "tracks", compact: true }
+        { id: "library.mostPlayed", title: I18n.tr("Most played tracks", I18n.rev), kind: "tracks", compact: true },
+        { id: "library.weekly", title: I18n.tr("Playlists of the week", I18n.rev), kind: "weekly" }
     ].concat(remote.sections.map(section => Object.assign({}, section, { id: "source:" + section.homeId, entityKind: section.kind, kind: "shelf",
         previous_ids: (section.previous_ids || []).map(id => "source:" + section.sourceId + ":" + id) })))
     // The kept choice over what there is today: a shelf that went is left
@@ -194,7 +197,7 @@ ListView {
             width: page.width - Metrics.contentX * 2 // derived: padding on both sides
             entry: parent.entry
             started: !page.leaving && (entry.kind !== "shelf" || page.presented)
-            content: entry.kind === "albums" ? (entry.grid ? compactAlbums : albumShelf) : entry.kind === "playlists" ? playlistShelf
+            content: entry.kind === "albums" ? (entry.grid ? compactAlbums : albumShelf) : entry.kind === "playlists" ? playlistShelf : entry.kind === "weekly" ? weeklyShelf
                 : entry.kind === "tracks" ? (entry.grid ? compactTracks : trackShelf) : sourceRail
         }
     }
@@ -210,6 +213,17 @@ ListView {
     Component { id: albumShelf; AlbumShelf { entry: parent.entry; width: parent ? parent.width : 0 } }
     Component { id: trackShelf; TrackShelf { entry: parent.entry; width: parent ? parent.width : 0 } }
     Component { id: playlistShelf; PlaylistShelf { entry: parent.entry; width: parent ? parent.width : 0 } }
+    Component { id: weeklyCard; PlaylistCard {
+        objectName: "weeklyCard"
+        name: parent?.list.name || ""
+        covers: parent?.list.covers || []
+        origin: ({ chilpa: true })
+        detail: I18n.trCount("{} track", "{} tracks", parent?.list.count || 0, I18n.rev)
+        hasMenu: false
+        onActivated: parent.open()
+        onPlayed: parent.play()
+    } }
+    Component { id: weeklyShelf; WeeklyShelf { entry: parent.entry; width: parent ? parent.width : 0; card: weeklyCard } }
     Component { id: compactAlbums; CompactAlbums { entry: parent.entry; width: parent ? parent.width : 0 } }
     Component { id: compactTracks; CompactTracks { entry: parent.entry; width: parent ? parent.width : 0 } }
     Component { id: sourceRail; SourceRail { entry: parent.entry; width: parent ? parent.width : 0 } }

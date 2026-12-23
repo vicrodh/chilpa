@@ -10,6 +10,8 @@ QtObject {
     property bool loading: false
     property string page: ""
     property int evaluated: 0
+    property string weekly: "[]"
+    function lookWeekly() { note("weekly") }
     property var asked: []
     property var lists: []
     property var kept: ({})
