@@ -1,13 +1,15 @@
 //! Music a device sync copies that is not a file of this computer as it
-//! stands: a track inside a disc image, a song of a server of mine, and a
-//! podcast episode.
+//! stands: a track inside a disc image, a song of a server of mine, a
+//! podcast episode, and the cover an album folder lacks.
 
 mod container;
+mod covers;
 mod disc;
 mod episode;
 mod server;
 
 pub use container::{container, extension};
+pub use covers::{covers, Covers, Want};
 pub use episode::{stage, Episode, Unstaged};
 pub use server::{ask, clear, forget, refused, Answer, Lease, Origin, Stopped};
 

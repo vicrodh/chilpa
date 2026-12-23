@@ -338,7 +338,7 @@ impl Library {
                    reachable = 1, album_credit = excluded.album_credit,
                    album_title = excluded.album_title, disc_total = excluded.disc_total,
                    release_year = excluded.release_year, sync_generation = excluded.sync_generation,
-                   revision = excluded.revision,
+                   revision = excluded.revision, added_at = coalesce(?26, added_at),
                    replaygain_track = excluded.replaygain_track,
                    replaygain_track_peak = excluded.replaygain_track_peak,
                    replaygain_album = excluded.replaygain_album,
@@ -370,6 +370,7 @@ impl Library {
                     track.loudness.track_peak,
                     track.loudness.album,
                     track.loudness.album_peak,
+                    track.added_at.filter(|at| *at > 0),
                 ],
             )?;
             let track_id: i64 = tx.query_row(
@@ -390,6 +391,14 @@ impl Library {
                     params![album, cover],
                 )?;
             }
+        }
+        // The triggers only push an album's date forward; a server can say an
+        // earlier one than it did.
+        for album in written.iter().filter_map(|(_, album, _, _)| *album).collect::<std::collections::BTreeSet<_>>() {
+            tx.prepare_cached(
+                "UPDATE album_rollup SET added_at = (SELECT max(added_at) FROM tracks WHERE album_id = ?1)
+                 WHERE album_id = ?1 AND added_at > (SELECT max(added_at) FROM tracks WHERE album_id = ?1)",
+            )?.execute([album])?;
         }
         self.lay_overlays_over(source_id, &written)?;
         tx.finish()

@@ -1,5 +1,4 @@
 //! I expose device profiles, Library selections and bounded background jobs to every frontend.
-mod artwork;
 mod catalog;
 mod drafts;
 mod episodes;

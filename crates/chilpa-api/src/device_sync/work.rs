@@ -295,7 +295,7 @@ pub(crate) fn prepare(
     let sources = Arc::new(chilpa_device_sources::Sources::default());
     let instance = super::instance::load(&store.directory)?;
     // Podcast episodes were appended to the inputs after the selection, so they have no wants.
-    let art = super::artwork::resolve(&wants, cancel, &mut report)?;
+    let art = chilpa_device_sources::covers(&wants, cancel, &mut report, crate::covers::cover_derivative)?;
     let mut gone = None;
     let plan = loop {
         super::servers::measure(library, access, folder, &state, &songs, gone.as_ref(), &sources, &mut inputs, &mut left_out, cancel, &mut report)?;

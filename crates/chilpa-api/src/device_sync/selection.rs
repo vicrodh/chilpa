@@ -13,7 +13,7 @@ use std::{
 pub(crate) struct Resolved {
     pub inputs: Vec<Input>,
     pub playlists: Vec<Playlist>,
-    pub wants: Vec<super::artwork::Want>,
+    pub wants: Vec<chilpa_device_sources::Want>,
     pub left_out: Vec<LeftOut>,
     /// The inputs that are songs of my servers, to be measured and brought.
     pub songs: super::servers::Songs,
@@ -159,7 +159,7 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
             let tracks=ids.iter().filter_map(|id|keys.get(id).cloned()).collect();
             playlists.push(Playlist{id,name,tracks});
         }
-        let wants=wants.into_iter().map(|((artist, album), (_, first, artwork))| super::artwork::Want { artist, album, first, artwork }).collect();
+        let wants=wants.into_iter().map(|((artist, album), (_, first, artwork))| chilpa_device_sources::Want { artist, album, first, artwork }).collect();
         Ok(Resolved { inputs, playlists, wants, left_out, songs })
     }).map_err(|e|failure(chilpa_i18n::mark("I could not read this Library selection. Try again."),e))?
 }
