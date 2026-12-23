@@ -42,7 +42,7 @@ TestCase {
 
     // Must match ENTRIES in crates/chilpa-api/src/sidebar_entries.rs.
     function test_the_ids_match_the_facade_entries() {
-        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync")
+        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,playlistManager,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync")
     }
 
     // AI Lists is a choice in Settings, and in the sidebar only while its
@@ -52,6 +52,22 @@ TestCase {
         compare(gated.entries.map(e => e.screen).join(","), "home,tags")
         gated.extra = { slopLists: true }
         compare(gated.entries.map(e => e.screen).join(","), "home,tags,slopLists")
+    }
+
+    // The sidebar already lists the playlists: their page is a choice like
+    // any other, off until it is asked for.
+    function test_the_playlists_page_is_a_choice_that_starts_off() {
+        const screens = () => destinations.entries.map(e => e.screen)
+        compare(destinations.choices.map(e => e.screen).indexOf("playlistManager"), 5)
+        verify(!screens().includes("playlistManager") && !destinations.playlistsShown)
+        choices.value = "home,tracks,-playlistManager,genres"
+        waitForPolish(choices)
+        findChild(choices, "sidebarEntryToggle-playlistManager").toggled(true)
+        compare(sent, "home,tracks,playlistManager,genres")
+        gated.layout = sent
+        compare(gated.entries.map(e => e.screen).join(","), sent)
+        verify(gated.playlistsShown)
+        gated.layout = "home,tags,slopLists"
     }
 
     function test_the_ends_cannot_move_past_the_edge() {

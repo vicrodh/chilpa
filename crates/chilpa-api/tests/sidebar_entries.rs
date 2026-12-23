@@ -6,7 +6,7 @@ fn row(api: &mut chilpa_api::Chilpa) -> chilpa_api::SettingsRow {
         .0.into_iter().find(|row| row.key == "navigation.sidebar").expect("the sidebar row")
 }
 
-const DEFAULT: &str = "home,library,artists,albums,tracks,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync";
+const DEFAULT: &str = "home,library,artists,albums,tracks,-playlistManager,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync";
 
 #[test]
 fn the_layout_starts_whole_and_keeps_a_new_order_across_runs() {
@@ -15,7 +15,7 @@ fn the_layout_starts_whole_and_keeps_a_new_order_across_runs() {
         let first = row(&mut api);
         assert_eq!(first.control, "entries");
         assert_eq!(first.value, DEFAULT);
-        let moved = "albums,home,-library,artists,tracks,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync";
+        let moved = "albums,home,-library,artists,tracks,-playlistManager,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync";
         assert!(api.adjust("navigation.sidebar", moved));
         drop(api);
         let mut reopened = chilpa_api::Chilpa::new();
@@ -28,7 +28,7 @@ fn the_layout_starts_whole_and_keeps_a_new_order_across_runs() {
 fn a_layout_with_nothing_shown_or_not_whole_is_refused() {
     isolated("a_layout_with_nothing_shown_or_not_whole_is_refused", || {
         let mut api = chilpa_api::Chilpa::new();
-        let none = DEFAULT.split(',').map(|id| format!("-{id}")).collect::<Vec<_>>().join(",");
+        let none = DEFAULT.split(',').map(|id| format!("-{}", id.trim_start_matches('-'))).collect::<Vec<_>>().join(",");
         assert!(!api.adjust("navigation.sidebar", &none), "at least one stays on");
         assert!(!api.adjust("navigation.sidebar", "home,library"), "every entry is sent");
         assert!(!api.adjust("navigation.sidebar", &format!("{DEFAULT},nowhere")), "no unknown entry");
@@ -59,6 +59,33 @@ fn with_home_hidden_and_no_tabs_kept_chilpa_opens_on_the_first_entry_shown() {
         let tabs = api.restored_tabs().expect("a tab on the first entry shown");
         assert_eq!(tabs.routes().len(), 1);
         assert_eq!(tabs.current().screen, Screen::Library);
+    });
+}
+
+#[test]
+fn playlists_leave_the_sidebar_and_their_page_takes_the_name() {
+    isolated("playlists_leave_the_sidebar_and_their_page_takes_the_name", || {
+        const KEY: &str = "navigation.playlistsInSidebar";
+        let value = |api: &mut chilpa_api::Chilpa| api.settings_rows("navigation", &chilpa_api::RowNotes::default()).0.into_iter().find(|row| row.key == KEY).unwrap().value;
+        let mut api = chilpa_api::Chilpa::new();
+        assert!(api.playlists_in_sidebar());
+        assert_eq!(value(&mut api), "true");
+        assert!(!api.adjust(KEY, "perhaps"));
+        assert_eq!(api.sidebar_layout(), DEFAULT, "listed already, their page is no entry");
+        assert!(api.adjust(KEY, "false"));
+        drop(api);
+        let mut reopened = chilpa_api::Chilpa::new();
+        assert!(!reopened.playlists_in_sidebar());
+        assert_eq!(value(&mut reopened), "false");
+        let entry = DEFAULT.replace("-playlistManager", "playlistManager");
+        assert_eq!(reopened.sidebar_layout(), entry, "their entry takes the place of the list");
+        assert!(reopened.adjust(KEY, "true"));
+        assert_eq!(reopened.sidebar_layout(), DEFAULT);
+        assert!(reopened.adjust("navigation.sidebar", &entry), "both, for whoever wants them");
+        assert!(reopened.playlists_in_sidebar());
+        // A layout an earlier version kept gains it off, after Tracks.
+        reopened.remember_preference("navigation.sidebar", "genres,tracks,home,library,artists,albums,labels,tags,slopLists,composers,compositions,folders,openMedia,deviceSync");
+        assert!(reopened.sidebar_layout().starts_with("genres,tracks,-playlistManager,home,"));
     });
 }
 

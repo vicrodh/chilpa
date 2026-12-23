@@ -132,9 +132,10 @@ Item {
                 onClicked: page.leaveFolder()
             }
             Text {
+                objectName: "playlistManagerTitle"
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - tools.width - (page.folderId > 0 ? Metrics.playlistManagerBack : 0)
-                text: page.folderId > 0 ? page.folderName : I18n.tr("Playlist manager", I18n.rev)
+                text: page.folderId > 0 ? page.folderName : Prefs.sidebar.split(",").includes("playlistManager") ? I18n.tr("Playlists", I18n.rev) : I18n.tr("Playlist manager", I18n.rev)
                 elide: Text.ElideRight
                 font.pointSize: Type.title
                 font.weight: Type.bold

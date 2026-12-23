@@ -72,6 +72,42 @@ TestCase {
         Playlists.catalog = {folders: [], playlists: []}
         Playlists.rev++
     }
+    function test_playlists_off_leave_one_entry_open_and_collapsed() {
+        const shown = () => {
+            const all = []
+            const walk = item => {
+                if (item.objectName === "navigationParent" && item.visible && item.text === "Playlists") all.push(item)
+                for (const child of item.children) walk(child)
+            }
+            walk(sidebar)
+            return all
+        }
+        verify(findChild(sidebar, "sidebarPlaylists"))
+        compare(shown().length, 0, "open, the section stands for them")
+        const place = findChild(sidebar, "sidebarPlaylistsPlace"), bottom = place.y + place.height
+        // Both, for whoever wants them.
+        Prefs.sidebar = "home,tracks,playlistManager,genres"
+        tryVerify(() => shown().length === 1)
+        verify(findChild(sidebar, "sidebarPlaylists"))
+        sidebar.collapsed = true
+        compare(shown().length, 1)
+        sidebar.collapsed = false
+        Prefs.playlistsInSidebar = false
+        tryVerify(() => findChild(sidebar, "sidebarPlaylists") === null)
+        compare(shown().length, 1)
+        compare(place.y + place.height, bottom, "what is under it stays at the bottom")
+        waitForRendering(sidebar)
+        Navigation.page = ""
+        mouseClick(shown()[0])
+        compare(Navigation.page, "playlistManager")
+        sidebar.collapsed = true
+        compare(shown().length, 1, "collapsed, it is not there twice")
+        sidebar.collapsed = false
+        Prefs.playlistsInSidebar = true
+        Prefs.sidebar = ""
+        tryVerify(() => findChild(sidebar, "sidebarPlaylists") !== null)
+        compare(shown().length, 0)
+    }
     function test_child_uses_the_plugins_opaque_identity() {
         const child = findChild(sidebar, "sourceChild")
         verify(child.visible)

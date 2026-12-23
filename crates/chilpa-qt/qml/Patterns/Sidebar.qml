@@ -99,7 +99,7 @@ Rectangle {
             // Reserve two playlist rows below navigation when it grows, and
             // never less than the playlists' head and filter above the
             // bottom padding; the label alone while they are folded.
-            height: Math.min(contentHeight, Math.max(0, parent.height - y - (playlists.folded ? Metrics.button24 : Math.max(Metrics.navItemHeight * 2, playlists.least + Metrics.sidebarPadV)) - Metrics.sidebarGap - (onboarding.visible ? onboarding.height + Metrics.sidebarGap : 0))) // derived: the rows or the label, and their gap
+            height: Math.min(contentHeight, Math.max(0, parent.height - y - (!playlists.item ? 0 : playlists.item.folded ? Metrics.button24 : Math.max(Metrics.navItemHeight * 2, playlists.item.least + Metrics.sidebarPadV)) - Metrics.sidebarGap - (onboarding.visible ? onboarding.height + Metrics.sidebarGap : 0))) // derived: the rows or the label, and their gap
             contentWidth: width
             contentHeight: navigation.height
             clip: true
@@ -111,14 +111,14 @@ Rectangle {
                 width: parent.width
 
                 Repeater {
-                    model: side.localPages.concat([{ screen: "playlistManager", glyph: Icons.playlist, text: I18n.tr("Playlists", I18n.rev), collapsedOnly: true }], side.panels.map(p => ({ screen: "source", key: p.id, glyph: SourceGlyphs.of(p.icon) || Icons[p.icon] || Icons.letterX, family: SourceGlyphs.of(p.icon) ? SourceGlyphs.font : "", image: p.icon_image || "", tint: p.icon_tint || false, text: p.name, music: p.music === true, children: p.children || [] })))
+                    model: side.localPages.concat([Object.assign({ collapsedOnly: true }, destinations.playlists)], side.panels.map(p => ({ screen: "source", key: p.id, glyph: SourceGlyphs.of(p.icon) || Icons[p.icon] || Icons.letterX, family: SourceGlyphs.of(p.icon) ? SourceGlyphs.font : "", image: p.icon_image || "", tint: p.icon_tint || false, text: p.name, music: p.music === true, children: p.children || [] })))
                         .concat(side.downloadPlugins.map(p => ({ screen: "pluginDownloads", key: p.id, glyph: Icons.download, image: p.icon || "", text: p.name, tint: true, download: true })))
 
                     Column {
                         id: group
                         required property var modelData
                         required property int index
-                        width: parent.width; visible: !group.modelData.collapsedOnly || side.collapsed // open, the playlists have their own section
+                        width: parent.width; visible: !group.modelData.collapsedOnly || (side.collapsed && Prefs.playlistsInSidebar && !destinations.playlistsShown) // open, the playlists have their own section
 
                         Text {
                             visible: group.index === side.localPages.length + 1 && side.panels.length > 0 && !side.collapsed // derived: after the playlists entry
@@ -176,9 +176,13 @@ Rectangle {
             }
         }
 
-        // Whatever height is left, down to the sidebar's bottom padding.
-        Lists.SidebarPlaylists {
+        // Whatever height is left, down to the sidebar's bottom padding. Off
+        // in Settings it is only room, and nothing is read for it.
+        Loader {
             id: playlists
+            objectName: "sidebarPlaylistsPlace"
+            active: Prefs.playlistsInSidebar
+            sourceComponent: Lists.SidebarPlaylists {}
             visible: !side.collapsed
             width: parent.width
             height: Math.max(0, parent.height - y - Metrics.sidebarPadV - (onboarding.visible ? onboarding.height + Metrics.sidebarGap : 0)) // derived: the rest of the column

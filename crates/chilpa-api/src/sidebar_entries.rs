@@ -9,20 +9,28 @@ use crate::Chilpa;
 /// The preference: ids in order, separated by commas, with a leading `-`
 /// on the ones turned off.
 pub(crate) const KEY: &str = "navigation.sidebar";
+/// Whether the playlists are listed in the sidebar. Turning it off turns
+/// their entry on, and back.
+pub(crate) const PLAYLISTS: &str = "navigation.playlistsInSidebar";
 /// The single switch Devices had before this list.
 const LEGACY_DEVICES: &str = "navigation.devices";
+
+/// The page of every playlist. Off until it is asked for, as the sidebar
+/// already lists them.
+const PLAYLISTS_ENTRY: &str = "playlistManager";
 
 /// Every destination, in the order a new profile shows them. The ids are
 /// the screens' names.
 /// "slopLists" is drawn only while an AI Lists plugin runs.
-pub(crate) const ENTRIES: [&str; 14] = [
-    "home", "library", "artists", "albums", "tracks", "labels", "genres", "tags", "slopLists",
+pub(crate) const ENTRIES: [&str; 15] = [
+    "home", "library", "artists", "albums", "tracks", PLAYLISTS_ENTRY, "labels", "genres", "tags", "slopLists",
     "composers", "compositions", "folders", "openMedia", "deviceSync",
 ];
 
 /// Every known entry exactly once, as `(id, shown)`: unknown and repeated
 /// ids are dropped, missing ones are appended shown, and when none is
-/// shown the first one is.
+/// shown the first one is. A missing playlists' page comes in off, after
+/// Tracks.
 pub(crate) fn normalized(raw: &str) -> Vec<(&'static str, bool)> {
     let mut out: Vec<(&'static str, bool)> = Vec::new();
     for part in raw.split(',').map(str::trim) {
@@ -37,7 +45,11 @@ pub(crate) fn normalized(raw: &str) -> Vec<(&'static str, bool)> {
         }
     }
     for id in ENTRIES {
-        if !out.iter().any(|(seen, _)| *seen == id) {
+        if out.iter().any(|(seen, _)| *seen == id) { continue; }
+        if id == PLAYLISTS_ENTRY {
+            let at = out.iter().position(|(seen, _)| *seen == "tracks").map_or(out.len(), |tracks| tracks + 1);
+            out.insert(at, (id, false));
+        } else {
             out.push((id, true));
         }
     }
@@ -59,7 +71,7 @@ fn kept() -> Vec<(&'static str, bool)> {
         return normalized(raw);
     }
     let devices_off = window.get(LEGACY_DEVICES).is_some_and(|value| value == "false");
-    ENTRIES.iter().map(|id| (*id, !(devices_off && *id == "deviceSync"))).collect()
+    ENTRIES.iter().map(|id| (*id, *id != PLAYLISTS_ENTRY && !(devices_off && *id == "deviceSync"))).collect()
 }
 
 /// Where Chilpa opens when no tabs are brought back: the first entry shown.
@@ -77,6 +89,13 @@ impl Chilpa {
     /// every entry, so anything else (none shown, an unknown id, a missing
     /// one) is refused rather than repaired.
     pub(crate) fn sidebar_entries_setting(&mut self, key: &str, value: &str) -> bool {
+        if key == PLAYLISTS {
+            if !matches!(value, "true" | "false") || self.remember_preference_checked(key, value).is_err() { return false; }
+            let mut entries = kept();
+            for (id, shown) in &mut entries { if *id == PLAYLISTS_ENTRY { *shown = value == "false"; } }
+            // The only entry shown stays, as anywhere else.
+            return !entries.iter().any(|(_, shown)| *shown) || self.remember_preference_checked(KEY, &encoded(&entries)).is_ok();
+        }
         if key != KEY || encoded(&normalized(value)) != value {
             return false;
         }
@@ -84,11 +103,20 @@ impl Chilpa {
     }
 
     pub(crate) fn sidebar_entries_row(&self, row: &mut SettingsRow) -> bool {
-        if row.key != KEY {
-            return false;
+        match row.key.as_str() {
+            KEY => row.value = self.sidebar_layout(),
+            PLAYLISTS => row.value = self.playlists_in_sidebar().to_string(),
+            _ => return false,
         }
-        row.value = self.sidebar_layout();
         true
+    }
+
+    /// The playlists' page is an entry of the sidebar, and goes by its name.
+    pub(crate) fn playlists_entry_shown(&self) -> bool { kept().contains(&(PLAYLISTS_ENTRY, true)) }
+
+    /// The sidebar lists the playlists.
+    pub fn playlists_in_sidebar(&self) -> bool {
+        self.preference(PLAYLISTS).as_deref() != Some("false")
     }
 }
 
@@ -108,16 +136,16 @@ mod tests {
     }
 
     #[test]
-    fn nothing_kept_is_every_entry_in_order_and_shown() {
-        assert_eq!(normalized(""), ENTRIES.iter().map(|id| (*id, true)).collect::<Vec<_>>());
+    fn nothing_kept_is_every_entry_in_order_with_the_playlists_page_off() {
+        assert_eq!(normalized(""), ENTRIES.iter().map(|id| (*id, *id != PLAYLISTS_ENTRY)).collect::<Vec<_>>());
     }
 
     #[test]
     fn unknown_and_repeated_ids_are_dropped_and_missing_ones_appended_shown() {
         let got = normalized("tracks,nowhere,-home,tracks,-genres");
-        assert_eq!(&ids(&got)[..3], ["tracks", "-home", "-genres"]);
+        assert_eq!(&ids(&got)[..4], ["tracks", "-playlistManager", "-home", "-genres"]);
         assert_eq!(got.len(), ENTRIES.len(), "every entry exactly once");
-        assert!(got[3..].iter().all(|(_, shown)| *shown), "a missing entry comes back shown: {got:?}");
+        assert!(got[4..].iter().all(|(_, shown)| *shown), "a missing entry comes back shown: {got:?}");
     }
 
     #[test]
@@ -130,7 +158,7 @@ mod tests {
 
     #[test]
     fn encoding_round_trips() {
-        let raw = "albums,-home,library,artists,tracks,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,-deviceSync";
+        let raw = "albums,-home,library,artists,tracks,playlistManager,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,-deviceSync";
         assert_eq!(encoded(&normalized(raw)), raw);
     }
 
