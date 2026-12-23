@@ -9,7 +9,7 @@ mod server;
 
 pub use container::{container, extension};
 pub use episode::{stage, Episode, Unstaged};
-pub use server::{ask, clear, refused, Answer, Lease, Origin, Stopped};
+pub use server::{ask, clear, forget, refused, Answer, Lease, Origin, Stopped};
 
 use chilpa_sync::{Input, Render, Rendition};
 use std::collections::BTreeMap;

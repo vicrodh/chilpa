@@ -4,9 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue without it."
-msgstr "Een nummer kon niet van je server worden gedownload. Het apparaat is niet gewijzigd. Controleer opnieuw om zonder dit nummer door te gaan."
-
 msgid "Asking your servers"
 msgstr "Je servers raadplegen"
 
@@ -18,6 +15,9 @@ msgstr "Er is {} nodig en {} vrij."
 
 msgid "Playlists from streaming services do not go to a device."
 msgstr "Afspeellijsten van streamingdiensten kunnen niet naar een apparaat."
+
+msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
+msgstr "Sommige nummers konden niet van je server worden gedownload. Het apparaat is niet gewijzigd. Controleer opnieuw om zonder deze nummers door te gaan."
 
 msgid "The download was cancelled. The device was not changed."
 msgstr "De download is geannuleerd. Het apparaat is niet gewijzigd."

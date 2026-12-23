@@ -4,9 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
-msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue without it."
-msgstr "Не удалось загрузить песню с вашего сервера. Устройство не изменено. Проверьте ещё раз, чтобы продолжить без неё."
-
 msgid "Asking your servers"
 msgstr "Запрос к вашим серверам"
 
@@ -18,6 +15,9 @@ msgstr "Требуется {}, свободно {}."
 
 msgid "Playlists from streaming services do not go to a device."
 msgstr "Плейлисты стриминговых сервисов нельзя перенести на устройство."
+
+msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
+msgstr "Не удалось загрузить некоторые песни с вашего сервера. Устройство не изменено. Проверьте ещё раз, чтобы продолжить без них."
 
 msgid "The download was cancelled. The device was not changed."
 msgstr "Загрузка отменена. Устройство не изменено."

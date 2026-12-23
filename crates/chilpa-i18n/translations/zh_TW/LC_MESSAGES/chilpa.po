@@ -12,9 +12,6 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.10\n"
 
-msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue without it."
-msgstr "無法從您的伺服器下載歌曲。裝置未變更。請重新檢查，略過這首歌曲並繼續。"
-
 msgid "Asking your servers"
 msgstr "正在查詢您的伺服器"
 
@@ -26,6 +23,9 @@ msgstr "需要 {}，可用空間為 {}。"
 
 msgid "Playlists from streaming services do not go to a device."
 msgstr "串流服務的播放清單無法傳送到裝置。"
+
+msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
+msgstr "無法從您的伺服器下載部分歌曲。裝置未變更。請重新檢查，略過這些歌曲並繼續。"
 
 msgid "The download was cancelled. The device was not changed."
 msgstr "已取消下載。裝置未變更。"

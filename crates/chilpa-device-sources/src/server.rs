@@ -10,12 +10,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+/// A song that breaks off, or a reason of this computer's own.
+enum Failed { Here, Song(String) }
 /// Holds an offline copy in place while it is read.
 pub type Lease = Arc<dyn Send + Sync>;
 /// Enough of a file to tell its container.
 const HEAD: usize = 4096;
-/// A song that breaks off is asked for once more before the sync gives up.
-const TRIES: usize = 2;
 
 /// Where a song comes from, by the id of its sync input.
 pub trait Origin {
@@ -33,6 +33,8 @@ pub enum Answer {
     There { length: u64, extension: String },
     /// The server answers, and not with the song.
     Gone,
+    /// The server answers that it will not, now or to me: of the song it says nothing.
+    Refused,
     /// The server does not answer.
     Silent,
 }
@@ -42,7 +44,8 @@ pub enum Stopped {
     Cancelled,
     Folder,
     Space { required: u64, available: u64 },
-    Song { title: String, why: String },
+    /// These did not come. The next review goes on without them.
+    Songs(Vec<(String, String)>),
 }
 
 /// Asks for the first bytes of a song.
@@ -61,9 +64,8 @@ pub fn ask(request: &RangedRequest, codec: Option<&str>) -> Answer {
         Err(FetchError::TooLarge) => return Answer::There { length: 0, extension: named(&[]) },
         Err(_) => return Answer::Silent,
     };
-    // A session the server no longer takes says nothing of the song.
     if reply.status >= 500 || matches!(reply.status, 401 | 403 | 429) {
-        return Answer::Silent;
+        return Answer::Refused;
     }
     let kind = reply.headers.get("content-type").map_or("", |kind| kind.split(';').next().unwrap_or("").trim());
     let audio = kind.starts_with("audio/") || matches!(kind, "application/octet-stream" | "binary/octet-stream" | "application/ogg" | "video/mp4");
@@ -77,18 +79,28 @@ pub fn ask(request: &RangedRequest, codec: Option<&str>) -> Answer {
     Answer::There { length, extension: named(&reply.body) }
 }
 
-/// Whether this version of a song could not be brought in the last day by a
-/// sync that has not succeeded since. The next one goes on without it.
-pub fn refused(folder: &Path, id: &str, version: &str) -> bool {
-    std::fs::metadata(folder.join(staged_name(id, version)).with_extension(REFUSED)).and_then(|mark| mark.modified()).ok()
-        .and_then(|at| at.elapsed().ok()).is_some_and(|age| age < Duration::from_secs(24 * 60 * 60))
+/// Whether the server did not deliver this version of a song in the last day.
+/// The marks are beside the folder of the songs, which a good sync removes.
+pub fn refused(folder: &Path, id: &str, version: &str) -> bool { recent(&marks(folder).join(staged_name(id, version))) }
+fn recent(mark: &Path) -> bool {
+    std::fs::metadata(mark).and_then(|mark| mark.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age < Duration::from_secs(24 * 60 * 60))
 }
-const REFUSED: &str = "refused";
+fn marks(folder: &Path) -> PathBuf { folder.with_extension("refused") }
+fn mark(folder: &Path, name: &str) {
+    let marks = marks(folder);
+    for old in std::fs::read_dir(&marks).into_iter().flatten().flatten().filter(|old| !recent(&old.path())) { let _ = std::fs::remove_file(old.path()); }
+    let _ = std::fs::create_dir_all(&marks).and_then(|()| std::fs::write(marks.join(name), b""));
+}
 fn staged_name(id: &str, version: &str) -> String { format!("{:x}", Sha256::digest(format!("{id}\n{version}"))) }
 
 /// Removes the folder of a sync that ended well.
 pub fn clear(folder: &Path) {
     let _ = std::fs::remove_dir_all(folder);
+}
+/// Removes all a profile left here.
+pub fn forget(folder: &Path) {
+    clear(folder);
+    let _ = std::fs::remove_dir_all(marks(folder));
 }
 
 impl Sources {
@@ -124,27 +136,33 @@ impl Sources {
         if let Some(available) = free(folder).filter(|free| *free < required) {
             return Err(Stopped::Space { required, available });
         }
-        let before = ids.len() - missing.len();
-        for (index, (id, path)) in missing.iter().enumerate() {
-            let title = origin.title(id);
-            let report = std::cell::RefCell::new(&mut *report);
-            let mut why = String::new();
-            for _ in 0..TRIES {
+        // Every song gets its turn, and those that failed another one at the end: one that does
+        // not come says little of the rest, and a cut in the network passes.
+        let mut done = ids.len() - missing.len();
+        let mut lost = Vec::new();
+        for last in [false, true] {
+            for (id, path) in std::mem::take(&mut missing) {
                 if stopped() { return Err(Stopped::Cancelled); }
-                match fetch(id, origin, path, free(folder).unwrap_or(u64::MAX), cancel, &|bytes| (report.borrow_mut())(before + index, ids.len(), &title, bytes)) {
-                    Ok(()) => { why.clear(); break; }
-                    Err(error) => why = error,
+                let title = origin.title(id);
+                let limit = free(folder).unwrap_or(u64::MAX);
+                let heard = std::cell::RefCell::new(&mut *report);
+                let result = fetch(id, origin, &path, limit, cancel, &|bytes| (heard.borrow_mut())(done, ids.len(), &title, bytes));
+                if stopped() { return Err(Stopped::Cancelled); }
+                let why = match result {
+                    Ok(()) if self.place(id, path.clone(), None) => { done += 1; continue; }
+                    Ok(()) | Err(Failed::Here) => return Err(Stopped::Folder),
+                    Err(Failed::Song(why)) => why,
+                };
+                match origin.request(id).map(|request| ask(&request, None)) {
+                    Ok(Answer::There { length, .. }) if length > limit => return Err(Stopped::Space { required: length, available: limit }),
+                    // Nothing more would come from it, and that is not the fault of this song.
+                    Ok(Answer::Silent | Answer::Refused) | Err(_) => return Err(Stopped::Songs(vec![(title, why)])),
+                    Ok(_) if last => { mark(folder, &self.staged_name(id)); lost.push((title, why)); }
+                    Ok(_) => missing.push((id, path)),
                 }
-            }
-            if stopped() { return Err(Stopped::Cancelled); }
-            if !why.is_empty() || !self.place(id, path.clone(), None) {
-                // The server answers and the song does not come: it would stop every sync.
-                if origin.request(id).is_ok_and(|request| ask(&request, None) != Answer::Silent) {
-                    let _ = std::fs::write(path.with_extension(REFUSED), b"");
-                }
-                return Err(Stopped::Song { title, why });
             }
         }
+        if !lost.is_empty() { return Err(Stopped::Songs(lost)); }
         report(ids.len(), ids.len(), "", 0);
         Ok(())
     }
@@ -162,24 +180,31 @@ impl Sources {
 }
 
 /// The name without `.part` is given only to a whole song.
-fn fetch(id: &str, origin: &dyn Origin, path: &Path, limit: u64, cancel: &Cancellation, progress: &dyn Fn(u64)) -> Result<(), String> {
-    let request = origin.request(id)?;
+fn fetch(id: &str, origin: &dyn Origin, path: &Path, limit: u64, cancel: &Cancellation, progress: &dyn Fn(u64)) -> Result<(), Failed> {
+    let request = origin.request(id).map_err(Failed::Song)?;
     let part = path.with_extension("part");
-    let unwritten = |_| chilpa_i18n::t("The offline file could not be written.");
     let result = (|| {
-        let mut output = std::fs::File::create(&part).map_err(unwritten)?;
-        chilpa_core::download::server::download(&request, &mut output, limit, || cancel.check().is_err(), progress)?;
-        output.sync_all().map_err(unwritten)?;
+        let mut output = Kept { file: std::fs::File::create(&part).map_err(|_| Failed::Here)?, failed: false };
+        let received = chilpa_core::download::server::download(&request, &mut output, limit, || cancel.check().is_err(), progress);
+        if output.failed { return Err(Failed::Here); }
+        received.map_err(Failed::Song)?;
+        output.file.sync_all().map_err(|_| Failed::Here)?;
         drop(output);
-        std::fs::rename(&part, path).map_err(unwritten)
+        std::fs::rename(&part, path).map_err(|_| Failed::Here)
     })();
     if result.is_err() { let _ = std::fs::remove_file(&part); }
     result
 }
+/// Tells a disk that does not take the bytes from a server that does not send them.
+struct Kept { file: std::fs::File, failed: bool }
+impl std::io::Write for Kept {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> { self.file.write(bytes).inspect_err(|error| self.failed |= error.kind() != std::io::ErrorKind::Interrupted) }
+    fn flush(&mut self) -> std::io::Result<()> { self.file.flush().inspect_err(|_| self.failed = true) }
+}
 
 fn prune(folder: &Path, wanted: &[String]) {
     for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-        if !entry.file_name().to_str().is_some_and(|name| Path::new(name).extension().is_some_and(|kind| kind == REFUSED) || wanted.iter().any(|kept| kept == name)) {
+        if !entry.file_name().to_str().is_some_and(|name| wanted.iter().any(|kept| kept == name)) {
             let _ = std::fs::remove_file(entry.path());
         }
     }

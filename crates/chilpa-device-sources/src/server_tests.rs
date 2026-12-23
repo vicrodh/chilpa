@@ -106,10 +106,43 @@ fn a_silent_server_does_not_mark_its_songs() {
     let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
     let root = tempfile::tempdir().unwrap();
     let home = Home { address: format!("http://{closed}/song"), offline: None };
-    assert!(matches!(sources().bring(&["one"], &home, root.path(), |_| None, &Cancellation::default(), &mut |_, _, _, _| ()), Err(Stopped::Song { .. })));
+    assert!(matches!(sources().bring(&["one"], &home, root.path(), |_| None, &Cancellation::default(), &mut |_, _, _, _| ()), Err(Stopped::Songs(_))));
     assert!(!refused(root.path(), "one", "one v1"));
     let locked = serve(b"no", "text/plain", "401 Unauthorized");
-    assert_eq!(ask(&RangedRequest { url: locked.address, headers: Vec::new() }, None), Answer::Silent, "a lost session is not a lost song");
+    assert_eq!(ask(&RangedRequest { url: locked.address, headers: Vec::new() }, None), Answer::Refused, "a lost session is not a lost song");
+}
+
+struct Many(Vec<(&'static str, String)>);
+impl Origin for Many {
+    fn request(&self, id: &str) -> Result<RangedRequest, String> { Ok(RangedRequest { url: self.0.iter().find(|(known, _)| *known == id).unwrap().1.clone(), headers: Vec::new() }) }
+    fn kept(&self, _: &str, _: &Cancellation) -> Option<(PathBuf, Lease)> { None }
+    fn title(&self, id: &str) -> String { id.into() }
+}
+
+#[test]
+fn every_song_gets_its_turn_and_all_that_do_not_come_are_named_at_once() {
+    let (good, bad) = (serve(SONG, "audio/flac", "200 OK"), serve(b"gone", "text/plain", "404 Not Found"));
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("sync");
+    let home = Many(vec![("bad", bad.address.clone()), ("one", good.address.clone()), ("worse", bad.address.clone())]);
+    let sources = sources();
+    for id in ["bad", "worse"] { sources.add(id, "v1".into(), 4, "flac".into(), true); }
+    let result = sources.bring(&["bad", "one", "worse"], &home, &folder, |_| None, &Cancellation::default(), &mut |_, _, _, _| ());
+    let Err(Stopped::Songs(lost)) = result else { panic!("two songs did not come") };
+    assert_eq!(lost.iter().map(|(title, _)| title.as_str()).collect::<Vec<_>>(), ["bad", "worse"]);
+    assert_eq!(read(&sources), SONG, "the good one waits for the next try");
+    assert!(refused(&folder, "bad", "v1") && refused(&folder, "worse", "v1") && !refused(&folder, "one", "one v1"));
+}
+
+#[test]
+fn a_disk_that_does_not_take_a_song_does_not_blame_it() {
+    let server = serve(SONG, "audio/flac", "200 OK");
+    let root = tempfile::tempdir().unwrap();
+    // A folder stands where the partial file would be written.
+    std::fs::create_dir(root.path().join(staged_name("one", "one v1")).with_extension("part")).unwrap();
+    let home = Home { address: server.address.clone(), offline: None };
+    assert!(matches!(sources().bring(&["one"], &home, root.path(), |_| None, &Cancellation::default(), &mut |_, _, _, _| ()), Err(Stopped::Folder)));
+    assert!(!refused(root.path(), "one", "one v1"));
 }
 
 #[test]
@@ -138,7 +171,10 @@ fn a_full_disk_a_cancellation_and_a_lost_song_stop_before_the_device() {
     cancelled.cancel();
     assert!(matches!(bring(None, &cancelled), Err(Stopped::Cancelled)));
     assert!(server.asked.lock().unwrap().is_empty());
-    assert!(matches!(bring(None, &Cancellation::default()), Err(Stopped::Song { title, .. }) if title == "Song one"));
-    assert!(refused(&folder, "one", "one v1") && !refused(&folder, "one", "one v2"), "the next sync goes on without it");
-    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1, "a partial song is not kept");
+    assert!(matches!(bring(None, &Cancellation::default()), Err(Stopped::Songs(lost)) if lost[0].0 == "Song one"));
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0, "a partial song is not kept");
+    clear(&folder);
+    assert!(refused(&folder, "one", "one v1") && !refused(&folder, "one", "one v2"), "the next syncs go on without it, also after a good one");
+    forget(&folder);
+    assert!(!refused(&folder, "one", "one v1"));
 }

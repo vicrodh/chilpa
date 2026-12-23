@@ -431,7 +431,7 @@ impl Service {
         let id = id.to_owned();
         self.launch("forgetting", move |store, _, _| {
             let (catalog, notice) = store.forget(&id)?;
-            chilpa_device_sources::clear(&super::servers::folder(&id));
+            chilpa_device_sources::forget(&super::servers::folder(&id));
             Ok(Outcome::Forgotten(id, catalog, notice))
         })
     }

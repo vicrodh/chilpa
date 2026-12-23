@@ -158,4 +158,5 @@ fn a_song_that_does_not_come_is_left_off_by_the_next_review() {
     assert_eq!(next.left_out, ["Silent fixture"]);
     player.sync(&path, &access, next).unwrap();
     assert!(!player.staging().exists());
+    assert_eq!(player.review(&path, &access).left_out, ["Silent fixture"], "a good sync does not bring the failure back");
 }

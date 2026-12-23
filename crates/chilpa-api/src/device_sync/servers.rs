@@ -55,6 +55,7 @@ pub(super) fn measure(library: &Path, access: &Access, folder: &Path, state: &St
     let shelf = Shelf { library: Library::open_read_only(library).map_err(unread)?, access, songs };
     let held = state.remote_versions().map_err(UiError::from)?;
     let (mut silent, mut away, mut done) = (HashSet::new(), HashSet::new(), 0);
+    let mut refusals = HashMap::<i64, usize>::new();
     for input in inputs.iter() {
         let Some(track) = songs.get(&input.id).filter(|_| gone.is_none_or(|gone| gone.contains(&input.id))) else { continue };
         progress(ReviewProgress { stage: "servers", completed: done, total, current_path: input.title.clone(), selected_bytes: 0 });
@@ -72,8 +73,15 @@ pub(super) fn measure(library: &Path, access: &Access, folder: &Path, state: &St
         }).or_else(|| {
             if refused || silent.contains(&track.source) { return None; }
             match shelf.request(&input.id).map(|request| ask(&request, track.codec.as_deref())) {
-                Ok(Answer::There { length, extension }) => Some((length, extension)),
+                Ok(Answer::There { length, extension }) => { refusals.remove(&track.source); Some((length, extension)) }
                 Ok(Answer::Gone) | Err(_) => None,
+                // One can be about that song; several in a row are about the server.
+                Ok(Answer::Refused) => {
+                    let row = refusals.entry(track.source).or_default();
+                    *row += 1;
+                    if *row >= 3 { silent.insert(track.source); }
+                    None
+                }
                 Ok(Answer::Silent) => { silent.insert(track.source); None }
             }
         });
@@ -101,8 +109,8 @@ pub(super) fn bring(library: &Path, access: &Access, songs: &Songs, sources: &So
         Stopped::Folder => failure(chilpa_i18n::mark("The temporary folder for the music of your servers could not be written."), ""),
         Stopped::Space { required, available } => failure(chilpa_i18n::mark("This computer does not have enough space to download this music before copying it."),
             chilpa_i18n::t_args("It needs {} and has {} free.", &[&super::bytes(required), &super::bytes(available)])),
-        Stopped::Song { title, why } => failure(chilpa_i18n::mark("A song could not be downloaded from your server. The device was not changed. Review again to continue without it."),
-            format!("{title}: {why}")),
+        Stopped::Songs(lost) => failure(chilpa_i18n::mark("Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."),
+            lost.iter().take(5).map(|(title, why)| format!("{title}: {why}")).collect::<Vec<_>>().join("\n")),
     })
 }
 
