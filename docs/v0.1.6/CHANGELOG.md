@@ -97,6 +97,7 @@
 ## Lyrics
 
   - Change source lists what each source has for the track, and the choice is kept.
+  - The translation stays shown from one track to the next, and is off again when Chilpa opens (#85, #106).
   - Show full lyrics before sync starts, off by default, in Settings > Integrations > Lyrics.
   - The wheel scrolls the lyrics.
 
@@ -107,6 +108,7 @@
   - The mini player comes back from the tray as itself, and the tray offers Back to Full Player.
   - Dynamic backgrounds change smoothly from one cover to the next (#90).
   - Accents in amber, green and violet that follow the light or dark theme, and one of your own.
+  - The menu of a cover or an artist's picture removes, views and saves it, instead of asking for a new one every time.
   - Scrollbars end above the floating player.
   - A genre's page can order and hide its sections, as Home does, and a record's suggestions from a source take two rows (#84).
 
@@ -127,6 +129,7 @@
 ## Performance
 
   - Memory freed by streaming and by native plugins goes back to the system, on Linux.
+  - Dialogs, panels and menus are built when they are first opened, and the program itself is smaller, so Chilpa starts with less memory.
   - Changing a preference no longer waits for the disk.
   - Shuffling a very long queue no longer holds the window, and Library's years load faster.
 

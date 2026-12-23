@@ -1,6 +1,6 @@
 # 0.1.6 - Labels & Blacklist
 
-392 changes since 0.1.5, 212 of them fixes. Labels get a screen of their own, a blacklist hides the artists, albums and genres you do not want to hear, and playlists can write themselves from rules.
+400 changes since 0.1.5, 215 of them fixes. Labels get a screen of their own, a blacklist hides the artists, albums and genres you do not want to hear, and playlists can write themselves from rules.
 
 ## Highlights
 
@@ -15,4 +15,4 @@
   - Casting. Add a DLNA renderer by its address when it is not found. BluOS players are offered as experimental: they were tested only against a simulated player.
   - Plugins start again under Flatpak 1.16 (#108), and tracks a plugin serves from its sandbox play on Windows (#89).
 
-Thank you to everyone who opened issues: @LucasLaprad (#79, #87, #90), @TobiasSekan (#84, #86), @XOKIX (#88), @Hakurye (#89), @jkas6607 (#91), @neurochaotic (#93), @aciupitu (#96), @stevenghill (#98, #109), @gilleswaeber (#107) and @IdrissaD (#108). And to @jkas6607, who worked on classical works, recordings and composers (#94, #95, #97, #102), @onlycs, who let plugins serve a track through their own channel (#101), and @olivierlemoal, who made the artist in a plugin's list open their page (#83).
+Thank you to everyone who opened issues: @LucasLaprad (#79, #87, #90), @TobiasSekan (#84, #85, #86), @XOKIX (#88), @Hakurye (#89), @jkas6607 (#91), @neurochaotic (#93), @aciupitu (#96), @stevenghill (#98, #109), @gilleswaeber (#107) and @IdrissaD (#108). And to @jkas6607, who worked on classical works, recordings and composers (#94, #95, #97, #102) and on the lyrics' translation (#106), @onlycs, who let plugins serve a track through their own channel (#101), and @olivierlemoal, who made the artist in a plugin's list open their page (#83).
