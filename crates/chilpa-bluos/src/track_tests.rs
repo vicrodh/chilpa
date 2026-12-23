@@ -66,9 +66,9 @@ fn an_unknown_address_is_taken_for_the_track_only_by_its_length_and_start() {
         (told(Some("opaque-0815"), 9.0, None), false),
         (told(Some("opaque-0815"), 60.0, Some(100.0)), false),
         (told(Some("http://192.0.2.1/audio/a/11.flac"), 1.0, Some(300.0)), false),
-        (told(Some(BEFORE), 1.0, Some(100.0)), false),
+        (told(Some(BEFORE), 9.5, Some(100.0)), false),
     ] {
-        let mut bench = Bench::new(100.0, false, at(Word::Stopped, Some(BEFORE), 0.0));
+        let mut bench = Bench::new(100.0, false, at(Word::Playing, Some(BEFORE), 0.5));
         bench.say(9.0, &status);
         assert_eq!(bench.sounding(), known, "{status:?}");
     }
@@ -175,7 +175,7 @@ fn a_track_that_stops_twice_at_one_place_is_over() {
     bench.track = bench.track.again(&stop(), now);
     assert_eq!(bench.track.wish, Some(201.0));
     bench.say(11.0, &ours(0.0));
-    bench.track.phase = Phase::Seeking { from: 0.0, to: 201.0, sent: bench.time(11.0) };
+    bench.track.phase = Phase::Seeking { from: [0.0; 2], to: 201.0, sent: bench.time(11.0) };
     assert_eq!(bench.outcome(12.0, &stop()), Some(Outcome::Ended));
 }
 #[test]
@@ -193,12 +193,12 @@ fn a_track_heard_past_its_last_stop_is_held_again() {
 fn a_seek_close_to_the_end_ends_and_is_not_taken() {
     for next in [stop(), at(Word::Playing, None, 1.0), ours(0.5)] {
         let mut bench = Bench::heard(100.0, 50.0);
-        bench.track.phase = Phase::Seeking { from: 50.0, to: 98.0, sent: bench.time(0.0) };
+        bench.track.phase = Phase::Seeking { from: [50.0; 2], to: 98.0, sent: bench.time(0.0) };
         assert_eq!(bench.outcome(1.0, &ours(51.0)), None, "not there yet");
         assert_eq!(bench.outcome(3.0, &next), Some(Outcome::Ended), "{next:?}");
     }
     let mut bench = Bench::heard(100.0, 97.0);
-    bench.track.phase = Phase::Seeking { from: 97.0, to: 0.0, sent: bench.time(0.0) };
+    bench.track.phase = Phase::Seeking { from: [97.0; 2], to: 0.0, sent: bench.time(0.0) };
     assert_eq!(bench.outcome(1.0, &ours(1.0)), None, "the listener went back");
     assert!(bench.sounding());
 }
@@ -219,7 +219,7 @@ fn a_player_that_gives_no_position_is_placed_by_the_clock() {
 #[test]
 fn connecting_for_good_ends_near_the_end_and_is_said_before_it() {
     let connecting = at(Word::Connecting, Some(OURS), 0.0);
-    for (seconds, limit, outcome) in [(97.0, 10.0, Outcome::Ended), (50.0, 30.0, Outcome::Silent)] {
+    for (seconds, limit, outcome) in [(97.0, 10.0, Outcome::Ended), (50.0, 30.0, Outcome::Stalled)] {
         let mut bench = Bench::heard(100.0, seconds);
         bench.say(0.5, &connecting);
         assert_eq!(bench.outcome(limit, &connecting), None);
@@ -246,4 +246,90 @@ fn a_wav_a_pair_drops_is_told_from_a_short_one_and_from_a_pause() {
     bench.say(2.0, &at(Word::Paused, Some(OURS), 2.0));
     bench.say(3.0, &stop());
     assert_eq!(bench.outcome(60.0, &stop()), None, "somebody paused it");
+}
+#[test]
+fn a_player_that_names_everything_the_same_is_followed_once_it_begins_again() {
+    let named = |seconds: f64| Status { total: Some(100.0), ..at(Word::Playing, Some("opaque"), seconds) };
+    let mut bench = Bench::new(100.0, false, named(98.0));
+    bench.say(1.0, &named(99.0));
+    assert!(!bench.sounding(), "the track before");
+    bench.say(4.0, &named(2.0));
+    assert!(bench.sounding());
+    bench.say(5.0, &at(Word::Stopped, Some("opaque"), 0.0));
+    assert!(bench.held());
+    let now = bench.time(60.0);
+    bench.track = bench.track.again(&at(Word::Stopped, Some("opaque"), 0.0), now);
+    bench.say(61.0, &at(Word::Playing, Some("opaque"), 1.0));
+    assert!(bench.sounding(), "handed over again it has the name it had");
+}
+#[test]
+fn a_track_moved_back_from_where_it_stopped_may_stop_there_again() {
+    let again = || {
+        let mut bench = Bench::heard(100.0, 50.0);
+        bench.say(1.0, &stop());
+        let now = bench.time(10.0);
+        bench.track = bench.track.again(&stop(), now);
+        bench.say(11.0, &ours(0.0));
+        let now = bench.time(11.0);
+        bench.track.sent(51.0, now);
+        bench.say(12.0, &ours(52.0));
+        bench
+    };
+    // Moved from here.
+    let mut bench = again();
+    let now = bench.time(13.0);
+    bench.track.sent(10.0, now);
+    bench.say(14.0, &ours(11.0));
+    bench.say(53.0, &ours(50.0));
+    bench.say(53.5, &stop());
+    assert!(bench.held());
+    // And from the player's own app.
+    let mut bench = again();
+    bench.say(13.0, &ours(10.0));
+    bench.say(53.0, &ours(50.0));
+    bench.say(53.5, &stop());
+    assert!(bench.held());
+}
+#[test]
+fn a_player_that_gives_no_position_is_placed_where_it_was_sent() {
+    let mut bench = Bench::heard(100.0, 0.0);
+    bench.say(5.0, &ours(0.0));
+    let now = bench.time(5.0);
+    bench.track.sent(94.0, now);
+    assert_eq!(bench.outcome(6.0, &ours(0.0)), None, "it may be late to say where it is");
+    assert_eq!(bench.outcome(9.0, &ours(0.0)), None);
+    assert_eq!(bench.track.place(bench.time(9.0)), 98.0);
+    assert_eq!(bench.outcome(11.0, &stop()), Some(Outcome::Ended));
+}
+#[test]
+fn a_player_that_never_arrives_is_followed_where_it_is() {
+    let mut bench = Bench::heard(200.0, 50.0);
+    let now = bench.time(0.0);
+    bench.track.sent(150.0, now);
+    assert_eq!(bench.outcome(9.0, &ours(90.0)), None);
+    assert!(!bench.sounding());
+    bench.say(10.0, &ours(91.0));
+    assert_eq!(bench.track.place(bench.time(10.0)), 91.0);
+}
+#[test]
+fn an_answer_late_by_two_seeks_is_no_end() {
+    // Where it was before both, and where the first one sent it: either is
+    // near the start, as a track that began again would be.
+    for (was, first, late) in [(1.0, 40.0, 2.0), (50.0, 0.5, 1.5)] {
+        let mut bench = Bench::heard(100.0, was);
+        let now = bench.time(0.5);
+        bench.track.sent(first, now);
+        let now = bench.time(1.0);
+        bench.track.sent(97.0, now);
+        assert_eq!(bench.outcome(1.5, &ours(late)), None, "from {was} by {first}");
+        assert_eq!(bench.outcome(2.0, &ours(98.0)), None);
+        assert!(bench.sounding());
+    }
+}
+#[test]
+fn a_track_that_begins_paused_forgets_it_was_to_be() {
+    let mut bench = Bench::new(100.0, false, stop());
+    bench.track.pause = true;
+    bench.say(1.0, &at(Word::Paused, Some(OURS), 0.0));
+    assert!(!bench.track.pause, "played later from the player, it is not paused again");
 }

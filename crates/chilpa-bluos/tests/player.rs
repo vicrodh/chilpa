@@ -288,3 +288,65 @@ fn a_long_pause_near_the_end_resumed_plays_the_rest() {
     let played = Instant::now();
     while played.elapsed() < Duration::from_secs(2) { assert!(session.report().is_ok_and(|r| r.word == Word::Playing && !r.ended)); std::thread::sleep(Duration::from_millis(15)); }
 }
+#[test]
+fn an_answer_from_before_a_pause_does_not_undo_it() {
+    let (player, mut session) = under_way(Script::default());
+    { let mut script = player.script(); script.lag = Duration::from_millis(400); script.volume += 1; }
+    // Composed now, while it plays; it comes once it is paused.
+    std::thread::sleep(Duration::from_millis(100));
+    session.pause().unwrap();
+    let paused = Instant::now();
+    while paused.elapsed() < Duration::from_millis(800) { assert_eq!(session.report().unwrap().word, Word::Paused); std::thread::sleep(Duration::from_millis(10)); }
+    assert_eq!(player.commands()[1..], ["/Pause"]);
+}
+#[test]
+fn a_pause_does_not_reach_an_app_that_just_took_the_player() {
+    let (player, mut session) = under_way(Script::default());
+    { let mut script = player.script(); script.url = Some("http://192.0.2.9/radio".into()); script.total = 0; }
+    std::thread::sleep(Duration::from_millis(300));
+    session.report().unwrap();
+    session.pause().unwrap();
+    assert_eq!(until(&mut session, |r| r.is_err()), Err(Error::Taken));
+    assert_eq!((player.commands().len(), player.script().state.as_str()), (1, "stream"), "{:?}", player.commands());
+}
+#[test]
+fn a_track_paused_as_it_begins_is_paused_only_once() {
+    let player = Simulated::new();
+    let mut session = open(&player);
+    session.load(track(100.0)).unwrap();
+    session.pause().unwrap();
+    until(&mut session, |_| player.commands().len() == 2).unwrap();
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.word == Word::Paused)).unwrap();
+    std::thread::sleep(Duration::from_millis(1100));
+    // Played from the player's own app.
+    player.script().state = "stream".into();
+    until(&mut session, playing).unwrap();
+    let begun = Instant::now();
+    while begun.elapsed() < Duration::from_millis(500) { assert_eq!(session.report().unwrap().word, Word::Playing); std::thread::sleep(Duration::from_millis(15)); }
+    assert_eq!(player.commands().len(), 2);
+}
+#[test]
+fn a_file_shorter_than_every_length_is_over_the_second_time_it_stops() {
+    let (player, mut session) = under_way(Script::default());
+    let runs_out = |session: &mut Session| {
+        player.script().seconds = 60; player.script().total = 100;
+        until(session, |r| r.as_ref().is_ok_and(|r| r.word == Word::Playing && r.position >= 60.0)).unwrap();
+        let mut script = player.script(); script.state = "stop".into(); script.url = None; script.seconds = 0;
+    };
+    runs_out(&mut session);
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.word == Word::Paused)).unwrap();
+    session.play().unwrap();
+    until(&mut session, |_| player.commands().last().is_some_and(|c| c.contains("seek="))).unwrap();
+    runs_out(&mut session);
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.ended)).unwrap();
+}
+#[test]
+fn a_seek_in_the_last_second_is_no_error() {
+    let (player, mut session) = under_way(Script::default());
+    { let mut script = player.script(); script.seconds = 97; script.total = 100; }
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.position >= 97.0)).unwrap();
+    { let mut script = player.script(); script.state = "stop".into(); script.url = None; script.seconds = 0; }
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.ended)).unwrap();
+    assert_eq!(session.seek(50.0), Ok(()));
+    assert_eq!(player.commands().len(), 1);
+}

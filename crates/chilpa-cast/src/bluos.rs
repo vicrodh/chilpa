@@ -82,6 +82,10 @@ mod tests {
         for mime in ["audio/x-dsf", "audio/x-dff", "audio/x-ape", "audio/opus", "application/octet-stream"] { assert!(!plays(mime), "{mime}"); }
     }
     #[test]
+    fn a_track_never_begun_is_told_from_one_not_sent() {
+        assert_eq!((error(chilpa_bluos::Error::Silent), error(chilpa_bluos::Error::Unsupported)), (Error::Silent, Error::Unsupported));
+    }
+    #[test]
     fn the_one_line_a_player_shows_has_no_stray_dash() {
         let named = |artist: &str, title: &str| line(&Metadata { artist: artist.into(), title: title.into(), ..Default::default() });
         assert_eq!((named("A", "B"), named("", "B")), ("A – B".to_string(), "B".to_string()));

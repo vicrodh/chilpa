@@ -17,12 +17,21 @@ const STILL: Duration = Duration::from_secs(10);
 const FOREIGN: Duration = Duration::from_millis(1500);
 /// How long the player has to be where it was sent.
 const ARRIVE: Duration = Duration::from_secs(10);
+/// How long a player that never gives a position is waited for after a seek:
+/// one that does has given it by then.
+const UNPLACED: f64 = 3.0;
 /// A pair that drops a WAV track does it within these seconds.
 const DROPPED: f64 = 10.0;
 const PAIRED: Duration = Duration::from_secs(4);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outcome { Ended, Taken, PairedWav, Silent }
+pub enum Outcome {
+    Ended, Taken, PairedWav,
+    /// Accepted and never begun.
+    Silent,
+    /// Begun, and then the player waited for more of it for good.
+    Stalled,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Phase {
@@ -31,8 +40,9 @@ pub enum Phase {
     /// `place` is where it was at `at`; `moved` is when the player last gave
     /// a new position.
     Sounding { place: f64, at: Instant, moved: Instant, connecting: bool },
-    /// Sent to `to` and not seen there yet.
-    Seeking { from: f64, to: f64, sent: Instant },
+    /// Sent to `to` and not seen there yet. `from` is where the player may
+    /// still say it is: where it was, and where it was being sent to.
+    Seeking { from: [f64; 2], to: f64, sent: Instant },
     Paused { place: f64 },
     /// The player let go of it far from its end: somebody stopped it there,
     /// or it was paused for long. Nothing begins by itself after this.
@@ -55,6 +65,8 @@ pub struct Track {
     dropped: bool,
     /// What the player had before: an address, or its own queue sounding.
     before: Option<String>, queue_before: bool,
+    /// Where that was, while it sounded.
+    before_at: Option<f64>,
     /// How the player names this track, when not by our address.
     name: Option<Option<String>>,
     /// The length the player gives.
@@ -71,7 +83,7 @@ impl Track {
         Self {
             phase: Phase::Opening { since: now }, wish: None, pause: false, url: url.into(), duration, handed: now, dropped,
             before: before.url.clone(), queue_before: before.word == Word::Playing && before.url.is_none(),
-            name: None, total: None, stopped_at: None, other: None, ticking: false,
+            before_at: (before.word == Word::Playing).then_some(before.seconds), name: None, total: None, stopped_at: None, other: None, ticking: false,
         }
     }
     /// The same track handed over again after the player let go of it.
@@ -79,6 +91,9 @@ impl Track {
         let place = self.place(now);
         Self {
             wish: self.wish.or(Some(place).filter(|place| *place > 1.0)), stopped_at: self.stopped_at.or(Some(place)), total: self.total,
+            // The player may name it as it did, now stopped. No address at
+            // all is any queue of its own.
+            name: self.name.clone().filter(Option::is_some),
             ..Self::new(&self.url, self.duration, self.dropped, before, now)
         }
     }
@@ -119,6 +134,9 @@ impl Track {
             Word::Playing => Heard::Other,
         }
     }
+    /// Something else was last seen in this track's place, and it is still
+    /// to be told whether it stays.
+    pub fn doubtful(&self) -> bool { self.other.is_some() }
     fn is_before(&self, status: &Status) -> bool { status.url.is_some() && status.url == self.before }
     /// Somebody else has the player: no command is to reach it. While the
     /// track opens, what was there before is nobody's news.
@@ -134,6 +152,21 @@ impl Track {
     /// because of what it was handed.
     pub fn goes_on(&self, status: &Status) -> bool { matches!(self.heard(status), Heard::Playing | Heard::Queue) }
 
+    /// The player was sent to `to`.
+    pub fn sent(&mut self, to: f64, now: Instant) {
+        let from = match self.phase {
+            Phase::Seeking { from: [said, _], to, sent } => {
+                let gone = now.saturating_duration_since(sent).as_secs_f64();
+                [said + gone, to + gone]
+            }
+            _ => [self.place(now); 2],
+        };
+        // Sent anywhere else, where it once stopped says nothing.
+        if self.stopped_at.is_some_and(|stopped| (stopped - to).abs() > 2.0) { self.stopped_at = None; }
+        self.wish = None;
+        self.phase = Phase::Seeking { from, to, sent: now };
+    }
+
     /// Whether between `place` and `carried` the track reached the end of
     /// some length, or passed them all.
     fn ending(&self, place: f64, carried: f64) -> bool {
@@ -146,8 +179,11 @@ impl Track {
     /// The player says where the track is.
     fn sounds(&mut self, seconds: f64, at: Instant) {
         self.ticking |= seconds > 0.0;
-        if self.stopped_at.is_some_and(|stopped| seconds > stopped + 2.0) { self.stopped_at = None; }
-        self.phase = Phase::Sounding { place: seconds, at, moved: at, connecting: false };
+        self.goes(seconds, at);
+    }
+    fn goes(&mut self, place: f64, at: Instant) {
+        if self.stopped_at.is_some_and(|stopped| place > stopped + 2.0) { self.stopped_at = None; }
+        self.phase = Phase::Sounding { place, at, moved: at, connecting: false };
     }
     /// The player fell silent with the track at `carried`.
     fn quiet(&mut self, place: f64, carried: f64, at: Instant, now: Instant) {
@@ -181,7 +217,7 @@ impl Track {
                 let waited = now.saturating_duration_since(since);
                 match heard {
                     Heard::Playing => self.sounds(seconds, at),
-                    Heard::Paused => self.phase = Phase::Paused { place: seconds },
+                    Heard::Paused => { self.pause = false; self.phase = Phase::Paused { place: seconds }; }
                     Heard::Connecting => if waited >= CONNECTING { self.over(Outcome::Silent, now); },
                     _ if waited < BEGIN => {}
                     // Too short to be seen between two answers.
@@ -197,11 +233,14 @@ impl Track {
                 match heard {
                     Heard::Playing if at <= before => {}
                     Heard::Playing => {
-                        if !self.ticking && seconds <= 0.0 { self.phase = Phase::Sounding { place: carried, at, moved: at, connecting: false }; return; }
+                        if !self.ticking && seconds <= 0.0 { return self.goes(carried, at); }
                         let ending = self.ending(place, carried);
                         // Back at the start, or no further than the time
                         // since the last answer takes it.
                         if ending && seconds <= gap + 2.0 && seconds + 3.0 < carried { return self.over(Outcome::Ended, now); }
+                        // Moved back from the player's own app, unless this is
+                        // still on its way to where it stopped.
+                        if self.wish.is_none() && seconds + 3.0 < carried { self.stopped_at = None; }
                         if seconds == place {
                             if ending && at.saturating_duration_since(moved) >= STILL { return self.over(Outcome::Ended, now); }
                             self.phase = Phase::Sounding { place, at, moved, connecting: false };
@@ -211,7 +250,7 @@ impl Track {
                     Heard::Connecting => {
                         if !connecting { self.phase = Phase::Sounding { place: carried, at, moved: at, connecting: true }; }
                         else if self.ending(place, place) { if now.saturating_duration_since(moved) >= STILL { self.over(Outcome::Ended, now); } }
-                        else if now.saturating_duration_since(moved) >= CONNECTING { self.over(Outcome::Silent, now); }
+                        else if now.saturating_duration_since(moved) >= CONNECTING { self.over(Outcome::Stalled, now); }
                     }
                     Heard::Quiet => self.quiet(place, carried, at, now),
                     Heard::Queue | Heard::Other => self.elsewhere(heard, status, place, carried, at, now),
@@ -220,11 +259,12 @@ impl Track {
             Phase::Seeking { from, to, sent } => {
                 let gone = at.saturating_duration_since(sent).as_secs_f64();
                 match heard {
+                    Heard::Playing if !self.ticking && seconds <= 0.0 => if gone >= UNPLACED { self.goes(to + gone, at); },
                     Heard::Playing if (seconds - to - gone).abs() <= 4.0 || at.saturating_duration_since(sent) >= ARRIVE => self.sounds(seconds, at),
-                    Heard::Playing if (seconds - from - gone).abs() <= 4.0 => {}
+                    Heard::Playing if from.iter().any(|from| (seconds - from - gone).abs() <= 4.0) => {}
                     Heard::Playing => if self.ending(to, to + gone) && seconds <= gone + 2.0 { self.over(Outcome::Ended, now); },
                     Heard::Paused => self.phase = Phase::Paused { place: seconds },
-                    Heard::Connecting => if now.saturating_duration_since(sent) >= CONNECTING { self.over(Outcome::Silent, now); },
+                    Heard::Connecting => if now.saturating_duration_since(sent) >= CONNECTING { self.over(Outcome::Stalled, now); },
                     Heard::Quiet => self.quiet(to, to, at, now),
                     Heard::Queue | Heard::Other => self.elsewhere(heard, status, to, to + gone, at, now),
                 }
@@ -247,9 +287,11 @@ impl Track {
     }
     /// The document calls the address a player gives opaque. One that is not
     /// ours is taken for this track only when it began after the handover
-    /// and is as long.
+    /// and is as long. The one it had before may be how it names whatever it
+    /// is sent: then it has to have begun again.
     fn recognise(&mut self, status: &Status, at: Instant) {
-        if status.word != Word::Playing || self.ours(status) || self.is_before(status) || self.duration <= 0.0 { return; }
+        if status.word != Word::Playing || self.ours(status) || self.duration <= 0.0 { return; }
+        if self.is_before(status) && self.before_at.is_some_and(|before| status.seconds + 1.0 > before) { return; }
         let began = status.seconds <= at.saturating_duration_since(self.handed).as_secs_f64() + 2.0;
         if began && status.total.is_some_and(|total| (total - self.duration).abs() <= NEAR_END) { self.name = Some(status.url.clone()); }
     }

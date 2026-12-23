@@ -7,6 +7,7 @@ const RECEIVER: &str = "urn:x-cast:com.google.cast.receiver";
 const MEDIA: &str = "urn:x-cast:com.google.cast.media";
 const CONNECTION: &str = "urn:x-cast:com.google.cast.tp.connection";
 const HEARTBEAT: &str = "urn:x-cast:com.google.cast.tp.heartbeat";
+const PAUSE_ATTEMPTS: u32 = 5;
 
 pub struct Chromecast {
     stream: native_tls::TlsStream<TcpStream>, request: u64,
@@ -70,7 +71,15 @@ impl RemoteTransport for Chromecast {
         Ok(())
     }
     fn play(&mut self) -> Result<()> { self.media(json!({"type":"PLAY"})).map(|_| ()) }
-    fn pause(&mut self) -> Result<()> { self.media(json!({"type":"PAUSE"})).map(|_| ()) }
+    /// A receiver still opening the track has nothing to pause yet, and says
+    /// so in an answer that is no failure: it is asked again, briefly.
+    fn pause(&mut self) -> Result<()> {
+        for attempt in 1..=PAUSE_ATTEMPTS {
+            if self.media(json!({"type":"PAUSE"}))?["type"] != "INVALID_PLAYER_STATE" { return Ok(()); }
+            if attempt < PAUSE_ATTEMPTS { std::thread::sleep(Duration::from_millis(400)); }
+        }
+        Err(Error::Protocol)
+    }
     fn stop(&mut self) -> Result<()> {
         if self.media_session.is_none() { return Ok(()); }
         let result = self.media(json!({"type":"STOP"})).map(|_| ()); self.media_session = None; result

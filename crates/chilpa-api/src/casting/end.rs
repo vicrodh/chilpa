@@ -97,6 +97,7 @@ mod tests {
         assert!(!end.tick(&Status { state: State::Stopped, ..Default::default() }));
         for _ in 0..10 { assert!(!end.tick(&Status { state: State::Paused, position: Some(96.0), ..Default::default() })); }
         let mut ended = false;
+        for _ in 0..9 { assert!(!end.tick(&Status { state: State::Playing, position: Some(96.0), judged: true, ..Default::default() }), "its transport judges the end"); }
         for _ in 0..6 { ended |= end.tick(&Status { state: State::Playing, position: Some(96.0), ..Default::default() }); }
         assert!(ended);
     }

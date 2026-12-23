@@ -22,6 +22,8 @@ pub struct Script {
     pub rejects: Option<(&'static str, u16)>,
     /// Closes the connection of a handover without an answer, after it.
     pub drops_urls: bool,
+    /// How long a status takes to arrive after it was composed.
+    pub lag: Duration,
     /// Every request but the status ones, in order.
     pub commands: Vec<String>,
     /// Status requests, with the moment each arrived.
@@ -30,7 +32,7 @@ pub struct Script {
 impl Default for Script {
     fn default() -> Self {
         Self { name: "Simulated player".into(), mac: "00:00:5E:00:53:01".into(), version: "4.18.26".into(), paired: false, grouped: false,
-            state: "stop".into(), url: None, seconds: 0, total: 0, can_seek: true, volume: 30, muted: false, drops_seeks: false, refuses: None, echoes: None, mute_to_urls: false, rejects: None, drops_urls: false,
+            state: "stop".into(), url: None, seconds: 0, total: 0, can_seek: true, volume: 30, muted: false, drops_seeks: false, refuses: None, echoes: None, mute_to_urls: false, rejects: None, drops_urls: false, lag: Duration::ZERO,
             commands: Vec::new(), asked: Vec::new() }
     }
 }
@@ -86,7 +88,7 @@ fn answer(socket: TcpStream, shared: &Mutex<Script>, stopped: &AtomicBool) {
                 let now = script().clone();
                 if let Some(refused) = now.refuses { code = refused; break String::new(); }
                 let xml = status(&now);
-                if known.as_deref() != Some(etag(&xml)) || Instant::now() >= until || stopped.load(Ordering::Acquire) { break xml; }
+                if known.as_deref() != Some(etag(&xml)) || Instant::now() >= until || stopped.load(Ordering::Acquire) { std::thread::sleep(now.lag); break xml; }
                 std::thread::sleep(Duration::from_millis(5));
             }
         }
@@ -109,7 +111,8 @@ fn answer(socket: TcpStream, shared: &Mutex<Script>, stopped: &AtomicBool) {
                         if script.drops_seeks { return; }
                     } else { script.state = "stream".into(); }
                 }
-                "/Pause" => script.state = "pause".into(),
+                // One that plays nothing has nothing to pause.
+                "/Pause" => if script.state == "stream" || script.state == "play" { script.state = "pause".into(); },
                 "/Stop" => { script.state = "stop".into(); script.url = None; script.seconds = 0; }
                 "/Volume" => {
                     if let Some(level) = value(&path, "level").and_then(|level| level.parse().ok()) { script.volume = level; }

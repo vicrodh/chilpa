@@ -110,6 +110,8 @@ impl Session {
         self.absorb();
         let Some((handed, track)) = &mut self.front else { return Ok(()) };
         track.pause = false;
+        // Somebody else may have the player: the next answers tell.
+        if track.doubtful() { return Ok(()); }
         if let Phase::Paused { place } = track.phase {
             // The bare command resumes a pause. A player that let go of the
             // track would begin its own queue, so the last answer counts here
@@ -119,6 +121,7 @@ impl Session {
         }
         match track.phase {
             Phase::Paused { place } => {
+                self.brisk();
                 self.player.play()?;
                 self.commanded();
                 let now = self.fence;
@@ -140,6 +143,8 @@ impl Session {
         match track.phase {
             // There is nothing to pause yet.
             Phase::Opening { .. } => track.pause = true,
+            // Somebody else may have the player: it waits until that is told.
+            Phase::Sounding { .. } | Phase::Seeking { .. } if track.doubtful() => track.pause = true,
             Phase::Sounding { .. } | Phase::Seeking { .. } => return self.pause_now(),
             Phase::Paused { .. } | Phase::Held { .. } | Phase::Over { .. } => {}
         }
@@ -147,9 +152,10 @@ impl Session {
     }
     fn pause_now(&mut self) -> Result<()> {
         let place = self.front.as_ref().map_or(0.0, |(_, track)| track.place(Instant::now()));
+        self.brisk();
         self.player.pause()?;
         self.commanded();
-        self.turn(Phase::Paused { place });
+        if let Some((_, track)) = &mut self.front { track.pause = false; track.phase = Phase::Paused { place }; }
         Ok(())
     }
     /// Stops what was handed over. Anything else the player plays is not
@@ -178,7 +184,8 @@ impl Session {
         let now = Instant::now();
         let Some((_, track)) = &mut self.front else { return Err(Error::Unsupported) };
         match track.phase {
-            Phase::Over { .. } => return Err(Error::Unsupported),
+            // It ended meanwhile: there is nowhere to go, and nothing wrong.
+            Phase::Over { .. } => return Ok(()),
             Phase::Sounding { .. } | Phase::Seeking { .. } => {
                 let never = { let latest = self.shared.latest(); latest.status.word == Word::Playing && track.ours(&latest.status) && !latest.status.can_seek };
                 if never && track.since(now) > SEEKABLE { return Err(Error::Unsupported); }
@@ -212,7 +219,7 @@ impl Session {
         let Some((_, track)) = &mut self.front else { return };
         let (status, at) = {
             let latest = self.shared.latest();
-            if latest.failing.is_some() || latest.asked < self.fence && latest.at < self.fence + CROSSED { return; }
+            if latest.failing.is_some() || !counts(latest.asked, latest.at, self.fence) { return; }
             (latest.status.clone(), latest.at)
         };
         track.look(&status, at, Instant::now());
@@ -231,15 +238,15 @@ impl Session {
             if now >= self.patience { track.wish = None; }
             return Ok(());
         }
+        if track.doubtful() { return Ok(()); }
         track.wish = None;
-        let from = track.place(now);
         self.brisk();
         match self.player.seek(to as u64) {
             Ok(()) | Err(Error::Network) => {}
             Err(error) => return Err(error),
         }
         self.commanded();
-        self.turn(Phase::Seeking { from, to, sent: self.fence });
+        if let Some((_, track)) = &mut self.front { track.sent(to, self.fence); }
         Ok(())
     }
 
@@ -258,9 +265,9 @@ impl Session {
         }
         let level = self.level;
         self.absorb();
-        if self.front.as_ref().is_some_and(|(_, track)| track.pause && matches!(track.phase, Phase::Sounding { .. })) {
+        if self.front.as_ref().is_some_and(|(_, track)| track.pause && !track.doubtful() && matches!(track.phase, Phase::Sounding { .. })) {
             // Not sent, it is asked again at the next look.
-            if self.pause_now().is_ok() { if let Some((_, track)) = &mut self.front { track.pause = false; } }
+            let _ = self.pause_now();
         }
         // Nobody asked for this now: a seek refused leaves the track playing.
         let _ = self.follow(now);
@@ -271,6 +278,7 @@ impl Session {
             Phase::Over { outcome: Outcome::Taken, .. } => return Err(Error::Taken),
             Phase::Over { outcome: Outcome::PairedWav, .. } => return Err(Error::PairedWav),
             Phase::Over { outcome: Outcome::Silent, .. } => return Err(Error::Silent),
+            Phase::Over { outcome: Outcome::Stalled, .. } => return Err(Error::Network),
             Phase::Over { outcome: Outcome::Ended, .. } => Word::Stopped,
             Phase::Paused { .. } | Phase::Held { .. } => Word::Paused,
             _ if track.pause => Word::Paused,
@@ -289,6 +297,9 @@ impl Drop for Session {
     fn drop(&mut self) { self.shared.alive.store(false, Ordering::Release); }
 }
 
+/// Whether an answer is about what the player does after the last command.
+fn counts(asked: Instant, at: Instant, fence: Instant) -> bool { asked >= fence || at >= fence + CROSSED }
+
 fn watch(player: Player, shared: &Shared, pace: Duration) {
     std::thread::sleep(pace);
     while shared.alive.load(Ordering::Acquire) {
@@ -303,5 +314,18 @@ fn watch(player: Player, shared: &Shared, pace: Duration) {
             }
         }
         std::thread::sleep(pace.saturating_sub(asked.elapsed()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn an_answer_asked_before_a_command_judges_nothing_unless_it_comes_well_after() {
+        let fence = Instant::now() + Duration::from_secs(60);
+        let (before, short, long) = (fence - Duration::from_secs(3), fence + Duration::from_millis(900), fence + CROSSED);
+        for (asked, at, counted) in [(before, before, false), (before, short, false), (before, long, true), (fence, fence, true), (fence, short, true)] {
+            assert_eq!(counts(asked, at, fence), counted);
+        }
     }
 }

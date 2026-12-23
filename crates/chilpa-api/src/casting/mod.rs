@@ -29,6 +29,9 @@ pub(crate) struct Casting {
     /// The outputs revision `local_output` was read at: the picker shows
     /// the output by its name once the stacks have answered, not by its id.
     local_output_rev: u64,
+    /// The listener paused, and the renderer has not gone on since: a
+    /// track that ends meanwhile brings the next one paused.
+    held: bool,
     status: Status, error: String, pub(crate) order: Vec<usize>, loaded: bool, loading: bool,
     /// The loaded track's duration as Chilpa knows it. A renderer can keep
     /// reporting the previous track's for a while after a load, so its own
@@ -117,7 +120,7 @@ impl Chilpa {
         self.casting.advance(); self.casting.error.clear(); self.casting.loaded = false;
         self.casting.loading = true;
         if self.casting.order.len() != self.queue.len() { self.cast_order(); }
-        self.now = NowPlaying { path: path.clone(), index, queue_len: self.queue.len(), seconds: position.max(0.0), playing: true, paused, ..Default::default() };
+        self.now = NowPlaying { path: path.clone(), index, queue_len: self.queue.len(), seconds: position.max(0.0), playing: true, paused, ..Default::default() }; self.casting.held = paused;
         self.casting.send(Order::Load(path, position.max(0.0), paused));
     }
     pub(crate) fn cast_pause(&mut self, paused: bool) {
@@ -127,7 +130,7 @@ impl Chilpa {
         } else if self.casting.loaded || self.casting.loading {
             self.casting.send(Order::Action(Action::Pause(paused)));
         }
-        self.now.paused = paused;
+        self.now.paused = paused; self.casting.held = paused;
     }
     pub(crate) fn cast_seek(&mut self, position: f64) {
         if !position.is_finite() { return; }
@@ -162,14 +165,12 @@ impl Chilpa {
         // A mark keeps the track it stopped on in view, as on this computer
         // (`finish_queue`).
         if natural && self.stop_after == Some(self.now.index) { self.cast_stop(); self.finish_queue(); return; }
-        // Paused by the listener as the track ended, not by a renderer that calls its own end a pause.
-        let paused = natural && self.now.paused && self.casting.status.state != State::Paused;
-        if natural && self.repeat == Repeat::One { self.cast_load(self.now.index, 0.0, paused); return; }
+        if natural && self.repeat == Repeat::One { self.cast_load(self.now.index, 0.0, self.casting.held); return; }
         if self.casting.order.len() != self.queue.len() { self.cast_order(); }
         let upcoming = self.cast_upcoming();
         let next = upcoming.iter().copied().find(|i| *i != self.now.index).or_else(|| if self.repeat == Repeat::All { self.casting.order.iter().copied().find(|i| !self.removed.get(*i).copied().unwrap_or(false)) } else { None });
         match next {
-            Some(index) => self.cast_load(index, 0.0, paused),
+            Some(index) => self.cast_load(index, 0.0, natural && self.casting.held),
             // The end of the queue, as on this computer (`finish_queue`).
             None => { self.cast_stop(); self.finish_queue(); }
         }
@@ -240,11 +241,11 @@ impl Chilpa {
                     if let Some(position) = status.position.filter(|p| p.is_finite()) { self.now.seconds = position.max(0.0); self.now.lyrics_line = self.line_at(self.now.seconds); }
                     if self.casting.own_duration <= 0.0 { if let Some(duration) = status.duration.filter(|d| d.is_finite() && *d > 0.0) { self.now.total_seconds = duration; } }
                 }
-                let length = status.duration;
+                if status.state == State::Playing && self.casting.status.state == State::Paused { self.casting.held = false; }
                 self.casting.status = status;
                 // The session's own answer is this renderer's evidence: nothing else probes it.
                 if let Some(device) = &self.casting.selected { self.casting.inventory.session_alive(&EndpointKey::of(device), Instant::now()); }
-                self.cast_heard(heard_ms, length);
+                self.cast_heard(heard_ms, self.casting.status.duration);
             }
             Event::Ended => { self.close_cast_listen(true); self.cast_next(true); }
             Event::Failed(error) => { self.leave_cast_listens(); self.casting.error = error.clone(); self.now.error = error; self.now.playing = false; self.now.paused = false; self.casting.loaded = false; self.casting.loading = false; }

@@ -4,7 +4,9 @@ use chilpa_api::{CastDevice, CastKind, Chilpa};
 use std::{io::Write, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, time::{Duration, Instant}};
 
 #[derive(Default)]
-pub struct State { pub uri: String, pub playing: bool, pub paused: bool, pub position: u32, pub duration: u32, pub volume: u8, pub muted: bool }
+pub struct State { pub uri: String, pub playing: bool, pub paused: bool, pub position: u32, pub duration: u32, pub volume: u8, pub muted: bool,
+    /// It says it plays for a while after it was paused.
+    pub late: bool }
 
 /// A silent DLNA renderer whose position the test moves by hand.
 pub struct Renderer { pub device: CastDevice, pub state: Arc<Mutex<State>>, done: Arc<AtomicBool>, thread: Option<std::thread::JoinHandle<()>> }
@@ -40,7 +42,7 @@ impl Renderer {
                         "GetMute" => format!("<CurrentMute>{}</CurrentMute>", u8::from(state.muted)),
                         "GetPositionInfo" => format!("<RelTime>{}</RelTime><TrackDuration>{}</TrackDuration>", clock(state.position), clock(state.duration)),
                         "GetTransportInfo" => {
-                            let word = if !state.playing { "STOPPED" } else if state.paused { "PAUSED_PLAYBACK" } else { "PLAYING" };
+                            let word = if !state.playing { "STOPPED" } else if state.paused && !state.late { "PAUSED_PLAYBACK" } else { "PLAYING" };
                             format!("<CurrentTransportState>{word}</CurrentTransportState>")
                         }
                         _ => panic!("unexpected action: {action}"),
