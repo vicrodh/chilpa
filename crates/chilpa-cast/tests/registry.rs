@@ -610,9 +610,10 @@ fn held_add() -> (Arc<Fixture>, Bench) {
 #[test]
 fn only_the_last_address_typed_says_whether_somebody_answered() {
     let (fixture, mut bench) = held_add();
+    let asked = fixture.count("describe");
     assert!(bench.controller.add(Place::typed(Kind::Bluos, "192.0.2.4").unwrap()));
     bench.step();
-    assert_eq!(bench.controller.load().adds, 1, "one at a time");
+    assert_eq!(fixture.count("describe"), asked, "one at a time: the second waits for the first to end");
     fixture.edit(|w| w.hold_describe = false);
     bench.settle();
     assert!(bench.names().contains(&"Attic".to_string()));
@@ -637,4 +638,22 @@ fn leaving_the_network_ends_the_look_and_closing_the_picker_does_not() {
     fixture.edit(|w| w.hold_describe = false);
     bench.settle();
     assert!(!bench.controller.notices().unanswered, "what was cancelled says nothing");
+}
+#[test]
+fn a_device_forgotten_while_its_address_is_looked_at_stays_forgotten() {
+    let fixture = Arc::new(Fixture::default());
+    let mut bench = Bench::new(None, &fixture);
+    let attic = player("00:00:5e:00:53:02", "Attic", "192.0.2.4:11000");
+    fixture.edit(|w| { w.at.insert(attic.description.clone(), attic); });
+    let place = Place::typed(Kind::Bluos, "192.0.2.4").unwrap();
+    assert!(bench.controller.add(place.clone()));
+    bench.settle();
+    fixture.edit(|w| w.hold_describe = true);
+    assert!(bench.controller.add(place));
+    bench.pump();
+    assert!(bench.controller.forget(&bluos("00:00:5e:00:53:02")));
+    bench.step();
+    fixture.edit(|w| w.hold_describe = false);
+    bench.settle();
+    assert!(bench.names().is_empty(), "{:?}", bench.names());
 }

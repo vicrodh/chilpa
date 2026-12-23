@@ -427,7 +427,7 @@ impl Controller {
         self.launch_adding();
         self.dispatch();
         self.persist(false);
-        let idle = self.flying.is_empty() && self.queue.is_empty() && self.load().scans == 0 && self.scans().iter().all(|scan| scan.run.is_none() && scan.want.is_none());
+        let idle = !self.adding.looking() && self.flying.is_empty() && self.queue.is_empty() && self.load().scans == 0 && self.scans().iter().all(|scan| scan.run.is_none() && scan.want.is_none());
         if idle && self.loaded { self.forgotten.clear(); }
         std::mem::take(&mut self.outcomes)
     }

@@ -95,9 +95,13 @@ pub fn locate_on<T>(typed: &Typed, ssdp: u16, limit: Duration, running: &AtomicB
         found
     };
     // A port typed by hand says where to look: what is there is asked first.
-    // One that takes no connection is left at once for the search.
+    // One that takes no connection is left at once for the search, and one
+    // that takes it and says nothing, halfway.
     if let Some(port) = port.filter(|port| known::takes(ip, *port, limit)) {
-        for path in known::PATHS { if let Some(found) = ask(url(host, port, path), left()?) { return Some(found); } }
+        for path in known::PATHS {
+            let Some(time) = left()?.checked_sub(limit / 2) else { break };
+            if let Some(found) = ask(url(host, port, path), time) { return Some(found); }
+        }
     }
     if let Some(found) = search::ask(SocketAddr::new(ip, ssdp), ANSWERS.min(left()?), running, |port, path| ask(url(host, port, path), left()?)) { return Some(found); }
     if port.is_none() {

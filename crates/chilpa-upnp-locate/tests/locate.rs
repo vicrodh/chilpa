@@ -60,8 +60,8 @@ fn a_url_is_asked_as_it_is_and_nothing_else_is_tried() {
 
 #[test]
 fn a_port_is_looked_at_before_any_search() {
-    let there = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    let _held = TcpListener::bind(there).unwrap();
+    let held = TcpListener::bind("127.0.0.1:0").unwrap();
+    let there = held.local_addr().unwrap();
     let started = Instant::now();
     let found = locate_on(&typed(&there.to_string()).unwrap(), 9, LIMIT, &ON, |url, _| url.ends_with("/dmr").then(|| url.to_string()));
     assert_eq!(found.as_deref(), Some(format!("http://{there}/dmr").as_str()));
@@ -105,4 +105,17 @@ fn nothing_more_is_asked_once_it_is_cancelled() {
         assert_eq!(locate_on(&typed("127.0.0.1").unwrap(), port, LIMIT, &running, |_, _| -> Option<()> { panic!("asked after it was cancelled") }), None);
         assert!(started.elapsed() < Duration::from_millis(1500), "{:?}", started.elapsed());
     });
+}
+
+#[test]
+fn a_port_that_says_nothing_leaves_time_for_the_search() {
+    let mute = TcpListener::bind("127.0.0.1:0").unwrap();
+    let there = mute.local_addr().unwrap();
+    let (ssdp, _asked) = device(vec![reply("http://127.0.0.1:49152/description.xml", RENDERER)]);
+    let found = locate_on(&typed(&there.to_string()).unwrap(), ssdp, Duration::from_secs(2), &ON, |url, left| {
+        if url.contains(":49152/") { return Some(url.to_string()); }
+        std::thread::sleep(left.min(Duration::from_millis(300)));
+        None
+    });
+    assert_eq!(found.as_deref(), Some("http://127.0.0.1:49152/description.xml"));
 }
