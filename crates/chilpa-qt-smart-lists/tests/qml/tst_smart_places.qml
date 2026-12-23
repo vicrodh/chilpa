@@ -58,6 +58,24 @@ TestCase {
         tryVerify(() => SmartLists.asked.indexOf("leave:" + visit) >= 0)
     }
 
+    function test_a_page_shows_its_title_once_its_rules_ran() {
+        const page = createTemporaryObject(pageOf, test)
+        const model = findChild(page, "smartTracks"), rows = page.scrollView
+        waitForRendering(page)
+        for (let i = 0; i < 60; ++i) model.append({ rowKind: 0, title: "Track " + i, artist: "", album: "", missing: false })
+        SmartLists.page = JSON.stringify(Object.assign({ at: 1, count: 60, matched: 60, duration_ms: 1000, empty: "", covers: [] }, evening))
+        const hero = findChild(page, "smartHero")
+        tryVerify(() => rows.contentHeight > rows.height)
+        wait(100)
+        tryVerify(() => hero.mapToItem(page, 0, 0).y >= 0, 1000, "the title is in sight")
+        // Someone reading further down is not taken back up by a new header.
+        rows.contentY += 300
+        const place = hero.mapToItem(page, 0, 0).y
+        SmartLists.page = JSON.stringify(Object.assign({ at: 2, count: 60, matched: 60, duration_ms: 1000, empty: "", covers: [] }, evening, { description: "one\ntwo\nthree" }))
+        wait(100)
+        verify(hero.mapToItem(page, 0, 0).y < 0, "still down, from " + place)
+    }
+
     function test_a_page_being_left_does_not_follow_the_window() {
         const host = createTemporaryObject(routedOf, test)
         compare(SmartLists.asked, ["open:3"])

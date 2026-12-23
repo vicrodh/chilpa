@@ -12056,40 +12056,40 @@ msgid "is"
 msgstr "es"
 
 msgid "is after"
-msgstr "es después de"
+msgstr "después de"
 
 msgid "is any of"
 msgstr "es alguno de"
 
 msgid "is at least"
-msgstr "es al menos"
+msgstr "al menos"
 
 msgid "is at most"
-msgstr "es como máximo"
+msgstr "como máximo"
 
 msgid "is before"
-msgstr "es antes de"
+msgstr "antes de"
 
 msgid "is between"
-msgstr "está entre"
+msgstr "entre"
 
 msgid "is empty"
-msgstr "está vacío"
+msgstr "sin valor"
 
 msgid "is in the last"
-msgstr "es en los últimos"
+msgstr "en los últimos"
 
 msgid "is less than"
-msgstr "es menos que"
+msgstr "menos de"
 
 msgid "is more than"
-msgstr "es más que"
+msgstr "más de"
 
 msgid "is never"
-msgstr "es nunca"
+msgstr "nunca"
 
 msgid "is no"
-msgstr "es no"
+msgstr "no"
 
 msgid "is none of"
 msgstr "no es ninguno de"
@@ -12098,13 +12098,13 @@ msgid "is not"
 msgstr "no es"
 
 msgid "is not empty"
-msgstr "no está vacío"
+msgstr "con algún valor"
 
 msgid "is not in the last"
-msgstr "no es en los últimos"
+msgstr "no en los últimos"
 
 msgid "is yes"
-msgstr "es sí"
+msgstr "sí"
 
 msgid "it answered an address not in its memory"
 msgstr "contestó una dirección que no está en su memoria"

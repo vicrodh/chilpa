@@ -31,6 +31,16 @@ Item {
 
     property bool made: false
     function arrive() { if (made && listId > 0) { if (visit >= 0) find.clear(); visit = SmartLists.open(listId) } }
+    // The header grows when its rules are read. A view at its top stays
+    // there; one that was moved, by hand or by Back, is left alone.
+    property bool atTop: true
+    readonly property real intro: trackList.introHeight
+    onIntroChanged: if (atTop) Qt.callLater(land)
+    function land() { trackList.rows.forceLayout(); trackList.rows.positionViewAtBeginning(); atTop = true }
+    Connections {
+        target: trackList.rows
+        function onContentYChanged() { page.atTop = trackList.rows.contentY <= trackList.rows.originY + 1 } // derived: less than a pixel off is the top
+    }
     Component.onCompleted: { made = true; arrive() }
     Component.onDestruction: SmartLists.leave(visit)
     onListIdChanged: arrive()
