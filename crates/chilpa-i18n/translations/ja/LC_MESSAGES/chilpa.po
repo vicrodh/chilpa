@@ -383,12 +383,6 @@ msgstr "有効なモジュール"
 msgid "Add"
 msgstr "追加"
 
-msgid "Add a BluOS player"
-msgstr "BluOS プレーヤーを追加"
-
-msgid "Add a BluOS player by address…"
-msgstr "アドレスで BluOS プレーヤーを追加…"
-
 msgid "Add a condition before saving a query."
 msgstr "保存する前に条件を追加してください。"
 
@@ -397,6 +391,9 @@ msgstr "条件を追加：ジャンル、アーティスト、年を入力…"
 
 msgid "Add a condition…"
 msgstr "条件を追加…"
+
+msgid "Add a device"
+msgstr "デバイスを追加"
 
 msgid "Add a folder"
 msgstr "フォルダーを追加"
@@ -2923,6 +2920,9 @@ msgstr "デバイス同期"
 msgid "Device sync was cancelled. Its progress is saved for recovery."
 msgstr "デバイスの同期はキャンセルされました。進行状況は復旧用に保存されています。"
 
+msgid "Device type"
+msgstr "デバイスの種類"
+
 msgid "Devices"
 msgstr ""
 
@@ -5159,6 +5159,9 @@ msgstr "ライブラリで照合しました"
 msgid "Looked them up in your sources"
 msgstr "ソースで照合しました"
 
+msgid "Looking at that address…"
+msgstr "アドレスを確認しています…"
+
 msgid "Looking for files…"
 msgstr "ファイルを探しています…"
 
@@ -5819,9 +5822,6 @@ msgstr "いいえ"
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
 msgstr ""
 
-msgid "No BluOS player answered at that address."
-msgstr "そのアドレスで応答した BluOS プレーヤーはありません。"
-
 msgid "No Home modules are available for this source."
 msgstr "このソースで使えるホームのモジュールはありません。"
 
@@ -5896,6 +5896,9 @@ msgstr "コピーするカバーがありません: {}"
 
 msgid "No credits available"
 msgstr "クレジットはありません"
+
+msgid "No device of that type answered at that address."
+msgstr "このアドレスでは、その種類のデバイスから応答がありませんでした。"
 
 msgid "No devices found"
 msgstr "デバイスが見つかりません"
@@ -6196,6 +6199,9 @@ msgstr ""
 
 msgid "Not known yet: measuring"
 msgstr "まだ不明：測定中"
+
+msgid "Not listed? Add it manually…"
+msgstr "一覧にない場合は手動で追加…"
 
 msgid "Not now"
 msgstr "今はしない"
@@ -9391,6 +9397,9 @@ msgstr "接続をテストしています"
 msgid "Text"
 msgstr "テキスト"
 
+msgid "That address could not be read."
+msgstr "このアドレスは読み取れませんでした。"
+
 msgid "That answer does not belong to this window."
 msgstr "その応答はこのウィンドウのものではありません。"
 
@@ -10908,11 +10917,11 @@ msgstr "種類 / バージョン"
 msgid "Type a name and press Enter"
 msgstr "名前を入力してEnterを押す"
 
+msgid "Type its IP address, its host name or its description URL. It works across networks and VLANs that can reach each other."
+msgstr "IP アドレス、ホスト名、またはデバイス記述の URL を入力してください。相互に通信できるネットワークや VLAN の間でも使えます。"
+
 msgid "Type the code"
 msgstr "コードを入力"
-
-msgid "Type the player's IP address, like 192.168.0.20."
-msgstr "プレーヤーの IP アドレスを入力してください（例: 192.168.0.20）。"
 
 msgid "Type the player's IP address. Your router and the BluOS app both show it."
 msgstr "プレーヤーの IP アドレスを入力してください。ルーターと BluOS アプリで確認できます。"

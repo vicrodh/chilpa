@@ -24,6 +24,7 @@ members = [
     "crates/chilpa-discord",
     "crates/chilpa-servers",
     "crates/chilpa-bluos",
+    "crates/chilpa-upnp-locate",
     "crates/chilpa-cast",
     "crates/chilpa-i18n",
     "crates/chilpa-diagnostics",
@@ -114,6 +115,7 @@ chilpa-auth = { path = "crates/chilpa-auth" }
 chilpa-meta = { path = "crates/chilpa-meta" }
 chilpa-discord = { path = "crates/chilpa-discord" }
 chilpa-bluos = { path = "crates/chilpa-bluos" }
+chilpa-upnp-locate = { path = "crates/chilpa-upnp-locate" }
 chilpa-cast = { path = "crates/chilpa-cast" }
 chilpa-servers = { path = "crates/chilpa-servers" }
 chilpa-i18n = { path = "crates/chilpa-i18n" }

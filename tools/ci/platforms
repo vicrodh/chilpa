@@ -34,6 +34,7 @@ ENGINE = [
     "chilpa-meta",
     "chilpa-discord",
     "chilpa-bluos",
+    "chilpa-upnp-locate",
     "chilpa-cast",
     "chilpa-secrets",
     "chilpa-stream",

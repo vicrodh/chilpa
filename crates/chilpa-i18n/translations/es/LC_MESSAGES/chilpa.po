@@ -384,12 +384,6 @@ msgstr "Módulos activos"
 msgid "Add"
 msgstr "Agregar"
 
-msgid "Add a BluOS player"
-msgstr "Agregar un reproductor BluOS"
-
-msgid "Add a BluOS player by address…"
-msgstr "Agregar un reproductor BluOS por dirección…"
-
 msgid "Add a condition before saving a query."
 msgstr "Agrega una condición antes de guardar la consulta."
 
@@ -398,6 +392,9 @@ msgstr "Agrega una condición: escribe un género, artista, año…"
 
 msgid "Add a condition…"
 msgstr "Agrega una condición…"
+
+msgid "Add a device"
+msgstr "Agregar un dispositivo"
 
 msgid "Add a folder"
 msgstr "Agregar una carpeta"
@@ -2926,6 +2923,9 @@ msgstr "Sincronización"
 msgid "Device sync was cancelled. Its progress is saved for recovery."
 msgstr "Cancelé la sincronización. Conservé su avance para poder recuperarla."
 
+msgid "Device type"
+msgstr "Tipo de dispositivo"
+
 msgid "Devices"
 msgstr "Dispositivos"
 
@@ -5169,6 +5169,9 @@ msgstr "Las buscó en tu biblioteca"
 msgid "Looked them up in your sources"
 msgstr "Las buscó en tus fuentes"
 
+msgid "Looking at that address…"
+msgstr "Revisando esa dirección…"
+
 msgid "Looking for files…"
 msgstr "Buscando archivos…"
 
@@ -5829,9 +5832,6 @@ msgstr "No"
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
 msgstr "No hay ningún driver ASIO instalado. El fabricante del DAC publica el suyo; con él, el audio de un bit puede llegar al DAC de forma nativa."
 
-msgid "No BluOS player answered at that address."
-msgstr "Ningún reproductor BluOS respondió en esa dirección."
-
 msgid "No Home modules are available for this source."
 msgstr "Esta fuente no tiene módulos disponibles para Inicio."
 
@@ -5906,6 +5906,9 @@ msgstr "No hay portada que copiar para: {}"
 
 msgid "No credits available"
 msgstr "No hay créditos disponibles"
+
+msgid "No device of that type answered at that address."
+msgstr "Ningún dispositivo de ese tipo respondió en esa dirección."
 
 msgid "No devices found"
 msgstr "No se encontraron dispositivos"
@@ -6206,6 +6209,9 @@ msgstr "Sin instalar"
 
 msgid "Not known yet: measuring"
 msgstr "Aún no se sabe: midiendo"
+
+msgid "Not listed? Add it manually…"
+msgstr "¿No aparece? Agrégalo a mano…"
 
 msgid "Not now"
 msgstr "Ahora no"
@@ -9412,6 +9418,9 @@ msgstr "Probando la conexión"
 msgid "Text"
 msgstr "Texto"
 
+msgid "That address could not be read."
+msgstr "No se pudo leer esa dirección."
+
 msgid "That answer does not belong to this window."
 msgstr "Esa respuesta no corresponde a esta ventana."
 
@@ -10931,11 +10940,11 @@ msgstr "Tipo / versión"
 msgid "Type a name and press Enter"
 msgstr "Escribe un nombre y presiona Enter"
 
+msgid "Type its IP address, its host name or its description URL. It works across networks and VLANs that can reach each other."
+msgstr "Escribe su dirección IP, su nombre de host o la URL de su descripción. Funciona entre redes y VLAN que puedan comunicarse."
+
 msgid "Type the code"
 msgstr "Escribe el código"
-
-msgid "Type the player's IP address, like 192.168.0.20."
-msgstr "Escribe la dirección IP del reproductor, como 192.168.0.20."
 
 msgid "Type the player's IP address. Your router and the BluOS app both show it."
 msgstr "Escribe la dirección IP del reproductor. La muestran tu router y la app de BluOS."

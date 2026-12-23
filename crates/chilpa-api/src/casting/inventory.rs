@@ -1,7 +1,7 @@
 //! The remembered renderers beside the session. Opening the picker, checking
 //! and searching never connect; only a choice made by hand does.
 use crate::Chilpa;
-use chilpa_cast::{registry::{protocol_named, Controller, EndpointKey, Lan, Network, Outcome, Selection}, Device, Kind};
+use chilpa_cast::{manual::Place, registry::{protocol_named, Controller, EndpointKey, Lan, Network, Outcome, Selection}, Device, Kind};
 use std::{sync::Arc, time::{Instant, SystemTime}};
 
 pub(crate) struct Inventory(Controller);
@@ -42,9 +42,9 @@ impl Chilpa {
             "local" => self.cast_disconnect(),
             "connect" => self.cast_connect(protocol, id),
             // The address travels where the other actions carry an identifier.
-            "add-address" => match chilpa_cast::bluos::typed(id) {
-                Some(url) => { self.casting.error.clear(); self.casting.inventory.add(url); }
-                None => self.casting.error = chilpa_i18n::t("Type the player's IP address, like 192.168.0.20."),
+            "add-address" => match protocol_named(protocol).and_then(|kind| Place::typed(kind, id)) {
+                Some(place) => { self.casting.error.clear(); self.casting.inventory.add(place); }
+                None => self.casting.error = chilpa_i18n::t("That address could not be read."),
             },
             "discover" => self.cast_discover(),
             "forget-pick" => self.casting.forgetting = true,

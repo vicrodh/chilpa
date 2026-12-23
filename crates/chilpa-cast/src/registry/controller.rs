@@ -1,8 +1,8 @@
 //! One owner for every check and search of the registry. The host calls
 //! `pump` from its own loop; threads here only ask the network and report.
 //! Nothing in this file connects, loads, plays, stops or changes a volume.
-use super::{store::{self, Writer}, Absence, EndpointKey, Presence, Registry, Seen, Stored, Unusable, MAX_URL};
-use crate::{discovery::Sighting, Device, Error, Kind, Result};
+use super::{adding::Adding, store::{self, Writer}, Absence, EndpointKey, Presence, Registry, Seen, Stored, Unusable, MAX_URL};
+use crate::{discovery::Sighting, manual::Place, Device, Error, Kind, Result};
 use std::{collections::{HashMap, HashSet, VecDeque}, path::PathBuf, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 use std::sync::{atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering}, mpsc::{self, Receiver, SyncSender}, Arc};
 
@@ -10,6 +10,9 @@ use std::sync::{atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering}, mpsc::{s
 pub trait Network: Send + Sync + 'static {
     /// One description GET, over within `limit`: the device it describes.
     fn describe(&self, location: &str, limit: Duration) -> Result<Device>;
+    /// The device at a place given by hand, over within `limit`, or sooner
+    /// when `running` clears.
+    fn at(&self, place: &Place, limit: Duration, running: &AtomicBool) -> Result<Device> { place.device(limit, running, |url, limit| self.describe(url, limit)) }
     /// The description addresses that answer one SSDP search.
     fn search(&self, window: Duration, running: &AtomicBool) -> Result<Vec<String>>;
     /// The description addresses of the BluOS players that answer one search.
@@ -43,6 +46,7 @@ enum Purpose { Check, Repair, Discover }
 enum Event {
     Loaded(std::result::Result<Option<Vec<Stored>>, Unusable>),
     Answered { operation: u64, generation: u64, result: Result<Device> },
+    Added { operation: u64, result: Result<Device> },
     Located { protocol: Kind, operation: u64, generation: u64, result: Result<Vec<String>> },
     Sighted { operation: u64, generation: u64, sighting: Sighting },
     Browsed { operation: u64, generation: u64, exhausted: bool, failed: bool },
@@ -87,7 +91,7 @@ pub enum Outcome { Connect(Device), Unreachable(EndpointKey) }
 pub enum Selection { Ready(Device), Pending, Unknown }
 /// Work in flight, for tests and measurements.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Load { pub probes: usize, pub scans: usize, pub queued: usize }
+pub struct Load { pub probes: usize, pub scans: usize, pub queued: usize, pub adds: usize }
 
 pub struct Controller {
     registry: Registry, network: Arc<dyn Network>, writer: Option<Writer>,
@@ -95,7 +99,7 @@ pub struct Controller {
     /// The network generation: offline, online and wake each start another.
     /// It is unrelated to any playback generation.
     generation: Arc<AtomicU64>, probing: Arc<AtomicUsize>,
-    upnp: Scan, cast: Scan, bluos: Scan,
+    upnp: Scan, cast: Scan, bluos: Scan, adding: Adding,
     queue: VecDeque<Queued>, flying: HashMap<u64, Job>, operations: u64,
     online: bool, open: bool, loaded: bool, replace: bool,
     /// Nothing was ever stored: the first opening may search by itself.
@@ -125,7 +129,7 @@ impl Controller {
             Writer::new(path)
         });
         Self { registry: Registry::default(), network, writer, sender, events, generation: Default::default(), probing: Default::default(),
-            upnp: Scan::default(), cast: Scan::default(), bluos: Scan::default(), queue: VecDeque::new(), flying: HashMap::new(), operations: 0,
+            upnp: Scan::default(), cast: Scan::default(), bluos: Scan::default(), adding: Adding::default(), queue: VecDeque::new(), flying: HashMap::new(), operations: 0,
             online: true, open: false, loaded, replace: false, first_use: loaded, emptied: false, unwritten: false, browse_failed: None, pass_until: None, recheck: None, searched: None, intent: None, active: None,
             forgotten: HashMap::new(), clock: None, notices, outcomes: Vec::new() }
     }
@@ -136,7 +140,7 @@ impl Controller {
     pub fn searching(&self) -> bool { self.scans().iter().any(|scan| scan.discovering()) }
     pub fn pending(&self) -> Option<&EndpointKey> { self.intent.as_ref().map(|(key, _)| key) }
     pub fn load(&self) -> Load {
-        Load { probes: self.probing.load(Ordering::Acquire), queued: self.queue.len(),
+        Load { probes: self.probing.load(Ordering::Acquire), queued: self.queue.len(), adds: usize::from(self.adding.busy()),
             scans: self.scans().iter().filter(|scan| scan.busy()).count() }
     }
     fn generation(&self) -> u64 { self.generation.load(Ordering::Acquire) }
@@ -232,12 +236,20 @@ impl Controller {
     }
     /// The person gave an address where a device should be: it is asked once,
     /// and enters the list if one answers.
-    pub fn add(&mut self, url: String) -> bool {
-        if !self.online || url.len() > MAX_URL { return false; }
+    pub fn add(&mut self, place: Place) -> bool {
+        if !self.online { return false; }
         self.notices.unanswered = false;
-        self.operations += 1;
-        self.queue.push_front(Queued { operation: self.operations, job: Job::Describe { url, scan: self.operations, admit: true, requested: self.operations } });
+        self.adding.ask(place);
         true
+    }
+    /// A place given by hand is still being looked at.
+    pub fn adding(&self) -> bool { self.adding.looking() }
+    fn launch_adding(&mut self) {
+        if !self.adding.waits() { return; }
+        self.operations += 1;
+        let (operation, sender) = (self.operations, self.sender.clone());
+        let started = self.adding.launch(operation, self.network.clone(), move |result| { let _ = sender.send(Event::Added { operation, result }); });
+        self.notices.unanswered |= !started;
     }
     /// The person chose this endpoint. With a fresh answer it is ready; if
     /// not, it is asked first and the choice stands until it answers.
@@ -281,7 +293,7 @@ impl Controller {
         self.generation.fetch_add(1, Ordering::AcqRel);
         for protocol in PROTOCOLS { let scan = self.scan(protocol); scan.cancel(); scan.owed = false; }
         // What is still in flight answers for a network that was left.
-        self.queue.clear(); self.flying.clear();
+        self.queue.clear(); self.flying.clear(); self.adding.cancel();
         self.browse_failed = None;
         self.registry.invalidate();
         self.pass_until = None; self.recheck = None;
@@ -303,6 +315,7 @@ impl Controller {
         // A search thread that had already ended reported everything it ever will.
         let ended = |scan: &Scan| scan.run.as_ref().filter(|_| !scan.alive.load(Ordering::Acquire)).map(|run| run.operation);
         let ended = [(Kind::Dlna, ended(&self.upnp)), (Kind::Chromecast, ended(&self.cast)), (Kind::Bluos, ended(&self.bluos))];
+        let added = self.adding.ended();
         let events: Vec<_> = self.events.try_iter().take(EVENTS * 2).collect();
         for event in events {
             match event {
@@ -316,14 +329,20 @@ impl Controller {
                     self.recheck = None;
                     arrived = true;
                 }
+                // One that was replaced or cancelled says nothing any more.
+                Event::Added { operation, result } => if self.adding.take(operation) {
+                    match result {
+                        Ok(device) => sightings.push((device, None, true, operation)),
+                        Err(_) => self.notices.unanswered = true,
+                    }
+                },
                 Event::Answered { operation, generation, result } => {
                     let Some(job) = self.flying.remove(&operation) else { continue };
                     if generation != self.generation() { continue; }
                     match job {
-                        Job::Describe { scan, admit, requested, .. } => match result {
+                        Job::Describe { admit, requested, .. } => match result {
                             Ok(device) => sightings.push((device, None, admit, requested)),
-                            // An address given by hand is a search of its own.
-                            Err(_) => self.notices.unanswered |= scan == operation,
+                            Err(_) => {}
                         },
                         Job::Probe { key, version, .. } => {
                             if self.registry.get(&key).is_none_or(|e| e.version() != version) { continue; }
@@ -391,6 +410,8 @@ impl Controller {
             scan.run = None;
             if protocol == Kind::Chromecast { self.unask_receivers(); }
         }
+        // Its thread ended and said nothing: nobody answered.
+        if added.is_some_and(|operation| self.adding.take(operation)) { self.notices.unanswered = true; }
         if orphaned {
             // Every probe thread had ended before this round: what is still
             // listed as in flight will never report.
@@ -403,6 +424,7 @@ impl Controller {
             if self.open && self.scan(protocol).owed { self.repair(protocol, now); }
             self.launch(protocol, now);
         }
+        self.launch_adding();
         self.dispatch();
         self.persist(false);
         let idle = self.flying.is_empty() && self.queue.is_empty() && self.load().scans == 0 && self.scans().iter().all(|scan| scan.run.is_none() && scan.want.is_none());
@@ -555,6 +577,7 @@ impl Drop for Controller {
     fn drop(&mut self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
         for protocol in PROTOCOLS { self.scan(protocol).cancel(); }
+        self.adding.cancel();
         self.persist(true);
     }
 }

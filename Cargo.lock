@@ -641,6 +641,7 @@ dependencies = [
  "chilpa-bluos",
  "chilpa-collate",
  "chilpa-i18n",
+ "chilpa-upnp-locate",
  "futures-util",
  "getrandom 0.4.3",
  "http",
@@ -1535,6 +1536,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "chilpa-upnp-locate"
+version = "0.1.5"
 
 [[package]]
 name = "chilpa-wasapi"
