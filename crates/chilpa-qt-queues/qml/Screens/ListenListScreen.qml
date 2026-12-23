@@ -65,7 +65,7 @@ Item {
     function tick() {
         ListenList.refresh()
         Cast.refresh()
-        now.refreshPath()
+        strip.panel.refreshPath()
         page.now = Date.now()
         page.foot = JSON.parse(ListenList.footer() || "{}")
     }
@@ -93,22 +93,21 @@ Item {
         function onQueueRevChanged() { Qt.callLater(page.refreshPlayingRow) }
         function onPlayingChanged() { Qt.callLater(page.refreshPlayingRow) }
     }
-    ListenNow {
-        id: now
+    ListenStrip {
+        id: strip
+        roomy: page.wide
         visualizerFeed: page.visualizerFeed
         scopeRenderer: page.scopeRenderer
         visualizationsReady: page.visualizationsReady
         lyrics: Component { Tools.LyricsPanel { closable: false } }
         x: Metrics.contentX
         y: Metrics.contentTop
-        width: Metrics.listenArt
         height: content.height
-        visible: page.wide && open
     }
     Item {
         id: content
-        anchors.left: now.visible ? now.right : parent.left
-        anchors.leftMargin: now.visible ? Metrics.heroGap : Metrics.contentX
+        anchors.left: parent.left
+        anchors.leftMargin: Metrics.contentX + (Metrics.listenArt + Metrics.heroGap) * strip.out
         anchors.right: parent.right
         anchors.rightMargin: Metrics.contentX
         anchors.top: parent.top
@@ -119,17 +118,18 @@ Item {
         IconButton {
             id: unfold
             objectName: "queuePanelShow"
-            visible: page.wide && !now.open
+            visible: page.wide && !strip.panel.open
+            opacity: 1 - strip.out
             y: (Metrics.tabHeight - height) / 2
             glyph: Icons.layoutSidebarLeftExpand
             size: Metrics.button26
             tip: I18n.tr("Show what is playing", I18n.rev)
-            onClicked: now.setOpen(true)
+            onClicked: strip.panel.setOpen(true)
         }
         ListenBuffers {
             id: tabs
             anchors.top: parent.top
-            x: unfold.visible ? unfold.width + Metrics.gap8 : 0
+            x: page.wide ? (unfold.width + Metrics.gap8) * (1 - strip.out) : 0
             width: sheet.width - x
             document: page.document
         }

@@ -8,6 +8,7 @@ TitledFlow {
     title: "Queues"
     QueueAbout { width: Metrics.listenArt; height: Metrics.listenArt }
     ListenNow { width: Metrics.listenArt; height: Metrics.listenArt * 2 } // derived: the art and room for a tab under it
+    ListenStrip { height: Metrics.listenArt * 2 } // derived: the same room, sliding as its button folds it
     QueueFooter { width: Metrics.rightPanel }
     QueueEnds { summary: "12 songs 1 hr 5 min"; remaining: 65 * 60000 } // derived: an hour and five minutes
     Item {

@@ -48,7 +48,7 @@ TestCase {
         const show = findChild(page, "queuePanelShow"), list = findChild(page, "queueList"), before = list.width
         verify(panel().visible && !show.visible, "open by default")
         mouseClick(findChild(page, "queuePanelHide"))
-        verify(!panel().visible && show.visible)
+        tryVerify(() => !panel().visible && show.visible)
         compare(SettingsModel.kept("ui.queue.panel.open"), "false")
         verify(list.width > before + 200, "the rows take its room")
         verify(show.mapToItem(page, 0, 0).x < list.mapToItem(page, 0, 0).x + 1)
@@ -60,6 +60,36 @@ TestCase {
         mouseClick(show)
         verify(panel().visible && !show.visible)
         compare(SettingsModel.kept("ui.queue.panel.open"), "true")
+        tryCompare(list, "width", before)
+    }
+    // It slides as the sidebars do, with what it draws in place until it is
+    // out of sight; a window made narrower puts it away at once.
+    function test_the_panel_slides_and_keeps_what_it_draws_until_it_is_gone() {
+        const strip = findChild(page, "queuePanelStrip"), list = findChild(page, "queueList"), animation = findChild(page, "queueVisualization")
+        tryCompare(strip, "out", 1)
+        panel().visualization = true
+        tryVerify(() => animation.item !== null)
+        const drawn = animation.item, full = panel().width, narrow = list.width
+        let widths = [], kept = true
+        const note = () => { widths.push(strip.width); if (strip.width > 0) kept = kept && animation.item === drawn && panel().width === full }
+        strip.widthChanged.connect(note)
+        panel().setOpen(false)
+        verify(strip.width > 0, "it does not vanish")
+        tryVerify(() => !panel().visible)
+        strip.widthChanged.disconnect(note)
+        verify(widths.some(width => width > 0 && width < full), "it passed through the middle: " + widths)
+        verify(kept, "nothing in it was rebuilt or squeezed on the way")
+        compare(animation.item, null)
+        verify(list.width > narrow)
+        panel().setOpen(true)
+        tryCompare(strip, "out", 1)
+        tryCompare(list, "width", narrow)
+        page.anchors.fill = undefined
+        page.width = 700
+        compare(strip.out, 0)
+        page.width = 1500
+        compare(strip.out, 1)
+        page.anchors.fill = page.parent
     }
     function choose(names) { findChild(page, "queueColumns").chosen(names) }
     function test_the_listener_chooses_the_columns() {

@@ -22,7 +22,11 @@ Item {
     // Put away, it builds and reads nothing; the screen keeps a button to
     // bring it back.
     property bool open: SettingsModel.kept("ui.queue.panel.open") !== "false"
-    function setOpen(on) { open = on; SettingsModel.keep("ui.queue.panel.open", on ? "true" : "false") }
+    // Whether the screen still shows any of it: while it slides away it does.
+    property bool built: open
+    // Set for the slide a click starts; the screen clears it when it ends.
+    property bool folding: false
+    function setOpen(on) { folding = on !== open; open = on; SettingsModel.keep("ui.queue.panel.open", on ? "true" : "false") }
     readonly property var tabs: ["playing", "lyrics", "about"]
     function show(name) { tab = name; SettingsModel.keep("ui.queue.panel", name) }
     // The lyrics as the player bar shows them, given by the screen.
@@ -227,13 +231,13 @@ Item {
             id: lyricsTab
             objectName: "queuePanelLyrics"
             anchors.fill: parent
-            active: card.open && card.tab === "lyrics"
+            active: card.built && card.tab === "lyrics"
             sourceComponent: card.lyrics
         }
         Loader {
             objectName: "queuePanelAbout"
             anchors.fill: parent
-            active: card.open && card.tab === "about"
+            active: card.built && card.tab === "about"
             sourceComponent: QueueAbout {}
         }
     }
