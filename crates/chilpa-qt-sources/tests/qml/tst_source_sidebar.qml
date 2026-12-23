@@ -19,6 +19,7 @@ TestCase {
         signal preparingRoute()
         function request(force) { generation++ }
     }
+    NavMenu { id: navMenu; visible: false }
     Sidebar { id: sidebar; width: 240; height: 700; collapsed: false; router: navigationRouterFixture }
 
     function init() {
@@ -46,6 +47,37 @@ TestCase {
         compare(sidebar.localPages.length, 11)
         Prefs.sidebar = ""
         Prefs.rev++
+    }
+
+    // A plugin with a display is a view of the library, not a source.
+    function test_a_display_plugin_goes_with_the_library_pages() {
+        const texts = () => {
+            const all = []
+            const walk = item => {
+                if (!item.visible) return
+                if (item.text === "Streaming" || item.objectName === "sourceParent") all.push([item.text, item.mapToItem(sidebar, 0, 0).y])
+                for (const child of item.children) walk(child)
+            }
+            walk(sidebar)
+            return all.sort((a, b) => a[1] - b[1]).map(entry => entry[0])
+        }
+        const radio = { id: "radio", name: "Source", icon: "letterS" }, shelf = { id: "shelf", name: "Shelf", icon: "disc" }
+        Sources.displays = {shelf: "file:///shelf.qml"}
+        Sources.show({ panels: [radio, shelf] })
+        Sources.revision++
+        tryVerify(() => texts().length === 3)
+        compare(texts(), ["Shelf", "Streaming", "Source"])
+        const places = navMenu.places.map(place => place.text)
+        verify(places.indexOf("Shelf") < places.indexOf("Playlists"), "the closed sidebar's menu agrees")
+        compare(places[places.length - 1], "Source")
+        Sources.show({ panels: [shelf] })
+        Sources.revision++
+        tryVerify(() => texts().length === 1)
+        compare(texts(), ["Shelf"], "with no source there is no heading")
+        Sources.displays = {}
+        Sources.revision++
+        tryVerify(() => texts().length === 2)
+        compare(texts(), ["Streaming", "Shelf"])
     }
 
     function test_global_playlist_grouping_can_collapse_and_return_to_one_list() {
