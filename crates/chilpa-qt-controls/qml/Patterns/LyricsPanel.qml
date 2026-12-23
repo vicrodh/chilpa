@@ -36,7 +36,7 @@ Item {
 
     // The translation on offer, as the text for each line's position, or
     // null when the lyrics carry none. The choice to show it is kept across
-    // tracks.
+    // tracks until Chilpa closes.
     readonly property var translation: found ? offered.lines : null
     LyricData.LyricTranslation { id: offered; lyrics: panel.lyrics }
     LyricData.LyricTranslation { id: pronunciation; lyrics: panel.lyrics; kind: "romanization" }

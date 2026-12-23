@@ -26,6 +26,8 @@ pub mod qobject {
         /// is half.
         #[qproperty(bool, queue_open)]
         #[qproperty(bool, lyrics_open)]
+        /// The lyrics' translation shown: kept across tracks, and off again
+        /// the next time Chilpa opens. Never written to the preferences.
         #[qproperty(bool, lyrics_translation)]
         #[qproperty(i32, queue_share)]
         /// The Library screen: its filter columns shown or not, their
@@ -100,7 +102,6 @@ const SIDEBAR_MODE: &str = "ui.sidebar.mode";
 const SIDEBAR_WIDTH: &str = "ui.sidebar.width";
 const QUEUE_MODE: &str = "ui.queue.mode";
 const LYRICS_OPEN: &str = "ui.lyrics.open";
-const LYRICS_TRANSLATION: &str = "ui.lyrics.showTranslation";
 const QUEUE_SHARE: &str = "ui.rightPanel.queueShare";
 const PANES_OPEN: &str = "ui.library.panesOpen";
 const PANES_HEIGHT: &str = "ui.library.panesHeight";
@@ -177,7 +178,7 @@ impl cxx_qt::Initialize for qobject::SettingsModel {
     fn initialize(mut self: Pin<&mut Self>) {
         crate::registry::register_settings(self.qt_thread());
         let (density, mode, width) = app::with(|api| (api.preference(DENSITY), api.preference(SIDEBAR_MODE), api.preference(SIDEBAR_WIDTH)));
-        let (queue, lyrics, lyrics_translation, queue_share) = app::with(|api| (api.preference(QUEUE_MODE), api.preference(LYRICS_OPEN), api.preference(LYRICS_TRANSLATION), api.preference(QUEUE_SHARE)));
+        let (queue, lyrics, queue_share) = app::with(|api| (api.preference(QUEUE_MODE), api.preference(LYRICS_OPEN), api.preference(QUEUE_SHARE)));
         let (panes, panes_height, view) = app::with(|api| (api.preference(PANES_OPEN), api.preference(PANES_HEIGHT), api.preference(LIBRARY_VIEW)));
         let (extra, middle, click, playlist_artwork, folder_colors, album_header) = app::with(|api| (api.preference(EXTRA_CONTROLS), api.preference(MIDDLE_CLICK_TABS), api.preference("navigation.albumClick"), api.preference(PLAYLIST_ARTWORK), api.preference(FOLDER_COLORS), api.preference(ALBUM_HEADER)));
         {
@@ -192,7 +193,6 @@ impl cxx_qt::Initialize for qobject::SettingsModel {
             this.sidebar_width = width.and_then(|w| w.parse().ok()).unwrap_or(0);
             this.queue_open = queue.as_deref() == Some("side");
             this.lyrics_open = lyrics.as_deref() == Some("true");
-            this.lyrics_translation = lyrics_translation.as_deref() == Some("true");
             this.queue_share = queue_share.and_then(|h| h.parse().ok()).unwrap_or(0);
             this.panes_open = panes.as_deref() != Some("false");
             this.panes_height = panes_height.and_then(|h| h.parse().ok()).unwrap_or(0);
@@ -210,7 +210,6 @@ impl cxx_qt::Initialize for qobject::SettingsModel {
         self.as_mut().on_sidebar_width_changed(|m| remember(SIDEBAR_WIDTH, m.sidebar_width().to_string())).release();
         self.as_mut().on_queue_open_changed(|m| remember(QUEUE_MODE, if *m.queue_open() { "side" } else { "off" }.to_string())).release();
         self.as_mut().on_lyrics_open_changed(|m| remember(LYRICS_OPEN, m.lyrics_open().to_string())).release();
-        self.as_mut().on_lyrics_translation_changed(|m| remember(LYRICS_TRANSLATION, m.lyrics_translation().to_string())).release();
         self.as_mut().on_queue_share_changed(|m| remember(QUEUE_SHARE, m.queue_share().to_string())).release();
         self.as_mut().on_panes_open_changed(|m| remember(PANES_OPEN, m.panes_open().to_string())).release();
         self.as_mut().on_panes_height_changed(|m| remember(PANES_HEIGHT, m.panes_height().to_string())).release();
