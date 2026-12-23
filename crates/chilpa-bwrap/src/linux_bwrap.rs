@@ -4,7 +4,7 @@
 use crate::flatpak::Exposed;
 use crate::linux::{canonical_directory, spawn};
 use crate::errors::drain;
-use crate::process::{ChildProcess, LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE};
+use crate::process::{ChildProcess, LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE, HEAP_ARENAS};
 use crate::{NativePaths, Unavailable};
 
 use chilpa_plugin::{bridge::BridgeError, native::NativeClient, pipe_transport::PipeTransport};
@@ -195,7 +195,8 @@ fn launch_with(paths: &NativePaths, export: Option<Exposed>, name: &str, memory_
     }
     command.args(["--chdir", GUEST_DATA, "--clearenv", "--setenv", "PATH", "/usr/bin", "--setenv", "HOME", GUEST_DATA,
             "--setenv", "XDG_CACHE_HOME", GUEST_CACHE, "--setenv", DATA_DIR_VARIABLE, GUEST_DATA,
-            "--setenv", CACHE_DIR_VARIABLE, GUEST_CACHE, "--setenv", "SSL_CERT_DIR", "/etc/ssl/certs"]);
+            "--setenv", CACHE_DIR_VARIABLE, GUEST_CACHE, "--setenv", "SSL_CERT_DIR", "/etc/ssl/certs",
+            "--setenv", HEAP_ARENAS.0, HEAP_ARENAS.1]);
     // A stored system has no loader cache to say where its libraries are.
     if stored { command.args(["--setenv", "LD_LIBRARY_PATH", "/usr/lib"]); }
     command.args(["--", LIMITS])
@@ -274,7 +275,7 @@ done
         let script = r#"#!/usr/bin/bash
 while IFS= read -r line; do
   id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
-  printf '{"jsonrpc":"2.0","id":%s,"result":{"data":"%s","cache":"%s"}}\n' "$id" "$CHILPA_PLUGIN_DATA_DIR" "$CHILPA_PLUGIN_CACHE_DIR"
+  printf '{"jsonrpc":"2.0","id":%s,"result":{"data":"%s","cache":"%s","arenas":"%s"}}\n' "$id" "$CHILPA_PLUGIN_DATA_DIR" "$CHILPA_PLUGIN_CACHE_DIR" "$MALLOC_ARENA_MAX"
 done
 "#;
         crate::test_program::write(&folder.join("plugin"), script);
@@ -283,7 +284,7 @@ done
         assert_eq!(launched.guest_directories, (PathBuf::from("/data"), PathBuf::from("/cache")));
         assert_eq!(launched.export, None, "no export folder was approved");
         assert_eq!(launched.client.call("inspect", json!({}), Duration::from_secs(5)).unwrap(),
-            json!({"data": "/data", "cache": "/cache"}), "the variables name the same folders as initialize");
+            json!({"data": "/data", "cache": "/cache", "arenas": "2"}), "the variables name the same folders as initialize, and its heaps are bounded");
         assert!(launched.process.alive());
         launched.client.stop();
         launched.client.stop();

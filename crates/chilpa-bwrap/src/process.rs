@@ -12,6 +12,11 @@ use std::sync::Mutex;
 
 /// What a plugin reads before `initialize` to find its data folder.
 pub(crate) const DATA_DIR_VARIABLE: &str = "CHILPA_PLUGIN_DATA_DIR";
+/// glibc gives a new thread a heap of its own and rarely returns what it
+/// frees there. A plugin that starts a thread per request kept tens of
+/// megabytes free that way, so it shares two, as Chilpa's window does.
+#[cfg(target_os = "linux")]
+pub(crate) const HEAP_ARENAS: (&str, &str) = ("MALLOC_ARENA_MAX", "2");
 /// What a plugin reads before `initialize` to find its cache folder.
 pub(crate) const CACHE_DIR_VARIABLE: &str = "CHILPA_PLUGIN_CACHE_DIR";
 

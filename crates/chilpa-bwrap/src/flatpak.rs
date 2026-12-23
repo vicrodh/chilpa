@@ -28,7 +28,7 @@
 
 use crate::portal::{Bus, Portal, Spawn};
 use crate::errors::drain;
-use crate::process::{LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE};
+use crate::process::{LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE, HEAP_ARENAS};
 use crate::{Incompatible, NativePaths, Unavailable};
 use chilpa_plugin::{bridge::BridgeError, native::NativeClient};
 use std::ffi::{CString, OsStr};
@@ -132,6 +132,7 @@ fn environment(data: &Path, cache: &Path) -> Result<Vec<(&'static str, String)>,
         (DATA_DIR_VARIABLE, text(data)?),
         (CACHE_DIR_VARIABLE, text(cache)?),
         ("SSL_CERT_DIR", "/etc/ssl/certs".into()),
+        (HEAP_ARENAS.0, HEAP_ARENAS.1.into()),
     ])
 }
 
