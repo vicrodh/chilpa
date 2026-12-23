@@ -21,6 +21,8 @@ pub enum Error {
     /// The renderer failed a track it never asked this computer for: it
     /// could not reach the port the track is served on.
     NotReached(u16),
+    /// The renderer took the track and never played it.
+    Silent,
     /// The renderer went on to something Chilpa did not send: another app
     /// has it now, and the session lets go of it.
     Taken,
@@ -38,7 +40,7 @@ impl std::fmt::Display for Error {
         let text = match self {
             Self::Network => chilpa_i18n::t("The renderer did not answer. Check its connection."),
             Self::Description => chilpa_i18n::t("The renderer description could not be read."),
-            Self::Unsupported => chilpa_i18n::t("The renderer does not support this format or control. Chilpa does not transcode."),
+            Self::Unsupported | Self::Silent => chilpa_i18n::t("The renderer does not support this format or control. Chilpa does not transcode."),
             Self::Protocol | Self::Fault(_) => chilpa_i18n::t("The renderer refused the command."),
             Self::Entropy => chilpa_i18n::t("A secure cast URL could not be created."),
             Self::Asset => chilpa_i18n::t("Casting needs an original file with a known size and byte ranges."),

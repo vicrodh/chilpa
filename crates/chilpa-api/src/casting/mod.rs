@@ -162,12 +162,14 @@ impl Chilpa {
         // A mark keeps the track it stopped on in view, as on this computer
         // (`finish_queue`).
         if natural && self.stop_after == Some(self.now.index) { self.cast_stop(); self.finish_queue(); return; }
-        if natural && self.repeat == Repeat::One { self.cast_load(self.now.index, 0.0, false); return; }
+        // Paused by the listener as the track ended, not by a renderer that calls its own end a pause.
+        let paused = natural && self.now.paused && self.casting.status.state != State::Paused;
+        if natural && self.repeat == Repeat::One { self.cast_load(self.now.index, 0.0, paused); return; }
         if self.casting.order.len() != self.queue.len() { self.cast_order(); }
         let upcoming = self.cast_upcoming();
         let next = upcoming.iter().copied().find(|i| *i != self.now.index).or_else(|| if self.repeat == Repeat::All { self.casting.order.iter().copied().find(|i| !self.removed.get(*i).copied().unwrap_or(false)) } else { None });
         match next {
-            Some(index) => self.cast_load(index, 0.0, false),
+            Some(index) => self.cast_load(index, 0.0, paused),
             // The end of the queue, as on this computer (`finish_queue`).
             None => { self.cast_stop(); self.finish_queue(); }
         }

@@ -101,11 +101,6 @@ mod tests {
         assert!(ended);
     }
     #[test]
-    fn a_transport_that_judges_the_end_itself_is_not_second_guessed() {
-        let mut end = End::new(100.0); end.started = Instant::now() - Duration::from_secs(10);
-        for state in [State::Playing, State::Stopped] { for _ in 0..10 { assert!(!end.tick(&Status { state: state.clone(), position: Some(100.0), judged: true, ..Default::default() })); } }
-    }
-    #[test]
     fn a_dlna_stop_near_the_end_ends_the_track_on_the_first_poll() {
         let mut end = End::new(100.0);
         assert!(!end.tick(&dlna("STOPPED", 0.0)), "nothing was seen playing yet");

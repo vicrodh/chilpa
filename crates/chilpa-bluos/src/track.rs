@@ -1,281 +1,260 @@
 //! What became of the one track handed over, judged from what the player
-//! says of itself. A track ends in one of three ways: the player stops; its
-//! position goes back to the start while it still says it plays; or it goes
-//! on with its own queue and never says stop. Everything is judged by the
-//! time of the player's answers: one answer may be looked at many times.
+//! says of itself. One phase holds all that is known; an answer of the player
+//! moves it to another, and so does a command that went through. Time is
+//! that of the answers: one answer may be judged many times.
 use crate::{wire::decoded, Status, Word};
 use std::time::{Duration, Instant};
 
-/// How close to the end a track has to have been for any of the three to be
-/// its end.
+/// How close to a length a track has to be to be ending.
 const NEAR_END: f64 = 5.0;
-/// How long a stop far from the end has to last to be one.
-const STOPPED: Duration = Duration::from_secs(4);
+/// How long an accepted track may take to begin, and one the player says it
+/// is opening or filling its buffer for.
+const BEGIN: Duration = Duration::from_secs(20);
+const CONNECTING: Duration = Duration::from_secs(30);
+/// How long the player may stand still near the end before it is the end.
+const STILL: Duration = Duration::from_secs(10);
 /// How long something else has to play before the player is let go.
 const FOREIGN: Duration = Duration::from_millis(1500);
-/// How long an accepted track may take to begin, and one the player says it
-/// is still opening.
-const BEGIN: Duration = Duration::from_secs(20);
-const OPENING: Duration = Duration::from_secs(30);
-/// After this long a player that plays without naming the address plays it.
-const UNNAMED: Duration = Duration::from_secs(8);
-/// How long the player may give one same position near the end.
-const STILL: Duration = Duration::from_secs(10);
+/// How long the player has to be where it was sent.
+const ARRIVE: Duration = Duration::from_secs(10);
+/// A pair that drops a WAV track does it within these seconds.
+const DROPPED: f64 = 10.0;
+const PAIRED: Duration = Duration::from_secs(4);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Verdict {
-    Going, Ended,
-    /// Stopped for good, by a player that never said how far it was.
-    Cut,
-    /// Stopped from the player or another app, far from the end: the
-    /// listener's doing, so nothing else is to begin by itself.
-    Held,
-    Taken, Silent,
+pub enum Outcome { Ended, Taken, PairedWav, Silent }
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Phase {
+    /// Handed over and not heard yet.
+    Opening { since: Instant },
+    /// `place` is where it was at `at`; `moved` is when the player last gave
+    /// a new position.
+    Sounding { place: f64, at: Instant, moved: Instant, connecting: bool },
+    /// Sent to `to` and not seen there yet.
+    Seeking { from: f64, to: f64, sent: Instant },
+    Paused { place: f64 },
+    /// The player let go of it far from its end: somebody stopped it there,
+    /// or it was paused for long. Nothing begins by itself after this.
+    Held { place: f64, since: Instant },
+    Over { outcome: Outcome, since: Instant },
 }
 
+/// What an answer says, with this track in mind.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Heard { Playing, Paused, Connecting, Quiet, /** The player's own queue. */ Queue, /** Another address. */ Other }
+
 pub struct Track {
+    pub phase: Phase,
+    /// Where the listener wants it, until the player is sent there.
+    pub wish: Option<f64>,
+    /// Paused before it began: to be paused as soon as it does.
+    pub pause: bool,
     url: String, duration: f64, handed: Instant,
-    /// What the player streamed before this track.
-    before: Option<String>,
-    /// The address the player gives for this track, when it is not ours: the
-    /// document calls it opaque.
-    echoed: Option<String>,
-    furthest: f64,
-    /// Where it was last sent, until the player is there.
-    aimed: f64,
-    begun: bool, unnamed: bool, resting: bool,
-    stopped: Option<Instant>, foreign: Option<Instant>,
-    /// The last position the player gave that was new, and when.
-    said: (f64, Instant),
+    /// A WAV track on a fixed pair.
+    dropped: bool,
+    /// What the player had before: an address, or its own queue sounding.
+    before: Option<String>, queue_before: bool,
+    /// How the player names this track, when not by our address.
+    name: Option<Option<String>>,
+    /// The length the player gives.
+    total: Option<f64>,
+    /// Where the player let go of it the last time.
+    stopped_at: Option<f64>,
+    other: Option<Instant>,
+    /// The player gave a position at least once.
+    ticking: bool,
 }
 impl Track {
-    pub fn new(url: &str, duration: f64, before: Option<String>, now: Instant) -> Self {
-        Self { url: url.into(), duration, handed: now, before, echoed: None, furthest: 0.0, aimed: 0.0, begun: false, unnamed: false, resting: false, stopped: None, foreign: None, said: (0.0, now) }
+    /// `before` is what the player said when the track was handed over.
+    pub fn new(url: &str, duration: f64, dropped: bool, before: &Status, now: Instant) -> Self {
+        Self {
+            phase: Phase::Opening { since: now }, wish: None, pause: false, url: url.into(), duration, handed: now, dropped,
+            before: before.url.clone(), queue_before: before.word == Word::Playing && before.url.is_none(),
+            name: None, total: None, stopped_at: None, other: None, ticking: false,
+        }
     }
-    pub fn begun(&self) -> bool { self.begun }
-    /// Paused, from here or from anywhere else.
-    pub fn resting(&self) -> bool { self.resting }
-    pub fn rest(&mut self) { self.resting = true; }
-    /// The furthest the track was heard since it began or was last moved.
-    pub fn furthest(&self) -> f64 { self.furthest }
-    /// The listener moved: where the track was says nothing of its end.
-    pub fn moved(&mut self, to: f64) { self.furthest = 0.0; self.aimed = to; self.stopped = None; }
-    /// The player is where it was sent (`at`), or never got there.
-    pub fn arrived(&mut self, at: Option<f64>) { self.aimed = 0.0; if let Some(at) = at { self.furthest = at; } }
+    /// The same track handed over again after the player let go of it.
+    pub fn again(&self, before: &Status, now: Instant) -> Self {
+        let place = self.place(now);
+        Self {
+            wish: self.wish.or(Some(place).filter(|place| *place > 1.0)), stopped_at: self.stopped_at.or(Some(place)), total: self.total,
+            ..Self::new(&self.url, self.duration, self.dropped, before, now)
+        }
+    }
+    pub fn since(&self, now: Instant) -> Duration { now.saturating_duration_since(self.handed) }
+    /// The lengths known: Chilpa's and the player's, zero when not. Either
+    /// may be wrong.
+    pub fn lengths(&self) -> [f64; 2] { [self.duration.max(0.0), self.total.unwrap_or(0.0)] }
+    /// Where the track is now, by the clock while it sounds.
+    pub fn place(&self, now: Instant) -> f64 {
+        let (place, since) = match self.phase {
+            Phase::Sounding { place, at, connecting: false, .. } => (place, at),
+            Phase::Seeking { to, sent, .. } => (to, sent),
+            Phase::Sounding { place, .. } | Phase::Paused { place } | Phase::Held { place, .. } => return place,
+            Phase::Opening { .. } | Phase::Over { .. } => return 0.0,
+        };
+        let carried = place + now.saturating_duration_since(since).as_secs_f64();
+        // The clock alone does not pass the end; the player may.
+        let length = self.lengths().into_iter().fold(0.0, f64::max);
+        if length > 0.0 { carried.min(length.max(place)) } else { carried }
+    }
+
     pub fn ours(&self, status: &Status) -> bool {
-        let Some(url) = &status.url else { return self.unnamed };
-        if *url == self.url || self.echoed.as_ref() == Some(url) { return true; }
+        if self.name.as_ref() == Some(&status.url) { return true; }
+        let Some(url) = &status.url else { return false };
+        if *url == self.url { return true; }
         // Written some other way it still holds the path, which nobody guesses.
         let path = self.url.split_once("://").and_then(|(_, rest)| rest.find('/').map(|at| &rest[at..])).unwrap_or_default();
         path.len() > 8 && (url.contains(path) || decoded(url).contains(&decoded(path)))
     }
-    /// Something else plays, and not because this track is still to begin.
-    pub fn foreign(&self, status: &Status, now: Instant) -> bool {
-        status.word == Word::Playing && !self.ours(status) && (self.begun || now.saturating_duration_since(self.handed) >= BEGIN)
+    fn heard(&self, status: &Status) -> Heard {
+        match status.word {
+            Word::Connecting => Heard::Connecting,
+            Word::Stopped => Heard::Quiet,
+            Word::Playing if self.ours(status) => Heard::Playing,
+            Word::Paused if self.ours(status) => Heard::Paused,
+            Word::Paused => Heard::Quiet,
+            Word::Playing if status.url.is_none() => Heard::Queue,
+            Word::Playing => Heard::Other,
+        }
     }
-    fn near(&self, position: f64) -> bool { self.duration > 0.0 && position >= (self.duration - NEAR_END).max(1.0) }
+    fn is_before(&self, status: &Status) -> bool { status.url.is_some() && status.url == self.before }
+    /// Somebody else has the player: no command is to reach it. While the
+    /// track opens, what was there before is nobody's news.
+    pub fn foreign(&self, status: &Status) -> bool {
+        let opening = matches!(self.phase, Phase::Opening { .. });
+        match self.heard(status) {
+            Heard::Queue => !(opening && self.queue_before),
+            Heard::Other => !(opening && self.is_before(status)),
+            _ => false,
+        }
+    }
+    /// After its end the player went on with this track or its own queue,
+    /// because of what it was handed.
+    pub fn goes_on(&self, status: &Status) -> bool { matches!(self.heard(status), Heard::Playing | Heard::Queue) }
 
-    fn begin(&mut self, status: &Status, at: Instant) {
-        // An answer from before the handover is about something else.
-        if at < self.handed { return; }
-        let sounds = matches!(status.word, Word::Playing | Word::Paused);
-        if status.word == Word::Playing && !self.ours(status) {
-            match &status.url {
-                None => self.unnamed = at.saturating_duration_since(self.handed) >= UNNAMED,
-                Some(url) if self.before.as_ref() != Some(url) && self.duration > 0.0 && status.total.is_some_and(|total| (total - self.duration).abs() <= 2.0) => self.echoed = Some(url.clone()),
-                Some(_) => {}
+    /// Whether between `place` and `carried` the track reached the end of
+    /// some length, or passed them all.
+    fn ending(&self, place: f64, carried: f64) -> bool {
+        let reached = |length: f64| carried >= (length - NEAR_END).max(1.0);
+        let lengths = self.lengths();
+        lengths.iter().any(|l| *l > 0.0 && reached(*l) && place <= l + NEAR_END) || lengths.iter().any(|l| *l > 0.0) && lengths.iter().all(|l| reached(*l))
+    }
+    fn unmeasured(&self) -> bool { self.lengths().iter().all(|l| *l <= 0.0) }
+    fn over(&mut self, outcome: Outcome, now: Instant) { self.phase = Phase::Over { outcome, since: now }; }
+    /// The player says where the track is.
+    fn sounds(&mut self, seconds: f64, at: Instant) {
+        self.ticking |= seconds > 0.0;
+        if self.stopped_at.is_some_and(|stopped| seconds > stopped + 2.0) { self.stopped_at = None; }
+        self.phase = Phase::Sounding { place: seconds, at, moved: at, connecting: false };
+    }
+    /// The player fell silent with the track at `carried`.
+    fn quiet(&mut self, place: f64, carried: f64, at: Instant, now: Instant) {
+        let ending = self.ending(place, carried);
+        let again = self.stopped_at.is_some_and(|stopped| (stopped - carried).abs() <= 2.0);
+        let dropped = self.dropped && carried < DROPPED;
+        if ending || !dropped && (again || self.unmeasured()) { return self.over(Outcome::Ended, now); }
+        self.stopped_at = Some(carried);
+        self.phase = Phase::Held { place: carried, since: at };
+    }
+    fn taken(&mut self, at: Instant, now: Instant) {
+        let since = *self.other.get_or_insert(at);
+        if now.saturating_duration_since(since) >= FOREIGN { self.over(Outcome::Taken, now); }
+    }
+    /// Something else plays where the track was sounding.
+    fn elsewhere(&mut self, heard: Heard, status: &Status, place: f64, carried: f64, at: Instant, now: Instant) {
+        if self.ending(place, carried) && (heard == Heard::Queue || self.is_before(status)) { self.over(Outcome::Ended, now) } else { self.taken(at, now) }
+    }
+
+    /// `at` is when the player gave this status. Only an answer composed
+    /// after the last command belongs here.
+    pub fn look(&mut self, status: &Status, at: Instant, now: Instant) {
+        if let Phase::Opening { .. } = self.phase { self.recognise(status, at); }
+        let heard = self.heard(status);
+        if !matches!(heard, Heard::Queue | Heard::Other) { self.other = None; }
+        if self.ours(status) { self.total = status.total.or(self.total); }
+        let seconds = status.seconds;
+        match self.phase {
+            Phase::Over { .. } => {}
+            Phase::Opening { since } => {
+                let waited = now.saturating_duration_since(since);
+                match heard {
+                    Heard::Playing => self.sounds(seconds, at),
+                    Heard::Paused => self.phase = Phase::Paused { place: seconds },
+                    Heard::Connecting => if waited >= CONNECTING { self.over(Outcome::Silent, now); },
+                    _ if waited < BEGIN => {}
+                    // Too short to be seen between two answers.
+                    Heard::Quiet if self.duration > 0.0 && self.duration <= NEAR_END => self.over(Outcome::Ended, now),
+                    Heard::Quiet => self.over(Outcome::Silent, now),
+                    Heard::Queue => self.over(if self.queue_before { Outcome::Silent } else { Outcome::Taken }, now),
+                    Heard::Other => self.over(if self.is_before(status) { Outcome::Silent } else { Outcome::Taken }, now),
+                }
             }
+            Phase::Sounding { place, at: before, moved, connecting } => {
+                let gap = at.saturating_duration_since(before).as_secs_f64();
+                let carried = if connecting { place } else { place + gap };
+                match heard {
+                    Heard::Playing if at <= before => {}
+                    Heard::Playing => {
+                        if !self.ticking && seconds <= 0.0 { self.phase = Phase::Sounding { place: carried, at, moved: at, connecting: false }; return; }
+                        let ending = self.ending(place, carried);
+                        // Back at the start, or no further than the time
+                        // since the last answer takes it.
+                        if ending && seconds <= gap + 2.0 && seconds + 3.0 < carried { return self.over(Outcome::Ended, now); }
+                        if seconds == place {
+                            if ending && at.saturating_duration_since(moved) >= STILL { return self.over(Outcome::Ended, now); }
+                            self.phase = Phase::Sounding { place, at, moved, connecting: false };
+                        } else { self.sounds(seconds, at); }
+                    }
+                    Heard::Paused => self.phase = Phase::Paused { place: if self.ticking { seconds } else { carried } },
+                    Heard::Connecting => {
+                        if !connecting { self.phase = Phase::Sounding { place: carried, at, moved: at, connecting: true }; }
+                        else if self.ending(place, place) { if now.saturating_duration_since(moved) >= STILL { self.over(Outcome::Ended, now); } }
+                        else if now.saturating_duration_since(moved) >= CONNECTING { self.over(Outcome::Silent, now); }
+                    }
+                    Heard::Quiet => self.quiet(place, carried, at, now),
+                    Heard::Queue | Heard::Other => self.elsewhere(heard, status, place, carried, at, now),
+                }
+            }
+            Phase::Seeking { from, to, sent } => {
+                let gone = at.saturating_duration_since(sent).as_secs_f64();
+                match heard {
+                    Heard::Playing if (seconds - to - gone).abs() <= 4.0 || at.saturating_duration_since(sent) >= ARRIVE => self.sounds(seconds, at),
+                    Heard::Playing if (seconds - from - gone).abs() <= 4.0 => {}
+                    Heard::Playing => if self.ending(to, to + gone) && seconds <= gone + 2.0 { self.over(Outcome::Ended, now); },
+                    Heard::Paused => self.phase = Phase::Paused { place: seconds },
+                    Heard::Connecting => if now.saturating_duration_since(sent) >= CONNECTING { self.over(Outcome::Silent, now); },
+                    Heard::Quiet => self.quiet(to, to, at, now),
+                    Heard::Queue | Heard::Other => self.elsewhere(heard, status, to, to + gone, at, now),
+                }
+            }
+            Phase::Paused { place } => match heard {
+                Heard::Playing => self.sounds(if self.ticking { seconds } else { place }, at),
+                Heard::Paused => if self.ticking { self.phase = Phase::Paused { place: seconds }; },
+                Heard::Connecting => {}
+                Heard::Quiet => { self.stopped_at = None; self.phase = Phase::Held { place, since: at }; }
+                Heard::Queue | Heard::Other => self.taken(at, now),
+            },
+            Phase::Held { place, since } => match heard {
+                Heard::Playing => self.sounds(seconds, at),
+                Heard::Paused => self.phase = Phase::Paused { place: seconds },
+                Heard::Quiet if self.dropped && self.stopped_at.is_some() && place < DROPPED && now.saturating_duration_since(since) >= PAIRED => self.over(Outcome::PairedWav, now),
+                Heard::Connecting | Heard::Quiet => {}
+                Heard::Queue | Heard::Other => self.taken(at, now),
+            },
         }
-        if sounds && self.ours(status) { self.begun = true; self.said = (status.seconds, at); }
     }
-
-    /// `at` is when the player gave this status; `position` is its position,
-    /// carried forward by the clock since then.
-    pub fn look(&mut self, status: &Status, at: Instant, position: f64, now: Instant) -> Verdict {
-        if !self.begun { self.begin(status, at); }
-        let ours = self.ours(status);
-        if !self.begun {
-            let limit = if ours && status.word == Word::Connecting { OPENING } else { BEGIN };
-            if now.saturating_duration_since(self.handed) < limit { return Verdict::Going; }
-            return if status.word == Word::Playing && status.url != self.before { Verdict::Taken } else { Verdict::Silent };
-        }
-        let over = self.near(self.furthest.max(self.aimed)) && !self.resting;
-        if status.word == Word::Stopped {
-            self.foreign = None;
-            let since = *self.stopped.get_or_insert(at);
-            if over { return Verdict::Ended; }
-            if self.resting { return Verdict::Held; }
-            if now.saturating_duration_since(since) < STOPPED { return Verdict::Going; }
-            // A length or a position nobody gave says nothing; a length off
-            // by a little is still the end.
-            return if self.duration <= 0.0 || self.said.0 <= 0.0 { Verdict::Cut } else if self.furthest >= self.duration * 0.9 { Verdict::Ended } else { Verdict::Held };
-        }
-        self.stopped = None;
-        if !ours {
-            if status.word == Word::Connecting { return Verdict::Going; }
-            if over { return Verdict::Ended; }
-            let since = *self.foreign.get_or_insert(at);
-            return if now.saturating_duration_since(since) >= FOREIGN { Verdict::Taken } else { Verdict::Going };
-        }
-        self.foreign = None;
-        // The longer of the two: one that is short would cut the track.
-        self.duration = self.duration.max(status.total.unwrap_or(0.0));
-        if status.word == Word::Paused { self.resting = true; }
-        if status.word != Word::Playing { return Verdict::Going; }
-        self.resting = false;
-        if status.seconds != self.said.0 { self.said = (status.seconds, at); }
-        if self.near(self.furthest) {
-            if position <= 3.0 && position + 3.0 < self.furthest { return Verdict::Ended; }
-            if at.saturating_duration_since(self.said.1) >= STILL { return Verdict::Ended; }
-        }
-        // Moved back from the player's own app, it is no longer near the end.
-        self.furthest = if position + 10.0 < self.furthest { position } else { self.furthest.max(position) };
-        Verdict::Going
+    /// The document calls the address a player gives opaque. One that is not
+    /// ours is taken for this track only when it began after the handover
+    /// and is as long.
+    fn recognise(&mut self, status: &Status, at: Instant) {
+        if status.word != Word::Playing || self.ours(status) || self.is_before(status) || self.duration <= 0.0 { return; }
+        let began = status.seconds <= at.saturating_duration_since(self.handed).as_secs_f64() + 2.0;
+        if began && status.total.is_some_and(|total| (total - self.duration).abs() <= NEAR_END) { self.name = Some(status.url.clone()); }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    const OURS: &str = "http://192.0.2.1/audio/a/1.flac";
-    const OTHER: &str = "http://192.0.2.9/radio";
-    fn at(word: Word, url: Option<&str>, seconds: f64) -> Status { Status { word, url: url.map(Into::into), seconds, ..Default::default() } }
-    fn after(now: Instant, seconds: f64) -> Instant { now + Duration::from_secs_f64(seconds) }
-    /// An answer looked at the moment it came.
-    fn fresh(track: &mut Track, status: &Status, now: Instant) -> Verdict { track.look(status, now, status.seconds, now) }
-    /// A track of 100 s heard up to `seconds`.
-    fn heard(seconds: f64) -> (Track, Instant) {
-        let now = Instant::now();
-        let mut track = Track::new(OURS, 100.0, None, now);
-        assert_eq!(fresh(&mut track, &at(Word::Playing, Some(OURS), seconds), now), Verdict::Going);
-        (track, now)
-    }
-
-    #[test]
-    fn a_stop_near_the_end_ends_the_track_and_one_before_holds_it() {
-        let stop = at(Word::Stopped, None, 0.0);
-        let (mut track, now) = heard(96.0);
-        assert_eq!(fresh(&mut track, &stop, now), Verdict::Ended);
-        let (mut track, now) = heard(40.0);
-        for _ in 0..50 { assert_eq!(track.look(&stop, now, 0.0, after(now, 3.9)), Verdict::Going, "one answer, however often it is looked at"); }
-        assert_eq!(fresh(&mut track, &at(Word::Playing, Some(OURS), 41.0), after(now, 3.9)), Verdict::Going);
-        assert_eq!(fresh(&mut track, &stop, after(now, 5.0)), Verdict::Going, "a brief stop does not add to the next one");
-        assert_eq!(track.look(&stop, after(now, 5.0), 0.0, after(now, 9.0)), Verdict::Held);
-    }
-    #[test]
-    fn a_stop_ends_a_track_nobody_can_place() {
-        let now = Instant::now();
-        for (duration, seconds) in [(0.0, 40.0), (100.0, 0.0)] {
-            let mut track = Track::new(OURS, duration, None, now);
-            fresh(&mut track, &at(Word::Playing, Some(OURS), seconds), now);
-            fresh(&mut track, &at(Word::Stopped, None, 0.0), now);
-            assert_eq!(fresh(&mut track, &at(Word::Stopped, None, 0.0), after(now, 4.0)), Verdict::Cut);
-        }
-        let (mut track, now) = heard(92.0);
-        fresh(&mut track, &at(Word::Stopped, None, 0.0), now);
-        assert_eq!(fresh(&mut track, &at(Word::Stopped, None, 0.0), after(now, 4.0)), Verdict::Ended, "the file is a little shorter than its tag");
-    }
-    #[test]
-    fn a_paused_track_never_ends_whatever_the_player_does_next() {
-        for (next, verdict) in [(at(Word::Stopped, None, 0.0), Verdict::Held), (at(Word::Playing, Some(OTHER), 1.0), Verdict::Taken)] {
-            let (mut track, now) = heard(97.0);
-            assert_eq!(fresh(&mut track, &at(Word::Paused, Some(OURS), 97.0), now), Verdict::Going);
-            fresh(&mut track, &next, after(now, 3600.0));
-            assert_eq!(fresh(&mut track, &next, after(now, 3602.0)), verdict);
-        }
-    }
-    #[test]
-    fn a_position_back_at_the_start_is_the_end_only_near_the_end() {
-        let start = at(Word::Playing, Some(OURS), 0.0);
-        let (mut track, now) = heard(98.0);
-        assert_eq!(fresh(&mut track, &start, now), Verdict::Ended);
-        let (mut track, now) = heard(50.0);
-        assert_eq!(fresh(&mut track, &start, now), Verdict::Going, "the listener went back from the player's own app");
-        let (mut track, now) = heard(98.0);
-        track.moved(0.0);
-        assert_eq!(fresh(&mut track, &start, now), Verdict::Going, "the listener went back from here");
-    }
-    #[test]
-    fn a_track_moved_close_to_its_end_may_be_over_before_the_player_says_where_it_is() {
-        for next in [at(Word::Stopped, None, 0.0), at(Word::Playing, None, 1.0)] {
-            let (mut track, now) = heard(10.0);
-            track.moved(98.0);
-            assert_eq!(fresh(&mut track, &at(Word::Playing, Some(OURS), 2.0), now), Verdict::Going, "not there yet");
-            assert_eq!(fresh(&mut track, &next, now), Verdict::Ended);
-        }
-        let (mut track, now) = heard(97.0);
-        fresh(&mut track, &at(Word::Playing, Some(OURS), 20.0), now);
-        assert_eq!(fresh(&mut track, &at(Word::Stopped, None, 0.0), now), Verdict::Going, "moved back from the player's own app");
-    }
-    #[test]
-    fn the_player_going_on_with_its_queue_is_the_end_near_it_and_somebody_else_before() {
-        let (mut track, now) = heard(97.0);
-        assert_eq!(fresh(&mut track, &at(Word::Playing, None, 1.0), now), Verdict::Ended);
-        let (mut track, now) = heard(50.0);
-        let other = at(Word::Playing, Some(OTHER), 1.0);
-        for _ in 0..50 { assert_eq!(track.look(&other, now, 1.0, after(now, 1.4)), Verdict::Going); }
-        assert_eq!(track.look(&other, now, 1.0, after(now, 1.5)), Verdict::Taken);
-    }
-    #[test]
-    fn a_track_that_never_begins_is_said_whatever_the_player_shows_meanwhile() {
-        let before = "http://192.0.2.1/audio/a/0.flac";
-        for (status, limit, verdict) in [
-            (at(Word::Stopped, None, 0.0), 20.0, Verdict::Silent),
-            (at(Word::Playing, Some(before), 99.0), 20.0, Verdict::Silent),
-            (at(Word::Playing, Some(OTHER), 9.0), 20.0, Verdict::Taken),
-            (at(Word::Paused, Some(OTHER), 9.0), 20.0, Verdict::Silent),
-            (at(Word::Connecting, Some(OURS), 0.0), 30.0, Verdict::Silent),
-        ] {
-            let now = Instant::now();
-            let mut track = Track::new(OURS, 100.0, Some(before.into()), now);
-            assert_eq!(fresh(&mut track, &status, after(now, limit - 0.1)), Verdict::Going, "{status:?}");
-            assert_eq!(fresh(&mut track, &status, after(now, limit)), verdict, "{status:?}");
-            assert_eq!(fresh(&mut track, &at(Word::Playing, Some(OURS), 1.0), after(now, limit + 1.0)), Verdict::Going, "late is not never");
-            assert!(track.begun());
-        }
-    }
-    #[test]
-    fn an_answer_from_before_the_handover_begins_nothing() {
-        let now = Instant::now();
-        let mut track = Track::new(OURS, 100.0, None, after(now, 5.0));
-        track.look(&at(Word::Playing, Some(OURS), 98.0), now, 98.0, after(now, 5.0));
-        assert!(!track.begun(), "the same address, handed over again");
-    }
-    #[test]
-    fn the_address_is_known_however_the_player_writes_it() {
-        let now = Instant::now();
-        for given in ["https%3A%2F%2F192.0.2.1%2Faudio%2Fa%2F1.flac", "proxy:/audio/a/1.flac#x", "opaque-0815"] {
-            let mut track = Track::new(OURS, 100.0, Some(OTHER.into()), now);
-            fresh(&mut track, &Status { total: Some(101.0), ..at(Word::Playing, Some(given), 1.0) }, now);
-            assert!(track.begun(), "{given}");
-        }
-        let mut track = Track::new(OURS, 100.0, Some(OTHER.into()), now);
-        for (url, total) in [(OTHER, Some(100.0)), ("opaque-0815", None), ("http://192.0.2.1/audio/a/11.flac", Some(300.0))] {
-            fresh(&mut track, &Status { total, ..at(Word::Playing, Some(url), 1.0) }, now);
-            assert!(!track.begun(), "{url}");
-        }
-    }
-    #[test]
-    fn a_player_that_names_no_address_is_followed_all_the_same() {
-        let now = Instant::now();
-        let mut track = Track::new(OURS, 100.0, None, now);
-        for second in 1..98 { assert_eq!(fresh(&mut track, &at(Word::Playing, None, f64::from(second)), after(now, f64::from(second))), Verdict::Going); }
-        assert!(track.begun());
-        assert_eq!(fresh(&mut track, &at(Word::Stopped, None, 0.0), after(now, 99.0)), Verdict::Ended);
-    }
-    #[test]
-    fn a_position_that_stands_still_at_the_end_does_not_hold_the_queue_and_a_longer_file_is_not_cut() {
-        let (mut track, now) = heard(97.0);
-        let still = at(Word::Playing, Some(OURS), 97.0);
-        assert_eq!(fresh(&mut track, &still, after(now, 9.0)), Verdict::Going);
-        assert_eq!(track.look(&still, after(now, 9.0), 97.0, after(now, 30.0)), Verdict::Going, "no new answer says nothing");
-        assert_eq!(fresh(&mut track, &still, after(now, 10.0)), Verdict::Ended);
-        let (mut track, now) = heard(97.0);
-        for second in 98..200 { assert_eq!(fresh(&mut track, &at(Word::Playing, Some(OURS), f64::from(second)), after(now, f64::from(second - 97))), Verdict::Going); }
-    }
-    #[test]
-    fn a_pause_and_a_connection_end_nothing() {
-        let (mut track, now) = heard(98.0);
-        for word in [Word::Paused, Word::Connecting] { for second in 0..60 { assert_eq!(fresh(&mut track, &at(word, Some(OURS), 98.0), after(now, f64::from(second))), Verdict::Going); } }
-    }
-}
+#[path = "track_tests.rs"]
+mod tests;

@@ -11,7 +11,8 @@ fn error(e: chilpa_bluos::Error) -> Error {
         chilpa_bluos::Error::Network => Error::Network,
         chilpa_bluos::Error::Answer => Error::Description,
         chilpa_bluos::Error::Refused(_) => Error::Protocol,
-        chilpa_bluos::Error::Unsupported | chilpa_bluos::Error::Silent => Error::Unsupported,
+        chilpa_bluos::Error::Unsupported => Error::Unsupported,
+        chilpa_bluos::Error::Silent => Error::Silent,
         chilpa_bluos::Error::Taken => Error::Taken,
         chilpa_bluos::Error::PairedWav => Error::PairedWav,
     }

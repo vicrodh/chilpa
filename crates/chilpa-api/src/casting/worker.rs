@@ -293,7 +293,7 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
 /// it did not reach the server: a firewall or another network, not the
 /// format. A DLNA renderer fails for its own reasons before it fetches.
 fn not_reached(error: chilpa_cast::Error, kind: Kind, server: &MediaServer, before: u64) -> chilpa_cast::Error {
-    if kind != Kind::Dlna && error == chilpa_cast::Error::Unsupported && server.requests() == before {
+    if (error == chilpa_cast::Error::Silent || kind == Kind::Chromecast && error == chilpa_cast::Error::Unsupported) && server.requests() == before {
         return chilpa_cast::Error::NotReached(server.address().port());
     }
     error

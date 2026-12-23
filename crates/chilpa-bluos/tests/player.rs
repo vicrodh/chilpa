@@ -95,7 +95,7 @@ fn each_way_a_track_ends_ends_it_once() {
         end(&mut player.script());
         let report = until(&mut session, |r| r.as_ref().is_ok_and(|r| r.ended)).unwrap();
         assert_eq!(report.word, Word::Stopped, "way {way}");
-        assert!(!session.report().unwrap().ended && !session.loaded(), "way {way}: reported once");
+        assert!(session.report().unwrap().ended && !session.loaded(), "way {way}: it stays over");
     }
 }
 #[test]
@@ -226,4 +226,65 @@ fn a_player_that_writes_the_address_its_own_way_is_followed() {
     let mut session = open(&player);
     session.load(track(100.0)).unwrap();
     until(&mut session, playing).unwrap();
+}
+#[test]
+fn a_play_refused_while_held_keeps_the_track_and_its_place() {
+    let (player, mut session) = under_way(Script::default());
+    { let mut script = player.script(); script.seconds = 50; script.total = 100; }
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.position >= 50.0)).unwrap();
+    { let mut script = player.script(); script.state = "stop".into(); script.url = None; script.seconds = 0; script.rejects = Some(("url=", 500)); }
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.word == Word::Paused)).unwrap();
+    assert_eq!(session.play(), Err(Error::Refused(500)));
+    assert!(session.loaded() && session.report().is_ok_and(|r| r.word == Word::Paused && r.position >= 50.0));
+    player.script().rejects = None;
+    session.play().unwrap();
+    until(&mut session, |_| player.commands().last().is_some_and(|c| c.starts_with("/Play?seek=5"))).unwrap();
+}
+#[test]
+fn a_handover_without_an_answer_is_followed_until_it_plays() {
+    let (player, mut session) = under_way(Script { drops_urls: true, ..Default::default() });
+    session.stop().unwrap();
+    assert_eq!(player.commands()[1..], ["/Stop"]);
+}
+#[test]
+fn a_stop_that_fails_can_be_asked_again() {
+    let (player, mut session) = under_way(Script { rejects: Some(("/Stop", 503)), ..Default::default() });
+    assert_eq!(session.stop(), Err(Error::Refused(503)));
+    player.script().rejects = None;
+    session.stop().unwrap();
+    assert_eq!((player.commands()[1..].to_vec(), player.script().state.as_str()), (vec!["/Stop".to_string(), "/Stop".into()], "stop"));
+}
+#[test]
+fn a_play_while_the_track_opens_sends_nothing() {
+    let player = Simulated::with(Script { mute_to_urls: true, ..Default::default() });
+    let mut session = open(&player);
+    session.load(track(100.0)).unwrap();
+    session.pause().unwrap();
+    session.play().unwrap();
+    assert_eq!((player.commands().len(), session.report().unwrap().word), (1, Word::Connecting));
+}
+#[test]
+fn the_player_s_own_queue_does_not_play_after_the_last_track() {
+    for (url, stopped) in [(None, true), (Some("http://192.0.2.9/radio".to_string()), false)] {
+        let (player, mut session) = under_way(Script::default());
+        { let mut script = player.script(); script.seconds = 97; script.total = 100; }
+        until(&mut session, |r| r.as_ref().is_ok_and(|r| r.position >= 97.0)).unwrap();
+        { let mut script = player.script(); script.url = None; script.seconds = 1; }
+        until(&mut session, |r| r.as_ref().is_ok_and(|r| r.ended)).unwrap();
+        player.script().url = url;
+        session.stop().unwrap();
+        assert_eq!(player.commands().last().is_some_and(|c| c == "/Stop"), stopped);
+    }
+}
+#[test]
+fn a_long_pause_near_the_end_resumed_plays_the_rest() {
+    let (player, mut session) = under_way(Script::default());
+    { let mut script = player.script(); script.seconds = 97; script.total = 100; }
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.position >= 97.0)).unwrap();
+    session.pause().unwrap();
+    let paused = Instant::now();
+    while paused.elapsed() < Duration::from_secs(11) { assert!(session.report().is_ok_and(|r| !r.ended)); std::thread::sleep(Duration::from_millis(100)); }
+    session.play().unwrap();
+    let played = Instant::now();
+    while played.elapsed() < Duration::from_secs(2) { assert!(session.report().is_ok_and(|r| r.word == Word::Playing && !r.ended)); std::thread::sleep(Duration::from_millis(15)); }
 }

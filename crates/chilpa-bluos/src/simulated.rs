@@ -17,6 +17,11 @@ pub struct Script {
     pub echoes: Option<String>,
     /// Takes an address and never begins to play it.
     pub mute_to_urls: bool,
+    /// Refuses commands that hold this text, with this HTTP status, and does
+    /// not do them.
+    pub rejects: Option<(&'static str, u16)>,
+    /// Closes the connection of a handover without an answer, after it.
+    pub drops_urls: bool,
     /// Every request but the status ones, in order.
     pub commands: Vec<String>,
     /// Status requests, with the moment each arrived.
@@ -25,7 +30,7 @@ pub struct Script {
 impl Default for Script {
     fn default() -> Self {
         Self { name: "Simulated player".into(), mac: "00:00:5E:00:53:01".into(), version: "4.18.26".into(), paired: false, grouped: false,
-            state: "stop".into(), url: None, seconds: 0, total: 0, can_seek: true, volume: 30, muted: false, drops_seeks: false, refuses: None, echoes: None, mute_to_urls: false,
+            state: "stop".into(), url: None, seconds: 0, total: 0, can_seek: true, volume: 30, muted: false, drops_seeks: false, refuses: None, echoes: None, mute_to_urls: false, rejects: None, drops_urls: false,
             commands: Vec::new(), asked: Vec::new() }
     }
 }
@@ -96,8 +101,9 @@ fn answer(socket: TcpStream, shared: &Mutex<Script>, stopped: &AtomicBool) {
             // Reading the volume is no command.
             if command != "/Volume" || path.contains('?') { script.commands.push(path.clone()); }
             match command {
+                _ if script.rejects.is_some_and(|(text, _)| path.contains(text)) => code = script.rejects.map_or(500, |(_, refused)| refused),
                 "/Play" => {
-                    if let Some(url) = value(&path, "url") { if !script.mute_to_urls { script.url = Some(script.echoes.clone().unwrap_or(url)); script.state = "stream".into(); script.seconds = 0; } }
+                    if let Some(url) = value(&path, "url") { if !script.mute_to_urls { script.url = Some(script.echoes.clone().unwrap_or(url)); script.state = "stream".into(); script.seconds = 0; } if script.drops_urls { return; } }
                     else if let Some(to) = value(&path, "seek").and_then(|to| to.parse().ok()) {
                         script.seconds = to; script.state = "stream".into();
                         if script.drops_seeks { return; }

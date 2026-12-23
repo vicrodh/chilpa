@@ -45,11 +45,29 @@ fn a_queue_goes_on_a_player_and_lets_go_of_it_when_another_app_takes_it() {
     wait(&mut api, |n| n.seconds >= 27.0);
     player.script().state = "stop".into();
     wait(&mut api, |n| n.title == "second" && n.playing && n.seconds > 0.0);
+
+    // Stopped from the player itself: nothing begins, and it goes on from there.
+    { let mut script = player.script(); script.seconds = 12; script.total = 30; }
+    wait(&mut api, |n| n.seconds >= 12.0);
+    { let mut script = player.script(); script.state = "stop".into(); script.url = None; script.seconds = 0; }
+    wait(&mut api, |n| n.paused);
+    let limit = Instant::now() + Duration::from_secs(6);
+    while Instant::now() < limit { api.poll(); std::thread::sleep(Duration::from_millis(40)); }
+    assert_eq!((plays(&player).len(), api.now_playing().title.as_str(), api.now_playing().paused), (2, "second", true));
+    api.set_paused(false);
+    wait(&mut api, |n| n.playing && !n.paused && n.seconds >= 12.0 && player.script().seconds >= 12);
+    assert_eq!((plays(&player).len(), api.now_playing().title.as_str()), (3, "second"));
+
+    // Paused just as it ends: the next one waits for the listener.
     { let mut script = player.script(); script.seconds = 27; script.total = 30; }
     wait(&mut api, |n| n.seconds >= 27.0);
     { let mut script = player.script(); script.seconds = 0; script.total = 31; }
-    wait(&mut api, |n| n.title == "third" && n.playing && n.seconds > 0.0);
-    assert_eq!(plays(&player).len(), 3, "each track once");
+    std::thread::sleep(Duration::from_millis(2500));
+    api.set_paused(true);
+    wait(&mut api, |n| n.title == "third" && n.paused && player.script().state == "pause");
+    api.set_paused(false);
+    wait(&mut api, |n| n.playing && !n.paused && player.script().state == "stream");
+    assert_eq!(plays(&player).len(), 4, "each track once, and the one that was stopped once more");
 
     let commands = player.commands().len();
     player.script().url = Some("http://192.0.2.9/radio".into());

@@ -27,6 +27,8 @@ fn a_cast_receiver_that_never_asked_for_the_track_did_not_reach_this_computer() 
     let unsupported = chilpa_cast::Error::Unsupported;
     assert_eq!(not_reached(unsupported.clone(), Kind::Chromecast, &server, before), chilpa_cast::Error::NotReached(port));
     assert_eq!(not_reached(unsupported.clone(), Kind::Dlna, &server, before), unsupported, "a DLNA renderer fails before it fetches");
+    assert_eq!(not_reached(unsupported.clone(), Kind::Bluos, &server, before), unsupported, "a format refused before any request");
+    assert_eq!(not_reached(chilpa_cast::Error::Silent, Kind::Bluos, &server, before), chilpa_cast::Error::NotReached(port));
     assert_eq!(not_reached(chilpa_cast::Error::Network, Kind::Chromecast, &server, before), chilpa_cast::Error::Network);
     // A receiver that asked, for anything, reached it: the format stands.
     let mut socket = std::net::TcpStream::connect(server.address()).unwrap();
