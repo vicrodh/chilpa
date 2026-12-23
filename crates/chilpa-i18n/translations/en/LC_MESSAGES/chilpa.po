@@ -1148,6 +1148,9 @@ msgstr ""
 msgid "Back button"
 msgstr "Back button"
 
+msgid "Back to Full Player"
+msgstr ""
+
 msgid "Back to plugins"
 msgstr "Back to plugins"
 

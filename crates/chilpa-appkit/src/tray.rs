@@ -31,6 +31,8 @@ pub enum Event {
     Previous,
     /// Show the window if it is hidden, hide it if it is in sight.
     ToggleWindow,
+    /// Leave the mini player for the whole window.
+    FullPlayer,
     /// Quit, asking first when that is wanted.
     QuitAsked,
 }
@@ -42,6 +44,8 @@ pub struct Labels {
     pub next: String,
     pub previous: String,
     pub show_hide: String,
+    /// The way back to the whole window, only while the mini player is up.
+    pub full_player: Option<String>,
     pub quit: String,
 }
 
@@ -50,6 +54,7 @@ const TAG_NEXT: NSInteger = 2;
 const TAG_PREVIOUS: NSInteger = 3;
 const TAG_SHOW_HIDE: NSInteger = 4;
 const TAG_QUIT: NSInteger = 5;
+const TAG_FULL_PLAYER: NSInteger = 6;
 
 thread_local! {
     // Dropping the item takes it off the menu bar, so they are kept for as
@@ -78,6 +83,7 @@ define_class!(
                 TAG_NEXT => Event::Next,
                 TAG_PREVIOUS => Event::Previous,
                 TAG_SHOW_HIDE => Event::ToggleWindow,
+                TAG_FULL_PLAYER => Event::FullPlayer,
                 TAG_QUIT => Event::QuitAsked,
                 _ => return,
             });
@@ -195,6 +201,10 @@ pub fn create(preference: &str, labels: &Labels, on_event: impl Fn(Event) + 'sta
     menu.addItem(&row(mtm, target_object, &labels.previous, TAG_PREVIOUS));
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     menu.addItem(&row(mtm, target_object, &labels.show_hide, TAG_SHOW_HIDE));
+    // Always in the menu, and hidden while there is no mini player to leave.
+    let full = row(mtm, target_object, labels.full_player.as_deref().unwrap_or_default(), TAG_FULL_PLAYER);
+    unsafe { full.setHidden(labels.full_player.is_none()) };
+    menu.addItem(&full);
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     menu.addItem(&row(mtm, target_object, &labels.quit, TAG_QUIT));
 
@@ -248,6 +258,10 @@ pub fn relabel(labels: &Labels) {
             if let Some(item) = unsafe { menu.itemWithTag(tag) } {
                 unsafe { item.setTitle(&NSString::from_str(title)) };
             }
+        }
+        if let Some(item) = unsafe { menu.itemWithTag(TAG_FULL_PLAYER) } {
+            unsafe { item.setTitle(&NSString::from_str(labels.full_player.as_deref().unwrap_or_default())) };
+            unsafe { item.setHidden(labels.full_player.is_none()) };
         }
     });
 }

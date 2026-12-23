@@ -13,6 +13,13 @@ use crate::NowPlaying;
 use chilpa_mpris::{MediaEvent, PlaybackStatus, TrackMeta};
 use std::collections::VecDeque;
 
+#[cfg(target_os = "macos")]
+use chilpa_appkit::tray::Labels as TrayLabels;
+#[cfg(target_os = "linux")]
+use chilpa_mpris::tray::Labels as TrayLabels;
+#[cfg(windows)]
+use chilpa_winshell::tray::Labels as TrayLabels;
+
 mod launch;
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 use std::time::Duration;
@@ -28,6 +35,8 @@ pub enum WindowRequest {
     Quit,
     /// Quit, asking first when that is wanted: the tray's Quit.
     QuitAsked,
+    /// Leave the mini player for the whole window: the tray's menu.
+    FullPlayer,
     /// A launch brought paths to open as temporary media: come to the
     /// front, and `take_open_request` has them.
     Open,
@@ -69,6 +78,8 @@ pub(crate) struct Desktop {
     #[cfg(windows)]
     win: WinDesktop,
     pub(crate) requests: VecDeque<WindowRequest>,
+    /// Whether the mini player stands for the window, hidden or not.
+    mini_up: bool,
     /// Paths a launch asked to open, until the window takes them.
     pub(crate) opening: Vec<String>,
 }
@@ -234,7 +245,7 @@ impl Chilpa {
             let Some(tell) = self.desktop.tell.clone() else { return };
             let glyph = crate::tray::glyph_of(&self.tray_glyph(), crate::sandbox::prefers_dark());
             let said = crate::tray::said(self.now.playing.then_some(&self.now), self.now.playing && !self.now.paused);
-            let labels = tray_labels();
+            let labels = tray_labels(self.desktop.mini_up);
             self.desktop.tray = chilpa_mpris::tray::spawn(glyph, labels, chilpa_mpris::tray::Said { title: said.0.clone(), lines: said.1.clone() }, move |event| {
                 let _ = tell.try_send(event);
             });
@@ -243,7 +254,7 @@ impl Chilpa {
         #[cfg(target_os = "macos")]
         {
             let Some(tell) = self.desktop.mac.tell.clone() else { return };
-            chilpa_appkit::tray::create(&self.tray_glyph(), &mac_tray_labels(), move |event| {
+            chilpa_appkit::tray::create(&self.tray_glyph(), &tray_labels(self.desktop.mini_up), move |event| {
                 let _ = tell.send(MacAsked::Tray(event));
             });
         }
@@ -255,7 +266,7 @@ impl Chilpa {
             let Some(tell) = self.desktop.win.tell.clone() else { return };
             let said = crate::tray::said(self.now.playing.then_some(&self.now), self.now.playing && !self.now.paused);
             let tell = std::sync::Mutex::new(tell);
-            self.desktop.win.tray = chilpa_winshell::tray::spawn(&self.tray_glyph(), win_tray_labels(), &said.0, &said.1, move |event| {
+            self.desktop.win.tray = chilpa_winshell::tray::spawn(&self.tray_glyph(), tray_labels(self.desktop.mini_up), &said.0, &said.1, move |event| {
                 if let Ok(tell) = tell.lock() {
                     let _ = tell.send(event);
                 }
@@ -292,17 +303,23 @@ impl Chilpa {
         }
     }
 
+    /// The mini player took the window's place, or gave it back.
+    pub fn mini_player_up(&mut self, up: bool) {
+        self.desktop.mini_up = up;
+        self.relabel_tray();
+    }
+
     /// The tray's menu in the language of the moment.
     pub fn relabel_tray(&mut self) {
         #[cfg(target_os = "linux")]
         if let Some(tray) = &self.desktop.tray {
-            tray.relabel(tray_labels());
+            tray.relabel(tray_labels(self.desktop.mini_up));
         }
         #[cfg(target_os = "macos")]
-        chilpa_appkit::tray::relabel(&mac_tray_labels());
+        chilpa_appkit::tray::relabel(&tray_labels(self.desktop.mini_up));
         #[cfg(windows)]
         if let Some(tray) = &self.desktop.win.tray {
-            tray.relabel(win_tray_labels());
+            tray.relabel(tray_labels(self.desktop.mini_up));
         }
     }
 
@@ -372,6 +389,7 @@ impl Chilpa {
                         self.back_pressed(&device, bit_perfect);
                     }
                     Event::ToggleWindow => self.desktop.requests.push_back(WindowRequest::Toggle),
+                    Event::FullPlayer => self.desktop.requests.push_back(WindowRequest::FullPlayer),
                     Event::QuitAsked => self.desktop.requests.push_back(WindowRequest::QuitAsked),
                 }
             }
@@ -461,6 +479,7 @@ impl Chilpa {
                 self.back_pressed(&device, bit_perfect);
             }
             MacAsked::Tray(Event::ToggleWindow) => self.desktop.requests.push_back(WindowRequest::Toggle),
+            MacAsked::Tray(Event::FullPlayer) => self.desktop.requests.push_back(WindowRequest::FullPlayer),
             MacAsked::Tray(Event::QuitAsked) => self.desktop.requests.push_back(WindowRequest::QuitAsked),
             MacAsked::Reopen => self.desktop.requests.push_back(WindowRequest::Raise),
             MacAsked::Media(command) => {
@@ -624,6 +643,7 @@ impl Chilpa {
                 self.set_player_volume(crate::tray::volume_after(now, notches));
             }
             MediaEvent::Quit => self.desktop.requests.push_back(WindowRequest::Quit),
+            MediaEvent::FullPlayer => self.desktop.requests.push_back(WindowRequest::FullPlayer),
             MediaEvent::QuitAsked => self.desktop.requests.push_back(WindowRequest::QuitAsked),
         }
     }
@@ -638,38 +658,16 @@ impl Chilpa {
     }
 }
 
-/// The tray's menu, as it reads now.
-#[cfg(target_os = "linux")]
-fn tray_labels() -> chilpa_mpris::tray::Labels {
-    chilpa_mpris::tray::Labels {
+/// The tray's menu, as it reads now. `mini` offers the way back to the
+/// whole window.
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+fn tray_labels(mini: bool) -> TrayLabels {
+    TrayLabels {
         play_pause: chilpa_i18n::t("Play/Pause"),
         next: chilpa_i18n::t("Next Track"),
         previous: chilpa_i18n::t("Previous Track"),
         show_hide: chilpa_i18n::t("Show/Hide Window"),
-        quit: chilpa_i18n::t("Quit Chilpa"),
-    }
-}
-
-/// The menu-bar item's menu, as it reads now.
-#[cfg(target_os = "macos")]
-fn mac_tray_labels() -> chilpa_appkit::tray::Labels {
-    chilpa_appkit::tray::Labels {
-        play_pause: chilpa_i18n::t("Play/Pause"),
-        next: chilpa_i18n::t("Next Track"),
-        previous: chilpa_i18n::t("Previous Track"),
-        show_hide: chilpa_i18n::t("Show/Hide Window"),
-        quit: chilpa_i18n::t("Quit Chilpa"),
-    }
-}
-
-/// The notification-area menu, as it reads now.
-#[cfg(windows)]
-fn win_tray_labels() -> chilpa_winshell::tray::Labels {
-    chilpa_winshell::tray::Labels {
-        play_pause: chilpa_i18n::t("Play/Pause"),
-        next: chilpa_i18n::t("Next Track"),
-        previous: chilpa_i18n::t("Previous Track"),
-        show_hide: chilpa_i18n::t("Show/Hide Window"),
+        full_player: mini.then(|| chilpa_i18n::t("Back to Full Player")),
         quit: chilpa_i18n::t("Quit Chilpa"),
     }
 }

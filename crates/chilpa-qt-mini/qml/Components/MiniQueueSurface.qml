@@ -21,7 +21,7 @@ Item {
         filterRev: Player.queueRev + ListenList.revision
         playingPath: Player.path
     }
-    Timer { interval: Motion.listenRefresh; running: surface.visible; repeat: true; onTriggered: ListenList.refresh() }
+    Timer { interval: Motion.listenRefresh; running: surface.visible && !!surface.Window.window && surface.Window.window.visible; repeat: true; onTriggered: ListenList.refresh() }
 
     Text {
         anchors.fill: parent

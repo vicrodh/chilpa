@@ -6,10 +6,8 @@ import "../Theme"
 
 // The footer at full and compact scale (02-mini §1.4): the seek bar across
 // the top, the times under it, and the controls row with the volume at
-// the left, the transport in the middle and the capsule at the right. The
-// transport is centered by an invisible box the width of the volume button
-// at the right end, the phantom: drop it and the transport drifts right
-// by half a button. QBZ says so in its own comment.
+// the left, the transport and the heart, and the capsule at the right, all
+// evenly apart (the owner, 2026-12-22).
 Item {
     id: band
 
@@ -79,29 +77,14 @@ Item {
             iconSize: Card.iconVolume[band.tier]
             lightForeground: band.lightForeground
         }
-        // Beside the volume and under its pill. It sits outside the centering
-        // below, so play stays in the card's middle.
-        MiniHeart {
-            id: heart
-            anchors.left: volume.right
-            anchors.verticalCenter: parent.verticalCenter
-            side: Card.button[band.tier]
-            iconSize: Card.iconVolume[band.tier]
-            lightForeground: band.lightForeground
-        }
-        // The phantom: the volume button's width, at the other end.
-        Item {
-            id: phantom
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            width: Card.button[band.tier]
-            height: Card.button[band.tier]
-        }
+        // Eight centers as far apart as each other: the volume, these six and
+        // the folded capsule.
         MiniTransport {
+            anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            x: volume.x + volume.width + Math.round((phantom.x - volume.x - volume.width - width) / 2) // derived: centered between the volume and the phantom
+            step: (controls.width - side / 2 - Card.capsuleTall / 2) / 7 // derived: from the volume's center to the capsule's
+            first: side / 2 + step // derived: one step past the volume
             side: Card.button[band.tier]
-            spacing: Card.gap[band.tier]
             iconShuffle: Card.iconShuffle[band.tier]
             iconSkip: Card.iconSkip[band.tier]
             iconPlay: Card.iconPlay[band.tier]

@@ -161,18 +161,20 @@ Item {
             onClicked: Player.nudge(10)
         }
         // The A-B loop beside the transport, with the extra controls.
-        Parts.LoopButton {
+        LoopButton {
             anchors.verticalCenter: parent.verticalCenter
             visible: SettingsModel.extraControls && !Cast.active
         }
         IconButton {
             anchors.verticalCenter: parent.verticalCenter
+            objectName: "playerRepeat"
             tip: I18n.tr("Repeat", I18n.rev)
             glyph: Player.repeat === 2 ? Icons.repeatOnce : Icons.repeat
             size: Metrics.button26
             tone: Player.repeat > 0 ? "accent" : "secondary"
             onClicked: Player.cycleRepeat()
         }
+        PlayingHeart { anchors.verticalCenter: parent.verticalCenter; size: Metrics.button26 }
     }
 
     Row {
@@ -182,7 +184,6 @@ Item {
         anchors.verticalCenter: body.verticalCenter
         spacing: Metrics.gap4
 
-        PlayingHeart { anchors.verticalCenter: parent.verticalCenter }
         // How the window looks: today the background behind it; the other
         // views of the player join this menu as they come.
         IconButton {

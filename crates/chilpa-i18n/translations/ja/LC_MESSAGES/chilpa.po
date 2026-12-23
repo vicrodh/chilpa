@@ -1146,6 +1146,9 @@ msgstr "10秒戻る"
 msgid "Back button"
 msgstr "戻るボタン"
 
+msgid "Back to Full Player"
+msgstr "フルプレーヤーに戻る"
+
 msgid "Back to plugins"
 msgstr "プラグインに戻る"
 

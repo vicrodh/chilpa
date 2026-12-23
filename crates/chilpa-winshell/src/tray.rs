@@ -47,6 +47,8 @@ pub enum Event {
     Previous,
     /// Show the window if it is hidden, hide it if it is in sight.
     ToggleWindow,
+    /// Leave the mini player for the whole window.
+    FullPlayer,
     /// Quit, asking first when that is wanted.
     QuitAsked,
 }
@@ -58,6 +60,8 @@ pub struct Labels {
     pub next: String,
     pub previous: String,
     pub show_hide: String,
+    /// The way back to the whole window, only while the mini player is up.
+    pub full_player: Option<String>,
     pub quit: String,
 }
 
@@ -75,6 +79,7 @@ const MENU_NEXT: u32 = 1002;
 const MENU_PREVIOUS: u32 = 1003;
 const MENU_SHOW_HIDE: u32 = 1004;
 const MENU_QUIT: u32 = 1005;
+const MENU_FULL_PLAYER: u32 = 1006;
 
 static LIGHT: &[u8] = include_bytes!("../../chilpa-mpris/icons/tray-light-64.png");
 static DARK: &[u8] = include_bytes!("../../chilpa-mpris/icons/tray-dark-64.png");
@@ -306,15 +311,15 @@ fn show_menu(on: &OnThread, x: i32, y: i32) {
         Ok(state) => state.labels.clone(),
         Err(_) => return,
     };
-    let rows = [
+    let mut rows = vec![
         (MENU_PLAY_PAUSE, wide(&labels.play_pause)),
         (MENU_PREVIOUS, wide(&labels.previous)),
         (MENU_NEXT, wide(&labels.next)),
         (0, Vec::new()),
         (MENU_SHOW_HIDE, wide(&labels.show_hide)),
-        (0, Vec::new()),
-        (MENU_QUIT, wide(&labels.quit)),
     ];
+    rows.extend(labels.full_player.iter().map(|label| (MENU_FULL_PLAYER, wide(label))));
+    rows.extend([(0, Vec::new()), (MENU_QUIT, wide(&labels.quit))]);
     // SAFETY: the menu is created, shown and destroyed here; every label
     // outlives the calls that copy it.
     let chosen = unsafe {
@@ -341,6 +346,7 @@ fn show_menu(on: &OnThread, x: i32, y: i32) {
         MENU_NEXT => Event::Next,
         MENU_PREVIOUS => Event::Previous,
         MENU_SHOW_HIDE => Event::ToggleWindow,
+        MENU_FULL_PLAYER => Event::FullPlayer,
         MENU_QUIT => Event::QuitAsked,
         _ => return,
     };

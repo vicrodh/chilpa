@@ -72,6 +72,8 @@ pub struct Labels {
     pub next: String,
     pub previous: String,
     pub show_hide: String,
+    /// The way back to the whole window, only while the mini player is up.
+    pub full_player: Option<String>,
     pub quit: String,
 }
 
@@ -127,15 +129,16 @@ impl Tray for Item {
         let entry = |label: &str, event: MediaEvent| -> MenuItem<Self> {
             StandardItem { label: label.to_owned(), activate: Box::new(move |item: &mut Self| (item.tell)(event.clone())), ..Default::default() }.into()
         };
-        vec![
+        let mut rows = vec![
             entry(&self.labels.play_pause, MediaEvent::Toggle),
             entry(&self.labels.next, MediaEvent::Next),
             entry(&self.labels.previous, MediaEvent::Previous),
             MenuItem::Separator,
             entry(&self.labels.show_hide, MediaEvent::ToggleWindow),
-            MenuItem::Separator,
-            entry(&self.labels.quit, MediaEvent::QuitAsked),
-        ]
+        ];
+        rows.extend(self.labels.full_player.iter().map(|label| entry(label, MediaEvent::FullPlayer)));
+        rows.extend([MenuItem::Separator, entry(&self.labels.quit, MediaEvent::QuitAsked)]);
+        rows
     }
 }
 
@@ -186,6 +189,17 @@ mod tests {
             let sizes: Vec<i32> = pixmaps(variant).iter().map(|icon| icon.width).collect();
             assert_eq!(sizes, [22, 32, 44, 64], "{variant:?}");
         }
+    }
+
+    #[test]
+    fn the_way_back_to_the_whole_window_is_there_only_with_the_mini_player() {
+        let rows = |full: Option<&str>| {
+            let labels = Labels { show_hide: "Show".into(), full_player: full.map(str::to_owned), quit: "Quit".into(), ..Labels::default() };
+            let item = Item { icons: Vec::new(), said: Said::default(), labels, tell: Arc::new(|_| {}) };
+            item.menu().into_iter().filter_map(|row| match row { MenuItem::Standard(row) => Some(row.label), _ => None }).skip(3).collect::<Vec<_>>()
+        };
+        assert_eq!(rows(None), ["Show", "Quit"]);
+        assert_eq!(rows(Some("Full")), ["Show", "Full", "Quit"]);
     }
 
     /// The names say which panel each glyph is for, not what colour it is:

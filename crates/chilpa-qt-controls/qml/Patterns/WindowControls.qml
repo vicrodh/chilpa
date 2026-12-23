@@ -166,6 +166,9 @@ Item {
         return controls.window.visible ? controls.window.close() : Qt.quit()
     }
 
+    // Whether a close keeps Chilpa in the tray.
+    function staysInTray() { return !controls.quitting && Controls.closesToTray() }
+
     function present() {
         controls.window.show()
         controls.window.raise()
@@ -176,12 +179,15 @@ Item {
         // The desktop's media controls, Chilpa launched again, or the tray:
         // 0 come to the front, 1 quit, 2 show if hidden and hide if in sight,
         // 3 quit after asking (the tray's Quit), 4 come to the front for the files
-        // a file manager opened with Chilpa (the screen host opens them).
+        // a file manager opened with Chilpa (the screen host opens them), 5
+        // leave the mini player for the window (the tray's menu).
         function onWindowAsked(what) {
             if (what === 1)
                 return controls.finishQuit()
             if (what === 3)
                 return controls.requestQuit()
+            if (what === 5 && controls.miniOpen)
+                return controls.miniAsked()
             if (controls.miniOpen)
                 return controls.presentMini()
             if (what === 2 && controls.window.visible)
@@ -241,6 +247,9 @@ Item {
 
     QuitQuestion {
         id: question
+        // The window came up to ask; kept open, it gives the place back to
+        // the mini player, in sight or in the tray as it was.
+        onClosed: if (controls.miniOpen && !controls.quitting) controls.window.hide()
         onQuit: (stopAsking) => {
             if (stopAsking)
                 Controls.stopConfirmingQuit()

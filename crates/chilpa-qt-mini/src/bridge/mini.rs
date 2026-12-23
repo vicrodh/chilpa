@@ -103,6 +103,7 @@ impl qobject::Mini {
             return;
         }
         self.as_mut().rust_mut().open = on;
+        app::with(|api| api.mini_player_up(on));
         self.as_mut().open_changed();
     }
 
@@ -164,8 +165,9 @@ impl qobject::Mini {
         app::with(|api| api.like_playing());
     }
 
-    pub fn close_app(mut self: Pin<&mut Self>) {
-        self.as_mut().exit();
+    /// The host answers: it hides the mini player to the tray, or leaves it
+    /// and closes the window.
+    pub fn close_app(self: Pin<&mut Self>) {
         self.close_asked();
     }
 

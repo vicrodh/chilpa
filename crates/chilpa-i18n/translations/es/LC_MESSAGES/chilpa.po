@@ -1148,6 +1148,9 @@ msgstr "Atrás 10 segundos"
 msgid "Back button"
 msgstr "Botón de retroceso"
 
+msgid "Back to Full Player"
+msgstr "Volver al reproductor completo"
+
 msgid "Back to plugins"
 msgstr "Volver a plugins"
 

@@ -7,7 +7,7 @@ import "../Theme"
 
 // The footer at micro scale (02-mini §1.4), where the footer is the whole
 // card: one elided line of title and artist that is also the drag handle,
-// sixteen-pixel controls centered with no phantom, since there is no
+// sixteen-pixel controls centered as a group, since there is no
 // volume here, and a hairline seek with square ends. The capsule sits at
 // the right, centered on the card rather than on the header line, where
 // QBZ's own arithmetic left it high.
@@ -69,19 +69,11 @@ Item {
         anchors.right: parent.right
         height: Card.microControls
 
-        // At the edge, where the transport's own centering does not see it.
-        MiniHeart {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            side: Card.microButton
-            iconSize: Card.microIconShuffle
-            lightForeground: micro.lightForeground
-        }
         MiniTransport {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             side: Card.microButton
-            spacing: Card.microBetween
+            step: Card.microButton + Card.microBetween
             iconShuffle: Card.microIconShuffle
             iconSkip: Card.microIconSkip
             iconPlay: Card.microIconPlay

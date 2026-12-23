@@ -16,6 +16,7 @@ import "../Theme"
 // indicator. A locked volume leaves mute and the slider unusable.
 Rectangle {
     id: control
+    objectName: "miniVolume"
 
     property int side: Metrics.button30
     property int iconSize: Metrics.iconNav
