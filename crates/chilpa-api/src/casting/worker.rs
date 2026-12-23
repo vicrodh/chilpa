@@ -217,6 +217,9 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                 })();
                 if let Err(error) = result {
                     if connection != session.load(Ordering::Acquire) { continue; }
+                    // Play on a track the receiver never came for fails the same way
+                    // its load does, and says the same.
+                    let error = match (&server, published) { (Some(server), Some(before)) => not_reached(error, kind, server, before), _ => error };
                     chilpa_core::trace_playback("cast", "command_failed", format_args!("generation={stamp} command={command} cause={error:?} error={error}"));
                     if disruptive {
                         if let Some(server) = &server { server.revoke(); }

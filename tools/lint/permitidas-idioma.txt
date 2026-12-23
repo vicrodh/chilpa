@@ -490,6 +490,7 @@ json
 xml
 tls
 ipv6
+pv
 lan
 flac
 hexdigit
