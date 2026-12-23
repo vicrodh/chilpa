@@ -63,6 +63,9 @@ jobs:
           cargo test --locked -q -p chilpa-plugin-center --lib
           cargo test --locked -q -p chilpa-revisions --lib
           cargo test --locked -q -p chilpa-bwrap --lib
+          cargo test --locked -q -p chilpa-cast --lib
+          # Against a simulated player: no job has a real one.
+          cargo test --locked -q -p chilpa-bluos --features simulated
           # The network and stream layer (ADR-021 shield), its integration suites included.
           cargo test --locked -q -p chilpa-stream --tests
           # Tag reading and writing. The integration suites write into files

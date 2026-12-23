@@ -32,7 +32,7 @@ Menu {
         }
     }
     entries: (preview ? previewEntries : castState.entries || []).map(function(entry) {
-        const icons = { local: Icons.deviceSpeaker, cast: SourceGlyphs.castAudio, dlna: SourceGlyphs.dlna }
+        const icons = { local: Icons.deviceSpeaker, cast: SourceGlyphs.castAudio, dlna: SourceGlyphs.dlna, bluos: Icons.deviceSpeaker }
         return Object.assign({}, entry, { glyph: icons[entry.icon] || "", family: entry.icon === "cast" || entry.icon === "dlna" ? SourceGlyphs.font : "" })
     })
 
@@ -58,7 +58,16 @@ Menu {
     onChosen: (index) => {
         if (preview) return
         const entry = entries[index]
+        if (entry.act === "address") { address.open(); return }
         Cast.act(entry.act, entry.protocol || "", entry.id || "")
+    }
+    // The menu gave way to the dialog; it comes back to show what answered.
+    CastAddress {
+        id: address
+        onGiven: (text) => {
+            Cast.act("add-address", "bluos", text)
+            if (picker.invokingControl) picker.show(picker.invokingControl)
+        }
     }
     Timer {
         interval: Motion.refresh

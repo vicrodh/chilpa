@@ -7,6 +7,7 @@ const RECEIVER: &str = "urn:x-cast:com.google.cast.receiver";
 const MEDIA: &str = "urn:x-cast:com.google.cast.media";
 const CONNECTION: &str = "urn:x-cast:com.google.cast.tp.connection";
 const HEARTBEAT: &str = "urn:x-cast:com.google.cast.tp.heartbeat";
+const PAUSE_ATTEMPTS: u32 = 5;
 
 pub struct Chromecast {
     stream: native_tls::TlsStream<TcpStream>, request: u64,
@@ -70,7 +71,17 @@ impl RemoteTransport for Chromecast {
         Ok(())
     }
     fn play(&mut self) -> Result<()> { self.media(json!({"type":"PLAY"})).map(|_| ()) }
-    fn pause(&mut self) -> Result<()> { self.media(json!({"type":"PAUSE"})).map(|_| ()) }
+    /// A receiver still opening the track has nothing to pause yet, and says
+    /// so in an answer that is no failure: it is asked again, briefly. One
+    /// that plays nothing any more needs no pause.
+    fn pause(&mut self) -> Result<()> {
+        for attempt in 1..=PAUSE_ATTEMPTS {
+            if self.media(json!({"type":"PAUSE"}))?["type"] != "INVALID_PLAYER_STATE" { return Ok(()); }
+            if !matches!(self.status()?.state, State::Playing | State::Buffering) { return Ok(()); }
+            if attempt < PAUSE_ATTEMPTS { std::thread::sleep(Duration::from_millis(400)); }
+        }
+        Err(Error::Protocol)
+    }
     fn stop(&mut self) -> Result<()> {
         if self.media_session.is_none() { return Ok(()); }
         let result = self.media(json!({"type":"STOP"})).map(|_| ()); self.media_session = None; result
@@ -87,9 +98,11 @@ impl RemoteTransport for Chromecast {
         let state = match entry["playerState"].as_str() {
             Some("PLAYING") => State::Playing, Some("PAUSED") => State::Paused,
             Some("BUFFERING" | "LOADING") => State::Buffering,
-            Some("IDLE") if entry["idleReason"] == "FINISHED" => State::Finished, _ => State::Stopped,
+            Some("IDLE") if entry["idleReason"] == "FINISHED" => State::Finished,
+            // The track it is about to play says so apart.
+            Some("IDLE") if entry["extendedStatus"]["playerState"] == "LOADING" => State::Buffering, _ => State::Stopped,
         };
-        Ok(Status { state, position: entry["currentTime"].as_f64(), duration: entry["media"]["duration"].as_f64(), volume: receiver["status"]["volume"]["level"].as_f64(), muted: receiver["status"]["volume"]["muted"].as_bool(), transport: None })
+        Ok(Status { state, position: entry["currentTime"].as_f64(), duration: entry["media"]["duration"].as_f64(), volume: receiver["status"]["volume"]["level"].as_f64(), muted: receiver["status"]["volume"]["muted"].as_bool(), transport: None, judged: false })
     }
     fn disconnect(&mut self) -> Result<()> {
         if !self.session.is_empty() { self.ask("receiver-0", RECEIVER, json!({"type":"STOP","sessionId":self.session}))?; }

@@ -66,6 +66,26 @@ TestCase {
         compare(Cast.disconnected,false)
         AudioOutput.close()
     }
+    function test_an_address_typed_by_hand_is_asked_and_the_menu_comes_back() {
+        Cast.acts = []
+        Cast.snapshot = JSON.stringify({ entries: [{ act: "address", text: "Add by address" }], footer: [] })
+        picker.show(anchor)
+        tryCompare(picker, "opened", true)
+        const row = entry("address")
+        waitForRendering(row)
+        mouseClick(row, row.width / 2, row.height / 2)
+        let dialog = null
+        tryVerify(() => { dialog = findChild(picker, "castAddress"); return dialog !== null && dialog.opened })
+        compare(Cast.acts.length, 0)
+        const add = findChild(dialog.contentItem, "castAddressAdd")
+        verify(!add.enabled, "nothing was typed")
+        for (const key of " 192.0.2.7") keyClick(key)
+        verify(add.enabled)
+        keyClick(Qt.Key_Return)
+        compare(Cast.acts, [["add-address", "bluos", "192.0.2.7"]])
+        tryCompare(dialog, "visible", false)
+        tryCompare(picker, "opened", true)
+    }
     function test_long_list_stays_in_overlay_and_scrolls() {
         const entries = picker.previewEntries.slice()
         for (let i = 0; i < 30; ++i)

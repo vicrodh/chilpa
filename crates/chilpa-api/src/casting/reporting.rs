@@ -43,7 +43,7 @@ pub(super) struct Listening {
 /// can be read from a report without anything of the track or the device.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Positions {
-    /// The receiver's kind, "cast" or "dlna".
+    /// The receiver's kind, "cast", "dlna" or "bluos".
     pub receiver: &'static str,
     /// Its answers.
     pub reads: u64,

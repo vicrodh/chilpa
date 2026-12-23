@@ -46,12 +46,16 @@ pub struct DlnaPositionInfo {
     pub duration_secs: u64,
     /// PLAYING, PAUSED_PLAYBACK, STOPPED, NO_MEDIA_PRESENT, TRANSITIONING or UNKNOWN.
     pub transport_state: String,
+    /// The address the renderer says it plays, when it says one.
+    pub track_uri: Option<String>,
 }
 
 /// A connected renderer with its AVTransport and RenderingControl services.
 pub struct DlnaConnection {
     name: String,
     connected: bool,
+    /// Built on a Linkplay module (`super::linkplay`).
+    linkplay: bool,
     device_url: Uri,
     transport_service: Option<Service>,
     rendering_control_service: Option<Service>,
@@ -82,7 +86,8 @@ impl DlnaConnection {
             .map_err(|e| DlnaError::Connection(format!("Failed to load device description: {e}")))?;
         let transport_service = find_service_any_version(&parsed_device, "AVTransport");
         let rendering_control_service = find_service_any_version(&parsed_device, "RenderingControl");
-        event("cast.dlna", "connected", format_args!("avt={} rc={}", transport_service.is_some(), rendering_control_service.is_some()));
+        let linkplay = parsed_device.services_iter().any(|service| super::linkplay::is(&service.service_type().to_string()));
+        event("cast.dlna", "connected", format_args!("linkplay={linkplay} avt={} rc={}", transport_service.is_some(), rendering_control_service.is_some()));
         // Clear residual transport state from a previous session or app run. A
         // renderer left mid-playback re-requests its orphaned CurrentURI
         // against the fresh media server (new token: a 403 loop) and reports a
@@ -93,7 +98,7 @@ impl DlnaConnection {
             let _ = Self::run_action(transport, &device_url, "Stop", "<InstanceID>0</InstanceID>", 5).await;
         }
         Ok(Self {
-            name: name.to_string(), connected: true, device_url, transport_service, rendering_control_service,
+            name: name.to_string(), connected: true, linkplay, device_url, transport_service, rendering_control_service,
             current_uri: None, last_set_uri_payload: None, last_volume_sent: None, uri_freshly_set: false,
             is_playing: false, transport_query_failures: AtomicU32::new(0),
         })
@@ -105,6 +110,7 @@ impl DlnaConnection {
         self.is_playing = false;
         event("cast.dlna", "disconnected", format_args!("{}", self.name));
     }
+    pub fn linkplay(&self) -> bool { self.linkplay }
     pub fn is_playing(&self) -> bool { self.is_playing }
     pub fn current_uri(&self) -> Option<&str> { self.current_uri.as_deref() }
     pub fn has_rendering_control(&self) -> bool { self.rendering_control_service.is_some() }
@@ -232,15 +238,26 @@ impl DlnaConnection {
     /// query error or timeout is "not known to be idle", so the URI is never
     /// re-asserted under uncertainty and a paused resume is not disturbed.
     async fn transport_is_idle(transport: &Service, device_url: &Uri) -> bool {
-        match tokio::time::timeout(Duration::from_secs(3), transport.action(device_url, "GetTransportInfo", "<InstanceID>0</InstanceID>")).await {
-            Ok(Ok(response)) => matches!(response.get("CurrentTransportState").map(|s| s.trim().to_ascii_uppercase()).as_deref(), Some("STOPPED") | Some("NO_MEDIA_PRESENT")),
-            _ => false,
-        }
+        matches!(Self::transport_word(transport, device_url).await.as_deref(), Some("STOPPED" | "NO_MEDIA_PRESENT"))
+    }
+    /// The renderer's transport state now; None when it does not say.
+    async fn transport_word(transport: &Service, device_url: &Uri) -> Option<String> {
+        let response = tokio::time::timeout(Duration::from_secs(3), transport.action(device_url, "GetTransportInfo", "<InstanceID>0</InstanceID>")).await.ok()?.ok()?;
+        response.get("CurrentTransportState").map(|s| s.trim().to_ascii_uppercase())
     }
 
     pub async fn pause(&mut self) -> Result<(), DlnaError> {
         let transport = self.transport()?;
-        Self::run_action(transport, &self.device_url, "Pause", "<InstanceID>0</InstanceID>", 10).await?;
+        // A renderer still opening the track refuses Pause (701 "Transition
+        // not available"). Its fault usually comes as a bare HTTP 500, so what
+        // tells the two apart is the transport: opening, it is asked again.
+        const PAUSE_MAX_ATTEMPTS: u32 = 5;
+        for attempt in 1..=PAUSE_MAX_ATTEMPTS {
+            match Self::run_action(transport, &self.device_url, "Pause", "<InstanceID>0</InstanceID>", 10).await {
+                Err(DlnaError::Fault(..)) if attempt < PAUSE_MAX_ATTEMPTS && Self::transport_word(transport, &self.device_url).await.as_deref() == Some("TRANSITIONING") => tokio::time::sleep(Duration::from_millis(200 * u64::from(attempt))).await,
+                result => { result?; break; }
+            }
+        }
         self.is_playing = false;
         Ok(())
     }
@@ -317,7 +334,8 @@ impl DlnaConnection {
             None if self.is_playing => "PLAYING".to_string(),
             None => "PAUSED_PLAYBACK".to_string(),
         };
-        Ok(DlnaPositionInfo { position_secs, duration_secs, transport_state })
+        let track_uri = position_response.get("TrackURI").map(|uri| uri.trim().to_string()).filter(|uri| !uri.is_empty());
+        Ok(DlnaPositionInfo { position_secs, duration_secs, transport_state, track_uri })
     }
 
     fn note_transport_query_failure(&self, reason: &str) {

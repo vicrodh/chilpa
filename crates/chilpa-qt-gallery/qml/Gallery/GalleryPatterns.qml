@@ -33,6 +33,7 @@ TitledFlow {
     QueueTools.SettingsFocus { section: "gallery"; viewport: null; model: null; highlight: null }
     AnalysisUi.AnalysisInventoryDialog { id: inventoryPreview }
     CastPicker { id: castPreview; preview: true }
+    CastAddress { id: castAddressPreview }
     StorageSettingsActions { current: false; visible: false }
     AlbumRecommendations { width: section.width; albumId: 0; shelves: [] }
 
@@ -69,6 +70,7 @@ TitledFlow {
             PillButton { text: "Folder modal"; onClicked: folderEditor.show(0, "", "accent") }
             PillButton { text: "Edit playlist modal"; enabled: false; onClicked: playlistEditor.show(0) }
             PillButton { text: I18n.tr("Play on", I18n.rev); onClicked: castPreview.show(this) }
+            PillButton { text: "Player address modal"; onClicked: castAddressPreview.open() }
             PillButton { text: "Add server modal"; onClicked: serverSetup.open() }
             PillButton { text: "Analysis inventory"; onClicked: inventoryPreview.show() }
             PillButton { text: "Removed albums"; onClicked: removedAlbums.open(); FolderPieces.RemovedAlbumsDialog { id: removedAlbums } }

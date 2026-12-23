@@ -1,4 +1,5 @@
-use chilpa_cast::{State, Status};
+//! When a track is over, for a renderer whose transport does not judge it.
+use crate::{trace::event, State, Status};
 use std::time::{Duration, Instant};
 
 /// How close the renderer must get to the end before a DLNA STOPPED counts
@@ -13,7 +14,7 @@ const PREMATURE_STOP_POLLS_MAX: u32 = 4;
 /// no STOPPED before the track is treated as ended.
 const END_STALL_POLLS_MAX: u32 = 5;
 
-pub(super) struct End {
+pub struct End {
     started: Instant, seen_playing: bool, maximum: f64, previous: f64, stopped: u8, frozen: u8, duration: f64,
     /// The last duration the renderer reported.
     reported: f64,
@@ -32,7 +33,7 @@ impl Renderer {
         let near_end = duration <= 0.0 || !position_reliable || self.max_position >= duration - END_GUARD_SECS;
         if stopped && self.saw_playing && !near_end {
             self.premature_stop_polls += 1;
-            chilpa_core::trace_playback("cast", "premature_stop", format_args!("polls={}/{PREMATURE_STOP_POLLS_MAX} state={state} max_position={:.1} duration={duration:.1}", self.premature_stop_polls, self.max_position));
+            event("cast", "premature_stop", format_args!("polls={}/{PREMATURE_STOP_POLLS_MAX} state={state} max_position={:.1} duration={duration:.1}", self.premature_stop_polls, self.max_position));
         } else if !stopped { self.premature_stop_polls = 0; }
         let persistent_stop = self.premature_stop_polls >= PREMATURE_STOP_POLLS_MAX;
         // A renderer that reaches the last seconds and freezes its RelTime
@@ -46,7 +47,7 @@ impl Renderer {
             self.stall_polls >= END_STALL_POLLS_MAX
         };
         if stalled_at_end && self.saw_playing && !self.ended {
-            chilpa_core::trace_playback("cast", "end_stall", format_args!("polls={} state={state} position={position:.1} duration={duration:.1}", self.stall_polls));
+            event("cast", "end_stall", format_args!("polls={} state={state} position={position:.1} duration={duration:.1}", self.stall_polls));
         }
         let ended = ((stopped && (near_end || persistent_stop)) || stalled_at_end) && self.saw_playing && !self.ended;
         if state == "PLAYING" { self.ended = false; } else if ended { self.ended = true; }
@@ -73,7 +74,7 @@ impl End {
         if let Some(state) = status.transport.as_deref() {
             return self.renderer.tick(state, status.position.unwrap_or(0.0), duration);
         }
-        if status.state == State::Finished { return true; }
+        if status.judged || status.state == State::Finished { return status.state == State::Finished; }
         if status.state == State::Playing { self.seen_playing = true; }
         let position = status.position.unwrap_or(0.0);
         self.maximum = self.maximum.max(position);
@@ -97,6 +98,7 @@ mod tests {
         assert!(!end.tick(&Status { state: State::Stopped, ..Default::default() }));
         for _ in 0..10 { assert!(!end.tick(&Status { state: State::Paused, position: Some(96.0), ..Default::default() })); }
         let mut ended = false;
+        for _ in 0..9 { assert!(!end.tick(&Status { state: State::Playing, position: Some(96.0), judged: true, ..Default::default() }), "its transport judges the end"); }
         for _ in 0..6 { ended |= end.tick(&Status { state: State::Playing, position: Some(96.0), ..Default::default() }); }
         assert!(ended);
     }

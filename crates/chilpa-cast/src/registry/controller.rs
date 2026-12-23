@@ -12,11 +12,15 @@ pub trait Network: Send + Sync + 'static {
     fn describe(&self, location: &str, limit: Duration) -> Result<Device>;
     /// The description addresses that answer one SSDP search.
     fn search(&self, window: Duration, running: &AtomicBool) -> Result<Vec<String>>;
+    /// The description addresses of the BluOS players that answer one search.
+    fn players(&self, window: Duration, running: &AtomicBool) -> Result<Vec<String>> { let _ = (window, running); Ok(Vec::new()) }
     /// Cast receivers as they resolve. Returns once the window has run its
     /// course, or sooner when `found` returns false or `running` clears.
     fn browse(&self, window: Duration, running: &AtomicBool, found: &mut dyn FnMut(Sighting) -> bool) -> Result<()>;
 }
 
+/// The protocols, in the order they are searched.
+const PROTOCOLS: [Kind; 3] = [Kind::Dlna, Kind::Chromecast, Kind::Bluos];
 /// Description reads in flight, checks and discovery together.
 pub const PROBES: usize = 2;
 pub const PROBE_LIMIT: Duration = Duration::from_secs(2);
@@ -39,7 +43,7 @@ enum Purpose { Check, Repair, Discover }
 enum Event {
     Loaded(std::result::Result<Option<Vec<Stored>>, Unusable>),
     Answered { operation: u64, generation: u64, result: Result<Device> },
-    Located { operation: u64, generation: u64, result: Result<Vec<String>> },
+    Located { protocol: Kind, operation: u64, generation: u64, result: Result<Vec<String>> },
     Sighted { operation: u64, generation: u64, sighting: Sighting },
     Browsed { operation: u64, generation: u64, exhausted: bool, failed: bool },
 }
@@ -49,9 +53,14 @@ struct Queued { operation: u64, job: Job }
 /// what was forgotten after that stays out of its answers.
 struct Run { operation: u64, purpose: Purpose, until: Instant, located: bool, requested: u64 }
 #[derive(Default)]
-struct Scan { alive: Arc<AtomicBool>, running: Arc<AtomicBool>, run: Option<Run>, want: Option<Purpose>, requested: u64, started: Option<Instant> }
+struct Scan {
+    alive: Arc<AtomicBool>, running: Arc<AtomicBool>, run: Option<Run>, want: Option<Purpose>, requested: u64, started: Option<Instant>,
+    /// A repair search is due once it may go out; the last search launched.
+    owed: bool, last: Option<u64>,
+}
 impl Scan {
     fn cancel(&mut self) { self.running.store(false, Ordering::Release); self.run = None; self.want = None; }
+    fn busy(&self) -> bool { self.alive.load(Ordering::Acquire) }
     /// A check or a repair joining a search that already waits does not make
     /// that search any newer.
     fn ask(&mut self, purpose: Purpose, at: u64) {
@@ -68,7 +77,9 @@ impl Drop for Alive { fn drop(&mut self) { self.0.store(false, Ordering::Release
 
 /// What the host has to tell the person. Each is one flag, never a log.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Notices { pub kept: Option<Unusable>, pub unsaved: bool, pub full: bool, pub search_failed: bool }
+pub struct Notices { pub kept: Option<Unusable>, pub unsaved: bool, pub full: bool, pub search_failed: bool,
+    /// Nothing that belongs in the list answered at the address given by hand.
+    pub unanswered: bool }
 /// What a choice made earlier came to.
 #[derive(Debug)]
 pub enum Outcome { Connect(Device), Unreachable(EndpointKey) }
@@ -84,15 +95,15 @@ pub struct Controller {
     /// The network generation: offline, online and wake each start another.
     /// It is unrelated to any playback generation.
     generation: Arc<AtomicU64>, probing: Arc<AtomicUsize>,
-    upnp: Scan, cast: Scan,
+    upnp: Scan, cast: Scan, bluos: Scan,
     queue: VecDeque<Queued>, flying: HashMap<u64, Job>, operations: u64,
     online: bool, open: bool, loaded: bool, replace: bool,
     /// Nothing was ever stored: the first opening may search by itself.
     /// A list emptied by hand, in this process or an earlier one, may not.
     first_use: bool, emptied: bool,
-    /// A write failed and has not been made good; a repair search is due;
-    /// when the last Cast browse could not even start.
-    unwritten: bool, repair_owed: bool, browse_failed: Option<Instant>,
+    /// A write failed and has not been made good; when the last Cast browse
+    /// could not even start.
+    unwritten: bool, browse_failed: Option<Instant>,
     pass_until: Option<Instant>, recheck: Option<Instant>, searched: Option<Instant>,
     intent: Option<(EndpointKey, Instant)>, active: Option<EndpointKey>,
     /// Forgotten keys with the operation counter at that moment: nothing
@@ -114,22 +125,23 @@ impl Controller {
             Writer::new(path)
         });
         Self { registry: Registry::default(), network, writer, sender, events, generation: Default::default(), probing: Default::default(),
-            upnp: Scan::default(), cast: Scan::default(), queue: VecDeque::new(), flying: HashMap::new(), operations: 0,
-            online: true, open: false, loaded, replace: false, first_use: loaded, emptied: false, unwritten: false, repair_owed: false, browse_failed: None, pass_until: None, recheck: None, searched: None, intent: None, active: None,
+            upnp: Scan::default(), cast: Scan::default(), bluos: Scan::default(), queue: VecDeque::new(), flying: HashMap::new(), operations: 0,
+            online: true, open: false, loaded, replace: false, first_use: loaded, emptied: false, unwritten: false, browse_failed: None, pass_until: None, recheck: None, searched: None, intent: None, active: None,
             forgotten: HashMap::new(), clock: None, notices, outcomes: Vec::new() }
     }
     pub fn registry(&self) -> &Registry { &self.registry }
     pub fn notices(&self) -> Notices { self.notices }
     /// The stored list has not been read yet: an empty list is not known.
     pub fn loading(&self) -> bool { !self.loaded }
-    pub fn searching(&self) -> bool { self.upnp.discovering() || self.cast.discovering() }
+    pub fn searching(&self) -> bool { self.scans().iter().any(|scan| scan.discovering()) }
     pub fn pending(&self) -> Option<&EndpointKey> { self.intent.as_ref().map(|(key, _)| key) }
     pub fn load(&self) -> Load {
         Load { probes: self.probing.load(Ordering::Acquire), queued: self.queue.len(),
-            scans: usize::from(self.upnp.alive.load(Ordering::Acquire)) + usize::from(self.cast.alive.load(Ordering::Acquire)) }
+            scans: self.scans().iter().filter(|scan| scan.busy()).count() }
     }
     fn generation(&self) -> u64 { self.generation.load(Ordering::Acquire) }
-    fn scan(&mut self, protocol: Kind) -> &mut Scan { match protocol { Kind::Dlna => &mut self.upnp, Kind::Chromecast => &mut self.cast } }
+    fn scans(&self) -> [&Scan; 3] { [&self.upnp, &self.cast, &self.bluos] }
+    fn scan(&mut self, protocol: Kind) -> &mut Scan { match protocol { Kind::Dlna => &mut self.upnp, Kind::Chromecast => &mut self.cast, Kind::Bluos => &mut self.bluos } }
     fn intends(&self, key: &EndpointKey) -> bool { self.intent.as_ref().is_some_and(|(k, _)| k == key) }
 
     /// The picker opened or closed. Opening shows what is known and checks
@@ -141,7 +153,7 @@ impl Controller {
         self.pass_until = None; self.recheck = None;
         let keep = self.intent.as_ref().map(|(key, _)| key.clone());
         self.queue.retain(|q| matches!(&q.job, Job::Probe { key, .. } if Some(key) == keep.as_ref()));
-        for protocol in [Kind::Dlna, Kind::Chromecast] {
+        for protocol in PROTOCOLS {
             if keep.as_ref().is_none_or(|key| key.protocol != protocol) { self.scan(protocol).cancel(); }
         }
         let flying: HashSet<&EndpointKey> = self.flying.values().filter_map(|job| match job { Job::Probe { key, .. } => Some(key), _ => None }).collect();
@@ -178,7 +190,7 @@ impl Controller {
             return;
         }
         let (url, version) = (endpoint.description().map(str::to_string), endpoint.version());
-        let Some(url) = url else { self.repair(now); return };
+        let Some(url) = url else { self.repair(key.protocol, now); return };
         if self.flying.values().any(|job| matches!(job, Job::Probe { key: k, .. } if k == key)) { return; }
         if let Some(at) = self.queue.iter().position(|q| matches!(&q.job, Job::Probe { key: k, .. } if k == key)) {
             if first { if let Some(queued) = self.queue.remove(at) { self.queue.push_front(queued); } }
@@ -191,9 +203,11 @@ impl Controller {
     }
     /// A renderer stopped answering where it was: one search may find where
     /// it went. Reopening the picker does not shorten the wait.
-    fn repair(&mut self, now: Instant) {
-        self.repair_owed = !(self.open && self.online && self.upnp.started.is_none_or(|at| now.saturating_duration_since(at) >= COOLDOWN));
-        if !self.repair_owed { self.upnp.ask(Purpose::Repair, self.operations); }
+    fn repair(&mut self, protocol: Kind, now: Instant) {
+        let (may, at) = (self.open && self.online, self.operations);
+        let scan = self.scan(protocol);
+        scan.owed = !(may && scan.started.is_none_or(|at| now.saturating_duration_since(at) >= COOLDOWN));
+        if !scan.owed { scan.ask(Purpose::Repair, at); }
     }
     fn search(&mut self, now: Instant) {
         self.searched = Some(now);
@@ -201,7 +215,7 @@ impl Controller {
         // A search already out answers for this one too, unless something
         // was forgotten since it was asked for: that needs a search of its own.
         let (at, again) = (self.operations, !self.forgotten.is_empty());
-        for protocol in [Kind::Dlna, Kind::Chromecast] {
+        for protocol in PROTOCOLS {
             let scan = self.scan(protocol);
             if again || scan.run.as_ref().is_none_or(|run| run.purpose != Purpose::Discover) { scan.ask(Purpose::Discover, at); }
         }
@@ -211,9 +225,18 @@ impl Controller {
     pub fn discover(&mut self, now: Instant) -> bool {
         if !self.online { return false; }
         if self.notices.kept == Some(Unusable::Damaged) { self.notices.kept = None; self.replace = true; self.registry.mark_dirty(); }
-        self.notices.full = false;
+        self.notices.full = false; self.notices.unanswered = false;
         self.emptied = false;
         self.search(now);
+        true
+    }
+    /// The person gave an address where a device should be: it is asked once,
+    /// and enters the list if one answers.
+    pub fn add(&mut self, url: String) -> bool {
+        if !self.online || url.len() > MAX_URL { return false; }
+        self.notices.unanswered = false;
+        self.operations += 1;
+        self.queue.push_front(Queued { operation: self.operations, job: Job::Describe { url, scan: self.operations, admit: true, requested: self.operations } });
         true
     }
     /// The person chose this endpoint. With a fresh answer it is ready; if
@@ -256,10 +279,10 @@ impl Controller {
     pub fn network_changed(&mut self) { if self.online { self.reset(); } }
     fn reset(&mut self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
-        self.upnp.cancel(); self.cast.cancel();
+        for protocol in PROTOCOLS { let scan = self.scan(protocol); scan.cancel(); scan.owed = false; }
         // What is still in flight answers for a network that was left.
         self.queue.clear(); self.flying.clear();
-        self.repair_owed = false; self.browse_failed = None;
+        self.browse_failed = None;
         self.registry.invalidate();
         self.pass_until = None; self.recheck = None;
         if let Some((key, _)) = self.intent.take() { self.outcomes.push(Outcome::Unreachable(key)); }
@@ -279,7 +302,7 @@ impl Controller {
         let mut arrived = false;
         // A search thread that had already ended reported everything it ever will.
         let ended = |scan: &Scan| scan.run.as_ref().filter(|_| !scan.alive.load(Ordering::Acquire)).map(|run| run.operation);
-        let (upnp_ended, cast_ended) = (ended(&self.upnp), ended(&self.cast));
+        let ended = [(Kind::Dlna, ended(&self.upnp)), (Kind::Chromecast, ended(&self.cast)), (Kind::Bluos, ended(&self.bluos))];
         let events: Vec<_> = self.events.try_iter().take(EVENTS * 2).collect();
         for event in events {
             match event {
@@ -297,7 +320,11 @@ impl Controller {
                     let Some(job) = self.flying.remove(&operation) else { continue };
                     if generation != self.generation() { continue; }
                     match job {
-                        Job::Describe { admit, requested, .. } => if let Ok(device) = result { sightings.push((device, None, admit, requested)); },
+                        Job::Describe { scan, admit, requested, .. } => match result {
+                            Ok(device) => sightings.push((device, None, admit, requested)),
+                            // An address given by hand is a search of its own.
+                            Err(_) => self.notices.unanswered |= scan == operation,
+                        },
                         Job::Probe { key, version, .. } => {
                             if self.registry.get(&key).is_none_or(|e| e.version() != version) { continue; }
                             match result {
@@ -310,10 +337,12 @@ impl Controller {
                         }
                     }
                 }
-                Event::Located { operation, generation, result } => {
-                    if self.upnp.run.as_ref().is_none_or(|run| run.operation != operation) { continue; }
-                    if generation != self.generation() { self.upnp.run = None; continue; }
-                    let (admit, requested) = self.upnp.run.as_mut().map(|run| { run.located = true; (run.purpose == Purpose::Discover, run.requested) }).unwrap_or_default();
+                Event::Located { protocol, operation, generation, result } => {
+                    let current = self.generation();
+                    let scan = self.scan(protocol);
+                    if scan.run.as_ref().is_none_or(|run| run.operation != operation) { continue; }
+                    if generation != current { scan.run = None; continue; }
+                    let (admit, requested) = scan.run.as_mut().map(|run| { run.located = true; (run.purpose == Purpose::Discover, run.requested) }).unwrap_or_default();
                     let Ok(mut locations) = result else { self.notices.search_failed |= admit; continue };
                     locations.sort(); locations.dedup(); locations.truncate(SEARCH_LIMIT);
                     for url in locations {
@@ -356,8 +385,12 @@ impl Controller {
             let waiting = self.registry.endpoints().iter().any(|e| e.key.protocol == Kind::Chromecast && e.asked().is_some());
             if waiting && !failed { self.cast.ask(Purpose::Check, self.operations); }
         }
-        if cast_ended.is_some() && self.cast.run.as_ref().map(|run| run.operation) == cast_ended { self.cast.run = None; self.unask_receivers(); }
-        if upnp_ended.is_some() && self.upnp.run.as_ref().filter(|run| !run.located).map(|run| run.operation) == upnp_ended { self.upnp.run = None; }
+        for (protocol, operation) in ended {
+            let scan = self.scan(protocol);
+            if operation.is_none() || scan.run.as_ref().filter(|run| !run.located).map(|run| run.operation) != operation { continue; }
+            scan.run = None;
+            if protocol == Kind::Chromecast { self.unask_receivers(); }
+        }
         if orphaned {
             // Every probe thread had ended before this round: what is still
             // listed as in flight will never report.
@@ -366,18 +399,21 @@ impl Controller {
         self.expire(now);
         if self.open && self.recheck.is_none_or(|at| now >= at) { self.refresh_known(now); }
         if arrived { self.first_search(now); }
-        if self.repair_owed && self.open { self.repair(now); }
-        for protocol in [Kind::Dlna, Kind::Chromecast] { self.launch(protocol, now); }
+        for protocol in PROTOCOLS {
+            if self.open && self.scan(protocol).owed { self.repair(protocol, now); }
+            self.launch(protocol, now);
+        }
         self.dispatch();
         self.persist(false);
-        let idle = self.flying.is_empty() && self.queue.is_empty() && self.load().scans == 0 && [&self.upnp, &self.cast].iter().all(|scan| scan.run.is_none() && scan.want.is_none());
+        let idle = self.flying.is_empty() && self.queue.is_empty() && self.load().scans == 0 && self.scans().iter().all(|scan| scan.run.is_none() && scan.want.is_none());
         if idle && self.loaded { self.forgotten.clear(); }
         std::mem::take(&mut self.outcomes)
     }
     fn fail(&mut self, key: &EndpointKey, why: Absence, now: Instant) {
         let was = self.registry.get(key).map(|e| e.answer());
         self.registry.absent(key, why, now);
-        if key.protocol == Kind::Dlna && !matches!(was, Some(Presence::Unavailable(_))) { self.repair(now); }
+        // A receiver is found by its name every time; the others by where they were.
+        if key.protocol != Kind::Chromecast && !matches!(was, Some(Presence::Unavailable(_))) { self.repair(key.protocol, now); }
         self.settle(key, false);
     }
     /// An answer about the chosen endpoint ends the choice, one way or the other.
@@ -401,11 +437,11 @@ impl Controller {
             }
             self.queue = kept;
         }
-        if let Some(run) = self.upnp.run.as_ref().filter(|run| run.located) {
-            let operation = run.operation;
-            if now >= run.until { self.queue.retain(|q| !matches!(&q.job, Job::Describe { scan, .. } if *scan == operation)); }
+        for protocol in [Kind::Dlna, Kind::Bluos] {
+            let Some((operation, until)) = self.scan(protocol).run.as_ref().filter(|run| run.located).map(|run| (run.operation, run.until)) else { continue };
+            if now >= until { self.queue.retain(|q| !matches!(&q.job, Job::Describe { scan, .. } if *scan == operation)); }
             let describing = |job: &Job| matches!(job, Job::Describe { scan, .. } if *scan == operation);
-            if !self.queue.iter().any(|q| describing(&q.job)) && !self.flying.values().any(describing) { self.upnp.run = None; }
+            if !self.queue.iter().any(|q| describing(&q.job)) && !self.flying.values().any(describing) { self.scan(protocol).run = None; }
         }
         if self.intent.as_ref().is_some_and(|(_, until)| now >= *until) {
             if let Some((key, _)) = self.intent.take() { self.outcomes.push(Outcome::Unreachable(key)); }
@@ -434,8 +470,9 @@ impl Controller {
                 for key in stale { self.registry.ask(&key, operation - 1); }
             }
         } else {
-            // A new search replaces what the previous one still had to describe.
-            self.queue.retain(|q| !matches!(&q.job, Job::Describe { .. }));
+            // A new search replaces what the previous one of its protocol
+            // still had to describe.
+            if let Some(before) = self.scan(protocol).last.replace(operation) { self.queue.retain(|q| !matches!(&q.job, Job::Describe { scan, .. } if *scan == before)); }
         }
         let (network, sender, generation, mine) = (self.network.clone(), self.sender.clone(), self.generation.clone(), self.generation());
         let scan = self.scan(protocol);
@@ -443,13 +480,13 @@ impl Controller {
         scan.running = running.clone();
         scan.alive.store(true, Ordering::Release);
         let alive = Alive(scan.alive.clone());
-        let name = if protocol == Kind::Dlna { "chilpa-endpoint-search" } else { "chilpa-endpoint-browse" };
+        let name = if protocol == Kind::Chromecast { "chilpa-endpoint-browse" } else { "chilpa-endpoint-search" };
         let spawned = std::thread::Builder::new().name(name.into()).spawn(move || {
             let _alive = alive;
             let current = || generation.load(Ordering::Acquire) == mine;
-            if protocol == Kind::Dlna {
-                let result = if current() { network.search(SEARCH_WINDOW, &running) } else { Ok(Vec::new()) };
-                let _ = sender.send(Event::Located { operation, generation: mine, result });
+            if protocol != Kind::Chromecast {
+                let result = if !current() { Ok(Vec::new()) } else if protocol == Kind::Dlna { network.search(SEARCH_WINDOW, &running) } else { network.players(BROWSE_WINDOW, &running) };
+                let _ = sender.send(Event::Located { protocol, operation, generation: mine, result });
                 return;
             }
             let window = if purpose == Purpose::Check { CHECK_WINDOW } else { BROWSE_WINDOW };
@@ -517,7 +554,7 @@ impl Drop for Controller {
     /// Threads end on their own deadlines; nobody waits for the network here.
     fn drop(&mut self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
-        self.upnp.cancel(); self.cast.cancel();
+        for protocol in PROTOCOLS { self.scan(protocol).cancel(); }
         self.persist(true);
     }
 }

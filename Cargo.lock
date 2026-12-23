@@ -608,6 +608,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-bluos"
+version = "0.1.5"
+dependencies = [
+ "if-addrs 0.15.0",
+ "mdns-sd",
+ "roxmltree 0.21.1",
+ "socket2",
+ "ureq",
+]
+
+[[package]]
 name = "chilpa-bwrap"
 version = "0.1.5"
 dependencies = [
@@ -625,6 +636,7 @@ dependencies = [
 name = "chilpa-cast"
 version = "0.1.5"
 dependencies = [
+ "chilpa-bluos",
  "chilpa-collate",
  "chilpa-i18n",
  "futures-util",

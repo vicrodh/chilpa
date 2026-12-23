@@ -88,7 +88,10 @@ ALLOWED = {
     # like chilpa-meta: the request is handed in. It is the only crate that
     # names them.
     "chilpa-servers": set(),
-    "chilpa-cast": set(),
+    # BluOS players: their HTTP interface, how they are found and when a track
+    # handed to one is over. It knows nothing of the other renderers.
+    "chilpa-bluos": set(),
+    "chilpa-cast": {"chilpa-bluos"},
     # Los catálogos de traducción. No dependen de nada, y viven aparte del
     # shell a propósito: cambiar de ventana no debe poder romper el idioma.
     "chilpa-i18n": set(),

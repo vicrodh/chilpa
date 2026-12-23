@@ -1,5 +1,5 @@
-use super::{asset, direct::{self, Originals}, end::End};
-use chilpa_cast::{Device, Kind, Metadata, RemoteTransport, Status, media_server::MediaServer};
+use super::{asset, direct::{self, Originals}};
+use chilpa_cast::{end::End, Device, Kind, Metadata, RemoteTransport, Status, media_server::MediaServer};
 use std::{collections::VecDeque, sync::{Arc, atomic::{AtomicU64, Ordering}, mpsc::{self, Receiver, Sender}}, thread::JoinHandle, time::{Duration, Instant}};
 
 pub(super) enum Action { Pause(bool), Seek(f64), Volume(f64), Mute(bool), Stop }
@@ -114,18 +114,15 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             if let Some(mut old) = remote.take() { let _ = old.disconnect(); }
                             if let Some(mut player) = player { player.shutdown(); }
                             if connection != session.load(Ordering::Acquire) { return Ok(()); }
-                            let mut transport: Box<dyn RemoteTransport> = match device.kind {
-                                Kind::Dlna => Box::new(chilpa_cast::dlna::Dlna::connect(&device)?),
-                                Kind::Chromecast => Box::new(chilpa_cast::chromecast::Chromecast::connect(device.address)?),
-                            };
+                            let mut transport = chilpa_cast::connect(&device)?;
                             if connection != session.load(Ordering::Acquire) { let _ = transport.disconnect(); return Ok(()); }
                             // A DLNA connection already stopped what the renderer kept.
                             if transport.loaded() { let _ = transport.stop(); }
                             kind = device.kind;
-                            // A DLNA URL serves until the next track is published, a stop
-                            // or a disconnect revokes it, as the reference player's does;
-                            // a Cast URL also dies the moment the generation moves.
-                            server = Some(if device.kind == Kind::Dlna { MediaServer::start(device.address)? } else { MediaServer::start_guarded(device.address, Some(latest.clone()))? });
+                            // A URL serves until the next track is published, a stop or a
+                            // disconnect revokes it, as the reference player's does; a
+                            // Cast URL also dies the moment the generation moves.
+                            server = Some(MediaServer::start_guarded(device.address, (kind == Kind::Chromecast).then(|| latest.clone()))?);
                             remote = Some(transport);
                             if connection != session.load(Ordering::Acquire) { return Ok(()); }
                             failures = 0;
@@ -149,7 +146,8 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             // server names no file or the renderer refuses it.
                             let found = direct::find(kind, originals.as_deref(), &path);
                             if stamp != latest.load(Ordering::Acquire) { return Ok(()); }
-                            let handed = found.and_then(|found| direct::hand_over(&mut **transport, found));
+                            let pictured = |cover: &asset::Presentation| cover.artwork.as_deref().and_then(|file| server.publish_cover(file)).unwrap_or_default();
+                            let handed = found.and_then(|mut found| { found.metadata.artwork = pictured(&found.presentation); direct::hand_over(&mut **transport, found) });
                             let (metadata, mime, mut presentation) = match handed {
                                 Some(handed) => {
                                     published = None;
@@ -157,7 +155,8 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                                     handed
                                 }
                                 None => {
-                                    let (asset, metadata, presentation) = asset::resolve(&path)?;
+                                    let (asset, mut metadata, presentation) = asset::resolve(&path)?;
+                                    metadata.artwork = pictured(&presentation);
                                     if stamp != latest.load(Ordering::Acquire) { return Ok(()); }
                                     let mime = asset.mime.clone();
                                     chilpa_core::trace_playback("cast", "asset_ready", format_args!("generation={stamp} mime={mime} bytes={}", asset.length));
@@ -171,8 +170,7 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             chilpa_core::trace_playback("cast", "load_accepted", format_args!("generation={stamp} mime={mime}"));
                             if stamp != latest.load(Ordering::Acquire) { server.revoke(); let _ = transport.stop(); return Ok(()); }
                             // Every load is measured: the facade logs it, observed or not.
-                            let receiver = match kind { Kind::Dlna => "dlna", Kind::Chromecast => "cast" };
-                            listening = Some(super::reporting::Listening::new(presentation.playback.take()).on(receiver));
+                            listening = Some(super::reporting::Listening::new(presentation.playback.take()).on(kind.word()));
                             end = Some(End::new(metadata.duration));
                             let _ = events.send((connection, stamp, serial, Event::Loaded(metadata, mime, presentation)));
                             // Like the reference player, I let the renderer open the
@@ -272,7 +270,7 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                 Err(error) => {
                     failures += 1;
                     let error = match (&server, published) { (Some(server), Some(before)) => not_reached(error, kind, server, before), _ => error };
-                    if failures >= 5 {
+                    if failures >= 5 || error.ends_session() {
                         if let Some(mut report) = listening.take() { report.finish("error"); }
                         end = None;
                         resume = None;
@@ -291,11 +289,11 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
     }
 }
 
-/// A Cast receiver that fails a track without ever asking this computer for
+/// A Cast receiver or a BluOS player that fails a track without ever asking this computer for
 /// it did not reach the server: a firewall or another network, not the
 /// format. A DLNA renderer fails for its own reasons before it fetches.
 fn not_reached(error: chilpa_cast::Error, kind: Kind, server: &MediaServer, before: u64) -> chilpa_cast::Error {
-    if kind == Kind::Chromecast && error == chilpa_cast::Error::Unsupported && server.requests() == before {
+    if (error == chilpa_cast::Error::Silent || kind == Kind::Chromecast && error == chilpa_cast::Error::Unsupported) && server.requests() == before {
         return chilpa_cast::Error::NotReached(server.address().port());
     }
     error

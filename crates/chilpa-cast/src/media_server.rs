@@ -31,6 +31,12 @@ impl Cancellation {
 }
 #[derive(Clone)]
 struct Current { id: u64, asset: ExternalAsset, extension: Option<&'static str>, cancellation: Cancellation }
+/// The cover of the track, whole in memory: it is small, and a renderer
+/// takes it in one piece.
+#[derive(Clone)]
+struct Cover { id: u64, mime: &'static str, extension: &'static str, bytes: Arc<Vec<u8>> }
+/// A cover larger than this is not worth a renderer's memory.
+const COVER_LIMIT: u64 = 8 * 1024 * 1024;
 
 pub struct MediaServer {
     address: SocketAddr,
@@ -38,6 +44,7 @@ pub struct MediaServer {
     next_id: AtomicU64,
     generation: Option<Arc<AtomicU64>>,
     current: Arc<Mutex<Option<Current>>>,
+    cover: Arc<Mutex<Option<Cover>>>,
     // One shared epoch cancels current and evicted bodies without retaining a
     // list of past publications. Each request releases its reader on completion.
     epoch: Arc<AtomicU64>,
@@ -68,8 +75,10 @@ impl MediaServer {
         }).map_err(|_| Error::Network)?;
         address.set_port(server.server_addr().to_ip().ok_or(Error::Network)?.port());
         let current = Arc::new(Mutex::new(None));
+        let cover = Arc::new(Mutex::new(None));
         let stopped = Arc::new(AtomicBool::new(false));
         let requests = Arc::new(AtomicU64::new(0));
+        let pictured = cover.clone();
         let (entry, done, expected_token, arrived) = (current.clone(), stopped.clone(), token.clone(), requests.clone());
         let worker = thread::spawn(move || {
             crate::trace::event("cast.http", "started", format_args!("address={address}"));
@@ -79,10 +88,10 @@ impl MediaServer {
                         arrived.fetch_add(1, Ordering::AcqRel);
                         // A slow body must not block a HEAD probe or another seek.
                         // Match the reference server: one thread per request, no cap.
-                        let (entry, token) = (entry.clone(), expected_token.clone());
+                        let (entry, pictured, token) = (entry.clone(), pictured.clone(), expected_token.clone());
                         thread::spawn(move || {
                             let (response, tally) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                                handle_request(&request, &entry, &token)
+                                match cover_request(&request, &pictured, &token) { Some(picture) => (picture, None), None => handle_request(&request, &entry, &token) }
                             })) {
                                 Ok(answer) => answer,
                                 Err(_) => (failure(500, &request, format_args!("handler panicked")), None),
@@ -100,7 +109,7 @@ impl MediaServer {
             }
             crate::trace::event("cast.http", "stopped", format_args!("address={address}"));
         });
-        Ok(Self { address, token, next_id: AtomicU64::new(1), generation, current, epoch: Arc::new(AtomicU64::new(0)), stopped, worker: Some(worker), requests })
+        Ok(Self { address, token, next_id: AtomicU64::new(1), generation, current, cover, epoch: Arc::new(AtomicU64::new(0)), stopped, worker: Some(worker), requests })
     }
     pub fn publish(&self, asset: ExternalAsset) -> Result<String> {
         if asset.length == 0 || asset.mime.contains(['\r', '\n']) { return Err(Error::Asset); }
@@ -118,7 +127,20 @@ impl MediaServer {
         *current = Some(Current { id, asset, extension, cancellation });
         Ok(format!("http://{}/audio/{}/{id}{}", self.address, self.token, extension.map(|e| format!(".{e}")).unwrap_or_default()))
     }
+    /// The address a renderer fetches this picture at, until the next one or
+    /// a revoke. None for a file that is no JPEG or PNG, the two every
+    /// renderer draws, or that is too large.
+    pub fn publish_cover(&self, file: &std::path::Path) -> Option<String> {
+        let mut bytes = Vec::new();
+        std::fs::File::open(file).ok()?.take(COVER_LIMIT + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() as u64 > COVER_LIMIT { return None; }
+        let (mime, extension) = if bytes.starts_with(&[0xff, 0xd8, 0xff]) { ("image/jpeg", "jpg") } else if bytes.starts_with(b"\x89PNG\r\n") { ("image/png", "png") } else { return None };
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        *self.cover.lock().unwrap_or_else(|e| e.into_inner()) = Some(Cover { id, mime, extension, bytes: Arc::new(bytes) });
+        Some(format!("http://{}/audio/{}/{id}/cover.{extension}", self.address, self.token))
+    }
     pub fn revoke(&self) {
+        self.cover.lock().unwrap_or_else(|e| e.into_inner()).take();
         let mut current = self.current.lock().unwrap_or_else(|e| e.into_inner());
         self.epoch.fetch_add(1, Ordering::AcqRel);
         current.take();
@@ -193,6 +215,19 @@ impl Read for CancelledReader {
         }
         read
     }
+}
+/// The answer to a request for a cover; None for any other address.
+fn cover_request(request: &Request, cover: &Mutex<Option<Cover>>, expected_token: &str) -> Option<Response<Box<dyn Read>>> {
+    let path = request.url().split('?').next().unwrap_or_default();
+    let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
+    let ["audio", token, id, name] = parts[..] else { return None };
+    let found = cover.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        .filter(|cover| token == expected_token && id == cover.id.to_string() && name == format!("cover.{}", cover.extension));
+    let Some(cover) = found else { return Some(failure(404, request, format_args!("no such cover"))) };
+    if !matches!(request.method(), Method::Get | Method::Head) { return Some(failure(405, request, format_args!("unsupported method {}", request.method()))); }
+    let length = cover.bytes.len();
+    let bytes = if request.method() == &Method::Head { Vec::new() } else { cover.bytes.to_vec() };
+    Some(Response::new(StatusCode(200), vec![header("Content-Type", cover.mime)], Box::new(io::Cursor::new(bytes)) as Box<dyn Read>, Some(length), None).with_chunked_threshold(usize::MAX))
 }
 fn handle_request(request: &Request, current: &Mutex<Option<Current>>, expected_token: &str) -> (Response<Box<dyn Read>>, Option<Tally>) {
     crate::trace::event("cast.http", "request", format_args!("method={} peer={:?} path={}", request.method(), request.remote_addr(), crate::trace::redact(request.url())));

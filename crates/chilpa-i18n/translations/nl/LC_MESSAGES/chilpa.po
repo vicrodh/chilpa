@@ -4,6 +4,30 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "Add a BluOS player"
+msgstr "Een BluOS-speler toevoegen"
+
+msgid "Add a BluOS player by address…"
+msgstr "Een BluOS-speler toevoegen op adres…"
+
+msgid "Another app is using this player now. Chilpa disconnected from it."
+msgstr "Een andere app gebruikt deze speler nu. Chilpa heeft de verbinding verbroken."
+
+msgid "BluOS (experimental)"
+msgstr "BluOS (experimenteel)"
+
+msgid "No BluOS player answered at that address."
+msgstr "Er heeft geen BluOS-speler op dat adres geantwoord."
+
+msgid "Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."
+msgstr "Spelers in een stereopaar stoppen WAV-nummers meteen na het begin. Speel dit nummer af als FLAC of hef het paar op."
+
+msgid "Type the player's IP address, like 192.168.0.20."
+msgstr "Typ het IP-adres van de speler, zoals 192.168.0.20."
+
+msgid "Type the player's IP address. Your router and the BluOS app both show it."
+msgstr "Typ het IP-adres van de speler. Je router en de BluOS-app tonen het allebei."
+
 msgid "\"{}\" brings nothing today"
 msgstr "‘{}' brengt vandaag niets"
 

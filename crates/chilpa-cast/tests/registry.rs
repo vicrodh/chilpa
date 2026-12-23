@@ -6,7 +6,7 @@ use std::{collections::HashMap, path::Path, sync::{atomic::{AtomicBool, Ordering
 #[derive(Default)]
 struct Wire {
     at: HashMap<String, Device>, located: Vec<String>, receivers: Vec<Sighting>,
-    hold_describe: bool, hold_search: bool, hold_browse: bool, fail_search: bool, calls: Vec<String>,
+    players: Vec<String>, hold_describe: bool, hold_search: bool, hold_browse: bool, fail_search: bool, calls: Vec<String>,
 }
 #[derive(Default)]
 struct Fixture { wire: Mutex<Wire>, turn: Condvar }
@@ -28,6 +28,11 @@ impl Network for Fixture {
         wire.calls.push("search".into());
         while wire.hold_search { wire = self.turn.wait(wire).unwrap(); }
         if wire.fail_search { Err(Error::Network) } else { Ok(wire.located.clone()) }
+    }
+    fn players(&self, _window: Duration, _running: &AtomicBool) -> Result<Vec<String>> {
+        let mut wire = self.wire.lock().unwrap();
+        wire.calls.push("players".into());
+        Ok(wire.players.clone())
     }
     fn browse(&self, _window: Duration, _running: &AtomicBool, found: &mut dyn FnMut(Sighting) -> bool) -> Result<()> {
         let mut wire = self.wire.lock().unwrap();
@@ -272,7 +277,7 @@ fn quick_reopening_stays_within_its_threads_and_the_forgotten_stay_forgotten() {
         bench.at = Duration::from_secs(80) + Duration::from_millis(round * 50);
         bench.open(); bench.controller.discover(bench.now()); bench.pump();
         let load = bench.controller.load();
-        assert!(load.probes <= PROBES && load.scans <= 2, "reopening must not add threads: {load:?}");
+        assert!(load.probes <= PROBES && load.scans <= 3, "reopening must not add threads: {load:?}");
         bench.close(); bench.pump();
     }
     assert!(fixture.count("search") <= searches + 1, "a cancelled search still holds its place");
@@ -515,7 +520,7 @@ fn many_cycles_end_with_nothing_in_flight_and_the_same_rows() {
         if cycle % 30 == 0 { assert!(bench.controller.discover(bench.now())); }
         bench.until(|c| c.load() == Load::default());
         let load = bench.controller.load();
-        assert!(load.probes <= PROBES && load.scans <= 2 && load.queued <= 2, "cycle {cycle}: {load:?}");
+        assert!(load.probes <= PROBES && load.scans <= 3 && load.queued <= 2, "cycle {cycle}: {load:?}");
     }
     bench.settle();
     assert_eq!(bench.controller.load(), Load::default());
@@ -524,4 +529,67 @@ fn many_cycles_end_with_nothing_in_flight_and_the_same_rows() {
     assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), written, "and write nothing");
     assert!(bench.outcomes.is_empty());
     assert_eq!(fixture.count("search"), 1 + 6, "only the searches asked for by hand");
+}
+
+fn player(mac: &str, name: &str, address: &str) -> Device {
+    let address = address.parse().unwrap();
+    Device { id: mac.into(), name: name.into(), model: "Player".into(), kind: Kind::Bluos, address, description: chilpa_bluos::location(address) }
+}
+fn bluos(mac: &str) -> EndpointKey { EndpointKey::new(Kind::Bluos, mac) }
+/// A fixture with one BluOS player at an address, and a bench that found it.
+fn found_player(path: Option<&Path>) -> (Arc<Fixture>, Bench) {
+    let fixture = Arc::new(Fixture::default());
+    let device = player("00:00:5e:00:53:01", "Study", "192.0.2.3:11000");
+    fixture.edit(|w| { w.players = vec![device.description.clone()]; w.at.insert(device.description.clone(), device); });
+    let mut bench = Bench::new(path, &fixture);
+    bench.open(); bench.controller.discover(bench.now()); bench.settle();
+    assert_eq!(bench.names(), ["Study"]);
+    (fixture, bench)
+}
+#[test]
+fn a_player_is_found_remembered_and_still_leaves_an_older_version_its_own_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("network-endpoints.json");
+    let (fixture, mut bench) = found_player(Some(&path));
+    fixture.edit(|w| {
+        w.at.insert("http://192.0.2.1/a.xml".into(), renderer("uuid:a", "Hall", "http://192.0.2.1/a.xml"));
+        w.located = vec!["http://192.0.2.1/a.xml".into()];
+    });
+    bench.controller.discover(bench.now()); bench.settle();
+    drop(bench);
+    let bytes = std::fs::read(&path).unwrap();
+    let kept = parse(&bytes).unwrap();
+    assert_eq!(kept.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Hall", "Study"]);
+    let document: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let protocols: Vec<_> = document["endpoints"].as_array().unwrap().iter().map(|e| e["protocol"].as_str().unwrap()).collect();
+    assert_eq!(protocols, ["upnp"], "a version without BluOS would call the file damaged");
+}
+#[test]
+fn a_player_that_moved_is_found_again_by_its_own_search_and_connects_once_chosen() {
+    let (fixture, mut bench) = found_player(None);
+    let moved = player("00:00:5e:00:53:01", "Study", "192.0.2.30:11000");
+    fixture.edit(|w| { w.at.clear(); w.players = vec![moved.description.clone()]; w.at.insert(moved.description.clone(), moved); });
+    let searches = fixture.count("search");
+    bench.at = Duration::from_secs(40);
+    bench.controller.select(&bluos("00:00:5e:00:53:01"), bench.now());
+    bench.until(|c| c.registry().endpoints()[0].description() == Some("http://192.0.2.30:11000/SyncStatus"));
+    bench.settle();
+    assert_eq!(bench.presence(&bluos("00:00:5e:00:53:01")), Some(Presence::Reachable));
+    assert_eq!(fixture.count("search"), searches, "a player that moved is no reason to look for DLNA renderers");
+}
+#[test]
+fn an_address_given_by_hand_enters_the_list_or_says_nobody_answered() {
+    let fixture = Arc::new(Fixture::default());
+    let mut bench = Bench::new(None, &fixture);
+    let device = player("00:00:5e:00:53:02", "Attic", "192.0.2.4:11000");
+    let url = device.description.clone();
+    assert!(bench.controller.add(url.clone()));
+    bench.settle();
+    assert!(bench.controller.notices().unanswered && bench.names().is_empty());
+    fixture.edit(|w| { w.at.insert(url.clone(), device); });
+    assert!(bench.controller.add(url));
+    bench.settle();
+    assert!(!bench.controller.notices().unanswered);
+    assert_eq!(bench.names(), ["Attic"]);
+    assert_eq!(bench.connects(), 0, "adding a player never connects it");
 }

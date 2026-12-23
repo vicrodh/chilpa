@@ -14,7 +14,7 @@ pub use lan::Lan;
 use crate::{Device, Kind};
 use std::time::{Duration, Instant};
 
-/// Endpoints remembered across both protocols, and within one.
+/// Endpoints remembered across the protocols, and within one.
 pub const MAX_ENDPOINTS: usize = 256;
 pub const MAX_PER_PROTOCOL: usize = 128;
 pub const MAX_ID: usize = 1024;
@@ -25,7 +25,8 @@ pub const MAX_LOCATORS: usize = 4;
 pub const FRESH: Duration = Duration::from_secs(30);
 
 /// The protocol and the identifier the device gives itself under it: the
-/// UDN of a UPnP renderer, the TXT `id` of a Cast receiver. Both fields are
+/// UDN of a UPnP renderer, the TXT `id` of a Cast receiver, the MAC of a
+/// BluOS player. Both fields are
 /// compared everywhere; the same text under two protocols is two endpoints.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct EndpointKey { pub protocol: Kind, pub stable_id: String }
@@ -34,8 +35,8 @@ impl EndpointKey {
     pub fn of(device: &Device) -> Self { Self::new(device.kind, device.id.clone()) }
 }
 /// The name a protocol is stored and exchanged under.
-pub fn protocol_name(kind: Kind) -> &'static str { match kind { Kind::Dlna => "upnp", Kind::Chromecast => "cast" } }
-pub fn protocol_named(name: &str) -> Option<Kind> { match name { "upnp" => Some(Kind::Dlna), "cast" => Some(Kind::Chromecast), _ => None } }
+pub fn protocol_name(kind: Kind) -> &'static str { match kind { Kind::Dlna => "upnp", Kind::Chromecast => "cast", Kind::Bluos => "bluos" } }
+pub fn protocol_named(name: &str) -> Option<Kind> { match name { "upnp" => Some(Kind::Dlna), "cast" => Some(Kind::Chromecast), "bluos" => Some(Kind::Bluos), _ => None } }
 
 /// Where an endpoint was last found. A hint to ask again, never proof of
 /// who answers there.
@@ -112,7 +113,7 @@ impl Registry {
         let (name, model) = (clipped(&device.name), clipped(&device.model));
         let mut locators = Vec::new();
         match device.kind {
-            Kind::Dlna => locators.push(Locator::Description(device.description.clone())),
+            Kind::Dlna | Kind::Bluos => locators.push(Locator::Description(device.description.clone())),
             Kind::Chromecast => {
                 locators.push(Locator::Address(std::net::SocketAddr::new(device.address.ip(), device.address.port()).to_string()));
                 if let Some(fullname) = fullname.filter(|f| !f.is_empty() && f.len() <= MAX_ID) { locators.push(Locator::Mdns(fullname.into())); }

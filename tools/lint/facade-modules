@@ -29,7 +29,7 @@ ROOT_FILES = {"lib"}
 
 # The facade's size on 2026-12-22, when the lock came in with the branches
 # that were already written.
-MAX_LOC_FACADE_RUST = 151_084
+MAX_LOC_FACADE_RUST = 150_950
 
 
 def module_of(name):
