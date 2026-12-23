@@ -222,9 +222,19 @@ TestCase {
         verify(heart !== null && heart.able)
         verify(!heart.active)
         const play = findChild(card, "miniPlay")
-        compare(Math.round(play.mapToItem(card, play.width / 2, 0).x), Math.round(card.width / 2), "play stays in the middle")
-        const shuffle = findChild(card, "miniShuffle")
-        verify(heart.mapToItem(card, heart.width, 0).x <= shuffle.mapToItem(card, 0, 0).x, "the heart leaves the transport its room")
+        const line = play.parent.children.filter(child => child.glyph !== undefined)
+        compare(line.length, 6)
+        compare(line[5], heart, "the heart comes after repeat")
+        const middle = item => item.mapToItem(card, item.width / 2, 0).x
+        const centers = line.map(middle)
+        if (data.surface > 0) {
+            const capsule = findChild(card, "miniWindowControls")
+            tryCompare(capsule, "width", Card.capsuleTall)
+            centers.unshift(middle(findChild(card, "miniVolume")))
+            centers.push(middle(capsule))
+        }
+        const steps = centers.slice(1).map((x, at) => x - centers[at])
+        verify(Math.max(...steps) - Math.min(...steps) <= 1, "evenly apart: " + steps)
         mouseClick(heart)
         verify(Ratings.favorites["track:7"], "a click marks what plays")
         verify(heart.active)

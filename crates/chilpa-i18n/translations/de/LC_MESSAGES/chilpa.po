@@ -1172,6 +1172,9 @@ msgstr "10 Sekunden zurück"
 msgid "Back button"
 msgstr "Zurück-Taste"
 
+msgid "Back to Full Player"
+msgstr "Zurück zum vollständigen Player"
+
 msgid "Back to plugins"
 msgstr "Zurück zu Plugins"
 

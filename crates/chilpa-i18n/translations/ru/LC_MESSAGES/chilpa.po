@@ -1174,6 +1174,9 @@ msgstr "Назад на 10 секунд"
 msgid "Back button"
 msgstr "Кнопка «Назад»"
 
+msgid "Back to Full Player"
+msgstr "Вернуться к полному плееру"
+
 msgid "Back to plugins"
 msgstr "Назад к плагинам"
 

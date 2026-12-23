@@ -61,6 +61,7 @@ jobs:
           python3 scripts/run-api-tests-isolated.py -- cargo test --locked -q -p chilpa-api --lib
           cargo test --locked -q -p chilpa-discord --lib
           cargo test --locked -q -p chilpa-plugin-center --lib
+          cargo test --locked -q -p chilpa-revisions --lib
           cargo test --locked -q -p chilpa-bwrap --lib
           cargo test --locked -q -p chilpa-cast --lib
           # Against a simulated player: no job has a real one.

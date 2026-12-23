@@ -1,7 +1,7 @@
 //! I publish content changes separately from cache timestamps and artwork.
 
 use super::{store::{Card, Shelf, Track}, Catalog};
-use std::sync::{atomic::Ordering, Arc};
+use std::sync::Arc;
 use std::hash::{Hash, Hasher};
 
 pub(super) fn same_card(a: &Card, b: &Card) -> bool {
@@ -45,6 +45,11 @@ impl EntityRevision {
 
 impl Catalog {
     pub(super) fn publish(&self, status_changed: bool) {
+        if self.take_change() || status_changed { self.revisions.content(); }
+    }
+
+    /// Whether the store moved since this was last asked.
+    pub(super) fn take_change(&self) -> bool {
         let mut inner = self.lock();
         let before = &inner.published;
         let changed = !inner.store.cards.changed_keys(&before.cards, same_card).is_empty()
@@ -52,8 +57,7 @@ impl Catalog {
             || !inner.store.shelves.changed_keys(&before.shelves, same_shelf).is_empty()
             || inner.store.drawn != before.drawn || inner.store.names != before.names;
         inner.published = inner.store.snapshot();
-        drop(inner);
-        if changed || status_changed { self.content_rev.fetch_add(1, Ordering::Relaxed); }
+        changed
     }
 
     pub(crate) fn entity_revision(&self, id: i64) -> (i32, i32) {

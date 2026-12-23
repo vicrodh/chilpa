@@ -60,7 +60,7 @@ mod retention_tests;
 
 use crate::plugins::Plugins;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use store::Store;
@@ -195,10 +195,8 @@ pub(crate) struct Catalog {
     plugins: Mutex<Option<Arc<Mutex<Plugins>>>>,
     /// Process plugins, read without the sandbox lock and in parallel.
     natives: Mutex<Option<Arc<crate::natives::Natives>>>,
-    /// Bumped when a listing or a record's tracks change, and when a cover
-    /// arrives: the window reads again on each.
-    content_rev: AtomicI32,
-    art_rev: AtomicI32,
+    /// What the window polls to read again: what is listed, and the covers.
+    revisions: chilpa_revisions::Revisions,
     started: Mutex<bool>,
     page_reads: Mutex<HashMap<String, Arc<Mutex<()>>>>,
     last_personal_refresh: Mutex<Instant>,
@@ -244,8 +242,7 @@ impl Catalog {
             covers_wake: Condvar::new(),
             plugins: Mutex::new(None),
             natives: Mutex::new(None),
-            content_rev: AtomicI32::new(0),
-            art_rev: AtomicI32::new(0),
+            revisions: Default::default(),
             started: Mutex::new(false),
             page_reads: Mutex::new(HashMap::new()),
             last_personal_refresh: Mutex::new(Instant::now()),
@@ -318,7 +315,7 @@ impl Catalog {
     }
 
     pub fn revisions(&self) -> (i32, i32) {
-        (self.content_rev.load(Ordering::Relaxed), self.art_rev.load(Ordering::Relaxed))
+        self.revisions.read()
     }
 
     /// Queue edits replace this set; progress ticks never rebuild it.
@@ -332,7 +329,7 @@ impl Catalog {
     }
 
     pub(crate) fn changed(&self) {
-        self.content_rev.fetch_add(1, Ordering::Relaxed);
+        self.revisions.content();
     }
 
     /// Says that what the lists show of a source changed, from outside.
@@ -1050,7 +1047,7 @@ impl Catalog {
     /// plugin and identity.
     pub(crate) fn choose_art(&self, chosen: HashMap<(String, String), String>) {
         self.lock().store.chosen = chosen;
-        self.art_rev.fetch_add(1, Ordering::Relaxed);
+        self.revisions.art();
     }
 
     /// The plugin and identity of a record, which a chosen cover is kept by.

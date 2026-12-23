@@ -26,8 +26,6 @@ QtObject {
     readonly property int footerCompact: 64
     readonly property int footerFull: 80
     readonly property var button: [30, 26]
-    // QBZ's full footer has 18 here; the heart beside the volume took 4.
-    readonly property var gap: [14, 14]
     readonly property var iconShuffle: [16, 13]
     readonly property var iconSkip: [18, 15]
     readonly property var iconPlay: [20, 16]

@@ -114,7 +114,13 @@ Item {
                     host.controls.restorePlace()
             }
         }
-        function onCloseAsked() { host.window.close() }
+        // To the tray it goes as the mini player, and comes back as it.
+        function onCloseAsked() {
+            if (host.mini && host.controls && host.controls.staysInTray())
+                return host.mini.hide()
+            Mini.exit()
+            host.window.close()
+        }
     }
 
     Component.onCompleted: {

@@ -128,6 +128,26 @@ TestCase {
         verify(!other.visible, "the window itself was left alone")
     }
 
+    // The tray: a click brings the mini player back, and only its own row
+    // leaves it for the window.
+    function test_the_tray_brings_the_mini_player_back_or_the_window() {
+        open(0, 0, false)
+        let shown = 0, left = 0
+        made.presentMini.connect(function () { shown += 1 })
+        made.miniAsked.connect(function () { left += 1 })
+        made.miniOpen = true
+        other.hide()
+        Player.windowAsked(2)
+        compare([shown, left].join(), "1,0")
+        verify(!other.visible)
+        Player.windowAsked(5)
+        compare([shown, left].join(), "1,1")
+        made.miniOpen = false
+        Player.windowAsked(5)
+        verify(other.visible, "left already, the window comes")
+        compare(left, 1)
+    }
+
     // Quitting asks first, as QBZ's does: the window's close when there is
     // no tray to hide to, the menu's Quit and the tray's. Cancel keeps it.
     function test_quitting_asks_first_and_cancel_keeps_the_window() {
@@ -142,6 +162,26 @@ TestCase {
         mouseClick(keep)
         verify(other.visible, "Cancel keeps Chilpa open")
         verify(!made.quitting)
+    }
+
+    function test_cancel_gives_the_place_back_to_the_mini_player() {
+        open(0, 0, false)
+        Controls.askQuit = true
+        made.miniOpen = true
+        other.hide()
+        Player.windowAsked(3)
+        const keep = findChild(made, "keepOpen")
+        tryVerify(() => keep && keep.visible, 1000, "the window comes up to ask")
+        mouseClick(keep)
+        tryVerify(() => !other.visible)
+        verify(!made.quitting)
+        // Asked again and answered, it quits through the mini player.
+        let asked = 0
+        made.quitMini.connect(function () { asked += 1 })
+        Player.windowAsked(3)
+        tryVerify(() => keep.visible)
+        mouseClick(findChild(made, "quitNow"))
+        compare(asked, 1)
     }
 
     function test_quit_answered_closes_and_can_stop_asking() {

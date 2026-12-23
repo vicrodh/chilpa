@@ -15,6 +15,7 @@ Rectangle {
         y: Metrics.contentX
         spacing: Metrics.contentX
         PlayingHeart {}
+        LoopButton {}
         PlayerLcd { width: gallery.width - Metrics.contentX * 2 } // derived: the margins on both sides
         QualityTooltip {}
     }

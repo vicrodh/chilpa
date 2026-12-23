@@ -30,6 +30,13 @@ TestCase {
         Waveform.open = false
     }
 
+    function test_the_heart_comes_after_repeat() {
+        const repeat = findChild(bar, "playerRepeat"), heart = findChild(bar, "playerHeart")
+        compare(heart.parent, repeat.parent)
+        compare(heart.x, repeat.x + repeat.width + repeat.parent.spacing)
+        compare(heart.width, repeat.width)
+    }
+
     // A bar at the window's top grows downward: the band under the song card,
     // and the caret pointing the way it folds.
     function test_at_the_top_the_band_opens_under_the_bar_and_the_caret_says_so() {

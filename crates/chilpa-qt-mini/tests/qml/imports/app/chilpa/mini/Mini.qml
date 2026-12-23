@@ -22,6 +22,6 @@ QtObject {
     function refreshQueueTarget() {}
     function keyPressed(key, modifiers, text) { return answer }
     function likePlaying() { likes += 1 }
-    function closeApp() { closes += 1; exit(); closeAsked() }
+    function closeApp() { closes += 1; closeAsked() }
     function reload() {}
 }
