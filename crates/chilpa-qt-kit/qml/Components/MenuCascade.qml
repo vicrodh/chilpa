@@ -16,8 +16,9 @@ Menu {
     function reserveRight(anchorX) {
         const overlay=Overlay.overlay
         if(!overlay || !parent)return
+        build()
         let widestChild=0
-        for(const entry of entries)if(entry.children && entry.children.length){branch.entries=entry.children;branch.measure();widestChild=Math.max(widestChild,branch.implicitWidth)}
+        for(const entry of entries)if(entry.children && entry.children.length){branch.entries=entry.children;branch.build();branch.measure();widestChild=Math.max(widestChild,branch.implicitWidth)}
         const origin=parent.mapToItem(overlay,0,0)
         x=Math.max(Metrics.gap10-origin.x,Math.min(anchorX,overlay.width-Metrics.gap10-implicitWidth-widestChild+Metrics.gap4-origin.x))
     }
@@ -26,6 +27,7 @@ Menu {
         const children = entries[index].children
         if (!children || !children.length) return
         branch.entries = children
+        branch.build()
         branch.measure()
         const overlay = Overlay.overlay
         const origin = contentItem.mapToItem(overlay, 0, 0)

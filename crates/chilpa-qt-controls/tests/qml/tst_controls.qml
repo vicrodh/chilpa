@@ -65,10 +65,11 @@ TestCase {
     }
 
     function cleanup() {
-        for (const name of ["shortcutsSheet", "shortcutsEditor"])
-            findChild(controls, name).close()
+        const places = ["shortcutsSheetPlace", "shortcutsEditorPlace"].map(name => findChild(controls, name))
+        for (const place of places)
+            if (place.item) place.item.close()
         timer.close()
-        tryVerify(() => !timer.opened && !findChild(controls, "shortcutsSheet").opened && !findChild(controls, "shortcutsEditor").opened)
+        tryVerify(() => !timer.opened && places.every(place => !place.opened))
     }
 
     function test_a_key_that_is_an_action_is_taken_and_run() {
@@ -174,7 +175,7 @@ TestCase {
     }
 
     function test_the_editor_records_and_says_who_has_a_key() {
-        const editor = findChild(controls, "shortcutsEditor")
+        const editor = findChild(controls, "shortcutsEditorPlace").need()
         editor.open()
         shown(editor)
         const cap = findChild(editor.contentItem, "keycap")

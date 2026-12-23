@@ -36,6 +36,7 @@ Item {
         if (!open || (!SettingsModel.queueOpen && !SettingsModel.lyricsOpen)) return
         queueShown = SettingsModel.queueOpen
         lyricsShown = SettingsModel.lyricsOpen
+        panel.need()
     }
     onOpenChanged: updateSections()
     Component.onCompleted: updateSections()
@@ -48,7 +49,7 @@ Item {
     Shadow {
         visible: !frame.moving
         anchors.fill: parent
-        radius: panel.radius
+        radius: Metrics.radiusPanel
         offset.y: Metrics.shadowSubtleY
         blur: Metrics.shadowSubtleBlur
         color: Theme.color.shadowSubtle
@@ -61,19 +62,22 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            visible: frame.dragging && viewport.width > panel.width
-            radius: panel.radius
-            color: panel.color
+            visible: frame.dragging && viewport.width > frame.settled
+            radius: Metrics.radiusPanel
+            color: panel.item ? panel.item.color : "transparent"
         }
 
-        RightPanel {
+        // Built the first time the queue or the lyrics open.
+        Deferred {
             id: panel
-            objectName: "rightPanelContent"
-            queueShown: frame.queueShown
-            lyricsShown: frame.lyricsShown
-            mediaContent: frame.mediaContent
             width: frame.settled
             height: parent.height
+            sourceComponent: RightPanel {
+                objectName: "rightPanelContent"
+                queueShown: frame.queueShown
+                lyricsShown: frame.lyricsShown
+                mediaContent: frame.mediaContent
+            }
         }
     }
 

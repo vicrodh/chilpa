@@ -41,6 +41,25 @@ TestCase {
         tryCompare(modal, "visible", false)
     }
 
+    Component { id: hostFactory; HifiWizardHost {} }
+    function test_the_window_builds_it_on_the_first_ask() {
+        const host = createTemporaryObject(hostFactory, test)
+        const place = findChild(host, "wizardPlace")
+        HifiWizard.doc = JSON.stringify({ open: false, openSeq: 0 })
+        compare(place.item, null)
+        HifiWizard.doc = JSON.stringify({ open: true, openSeq: 1 })
+        tryVerify(() => place.item !== null && place.item.opened)
+        HifiWizard.doc = JSON.stringify({ open: false, openSeq: 1 })
+        tryVerify(() => !place.item.visible)
+        HifiWizard.doc = JSON.stringify({ open: true, openSeq: 2 })
+        tryVerify(() => place.item.opened)
+    }
+    function test_a_wizard_already_asked_for_opens_with_the_window() {
+        HifiWizard.doc = JSON.stringify({ open: true, openSeq: 1 })
+        const host = createTemporaryObject(hostFactory, test)
+        tryVerify(() => findChild(host, "wizardPlace").item?.opened === true)
+    }
+
     function test_the_terms_open_the_start_and_entering_the_dacs_finds_them() {
         show({})
         compare(modal.step, 0)

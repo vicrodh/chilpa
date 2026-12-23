@@ -108,13 +108,14 @@ Item {
             visible: SettingsModel.sidebarMode === "closed"
         }
         IconButton {
+            id: playlistsButton
             objectName: "playlistsFlyoutButton"
             visible: SettingsModel.sidebarMode === "closed"
             tip: I18n.tr("Playlists", I18n.rev)
             glyph: Icons.playlist
             checked: playlistsFlyout.opened
-            onClicked: playlistsFlyout.opened ? playlistsFlyout.close() : playlistsFlyout.open()
-            Lists.PlaylistsFlyout { id: playlistsFlyout; y: parent.height + Metrics.gap4 }
+            onClicked: playlistsFlyout.opened ? playlistsFlyout.item.close() : playlistsFlyout.need().open()
+            Deferred { id: playlistsFlyout; sourceComponent: Lists.PlaylistsFlyout { y: playlistsButton.height + Metrics.gap4 } }
         }
         Rectangle {
             visible: SettingsModel.sidebarMode === "closed"
@@ -215,7 +216,7 @@ Item {
             AboutModal { id: about }
             ReportIssueDialog {}
             LinkUi.LinkModal {}
-            WizardUi.HifiWizardModal {}
+            WizardUi.HifiWizardHost {}
         }
 
         Rectangle {

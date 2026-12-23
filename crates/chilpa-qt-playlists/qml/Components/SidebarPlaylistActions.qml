@@ -128,7 +128,7 @@ Item {
             case "create": actions.createPlaylist(); break
             case "createSmart": SmartLists.editAsked(0, ""); break
             case "import": Navigation.go("playlistImport", 0); break
-            case "folder": folderDialog.show(0, "", "accent"); break
+            case "folder": folderDialog.need().show(0, "", "accent"); break
             case "group": actions.sidebar.setGrouped(!actions.sidebar.grouped); break
             case "folders": actions.sidebar.setFolders(!actions.sidebar.folders); break
             case "sort": if (item.value === actions.sidebar.order && item.value !== "custom") actions.sidebar.reverseOrder(); else actions.sidebar.setOrder(item.value); break
@@ -148,15 +148,15 @@ Item {
                 deletion.open()
                 break
             case "open": actions.sidebar.openPlaylist(row.playlistId); break
-            case "edit": if (row.local || row.server) editDialog.show(row.playlistId); else actions.sidebar.openPlaylist(row.playlistId); break
+            case "edit": if (row.local || row.server) editDialog.need().show(row.playlistId); else actions.sidebar.openPlaylist(row.playlistId); break
             case "hide": Playlists.setVisible(row.playlistId, false); break
             case "export": PlaylistManager.exportList(row.playlistId, false); break
             case "exportPlain": PlaylistManager.exportList(row.playlistId, true); break
-            case "moveFolder": folderDialog.move(row); break
-            case "editNativeFolder": folderDialog.showNative(row); break
+            case "moveFolder": folderDialog.need().move(row); break
+            case "editNativeFolder": folderDialog.need().showNative(row); break
             case "file": Playlists.moveToFolder(row.playlistId, item.value); break
             case "move": actions.move(item.value); break
-            case "editFolder": folderDialog.show(row.folderId, row.name, row.folderColor); break
+            case "editFolder": folderDialog.need().show(row.folderId, row.name, row.folderColor); break
             case "deleteFolder":
                 deletion.targetId = row.folderId
                 deletion.folder = true
@@ -188,6 +188,6 @@ Item {
         onConfirmed: reference ? actions.deleteNativeFolder(provider, reference, title)
             : folder ? Playlists.removeFolder(targetId) : Playlists.remove(targetId)
     }
-    PlaylistFolderDialog { id: folderDialog }
-    PlaylistEditDialog { id: editDialog }
+    Deferred { id: folderDialog; sourceComponent: PlaylistFolderDialog {} }
+    Deferred { id: editDialog; sourceComponent: PlaylistEditDialog {} }
 }

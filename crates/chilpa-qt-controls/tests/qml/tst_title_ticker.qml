@@ -169,7 +169,7 @@ TestCase {
         wait(Metrics.cutTextLook * 4)
         compare(TipState.target, null, "the line under the still pointer does not take it back")
         compare(slide(), null, "nor slides again")
-        const entry = menu.entryItems[1]
+        const entry = menu.entryItems.find(row => row.entry && row.entry.text !== "Play")
         verify(entry && entry.cut, "the long entry is cut")
         const at = entry.mapToItem(test, entry.width / 2, entry.height / 2)
         mouseMove(test, at.x, at.y)

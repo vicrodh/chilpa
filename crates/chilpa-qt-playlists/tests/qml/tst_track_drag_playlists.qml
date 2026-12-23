@@ -48,7 +48,7 @@ TestCase {
         sidebar.setOrder("custom")
         wait(30)
     }
-    function cleanup() { picker.close(); wait(0) }
+    function cleanup() { if (picker) picker.close(); wait(0) }
     function row(at) {
         const item = findChild(list, "trackListView").itemAtIndex(at)
         return item.mapToItem(test, item.width / 3, item.height / 2)
@@ -79,7 +79,7 @@ TestCase {
         drop(to)
         compare(Playlists.added, "[42,43]")
         compare(AddToPlaylist.finished, 1)
-        verify(!picker.visible, "nothing had to be asked")
+        verify(!give.asking, "nothing had to be asked")
         verify(!ghost().visible)
         tryVerify(() => !edge(0).visible)
     }
@@ -127,7 +127,7 @@ TestCase {
         Playlists.remoteState = {request_id: Playlists.remoteState.request_id, pending: false}
         tryCompare(Playlists, "added", "[2]")
         compare(give.waiting.length, 0)
-        verify(!picker.visible)
+        verify(!give.asking)
     }
     function test_leaving_a_playlist_takes_its_refusal_back() {
         lift(row(1), playlist(1))
@@ -167,7 +167,7 @@ TestCase {
     function test_repeats_are_asked_about_in_the_picker() {
         Playlists.rows = [Object.assign({}, mixed, {exact: 2})]
         AddToPlaylist.give("[1,2]", 7)
-        tryCompare(picker, "opened", true)
+        tryVerify(() => picker !== null && picker.opened)
         compare(picker.trackIdsJson, "[1,2]")
         compare(picker.repeatsFor.exact, 2)
         compare(Playlists.added, "")
@@ -177,7 +177,7 @@ TestCase {
         AddToPlaylist.give("[-9]", -3)
         compare(Playlists.remoteWrite[1], -3)
         Playlists.remoteState = {request_id: Playlists.remoteState.request_id, pending: false, error: "Try again"}
-        tryCompare(picker, "notice", "Try again")
+        tryVerify(() => picker !== null && picker.notice === "Try again")
         verify(picker.warning)
     }
 }

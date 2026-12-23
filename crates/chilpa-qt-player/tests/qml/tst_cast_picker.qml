@@ -43,6 +43,18 @@ TestCase {
         tryCompare(picker, "visible", false)
         compare(Cast.picking, false)
     }
+    // Placed by its height before its first opening, with no row built yet.
+    Component { id: freshPicker; CastPicker {} }
+    function test_a_first_opening_stands_over_its_button() {
+        const fresh = createTemporaryObject(freshPicker, this)
+        fresh.show(anchor)
+        tryCompare(fresh, "opened", true)
+        waitForRendering(fresh.contentItem)
+        const top = anchor.mapToItem(fresh.parent, 0, 0).y
+        const gap = top - (fresh.y + fresh.height)
+        verify(gap >= 0 && gap <= 20, "the gap over the button is " + gap)
+        fresh.close()
+    }
     function test_local_output_disconnects() {
         picker.show(anchor)
         tryCompare(picker, "opened", true)

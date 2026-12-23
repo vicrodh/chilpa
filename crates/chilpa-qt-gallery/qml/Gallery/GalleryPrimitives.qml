@@ -116,6 +116,8 @@ TitledFlow {
         ProgressField { progress: "0.4"; action: "Analyze" }
         Toggle {}
         SelectField { options: ["ALSA", "PipeWire"]; values: ["alsa", "pipewire"]; marks: ["BP", ""]; value: "alsa" }
+        // Its menu exists from the first press on.
+        PillButton { text: "Built when asked"; onClicked: deferredMenu.need().open(); Deferred { id: deferredMenu; sourceComponent: Menu { entries: [{ text: "Play" }, { text: "Stop" }] } } }
         Item {
             id: cutLine
             width: Metrics.selectWidth

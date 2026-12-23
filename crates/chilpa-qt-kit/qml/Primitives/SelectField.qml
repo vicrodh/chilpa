@@ -46,7 +46,7 @@ Rectangle {
     }
     function show() {
         field.highlight = field.current
-        menu.open()
+        menu.need().open()
     }
 
     // What the field draws around the option it shows.
@@ -117,14 +117,14 @@ Rectangle {
             if (next >= 0)
                 field.highlight = next
             else if (take && field.highlight >= 0 && field.enabledOptions[field.highlight] !== false) {
-                menu.close()
+                menu.item.close()
                 field.picked(field.values[field.highlight])
             } else if (event.key === Qt.Key_Escape)
-                menu.close()
+                menu.item.close()
             else if (step === 0)
                 return
         } else if (take)
-            menu.opened ? menu.close() : field.show()
+            menu.opened ? menu.item.close() : field.show()
         else if (step !== 0 && field.values.length > 0) {
             const next = field.nextEnabled(field.current, step)
             if (next >= 0)
@@ -150,30 +150,32 @@ Rectangle {
             ? TipState.show(field.options[field.current] || "", field) : TipState.hide(field)
     }
 
-    Menu {
+    Deferred {
         id: menu
-        objectName: "selectOptions"
-        // A rich menu leaves the keyboard on the field, and is short enough
-        // to need no search.
-        focus: !field.rich
-        searchable: !field.rich && field.options.length > 5
-        widthLimit: field.rich ? field.width : field.menuWidthLimit
-        width: field.rich ? field.width : implicitWidth
-        y: field.height + Metrics.gap4
-        x: field.width - width
-        entries: field.options.map((text, i) => ({
-            text: text,
-            explicitContent: field.explicitOptions[i] === true,
-            aiGenerated: field.aiOptions[i] === true,
-            enabled: field.enabledOptions[i] !== false,
-            checked: i === field.current,
-            rich: field.rich,
-            focused: field.rich && i === field.highlight,
-            leadingSource: field.rich ? field.sources[i] : undefined,
-            sourceInfo: field.rich ? undefined : field.sources[i],
-            detail: field.details[i] || "",
-            mark: field.marks.length > i ? field.marks[i] : ""
-        }))
-        onChosen: (index) => field.picked(field.values[index])
+        sourceComponent: Menu {
+            objectName: "selectOptions"
+            // A rich menu leaves the keyboard on the field, and is short enough
+            // to need no search.
+            focus: !field.rich
+            searchable: !field.rich && field.options.length > 5
+            widthLimit: field.rich ? field.width : field.menuWidthLimit
+            width: field.rich ? field.width : implicitWidth
+            y: field.height + Metrics.gap4
+            x: field.width - width
+            entries: field.options.map((text, i) => ({
+                text: text,
+                explicitContent: field.explicitOptions[i] === true,
+                aiGenerated: field.aiOptions[i] === true,
+                enabled: field.enabledOptions[i] !== false,
+                checked: i === field.current,
+                rich: field.rich,
+                focused: field.rich && i === field.highlight,
+                leadingSource: field.rich ? field.sources[i] : undefined,
+                sourceInfo: field.rich ? undefined : field.sources[i],
+                detail: field.details[i] || "",
+                mark: field.marks.length > i ? field.marks[i] : ""
+            }))
+            onChosen: (index) => field.picked(field.values[index])
+        }
     }
 }

@@ -245,8 +245,12 @@ TestCase {
         picker.show("[]")
         tryCompare(picker, "opened", true)
         const field = findChild(picker.contentItem, "playlistSourceChooser")
+        // The modal places its fields on the next frame.
+        waitForRendering(picker.contentItem)
+        mouseClick(field, field.width / 2, field.height / 2)
         const menu = findChild(field, "selectOptions")
         verify(menu !== null)
+        tryCompare(menu, "opened", true)
         compare(menu.entries.length, 4)
         compare(menu.entries[0].leadingSource.chilpa, true, "Chilpa's own mark for Local")
         compare(menu.entries[1].leadingSource.icon, "plex", "each server its icon")
@@ -254,10 +258,6 @@ TestCase {
         compare(menu.entries[2].detail, why, "the reason is its second line")
         compare(menu.entries[3].detail, "Only tracks from this source go in its playlists")
         compare(menu.entries[0].checked, true, "the chosen one is marked")
-        // The modal places its fields on the next frame.
-        waitForRendering(picker.contentItem)
-        mouseClick(field, field.width / 2, field.height / 2)
-        tryCompare(menu, "opened", true)
         compare(menu.width, field.width, "as wide as the field")
         const rows = findChild(menu.contentItem, "menuOptions")
         tryVerify(() => rows.itemAtIndex(2) !== null)
