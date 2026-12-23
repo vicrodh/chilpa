@@ -35,6 +35,8 @@ pub mod qobject {
         #[qproperty(bool, ratings)]
         /// The sidebar's destinations: ids in order, "-" on one that is off.
         #[qproperty(QString, sidebar)]
+        /// The sidebar lists the playlists.
+        #[qproperty(bool, playlists_in_sidebar)]
         /// Protect my library is on: what writes files or servers is greyed out.
         #[qproperty(bool, protect_library)]
         /// While it is on, metadata may still go to sidecars.
@@ -64,6 +66,7 @@ pub struct PrefsRust {
     track_composers: bool,
     ratings: bool,
     sidebar: QString,
+    playlists_in_sidebar: bool,
     protect_library: bool,
     protected_sidecars: bool,
 }
@@ -81,6 +84,7 @@ impl cxx_qt::Initialize for qobject::Prefs {
         self.as_mut().set_animated_indicator(animated);
         self.as_mut().set_track_composers(crate::app::with(|api| api.track_composers_shown()));
         self.as_mut().set_ratings(crate::app::with(|api| api.ratings_shown()));
+        self.as_mut().set_playlists_in_sidebar(crate::app::with(|api| api.playlists_in_sidebar()));
         self.as_mut().set_sidebar(QString::from(crate::app::with(|api| api.sidebar_layout()).as_str()));
         self.as_mut().set_protect_library(crate::app::with(|api| api.library_protected()));
         self.as_mut().set_protected_sidecars(crate::app::with(|api| api.protected_sidecars()));
@@ -105,6 +109,7 @@ pub fn changed() {
                 prefs.as_mut().set_animated_indicator(animated);
                 prefs.as_mut().set_track_composers(crate::app::with(|api| api.track_composers_shown()));
                 prefs.as_mut().set_ratings(crate::app::with(|api| api.ratings_shown()));
+                prefs.as_mut().set_playlists_in_sidebar(crate::app::with(|api| api.playlists_in_sidebar()));
                 prefs.as_mut().set_sidebar(QString::from(crate::app::with(|api| api.sidebar_layout()).as_str()));
                 prefs.as_mut().set_protect_library(crate::app::with(|api| api.library_protected()));
                 prefs.as_mut().set_protected_sidecars(crate::app::with(|api| api.protected_sidecars()));

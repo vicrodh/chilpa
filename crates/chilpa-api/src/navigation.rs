@@ -405,7 +405,7 @@ impl crate::Chilpa {
             Screen::Album => (self.album(r.id).map(|a| a.title).unwrap_or_default(), "disc"),
             Screen::Playlist => (self.playlist(r.id).map(|p| p.name).unwrap_or_default(), "playlist"),
             Screen::SmartPlaylist => (self.smart_list_name(r.id), "adjustmentsHorizontal"),
-            Screen::PlaylistManager => (self.t("Playlist manager"), "playlist"),
+            Screen::PlaylistManager => (if self.playlists_entry_shown() { self.t("Playlists") } else { self.t("Playlist manager") }, "playlist"),
             Screen::PlaylistImport => (self.t("Import playlist"), "playlist"),
             Screen::ListenList => (self.t("Queues"), "listDetails"),
             Screen::Metadata => (self.t("Edit metadata"), "listDetails"),

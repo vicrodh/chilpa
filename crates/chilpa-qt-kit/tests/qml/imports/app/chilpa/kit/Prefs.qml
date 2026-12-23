@@ -9,6 +9,7 @@ QtObject {
     property bool trackComposers: false
     property bool ratings: true
     property string sidebar: ""
+    property bool playlistsInSidebar: true
     property bool protectLibrary: false
     property bool protectedSidecars: false
     function preview(key, value) { previewKey = key; previewValue = value }

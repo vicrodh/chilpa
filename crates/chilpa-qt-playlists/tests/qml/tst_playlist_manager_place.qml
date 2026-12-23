@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa
+import app.chilpa.kit
 import app.chilpa.playlists
 import "../../qml/Screens"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -49,6 +50,15 @@ TestCase {
     }
     function offset(view) { return view.contentY - view.originY + view.topMargin }
 
+    function test_the_page_is_named_after_the_way_in() {
+        const title = findChild(go(place(2)), "playlistManagerTitle")
+        compare(title.text, "Playlist manager")
+        Prefs.sidebar = "home,-playlistManager"
+        compare(title.text, "Playlist manager")
+        Prefs.sidebar = "home,playlistManager"
+        compare(title.text, "Playlists")
+        Prefs.sidebar = ""
+    }
     function test_back_returns_the_manager_to_its_place() {
         const page = go(place(2))
         const view = shown(page)

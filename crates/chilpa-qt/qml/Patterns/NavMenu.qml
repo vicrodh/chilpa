@@ -17,7 +17,7 @@ Rectangle {
     readonly property var panels: JSON.parse(Sources.snapshot || "{}").panels || []
     LibraryDestinations { id: destinations; extra: ({ slopLists: Sources.revision >= 0 && SlopLists.available() }) }
     readonly property var places: destinations.entries
-    .concat([{ screen: "playlistManager", glyph: Icons.playlist, text: I18n.tr("Playlists", I18n.rev) }])
+    .concat(Prefs.playlistsInSidebar && !destinations.playlistsShown ? [destinations.playlists] : []) // the section has no place here
     .concat(panels.map(p => ({ screen: "source", key: p.id, text: p.name,
         glyph: SourceGlyphs.of(p.icon) || Icons[p.icon] || Icons.server,
         sourceIcon: p.icon_image || "",
