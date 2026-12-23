@@ -287,6 +287,8 @@ fn a_slow_call_to_a_process_plugin_holds_nothing_else() {
     let sidebar: serde_json::Value = serde_json::from_str(&chilpa.sidebar_playlists("")).unwrap();
     assert!(!sidebar["playlists"].as_array().unwrap().iter().any(|p| p["source"] == "com.test.native"));
     assert!(sidebar["native_folders"].as_array().unwrap().is_empty());
+    assert!(!chilpa.managed_playlists("", "all", "", "name", true, None).iter().any(|p| p.source == "com.test.native"));
+    assert!(!chilpa.managed_playlist_sources().iter().any(|source| source == "com.test.native"));
     assert!(sidebar["playlists"].as_array().unwrap().iter().any(|p| p["id"] == mixed));
     assert!(chilpa.cached_playlists().iter().any(|p| p.id == remote_id), "disabling hides the provider's lists without deleting their cache");
     assert_eq!(chilpa.playlist_rows(mixed)[0].title, "Remote song");

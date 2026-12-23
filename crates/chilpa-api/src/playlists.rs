@@ -192,14 +192,14 @@ const TRACK_ORDERS_KEPT: usize = 512;
 impl Chilpa {
     /// A manager projection ready for thin frontends.
     pub fn managed_playlists(&mut self, query: &str, filter: &str, source: &str, sort: &str, ascending: bool, folder_id: Option<i64>) -> Vec<PlaylistManagerEntry> {
-        let playlists = self.playlists();
+        let playlists = self.shown_playlists();
         let folders = self.playlist_folders();
         playlist_manager_entries(playlists, folders, query, filter, source, sort, ascending, folder_id)
     }
 
     /// The sources of the manager's filter, as `playlist_manager_sources`.
     pub fn managed_playlist_sources(&mut self) -> Vec<String> {
-        playlist_manager_sources(&self.playlists())
+        playlist_manager_sources(&self.shown_playlists())
     }
 
     /// The saved lists, the ones from here and whatever a source brings.
@@ -219,17 +219,7 @@ impl Chilpa {
             }
         }
         drop(host);
-        let hidden = self.disabled_server_sources();
-        let Some(lib) = self.library() else {
-            return Vec::new();
-        };
-        let mut playlists: Vec<Playlist> =
-            lib.playlists().unwrap_or_default().into_iter().filter(|p| p.provider != crate::source_opener::PROVIDER && !hidden.contains(&p.source_id)).map(playlist_of).collect();
-        for playlist in &mut playlists {
-            playlist.covers = lib.playlist_covers(playlist.id, 4).unwrap_or_default();
-        }
-        playlists.extend(self.native_playlist_rows());
-        playlists
+        self.cached_playlists()
     }
 
     /// Opens a source's list: its tracks become the results.

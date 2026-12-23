@@ -116,6 +116,9 @@ mod tests {
         let hidden = visible(&mut api);
         assert!(hidden.contains(&local) && hidden.contains(&server_list));
         assert!(!hidden.contains(&plugin));
+        let managed: Vec<i64> = api.managed_playlists("", "all", "", "name", true, None).iter().map(|row| row.id).collect();
+        assert!(managed.contains(&local) && managed.contains(&server_list) && !managed.contains(&plugin), "the manager lists what the sidebar may");
+        assert!(!api.managed_playlist_sources().iter().any(|source| source == id));
         assert!(api.cached_playlists().iter().any(|row| row.id == plugin));
         { let mut host = host.lock().unwrap(); host.approve(id).unwrap(); host.reload_one(id); }
         assert!(visible(&mut api).contains(&plugin));
@@ -241,20 +244,29 @@ impl Chilpa {
         }
         albums
     }
-    /// Sidebar lists include native cached library cards without opening their tracks.
-    pub fn sidebar_playlists(&mut self, query: &str) -> String {
+    /// The playlists a screen lists, the sidebar's and the manager's: a
+    /// source that is off keeps its own in the cache and shows none.
+    pub(crate) fn shown_playlists(&mut self) -> Vec<crate::Playlist> {
         self.source_panels();
         let active: std::collections::HashSet<_> = self.sources.listed.lock().unwrap_or_else(|e| e.into_inner()).iter()
             .filter(|plugin| matches!(plugin.state.as_str(), "fine" | "stumbling")).map(|plugin| plugin.id.clone()).collect();
-        // The servers that are on, with the icon their playlists wear.
-        let servers: std::collections::HashMap<i64, String> = self.server_origins().into_iter()
-            .filter(|origin| origin.enabled).map(|origin| (origin.source_id, origin.icon)).collect();
-        let root = Self::plugins_dir();
-        let group_sources = self.preference(GROUP_PLAYLISTS).as_deref() == Some("true");
-        let mut playlists: Vec<Value> = self.playlists().into_iter().filter(|p| {
+        let servers = self.server_icons();
+        self.playlists().into_iter().filter(|p| {
             if p.id < 0 { self.natives.is_native(&p.source) }
             else { p.mixed || active.contains(&p.source) || servers.contains_key(&p.source_id) }
-        }).map(|p| {
+        }).collect()
+    }
+    /// The servers that are on, with the icon their playlists wear.
+    fn server_icons(&mut self) -> std::collections::HashMap<i64, String> {
+        self.server_origins().into_iter().filter(|origin| origin.enabled).map(|origin| (origin.source_id, origin.icon)).collect()
+    }
+    /// Sidebar lists include native cached library cards without opening their tracks.
+    pub fn sidebar_playlists(&mut self, query: &str) -> String {
+        let shown = self.shown_playlists();
+        let servers = self.server_icons();
+        let root = Self::plugins_dir();
+        let group_sources = self.preference(GROUP_PLAYLISTS).as_deref() == Some("true");
+        let mut playlists: Vec<Value> = shown.into_iter().map(|p| {
             let mut row = serde_json::to_value(&p).unwrap_or_default();
             if let Some(card) = self.catalog.card(p.id) {
                 row["contain_art"] = card.contain_art().into();
