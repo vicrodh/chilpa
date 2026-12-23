@@ -270,6 +270,39 @@ fn a_remote_track_is_asked_for_only_when_the_storage_lacks_its_version() {
     assert_eq!(songs(&card), [b"second version".to_vec()], "the old version leaves");
 }
 
+/// The same song from this computer and from a server ends as one file that serves both, and no
+/// later review asks for it again. The space it needs is counted by what arrived.
+#[test]
+fn a_remote_track_equal_to_a_local_one_settles_on_one_file() {
+    let mut card = Memory::new("Chilpa");
+    let mut desk = Computer::new(&mut card, 'a', "desk");
+    let folder = tempfile::tempdir().unwrap();
+    let local = folder.path().join("one.flac");
+    std::fs::write(&local, b"the same bytes").unwrap();
+    struct Mixed(Away);
+    impl crate::Render for Mixed {
+        fn describe(&self, input: &Input) -> Option<std::io::Result<crate::Rendition>> { if input.id == "server:song" { self.0.describe(input) } else { None } }
+        fn open(&self, recipe: &str) -> std::io::Result<Box<dyn std::io::Read + Send>> { self.0.open(recipe) }
+        fn arrived(&self, recipe: &str) -> Option<u64> { self.0.arrived(recipe) }
+    }
+    let input = |id: &str, source: std::path::PathBuf| Input { id: id.into(), source, artist: "Artist".into(), album: "Album".into(),
+        title: "One".into(), track_number: 1, position: None };
+    let both = [input("local:one", local), input("server:song", "server".into())];
+    let render = std::sync::Arc::new(Mixed(Away { version: std::sync::Mutex::new("v1".into()), said: 0, here: std::sync::Mutex::new(Some(b"the same bytes".to_vec())) }));
+    let review = |desk: &Computer, card: &mut Memory| crate::review(&desk.state, card, &Request { instance: &desk.instance, inputs: &both, playlists: &[], covers: &[],
+        removals: &[], kept: &[], remove_unselected: true, render: Some(render.clone()) }, &Cancellation::default(), &mut |_| ()).unwrap();
+    let plan = review(&desk, &mut card);
+    desk.sync(&mut card, &plan).unwrap();
+    for _ in 0..2 {
+        let plan = review(&desk, &mut card);
+        assert!(plan.remote_recipes().is_empty(), "its bytes are already there");
+        desk.sync(&mut card, &plan).unwrap();
+    }
+    assert!(review(&desk, &mut card).actions().is_empty(), "it settles");
+    assert_eq!(card.files.keys().filter(|path| path.ends_with(".flac")).count(), 1);
+    assert_eq!(desk.state.remote_versions().unwrap()(&both[1], "v1").map(|(size, _)| size), Some(14));
+}
+
 /// A track of a record numbered by side is named as its sleeve numbers it, "A1", not by the order
 /// the library keeps for it (side times a hundred plus the place).
 #[test]

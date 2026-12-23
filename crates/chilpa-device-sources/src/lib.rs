@@ -9,7 +9,7 @@ mod server;
 
 pub use container::{container, extension};
 pub use episode::{stage, Episode, Unstaged};
-pub use server::{ask, clear, Answer, Lease, Origin, Stopped};
+pub use server::{ask, clear, refused, Answer, Lease, Origin, Stopped};
 
 use chilpa_sync::{Input, Render, Rendition};
 use std::collections::BTreeMap;
@@ -23,6 +23,8 @@ struct Song {
     version: String,
     length: u64,
     extension: String,
+    /// Whether the length is what its owner says today, not what a past sync copied.
+    asked: bool,
     here: Option<Here>,
 }
 struct Here {
@@ -43,8 +45,13 @@ impl Sources {
         self.songs.lock().unwrap_or_else(|error| error.into_inner())
     }
     /// A song the review can count on, by the id of its sync input.
-    pub fn add(&self, id: &str, version: String, length: u64, extension: String) {
-        self.songs().insert(id.to_owned(), Song { version, length, extension, here: None });
+    pub fn add(&self, id: &str, version: String, length: u64, extension: String, asked: bool) {
+        self.songs().insert(id.to_owned(), Song { version, length, extension, asked, here: None });
+    }
+    /// Which of the songs a plan copies are known only from a past sync.
+    pub fn unasked(&self, ids: &[&str]) -> std::collections::HashSet<String> {
+        let songs = self.songs();
+        ids.iter().filter(|id| songs.get(**id).is_some_and(|song| !song.asked)).map(|id| (*id).to_owned()).collect()
     }
 }
 

@@ -263,6 +263,7 @@ pub(crate) fn prepare(
     store: &Store,
     library: &Path,
     access: &super::Access,
+    folder: &Path,
     profile: Profile,
     destination: String,
     recover: bool,
@@ -291,18 +292,26 @@ pub(crate) fn prepare(
         None => selection::resolve_with_progress(library, &profile.picks, cancel, &mut report)?,
     };
     if recover { episode_files = super::episodes::resolve(&profile.picks, &mut inputs, cancel)?; }
-    let sources = Arc::new(super::servers::measure(library, access, &state, &songs, &mut inputs, &mut left_out, cancel, &mut report)?);
-    // A member that stays off this time is not in the list the device gets.
-    let staying: std::collections::HashSet<&str> = left_out.iter().map(|track| track.key.as_str()).collect();
-    for playlist in &mut playlists { playlist.tracks.retain(|key| !staying.contains(key.as_str())); }
+    let sources = Arc::new(chilpa_device_sources::Sources::default());
     let instance = super::instance::load(&store.directory)?;
     // Podcast episodes were appended to the inputs after the selection, so they have no wants.
     let art = super::artwork::resolve(&wants, cancel, &mut report)?;
-    let kept: Vec<String> = left_out.iter().map(|track| track.key.clone()).collect();
-    let request = chilpa_sync::Request { instance: &instance, inputs: &inputs, playlists: &playlists, covers: &art.covers,
-        removals: &removals, kept: &kept, remove_unselected: profile.remove_unselected,
-        render: Some(sources.clone()) };
-    let plan = chilpa_sync::review(&state, device.as_mut(), &request, cancel, &mut report).map_err(UiError::from)?;
+    let mut gone = None;
+    let plan = loop {
+        super::servers::measure(library, access, folder, &state, &songs, gone.as_ref(), &sources, &mut inputs, &mut left_out, cancel, &mut report)?;
+        // A member that stays off this time is not in the list the device gets.
+        let staying: std::collections::HashSet<&str> = left_out.iter().map(|track| track.key.as_str()).collect();
+        for playlist in &mut playlists { playlist.tracks.retain(|key| !staying.contains(key.as_str())); }
+        let kept: Vec<String> = left_out.iter().map(|track| track.key.clone()).collect();
+        let request = chilpa_sync::Request { instance: &instance, inputs: &inputs, playlists: &playlists, covers: &art.covers,
+            removals: &removals, kept: &kept, remove_unselected: profile.remove_unselected,
+            render: Some(sources.clone()) };
+        let plan = chilpa_sync::review(&state, device.as_mut(), &request, cancel, &mut report).map_err(UiError::from)?;
+        // A song a past sync copied is not there any more: only now is its server asked for it.
+        let unasked = sources.unasked(&plan.remote_recipes());
+        if unasked.is_empty() || gone.is_some() { break plan; }
+        gone = Some(unasked);
+    };
     Ok(Ready {
         plan,
         profile,

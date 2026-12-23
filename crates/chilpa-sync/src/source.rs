@@ -28,7 +28,7 @@ pub(crate) struct Stamp {
     pub size: u64,
     modified: Timestamp,
     created: Option<Timestamp>,
-    identity: Option<[u64; 4]>,
+    pub(crate) identity: Option<[u64; 4]>,
 }
 impl Stamp {
     fn metadata(metadata: &Metadata) -> Result<Self> {

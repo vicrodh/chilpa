@@ -61,7 +61,8 @@ pub fn ask(request: &RangedRequest, codec: Option<&str>) -> Answer {
         Err(FetchError::TooLarge) => return Answer::There { length: 0, extension: named(&[]) },
         Err(_) => return Answer::Silent,
     };
-    if reply.status >= 500 || reply.status == 429 {
+    // A session the server no longer takes says nothing of the song.
+    if reply.status >= 500 || matches!(reply.status, 401 | 403 | 429) {
         return Answer::Silent;
     }
     let kind = reply.headers.get("content-type").map_or("", |kind| kind.split(';').next().unwrap_or("").trim());
@@ -75,6 +76,15 @@ pub fn ask(request: &RangedRequest, codec: Option<&str>) -> Answer {
     };
     Answer::There { length, extension: named(&reply.body) }
 }
+
+/// Whether this version of a song could not be brought in the last day by a
+/// sync that has not succeeded since. The next one goes on without it.
+pub fn refused(folder: &Path, id: &str, version: &str) -> bool {
+    std::fs::metadata(folder.join(staged_name(id, version)).with_extension(REFUSED)).and_then(|mark| mark.modified()).ok()
+        .and_then(|at| at.elapsed().ok()).is_some_and(|age| age < Duration::from_secs(24 * 60 * 60))
+}
+const REFUSED: &str = "refused";
+fn staged_name(id: &str, version: &str) -> String { format!("{:x}", Sha256::digest(format!("{id}\n{version}"))) }
 
 /// Removes the folder of a sync that ended well.
 pub fn clear(folder: &Path) {
@@ -101,7 +111,10 @@ impl Sources {
             let name = self.staged_name(id);
             let path = folder.join(&name);
             wanted.push(name);
-            if !self.place(id, path.clone(), None) { missing.push((*id, path)); }
+            // The server says another length now: what a past sync left is not that song.
+            let said = self.songs().get(*id).map_or(0, |song| song.length);
+            let same = std::fs::metadata(&path).is_ok_and(|file| said == 0 || file.len() == said);
+            if !same || !self.place(id, path.clone(), None) { missing.push((*id, path)); }
         }
         if stopped() { return Err(Stopped::Cancelled); }
         prune(folder, &wanted);
@@ -124,7 +137,13 @@ impl Sources {
                 }
             }
             if stopped() { return Err(Stopped::Cancelled); }
-            if !why.is_empty() || !self.place(id, path.clone(), None) { return Err(Stopped::Song { title, why }); }
+            if !why.is_empty() || !self.place(id, path.clone(), None) {
+                // The server answers and the song does not come: it would stop every sync.
+                if origin.request(id).is_ok_and(|request| ask(&request, None) != Answer::Silent) {
+                    let _ = std::fs::write(path.with_extension(REFUSED), b"");
+                }
+                return Err(Stopped::Song { title, why });
+            }
         }
         report(ids.len(), ids.len(), "", 0);
         Ok(())
@@ -132,7 +151,7 @@ impl Sources {
 
     fn staged_name(&self, id: &str) -> String {
         let version = self.songs().get(id).map(|song| song.version.clone()).unwrap_or_default();
-        format!("{:x}", Sha256::digest(format!("{id}\n{version}")))
+        staged_name(id, &version)
     }
 
     /// Whether the file at `path` is there to be copied.
@@ -160,7 +179,7 @@ fn fetch(id: &str, origin: &dyn Origin, path: &Path, limit: u64, cancel: &Cancel
 
 fn prune(folder: &Path, wanted: &[String]) {
     for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-        if !entry.file_name().to_str().is_some_and(|name| wanted.iter().any(|kept| kept == name)) {
+        if !entry.file_name().to_str().is_some_and(|name| Path::new(name).extension().is_some_and(|kind| kind == REFUSED) || wanted.iter().any(|kept| kept == name)) {
             let _ = std::fs::remove_file(entry.path());
         }
     }

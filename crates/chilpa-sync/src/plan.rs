@@ -1,5 +1,5 @@
 mod shared;
-mod source_cache;
+pub(crate) mod source_cache;
 
 pub use shared::{review, Cover, Removal, Request};
 pub(crate) use shared::finish;

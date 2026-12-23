@@ -39,7 +39,7 @@ const SONG: &[u8] = &{ let mut song = [7u8; 9000]; song[0] = b'f'; song[1] = b'L
 
 fn sources() -> Sources {
     let sources = Sources::default();
-    sources.add("one", "one v1".into(), SONG.len() as u64, "flac".into());
+    sources.add("one", "one v1".into(), SONG.len() as u64, "flac".into(), true);
     sources
 }
 fn read(sources: &Sources) -> Vec<u8> {
@@ -91,6 +91,28 @@ fn a_song_comes_once_survives_a_broken_transfer_and_leaves_with_its_folder() {
 }
 
 #[test]
+fn a_file_left_by_a_past_sync_is_not_taken_for_a_song_of_another_length() {
+    let server = serve(SONG, "audio/flac", "200 OK");
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join(staged_name("one", "one v1")), b"what the song was").unwrap();
+    let home = Home { address: server.address.clone(), offline: None };
+    let sources = sources();
+    sources.bring(&["one"], &home, root.path(), |_| None, &Cancellation::default(), &mut |_, _, _, _| ()).unwrap();
+    assert_eq!(read(&sources), SONG);
+}
+
+#[test]
+fn a_silent_server_does_not_mark_its_songs() {
+    let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let home = Home { address: format!("http://{closed}/song"), offline: None };
+    assert!(matches!(sources().bring(&["one"], &home, root.path(), |_| None, &Cancellation::default(), &mut |_, _, _, _| ()), Err(Stopped::Song { .. })));
+    assert!(!refused(root.path(), "one", "one v1"));
+    let locked = serve(b"no", "text/plain", "401 Unauthorized");
+    assert_eq!(ask(&RangedRequest { url: locked.address, headers: Vec::new() }, None), Answer::Silent, "a lost session is not a lost song");
+}
+
+#[test]
 fn an_offline_copy_is_used_where_it_is_and_nothing_is_downloaded() {
     let server = serve(SONG, "audio/flac", "200 OK");
     let root = tempfile::tempdir().unwrap();
@@ -117,5 +139,6 @@ fn a_full_disk_a_cancellation_and_a_lost_song_stop_before_the_device() {
     assert!(matches!(bring(None, &cancelled), Err(Stopped::Cancelled)));
     assert!(server.asked.lock().unwrap().is_empty());
     assert!(matches!(bring(None, &Cancellation::default()), Err(Stopped::Song { title, .. }) if title == "Song one"));
-    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0, "a partial song is not kept");
+    assert!(refused(&folder, "one", "one v1") && !refused(&folder, "one", "one v2"), "the next sync goes on without it");
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1, "a partial song is not kept");
 }

@@ -12,8 +12,8 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.10\n"
 
-msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue."
-msgstr "無法從您的伺服器下載歌曲。裝置未變更。請重新檢查以繼續。"
+msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue without it."
+msgstr "無法從您的伺服器下載歌曲。裝置未變更。請重新檢查，略過這首歌曲並繼續。"
 
 msgid "Asking your servers"
 msgstr "正在查詢您的伺服器"

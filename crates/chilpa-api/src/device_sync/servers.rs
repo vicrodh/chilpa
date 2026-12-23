@@ -2,7 +2,7 @@
 //! has them, and what signs the request (`chilpa-device-sources` does the rest).
 use super::{failure, selection::LeftOut, UiError};
 use crate::servers::{keys::Keys, offline, session::Scope};
-use chilpa_device_sources::{ask, Answer, Lease, Origin, Sources, Stopped};
+use chilpa_device_sources::{ask, refused, Answer, Lease, Origin, Sources, Stopped};
 use chilpa_library::{store::offline::{Copy, Track}, Library};
 use chilpa_sync::{Cancellation, Input, ReviewProgress, State};
 use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::Arc};
@@ -45,38 +45,45 @@ fn unread(error: impl std::fmt::Display) -> UiError { failure(chilpa_i18n::mark(
 
 /// Finds how long each server song is: from the storage that already has it,
 /// from its offline copy, or from the server. One the server no longer has,
-/// or whose server does not answer, stays off the device this time.
-pub(super) fn measure(library: &Path, access: &Access, state: &State, songs: &Songs, inputs: &mut Vec<Input>, left_out: &mut Vec<LeftOut>,
-    cancel: &Cancellation, progress: &mut dyn FnMut(ReviewProgress)) -> Result<Sources, UiError> {
-    let sources = Sources::default();
-    if songs.is_empty() { return Ok(sources); }
+/// or whose server does not answer, stays off the device this time. `gone`
+/// names the ones the storage turned out not to have any more.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn measure(library: &Path, access: &Access, folder: &Path, state: &State, songs: &Songs, gone: Option<&HashSet<String>>, sources: &Sources,
+    inputs: &mut Vec<Input>, left_out: &mut Vec<LeftOut>, cancel: &Cancellation, progress: &mut dyn FnMut(ReviewProgress)) -> Result<(), UiError> {
+    if songs.is_empty() { return Ok(()); }
+    let total = gone.map_or(songs.len(), HashSet::len);
     let shelf = Shelf { library: Library::open_read_only(library).map_err(unread)?, access, songs };
     let held = state.remote_versions().map_err(UiError::from)?;
     let (mut silent, mut away, mut done) = (HashSet::new(), HashSet::new(), 0);
     for input in inputs.iter() {
-        let Some(track) = songs.get(&input.id) else { continue };
-        progress(ReviewProgress { stage: "servers", completed: done, total: songs.len(), current_path: input.title.clone(), selected_bytes: 0 });
+        let Some(track) = songs.get(&input.id).filter(|_| gone.is_none_or(|gone| gone.contains(&input.id))) else { continue };
+        progress(ReviewProgress { stage: "servers", completed: done, total, current_path: input.title.clone(), selected_bytes: 0 });
         done += 1;
         cancel.check().map_err(UiError::from)?;
         let version = version(&input.id, track);
-        let found = held(input, &version).or_else(|| {
+        if let Some((length, extension)) = gone.is_none().then(|| held(input, &version)).flatten() {
+            sources.add(&input.id, version, length, extension, false);
+            continue;
+        }
+        let refused = refused(folder, &input.id, &version);
+        let found = Some(()).and_then(|()| {
             let copy = shelf.copy(&input.id).filter(|copy| Path::new(&copy.path).is_file())?;
             Some((copy.bytes, copy.extension))
         }).or_else(|| {
-            if silent.contains(&track.source) { return None; }
+            if refused || silent.contains(&track.source) { return None; }
             match shelf.request(&input.id).map(|request| ask(&request, track.codec.as_deref())) {
                 Ok(Answer::There { length, extension }) => Some((length, extension)),
-                Ok(Answer::Gone) => None,
-                Ok(Answer::Silent) | Err(_) => { silent.insert(track.source); None }
+                Ok(Answer::Gone) | Err(_) => None,
+                Ok(Answer::Silent) => { silent.insert(track.source); None }
             }
         });
         match found {
-            Some((length, extension)) => sources.add(&input.id, version, length, extension),
+            Some((length, extension)) => sources.add(&input.id, version, length, extension, true),
             None => { away.insert(input.id.clone()); }
         }
     }
     inputs.retain(|input| !away.contains(&input.id) || { left_out.push(LeftOut { key: input.id.clone(), title: input.title.clone() }); false });
-    Ok(sources)
+    Ok(())
 }
 
 /// Where a profile's songs wait between their download and their copy.
@@ -94,7 +101,7 @@ pub(super) fn bring(library: &Path, access: &Access, songs: &Songs, sources: &So
         Stopped::Folder => failure(chilpa_i18n::mark("The temporary folder for the music of your servers could not be written."), ""),
         Stopped::Space { required, available } => failure(chilpa_i18n::mark("This computer does not have enough space to download this music before copying it."),
             chilpa_i18n::t_args("It needs {} and has {} free.", &[&super::bytes(required), &super::bytes(available)])),
-        Stopped::Song { title, why } => failure(chilpa_i18n::mark("A song could not be downloaded from your server. The device was not changed. Review again to continue."),
+        Stopped::Song { title, why } => failure(chilpa_i18n::mark("A song could not be downloaded from your server. The device was not changed. Review again to continue without it."),
             format!("{title}: {why}")),
     })
 }

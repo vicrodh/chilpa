@@ -629,7 +629,7 @@ impl Service {
         result.lock().unwrap_or_else(|e| e.into_inner()).0 = true;
         self.launch(phase, move |store, library, cancel| {
             let profile = work::save_selection(&store, &profile.id, picks, remove)?;
-            let ready = work::prepare(&store, &library, &access, profile, destination, recover, removals, &cancel, &progress)?;
+            let ready = work::prepare(&store, &library, &access, &super::servers::folder(&profile.id), profile, destination, recover, removals, &cancel, &progress)?;
             let profile = ready.profile.clone();
             let mut slot = result.lock().unwrap_or_else(|e| e.into_inner());
             if slot.0 { slot.1 = Some(ready); }

@@ -192,7 +192,13 @@ pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transpo
     }
     if plan.operations.is_empty() { return finish(state, transport, plan, cancel); }
     let free = transport.available_bytes()?;
-    if free < plan.required_bytes() { return Err(crate::Error::Space { required:plan.required_bytes(), available:free }); }
+    // What a remote source measures beyond what its owner said counts too.
+    let longer = plan.operations.iter().filter_map(|op| match (&op.source, &op.desired) {
+        (Some(crate::model::Source::Remote { recipe }), Some(wanted)) => plan.render.as_deref()?.arrived(recipe).map(|length| length.saturating_sub(wanted.size())),
+        _ => None,
+    }).fold(0u64, u64::saturating_add);
+    let required = plan.required_bytes().saturating_add(longer);
+    if free < required { return Err(crate::Error::Space { required, available:free }); }
     for operation in &plan.operations {
         cancel.check()?;
         progress(Progress { completed_files:0, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });

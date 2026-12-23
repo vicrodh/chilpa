@@ -4,8 +4,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue."
-msgstr "サーバーから曲をダウンロードできませんでした。デバイスは変更されていません。続けるにはもう一度確認してください。"
+msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue without it."
+msgstr "サーバーから曲をダウンロードできませんでした。デバイスは変更されていません。この曲を除いて続けるにはもう一度確認してください。"
 
 msgid "Asking your servers"
 msgstr "サーバーに問い合わせ中"

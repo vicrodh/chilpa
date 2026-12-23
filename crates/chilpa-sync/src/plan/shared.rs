@@ -164,11 +164,11 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         let kept = previous.map(|(path, record)| (spelling.spell(path), record))
             .filter(|(path, record)| present.get(path) == Some(&record.size()) && !registry::non_keeper(&base, &keepers, path));
         if remote.is_some() {
-            match &kept {
-                Some((_, record)) => stamp = record.source_stamp.clone().unwrap_or(stamp),
-                // Gone from the storage: what its owner sends now is what it gets.
-                None => digest = None,
-            }
+            // Its content can be on the storage under another track's name, where the cleanup of
+            // repeated copies left it. Gone from there, what its owner sends now is what it gets.
+            match &digest { Some(found) => cache.remember(input, &stamp, found), None => digest = cache.recall(input, &stamp) }
+            digest = digest.filter(|found| kept.is_some() || holders.contains_key(&found.sha256) || named.contains_key(&(found.sha256[..16].to_owned(), found.size)));
+            if let Some(found) = &digest { stamp = stamp.sized(found.size); }
         }
         let path = match (kept, digest.as_ref()) {
             (Some((path, _)), _) => path,
@@ -393,7 +393,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let available = transport.available_bytes()?;
     cancel.check()?;
     if !draft.operations.is_empty() && available < required { return Err(crate::Error::Space { required, available }); }
-    if cache.bytes_hashed > 0 { cache.save_merged(state)?; }
+    if cache.bytes_hashed > 0 || cache.learned { cache.save_merged(state)?; }
     let changed = !draft.operations.is_empty() || !adopt.is_empty() || !forget.is_empty() || next.files != base.files || next.instances != base.instances;
     Ok(Plan { id:crate::token(), target, revision:state.revision()?, operations:draft.operations, actions:draft.actions, required_bytes:required,
         unchanged, source_bytes_hashed:cache.bytes_hashed, metadata_review:true, source_guards:guards, render:request.render.clone(), removals:draft.removals,

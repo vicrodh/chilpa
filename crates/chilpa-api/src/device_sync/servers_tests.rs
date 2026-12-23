@@ -43,24 +43,20 @@ impl Player {
     }
     fn staging(&self) -> PathBuf { self.root.path().join("staging") }
     fn review(&self, library: &Path, access: &Access) -> work::Ready {
-        work::prepare(&self.store, library, access, self.profile.clone(), "mounted".into(), false, Vec::new(), &Cancellation::default(), &Arc::new(Mutex::new(None))).unwrap()
+        work::prepare(&self.store, library, access, &self.staging(), self.profile.clone(), "mounted".into(), false, Vec::new(), &Cancellation::default(), &Arc::new(Mutex::new(None))).unwrap()
     }
     fn sync(&self, library: &Path, access: &Access, ready: work::Ready) -> Result<(), UiError> {
         work::apply(&self.store, library, access, &self.staging(), ready, Approvals { managed: true, other: true, foreign: true }, false,
             &Cancellation::default(), &Arc::new(Mutex::new(None)), &Arc::new(Mutex::new(None)))
     }
     fn files(&self, extension: &str) -> Vec<Vec<u8>> {
-        fn walk(folder: &Path, extension: &str, found: &mut Vec<Vec<u8>>) {
-            for entry in std::fs::read_dir(folder).unwrap().flatten() {
-                let path = entry.path();
-                if path.is_dir() { walk(&path, extension, found) }
-                else if path.extension().is_some_and(|e| e == extension) { found.push(std::fs::read(path).unwrap()) }
-            }
-        }
-        let mut found = Vec::new();
-        walk(&self.root.path().join("player"), extension, &mut found);
-        found
+        walk(&self.root.path().join("player"), extension).into_iter().map(|path| std::fs::read(path).unwrap()).collect()
     }
+}
+
+fn walk(folder: &Path, extension: &str) -> Vec<PathBuf> {
+    std::fs::read_dir(folder).unwrap().flatten().map(|entry| entry.path()).flat_map(|path|
+        if path.is_dir() { walk(&path, extension) } else if path.extension().is_some_and(|e| e == extension) { vec![path] } else { Vec::new() }).collect()
 }
 
 fn playlist(library: &Library, track: &Track) -> String {
@@ -120,4 +116,46 @@ fn a_silent_server_leaves_its_songs_off_and_removes_none_already_there() {
     assert_eq!(ready.left_out, ["Silent fixture"]);
     player.sync(&path, &access, ready).unwrap();
     assert_eq!(player.files("wav"), [silence()], "the copy it had stays");
+}
+
+#[test]
+fn a_song_erased_on_the_player_whose_server_is_gone_does_not_stop_the_sync() {
+    let (address, _, _) = server();
+    let (root, library, keys, track) = fixture(&address);
+    let (path, access) = (root.path().join("library.sqlite3"), Access(Some(Arc::new(keys))));
+    let player = Player::new(&playlist(&library, &track));
+    let ready = player.review(&path, &access);
+    player.sync(&path, &access, ready).unwrap();
+    for file in walk(&player.root.path().join("player"), "wav") { std::fs::remove_file(file).unwrap(); }
+    let back = player.review(&path, &access);
+    assert_eq!(back.plan.remote_recipes().len(), 1, "its server still has it");
+    // Without what signs the request, nothing can be asked of the server.
+    let ready = player.review(&path, &Access::default());
+    assert_eq!((ready.left_out.len(), ready.plan.remote_recipes().len()), (1, 0));
+    player.sync(&path, &Access::default(), ready).unwrap();
+}
+
+#[test]
+fn a_song_that_does_not_come_is_left_off_by_the_next_review() {
+    // It answers the measure and then refuses the song itself.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/original", listener.local_addr().unwrap());
+    std::thread::spawn(move || for peer in listener.incoming() {
+        let mut peer = peer.unwrap();
+        let mut request = [0u8; 4096];
+        let count = peer.read(&mut request).unwrap_or(0);
+        let ranged = String::from_utf8_lossy(&request[..count]).to_ascii_lowercase().contains("range:");
+        let _ = peer.write_all(if ranged { b"HTTP/1.1 206 Partial Content\r\nContent-Type: audio/wav\r\nContent-Range: bytes 0-3/444\r\nContent-Length: 4\r\nConnection: close\r\n\r\nRIFF".as_slice() }
+            else { b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" });
+    });
+    let (root, library, keys, track) = fixture(&address);
+    let (path, access) = (root.path().join("library.sqlite3"), Access(Some(Arc::new(keys))));
+    let player = Player::new(&playlist(&library, &track));
+    let ready = player.review(&path, &access);
+    assert!(player.sync(&path, &access, ready).is_err());
+    assert!(player.files("wav").is_empty() && player.staging().exists());
+    let next = player.review(&path, &access);
+    assert_eq!(next.left_out, ["Silent fixture"]);
+    player.sync(&path, &access, next).unwrap();
+    assert!(!player.staging().exists());
 }
