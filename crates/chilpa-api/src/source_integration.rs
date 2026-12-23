@@ -112,12 +112,15 @@ mod tests {
         };
         let before = visible(&mut api);
         for id in [local, plugin, server_list] { assert!(before.contains(&id)); }
+        let told = |api: &Chilpa, on| api.library.as_ref().unwrap().set_plugins_enabled(&[(id.into(), on)]).unwrap();
         { let mut host = host.lock().unwrap(); host.revoke(id).unwrap(); host.reload_one(id); }
+        assert!(told(&api, false));
         let hidden = visible(&mut api);
         assert!(hidden.contains(&local) && hidden.contains(&server_list));
         assert!(!hidden.contains(&plugin));
-        assert!(api.cached_playlists().iter().any(|row| row.id == plugin));
+        assert!(!api.cached_playlists().iter().any(|row| row.id == plugin));
         { let mut host = host.lock().unwrap(); host.approve(id).unwrap(); host.reload_one(id); }
+        assert!(told(&api, true));
         assert!(visible(&mut api).contains(&plugin));
     }
 }

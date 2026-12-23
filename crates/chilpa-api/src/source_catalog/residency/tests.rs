@@ -396,18 +396,56 @@ fn compact_cached_playlists_preserve_public_rows_and_local_organization_across_r
     let archive = archive_path(root.path(), "fixture");
     let bytes = std::fs::read(&archive).unwrap();
     std::fs::write(&archive, b"not decoded by cached playlist APIs").unwrap();
-    assert_eq!(api.cached_playlists(), before);
+    // Off, it is in no list; an open page and its folder still know it.
+    let nowhere = |api: &mut crate::Chilpa| api.cached_playlists().is_empty() && api.managed_playlist_sources().is_empty()
+        && api.playlist_targets(&[], "").is_empty() && api.managed_playlists("", "playlists", "", "custom", true, Some(folder)).is_empty();
+    assert!(nowhere(&mut api));
     assert_eq!(api.playlist(first), Some(expected.clone()));
     assert_eq!(api.playlist_storage_id(first), Some(storage));
-    assert!(api.playlist_targets(&[], "").iter().any(|target| target.playlist == expected && !target.accepts));
-    assert!(api.managed_playlists("One", "playlists", "", "custom", true, Some(folder)).iter().any(|row| row.id == first));
     api.catalog = restart(&catalog);
-    assert_eq!(api.cached_playlists(), before);
+    assert!(nowhere(&mut api), "nor before the plugins are read again at the next start");
     assert_eq!(api.playlist(first), Some(expected));
     std::fs::write(&archive, bytes).unwrap();
     api.catalog.set_source_states([("fixture".into(), true)]);
+    assert_eq!(api.cached_playlists(), before, "back at once, before its archive is read");
     maintain(&api.catalog, root.path());
     assert_eq!(api.cached_playlists(), before);
+}
+
+#[test]
+fn a_mixed_playlist_keeps_the_tracks_of_a_plugin_that_is_off_and_does_not_play_them() {
+    let (root, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (catalog, _, _, theirs) = fixture();
+    let ours = files.path().join("ours.flac").display().to_string();
+    std::fs::write(&ours, b"").unwrap();
+    let mut api = crate::Chilpa::new();
+    api.library = Some(chilpa_library::Library::in_memory().unwrap());
+    api.catalog = catalog.clone();
+    let track = catalog.track_by_path(&theirs).unwrap().0.id;
+    let entries = [api.mixed_playlist_entries(&[track], true).unwrap().remove(0), chilpa_library::PlaylistEntry { track_id: None, source_id: None, external_id: ours.clone() }];
+    let lib = api.library.as_ref().unwrap();
+    let list = lib.create_playlist(lib.source_id("local", "default").unwrap(), "Mixed", "").unwrap();
+    lib.set_playlist_entries(list, &entries).unwrap();
+    // The process still answers: only the switch says it is off.
+    let (client, _pipes) = crate::natives::tests::channel();
+    let manifest = serde_json::from_value(json!({"id":"fixture","name":"Fixture","version":"1","api_version":1,"kind":"source","runtime":"process"})).unwrap();
+    crate::natives::tests::started(&api.natives, manifest, root.path(), &client);
+    let both = [theirs.clone(), ours.clone()];
+    let shown = |api: &mut crate::Chilpa| (api.playlist_rows(list).into_iter().map(|row| (row.path, row.available)).collect::<Vec<_>>(), api.playable(&both));
+    let on = (vec![(theirs.clone(), true), (ours.clone(), true)], both.to_vec());
+    assert_eq!(shown(&mut api), on);
+    catalog.set_source_states([("fixture".into(), false)]);
+    let off = (vec![(theirs, false), (ours.clone(), true)], vec![ours]);
+    assert_eq!(shown(&mut api), off);
+    api.library.as_ref().unwrap().set_plugins_enabled(&[("fixture".into(), false)]).unwrap();
+    maintain(&catalog, root.path());
+    assert_eq!(shown(&mut api), off, "the same once its catalogue is put away");
+    api.library.as_ref().unwrap().set_plugins_enabled(&[("fixture".into(), true)]).unwrap();
+    catalog.set_source_states([("fixture".into(), true)]);
+    assert_eq!(shown(&mut api), on, "on again, it plays again at once");
+    maintain(&catalog, root.path());
+    assert_eq!(shown(&mut api), on);
+    client.stop();
 }
 
 #[test]

@@ -401,11 +401,12 @@ impl Chilpa {
     }
 
     /// What of those can be played now. A track whose folder is not mounted
-    /// or whose server does not answer never reaches the queue (ADR-017);
+    /// or whose server does not answer or whose plugin is off never reaches the queue (ADR-017);
     /// what the library does not know -- a file opened from a folder, a
     /// radio -- goes in as it is.
     pub(crate) fn playable(&mut self, paths: &[String]) -> Vec<String> {
-        let refused = self.library().and_then(|lib| lib.unplayable_entries(paths).ok()).unwrap_or_default();
+        let mut refused = self.library().and_then(|lib| lib.unplayable_entries(paths).ok()).unwrap_or_default();
+        refused.extend(paths.iter().filter(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| self.catalog.turned_off(&plugin))).cloned());
         // What the blacklist hides is skipped without a word; what is queued
         // already stays.
         let hidden = self.blacklisted_entries(paths);

@@ -1063,7 +1063,7 @@ impl Chilpa {
     /// or saved) says neither. Any other row is left as it is.
     fn as_its_source_has_it(&mut self, row: &mut TrackRow, on: &HashSet<String>) {
         let Some((plugin, _)) = crate::source_opener::of_plugin(&row.path) else { return };
-        row.available = self.natives.is_native(&plugin) || on.contains(&plugin);
+        row.available = !self.catalog.turned_off(&plugin) && (self.natives.is_native(&plugin) || on.contains(&plugin));
         if let Some((track, art)) = self.catalog.track_by_path(&row.path) {
             row.available &= track.playable;
             row.album_id = track.album_id;
@@ -1180,56 +1180,6 @@ impl Chilpa {
         let said = if album_id > 0 && crate::discs::several(&rows) { self.library().and_then(|lib| lib.album_discs(album_id).ok()).unwrap_or_default() } else { Vec::new() };
         let (_, genres, _) = self.role_inputs(album_id, &rows);
         crate::album_page::entries(rows, said, chilpa_genres::any_classical(&genres), |name| album_id > 0 && self.has_artist(name))
-    }
-
-    /// The most played tracks. What never played is not "most played".
-    pub fn most_played_rows(&mut self, limit: usize) -> Vec<TrackRow> {
-        let Some(lib) = self.library() else {
-            return Vec::new();
-        };
-        lib.browse_tracks(&Filter::default(), TrackOrder::Plays, limit).unwrap_or_default().into_iter().filter(|t| t.plays > 0).map(row_of).collect()
-    }
-
-    /// The records played last. One nobody has played is not among them.
-    pub fn recently_played_albums(&mut self, limit: usize) -> Vec<Album> {
-        let mut albums = self.albums_by(chilpa_library::AlbumSort::LastPlayed, limit);
-        albums.retain(|a| a.play_count > 0);
-        albums
-    }
-
-    /// The records played last, wherever they played: the library's, and a
-    /// source's as the catalog's card for it, when the catalog has it.
-    pub fn recently_played_everywhere(&mut self, limit: usize) -> Vec<Album> {
-        let Some(lib) = self.library() else {
-            return Vec::new();
-        };
-        // More than asked for: a source's record the catalog no longer has
-        // is left out.
-        let releases = lib.recent_releases(limit.saturating_mul(2)).unwrap_or_default();
-        let local: Vec<i64> = releases.iter().filter_map(|r| r.album_id).collect();
-        let kept: std::collections::HashMap<i64, Album> =
-            lib.albums_by_ids(&local).unwrap_or_default().into_iter().map(album_of).map(|a| (a.id, a)).collect();
-        releases.iter().filter_map(|release| match release.album_id {
-            Some(id) => kept.get(&id).cloned(),
-            None if release.provider == crate::source_opener::PROVIDER => self.catalog
-                .card_by_identity(&release.instance, &release.album_external_id)
-                .map(|card| crate::source_catalog::view::album_of(&card)),
-            None => None,
-        }).take(limit).collect()
-    }
-
-    /// The records that came into the library last.
-    pub fn recently_added_albums(&mut self, limit: usize) -> Vec<Album> {
-        self.albums_by(chilpa_library::AlbumSort::Added, limit)
-    }
-
-    fn albums_by(&mut self, order: chilpa_library::AlbumSort, limit: usize) -> Vec<Album> {
-        let Some(lib) = self.library() else {
-            return Vec::new();
-        };
-        let ids = lib.album_ids(order).unwrap_or_default();
-        let ids = lib.grouped_album_ids(&ids).unwrap_or(ids);
-        lib.albums_by_ids(&ids[..ids.len().min(limit)]).unwrap_or_default().into_iter().map(album_of).collect()
     }
 
     /// A record with what its header states.
