@@ -1,0 +1,3 @@
+review: claude Sonnet subagent 1, session of 2026-12-23, not safe (a checked write could return before the disk), fixed, then safe
+review: claude Sonnet subagent 2, session of 2026-12-23, safe in both rounds
+smoke: owner 2026-12-23 release 20261223-512af4c4c (51a68465ca55c0eaaa47a17d6141e2744fbb3c8c3cecd23e19b2a401124ad176) and earlier ones; the owner did not say which item was heard on which: PCM 24/192 then 16/44.1, DSD native, DoP or DSD to PCM, gapless and Next, passthrough on and off, "Todo esto probado entre este smoke y previos"; settings kept after a restart, marked green
