@@ -1,6 +1,7 @@
 import QtQuick
 import app.chilpa
 import app.chilpa.kit
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import app.chilpa.playlists
 import "qrc:/qt/qml/app/chilpa/qml/Components"
 
@@ -11,8 +12,10 @@ import "qrc:/qt/qml/app/chilpa/qml/Components"
 // asks about, or when they could not be added, which it says.
 Item {
     id: give
-    readonly property alias picker: modal
-    PlaylistPickerModal { id: modal; onVisibleChanged: if (!visible) Qt.callLater(give.next) }
+    // Null until the picker is first asked for.
+    readonly property PlaylistPickerModal picker: modal.item
+    readonly property bool asking: picker !== null && picker.visible
+    Deferred { id: modal; sourceComponent: PlaylistPickerModal { onVisibleChanged: if (!visible) Qt.callLater(give.next) } }
 
     property string tracks: "[]"
     property var target: null
@@ -21,18 +24,18 @@ Item {
     property var waiting: []
     // The tracks of those that wait stay known until their turn.
     function settle() {
-        if (waiting.length === 0 && !picker.visible) AddToPlaylist.finish()
+        if (waiting.length === 0 && !asking) AddToPlaylist.finish()
         next()
     }
     function next() {
-        if (writer.pending || picker.visible || waiting.length === 0) return
+        if (writer.pending || asking || waiting.length === 0) return
         const [tracks, playlist] = waiting[0]
         waiting = waiting.slice(1)
         AddToPlaylist.give(tracks, playlist)
     }
 
     function ask() {
-        picker.show(tracks)
+        modal.need().show(tracks)
         picker.choose(target)
     }
     function fail(message) {
@@ -42,8 +45,11 @@ Item {
     }
     Connections {
         target: AddToPlaylist
+        // The first ask builds the picker; from then on it listens itself.
+        function onAsked(tracks) { if (give.picker === null) modal.need().show(tracks) }
+        function onQueueAsked(named, queue) { if (give.picker === null) modal.need().showQueue(named, queue) }
         function onGiven(tracks, playlist) {
-            if (writer.pending || give.picker.visible) { give.waiting = give.waiting.concat([[tracks, playlist]]); return }
+            if (writer.pending || give.asking) { give.waiting = give.waiting.concat([[tracks, playlist]]); return }
             give.tracks = tracks
             give.target = JSON.parse(Playlists.pickerJson(tracks, "")).find((row) => row.playlist.id === playlist && row.accepts === true) || null
             if (give.target === null) return give.settle()

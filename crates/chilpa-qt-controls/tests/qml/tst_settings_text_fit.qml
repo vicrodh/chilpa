@@ -303,8 +303,8 @@ TestCase {
         verify(selects.length > 20, "the selects were built")
         const found = []
         for (const select of selects) {
-            const menu = findChild(select, "selectOptions")
             select.show()
+            const menu = findChild(select, "selectOptions")
             tryCompare(menu, "opened", true)
             found.push(...TextAudit.check(test, menu.contentItem, data.scale).map(line => select.objectName + ": " + line))
             if (worded(select))

@@ -69,8 +69,8 @@ TestCase {
         const walk = item => { if (item.objectName === "serverActions") fields.push(item); for (const child of item.children || []) walk(child) }
         tryVerify(() => { fields.length = 0; walk(table); return fields.some(field => field.options.length === words.length) }, 2000, "the server's actions were built")
         const select = fields.find(field => field.options.length === words.length)
-        const menu = findChild(select, "selectOptions")
         select.show()
+        const menu = findChild(select, "selectOptions")
         tryCompare(menu, "opened", true)
         tryVerify(() => Array.from(menu.entryItems).filter(entry => entry.entry).length === words.length, 2000, "every action is listed")
         const found = TextAudit.check(test, menu.contentItem, data.scale)

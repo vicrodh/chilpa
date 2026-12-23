@@ -52,11 +52,11 @@ TestCase {
     // does not keep: its picture and tags always, its description when the
     // server takes none.
     function test_a_server_s_playlist_is_edited_with_what_its_server_keeps() {
-        const dialog = findChild(actions, "playlistEditDialog")
-        const form = findChild(dialog, "playlistEditForm")
         PlaylistManager.serverPlaylists = {"12": {server: "Living room", icon: "server", writable: true, pending: false, describable: false}}
         actions.row(sidebar.rows.find(row => row.playlistId === 12), 0, 0)
         menu().chosen(offered().indexOf("edit"))
+        const dialog = findChild(actions, "playlistEditDialog")
+        const form = findChild(dialog, "playlistEditForm")
         verify(dialog.server && !form.localMetadata, "no picture or tags")
         verify(!form.described, "no description for a server that takes none")
         dialog.close()

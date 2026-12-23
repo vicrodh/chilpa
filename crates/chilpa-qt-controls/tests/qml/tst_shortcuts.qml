@@ -31,7 +31,7 @@ TestCase {
         return result
     }
     function popup(name) {
-        const value = findChild(controls, name)
+        const value = findChild(controls, name + "Place").need()
         value.open()
         tryVerify(() => value.opened)
         waitForRendering(value.contentItem)
@@ -45,8 +45,10 @@ TestCase {
         origin.forceActiveFocus()
     }
     function cleanup() {
-        findChild(controls, "shortcutsSheet").close()
-        findChild(controls, "shortcutsEditor").close()
+        for (const name of ["shortcutsSheetPlace", "shortcutsEditorPlace"]) {
+            const place = findChild(controls, name)
+            if (place.item) place.item.close()
+        }
         findChild(controls, "commandBar").opened = false
     }
     function test_guide_has_no_empty_key_badges_and_reserves_scrollbar_space() {

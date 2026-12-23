@@ -270,9 +270,6 @@ Item {
         onExecute: command => controls.run(command.action, command)
     }
 
-    ShortcutsSheet {
-        id: sheet
-        onCustomize: editor.open()
-    }
-    ShortcutsEditor { id: editor }
+    Deferred { id: sheet; objectName: "shortcutsSheetPlace"; sourceComponent: ShortcutsSheet { onCustomize: editor.need().open() } }
+    Deferred { id: editor; objectName: "shortcutsEditorPlace"; sourceComponent: ShortcutsEditor {} }
 }

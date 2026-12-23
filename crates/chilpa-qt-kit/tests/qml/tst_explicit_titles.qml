@@ -24,8 +24,10 @@ TestCase {
         title.explicitContent = false; title.aiGenerated = false; title.width = 260; title.horizontalAlignment = Text.AlignLeft
         credit.explicitContent = false; credit.aiGenerated = false; detail.selectedId = 1
         technical.aiGenerated = false; technical.explicitContent = true
-        findChild(ordinary, "selectOptions").close()
-        findChild(versions.item, "selectOptions").close()
+        for (const field of [ordinary, versions.item]) {
+            const menu = findChild(field, "selectOptions")
+            if (menu) menu.close()
+        }
         wait(0)
     }
     function test_plain_title_badge_lifecycle_and_elision() {
@@ -58,10 +60,12 @@ TestCase {
         verify(composer.x >= name.width + findChild(credit, "explicitBadge").width)
     }
     function test_versions_keep_equal_titles_distinct_without_mutating_labels() {
-        const field = versions.item, menu = findChild(field, "selectOptions")
+        const field = versions.item
         compare(field.options, ["Same title", "Same title", "Same title"])
         verify(findChild(field, "explicitBadge") !== null)
-        menu.open(); tryCompare(menu, "opened", true)
+        field.show()
+        const menu = findChild(field, "selectOptions")
+        tryCompare(menu, "opened", true)
         const options = findChild(menu, "menuOptions")
         tryVerify(() => options.itemAtIndex(2) !== null)
         verify(findChild(options.itemAtIndex(0), "explicitBadge") !== null)
@@ -87,6 +91,7 @@ TestCase {
         verify(text.mapToItem(ordinary, 0, text.height).y <= ordinary.height)
         ordinary.forceActiveFocus(); keyClick(Qt.Key_Down)
         compare(ordinary.value, "b")
+        ordinary.show()
         const menu = findChild(ordinary, "selectOptions")
         compare(menu.entries[0].mark, "BP")
         compare(menu.entries[1].mark, "E")

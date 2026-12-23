@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
-import QtQuick.Effects
 import "../Theme"
 
 // I keep original entry indices when filtering so labels never change identity.
@@ -20,6 +19,8 @@ Controls.Popup {
     readonly property var entryItems: list.contentItem ? list.contentItem.children : []
     property string title
     property bool searchable: false
+    // Its lines are built the first time it opens, not while it waits closed.
+    property bool built: false
     property real heightLimit: Infinity
     property real widthLimit: Metrics.menuMaxWidth
     property Item hotRow: null
@@ -46,10 +47,17 @@ Controls.Popup {
         if (row.entry.keepOpen !== true) close()
         chosen(row.original)
     }
+    // Its lines and full size at once. Opening does it; who places the menu by
+    // its size before opening it asks first.
+    function build() {
+        built = true
+        list.forceLayout()
+        contentItem.forceLayout()
+    }
     onAboutToShow: {
+        build()
         TipState.hide(TipState.target)
         search.text = ""
-        list.forceLayout()
         list.currentIndex = Math.max(0, shown.findIndex(row => row.entry.checked))
         if (searchable) Qt.callLater(() => search.focusInput())
     }
@@ -62,20 +70,7 @@ Controls.Popup {
     background: Item {
         Hold {}
         HoverHandler { id: panelHover }
-        Shadow {
-            anchors.fill: panel
-            radius: panel.radius
-            offset.y: Metrics.shadowElevatedY
-            blur: Metrics.shadowElevatedBlur
-            color: Theme.color.shadowElevated
-        }
-        Shadow {
-            anchors.fill: panel
-            radius: panel.radius
-            offset.y: Metrics.shadowKeyY
-            blur: Metrics.shadowKeyBlur
-            color: Theme.color.shadowElevatedKey
-        }
+        ElevatedShadow { target: panel; radius: panel.radius }
         Rectangle {
             id: panel
             anchors.fill: parent
@@ -120,7 +115,7 @@ Controls.Popup {
             // with its search, and never fewer than five rows.
             readonly property real selectRoom: Math.max(Metrics.menuItem * 5, room / 2 - search.height - parent.spacing - menu.padding * 2) // derived: half the window, less the search and the panel's padding
             implicitHeight: Math.min(contentHeight, menu.heightLimit - footer.implicitHeight, room - Metrics.fieldHeightLarge * 3 - footer.implicitHeight, menu.searchable ? selectRoom : Infinity) // derived: fixed footer, search and popup margins
-            model: menu.shown
+            model: menu.built ? menu.shown : []
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             Controls.ScrollBar.vertical: Controls.ScrollBar {}

@@ -84,7 +84,7 @@ QtObject {
             break
         case "ui.lyrics": SettingsModel.lyricsOpen = !SettingsModel.lyricsOpen; break
         case "ui.escape": if (SettingsModel.queueOpen) SettingsModel.queueOpen = false; break
-        case "ui.showShortcuts": sheet.open(); break
+        case "ui.showShortcuts": sheet.need().open(); break
         case "ui.openLink": Hotkeys.linkAsked(); break
         case "ui.miniPlayer": controls.miniAsked(); break
         case "ui.focusMode": controls.immersiveAsked(); break

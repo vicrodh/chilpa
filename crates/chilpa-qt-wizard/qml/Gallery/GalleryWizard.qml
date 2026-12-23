@@ -33,6 +33,7 @@ Column {
     PillButton { text: "Output diagnosis"; onClicked: diagnosis.request() }
     OutputDiagnosisDialog { id: diagnosis; settingsPage: sampleSettings }
     HifiWizardModal {}
+    HifiWizardHost { listening: false }
     WizardBanner { variant: "success"; title: "Audio stack ready"; body: "Your audio stack is ready for bit-perfect playback." }
     CommandBlock { caption: "A command"; command: "wpctl status" }
     WizardWelcome { width: parent.width; doc: gallery.sample }
