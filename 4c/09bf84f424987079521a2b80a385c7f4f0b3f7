@@ -1,0 +1,3 @@
+review: claude Opus subagent A, docs/active-task/ARCHIVO.md entry of 2026-12-21 night (fix/wizard-sink-rules up to 4c09bf84), safe in the third round
+review: claude Opus subagent B, same record, safe in the third round
+smoke: owner 2026-12-23 release 20261223-512af4c4c (51a68465ca55c0eaaa47a17d6141e2744fbb3c8c3cecd23e19b2a401124ad176), HiFi Wizard: "Confirmado lo del HiFi Wizard"
