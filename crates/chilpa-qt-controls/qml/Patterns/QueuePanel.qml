@@ -21,7 +21,7 @@ Item {
     TrackListModel {
         id: queue
         kind: "queue"
-        filterRev: Player.queueRev + ListenList.revision + Library.remoteRev
+        filterRev: Player.queueRev + ListenList.revision + Library.remoteRev + Library.remoteArtRev
         playingPath: Player.path
     }
 

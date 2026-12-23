@@ -41,6 +41,7 @@ ENGINE = [
     "chilpa-sacd",
     "chilpa-plugin",
     "chilpa-plugin-center",
+    "chilpa-revisions",
     "chilpa-library",
     "chilpa-core",
     "chilpa-api",

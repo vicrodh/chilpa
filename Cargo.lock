@@ -522,6 +522,7 @@ dependencies = [
  "chilpa-output-routing",
  "chilpa-plugin",
  "chilpa-plugin-center",
+ "chilpa-revisions",
  "chilpa-secrets",
  "chilpa-servers",
  "chilpa-stream",
@@ -1373,6 +1374,10 @@ dependencies = [
  "cxx-qt-build",
  "cxx-qt-lib",
 ]
+
+[[package]]
+name = "chilpa-revisions"
+version = "0.1.5"
 
 [[package]]
 name = "chilpa-sacd"

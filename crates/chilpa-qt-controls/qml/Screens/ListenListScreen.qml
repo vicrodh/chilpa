@@ -74,7 +74,7 @@ Item {
         kind: "listenlist"
         albumId: Number(page.document.selected || 0)
         key: page.typed
-        filterRev: ListenList.revision + Library.remoteRev
+        filterRev: ListenList.revision + Library.remoteRev + Library.remoteArtRev
         playingPath: Player.path
         onCountChanged: Qt.callLater(page.refreshPlayingRow)
     }

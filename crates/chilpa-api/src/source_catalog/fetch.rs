@@ -232,7 +232,9 @@ pub(super) fn finish(catalog: &Catalog, job: &Job, outcome: Result<(), String>) 
         _ => {}
     }
     if inner.collection_job(job) { inner.reap_collection_actions(); }
+    let more = inner.running.iter().chain(&inner.queue.queued).any(|job| matches!(job, Job::Track(_)));
     drop(inner);
+    if matches!(job, Job::Track(_)) { catalog.take_change(); return catalog.revisions.song(more); }
     // I settle foreground loading and failures; quiet success publishes only changed content.
     catalog.publish(!quiet || failed);
 }
@@ -505,7 +507,7 @@ pub(super) fn covers(catalog: &Arc<Catalog>) {
         };
         let changed = receive_cover(&mut inner, image, &path);
         drop(inner);
-        if changed { catalog.art_rev.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+        if changed { catalog.revisions.cover(); }
     }
 }
 
@@ -1008,6 +1010,13 @@ mod scheduler_tests {
 mod append_failure_tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn songs_answered_one_by_one_tell_the_library_once() {
+        let (catalog, jobs) = (Catalog::new(), ["a", "b", "c"].map(|song| Job::Track(song.into())));
+        catalog.lock().queue.queued.extend(jobs.clone());
+        let told = jobs.map(|job| { catalog.lock().queue.queued.remove(&job); finish(&catalog, &job, Ok(())); catalog.revisions().0 });
+        assert_eq!(told, [0, 0, 1]);
+    }
     #[test]
     fn identical_success_notifies_completion_without_changing_the_entity_revision() {
         let catalog = Catalog::new();
