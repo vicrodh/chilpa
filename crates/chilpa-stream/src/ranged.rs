@@ -350,7 +350,12 @@ fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: Option<u6
     } else {
         // One past: ureq's limit fails the read that finds the end right
         // after the last allowed byte.
-        body.with_config().limit(limit + 1).read_to_vec().map_err(|e| Failed::of(&e))?
+        // The room is taken at once: grown while reading, a window ends in
+        // twice its size.
+        let mut whole = Vec::new();
+        whole.try_reserve_exact(usize::try_from(limit).unwrap_or(usize::MAX)).map_err(|e| Failed::last(e.to_string()))?;
+        body.with_config().limit(limit + 1).reader().read_to_end(&mut whole).map_err(|e| Failed::of(&ureq::Error::from(e)))?;
+        whole
     };
     trace.response(status, start, size.unwrap_or(FIRST), total, body.len(), body.capacity());
     Ok(Reply { status, total, content_type, body, chunked })

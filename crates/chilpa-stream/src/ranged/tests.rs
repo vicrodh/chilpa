@@ -153,6 +153,19 @@ fn a_file_is_read_whole_across_windows_byte_for_byte() {
 }
 
 #[test]
+fn a_window_takes_the_room_it_asked_for_and_no_more() {
+    let original = file(3 * WINDOW as usize + 777);
+    let server = serve(original.clone(), "audio/flac", Serves::Ranges);
+    let mut ranged = open(&server).unwrap();
+    let (mut piece, mut widest) = (vec![0; 64 * 1024], 0);
+    while ranged.read(&mut piece).unwrap() > 0 {
+        assert!(ranged.bytes.capacity() as u64 <= WINDOW, "{} bytes held for a window of {}", ranged.bytes.capacity(), ranged.bytes.len());
+        widest = widest.max(ranged.bytes.len() as u64);
+    }
+    assert_eq!(widest, WINDOW, "a whole window was read");
+}
+
+#[test]
 fn a_server_that_refuses_a_range_past_the_end_gives_every_byte_all_the_same() {
     // A media server answered 416 to the last window of every track, which
     // asks past the end, and to the first window of a file shorter than it
