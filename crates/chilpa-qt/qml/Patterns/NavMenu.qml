@@ -16,12 +16,19 @@ Rectangle {
 
     readonly property var panels: JSON.parse(Sources.snapshot || "{}").panels || []
     LibraryDestinations { id: destinations; extra: ({ slopLists: Sources.revision >= 0 && SlopLists.available() }) }
+    // The plugins that are a view of the library go with its pages.
+    readonly property var views: panels.filter(isView)
     readonly property var places: destinations.entries
+    .concat(views.map(placeOf))
     .concat(Prefs.playlistsInSidebar && !destinations.playlistsShown ? [destinations.playlists] : []) // the section has no place here
-    .concat(panels.map(p => ({ screen: "source", key: p.id, text: p.name,
-        glyph: SourceGlyphs.of(p.icon) || Icons[p.icon] || Icons.server,
-        sourceIcon: p.icon_image || "",
-        family: SourceGlyphs.of(p.icon) ? SourceGlyphs.font : "", music: p.music === true })))
+    .concat(panels.filter(panel => !isView(panel)).map(placeOf))
+    function isView(panel) { return String(Sources.display(panel.id, Sources.revision)) !== "" }
+    function placeOf(p) {
+        return { screen: "source", key: p.id, text: p.name,
+            glyph: SourceGlyphs.of(p.icon) || Icons[p.icon] || Icons.server,
+            sourceIcon: p.icon_image || "",
+            family: SourceGlyphs.of(p.icon) ? SourceGlyphs.font : "", music: p.music === true }
+    }
 
     implicitWidth: label.implicitWidth + Metrics.gap10 * 2 // derived: padding on both sides
     implicitHeight: Metrics.button28

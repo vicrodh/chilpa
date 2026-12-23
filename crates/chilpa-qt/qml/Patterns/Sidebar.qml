@@ -29,6 +29,10 @@ Rectangle {
     // The plugins that asked for an entry of their own, once approved.
     readonly property var sourceView: JSON.parse(Sources.snapshot || "{}")
     readonly property var panels: sourceView.panels || []
+    // A plugin with a display is a view of the library, so it goes with the
+    // library's own pages. The rest are sources.
+    readonly property var views: panels.filter(isView)
+    readonly property var streaming: panels.filter(panel => !isView(panel))
     readonly property var downloadPlugins: (sourceView.download_plugins || []).filter(plugin => plugin.access === "sidebar")
     LibraryDestinations { id: destinations; extra: ({ slopLists: Sources.revision >= 0 && SlopLists.available() }) }
     readonly property var localPages: destinations.entries
@@ -42,6 +46,8 @@ Rectangle {
     // The host is free again each time the catalog finishes asking it.
     Connections { target: Library; function onRemoteRevChanged() { side.refreshSources() } function onRevChanged() { side.refreshSources() } }
 
+    function isView(panel) { return String(Sources.display(panel.id, Sources.revision)) !== "" }
+    function panelEntry(p) { return { screen: "source", key: p.id, view: isView(p), glyph: SourceGlyphs.of(p.icon) || Icons[p.icon] || Icons.letterX, family: SourceGlyphs.of(p.icon) ? SourceGlyphs.font : "", image: p.icon_image || "", tint: p.icon_tint || false, text: p.name, music: p.music === true, children: p.children || [] } }
     function refreshSources() {
         if (router?.phase === "acknowledging") { refreshPending = true; return }
         refreshPending = false
@@ -111,7 +117,7 @@ Rectangle {
                 width: parent.width
 
                 Repeater {
-                    model: side.localPages.concat([Object.assign({ collapsedOnly: true }, destinations.playlists)], side.panels.map(p => ({ screen: "source", key: p.id, glyph: SourceGlyphs.of(p.icon) || Icons[p.icon] || Icons.letterX, family: SourceGlyphs.of(p.icon) ? SourceGlyphs.font : "", image: p.icon_image || "", tint: p.icon_tint || false, text: p.name, music: p.music === true, children: p.children || [] })))
+                    model: side.localPages.concat(side.views.map(side.panelEntry), [Object.assign({ collapsedOnly: true }, destinations.playlists)], side.streaming.map(side.panelEntry))
                         .concat(side.downloadPlugins.map(p => ({ screen: "pluginDownloads", key: p.id, glyph: Icons.download, image: p.icon || "", text: p.name, tint: true, download: true })))
 
                     Column {
@@ -121,7 +127,7 @@ Rectangle {
                         width: parent.width; visible: !group.modelData.collapsedOnly || (side.collapsed && Prefs.playlistsInSidebar && !destinations.playlistsShown) // open, the playlists have their own section
 
                         Text {
-                            visible: group.index === side.localPages.length + 1 && side.panels.length > 0 && !side.collapsed // derived: after the playlists entry
+                            visible: group.index === side.localPages.length + side.views.length + 1 && side.streaming.length > 0 && !side.collapsed // derived: after the playlists entry
                             height: visible ? Metrics.navItemHeight : 0
                             x: Metrics.navItemPadding
                             text: I18n.tr("Streaming", I18n.rev)
@@ -139,7 +145,7 @@ Rectangle {
                         NavItem {
                             objectName: group.modelData.screen === "deviceSync" ? "deviceNavigation" : group.modelData.key ? "sourceParent" : "navigationParent"
                             width: parent.width
-                            expandable: !!group.modelData.key && group.modelData.screen === "source"
+                            expandable: !!group.modelData.key && group.modelData.screen === "source" && !group.modelData.view
                             expanded: side.expandedSources[group.modelData.key] === true
                             onExpansionClicked: { const copy = Object.assign({}, side.expandedSources); copy[group.modelData.key] = !expanded; side.expandedSources = copy }
                             text: group.modelData.text
