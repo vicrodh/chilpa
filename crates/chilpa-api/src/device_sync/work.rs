@@ -57,6 +57,8 @@ pub(crate) struct Ready {
     /// Titles of selected tracks that stay off the device: no file at hand.
     pub left_out: Vec<String>,
     pub _episode_files: Option<tempfile::TempDir>,
+    pub(super) songs: super::servers::Songs,
+    pub sources: Arc<chilpa_device_sources::Sources>,
 }
 
 /// The local folder a sync to this destination writes into, or `None` for a
@@ -260,6 +262,7 @@ fn recovered(store: &Store, profile: &Profile, device: &mut dyn Transport, recov
 pub(crate) fn prepare(
     store: &Store,
     library: &Path,
+    access: &super::Access,
     profile: Profile,
     destination: String,
     recover: bool,
@@ -283,18 +286,22 @@ pub(crate) fn prepare(
     device.set_cancellation(cancel);
     report(chilpa_sync::ReviewProgress { stage:"profile", completed:0, total:0, current_path:String::new(), selected_bytes:0 });
     let state = recovered(store, &profile, device.as_mut(), recover, cancel)?;
-    let selection::Resolved { mut inputs, playlists, wants, left_out } = match selection {
+    let selection::Resolved { mut inputs, mut playlists, wants, mut left_out, songs } = match selection {
         Some(value) => value,
         None => selection::resolve_with_progress(library, &profile.picks, cancel, &mut report)?,
     };
     if recover { episode_files = super::episodes::resolve(&profile.picks, &mut inputs, cancel)?; }
+    let sources = Arc::new(super::servers::measure(library, access, &state, &songs, &mut inputs, &mut left_out, cancel, &mut report)?);
+    // A member that stays off this time is not in the list the device gets.
+    let staying: std::collections::HashSet<&str> = left_out.iter().map(|track| track.key.as_str()).collect();
+    for playlist in &mut playlists { playlist.tracks.retain(|key| !staying.contains(key.as_str())); }
     let instance = super::instance::load(&store.directory)?;
     // Podcast episodes were appended to the inputs after the selection, so they have no wants.
     let art = super::artwork::resolve(&wants, cancel, &mut report)?;
     let kept: Vec<String> = left_out.iter().map(|track| track.key.clone()).collect();
     let request = chilpa_sync::Request { instance: &instance, inputs: &inputs, playlists: &playlists, covers: &art.covers,
         removals: &removals, kept: &kept, remove_unselected: profile.remove_unselected,
-        render: Some(std::sync::Arc::new(super::disc::Disc)) };
+        render: Some(sources.clone()) };
     let plan = chilpa_sync::review(&state, device.as_mut(), &request, cancel, &mut report).map_err(UiError::from)?;
     Ok(Ready {
         plan,
@@ -304,15 +311,25 @@ pub(crate) fn prepare(
         covers_missing: art.missing,
         left_out: left_out.into_iter().map(|track| track.title).collect(),
         _episode_files: episode_files,
+        songs,
+        sources,
     })
 }
+/// The songs of my servers come first, into a folder of this profile. It goes
+/// away when the sync succeeds; after one that did not, the next sync finds
+/// there what had arrived.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn apply(
     store: &Store,
+    library: &Path,
+    access: &super::Access,
+    folder: &Path,
     ready: Ready,
     approvals: chilpa_sync::Approvals,
     verify_copies: bool,
     cancel: &Cancellation,
     progress: &Arc<Mutex<Option<chilpa_sync::Progress>>>,
+    fetching: &Arc<Mutex<Option<chilpa_sync::ReviewProgress>>>,
 ) -> Result<(), UiError> {
     let current = store
         .read()?
@@ -331,6 +348,8 @@ pub(crate) fn apply(
             "",
         ));
     }
+    super::servers::bring(library, access, &ready.songs, &ready.sources, &ready.plan.remote_recipes(), folder, cancel,
+        &mut |value| { if let Ok(mut slot) = fetching.lock() { *slot = Some(value); } })?;
     let mut device = transport(&current.root, &ready.destination, false, cancel)?;
     let mut state = checked_state(store, &current, device.as_mut(), cancel)?;
     let result = chilpa_sync::synchronize_with_approvals(
@@ -351,7 +370,9 @@ pub(crate) fn apply(
         let mut error = UiError::from(error);
         error.recovery = state.interrupted().unwrap_or(false);
         error
-    })
+    })?;
+    chilpa_device_sources::clear(folder);
+    Ok(())
 }
 pub(crate) fn rows(plan: &Plan) -> Vec<ChangeRow> {
     use chilpa_sync::{Approval, AssetKind, Origin, Reason};

@@ -34,6 +34,10 @@ ALLOWED = {
     # I keep sync planning, journals and storage transports independent of the player.
     "chilpa-sync": set(),
     "chilpa-devices": {"chilpa-sync"},
+    # Music a sync copies that is no file of this computer: a track inside a
+    # disc image and a song of a server. It is handed the signed request; it
+    # knows no server, no account and no library.
+    "chilpa-device-sources": {"chilpa-sync", "chilpa-core", "chilpa-tags"},
     "chilpa-models": set(),
     # Dónde van los archivos de Chilpa, por plataforma. No depende de nadie.
     "chilpa-dirs": set(),
@@ -142,7 +146,7 @@ ALLOWED = {
     # stopped at the return address. The facade runs it; nothing links it.
     "chilpa-web-sign-in": set(),
     "chilpa-core": {"chilpa-models", "chilpa-audio", "chilpa-tags", "chilpa-library", "chilpa-analysis", "chilpa-decode", "chilpa-stream", "chilpa-dsd", "chilpa-sacd", "chilpa-cd", "chilpa-alsa", "chilpa-pipewire", "chilpa-pulse", "chilpa-jack", "chilpa-coreaudio", "chilpa-wasapi", "chilpa-asio"},
-    "chilpa-api": {"chilpa-sync", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-output-routing", "chilpa-cast", "chilpa-models", "chilpa-diagnostics", "chilpa-genres", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-plugin-center", "chilpa-revisions", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-discord", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
+    "chilpa-api": {"chilpa-sync", "chilpa-device-sources", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-output-routing", "chilpa-cast", "chilpa-models", "chilpa-diagnostics", "chilpa-genres", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-plugin-center", "chilpa-revisions", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-discord", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
     # El shell solo ve la fachada. Nunca el core ni los modelos.
     "chilpa-qt": {"chilpa-qt-blacklist", "chilpa-qt-drag", "chilpa-qt-pages", "chilpa-api", "chilpa-qt-kit", "chilpa-qt-sources", "chilpa-qt-discovery", "chilpa-qt-controls", "chilpa-qt-lyrics", "chilpa-qt-metadata", "chilpa-qt-gallery", "chilpa-qt-folders", "chilpa-qt-ambient", "chilpa-qt-mini", "chilpa-qt-dsp", "chilpa-qt-immersive", "chilpa-qt-waveform", "chilpa-qt-player", "chilpa-qt-artwork", "chilpa-qt-about", "chilpa-qt-stats", "chilpa-qt-tags", "chilpa-qt-slop-lists", "chilpa-qt-graphics", "chilpa-qt-link", "chilpa-qt-query", "chilpa-qt-wizard", "chilpa-qt-playlists", "chilpa-qt-devices", "chilpa-qt-offline", "chilpa-qt-server-playback", "chilpa-qt-servers", "chilpa-qt-themes"},
     # La segunda mitad del shell: lo que traen los sources, como su propio

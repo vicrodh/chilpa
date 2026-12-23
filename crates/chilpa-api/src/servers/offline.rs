@@ -13,6 +13,9 @@ pub(crate) use limit::LIMIT;
 pub use marks::OfflineMarks;
 pub(super) use page::Page;
 pub(super) use worker::State;
+pub(crate) use worker::original;
+#[cfg(test)]
+pub(crate) use worker::{fixture, keep_offline, silence};
 #[derive(Default)]
 pub(super) struct Invalidations {
     pub(super) pending: std::sync::Mutex<Vec<chilpa_library::store::offline::Copy>>,
@@ -25,7 +28,7 @@ pub(super) fn digest(value: &str) -> String {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum CheckError {
+pub(crate) enum CheckError {
     Busy,
     Invalid,
     Cancelled,
@@ -33,7 +36,7 @@ pub(super) enum CheckError {
 
 /// Verification uses one 64 KiB buffer and returns the same open handle
 /// that playback will read, keeping the remote identity out of file tags.
-pub(super) fn checked(
+pub(crate) fn checked(
     item: &chilpa_library::store::offline::Copy,
     cancelled: impl Fn() -> bool,
 ) -> Result<(std::fs::File, std::sync::Arc<dyn Send + Sync>), CheckError> {

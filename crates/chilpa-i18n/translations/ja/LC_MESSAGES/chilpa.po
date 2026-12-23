@@ -4,6 +4,30 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue."
+msgstr "サーバーから曲をダウンロードできませんでした。デバイスは変更されていません。続けるにはもう一度確認してください。"
+
+msgid "Asking your servers"
+msgstr "サーバーに問い合わせ中"
+
+msgid "Downloading from your servers…"
+msgstr "サーバーからダウンロード中…"
+
+msgid "It needs {} and has {} free."
+msgstr "必要な容量は {}、空き容量は {} です。"
+
+msgid "Playlists from streaming services do not go to a device."
+msgstr "ストリーミングサービスのプレイリストはデバイスに転送できません。"
+
+msgid "The download was cancelled. The device was not changed."
+msgstr "ダウンロードをキャンセルしました。デバイスは変更されていません。"
+
+msgid "The temporary folder for the music of your servers could not be written."
+msgstr "サーバーの音楽用の一時フォルダーに書き込めませんでした。"
+
+msgid "This computer does not have enough space to download this music before copying it."
+msgstr "このコンピューターには、コピー前にこの音楽をダウンロードするための空き容量がありません。"
+
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」には今日は何もありません"
 
@@ -6298,9 +6322,6 @@ msgstr ""
 
 msgid "Only personal presets can be deleted."
 msgstr "削除できるのは個人用プリセットのみです。"
-
-msgid "Only playlists kept in Chilpa go to a device."
-msgstr "デバイスに送れるのは Chilpa に保存されたプレイリストだけです。"
 
 msgid "Only songs already in your library"
 msgstr "ライブラリにすでにある曲だけ"

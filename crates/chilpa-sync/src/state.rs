@@ -98,6 +98,21 @@ impl State {
         }
         Ok(())
     }
+    /// The media this profile put on the storage from this version of a
+    /// remote source, under the names `input` gives it: its owner need not
+    /// be asked about it again.
+    pub fn remote_versions(&self) -> Result<impl Fn(&crate::Input, &str) -> Option<(u64, String)>> {
+        let mut held = std::collections::HashMap::<String, Vec<(RelativePath, Managed)>>::new();
+        for (path, record) in self.files()? {
+            if record.kind == AssetKind::Media { held.entry(record.key.clone()).or_default().push((path, record)); }
+        }
+        Ok(move |input: &crate::Input, version: &str| {
+            let stamp = crate::source::Stamp::remote(version, 0);
+            held.get(&input.id)?.iter().find(|(_, record)| record.source_stamp.as_ref().is_some_and(|s| s.same_version(&stamp))
+                && record.title == input.title && record.artist == input.artist && record.album == input.album)
+                .map(|(path, record)| (record.size(), path.filename().rsplit('.').next().unwrap_or_default().to_owned()))
+        })
+    }
     pub(crate) fn files(&self) -> Result<BTreeMap<RelativePath, Managed>> {
         let mut statement = self.db.prepare("SELECT path,record FROM sync_files ORDER BY path")?;
         let mut rows = statement.query([])?;

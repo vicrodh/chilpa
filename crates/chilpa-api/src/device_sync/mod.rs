@@ -1,13 +1,13 @@
 //! I expose device profiles, Library selections and bounded background jobs to every frontend.
 mod artwork;
 mod catalog;
-mod disc;
 mod drafts;
 mod episodes;
 mod instance;
 mod inventory;
 pub use episodes::Episode;
 mod selection;
+mod servers;
 mod service;
 mod work;
 mod view;
@@ -17,6 +17,7 @@ mod browser;
 pub use catalog::{Catalog, Pick, Profile, Root, Store};
 pub use selection::OptionRow;
 use serde::Serialize;
+pub use servers::Access;
 pub use service::{Service, Status};
 pub use work::{ChangeRow, Destination};
 
@@ -136,8 +137,10 @@ pub(crate) fn origin_tag(origin: &str) -> String {
 
 impl crate::Chilpa {
     /// I initialize the main connection before device workers open read-only snapshots.
-    pub fn open_device_library(&mut self) -> Result<(), UiError> {
-        self.library().map(|_| ()).ok_or_else(|| {
+    /// What they need to read from my servers comes back.
+    pub fn open_device_library(&mut self) -> Result<Access, UiError> {
+        let access = Access(self.servers.keys.clone());
+        self.library().map(|_| access).ok_or_else(|| {
             failure(
                 chilpa_i18n::mark("Open the Library before choosing music for a device."),
                 "",

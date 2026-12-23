@@ -190,11 +190,15 @@ impl qobject::DeviceSync {
     }
     pub fn enter(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().viewers += 1;
-        if let Err(error) = chilpa_qt_kit::app::with(|api| api.open_device_library()) {
-            self.as_mut().rust_mut().service.show_error(error);
-            self.as_mut().publish(true);
-        } else {
-            self.as_mut().run(Service::open_view);
+        match chilpa_qt_kit::app::with(|api| api.open_device_library()) {
+            Err(error) => {
+                self.as_mut().rust_mut().service.show_error(error);
+                self.as_mut().publish(true);
+            }
+            Ok(access) => {
+                self.as_mut().rust_mut().service.grant(access);
+                self.as_mut().run(Service::open_view);
+            }
         }
         if std::mem::take(&mut self.as_mut().rust_mut().selection_waiting) {
             self.selection_staged();

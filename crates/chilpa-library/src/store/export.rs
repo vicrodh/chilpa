@@ -88,7 +88,7 @@ impl Library {
         let mut statement = self.db.prepare("SELECT k.key,p.name,(SELECT count(*) FROM playlist_tracks pt LEFT JOIN sources ps ON ps.id=pt.source_id
                 WHERE pt.playlist_id=p.id AND coalesce(ps.kind,'local')<>'service')
             FROM playlists p JOIN playlist_sync_keys k ON k.playlist_id=p.id JOIN sources s ON s.id=p.source_id
-            WHERE s.provider='local' ORDER BY p.name COLLATE NATURAL_ORDER,p.id LIMIT 2049")?;
+            WHERE s.kind='local' OR (s.kind='server' AND s.enabled=1) ORDER BY p.name COLLATE NATURAL_ORDER,p.id LIMIT 2049")?;
         let rows = statement.query_map([], |r| {
             Ok(ExportPlaylist {
                 key: r.get(0)?,
@@ -98,12 +98,13 @@ impl Library {
         })?;
         rows.collect()
     }
-    /// The key a local playlist goes to a device under; none for a source's own.
+    /// The key a playlist kept here or on a server of mine goes to a device
+    /// under; none for a streaming service's.
     pub fn playlist_sync_key(&self, playlist_id: i64) -> rusqlite::Result<Option<String>> {
         self.db
             .query_row(
                 "SELECT k.key FROM playlist_sync_keys k JOIN playlists p ON p.id=k.playlist_id
-                JOIN sources s ON s.id=p.source_id WHERE k.playlist_id=?1 AND s.provider='local'",
+                JOIN sources s ON s.id=p.source_id WHERE k.playlist_id=?1 AND s.kind<>'service'",
                 [playlist_id],
                 |r| r.get(0),
             )
@@ -115,7 +116,7 @@ impl Library {
         let (id, name): (i64, String) = self.db.query_row(
             "SELECT p.id,p.name FROM playlists p
             JOIN playlist_sync_keys k ON k.playlist_id=p.id JOIN sources s ON s.id=p.source_id
-            WHERE k.key=?1 AND s.provider='local'",
+            WHERE k.key=?1 AND s.kind<>'service'",
             [key],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
@@ -127,15 +128,18 @@ impl Library {
         let mut kind = self.db.prepare_cached("SELECT kind FROM sources WHERE id=?1")?;
         let mut source_of = self.db.prepare_cached("SELECT source_id FROM tracks WHERE id=?1")?;
         for entry in entries {
+            let mut on_server = false;
             let source = match (entry.source_id, entry.track_id) {
                 (Some(source), _) => Some(source),
                 (None, Some(track)) => source_of.query_row([track], |r| r.get::<_, i64>(0)).optional()?,
                 (None, None) => None,
             };
             if let Some(source) = source {
-                if kind.query_row([source], |r| r.get::<_, String>(0)).optional()?.as_deref() == Some("service") {
+                let kind = kind.query_row([source], |r| r.get::<_, String>(0)).optional()?;
+                if kind.as_deref() == Some("service") {
                     continue;
                 }
+                on_server = kind.as_deref() == Some("server");
             }
             let track = if let Some(id) = entry.track_id {
                 Some(id)
@@ -150,7 +154,12 @@ impl Library {
             } else {
                 None
             };
-            tracks.push(track.ok_or(rusqlite::Error::QueryReturnedNoRows)?);
+            match track {
+                Some(track) => tracks.push(track),
+                // A server's playlist can name music of a folder that is not in this library.
+                None if on_server => (),
+                None => return Err(rusqlite::Error::QueryReturnedNoRows),
+            }
         }
         Ok((name, tracks))
     }
@@ -230,6 +239,21 @@ mod tests {
         assert_eq!(library.export_playlist(&listed.key).unwrap().1, vec![1]);
         assert_eq!(library.playlist_sync_key(id).unwrap().as_deref(), Some(listed.key.as_str()));
         let theirs = library.create_playlist(service, "Theirs", "remote").unwrap();
-        assert_eq!(library.playlist_sync_key(theirs).unwrap(), None, "a source's own playlist does not go to a device");
+        assert_eq!(library.playlist_sync_key(theirs).unwrap(), None, "a streaming service's own playlist does not go to a device");
+    }
+    #[test]
+    fn a_servers_playlist_goes_to_a_device_without_what_the_library_lacks() {
+        let library = Library::in_memory().unwrap();
+        let server = library.source_id("subsonic", "0123456789abcdef").unwrap();
+        library.db.execute("UPDATE sources SET kind='server' WHERE id=?1", [server]).unwrap();
+        library.db.execute("INSERT INTO tracks(id,source_id,external_id,title,added_at) VALUES (1,?1,'remote:a','A',1)", [server]).unwrap();
+        let id = library.create_playlist(server, "Theirs", "").unwrap();
+        let entry = |track: Option<i64>, external: &str| super::super::PlaylistEntry { track_id: track, source_id: Some(server), external_id: external.into() };
+        library.set_playlist_entries(id, &[entry(Some(1), "remote:a"), entry(None, "remote:elsewhere")]).unwrap();
+        let key = library.playlist_sync_key(id).unwrap().expect("a server's playlist has a key");
+        assert_eq!(library.export_playlist(&key).unwrap(), ("Theirs".to_owned(), vec![1]));
+        assert_eq!(library.export_playlists().unwrap().iter().map(|list| list.key.as_str()).collect::<Vec<_>>(), [key.as_str()]);
+        library.db.execute("UPDATE sources SET enabled=0 WHERE id=?1", [server]).unwrap();
+        assert!(library.export_playlists().unwrap().is_empty(), "a disabled server offers nothing");
     }
 }

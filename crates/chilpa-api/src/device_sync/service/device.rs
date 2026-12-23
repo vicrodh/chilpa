@@ -397,7 +397,7 @@ mod tests {
         let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
             root: Root::Mounted { path: folder.clone() }, picks: vec![], remove_unselected: false, revision: 0 };
         *service.review_result.lock().unwrap() = (true, Some(crate::device_sync::work::Ready { plan, profile: profile.clone(),
-            destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), left_out: Vec::new(), _episode_files: None }));
+            destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), left_out: Vec::new(), _episode_files: None, songs: Default::default(), sources: Default::default() }));
         finish(&mut service, Ok(Outcome::Prepared(profile)));
         assert_eq!(service.status.phase, "review");
         assert_eq!(counts(&service), (Some(1), Some(1)), "the removed file left Changes and its check");
@@ -421,7 +421,7 @@ mod tests {
         let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
             root: Root::Mounted { path: folder }, picks: vec![], remove_unselected: false, revision: 0 };
         *service.review_result.lock().unwrap() = (true, Some(crate::device_sync::work::Ready { plan, profile: profile.clone(),
-            destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), left_out: Vec::new(), _episode_files: None }));
+            destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), left_out: Vec::new(), _episode_files: None, songs: Default::default(), sources: Default::default() }));
         finish(service, Ok(Outcome::Prepared(profile)));
     }
 

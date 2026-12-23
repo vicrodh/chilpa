@@ -44,6 +44,7 @@ ENGINE = [
     "chilpa-revisions",
     "chilpa-library",
     "chilpa-core",
+    "chilpa-device-sources",
     "chilpa-api",
 ]
 

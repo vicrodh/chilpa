@@ -1,7 +1,7 @@
 use super::*;
 use std::io::Write;
 
-pub(super) fn silence() -> Vec<u8> {
+pub(crate) fn silence() -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"RIFF");
     bytes.extend_from_slice(&436u32.to_le_bytes());
@@ -192,7 +192,7 @@ pub(super) fn origin(body: &[u8], mime: &str) -> (String, std::thread::JoinHandl
     (url, task)
 }
 
-pub(super) fn fixture(
+pub(crate) fn fixture(
     address: &str,
 ) -> (
     tempfile::TempDir,
@@ -246,6 +246,12 @@ pub(super) fn fixture(
         title: "Silent fixture".into(),
     };
     (root, lib, keys, track)
+}
+
+/// The track's offline copy, as the listener asks for it.
+pub(crate) fn keep_offline(lib: &Library, folder: &Path, keys: &super::super::super::keys::Keys, track: &Track) {
+    let scope = super::super::super::session::Scope::of(&lib.server(track.source).unwrap().unwrap());
+    download(lib, folder, keys, track, &scope, "album/1", &Limit::default(), &AtomicBool::new(false), |_| {}).unwrap();
 }
 
 #[test]

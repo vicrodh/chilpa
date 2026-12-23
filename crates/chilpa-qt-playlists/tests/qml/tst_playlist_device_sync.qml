@@ -5,9 +5,9 @@ import app.chilpa.devices
 import "../../../chilpa-qt/qml/Components"
 import "../../qml/Components"
 
-// A playlist kept in Chilpa goes to a device from its menus: the sidebar's,
-// the manager's and its page's. A source's own has no files to copy, so the
-// entry is there, greyed.
+// A playlist kept in Chilpa or on a server of mine goes to a device from its
+// menus: the sidebar's, the manager's and its page's. A streaming service's
+// has no files to copy, so the entry is there, greyed.
 TestCase {
     id: test
     name: "PlaylistDeviceSync"
@@ -32,6 +32,8 @@ TestCase {
     readonly property var mine: ({rowKind: 0, entryId: 21, playlistId: 21, name: "Mine", local: true, server: false, writable: true})
     readonly property var theirs: ({rowKind: 0, entryId: 12, playlistId: 12, name: "Road Trip", local: false, server: true, writable: true})
 
+    readonly property var streamed: ({rowKind: 0, entryId: 14, playlistId: 14, name: "Mix", local: false, server: false, writable: false})
+
     function init() {
         DeviceSync.lastAction = []
         Navigation.page = ""
@@ -40,10 +42,12 @@ TestCase {
     function cleanup() { header.close(); managerActions.close(); findChild(sidebarActions, "playlistsMenu").close() }
     function entry(menu, key) { return menu.entries.find(line => line[key] === "sync") }
 
-    function test_the_sidebar_offers_it_only_for_a_playlist_kept_in_chilpa() {
+    function test_the_sidebar_offers_it_for_what_has_files_to_copy() {
         const menu = findChild(sidebarActions, "playlistsMenu")
+        sidebarActions.row(test.streamed, 0, 0)
+        compare(entry(menu, "action").enabled, false, "a streaming service's has no files")
         sidebarActions.row(test.theirs, 0, 0)
-        compare(entry(menu, "action").enabled, false, "a server's own has no files here")
+        compare(entry(menu, "action").enabled, true, "a server of mine gives its files")
         sidebarActions.row(test.mine, 0, 0)
         const sync = entry(menu, "action")
         compare(sync.enabled, true)
@@ -52,9 +56,12 @@ TestCase {
         compare(Navigation.page, "deviceSync")
     }
 
-    function test_the_manager_offers_it_only_for_a_playlist_kept_in_chilpa() {
-        managerActions.show(test.theirs, test, 0, 0)
+    function test_the_manager_offers_it_for_what_has_files_to_copy() {
+        managerActions.show(test.streamed, test, 0, 0)
         compare(entry(managerActions, "act").enabled, false)
+        managerActions.close()
+        managerActions.show(test.theirs, test, 0, 0)
+        compare(entry(managerActions, "act").enabled, true)
         managerActions.close()
         managerActions.show(test.mine, test, 0, 0)
         const sync = entry(managerActions, "act")

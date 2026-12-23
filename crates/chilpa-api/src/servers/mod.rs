@@ -30,8 +30,8 @@ mod proxy_headers;
 pub(crate) use sync::covers_dir;
 mod watch;
 pub(crate) mod writing;
-mod session;
-mod offline;
+pub(crate) mod session;
+pub(crate) mod offline;
 mod play_queue;
 
 use crate::Chilpa;

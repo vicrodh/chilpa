@@ -229,6 +229,12 @@ pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transpo
         if let Some(wanted) = &mut operation.desired {
             let source = operation.source.as_ref().ok_or_else(|| invalid("sync operation has no source"))?;
             if let Some(parent) = pending.stage.parent() { transport.create_dir_all(&parent)?; }
+            // A remote source is as long as what arrived, not as its owner said at review.
+            if let crate::model::Source::Remote { recipe } = source {
+                if let Some(length) = plan.render.as_deref().and_then(|render| render.arrived(recipe)) {
+                    wanted.source_stamp = wanted.source_stamp.as_ref().map(|stamp| stamp.sized(length));
+                }
+            }
             let mut input = source.reader(plan.render.as_deref())?;
             let mut hashed = crate::source::DigestReader::new(&mut input, cancel);
             let written = transport.write_new(&pending.stage, &mut hashed, wanted.size(), cancel, &mut |bytes| {

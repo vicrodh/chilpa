@@ -508,6 +508,7 @@ dependencies = [
  "chilpa-cast",
  "chilpa-collate",
  "chilpa-core",
+ "chilpa-device-sources",
  "chilpa-devices",
  "chilpa-diagnostics",
  "chilpa-dirs",
@@ -703,6 +704,20 @@ dependencies = [
  "oxideav-ac3",
  "oxideav-core",
  "symphonia",
+ "tempfile",
+]
+
+[[package]]
+name = "chilpa-device-sources"
+version = "0.1.5"
+dependencies = [
+ "chilpa-core",
+ "chilpa-i18n",
+ "chilpa-sync",
+ "chilpa-tags",
+ "serde",
+ "serde_json",
+ "sha2",
  "tempfile",
 ]
 

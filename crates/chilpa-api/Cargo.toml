@@ -10,6 +10,8 @@ rust-version.workspace = true
 chilpa-dirs.workspace = true
 chilpa-sync.workspace = true
 chilpa-devices.workspace = true
+# What a device sync copies that is not a file of this computer.
+chilpa-device-sources.workspace = true
 chilpa-core.workspace = true
 chilpa-cast.workspace = true
 chilpa-models.workspace = true

@@ -191,8 +191,8 @@ Item {
         offlinePlaylistId: page.playlistId
         onRemove: { deletion.targetId = page.playlistId; deletion.open() }
         onExportList: plain => PlaylistManager.exportList(page.playlistId, plain)
-        // Only a playlist kept in Chilpa has files to copy; a source's own stays greyed.
-        extras: page.playlistId !== 0 ? [{separator: true}, {text: I18n.tr("Sync to device…", I18n.rev), act: "sync", extra: true, enabled: page.editable}] : []
+        // A streaming service's playlist has no files to copy: it stays greyed.
+        extras: page.playlistId !== 0 ? [{separator: true}, {text: I18n.tr("Sync to device…", I18n.rev), act: "sync", extra: true, enabled: page.editable || page.ofServer}] : []
         onExtraChosen: entry => { if (DeviceSync.usePlaylist(page.playlistId)) Navigation.go("deviceSync", 0) }
     }
 

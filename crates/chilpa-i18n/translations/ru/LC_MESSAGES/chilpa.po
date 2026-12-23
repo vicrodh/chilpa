@@ -4,6 +4,30 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
+msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue."
+msgstr "Не удалось загрузить песню с вашего сервера. Устройство не изменено. Проверьте ещё раз, чтобы продолжить."
+
+msgid "Asking your servers"
+msgstr "Запрос к вашим серверам"
+
+msgid "Downloading from your servers…"
+msgstr "Загрузка с ваших серверов…"
+
+msgid "It needs {} and has {} free."
+msgstr "Требуется {}, свободно {}."
+
+msgid "Playlists from streaming services do not go to a device."
+msgstr "Плейлисты стриминговых сервисов нельзя перенести на устройство."
+
+msgid "The download was cancelled. The device was not changed."
+msgstr "Загрузка отменена. Устройство не изменено."
+
+msgid "The temporary folder for the music of your servers could not be written."
+msgstr "Не удалось записать во временную папку для музыки с ваших серверов."
+
+msgid "This computer does not have enough space to download this music before copying it."
+msgstr "На этом компьютере недостаточно места, чтобы загрузить эту музыку перед копированием."
+
 msgid "\"{}\" brings nothing today"
 msgstr "«{}» сегодня ничего не приносит"
 
@@ -6318,9 +6342,6 @@ msgstr ""
 
 msgid "Only personal presets can be deleted."
 msgstr "Удалять можно только личные пресеты."
-
-msgid "Only playlists kept in Chilpa go to a device."
-msgstr "На устройство можно передать только плейлисты, сохранённые в Chilpa."
 
 msgid "Only songs already in your library"
 msgstr "Только песни, которые уже есть в вашей библиотеке"

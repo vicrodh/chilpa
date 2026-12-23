@@ -15,6 +15,7 @@ members = [
     "crates/chilpa-plugin",
     "crates/chilpa-plugin-center",
     "crates/chilpa-revisions",
+    "crates/chilpa-device-sources",
     "crates/chilpa-bwrap",
     "crates/chilpa-plugin-runner",
     "crates/chilpa-secrets",
@@ -100,6 +101,7 @@ chilpa-tags = { path = "crates/chilpa-tags" }
 chilpa-lyrics = { path = "crates/chilpa-lyrics" }
 chilpa-analysis = { path = "crates/chilpa-analysis" }
 chilpa-plugin = { path = "crates/chilpa-plugin" }
+chilpa-device-sources = { path = "crates/chilpa-device-sources" }
 chilpa-revisions = { path = "crates/chilpa-revisions" }
 chilpa-plugin-center = { path = "crates/chilpa-plugin-center" }
 chilpa-bwrap = { path = "crates/chilpa-bwrap" }

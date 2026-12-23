@@ -15,6 +15,8 @@ pub(crate) struct Resolved {
     pub playlists: Vec<Playlist>,
     pub wants: Vec<super::artwork::Want>,
     pub left_out: Vec<LeftOut>,
+    /// The inputs that are songs of my servers, to be measured and brought.
+    pub songs: super::servers::Songs,
 }
 pub(crate) struct LeftOut { pub key: String, pub title: String }
 
@@ -91,7 +93,7 @@ pub fn options(library: &Path) -> Result<Vec<OptionRow>, UiError> {
 pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
     progress: &mut (dyn FnMut(chilpa_sync::ReviewProgress) + Send)) -> Result<Resolved, UiError> {
     if picks.iter().all(|pick| matches!(pick, Pick::Episode { .. })) {
-        return Ok(Resolved { inputs: Vec::new(), playlists: Vec::new(), wants: Vec::new(), left_out: Vec::new() });
+        return Ok(Resolved { inputs: Vec::new(), playlists: Vec::new(), wants: Vec::new(), left_out: Vec::new(), songs: Default::default() });
     }
     let library = Library::open_read_only(path).map_err(|e| {
         failure(
@@ -123,6 +125,13 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
         let tracks=library.export_tracks(&ids).map_err(|e|failure(chilpa_i18n::mark("Some selected Library tracks are missing. I kept the device unchanged."),e))?;
         let mut inputs=Vec::with_capacity(tracks.len());let mut keys=BTreeMap::new();let mut left_out=Vec::new();
         let total = tracks.len();
+        let mut songs = super::servers::Songs::new();
+        let mut on_servers = BTreeMap::new();
+        let without_file: Vec<i64> = tracks.iter().filter(|track| track.path.is_none()).map(|track| track.id).collect();
+        for chunk in without_file.chunks(500) {
+            cancel.check().map_err(UiError::from)?;
+            on_servers.extend(library.offline_selection("tracks", chunk).map_err(|e|failure(chilpa_i18n::mark("I could not read this Library selection. Try again."),e))?.into_iter().map(|song| (song.id, song)));
+        }
         // The lowest-numbered file of each album folder decides whether it needs a cover.
         let mut wants: BTreeMap<(String, String), (u32, PathBuf, Option<PathBuf>)> = BTreeMap::new();
         for (index, track) in tracks.into_iter().enumerate() {
@@ -130,11 +139,15 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
             cancel.check().map_err(UiError::from)?;
             // A track with no file at hand stays off the device this time; the rest goes on. One
             // inside a disc image goes as a DSF of its own, made as it is copied.
-            let Some(path)=track.path.clone().or_else(|| image_track(&track.key)).filter(|path|track.available && is_at_hand(path)) else {
+            // A song of my servers has no file here at all: it is brought once the review is approved.
+            let song = on_servers.remove(&track.id);
+            let Some(path)=track.path.clone().or_else(|| image_track(&track.key)).filter(|path|track.available && is_at_hand(path))
+                .or_else(|| song.is_some().then(String::new)) else {
                 left_out.push(LeftOut{key:track.key,title:track.title});
                 continue;
             };
             keys.insert(track.id,track.key.clone());
+            if let Some(song) = song { songs.insert(track.key.clone(), song); }
             let album = if track.disc>1 {format!("{} - Disc {}",track.album,track.disc)} else {track.album};
             let first = wants.entry((track.artist.clone(), album.clone())).or_insert((u32::MAX, PathBuf::new(), None));
             if track.number < first.0 { *first = (track.number, PathBuf::from(&path), track.artwork.map(PathBuf::from)); }
@@ -147,7 +160,7 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
             playlists.push(Playlist{id,name,tracks});
         }
         let wants=wants.into_iter().map(|((artist, album), (_, first, artwork))| super::artwork::Want { artist, album, first, artwork }).collect();
-        Ok(Resolved { inputs, playlists, wants, left_out })
+        Ok(Resolved { inputs, playlists, wants, left_out, songs })
     }).map_err(|e|failure(chilpa_i18n::mark("I could not read this Library selection. Try again."),e))?
 }
 

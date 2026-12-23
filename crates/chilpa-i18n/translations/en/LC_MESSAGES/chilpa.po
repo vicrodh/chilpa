@@ -4,6 +4,30 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue."
+msgstr ""
+
+msgid "Asking your servers"
+msgstr ""
+
+msgid "Downloading from your servers…"
+msgstr ""
+
+msgid "It needs {} and has {} free."
+msgstr ""
+
+msgid "Playlists from streaming services do not go to a device."
+msgstr ""
+
+msgid "The download was cancelled. The device was not changed."
+msgstr ""
+
+msgid "The temporary folder for the music of your servers could not be written."
+msgstr ""
+
+msgid "This computer does not have enough space to download this music before copying it."
+msgstr ""
+
 msgid "\"{}\" brings nothing today"
 msgstr ""
 
@@ -6307,9 +6331,6 @@ msgid "Only personal presets can be changed."
 msgstr ""
 
 msgid "Only personal presets can be deleted."
-msgstr ""
-
-msgid "Only playlists kept in Chilpa go to a device."
 msgstr ""
 
 msgid "Only songs already in your library"

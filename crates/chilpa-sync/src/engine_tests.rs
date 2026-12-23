@@ -177,7 +177,7 @@ impl crate::Render for Maker {
     fn describe(&self, input: &Input) -> Option<std::io::Result<crate::Rendition>> {
         let file = std::path::PathBuf::from(input.source.to_str()?.strip_prefix("made:")?);
         Some(std::fs::metadata(&file).map(|meta| crate::Rendition { length: meta.len() + 4 + input.title.len() as u64,
-            recipe: format!("{}|{}", file.display(), input.title), file, extension: "DSF".into() }))
+            recipe: format!("{}|{}", file.display(), input.title), file, version: None, extension: "DSF".into() }))
     }
     fn open(&self, recipe: &str) -> std::io::Result<Box<dyn std::io::Read + Send>> {
         self.opened.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -213,6 +213,61 @@ fn a_made_track_is_copied_as_made_and_again_when_its_file_changes() {
     let again = review(&desk, &mut card);
     desk.sync(&mut card, &again).unwrap();
     assert!(made(&card).contains(&b"disc, again as One".to_vec()), "{:?}", made(&card));
+}
+
+/// A track kept somewhere else: its version, what its owner says it measures, and its bytes once here.
+struct Away { version: std::sync::Mutex<String>, said: u64, here: std::sync::Mutex<Option<Vec<u8>>> }
+impl crate::Render for Away {
+    fn describe(&self, _: &Input) -> Option<std::io::Result<crate::Rendition>> {
+        Some(Ok(crate::Rendition { file: Default::default(), version: Some(self.version.lock().unwrap().clone()), length: self.said,
+            extension: "flac".into(), recipe: "song".into() }))
+    }
+    fn open(&self, _: &str) -> std::io::Result<Box<dyn std::io::Read + Send>> {
+        let bytes = self.here.lock().unwrap().clone().ok_or(std::io::ErrorKind::NotFound)?;
+        Ok(Box::new(std::io::Cursor::new(bytes)))
+    }
+    fn arrived(&self, _: &str) -> Option<u64> { self.here.lock().unwrap().as_ref().map(|bytes| bytes.len() as u64) }
+}
+
+/// A remote track is reviewed without its bytes, copied by the length that arrived, left alone while
+/// its version is the same, brought again when the copy is gone, and again when the version changes.
+#[test]
+fn a_remote_track_is_asked_for_only_when_the_storage_lacks_its_version() {
+    let mut card = Memory::new("Chilpa");
+    let mut desk = Computer::new(&mut card, 'a', "desk");
+    let track = Input { id: "server:song".into(), source: "server".into(), artist: "Artist".into(), album: "Album".into(),
+        title: "One".into(), track_number: 1, position: None };
+    let away = std::sync::Arc::new(Away { version: std::sync::Mutex::new("v1".into()), said: 3, here: std::sync::Mutex::default() });
+    let review = |desk: &Computer, card: &mut Memory| {
+        let request = Request { instance: &desk.instance, inputs: std::slice::from_ref(&track), playlists: &[], covers: &[], removals: &[],
+            kept: &[], remove_unselected: true, render: Some(away.clone()) };
+        crate::review(&desk.state, card, &request, &Cancellation::default(), &mut |_| ()).unwrap()
+    };
+    let songs = |card: &Memory| card.files.iter().filter(|(path, _)| path.ends_with(".flac")).map(|(_, bytes)| bytes.clone()).collect::<Vec<_>>();
+    let plan = review(&desk, &mut card);
+    assert_eq!(plan.remote_recipes(), ["song"]);
+    *away.here.lock().unwrap() = Some(b"longer than said".to_vec());
+    desk.sync(&mut card, &plan).unwrap();
+    assert_eq!(songs(&card), [b"longer than said".to_vec()]);
+    *away.here.lock().unwrap() = None;
+    let again = review(&desk, &mut card);
+    assert!(again.actions().is_empty() && again.remote_recipes().is_empty(), "the same version is already there");
+    let held = desk.state.remote_versions().unwrap();
+    assert_eq!(held(&track, "v1"), Some((16, "flac".into())));
+    assert_eq!(held(&track, "v2"), None);
+    assert_eq!(held(&Input { title: "Renamed".into(), ..track.clone() }, "v1"), None);
+    card.files.retain(|path, _| !path.ends_with(".flac"));
+    let lost = review(&desk, &mut card);
+    assert_eq!(lost.remote_recipes(), ["song"]);
+    *away.here.lock().unwrap() = Some(b"sent anew".to_vec());
+    desk.sync(&mut card, &lost).unwrap();
+    assert_eq!(songs(&card), [b"sent anew".to_vec()]);
+    *away.version.lock().unwrap() = "v2".into();
+    let newer = review(&desk, &mut card);
+    assert_eq!(newer.remote_recipes(), ["song"]);
+    *away.here.lock().unwrap() = Some(b"second version".to_vec());
+    desk.sync(&mut card, &newer).unwrap();
+    assert_eq!(songs(&card), [b"second version".to_vec()], "the old version leaves");
 }
 
 /// A track of a record numbered by side is named as its sleeve numbers it, "A1", not by the order

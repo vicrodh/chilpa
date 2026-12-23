@@ -4,6 +4,30 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "A song could not be downloaded from your server. The device was not changed. Review again to continue."
+msgstr "Ein Titel konnte nicht von deinem Server heruntergeladen werden. Das Gerät wurde nicht verändert. Prüfe erneut, um fortzufahren."
+
+msgid "Asking your servers"
+msgstr "Deine Server werden abgefragt"
+
+msgid "Downloading from your servers…"
+msgstr "Wird von deinen Servern heruntergeladen…"
+
+msgid "It needs {} and has {} free."
+msgstr "Benötigt werden {}, frei sind {}."
+
+msgid "Playlists from streaming services do not go to a device."
+msgstr "Playlists von Streamingdiensten können nicht auf ein Gerät übertragen werden."
+
+msgid "The download was cancelled. The device was not changed."
+msgstr "Der Download wurde abgebrochen. Das Gerät wurde nicht verändert."
+
+msgid "The temporary folder for the music of your servers could not be written."
+msgstr "Der temporäre Ordner für die Musik deiner Server konnte nicht beschrieben werden."
+
+msgid "This computer does not have enough space to download this music before copying it."
+msgstr "Auf diesem Computer ist nicht genug Platz, um diese Musik vor dem Kopieren herunterzuladen."
+
 msgid "\"{}\" brings nothing today"
 msgstr "„{}“ liefert heute nichts"
 
@@ -6308,9 +6332,6 @@ msgstr ""
 
 msgid "Only personal presets can be deleted."
 msgstr "Nur eigene Presets können gelöscht werden."
-
-msgid "Only playlists kept in Chilpa go to a device."
-msgstr "Nur in Chilpa gespeicherte Playlists können auf ein Gerät übertragen werden."
 
 msgid "Only songs already in your library"
 msgstr "Nur Titel, die schon in deiner Bibliothek sind"
