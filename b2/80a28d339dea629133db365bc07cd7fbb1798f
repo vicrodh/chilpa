@@ -1,0 +1,4 @@
+review: claude Opus subagent A, docs/borradores/escudo-native-dsd-pausa-2026-12-22.md, safe
+review: claude Opus subagent B, same file, safe
+test: native_dsd pauses three times per format; the old code fails under PipeWire 1.6.12 with 699,456 of 705,600 bytes
+smoke: owner 2026-12-23 release 20261223-512af4c4c (51a68465ca55c0eaaa47a17d6141e2744fbb3c8c3cecd23e19b2a401124ad176) and earlier ones; the owner did not say which item was heard on which: native DSD through PipeWire and ALSA, several short pauses in a row, a pause over 10 s, "Todo esto probado entre este smoke y previos"
