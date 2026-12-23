@@ -122,6 +122,7 @@
   - The diagnostic report says why a plugin failed, with private data masked, and is reviewed before it is copied or uploaded (#98, #109).
   - A plugin's settings no longer blink while it waits for a sign-in.
   - A display plugin opens again after it was closed.
+  - A display plugin is listed with the library's pages in the sidebar, not under Streaming.
   - In a plugin's collection shown as a list, the artist (#83) and the album open their pages.
   - Search filters list only the sources a search asks, and covers in the results show on Windows.
   - About credits jkas6607 and onlycs for their code in this release.
