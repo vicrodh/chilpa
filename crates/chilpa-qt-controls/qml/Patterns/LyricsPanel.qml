@@ -35,13 +35,12 @@ Item {
     readonly property string playing: Player.artist === "" || Player.title === "" ? Player.title : Player.title + " — " + Player.artist
 
     // The translation on offer, as the text for each line's position, or
-    // null when the lyrics carry none. It is shown when asked for, and put
-    // away with its track.
+    // null when the lyrics carry none. The choice to show it is kept across
+    // tracks until Chilpa closes.
     readonly property var translation: found ? offered.lines : null
     LyricData.LyricTranslation { id: offered; lyrics: panel.lyrics }
     LyricData.LyricTranslation { id: pronunciation; lyrics: panel.lyrics; kind: "romanization" }
-    property bool translating: false
-    onFoundChanged: if (!found) translating = false
+    readonly property bool translating: SettingsModel.lyricsTranslation
 
     // How the lines are drawn, from the options.
     readonly property real size: options.size === "s" ? Type.lyricSmall : options.size === "l" ? Type.lyricLarge
@@ -173,7 +172,7 @@ Item {
         lyrics: panel.lyrics
         translationAvailable: panel.translation !== null
         translating: panel.translating
-        onTranslationToggled: panel.translating = !panel.translating
+        onTranslationToggled: SettingsModel.lyricsTranslation = !SettingsModel.lyricsTranslation
     }
 
     Text {

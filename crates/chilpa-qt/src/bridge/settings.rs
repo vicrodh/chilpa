@@ -26,6 +26,9 @@ pub mod qobject {
         /// is half.
         #[qproperty(bool, queue_open)]
         #[qproperty(bool, lyrics_open)]
+        /// The lyrics' translation shown: kept across tracks, and off again
+        /// the next time Chilpa opens. Never written to the preferences.
+        #[qproperty(bool, lyrics_translation)]
         #[qproperty(i32, queue_share)]
         /// The Library screen: its filter columns shown or not, their
         /// height, and "tracks" or "grid".
@@ -116,6 +119,7 @@ pub struct SettingsRust {
     sidebar_width: i32,
     queue_open: bool,
     lyrics_open: bool,
+    lyrics_translation: bool,
     queue_share: i32,
     panes_open: bool,
     panes_height: i32,

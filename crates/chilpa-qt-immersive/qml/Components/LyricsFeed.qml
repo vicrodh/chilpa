@@ -31,10 +31,10 @@ Item {
     readonly property bool waiting: beforeFirstLine && !fullBeforeSync
     readonly property bool none: !hasLines
     // The translation the lyrics carry, by line, and whether it shows: asked
-    // for from a corner of the lyric surface, put away with its track.
+    // for from a corner of the lyric surface and kept across tracks
+    // until Chilpa closes.
     readonly property var translation: found ? offered.lines : null
-    property bool translating: false
-    onFoundChanged: if (!found) translating = false
+    readonly property bool translating: SettingsModel.lyricsTranslation
     LyricTranslation { id: offered; lyrics: feed.lyrics }
     readonly property var romanization: pronunciation.lines
     LyricTranslation { id: pronunciation; lyrics: feed.lyrics; kind: "romanization" }
