@@ -138,6 +138,18 @@ TestCase {
         compare([saving.signalArguments[0][0], saving.signalArguments[0][1]], [-1, "Never played"])
     }
 
+    function test_the_shelf_of_the_week_asks_once_a_visit() {
+        SmartLists.weekly = ""
+        const shelf = createTemporaryObject(shelfOf, test)
+        shelf.visible = false
+        SmartLists.weekly = JSON.stringify([{ id: -1, name: "Never played", count: 200, covers: [] }])
+        shelf.visible = true
+        compare(SmartLists.asked, ["weekly"], "its own answer is no visit")
+        shelf.visible = false
+        shelf.visible = true
+        compare(SmartLists.asked, ["weekly", "weekly"])
+    }
+
     function test_the_shelf_of_the_week_opens_and_plays_its_lists() {
         SmartLists.weekly = ""
         const shelf = createTemporaryObject(shelfOf, test)

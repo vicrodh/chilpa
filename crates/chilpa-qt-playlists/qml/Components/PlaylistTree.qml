@@ -22,7 +22,7 @@ QtObject {
     // The playlists a listener sees beside one, in the custom order.
     function beside(row, catalog, folders, grouped) {
         const all = rows(catalog, "custom", true, "", {}, "", true)
-        return all.filter(other => folders ? other.folderId === row.folderId : !grouped || other.source === row.source).map(other => other.playlistId)
+        return all.filter(other => other.rowKind === 0 && (folders ? other.folderId === row.folderId : !grouped || other.source === row.source)).map(other => other.playlistId)
     }
     // One global preference controls source groups; folder membership stays unchanged.
     // Without folders (`flat`) every playlist is at one level, in the same order.

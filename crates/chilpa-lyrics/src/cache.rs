@@ -112,6 +112,10 @@ impl Cache {
                 fetched_at INTEGER NOT NULL,
                 used_at INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS chosen_lyrics (
+                key TEXT NOT NULL, seconds INTEGER NOT NULL,
+                PRIMARY KEY (key, seconds)
+            );
             CREATE TABLE IF NOT EXISTS rejected_lyrics (
                 key TEXT NOT NULL, seconds INTEGER NOT NULL, provider TEXT NOT NULL,
                 fingerprint TEXT NOT NULL, rejected_at INTEGER NOT NULL,
@@ -188,7 +192,7 @@ impl Cache {
             let origin = Origin { provider: row.provider.unwrap_or_default(), name: row.name.unwrap_or_default() };
             let text_fallback = document.timing == crate::Timing::Unsynced && track.duration_ms
                 .zip(row.claim.duration_ms.or(document.duration_ms)).is_some_and(|(ours, theirs)| ours.abs_diff(theirs) > matching::TIMED_TOLERANCE_MS);
-            return Some(Hit::Found { document, origin, stale: age >= FRESH || text_fallback });
+            return Some(Hit::Found { document, origin, stale: (age >= FRESH || text_fallback) && !self.is_chosen(key, row.seconds) });
         }
         None
     }
@@ -196,6 +200,17 @@ impl Cache {
     /// Keeps lyrics found for a track by its identity.
     pub fn put(&self, track: &Track, claim: &Claim, document: &Document, origin: &Origin, raw: Option<(&str, &str)>) {
         self.write(&identity(track), track, Some((claim, document, origin)), raw);
+    }
+
+    /// Keeps the lyrics the listener chose for a track. They are not asked
+    /// for again on their own: only another choice or a rejection ends them.
+    pub fn put_chosen(&self, track: &Track, claim: &Claim, document: &Document, origin: &Origin) {
+        self.put(track, claim, document, origin, None);
+        let _ = self.db.execute("INSERT OR REPLACE INTO chosen_lyrics (key, seconds) VALUES (?1, ?2)", params![identity(track), seconds_of(track)]);
+    }
+
+    fn is_chosen(&self, key: &str, seconds: i64) -> bool {
+        self.db.query_row("SELECT 1 FROM chosen_lyrics WHERE key = ?1 AND seconds = ?2", params![key, seconds], |_| Ok(())).is_ok()
     }
 
     /// Keeps lyrics a source gave for its own track.
@@ -266,6 +281,7 @@ impl Cache {
         let now = now();
         let document = found.and_then(|(_, d, _)| serde_json::to_string(d).ok());
         let claim = found.map(|(c, _, _)| c.clone()).unwrap_or_default();
+        let _ = self.db.execute("DELETE FROM chosen_lyrics WHERE key = ?1 AND seconds = ?2", params![key, seconds_of(track)]);
         let _ = self.db.execute(
             "INSERT OR REPLACE INTO lyrics
              (key, seconds, found, document, provider, name, raw, format, schema, title, artist, album, duration_ms, isrc, fetched_at, used_at)
@@ -298,6 +314,7 @@ impl Cache {
         let before = now() - FORGET_AFTER.as_secs() as i64;
         self.db.execute("DELETE FROM lyrics WHERE used_at < ?1", params![before])?;
         self.db.execute("DELETE FROM translations WHERE used_at < ?1", params![before])?;
+        self.db.execute("DELETE FROM chosen_lyrics WHERE NOT EXISTS (SELECT 1 FROM lyrics l WHERE l.key = chosen_lyrics.key AND l.seconds = chosen_lyrics.seconds)", [])?;
         Ok(())
     }
 
@@ -309,7 +326,7 @@ impl Cache {
 
     /// Moves a row's dates into the past, for tests.
     #[cfg(test)]
-    fn age(&self, by: Duration) {
+    pub(crate) fn age(&self, by: Duration) {
         let by = by.as_secs() as i64;
         self.db.execute("UPDATE lyrics SET fetched_at = fetched_at - ?1, used_at = used_at - ?1", params![by]).unwrap();
     }

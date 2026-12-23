@@ -124,11 +124,11 @@ impl Pipeline {
     }
 
     /// Keeps the lyrics the listener chose for a track, so they are the ones
-    /// found the next time it plays. Only for what the service brings: a
+    /// found the next time it plays, however old. Only for what the service brings: a
     /// source's own and what came with the file are found before these.
     pub fn keep(&self, request: &Request, chosen: &Resolved) {
         let claim = crate::service::claim_of(&chosen.document);
-        self.cache.lock().unwrap_or_else(|e| e.into_inner()).put(&request.track, &claim, &chosen.document, &chosen.origin, None);
+        self.cache.lock().unwrap_or_else(|e| e.into_inner()).put_chosen(&request.track, &claim, &chosen.document, &chosen.origin);
     }
 }
 
@@ -234,6 +234,26 @@ mod tests {
         let request = Request { source: None, ..request() };
         pipeline.keep(&request, &chosen);
         assert_eq!(pipeline.resolve(&request, false).resolved, Some(chosen));
+    }
+
+    #[test]
+    fn a_choice_is_not_replaced_when_it_is_old_or_of_another_length() {
+        let pipeline = pipeline();
+        let request = Request { source: None, ..request() };
+        let line = Resolved { document: candidate("two", "Song").document, origin: Origin { provider: "two".into(), name: "TWO".into() } };
+        let mut text = line.clone();
+        text.document.timing = crate::Timing::Unsynced;
+        text.document.source.as_mut().unwrap().claim.as_mut().unwrap().duration_ms = Some(204_500);
+        for chosen in [line, text] {
+            pipeline.keep(&request, &chosen);
+            pipeline.cache.lock().unwrap().age(Duration::from_secs(100 * 86_400));
+            let next = pipeline.resolve(&request, false);
+            assert_eq!((next.resolved.as_ref(), next.refresh), (Some(&chosen), false));
+        }
+        // A rejection ends it.
+        let document = pipeline.resolve(&request, false).resolved.unwrap().document;
+        pipeline.reject_result(&track(), "two", &crate::cache::result_id(&document)).unwrap();
+        assert_eq!(pipeline.resolve(&Request { offline: true, ..request }, false).resolved, None);
     }
 
     #[test]

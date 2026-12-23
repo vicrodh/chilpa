@@ -153,6 +153,13 @@ TestCase {
         compare(flat.filter(r => r.rowKind === 1).length, 0)
         verify(flat.filter(r => r.rowKind === 0).every(r => r.depth === 1))
     }
+    function test_what_stands_beside_a_playlist_are_only_playlists() {
+        const catalog = fixture(true)
+        for (const row of tree.rows(catalog, "custom", true, "", {}, "", true).filter(r => r.rowKind === 0)) {
+            const beside = tree.beside(row, catalog, false, true)
+            verify(beside.length > 0 && beside.every(id => id !== 0), row.source + ": " + beside)
+        }
+    }
     function test_the_choice_to_hide_folders_is_kept_and_moving_goes_by_what_is_seen() {
         const list = (id, folder, position) => ({id:id,name:"List " + id,source:"",mixed:true,folder_id:folder,custom_position:position,track_count:1})
         Playlists.catalog = {folders:[{id:7,name:"Folder"}],playlists:[list(1, 7, 0), list(2, 0, 1), list(3, 7, 2)]}

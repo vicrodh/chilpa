@@ -25,8 +25,8 @@ pub struct Job {
     pub generation: u64,
     pub request: Request,
     pub feedback: Option<Feedback>,
-    /// The document handed over was chosen by the listener, and is kept.
-    pub keep: bool,
+    /// Lyrics the listener chose for the track, to be kept.
+    pub keep: Option<Box<Resolved>>,
 }
 
 #[derive(Clone, Copy)]
@@ -66,8 +66,11 @@ impl Worker {
             let pipeline = made.get_or_init(|| Arc::new(pipeline)).clone();
             while let Ok(mut job) = rx.recv() {
                 let mut feedback = Vec::new();
+                if let Some(chosen) = job.keep.take() { pipeline.keep(&job.request, &chosen); }
                 if let Some(report) = job.feedback.take() { feedback.push((job.generation, report)); }
                 while let Ok(mut newer) = rx.try_recv() {
+                    // So is a choice: it is kept though the track changed.
+                    if let Some(chosen) = newer.keep.take() { pipeline.keep(&newer.request, &chosen); }
                     if let Some(report) = newer.feedback.take() { feedback.push((newer.generation, report)); }
                     job = newer;
                 }
@@ -97,7 +100,7 @@ impl Worker {
                         seed.take().map(|(_, document)| document)
                     } else { None }
                 };
-                if let (true, Some(chosen)) = (job.keep, &shown) { pipeline.keep(&job.request, chosen); }
+                let already = shown.is_some() && reported.is_none();
                 let outcome = match shown {
                     Some(document) => Outcome { resolved: Some(document), failed: false, refresh: false },
                     None => pipeline.resolve(&job.request, false),
@@ -107,7 +110,7 @@ impl Worker {
                         *thread_delivered.lock().unwrap_or_else(|e| e.into_inner()) = Some((job.generation, answer, reported));
                     }
                 };
-                deliver(outcome.clone());
+                if !already { deliver(outcome.clone()); }
                 // A translation the lyrics lack comes after them, in the
                 // same place. A track that stopped playing meanwhile is not
                 // translated.
@@ -160,10 +163,15 @@ impl Worker {
 
     /// Asks for a track's lyrics. `generation` grows with every track that
     /// starts; [`Worker::take`] gives back the answer for it. With `shown`
-    /// nothing is looked up: that document is shown and enriched, and kept
-    /// for the track when the listener chose it.
+    /// nothing is looked up: that document is there to take at once, whatever
+    /// the thread is doing, and is enriched later. It is kept for the track
+    /// when the listener chose it.
     pub fn request(&self, generation: u64, request: Request, feedback: Option<Feedback>, shown: Option<Resolved>, keep: bool) {
         self.cancel(generation);
+        let keep = shown.as_ref().filter(|_| keep).map(|chosen| Box::new(chosen.clone()));
+        if let (Some(document), None) = (&shown, &feedback) {
+            self.deliver((generation, Outcome { resolved: Some(document.clone()), failed: false, refresh: false }, None));
+        }
         *self.seed.lock().unwrap_or_else(|e| e.into_inner()) = shown.map(|document| (generation, document));
         let _ = self.jobs.send(Job { generation, request, feedback, keep });
     }
@@ -204,5 +212,70 @@ impl Worker {
         });
         if spawned.is_err() { found.change(|choices| (choices.looking, choices.failed) = (false, true)); }
         found
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cache::{Cache, Origin};
+    use crate::matching::Claim;
+    use crate::model::Provenance;
+    use crate::pipeline::{Answer, Limits, Remote};
+    use std::time::{Duration, Instant};
+
+    /// Finds nothing, and the first lookup takes until the gate opens.
+    struct Slow(Sender<()>, Mutex<Receiver<()>>);
+    impl Remote for Slow {
+        fn id(&self) -> &str { "service" }
+        fn name(&self) -> &str { "Service" }
+        fn resolve(&self, _: &Track, _: Option<&str>, _: Option<&[String]>, _: Duration) -> Answer {
+            let _ = self.0.send(());
+            let _ = self.1.lock().unwrap().recv_timeout(Duration::from_secs(5));
+            Answer::None
+        }
+    }
+
+    fn request(title: &str) -> Request {
+        let track = Track { title: title.into(), artist: "Someone".into(), duration_ms: Some(200_000), ..Track::default() };
+        Request { track, path: None, source: None, language: None, translate: false, romanize: false, allow_remote: true, offline: false, remote_providers: None }
+    }
+
+    fn chosen() -> Resolved {
+        let mut document = crate::lrc::parse("[00:01.00]Chosen");
+        let claim = Claim { title: Some("Song".into()), artist: Some("Someone".into()), duration_ms: Some(200_000), ..Claim::default() };
+        document.source = Some(Provenance { provider: "two".into(), name: "TWO".into(), claim: Some(claim), result_id: None });
+        Resolved { document, origin: Origin { provider: "two".into(), name: "TWO".into() } }
+    }
+
+    fn wait(worker: &Worker, generation: u64) -> Outcome {
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            if let Some((outcome, _)) = worker.take(generation) { return outcome; }
+            assert!(Instant::now() < until, "nothing came for {generation}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_choice_shows_at_once_and_is_kept_though_the_track_changes() {
+        let (started, starts) = mpsc::channel();
+        let (open, gate) = mpsc::channel();
+        let limit = Duration::from_secs(8);
+        let worker = Worker::start(move || {
+            let pipeline = Pipeline::new(Cache::in_memory().unwrap(), Some(Arc::new(Slow(started, Mutex::new(gate)))), Limits { source: limit, remote: limit, translate: limit });
+            Some((pipeline, |_: &Feedback| true))
+        });
+        worker.request(1, request("Another"), None, None, false);
+        starts.recv_timeout(Duration::from_secs(5)).unwrap();
+        // The thread is busy: the choice does not wait for it.
+        worker.request(2, request("Song"), None, Some(chosen()), true);
+        assert_eq!(worker.take(2).map(|(outcome, _)| outcome.resolved), Some(Some(chosen())));
+        // Skipped before the thread got to it, it is kept all the same.
+        worker.request(3, request("A third"), None, None, false);
+        for _ in 0..3 { let _ = open.send(()); }
+        assert_eq!(wait(&worker, 3).resolved, None);
+        worker.request(4, request("Song"), None, None, false);
+        assert_eq!(wait(&worker, 4).resolved, Some(chosen()));
     }
 }

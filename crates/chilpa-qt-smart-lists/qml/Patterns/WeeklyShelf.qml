@@ -22,7 +22,9 @@ Column {
     readonly property bool shown: lists.length > 0
     spacing: Metrics.gap8
     Component.onCompleted: SmartLists.lookWeekly()
-    onVisibleChanged: if (visible) SmartLists.lookWeekly()
+    // Hidden with lists in it, the page was left; it also hides while empty.
+    property bool away: false
+    onVisibleChanged: { if (visible && away) SmartLists.lookWeekly(); away = !visible && shown }
     function openList(id) {
         const window = shelf.Window.window
         const go = () => Navigation.go("smartPlaylist", id)
