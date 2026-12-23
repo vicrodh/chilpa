@@ -63,11 +63,11 @@ TestCase {
         mixed()
         const menu = findChild(screen, "playlistSourceMenu"), both = PlaylistManager.rows
         PlaylistManager.rows = stored
-        Library.contentRev++
+        Playlists.rev++
         compare(screen.rows.map(row => row.entryId), [7])
         compare(menu.sources, ["local"])
         PlaylistManager.rows = both
-        Library.remoteRev++
+        Playlists.rev++
         compare(screen.rows.length, 2)
         compare(menu.sources, ["local", "fixture"])
     }
