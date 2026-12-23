@@ -62,6 +62,7 @@ jobs:
           cargo test --locked -q -p chilpa-discord --lib
           cargo test --locked -q -p chilpa-plugin-center --lib
           cargo test --locked -q -p chilpa-bwrap --lib
+          cargo test --locked -q -p chilpa-cast --lib
           # Against a simulated player: no job has a real one.
           cargo test --locked -q -p chilpa-bluos --features simulated
           # The network and stream layer (ADR-021 shield), its integration suites included.

@@ -1,7 +1,6 @@
 //! I own the renderer session here; the window only draws and dispatches.
 mod asset;
 mod direct;
-mod end;
 mod heard;
 mod reporting;
 mod worker;
