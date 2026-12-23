@@ -42,6 +42,23 @@ TestCase {
         const right = item => item.mapToItem(page, item.width, 0).x
         tryVerify(() => Math.abs(right(search) - right(list)) < 1, 1000, "search " + right(search) + " rows " + right(list))
     }
+    // As the page beside the sidebar: the rows move whole and take their new
+    // width once, when the panel has stopped.
+    Connections { target: findChild(page, "queueList"); function onWidthChanged() { widths++ } }
+    property int widths: 0
+    function test_the_rows_are_laid_out_once_for_a_slide() {
+        const list = findChild(page, "queueList"), wide = list.width, left = () => list.mapToItem(page, 0, 0).x
+        for (const open of [false, true]) {
+            const from = left()
+            widths = 0
+            panel().setOpen(open)
+            tryVerify(() => Math.abs(left() - from) > 20, 1000, "it slides")
+            compare(widths, 0, "still the width it had")
+            tryVerify(() => (open ? list.width === wide : list.width > wide + 200))
+            wait(200)
+            compare(widths, 1)
+        }
+    }
     // Open by default; put away it leaves its room to the rows, builds and
     // reads nothing, and a button by the tabs brings it back.
     function test_the_panel_folds_and_comes_back() {

@@ -103,13 +103,12 @@ Item {
         x: Metrics.contentX
         y: Metrics.contentTop
         height: content.height
+        beside: content
     }
     Item {
         id: content
-        anchors.left: parent.left
-        anchors.leftMargin: Metrics.contentX + (Metrics.listenArt + Metrics.heroGap) * strip.out
-        anchors.right: parent.right
-        anchors.rightMargin: Metrics.contentX
+        x: Metrics.contentX + (Metrics.listenArt + Metrics.heroGap) * strip.out
+        width: strip.held >= 0 ? strip.held : parent.width - x - Metrics.contentX
         anchors.top: parent.top
         anchors.topMargin: Metrics.contentTop
         anchors.bottom: parent.bottom

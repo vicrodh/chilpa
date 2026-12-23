@@ -21,6 +21,12 @@ Item {
         enabled: now.folding
         NumberAnimation { id: slide; duration: Motion.networkSlide; easing.type: Easing.InOutQuad; onRunningChanged: if (!running) now.folding = false }
     }
+    // What is beside it keeps this width while it slides, below 0 when it
+    // is free: every row laid out again on each frame is what made it stutter.
+    property Item beside
+    property real held: -1
+    readonly property bool sliding: slide.running
+    onSlidingChanged: held = sliding && beside ? beside.width : -1
     width: Metrics.listenArt * out
     visible: wanted || out > 0
     clip: slide.running
