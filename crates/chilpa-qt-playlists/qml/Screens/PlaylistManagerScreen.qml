@@ -82,6 +82,8 @@ Item {
     }
     Component.onCompleted: reload()
     Connections { target: Playlists; function onRevChanged() { page.refresh() } }
+    // A source turned off or on takes its playlists and its name along.
+    Connections { target: Library; function onContentRevChanged() { page.refresh() } function onRemoteRevChanged() { page.refresh() } }
 
     QtObject {
         id: playlistManager

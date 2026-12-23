@@ -209,6 +209,16 @@ pub(crate) struct Catalog {
     blacklist: std::sync::RwLock<Arc<crate::blacklist::Blacklist>>,
 }
 
+impl Inner {
+    /// A track as every list shows it. One of a plugin that is off stays
+    /// where it is, greyed out, and is passed over when the list plays.
+    fn listed(&self, track: store::Track) -> store::Track {
+        let mut track = self.composers.track(self.genres.track(self.store.with_album_quality(track), &self.store, now()), now());
+        track.playable &= !residency::switched_off(self, &track.plugin);
+        track
+    }
+}
+
 fn now() -> u64 {
     crate::now_unix().max(0) as u64
 }
@@ -797,7 +807,7 @@ impl Catalog {
             self.queue(&mut inner, Job::Tracks(id), true);
         }
         let ids = card.tracks?;
-        Some(ids.iter().filter_map(|t| inner.store.tracks.get(t).cloned()).map(|track| inner.composers.track(inner.genres.track(inner.store.with_album_quality(track), &inner.store, now()), now())).collect())
+        Some(ids.iter().filter_map(|t| inner.store.tracks.get(t).cloned()).map(|track| inner.listed(track)).collect())
     }
 
     pub fn card_error(&self, id: i64) -> Option<String> {
@@ -806,14 +816,14 @@ impl Catalog {
 
     pub fn track_by_path(&self, path: &str) -> Option<(store::Track, String)> {
         let inner = self.lock();
-        let track = inner.composers.track(inner.genres.track(inner.store.with_album_quality(inner.store.track_by_path(path)?.clone()), &inner.store, now()), now());
+        let track = inner.listed(inner.store.track_by_path(path)?.clone());
         let art = inner.store.art_of(&track);
         Some((track, art))
     }
 
     pub fn tracks_by_ids(&self, ids: &[i64]) -> Vec<(store::Track, String)> {
         let inner = self.lock();
-        ids.iter().filter_map(|id| inner.store.tracks.get(id)).map(|t| (inner.composers.track(inner.genres.track(inner.store.with_album_quality(t.clone()), &inner.store, now()), now()), inner.store.art_of(t))).collect()
+        ids.iter().filter_map(|id| inner.store.tracks.get(id)).map(|t| (inner.listed(t.clone()), inner.store.art_of(t))).collect()
     }
 
     pub fn art_of_card(&self, id: i64) -> String { self.card_art(id, false) }

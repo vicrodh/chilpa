@@ -250,7 +250,7 @@ impl Chilpa {
             }
         }
         drop(host);
-        let hidden = self.disabled_server_sources();
+        let hidden = self.disabled_sources();
         let Some(lib) = self.library() else {
             return Vec::new();
         };
@@ -442,7 +442,7 @@ impl Chilpa {
         let _ = lib;
         let entries = self.mixed_playlist_entries(track_ids, false).unwrap_or_default();
         let native = self.native_playlist_rows();
-        let hidden = self.disabled_server_sources();
+        let hidden = self.disabled_sources();
         // A server's playlist takes tracks only while a change can reach it.
         let protection = crate::library_protection::Protection::kept();
         let open: std::collections::HashSet<i64> =
@@ -621,7 +621,7 @@ impl Chilpa {
     /// Every cached playlist, without touching a source. Used by the manager
     /// and the picker after the facade's refresh path has run.
     pub fn cached_playlists(&mut self) -> Vec<Playlist> {
-        let hidden = self.disabled_server_sources();
+        let hidden = self.disabled_sources();
         let Some(lib) = self.library() else {
             return Vec::new();
         };
@@ -637,7 +637,7 @@ impl Chilpa {
     /// One of our lists, by its id. From the library alone: asking the
     /// sources for theirs to find one of ours would be a network round.
     pub fn playlist(&mut self, playlist_id: i64) -> Option<Playlist> {
-        if playlist_id < 0 { return self.native_playlist_rows().into_iter().find(|p| p.id == playlist_id); }
+        if playlist_id < 0 { return self.kept_native_playlists().into_iter().find(|p| p.id == playlist_id); }
         let p = self.library()?.playlists().ok()?.into_iter().find(|p| p.id == playlist_id)?;
         Some(playlist_of(p))
     }
@@ -822,11 +822,8 @@ impl Chilpa {
     /// Lists that actually started playing, newest first. The local view
     /// includes mixed lists; the all-sources view also includes source lists.
     pub fn recently_listened_playlists(&mut self, all_sources: bool, limit: usize) -> String {
-        let disabled: std::collections::HashSet<i64> = self.library().and_then(|lib| lib.servers().ok())
-            .unwrap_or_default().into_iter().filter(|server| !server.enabled).map(|server| server.source_id).collect();
         let mut rows: Vec<serde_json::Value> = self.playlists().into_iter()
-            .filter(|playlist| playlist.last_played_at.is_some() && (all_sources || playlist.mixed)
-                && !disabled.contains(&playlist.source_id))
+            .filter(|playlist| playlist.last_played_at.is_some() && (all_sources || playlist.mixed))
             .filter_map(|playlist| serde_json::to_value(playlist).ok()).collect();
         if all_sources {
             for card in self.catalog.played_playlist_cards().into_iter().filter(|card| self.natives.is_native(&card.plugin)) {

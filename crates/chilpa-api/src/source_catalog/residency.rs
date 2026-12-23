@@ -48,6 +48,12 @@ pub(super) fn source_inactive(inner: &Inner, plugin: &str) -> bool {
         && !(inner.residency.sources.get(plugin) == Some(&true) && inner.residency.unavailable_archives.contains(plugin)))
 }
 
+/// What a list goes by: the switch, and until it is read at a start, whether
+/// the plugin was put away. One just turned on is back before its archive is.
+pub(super) fn switched_off(inner: &Inner, plugin: &str) -> bool {
+    inner.residency.sources.get(plugin).map_or_else(|| inner.store.cold_sources.contains_key(plugin), |on| !on)
+}
+
 /// I use an active owner when two sources share the same artwork address.
 pub(super) fn cover_source(inner: &Inner, image: &str) -> Option<String> {
     inner.store.cards.values().filter(|card| card.image == image).map(|card| &card.plugin)
@@ -112,6 +118,10 @@ fn requested(inner: &Inner, plugin: &str) -> bool {
 }
 
 impl Catalog {
+    /// Whether a plugin is off: the one answer for what the catalog holds,
+    /// as `sources.enabled` is for what the library holds.
+    pub(crate) fn turned_off(&self, plugin: &str) -> bool { switched_off(&self.lock(), plugin) }
+
     fn rebuild_requested(&self, inner: &mut Inner, plugin: &str) -> bool {
         let (_, roots, _) = roots(inner);
         let requested: Vec<_> = inner.store.cold_sources.get(plugin).into_iter().flat_map(|source| {

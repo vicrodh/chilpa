@@ -57,6 +57,21 @@ TestCase {
         compare(button.text, "All sources")
     }
 
+    // Turned off in Settings while this page stays open, a source leaves the
+    // rows and the menu, and comes back when it is on again.
+    function test_a_source_turned_off_leaves_the_open_page() {
+        mixed()
+        const menu = findChild(screen, "playlistSourceMenu"), both = PlaylistManager.rows
+        PlaylistManager.rows = stored
+        Library.contentRev++
+        compare(screen.rows.map(row => row.entryId), [7])
+        compare(menu.sources, ["local"])
+        PlaylistManager.rows = both
+        Library.remoteRev++
+        compare(screen.rows.length, 2)
+        compare(menu.sources, ["local", "fixture"])
+    }
+
     function cards() { return named(screen, "playlistCardName").map(name => name.parent.parent) }
     function cardOf(id) { return cards().find(card => card.modelData.entryId === id) }
     // Opens the shared menu from a card or a row and picks what it offers.

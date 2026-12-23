@@ -60,10 +60,10 @@ impl Chilpa {
         !source.is_empty() && self.server_origins().iter().any(|origin| origin.key == source)
     }
 
-    /// The sources of the servers that are off. Their playlists stay in the
-    /// library and are not shown anywhere until the server is on again.
-    pub(crate) fn disabled_server_sources(&mut self) -> HashSet<i64> {
-        self.server_origins().into_iter().filter(|origin| !origin.enabled).map(|origin| origin.source_id).collect()
+    /// The sources of the servers and plugins that are off. Their playlists
+    /// stay in the library and are not shown anywhere until they are on again.
+    pub(crate) fn disabled_sources(&mut self) -> HashSet<i64> {
+        self.library().and_then(|lib| lib.disabled_sources().ok()).unwrap_or_default()
     }
 
     /// One of the library's playlists, when it is a server's.
