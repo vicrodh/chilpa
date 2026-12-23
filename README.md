@@ -112,6 +112,9 @@ Signing keys, checksums, uninstalling and where your data lives:
 - All the formats that matters, FLAC, WAV, ALAC, DSD, DFF, and also the others Mp3, ogg, etc; CUE sheets support, SACD images: covered.
 - **Unified library**: browse all your libraries as one (local, self-hosted, and streaming services through plugins).
 - Multiple queues, playlists, search and source-aware library browsing.
+- **Labels**: browse the library by the label that released each album.
+- **Blacklist**: hide artists, albums and genres everywhere, whatever source they come from.
+- **Smart playlists** that choose their tracks by rules.
 - **Genres**: a genre tree of Chilpa's own, several levels deep, where a style
   can sit under more than one parent, with an image for 1,182 genres. Your own
   genre tags stay reachable, and composers and compositions open classical
