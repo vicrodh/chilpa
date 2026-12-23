@@ -1,0 +1,23 @@
+[package]
+name = "chilpa-bluos"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# A player made of a socket and a script, for the suites of this crate and of
+# the crates over it. Never part of what ships.
+simulated = []
+
+[dependencies]
+if-addrs = "0.15"
+mdns-sd = "0.21"
+roxmltree = "0.21"
+socket2 = "0.6"
+# A player speaks plain http on the local network: no TLS here.
+ureq = { version = "3", default-features = false }
+
+[[test]]
+name = "player"
+required-features = ["simulated"]

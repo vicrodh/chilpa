@@ -33,6 +33,7 @@ ENGINE = [
     "chilpa-auth",
     "chilpa-meta",
     "chilpa-discord",
+    "chilpa-bluos",
     "chilpa-cast",
     "chilpa-secrets",
     "chilpa-stream",

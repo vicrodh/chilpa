@@ -1340,3 +1340,8 @@ mkfifo
 # The crate that looks for many texts at once, by the names of its authors.
 aho
 corasick
+# BluOS players and the discovery they answer; the module inside WiiM ones.
+bluos
+lsdp
+linkplay
+netmask
