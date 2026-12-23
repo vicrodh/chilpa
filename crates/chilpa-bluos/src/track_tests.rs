@@ -333,3 +333,14 @@ fn a_track_that_begins_paused_forgets_it_was_to_be() {
     bench.say(1.0, &at(Word::Paused, Some(OURS), 0.0));
     assert!(!bench.track.pause, "played later from the player, it is not paused again");
 }
+#[test]
+fn a_track_that_falls_quiet_while_a_pause_waits_needs_no_pause() {
+    for quiet in [stop(), at(Word::Paused, Some("http://192.0.2.9/radio"), 3.0), at(Word::Paused, Some(OURS), 50.0)] {
+        let mut bench = Bench::heard(100.0, 50.0);
+        bench.say(0.5, &at(Word::Playing, Some("http://192.0.2.9/radio"), 2.0));
+        assert!(bench.track.doubtful());
+        bench.track.pause = true;
+        bench.say(1.0, &quiet);
+        assert!(!bench.track.pause && !bench.track.doubtful(), "{quiet:?}");
+    }
+}

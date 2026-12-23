@@ -350,3 +350,20 @@ fn a_seek_in_the_last_second_is_no_error() {
     assert_eq!(session.seek(50.0), Ok(()));
     assert_eq!(player.commands().len(), 1);
 }
+#[test]
+fn a_play_asked_while_another_app_seemed_to_have_the_player_is_not_lost() {
+    let (player, mut session) = under_way(Script::default());
+    session.pause().unwrap();
+    std::thread::sleep(Duration::from_millis(1100));
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.word == Word::Paused)).unwrap();
+    let ours = player.script().url.clone();
+    { let mut script = player.script(); script.state = "stream".into(); script.url = Some("http://192.0.2.9/radio".into()); }
+    std::thread::sleep(Duration::from_millis(300));
+    session.report().unwrap();
+    session.play().unwrap();
+    assert_eq!(player.commands()[1..], ["/Pause"], "nothing reaches the player yet");
+    { let mut script = player.script(); script.state = "pause".into(); script.url = ours; }
+    until(&mut session, |_| player.commands().len() == 3).unwrap();
+    until(&mut session, playing).unwrap();
+    assert_eq!(player.commands()[1..], ["/Pause", "/Play"]);
+}

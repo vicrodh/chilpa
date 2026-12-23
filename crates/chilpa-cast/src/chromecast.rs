@@ -72,10 +72,12 @@ impl RemoteTransport for Chromecast {
     }
     fn play(&mut self) -> Result<()> { self.media(json!({"type":"PLAY"})).map(|_| ()) }
     /// A receiver still opening the track has nothing to pause yet, and says
-    /// so in an answer that is no failure: it is asked again, briefly.
+    /// so in an answer that is no failure: it is asked again, briefly. One
+    /// that plays nothing any more needs no pause.
     fn pause(&mut self) -> Result<()> {
         for attempt in 1..=PAUSE_ATTEMPTS {
             if self.media(json!({"type":"PAUSE"}))?["type"] != "INVALID_PLAYER_STATE" { return Ok(()); }
+            if !matches!(self.status()?.state, State::Playing | State::Buffering) { return Ok(()); }
             if attempt < PAUSE_ATTEMPTS { std::thread::sleep(Duration::from_millis(400)); }
         }
         Err(Error::Protocol)
@@ -96,7 +98,9 @@ impl RemoteTransport for Chromecast {
         let state = match entry["playerState"].as_str() {
             Some("PLAYING") => State::Playing, Some("PAUSED") => State::Paused,
             Some("BUFFERING" | "LOADING") => State::Buffering,
-            Some("IDLE") if entry["idleReason"] == "FINISHED" => State::Finished, _ => State::Stopped,
+            Some("IDLE") if entry["idleReason"] == "FINISHED" => State::Finished,
+            // The track it is about to play says so apart.
+            Some("IDLE") if entry["extendedStatus"]["playerState"] == "LOADING" => State::Buffering, _ => State::Stopped,
         };
         Ok(Status { state, position: entry["currentTime"].as_f64(), duration: entry["media"]["duration"].as_f64(), volume: receiver["status"]["volume"]["level"].as_f64(), muted: receiver["status"]["volume"]["muted"].as_bool(), transport: None, judged: false })
     }

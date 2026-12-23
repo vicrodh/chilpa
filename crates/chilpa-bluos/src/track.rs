@@ -60,6 +60,9 @@ pub struct Track {
     pub wish: Option<f64>,
     /// Paused before it began: to be paused as soon as it does.
     pub pause: bool,
+    /// Played again while somebody else might have the player: to be played
+    /// if nobody does.
+    pub play: bool,
     url: String, duration: f64, handed: Instant,
     /// A WAV track on a fixed pair.
     dropped: bool,
@@ -81,7 +84,7 @@ impl Track {
     /// `before` is what the player said when the track was handed over.
     pub fn new(url: &str, duration: f64, dropped: bool, before: &Status, now: Instant) -> Self {
         Self {
-            phase: Phase::Opening { since: now }, wish: None, pause: false, url: url.into(), duration, handed: now, dropped,
+            phase: Phase::Opening { since: now }, wish: None, pause: false, play: false, url: url.into(), duration, handed: now, dropped,
             before: before.url.clone(), queue_before: before.word == Word::Playing && before.url.is_none(),
             before_at: (before.word == Word::Playing).then_some(before.seconds), name: None, total: None, stopped_at: None, other: None, ticking: false,
         }
@@ -206,6 +209,12 @@ impl Track {
     /// `at` is when the player gave this status. Only an answer composed
     /// after the last command belongs here.
     pub fn look(&mut self, status: &Status, at: Instant, now: Instant) {
+        self.judge(status, at, now);
+        // Quiet already, there is nothing left to pause: played later from
+        // the player's own app it goes on.
+        if matches!(self.phase, Phase::Paused { .. } | Phase::Held { .. }) && !self.doubtful() { self.pause = false; }
+    }
+    fn judge(&mut self, status: &Status, at: Instant, now: Instant) {
         if let Phase::Opening { .. } = self.phase { self.recognise(status, at); }
         let heard = self.heard(status);
         if !matches!(heard, Heard::Queue | Heard::Other) { self.other = None; }
@@ -217,7 +226,7 @@ impl Track {
                 let waited = now.saturating_duration_since(since);
                 match heard {
                     Heard::Playing => self.sounds(seconds, at),
-                    Heard::Paused => { self.pause = false; self.phase = Phase::Paused { place: seconds }; }
+                    Heard::Paused => self.phase = Phase::Paused { place: seconds },
                     Heard::Connecting => if waited >= CONNECTING { self.over(Outcome::Silent, now); },
                     _ if waited < BEGIN => {}
                     // Too short to be seen between two answers.

@@ -110,8 +110,9 @@ impl Session {
         self.absorb();
         let Some((handed, track)) = &mut self.front else { return Ok(()) };
         track.pause = false;
-        // Somebody else may have the player: the next answers tell.
-        if track.doubtful() { return Ok(()); }
+        // Somebody else may have the player: it waits until that is told.
+        track.play = track.doubtful();
+        if track.play { return Ok(()); }
         if let Phase::Paused { place } = track.phase {
             // The bare command resumes a pause. A player that let go of the
             // track would begin its own queue, so the last answer counts here
@@ -140,6 +141,7 @@ impl Session {
     pub fn pause(&mut self) -> Result<()> {
         self.absorb();
         let Some((_, track)) = &mut self.front else { return Ok(()) };
+        track.play = false;
         match track.phase {
             // There is nothing to pause yet.
             Phase::Opening { .. } => track.pause = true,
@@ -162,6 +164,7 @@ impl Session {
     /// this session's to stop, so the player is asked first.
     pub fn stop(&mut self) -> Result<()> {
         self.absorb();
+        if let Some((_, track)) = &mut self.front { track.play = false; }
         let now = Instant::now();
         let answers = self.shared.latest().failing.is_none();
         let Some((_, track)) = &self.front else { return Ok(()) };
@@ -269,6 +272,7 @@ impl Session {
             // Not sent, it is asked again at the next look.
             let _ = self.pause_now();
         }
+        if self.front.as_ref().is_some_and(|(_, track)| track.play && !track.doubtful()) { let _ = self.play(); }
         // Nobody asked for this now: a seek refused leaves the track playing.
         let _ = self.follow(now);
         let Some((_, track)) = &self.front else {
