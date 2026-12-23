@@ -166,3 +166,64 @@ fn a_track_handed_over_paused_is_paused_once_it_begins() {
     assert_eq!(player.commands()[1], "/Pause");
     assert_eq!(session.report().map(|r| (r.word, r.position)), Ok((Word::Paused, 20.0)));
 }
+
+#[test]
+fn a_stop_from_the_player_holds_the_track_and_playing_goes_on_from_there() {
+    let (player, mut session) = under_way(Script::default());
+    { let mut script = player.script(); script.seconds = 50; script.total = 100; }
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.position >= 50.0)).unwrap();
+    { let mut script = player.script(); script.state = "stop".into(); script.url = None; script.seconds = 0; }
+    let report = until(&mut session, |r| r.as_ref().is_ok_and(|r| r.word == Word::Paused || r.ended)).unwrap();
+    assert!(!report.ended && report.position >= 50.0 && session.loaded(), "{report:?}");
+    session.play().unwrap();
+    until(&mut session, |_| player.commands().len() == 3).unwrap();
+    assert_eq!(value(&player.commands()[1], "url").as_deref(), Some(URL));
+    assert!(value(&player.commands()[2], "seek").unwrap().parse::<u32>().unwrap() >= 50);
+}
+#[test]
+fn a_player_taken_while_paused_near_the_end_is_not_taken_back() {
+    let (player, mut session) = under_way(Script::default());
+    { let mut script = player.script(); script.seconds = 97; script.total = 100; }
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.position >= 97.0)).unwrap();
+    session.pause().unwrap();
+    until(&mut session, |r| r.as_ref().is_ok_and(|r| r.word == Word::Paused)).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    { let mut script = player.script(); script.state = "stream".into(); script.url = Some("http://192.0.2.9/radio".into()); script.total = 0; }
+    assert_eq!(until(&mut session, |r| r.is_err() || r.as_ref().is_ok_and(|r| r.ended)), Err(Error::Taken));
+}
+#[test]
+fn a_stop_asked_for_just_after_somebody_took_the_player_is_not_sent() {
+    let (player, mut session) = under_way(Script::default());
+    player.script().url = Some("http://192.0.2.9/radio".into());
+    session.stop().unwrap();
+    assert_eq!(player.commands().len(), 1, "{:?}", player.commands());
+    let (player, mut session) = under_way(Script::default());
+    session.stop().unwrap();
+    assert_eq!(player.commands()[1..], ["/Stop"]);
+}
+#[test]
+fn an_answer_lost_is_no_player_lost_however_often_it_is_asked_about() {
+    let (player, mut session) = under_way(Script::default());
+    player.script().refuses = Some(503);
+    std::thread::sleep(Duration::from_millis(200));
+    for _ in 0..100 { assert!(session.report().is_ok_and(|r| !r.ended)); }
+    player.script().refuses = None;
+    until(&mut session, playing).unwrap();
+}
+#[test]
+fn a_track_a_player_takes_and_never_plays_is_said_until_it_is_let_go() {
+    let player = Simulated::with(Script { mute_to_urls: true, ..Default::default() });
+    let mut session = open(&player);
+    session.load(track(100.0)).unwrap();
+    let begun = Instant::now();
+    while session.report().is_ok() { assert!(begun.elapsed() < Duration::from_secs(25), "it waits for good"); std::thread::sleep(Duration::from_millis(50)); }
+    assert!(begun.elapsed() >= Duration::from_secs(19));
+    for _ in 0..6 { assert_eq!(session.report(), Err(Error::Silent)); }
+}
+#[test]
+fn a_player_that_writes_the_address_its_own_way_is_followed() {
+    let player = Simulated::with(Script { echoes: Some("custom:%2Faudio%2Ftoken%2F1.flac%3Fa%3D1%26b%3D2".into()), ..Default::default() });
+    let mut session = open(&player);
+    session.load(track(100.0)).unwrap();
+    until(&mut session, playing).unwrap();
+}

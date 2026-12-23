@@ -12,6 +12,30 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.10\n"
 
+msgid "Add a BluOS player"
+msgstr "新增 BluOS 播放器"
+
+msgid "Add a BluOS player by address…"
+msgstr "依位址新增 BluOS 播放器…"
+
+msgid "Another app is using this player now. Chilpa disconnected from it."
+msgstr "另一個應用程式正在使用此播放器。Chilpa 已中斷連線。"
+
+msgid "BluOS (experimental)"
+msgstr "BluOS（實驗性）"
+
+msgid "No BluOS player answered at that address."
+msgstr "該位址沒有 BluOS 播放器回應。"
+
+msgid "Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."
+msgstr "立體聲配對的播放器會在 WAV 曲目開始後立即停止。請以 FLAC 播放此曲目，或解除配對。"
+
+msgid "Type the player's IP address, like 192.168.0.20."
+msgstr "請輸入播放器的 IP 位址，例如 192.168.0.20。"
+
+msgid "Type the player's IP address. Your router and the BluOS app both show it."
+msgstr "請輸入播放器的 IP 位址。路由器和 BluOS 應用程式都會顯示。"
+
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」今天沒有帶來任何內容"
 

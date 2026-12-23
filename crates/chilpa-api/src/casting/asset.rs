@@ -95,7 +95,7 @@ fn remote_length(request: &chilpa_core::RangedRequest) -> Result<u64, Error> {
 }
 /// What a renderer shows of a remote track, as its opener describes it.
 pub(super) fn presented(described: chilpa_core::remote::Described, playback: Option<Arc<dyn chilpa_core::playback_events::Observer>>) -> (Metadata, Presentation) {
-    let metadata = Metadata { title: described.tags.title.clone().unwrap_or_default(), artist: described.tags.artist_line(), album: described.tags.album.unwrap_or_default(), duration: described.duration.as_secs_f64() };
+    let metadata = Metadata { title: described.tags.title.clone().unwrap_or_default(), artist: described.tags.artist_line(), album: described.tags.album.unwrap_or_default(), duration: described.duration.as_secs_f64(), artwork: String::new() };
     (metadata, Presentation { playback, artwork: described.artwork, bits: None, rate: None, repackaged: false })
 }
 pub(super) fn resolve(path: &str) -> Result<(ExternalAsset, Metadata, Presentation), Error> {
@@ -121,7 +121,7 @@ pub(super) fn resolve(path: &str) -> Result<(ExternalAsset, Metadata, Presentati
     if let Some((image, _)) = chilpa_core::sacd_tracks::parse(path) {
         let stream = chilpa_core::dsf_stream::DsfStream::open(path).map_err(|_| Error::Asset)?;
         let tags = stream.tags().cloned().unwrap_or_default();
-        let metadata = Metadata { title: tags.title.clone().unwrap_or_default(), artist: tags.artist_line(), album: tags.album.clone().unwrap_or_default(), duration: stream.seconds() };
+        let metadata = Metadata { title: tags.title.clone().unwrap_or_default(), artist: tags.artist_line(), album: tags.album.clone().unwrap_or_default(), duration: stream.seconds(), artwork: String::new() };
         let presentation = Presentation { playback: None, artwork: chilpa_tags::artwork_for(&image, &chilpa_core::artwork_cache()), bits: Some(1), rate: Some(stream.rate_hz()), repackaged: true };
         return Ok((ExternalAsset { length: stream.length(), mime: "audio/x-dsf".into(), source: Arc::new(Repackaged(stream)) }, metadata, presentation));
     }
@@ -132,7 +132,7 @@ pub(super) fn resolve(path: &str) -> Result<(ExternalAsset, Metadata, Presentati
     let metadata = Metadata {
         title: tags.as_ref().and_then(|t| t.tags.title.clone()).unwrap_or_else(|| path.file_stem().unwrap_or_default().to_string_lossy().into()),
         artist: tags.as_ref().map(|t| t.tags.artist_line()).unwrap_or_default(),
-        album: tags.as_ref().and_then(|t| t.tags.album.clone()).unwrap_or_default(), duration: tags.as_ref().map(|t| t.duration.as_secs_f64()).unwrap_or_default(),
+        album: tags.as_ref().and_then(|t| t.tags.album.clone()).unwrap_or_default(), duration: tags.as_ref().map(|t| t.duration.as_secs_f64()).unwrap_or_default(), artwork: String::new(),
     };
     let presentation = Presentation {
         playback: None,

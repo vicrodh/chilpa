@@ -73,7 +73,7 @@ impl End {
         if let Some(state) = status.transport.as_deref() {
             return self.renderer.tick(state, status.position.unwrap_or(0.0), duration);
         }
-        if status.state == State::Finished { return true; }
+        if status.judged || status.state == State::Finished { return status.state == State::Finished; }
         if status.state == State::Playing { self.seen_playing = true; }
         let position = status.position.unwrap_or(0.0);
         self.maximum = self.maximum.max(position);
@@ -99,6 +99,11 @@ mod tests {
         let mut ended = false;
         for _ in 0..6 { ended |= end.tick(&Status { state: State::Playing, position: Some(96.0), ..Default::default() }); }
         assert!(ended);
+    }
+    #[test]
+    fn a_transport_that_judges_the_end_itself_is_not_second_guessed() {
+        let mut end = End::new(100.0); end.started = Instant::now() - Duration::from_secs(10);
+        for state in [State::Playing, State::Stopped] { for _ in 0..10 { assert!(!end.tick(&Status { state: state.clone(), position: Some(100.0), judged: true, ..Default::default() })); } }
     }
     #[test]
     fn a_dlna_stop_near_the_end_ends_the_track_on_the_first_poll() {

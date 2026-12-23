@@ -13,6 +13,10 @@ pub struct Script {
     pub drops_seeks: bool,
     /// Answers every status with this HTTP status instead.
     pub refuses: Option<u16>,
+    /// The address it gives back for the one it streams, when not that one.
+    pub echoes: Option<String>,
+    /// Takes an address and never begins to play it.
+    pub mute_to_urls: bool,
     /// Every request but the status ones, in order.
     pub commands: Vec<String>,
     /// Status requests, with the moment each arrived.
@@ -21,7 +25,7 @@ pub struct Script {
 impl Default for Script {
     fn default() -> Self {
         Self { name: "Simulated player".into(), mac: "00:00:5E:00:53:01".into(), version: "4.18.26".into(), paired: false, grouped: false,
-            state: "stop".into(), url: None, seconds: 0, total: 0, can_seek: true, volume: 30, muted: false, drops_seeks: false, refuses: None,
+            state: "stop".into(), url: None, seconds: 0, total: 0, can_seek: true, volume: 30, muted: false, drops_seeks: false, refuses: None, echoes: None, mute_to_urls: false,
             commands: Vec::new(), asked: Vec::new() }
     }
 }
@@ -49,19 +53,9 @@ impl Drop for Simulated {
 }
 
 fn escaped(text: &str) -> String { text.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;") }
-fn decoded(text: &str) -> String {
-    let (mut out, mut rest) = (Vec::new(), text.as_bytes());
-    while let Some(byte) = rest.first() {
-        match rest.get(1..3).filter(|_| *byte == b'%').and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok()) {
-            Some(value) => { out.push(value); rest = &rest[3..]; }
-            None => { out.push(*byte); rest = &rest[1..]; }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
 /// A query value of a recorded command, decoded.
 pub fn value(path: &str, name: &str) -> Option<String> {
-    path.split_once('?')?.1.split('&').find_map(|pair| pair.split_once('=').filter(|(key, _)| *key == name).map(|(_, value)| decoded(value)))
+    path.split_once('?')?.1.split('&').find_map(|pair| pair.split_once('=').filter(|(key, _)| *key == name).map(|(_, value)| crate::wire::decoded(value)))
 }
 fn status(script: &Script) -> String {
     let url = script.url.as_deref().map(|url| format!("<streamUrl>{}</streamUrl>", escaped(url))).unwrap_or_default();
@@ -103,7 +97,7 @@ fn answer(socket: TcpStream, shared: &Mutex<Script>, stopped: &AtomicBool) {
             if command != "/Volume" || path.contains('?') { script.commands.push(path.clone()); }
             match command {
                 "/Play" => {
-                    if let Some(url) = value(&path, "url") { script.url = Some(url); script.state = "stream".into(); script.seconds = 0; }
+                    if let Some(url) = value(&path, "url") { if !script.mute_to_urls { script.url = Some(script.echoes.clone().unwrap_or(url)); script.state = "stream".into(); script.seconds = 0; } }
                     else if let Some(to) = value(&path, "seek").and_then(|to| to.parse().ok()) {
                         script.seconds = to; script.state = "stream".into();
                         if script.drops_seeks { return; }

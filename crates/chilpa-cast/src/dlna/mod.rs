@@ -3,10 +3,12 @@
 //! private current-thread runtime, so the worker stays synchronous and no
 //! thread outlives a call.
 pub mod device;
+mod linkplay;
 
 use crate::{trace::event, Device, Error, Kind, Metadata, RemoteTransport, Result, State, Status};
 use device::{DlnaConnection, DlnaError, DlnaMetadata};
-use std::{future::Future, time::Duration};
+use linkplay::{Guard, Look};
+use std::{future::Future, time::{Duration, Instant}};
 
 /// The reference player's budget for reading a description and stopping
 /// what the renderer kept from an earlier session.
@@ -70,6 +72,15 @@ pub struct Dlna {
     /// keep the trace to changes, never one line per poll.
     traced: Option<String>,
     failing: bool,
+    /// Only for a renderer built on a Linkplay module: the track in front,
+    /// what it was handed over with, and a level that waits for the unmute.
+    guard: Option<Guard>,
+    handed: Option<(String, String, Metadata)>,
+    level_due: bool,
+    /// Somebody else plays on it now: nothing more is sent, not even Stop.
+    taken: bool,
+    /// A track handed over a second time was refused: said until the next one.
+    refused: Option<Error>,
 }
 impl Dlna {
     pub fn connect(device: &Device) -> Result<Self> {
@@ -85,7 +96,7 @@ impl Dlna {
         let (volume, muted) = if connection.has_rendering_control() && !left.is_zero() {
             runtime.block_on(async { tokio::time::timeout(left, async { (connection.get_volume().await.ok(), connection.get_mute().await.ok()) }).await.unwrap_or((None, None)) })
         } else { (None, None) };
-        Ok(Self { runtime, connection, loaded: false, volume: volume.map(|v| f64::from(v.min(100)) / 100.0), muted, traced: None, failing: false })
+        Ok(Self { runtime, connection, loaded: false, volume: volume.map(|v| f64::from(v.min(100)) / 100.0), muted, traced: None, failing: false, guard: None, handed: None, level_due: false, taken: false, refused: None })
     }
     /// `SetAVTransportURI` and `Play`, with the DIDL-Lite typed by
     /// `protocol_info`.
@@ -94,14 +105,22 @@ impl Dlna {
         // while paused.
         if self.loaded { let _ = self.stop(); }
         let metadata = DlnaMetadata {
-            title: m.title.clone(), artist: m.artist.clone(), album: m.album.clone(), artwork_url: None,
+            title: m.title.clone(), artist: m.artist.clone(), album: m.album.clone(), artwork_url: (!m.artwork.is_empty()).then(|| m.artwork.clone()),
             duration_secs: (m.duration.is_finite() && m.duration > 0.0).then_some(m.duration as u64),
         };
-        let (url, protocol_info) = (url.to_string(), protocol_info.to_string());
-        self.traced = None;
+        let given = (url.to_string(), protocol_info.to_string());
+        let (url, protocol_info) = given.clone();
+        self.traced = None; self.refused = None;
         let result = self.run(|c| Box::pin(async move { c.load_as(&url, &metadata, &protocol_info).await?; c.play().await }));
         match result {
-            Ok(()) => { self.loaded = true; Ok(()) }
+            Ok(()) => {
+                self.loaded = true;
+                if self.connection.linkplay() {
+                    self.guard = Some(Guard::new(&given.0, m.duration, Instant::now()));
+                    self.handed = Some((given.0, given.1, m.clone()));
+                }
+                Ok(())
+            }
             Err(e) => {
                 // Best-effort reset, so the renderer does not sit half-loaded
                 // on a URI it already faulted.
@@ -126,25 +145,31 @@ impl RemoteTransport for Dlna {
     fn loaded(&self) -> bool { self.loaded }
     fn play(&mut self) -> Result<()> { self.run(|c| Box::pin(c.play())) }
     fn pause(&mut self) -> Result<()> { self.run(|c| Box::pin(c.pause())) }
-    fn stop(&mut self) -> Result<()> { self.loaded = false; self.run(|c| Box::pin(c.stop())) }
+    fn stop(&mut self) -> Result<()> { self.loaded = false; self.guard = None; self.handed = None; self.refused = None; self.run(|c| Box::pin(c.stop())) }
     fn seek(&mut self, seconds: f64) -> Result<()> {
         let position = seconds.max(0.0) as u64;
-        self.run(|c| Box::pin(c.seek(position)))
+        self.run(|c| Box::pin(c.seek(position)))?;
+        if let Some(guard) = &mut self.guard { guard.moved(position as f64, Instant::now()); }
+        Ok(())
     }
     fn volume(&mut self, level: f64) -> Result<()> {
         let value = level.clamp(0.0, 1.0);
-        self.run(|c| Box::pin(c.set_volume(value as f32)))?;
+        // On a Linkplay module a new level also unmutes: it waits.
+        self.level_due = self.connection.linkplay() && self.muted == Some(true);
+        if !self.level_due { self.run(|c| Box::pin(c.set_volume(value as f32)))?; }
         self.volume = Some(value);
         Ok(())
     }
     fn mute(&mut self, muted: bool) -> Result<()> {
         self.run(|c| Box::pin(c.set_mute(muted)))?;
         self.muted = Some(muted);
+        if let Some(level) = self.volume.filter(|_| !muted && std::mem::take(&mut self.level_due)) { return self.volume(level); }
         Ok(())
     }
     /// GetPositionInfo and GetTransportInfo, as the reference player polls
     /// them; a failed position read is a failed poll.
     fn status(&mut self) -> Result<Status> {
+        if let Some(error) = &self.refused { return Err(error.clone()); }
         let info = match self.run(|c| Box::pin(async move { c.get_position_info().await })) {
             Ok(info) => info,
             Err(error) => {
@@ -153,9 +178,24 @@ impl RemoteTransport for Dlna {
             }
         };
         if std::mem::replace(&mut self.failing, false) { event("cast.dlna", "position_answered", format_args!("")); }
-        let transport = info.transport_state.trim().to_ascii_uppercase();
+        let (mut transport, mut position) = (info.transport_state.trim().to_ascii_uppercase(), info.position_secs as f64);
+        match self.guard.as_mut().map(|guard| guard.look(info.track_uri.as_deref(), position, Instant::now())) {
+            None | Some(Look::Good) => {}
+            Some(Look::Stale(about)) => { position = about; if transport == "PLAYING" { transport = "TRANSITIONING".into(); } }
+            Some(Look::Over) => transport = "STOPPED".into(),
+            Some(Look::Taken) => { event("cast.dlna", "taken", format_args!("")); self.taken = true; self.loaded = false; return Err(Error::Taken); }
+            Some(Look::Again) => {
+                event("cast.dlna", "misplaced", format_args!("position={position}s"));
+                // The guard stays: a second time it is followed where it is.
+                if let (Some((url, protocol_info, m)), Some(guard)) = (self.handed.take(), self.guard.take()) {
+                    if let Err(error) = self.hand_over(&url, &protocol_info, &m) { self.refused = Some(error.clone()); return Err(error); }
+                    self.guard = Some(guard);
+                }
+                (transport, position) = ("TRANSITIONING".into(), 0.0);
+            }
+        }
         if self.traced.as_deref() != Some(transport.as_str()) {
-            event("cast.dlna", "transport", format_args!("state={transport} position={}s duration={}s", info.position_secs, info.duration_secs));
+            event("cast.dlna", "transport", format_args!("state={transport} position={position}s duration={}s", info.duration_secs));
             self.traced = Some(transport.clone());
         }
         let state = match transport.as_str() {
@@ -166,14 +206,15 @@ impl RemoteTransport for Dlna {
             _ => State::Paused,
         };
         Ok(Status {
-            state, position: Some(info.position_secs as f64),
+            state, position: Some(position),
             duration: (info.duration_secs > 0).then_some(info.duration_secs as f64),
-            volume: self.volume, muted: self.muted, transport: Some(transport),
+            volume: self.volume, muted: self.muted, transport: Some(transport), judged: false,
         })
     }
     fn disconnect(&mut self) -> Result<()> {
         self.loaded = false;
         let Self { runtime, connection, .. } = self;
+        if self.taken { connection.disconnect(); return Ok(()); }
         let stopped = runtime.block_on(async { tokio::time::timeout(TEARDOWN_BUDGET, connection.stop()).await });
         connection.disconnect();
         if !matches!(stopped, Ok(Ok(()))) { event("cast.dlna", "teardown_unconfirmed", format_args!("stop={stopped:?}")); }

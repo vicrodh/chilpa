@@ -6,9 +6,7 @@ use serde_json::{json, Value};
 
 impl Chilpa {
     pub fn cast_json(&self) -> String {
-        let (protocol, icon) = match self.casting.selected.as_ref().map(|d| &d.kind) {
-            Some(Kind::Dlna) => ("DLNA / UPnP", "dlna"), Some(Kind::Chromecast) => ("Chromecast", "cast"), None => ("", ""),
-        };
+        let (protocol, icon) = self.casting.selected.as_ref().map(|d| (d.kind.title(), d.kind.word())).unwrap_or_default();
         let state = if !self.casting.connected && !self.casting.error.is_empty() { i18n::t("Connection error") }
             else if !self.casting.active() { i18n::t("Disconnected") }
             else if !self.casting.connected { i18n::t("Connecting…") }
@@ -24,7 +22,7 @@ impl Chilpa {
         let inventory = &self.casting.inventory;
         let chosen = |kind: Kind, id: &str| self.casting.selected.as_ref().is_some_and(|d| d.kind == kind && d.id == id);
         let named = |name: &str, model: &str, id: &str| [name, model, id].into_iter().find(|text| !text.is_empty()).unwrap_or_default().to_string();
-        let groups = [(Kind::Chromecast, "Chromecast", "cast"), (Kind::Dlna, "DLNA / UPnP", "dlna")];
+        let groups = [Kind::Chromecast, Kind::Dlna, Kind::Bluos].map(|kind| (kind, kind.title(), kind.word()));
         if self.casting.forgetting {
             // The same menu, listing what can be forgotten. The renderer in
             // use stays, and its row says why.
@@ -74,6 +72,8 @@ impl Chilpa {
                 entries.push(json!({"text": text, "note": true}));
             }
         }
+        // Discovery does not get through every network: an address does.
+        entries.push(json!({"act": "address", "text": i18n::t("Add a BluOS player by address…"), "enabled": !self.offline()}));
         entries.push(json!({"separator": true}));
         let searching = inventory.searching();
         entries.push(json!({"act": "discover", "text": if searching { i18n::t("Searching for devices…") } else { i18n::t("Search for devices") }, "enabled": !searching && !self.offline(), "keepOpen": true}));
@@ -85,6 +85,7 @@ impl Chilpa {
             (notices.kept == Some(Unusable::Unreadable), i18n::mark("The saved device list could not be read. Changes will not be saved.")),
             (notices.unsaved, i18n::mark("The device list could not be saved.")),
             (notices.full, i18n::mark("The device list is full. Forget a device to add another.")),
+            (notices.unanswered, i18n::mark("No BluOS player answered at that address.")),
             (notices.search_failed, i18n::mark("The search for devices failed.")),
         ];
         let mut notes: Vec<_> = told.into_iter().filter(|(shown, _)| *shown).map(|(_, text)| i18n::t(text)).collect();

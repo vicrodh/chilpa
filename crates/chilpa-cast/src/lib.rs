@@ -1,4 +1,5 @@
 //! Network renderers own their clock; I keep the queue in Chilpa.
+pub mod bluos;
 pub mod dlna;
 pub mod chromecast;
 pub mod discovery;
@@ -20,6 +21,16 @@ pub enum Error {
     /// The renderer failed a track it never asked this computer for: it
     /// could not reach the port the track is served on.
     NotReached(u16),
+    /// The renderer went on to something Chilpa did not send: another app
+    /// has it now, and the session lets go of it.
+    Taken,
+    /// A player in a fixed pair dropped a WAV track right after it began.
+    PairedWav,
+}
+impl Error {
+    /// The session is over at the first answer that says this, not after
+    /// several that fail.
+    pub fn ends_session(&self) -> bool { matches!(self, Self::Taken | Self::PairedWav) }
 }
 
 impl std::fmt::Display for Error {
@@ -36,6 +47,8 @@ impl std::fmt::Display for Error {
                 "The renderer could not reach this computer to fetch the track. Allow incoming TCP connections on port {} in this computer's firewall.",
                 &[&port.to_string()],
             ),
+            Self::Taken => chilpa_i18n::t("Another app is using this player now. Chilpa disconnected from it."),
+            Self::PairedWav => chilpa_i18n::t("Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."),
         };
         f.write_str(&text)
     }
@@ -43,7 +56,23 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
-pub enum Kind { Dlna, Chromecast }
+pub enum Kind { Dlna, Chromecast, Bluos }
+impl Kind {
+    /// The protocol as a menu titles it.
+    pub fn title(self) -> String {
+        match self { Self::Dlna => "DLNA / UPnP".into(), Self::Chromecast => "Chromecast".into(), Self::Bluos => chilpa_i18n::t("BluOS (experimental)") }
+    }
+    /// The word the log and the icons know it by.
+    pub fn word(self) -> &'static str { match self { Self::Dlna => "dlna", Self::Chromecast => "cast", Self::Bluos => "bluos" } }
+}
+/// Connects to a renderer over the protocol it was found by.
+pub fn connect(device: &Device) -> Result<Box<dyn RemoteTransport>> {
+    Ok(match device.kind {
+        Kind::Dlna => Box::new(dlna::Dlna::connect(device)?),
+        Kind::Chromecast => Box::new(chromecast::Chromecast::connect(device.address)?),
+        Kind::Bluos => Box::new(bluos::Bluos::connect(device)?),
+    })
+}
 #[derive(Clone, Debug, Serialize)]
 pub struct Device {
     pub id: String,
@@ -54,7 +83,11 @@ pub struct Device {
     pub description: String,
 }
 #[derive(Clone, Debug, Default)]
-pub struct Metadata { pub title: String, pub artist: String, pub album: String, pub duration: f64 }
+pub struct Metadata {
+    pub title: String, pub artist: String, pub album: String, pub duration: f64,
+    /// Where the renderer can fetch the cover, empty without one.
+    pub artwork: String,
+}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum State { Playing, Paused, Buffering, #[default] Stopped, Finished }
 #[derive(Clone, Debug, Default)]
@@ -64,6 +97,9 @@ pub struct Status {
     /// The renderer's own transport state word, where it has one (DLNA):
     /// the end of a track is judged on it.
     pub transport: Option<String>,
+    /// The transport tells the end of the track itself, by `Finished`:
+    /// no stop and no position is to be read as one.
+    pub judged: bool,
 }
 /// I exchange only a public URL with the renderer, never origin credentials.
 pub trait RemoteTransport {

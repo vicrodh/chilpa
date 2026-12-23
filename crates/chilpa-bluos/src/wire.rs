@@ -5,6 +5,7 @@ use std::{net::{IpAddr, SocketAddr}, time::Duration};
 pub const DEFAULT_PORT: u16 = 11000;
 /// No answer of a player comes near this.
 const MAX_BYTES: u64 = 256 * 1024;
+const MAX_TAGS: usize = 600;
 const COMMAND: Duration = Duration::from_secs(5);
 /// A player opens the address before it answers.
 const HANDOVER: Duration = Duration::from_secs(10);
@@ -73,6 +74,8 @@ pub fn describe(address: SocketAddr, limit: Duration) -> Result<Sync> { read_syn
 pub struct Player { pub address: SocketAddr }
 impl Player {
     pub fn status(&self) -> Result<Status> { read_status(&get(self.address, "/Status", COMMAND)?) }
+    /// The status now, for a decision that cannot wait long for it.
+    pub fn status_now(&self) -> Result<Status> { read_status(&get(self.address, "/Status", Duration::from_millis(1500))?) }
     /// Answers as soon as the status stops being the one `etag` names, or
     /// after `wait` seconds.
     pub fn status_after(&self, etag: &str, wait: u64) -> Result<Status> {
@@ -128,8 +131,26 @@ pub fn encoded(text: &str) -> String {
     }).collect()
 }
 
+/// The reverse of `encoded`, for addresses a player repeats.
+pub(crate) fn decoded(text: &str) -> String {
+    let (mut out, mut rest) = (Vec::new(), text.as_bytes());
+    while let Some(byte) = rest.first() {
+        match rest.get(1..3).filter(|_| *byte == b'%').and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok()) {
+            Some(value) => { out.push(value); rest = &rest[3..]; }
+            None => { out.push(*byte); rest = &rest[1..]; }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The parser goes one call deeper per nested tag, and anything on the
+/// network can answer: an answer with more tags than any player has is none.
+fn parsed(xml: &str) -> Result<roxmltree::Document<'_>> {
+    if xml.bytes().filter(|b| *b == b'<').count() > MAX_TAGS { return Err(Error::Answer); }
+    roxmltree::Document::parse(xml).map_err(|_| Error::Answer)
+}
 fn read_sync(xml: &str, port: u16) -> Result<Sync> {
-    let document = roxmltree::Document::parse(xml).map_err(|_| Error::Answer)?;
+    let document = parsed(xml)?;
     let root = document.root_element();
     if root.tag_name().name() != "SyncStatus" { return Err(Error::Answer); }
     let text = |name: &str| root.attribute(name).unwrap_or_default().trim().to_string();
@@ -148,7 +169,7 @@ fn read_sync(xml: &str, port: u16) -> Result<Sync> {
 }
 
 fn read_status(xml: &str) -> Result<Status> {
-    let document = roxmltree::Document::parse(xml).map_err(|_| Error::Answer)?;
+    let document = parsed(xml)?;
     let root = document.root_element();
     if root.tag_name().name() != "status" { return Err(Error::Answer); }
     let text = |name: &str| root.children().find(|node| node.has_tag_name(name)).and_then(|node| node.text()).map(str::trim).filter(|t| !t.is_empty());
@@ -171,7 +192,7 @@ fn read_status(xml: &str) -> Result<Status> {
 }
 
 fn read_level(xml: &str) -> Result<Level> {
-    let document = roxmltree::Document::parse(xml).map_err(|_| Error::Answer)?;
+    let document = parsed(xml)?;
     let root = document.root_element();
     if root.tag_name().name() != "volume" { return Err(Error::Answer); }
     let volume = root.text().and_then(|t| t.trim().parse().ok());
@@ -222,5 +243,10 @@ mod tests {
     #[test]
     fn an_address_travels_inside_another_whole() {
         assert_eq!(encoded("http://192.0.2.1:9876/audio/a/1.flac?x=1&y= é"), "http%3A%2F%2F192.0.2.1%3A9876%2Faudio%2Fa%2F1.flac%3Fx%3D1%26y%3D%20%C3%A9");
+    }
+    #[test]
+    fn an_answer_nested_without_end_is_refused_before_it_is_parsed() {
+        assert_eq!(read_status(&"<a>".repeat(80_000)), Err(Error::Answer));
+        assert_eq!(read_sync(&"<a>".repeat(80_000), 11000), Err(Error::Answer));
     }
 }

@@ -11,7 +11,10 @@ struct Renderer { addr: std::net::SocketAddr, done: Arc<AtomicBool>, worker: Opt
 impl Renderer {
     fn new(version: u8, empty_optional_urls: bool, relative_urls: bool) -> Self { Self::rejecting(version, empty_optional_urls, relative_urls, None) }
     /// `reject` answers one action with an HTTP status and a UPnP fault body.
-    fn rejecting(version: u8, empty_optional_urls: bool, relative_urls: bool, reject: Option<(&'static str, u16)>) -> Self {
+    fn rejecting(version: u8, empty_optional_urls: bool, relative_urls: bool, reject: Option<(&'static str, u16)>) -> Self { Self::opening(version, empty_optional_urls, relative_urls, reject, 0) }
+    /// `opening` counts the times Pause is refused because the track is
+    /// still being opened.
+    fn opening(version: u8, empty_optional_urls: bool, relative_urls: bool, reject: Option<(&'static str, u16)>, mut opening: u32) -> Self {
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let addr = server.server_addr().to_ip().unwrap();
         let done = Arc::new(AtomicBool::new(false));
@@ -38,16 +41,19 @@ impl Renderer {
                     let (service, action) = header.rsplit_once('#').unwrap();
                     let body = match action {
                         "GetPositionInfo" => "<RelTime>00:01:23</RelTime><TrackDuration>00:05:00</TrackDuration>",
+                        "GetTransportInfo" if opening > 0 => "<CurrentTransportState>TRANSITIONING</CurrentTransportState>",
                         "GetTransportInfo" => "<CurrentTransportState>PLAYING</CurrentTransportState>",
                         "GetMute" => "<CurrentMute>1</CurrentMute>",
                         "GetVolume" => "<CurrentVolume>42</CurrentVolume>",
                         _ => "",
                     };
                     let mut response = format!("<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><u:{action}Response xmlns:u=\"{service}\">{body}</u:{action}Response></s:Body></s:Envelope>");
-                    if let Some((_, code)) = reject.filter(|(rejected, _)| *rejected == action) {
+                    let refused = action == "Pause" && opening > 0;
+                    if let Some((_, code)) = reject.filter(|(rejected, _)| *rejected == action).or(refused.then_some(("Pause", 500))) {
                         status = code;
                         response = "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail><UPnPError xmlns=\"urn:schemas-upnp-org:control-1-0\"><errorCode>714</errorCode><errorDescription>Illegal MIME-type</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>".into();
                     }
+                    if action == "GetTransportInfo" { opening = opening.saturating_sub(1); }
                     let mut body = String::new();
                     request.as_reader().read_to_string(&mut body).unwrap();
                     let name = if matches!(action, "SetVolume" | "SetMute" | "GetMute" | "GetVolume") { "RenderingControl" } else { "AVTransport" };
@@ -151,6 +157,27 @@ fn a_rejected_uri_is_never_played_and_the_renderer_is_reset() {
     assert!(!remote.loaded());
     let calls = renderer.finish();
     assert_eq!(actions(&calls), ["Stop", "GetVolume", "GetMute", "SetAVTransportURI", "Stop"]);
+}
+
+#[test]
+fn a_renderer_still_opening_the_track_is_asked_to_pause_again_and_any_other_refusal_stands() {
+    let renderer = Renderer::opening(1, false, false, None, 2);
+    let mut remote = Dlna::connect(&renderer.device()).unwrap();
+    remote.pause().unwrap();
+    assert_eq!(actions(&renderer.finish())[3..], ["Pause", "GetTransportInfo", "Pause", "GetTransportInfo", "Pause"]);
+    let renderer = Renderer::rejecting(1, false, false, Some(("Pause", 500)));
+    let mut remote = Dlna::connect(&renderer.device()).unwrap();
+    assert_eq!(remote.pause(), Err(Error::Fault(500)));
+    assert_eq!(actions(&renderer.finish())[3..], ["Pause", "GetTransportInfo"]);
+}
+
+#[test]
+fn a_track_with_a_cover_says_where_it_is() {
+    let renderer = Renderer::new(1, false, false);
+    let mut remote = Dlna::connect(&renderer.device()).unwrap();
+    remote.load("http://127.0.0.1:9876/audio/private/1", "audio/flac", &Metadata { artwork: "http://127.0.0.1:9876/audio/private/2/cover.jpg".into(), ..Default::default() }).unwrap();
+    let set = renderer.finish().swap_remove(3).body;
+    assert!(set.contains("albumArtURI&gt;http://127.0.0.1:9876/audio/private/2/cover.jpg&lt;"), "{set}");
 }
 
 #[test]

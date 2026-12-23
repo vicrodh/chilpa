@@ -41,6 +41,11 @@ impl Chilpa {
         match act {
             "local" => self.cast_disconnect(),
             "connect" => self.cast_connect(protocol, id),
+            // The address travels where the other actions carry an identifier.
+            "add-address" => match chilpa_cast::bluos::typed(id) {
+                Some(url) => { self.casting.error.clear(); self.casting.inventory.add(url); }
+                None => self.casting.error = chilpa_i18n::t("Type the player's IP address, like 192.168.0.20."),
+            },
             "discover" => self.cast_discover(),
             "forget-pick" => self.casting.forgetting = true,
             "forget-done" => self.casting.forgetting = false,

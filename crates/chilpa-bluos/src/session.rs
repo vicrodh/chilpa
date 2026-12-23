@@ -13,6 +13,9 @@ const SEEKABLE: Duration = Duration::from_secs(8);
 const ARRIVE: Duration = Duration::from_secs(10);
 /// How long a command stands for the state it asked for.
 const ECHO: Duration = Duration::from_secs(5);
+/// How long the player may leave requests unanswered before it is said: it
+/// drops connections while it seeks, and one lost answer is no lost player.
+const UNANSWERED: Duration = Duration::from_secs(4);
 /// The longest one request waits for a change, in seconds.
 const WAIT: f64 = 10.0;
 
@@ -29,13 +32,15 @@ pub struct Handed {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Report { pub word: Word, pub ended: bool, pub position: f64, pub duration: Option<f64>, pub level: Level }
 
-struct Latest { status: Status, at: Instant, failing: bool, length: f64, brisk: Option<Instant> }
+struct Latest { status: Status, at: Instant, failing: Option<Instant>, length: f64, brisk: Option<Instant> }
 impl Latest {
     fn clock(&self, now: Instant) -> f64 {
         self.status.seconds + if self.status.word == Word::Playing { now.saturating_duration_since(self.at).as_secs_f64() } else { 0.0 }
     }
     /// How long the next request may wait: briefly after a command and near
-    /// the end of a track, where a change has to be heard at once.
+    /// the end of a track, where the position alone may tell the end and does
+    /// not wake a waiting request. The document asks for ten seconds or more,
+    /// which holds the rest of the time.
     fn wait(&self, now: Instant) -> u64 {
         if self.brisk.is_some_and(|until| now < until) { return 1; }
         if self.status.word != Word::Playing || self.length <= 0.0 { return WAIT as u64; }
@@ -72,7 +77,7 @@ impl Session {
         let status = player.status()?;
         let level = player.level().unwrap_or(status.level);
         let now = Instant::now();
-        let shared = Arc::new(Shared { latest: Mutex::new(Latest { status, at: now, failing: false, length: 0.0, brisk: None }), alive: AtomicBool::new(true) });
+        let shared = Arc::new(Shared { latest: Mutex::new(Latest { status, at: now, failing: None, length: 0.0, brisk: None }), alive: AtomicBool::new(true) });
         let watched = shared.clone();
         std::thread::Builder::new().name("chilpa-bluos-status".into()).spawn(move || watch(player, &watched, pace)).map_err(|_| Error::Network)?;
         Ok(Self { player, about, shared, handed: None, seek: None, held: None, pause_due: false, echo: None, level, level_at: now, position: 0.0 })
@@ -85,11 +90,12 @@ impl Session {
         self.seek = None; self.held = None; self.pause_due = false; self.position = 0.0;
         self.handed = None;
         let named = (self.about.version >= NAMES).then_some((track.title.as_str(), track.image.as_str()));
+        let before = self.shared.latest().status.url.clone();
         self.player.stream(&track.url, named)?;
         let now = Instant::now();
         { let mut latest = self.shared.latest(); latest.length = track.duration; latest.brisk = Some(now + ARRIVE); }
         self.echo = None;
-        self.handed = Some((track.clone(), Track::new(&track.url, track.duration, now), now));
+        self.handed = Some((track.clone(), Track::new(&track.url, track.duration, before, now), now));
         Ok(())
     }
     pub fn play(&mut self) -> Result<()> {
@@ -112,15 +118,17 @@ impl Session {
         if self.handed.as_ref().is_some_and(|(_, track, _)| !track.begun()) { self.pause_due = true; return Ok(()); }
         self.player.pause()?;
         self.held = Some(Instant::now());
+        if let Some((_, track, _)) = &mut self.handed { track.rest(); }
         self.expect(Word::Paused);
         Ok(())
     }
     /// Stops what was handed over. Anything else the player plays is not
-    /// this session's to stop.
+    /// this session's to stop, so the player is asked first.
     pub fn stop(&mut self) -> Result<()> {
         self.seek = None; self.held = None; self.pause_due = false; self.echo = None;
-        if self.handed.take().is_none() { return Ok(()); }
-        self.shared.latest().length = 0.0;
+        let Some((_, track, _)) = self.handed.take() else { return Ok(()) };
+        let answers = { let mut latest = self.shared.latest(); latest.length = 0.0; latest.failing.is_none() };
+        if answers && self.player.status_now().is_ok_and(|status| track.foreign(&status, Instant::now())) { return Ok(()); }
         self.player.stop()
     }
     /// Goes to `seconds` as soon as the player can. A player that says it
@@ -169,14 +177,14 @@ impl Session {
                 }
                 let sent = Instant::now();
                 seek.sent = Some(sent);
-                track.moved();
+                track.moved(seek.to);
                 self.shared.latest().brisk = Some(sent + ARRIVE);
             }
             None => if now >= seek.until { self.seek = None; },
             Some(sent) => {
                 let since = now.saturating_duration_since(sent);
-                if at > sent && (clock - seek.to - since.as_secs_f64()).abs() <= 4.0 { track.moved(); self.seek = None; }
-                else if since >= ARRIVE { self.seek = None; }
+                if at > sent && (clock - seek.to - since.as_secs_f64()).abs() <= 4.0 { track.arrived(Some(clock)); self.seek = None; }
+                else if since >= ARRIVE { track.arrived(None); self.seek = None; }
             }
         }
         Ok(())
@@ -185,10 +193,10 @@ impl Session {
     /// Where things are now. Asked once a second; asks the player nothing.
     pub fn report(&mut self) -> Result<Report> {
         let now = Instant::now();
-        let (status, at, clock) = {
+        let (status, at, clock, failing) = {
             let latest = self.shared.latest();
-            if latest.failing { return Err(Error::Network); }
-            (latest.status.clone(), latest.at, latest.clock(now))
+            if latest.failing.is_some_and(|since| now.saturating_duration_since(since) >= UNANSWERED) { return Err(Error::Network); }
+            (latest.status.clone(), latest.at, latest.clock(now), latest.failing.is_some())
         };
         if at > self.level_at && !self.about.grouped {
             let kept = self.level.percent;
@@ -197,33 +205,42 @@ impl Session {
         }
         let level = self.level;
         self.follow(now)?;
-        if self.held.is_some_and(|since| at > since) && status.word == Word::Playing { self.held = None; }
         let Some((handed, track, _)) = &mut self.handed else {
             return Ok(Report { word: Word::Stopped, ended: false, position: 0.0, duration: None, level });
         };
+        if self.held.is_some_and(|since| at > since) && status.word == Word::Playing && track.ours(&status) { self.held = None; }
         let duration = Some(handed.duration).filter(|d| *d > 0.0).or(status.total.filter(|_| track.ours(&status)));
-        let held = self.held.is_some() && matches!(status.word, Word::Stopped | Word::Paused);
+        let mut held = self.held.is_some() && matches!(status.word, Word::Stopped | Word::Paused);
         let moving = self.seek.as_ref().is_some_and(|seek| seek.sent.is_some_and(|sent| at <= sent));
-        let verdict = if held || moving { Verdict::Going } else { track.look(&status, clock, now) };
+        // An answer from before the pause still says it plays.
+        let earlier = self.held.is_some_and(|since| at <= since);
+        if held { track.rest(); }
+        let verdict = if held || earlier || moving || failing { Verdict::Going } else { track.look(&status, at, clock, now) };
         let ended = match verdict {
             Verdict::Going => false,
             Verdict::Ended => true,
-            Verdict::Cut if handed.wav && self.about.paired && track.furthest() < 10.0 => { self.handed = None; return Err(Error::PairedWav); }
+            Verdict::Cut | Verdict::Held if handed.wav && self.about.paired && !track.resting() && track.furthest() < 10.0 => { self.handed = None; return Err(Error::PairedWav); }
             Verdict::Cut => true,
+            // As if paused from here: played again, it goes on from there.
+            Verdict::Held => { self.held = Some(at); held = true; false }
             Verdict::Taken => { self.handed = None; return Err(Error::Taken); }
-            Verdict::Silent => { self.handed = None; return Err(Error::Silent); }
+            // Said at every look, until the track begins after all or whoever
+            // handed it over gives up.
+            Verdict::Silent => return Err(Error::Silent),
         };
         let word = match self.echo {
             _ if self.pause_due => Word::Paused,
             Some((word, since)) if at <= since && now.saturating_duration_since(since) < ECHO => word,
             _ if held => Word::Paused,
             _ if !track.begun() => Word::Connecting,
+            // Too soon to tell what this stop is.
+            _ if status.word == Word::Stopped && !ended => Word::Connecting,
             _ => status.word,
         };
         self.position = match &self.seek {
             Some(seek) => seek.to + seek.sent.map_or(0.0, |sent| now.saturating_duration_since(sent).as_secs_f64()),
             None if held => self.position,
-            None if track.begun() && track.ours(&status) => clock,
+            None if track.begun() && track.ours(&status) && status.word != Word::Stopped => clock,
             None => self.position,
         };
         if let Some(duration) = duration { self.position = self.position.min(duration); }
@@ -244,13 +261,13 @@ fn watch(player: Player, shared: &Shared, pace: Duration) {
     std::thread::sleep(pace);
     while shared.alive.load(Ordering::Acquire) {
         let asked = Instant::now();
-        let (etag, wait) = { let latest = shared.latest(); (if latest.failing { String::new() } else { latest.status.etag.clone() }, latest.wait(asked)) };
+        let (etag, wait) = { let latest = shared.latest(); (if latest.failing.is_some() { String::new() } else { latest.status.etag.clone() }, latest.wait(asked)) };
         let answer = if etag.is_empty() { player.status() } else { player.status_after(&etag, wait) };
         {
             let mut latest = shared.latest();
             match answer {
-                Ok(status) => { latest.status = status; latest.at = Instant::now(); latest.failing = false; }
-                Err(_) => latest.failing = true,
+                Ok(status) => { latest.status = status; latest.at = Instant::now(); latest.failing = None; }
+                Err(_) => { latest.failing.get_or_insert_with(Instant::now); }
             }
         }
         std::thread::sleep(pace.saturating_sub(asked.elapsed()));

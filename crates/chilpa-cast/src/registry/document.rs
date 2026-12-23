@@ -17,7 +17,13 @@ pub enum Unusable { Damaged, Newer, Unreadable }
 #[derive(Deserialize)]
 struct Header { schema_version: u32 }
 #[derive(Serialize, Deserialize)]
-struct Document { schema_version: u32, endpoints: Vec<Record> }
+struct Document {
+    schema_version: u32, endpoints: Vec<Record>,
+    /// The BluOS players. An older Chilpa takes a protocol it does not know
+    /// among `endpoints` for a damaged file, and passes over this.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    players: Vec<Record>,
+}
 #[derive(Serialize, Deserialize)]
 struct Record {
     protocol: String, stable_id: String, name: String, model: String,
@@ -36,10 +42,10 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Stored>, Unusable> {
     if header.schema_version > SCHEMA_VERSION { return Err(Unusable::Newer); }
     if header.schema_version != SCHEMA_VERSION { return Err(Unusable::Damaged); }
     let document: Document = serde_json::from_slice(bytes).map_err(|_| Unusable::Damaged)?;
-    if document.endpoints.len() > MAX_ENDPOINTS { return Err(Unusable::Damaged); }
+    if document.endpoints.len() + document.players.len() > MAX_ENDPOINTS { return Err(Unusable::Damaged); }
     let mut seen = std::collections::HashSet::new();
-    let mut stored = Vec::with_capacity(document.endpoints.len());
-    for record in document.endpoints {
+    let mut stored = Vec::with_capacity(document.endpoints.len() + document.players.len());
+    for record in document.endpoints.into_iter().chain(document.players) {
         let protocol = protocol_named(&record.protocol).ok_or(Unusable::Damaged)?;
         let sized = !record.stable_id.is_empty() && record.stable_id.len() <= MAX_ID && record.name.len() <= MAX_TEXT
             && record.model.len() <= MAX_TEXT && record.locators.len() <= MAX_LOCATORS;
@@ -59,7 +65,7 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Stored>, Unusable> {
         }
         stored.push(Stored { key, name: record.name, model: record.model, last_seen: record.last_seen, locators });
     }
-    for protocol in [crate::Kind::Dlna, crate::Kind::Chromecast] {
+    for protocol in [crate::Kind::Dlna, crate::Kind::Chromecast, crate::Kind::Bluos] {
         if stored.iter().filter(|s| s.key.protocol == protocol).count() > MAX_PER_PROTOCOL { return Err(Unusable::Damaged); }
     }
     Ok(stored)
@@ -68,14 +74,16 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Stored>, Unusable> {
 /// The bytes to store, or nothing when they would pass the size limit: the
 /// size wins over the count, and the last valid file stays in place.
 pub fn render(stored: &[Stored]) -> Option<Vec<u8>> {
-    let endpoints = stored.iter().map(|s| Record {
+    let record = |s: &Stored| Record {
         protocol: protocol_name(s.key.protocol).into(), stable_id: s.key.stable_id.clone(), name: s.name.clone(), model: s.model.clone(), last_seen: s.last_seen,
         locators: s.locators.iter().map(|l| match l {
             Locator::Description(url) => Place::Description { url: url.clone() },
             Locator::Address(address) => Place::Address { address: address.clone() },
             Locator::Mdns(fullname) => Place::Mdns { fullname: fullname.clone() },
         }).collect(),
-    }).collect();
-    let bytes = serde_json::to_vec_pretty(&Document { schema_version: SCHEMA_VERSION, endpoints }).ok()?;
+    };
+    let (players, endpoints): (Vec<_>, Vec<_>) = stored.iter().partition(|s| s.key.protocol == crate::Kind::Bluos);
+    let list = |stored: Vec<&Stored>| stored.into_iter().map(record).collect();
+    let bytes = serde_json::to_vec_pretty(&Document { schema_version: SCHEMA_VERSION, endpoints: list(endpoints), players: list(players) }).ok()?;
     (bytes.len() <= MAX_BYTES).then_some(bytes)
 }

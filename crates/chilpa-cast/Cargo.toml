@@ -5,7 +5,12 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# The simulated BluOS player, for the suites of the crates over this one.
+simulated = ["chilpa-bluos/simulated"]
+
 [dependencies]
+chilpa-bluos.workspace = true
 chilpa-i18n.workspace = true
 # Device names count up: "Room 2" before "Room 10".
 chilpa-collate.workspace = true

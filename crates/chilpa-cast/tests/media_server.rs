@@ -418,3 +418,29 @@ fn every_body_says_how_it_ended() {
     let lines = TRACE.lock().unwrap().clone();
     assert!(lines.iter().all(|l| !l.contains(&url.split('/').rev().nth(1).unwrap().to_string())), "the token never reaches the trace");
 }
+
+#[test]
+fn a_cover_is_served_at_its_own_address_until_the_track_is_revoked() {
+    let _serial = SERVERS.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().unwrap();
+    let picture = [&[0xff, 0xd8, 0xff, 0xe0][..], &[7; 2000]].concat();
+    let file = dir.path().join("cover");
+    std::fs::write(&file, &picture).unwrap();
+    let server = MediaServer::start("127.0.0.1:9".parse().unwrap()).unwrap();
+    let track = server.publish(asset(vec![1; 10])).unwrap();
+    let cover = server.publish_cover(&file).unwrap();
+    assert!(cover.ends_with("/cover.jpg"), "{cover}");
+    let (headers, body) = request(&server, &cover, "GET", "");
+    assert_eq!((field(&headers, "Content-Type"), body), (Some("image/jpeg"), picture.clone()));
+    let (headers, _) = request(&server, &cover, "HEAD", "");
+    assert_eq!(field(&headers, "Content-Length"), Some("2004"));
+    assert_eq!(request(&server, &track, "GET", "").1, [1; 10], "the track is where it was");
+    let guessed = cover.replace(cover.split('/').nth(4).unwrap(), "0000");
+    assert!(request(&server, &guessed, "GET", "").0.starts_with("HTTP/1.1 404"));
+    server.revoke();
+    assert!(request(&server, &cover, "GET", "").0.starts_with("HTTP/1.1 404"));
+    std::fs::write(&file, b"RIFF....WEBPVP8 ").unwrap();
+    assert_eq!(server.publish_cover(&file), None, "not every renderer draws it");
+    std::fs::write(&file, [&picture[..], &vec![0; 8 * 1024 * 1024]].concat()).unwrap();
+    assert_eq!(server.publish_cover(&file), None, "too large");
+}
