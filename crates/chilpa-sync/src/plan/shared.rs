@@ -135,26 +135,41 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         metadata = metadata.saturating_add(input.id.len() + input.source.as_os_str().len() + input.artist.len() + input.album.len() + input.title.len()
             + rendition.as_ref().map_or(0, |r| r.recipe.len() + r.file.as_os_str().len()) + 512);
         if metadata > MAX_METADATA_BYTES { return Err(invalid("sync selection exceeds its metadata budget")); }
-        let source = rendition.as_ref().map_or(input.source.as_path(), |r| r.file.as_path()).canonicalize()?;
-        if !source.is_file() { return Err(invalid("selected sync source is not a regular file")); }
-        let file_stamp = crate::source::Stamp::read(&source)?;
-        // A rendition is known by the file it comes from and its own length.
-        let stamp = rendition.as_ref().map_or_else(|| file_stamp.clone(), |r| file_stamp.sized(r.length));
+        let remote = rendition.as_ref().and_then(|r| r.version.as_deref().map(|version| crate::source::Stamp::remote(version, r.length)));
+        let file = if remote.is_some() { None } else {
+            let source = rendition.as_ref().map_or(input.source.as_path(), |r| r.file.as_path()).canonicalize()?;
+            if !source.is_file() { return Err(invalid("selected sync source is not a regular file")); }
+            let stamp = crate::source::Stamp::read(&source)?;
+            Some((source, stamp))
+        };
+        // A rendition is known by the file it comes from and its own length, a remote source by its version.
+        let mut stamp = match (&remote, &file) {
+            (Some(stamp), _) => stamp.clone(),
+            (None, Some((_, stamp))) => rendition.as_ref().map_or_else(|| stamp.clone(), |r| stamp.sized(r.length)),
+            (None, None) => return Err(invalid("a sync source has no file")),
+        };
         selected = selected.checked_add(stamp.size).ok_or_else(|| invalid("sync size overflow"))?;
         let previous = by_key.get(input.id.as_str()).and_then(|rows| rows.iter().copied().find(|(_, record)|
-            record.source_stamp.as_ref() == Some(&stamp) && record.title == input.title && record.artist == input.artist && record.album == input.album));
+            record.source_stamp.as_ref().is_some_and(|known| *known == stamp || (remote.is_some() && known.same_version(&stamp))) && record.title == input.title && record.artist == input.artist && record.album == input.album));
         let mut digest = previous.and_then(|(_, record)| record.fingerprint.clone());
         // A size already on the storage is the one case where reading the source pays: the
         // content may be there, placed by another computer, and need no copy.
         // Hashing a rendition would mean making all of it; it is compared by its stamp alone.
-        if digest.is_none() && rendition.is_none() && (sizes.contains(&stamp.size) || named_sizes.contains(&stamp.size)) {
+        if let (None, None, Some((source, _)), true) = (&digest, &rendition, &file, sizes.contains(&stamp.size) || named_sizes.contains(&stamp.size)) {
             progress(ReviewProgress { stage:"matching", completed:index, total, current_path:shown, selected_bytes:selected });
-            digest = Some(cache.fingerprint(&source, cancel, true)?);
+            digest = Some(cache.fingerprint(source, cancel, true)?);
         }
-        file_stamp.check(&source)?;
+        if let Some((source, stamp)) = &file { stamp.check(source)?; }
         // History keeps the spelling this computer planned; the storage may list the file in its own.
         let kept = previous.map(|(path, record)| (spelling.spell(path), record))
             .filter(|(path, record)| present.get(path) == Some(&record.size()) && !registry::non_keeper(&base, &keepers, path));
+        if remote.is_some() {
+            // Its content can be on the storage under another track's name, where the cleanup of
+            // repeated copies left it. Gone from there, what its owner sends now is what it gets.
+            match &digest { Some(found) => cache.remember(input, &stamp, found), None => digest = cache.recall(input, &stamp) }
+            digest = digest.filter(|found| kept.is_some() || holders.contains_key(&found.sha256) || named.contains_key(&(found.sha256[..16].to_owned(), found.size)));
+            if let Some(found) = &digest { stamp = stamp.sized(found.size); }
+        }
         let path = match (kept, digest.as_ref()) {
             (Some((path, _)), _) => path,
             (_, Some(found)) if holders.contains_key(&found.sha256) => holders[&found.sha256].clone(),
@@ -173,9 +188,11 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
             Some((other, _)) if other.fingerprint.is_some() && other.fingerprint == record.fingerprint => (),
             Some(_) => return Err(conflict("two selected tracks produce the same device path")),
             None => {
-                let source = match rendition {
-                    Some(rendition) => Source::Rendered { file:source, stamp:file_stamp, recipe:rendition.recipe },
-                    None => Source::CheckedFile { path:source, stamp:file_stamp },
+                let source = match (rendition, file) {
+                    (Some(rendition), Some((file, stamp))) => Source::Rendered { file, stamp, recipe:rendition.recipe },
+                    (Some(rendition), None) => Source::Remote { recipe:rendition.recipe },
+                    (None, Some((path, stamp))) => Source::CheckedFile { path, stamp },
+                    (None, None) => return Err(invalid("a sync source has no file")),
                 };
                 desired.insert(path.clone(), (record, source));
             }
@@ -376,7 +393,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let available = transport.available_bytes()?;
     cancel.check()?;
     if !draft.operations.is_empty() && available < required { return Err(crate::Error::Space { required, available }); }
-    if cache.bytes_hashed > 0 { cache.save_merged(state)?; }
+    if cache.bytes_hashed > 0 || cache.learned { cache.save_merged(state)?; }
     let changed = !draft.operations.is_empty() || !adopt.is_empty() || !forget.is_empty() || next.files != base.files || next.instances != base.instances;
     Ok(Plan { id:crate::token(), target, revision:state.revision()?, operations:draft.operations, actions:draft.actions, required_bytes:required,
         unchanged, source_bytes_hashed:cache.bytes_hashed, metadata_review:true, source_guards:guards, render:request.render.clone(), removals:draft.removals,

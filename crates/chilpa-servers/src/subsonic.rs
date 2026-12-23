@@ -279,16 +279,22 @@ fn extensions(response: &Value) -> BTreeMap<String, Vec<u32>> {
 
 /// What the server announces now, asked with the account's key: each sync
 /// asks again, so a server added before the versions were kept, or one
-/// updated since, is known by its next.
-pub fn announcement(net: &dyn Net, server: &Server, key: &Credential) -> (ExtensionStatus, BTreeMap<String, Vec<u32>>) {
+/// updated since, is known by its next. The same answer says what it is and
+/// its version; without both, nothing is said of either.
+pub fn announcement(net: &dyn Net, server: &Server, key: &Credential) -> (ExtensionStatus, BTreeMap<String, Vec<u32>>, Option<String>) {
     if password::hold(server, key).is_err() {
-        return (ExtensionStatus::Unavailable, BTreeMap::new());
+        return (ExtensionStatus::Unavailable, BTreeMap::new(), None);
     }
-    advertisement(net, &server.address, &server.details.protocol_version, Some(key))
+    advertised(net, &server.address, &server.details.protocol_version, Some(key))
 }
 
 fn advertisement(net: &dyn Net, address: &str, version: &str, key: Option<&Credential>) -> (ExtensionStatus,BTreeMap<String,Vec<u32>>) {
-    let empty = |status| (status,BTreeMap::new());
+    let (status, versions, _) = advertised(net, address, version, key);
+    (status, versions)
+}
+
+fn advertised(net: &dyn Net, address: &str, version: &str, key: Option<&Credential>) -> (ExtensionStatus,BTreeMap<String,Vec<u32>>,Option<String>) {
+    let empty = |status| (status,BTreeMap::new(),None);
     // A key held back is not one the server refused: nothing is asked.
     let Ok(whole) = url_at(address,version,"getOpenSubsonicExtensions",key,"") else { return empty(ExtensionStatus::Unavailable) };
     let Ok(reply) = net.send(&Request::get(whole,Vec::new())) else { return empty(ExtensionStatus::Unavailable) };
@@ -301,18 +307,19 @@ fn advertisement(net: &dyn Net, address: &str, version: &str, key: Option<&Crede
     }
     let Ok(body) = serde_json::from_slice::<Value>(&reply.body) else { return empty(ExtensionStatus::Unavailable) };
     let Some(response) = body.get("subsonic-response") else { return empty(ExtensionStatus::Unavailable) };
+    let named = (string(response, "type").is_some() && string(response, "serverVersion").is_some()).then(|| product(response));
     if response["status"] == "failed" {
-        return empty(match response["error"]["code"].as_u64() {
+        return (match response["error"]["code"].as_u64() {
             Some(20 | 30 | 70) => ExtensionStatus::Unsupported,
             Some(40..=44) => ExtensionStatus::Refused,
             Some(50) => ExtensionStatus::Forbidden,
             _ => ExtensionStatus::Unavailable,
-        });
+        }, BTreeMap::new(), named);
     }
     if response["status"] != "ok" || !response["openSubsonicExtensions"].is_array() {
         return empty(ExtensionStatus::Unavailable);
     }
-    (ExtensionStatus::Known,extensions(response))
+    (ExtensionStatus::Known,extensions(response),named)
 }
 
 /// What signing in gives: the credential to seal, who it is, and what the

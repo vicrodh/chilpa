@@ -77,11 +77,18 @@ pub trait Render: Send + Sync {
     fn describe(&self, input: &Input) -> Option<std::io::Result<Rendition>>;
     /// The bytes `describe` measured, made again from its recipe.
     fn open(&self, recipe: &str) -> std::io::Result<Box<dyn Read + Send>>;
+    /// How long a remote source turned out to be once it was brought here,
+    /// which is what the copy goes by; `describe` had only its owner's word.
+    fn arrived(&self, _recipe: &str) -> Option<u64> { None }
 }
 #[derive(Clone, Debug)]
 pub struct Rendition {
     /// The file the bytes come from: a change to it is a change to them.
+    /// Not read when the source is remote.
     pub file: PathBuf,
+    /// For a source that is not on this computer yet, what names these bytes
+    /// where they are: another version is copied again, the same one is not.
+    pub version: Option<String>,
     pub length: u64,
     /// The extension the copy gets on the storage.
     pub extension: String,
@@ -124,6 +131,8 @@ pub(crate) enum Source {
     Bytes(Vec<u8>),
     /// Bytes a `Render` makes from `file`, whose stamp is the one it had at review.
     Rendered { file: PathBuf, stamp: crate::source::Stamp, recipe: String },
+    /// Bytes brought here between the review and the copy.
+    Remote { recipe: String },
 }
 impl Source {
     pub fn check(&self) -> Result<()> {
@@ -144,6 +153,7 @@ impl Source {
                 stamp.check(file)?;
                 (render.open(recipe)?, None)
             },
+            Self::Remote { recipe } => (render.ok_or_else(|| conflict("this sync source has no renderer"))?.open(recipe)?, None),
         };
         Ok(SourceReader { input, guard })
     }

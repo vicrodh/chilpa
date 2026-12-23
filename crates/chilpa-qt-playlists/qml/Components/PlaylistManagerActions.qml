@@ -37,8 +37,8 @@ Menu {
         ] : [
             {text: I18n.tr("Open", I18n.rev), act: "open"},
             {text: I18n.tr("Play now", I18n.rev), act: "play"},
-            // Only a playlist kept in Chilpa has files to copy.
-            {text: I18n.tr("Sync to device…", I18n.rev), act: "sync", enabled: row.local === true},
+            // A streaming service's playlist has no files to copy.
+            {text: I18n.tr("Sync to device…", I18n.rev), act: "sync", enabled: row.local === true || row.server === true},
             {text: I18n.tr("Edit", I18n.rev), act: "edit", when: editable},
             {text: row.visibleInSidebar ? I18n.tr("Hide from sidebar", I18n.rev) : I18n.tr("Show in sidebar", I18n.rev), act: "visible"},
             {separator: true},

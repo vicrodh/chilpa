@@ -1,5 +1,5 @@
 mod shared;
-mod source_cache;
+pub(crate) mod source_cache;
 
 pub use shared::{review, Cover, Removal, Request};
 pub(crate) use shared::finish;
@@ -73,6 +73,11 @@ impl Plan {
     /// Present files in a metadata review have not been cryptographically verified.
     pub fn is_metadata_review(&self) -> bool { self.metadata_review }
     pub fn source_bytes_hashed(&self) -> u64 { self.source_bytes_hashed }
+    /// The recipes of the remote sources this plan copies: they have to be
+    /// here before it runs. One already on the storage is not among them.
+    pub fn remote_recipes(&self) -> Vec<&str> {
+        self.operations.iter().filter_map(|op| match &op.source { Some(Source::Remote { recipe }) => Some(recipe.as_str()), _ => None }).collect()
+    }
     pub fn deletion_count(&self) -> usize { self.operations.iter().filter(|op| op.desired.is_none()).count() }
     pub fn removals(&self) -> Removals { self.removals }
     /// Files already on the storage that this plan claims instead of copying.

@@ -1143,6 +1143,46 @@ fn a_server_added_before_versions_were_kept_offers_its_lyrics_once_asked_again()
     assert!(offered(&lab), "asked again, it offers them");
 }
 
+/// The answer of a server to what it offers, with `more` of its envelope.
+fn offer(more: &str) -> String {
+    format!(r#"{{"subsonic-response":{{"status":"ok","version":"1.16.1",{more}"openSubsonicExtensions":[{{"name":"songLyrics","versions":[1]}}]}}}}"#)
+}
+
+/// A server signed in to as `product`, that offers what `offer` answers.
+fn known_as(product: &str) -> Lab {
+    let lab = lab("subsonic", "{}", chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false });
+    reoffer(&lab, Saved::default().body(&offer("")));
+    let stored = lab.lib.server(lab.source).unwrap().unwrap();
+    lab.lib.update_server(lab.source, &stored.label, &stored.address, product, &stored.libraries, &stored.details).unwrap();
+    lab
+}
+fn reoffer(lab: &Lab, net: Saved) -> (String, i64) {
+    let written = || lab.lib.connection().query_row("SELECT total_changes()", [], |r| r.get::<_, i64>(0)).unwrap();
+    let before = written();
+    crate::servers::offer::reread(&lab.lib, &net, &lab.keys, &Mutex::new(()), lab.source);
+    assert_eq!(net.asked().len(), 1, "one request says it all");
+    (lab.lib.server(lab.source).unwrap().unwrap().product, written() - before)
+}
+
+#[test]
+fn a_server_updated_since_it_was_added_is_known_by_its_new_version() {
+    let lab = known_as("Navidrome 0.63.2");
+    let new = offer(r#""type":"navidrome","serverVersion":"0.65.0 (abcdef)","#);
+    assert_eq!(reoffer(&lab, Saved::default().body(&new)).0, "Navidrome 0.65.0");
+    assert_eq!(reoffer(&lab, Saved::default().body(&new)), ("Navidrome 0.65.0".into(), 0), "nothing changed, nothing is written");
+}
+
+#[test]
+fn an_answer_that_does_not_name_the_server_keeps_what_was_known() {
+    let lab = known_as("Navidrome 0.63.2");
+    let kept = ("Navidrome 0.63.2".to_owned(), 0);
+    assert_eq!(reoffer(&lab, Saved::default().silence()), kept, "a reading that failed");
+    assert_eq!(reoffer(&lab, Saved::default().body(&offer(r#""type":"navidrome","#))), kept, "no version");
+    assert_eq!(reoffer(&lab, Saved::default().body(&offer(r#""serverVersion":"0.65.0","#))), kept, "no name: its icon comes from it");
+    // Named again, only then does it move.
+    assert_eq!(reoffer(&lab, Saved::default().body(&offer(r#""type":"navidrome","serverVersion":"0.65.0","#))).0, "Navidrome 0.65.0");
+}
+
 /// A media server laid out as the lab's lays out one record it read no tags
 /// of: its top sections, views of its library that list references, and
 /// the folder that holds the files, of `codec`. It serves `file` for every

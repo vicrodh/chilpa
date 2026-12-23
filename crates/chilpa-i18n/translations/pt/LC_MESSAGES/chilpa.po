@@ -28,6 +28,30 @@ msgstr "Digite o endereço IP do reprodutor, como 192.168.0.20."
 msgid "Type the player's IP address. Your router and the BluOS app both show it."
 msgstr "Digite o endereço IP do reprodutor. O roteador e o aplicativo BluOS o mostram."
 
+msgid "Asking your servers"
+msgstr "Consultando seus servidores"
+
+msgid "Downloading from your servers…"
+msgstr "Baixando dos seus servidores…"
+
+msgid "It needs {} and has {} free."
+msgstr "São necessários {} e há {} livres."
+
+msgid "Playlists from streaming services do not go to a device."
+msgstr "Playlists de serviços de streaming não podem ser enviadas a um dispositivo."
+
+msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
+msgstr "Não foi possível baixar algumas músicas do seu servidor. O dispositivo não foi alterado. Revise novamente para continuar sem elas."
+
+msgid "The download was cancelled. The device was not changed."
+msgstr "O download foi cancelado. O dispositivo não foi alterado."
+
+msgid "The temporary folder for the music of your servers could not be written."
+msgstr "Não foi possível gravar na pasta temporária da música dos seus servidores."
+
+msgid "This computer does not have enough space to download this music before copying it."
+msgstr "Este computador não tem espaço suficiente para baixar esta música antes de copiá-la."
+
 msgid "\"{}\" brings nothing today"
 msgstr "“{}” não traz nada hoje"
 
@@ -6332,9 +6356,6 @@ msgstr ""
 
 msgid "Only personal presets can be deleted."
 msgstr "Só os presets pessoais podem ser excluídos."
-
-msgid "Only playlists kept in Chilpa go to a device."
-msgstr "Só as playlists guardadas no Chilpa podem ir para um dispositivo."
 
 msgid "Only songs already in your library"
 msgstr "Só músicas que já estão na sua biblioteca"

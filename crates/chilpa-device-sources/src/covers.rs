@@ -1,28 +1,29 @@
 //! Decides which album folders need a `cover.jpg`: their first file carries no picture and the
 //! library has one, sent as it is when it is a JPEG and as a JPEG of at most 1000 px otherwise.
-use super::UiError;
-use chilpa_sync::{Cancellation, Cover, ReviewProgress};
+use chilpa_sync::{Cancellation, Cover, Result, ReviewProgress};
 use std::path::{Path, PathBuf};
 
 /// One (artist, album) folder of a selection: its lowest-numbered file and the library's cover.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Want { pub artist: String, pub album: String, pub first: PathBuf, pub artwork: Option<PathBuf> }
-pub(crate) struct Resolved { pub covers: Vec<Cover>, pub missing: Vec<String> }
+pub struct Want { pub artist: String, pub album: String, pub first: PathBuf, pub artwork: Option<PathBuf> }
+pub struct Covers { pub covers: Vec<Cover>, pub missing: Vec<String> }
 
-pub(crate) fn resolve(wants: &[Want], cancel: &Cancellation, progress: &mut dyn FnMut(ReviewProgress)) -> Result<Resolved, UiError> {
+/// `converted` gives a picture as a JPEG of at most that many pixels a side.
+pub fn covers(wants: &[Want], cancel: &Cancellation, progress: &mut dyn FnMut(ReviewProgress),
+    converted: impl Fn(&Path, u32) -> Option<PathBuf>) -> Result<Covers> {
     // A file whose tags cannot be read counts as one without a picture.
-    resolve_with(wants, cancel, progress, |path| chilpa_tags::read(path).is_ok_and(|info| info.tags.pictures > 0))
+    resolve_with(wants, cancel, progress, converted, |path| chilpa_tags::read(path).is_ok_and(|info| info.tags.pictures > 0))
 }
 
-pub(crate) fn resolve_with(wants: &[Want], cancel: &Cancellation, progress: &mut dyn FnMut(ReviewProgress),
-    has_picture: impl Fn(&Path) -> bool) -> Result<Resolved, UiError> {
-    let mut resolved = Resolved { covers: Vec::new(), missing: Vec::new() };
+fn resolve_with(wants: &[Want], cancel: &Cancellation, progress: &mut dyn FnMut(ReviewProgress),
+    converted: impl Fn(&Path, u32) -> Option<PathBuf>, has_picture: impl Fn(&Path) -> bool) -> Result<Covers> {
+    let mut resolved = Covers { covers: Vec::new(), missing: Vec::new() };
     for (index, want) in wants.iter().enumerate() {
         progress(ReviewProgress { stage: "covers", completed: index, total: wants.len(), current_path: want.album.clone(), selected_bytes: 0 });
-        cancel.check().map_err(UiError::from)?;
+        cancel.check()?;
         if want.album.is_empty() || has_picture(&want.first) { continue; }
         let source = want.artwork.as_deref().filter(|path| path.is_file())
-            .and_then(|art| if jpeg(art) { Some(art.to_path_buf()) } else { crate::covers::cover_derivative(art, 1000) });
+            .and_then(|art| if jpeg(art) { Some(art.to_path_buf()) } else { converted(art, 1000) });
         match source {
             Some(source) => resolved.covers.push(Cover { artist: want.artist.clone(), album: want.album.clone(), source }),
             None => resolved.missing.push(want.album.clone()),
@@ -46,19 +47,18 @@ mod tests {
     }
 
     #[test]
-    fn a_jpeg_goes_as_it_is_another_format_becomes_a_small_jpeg_and_a_missing_one_is_said() {
+    fn a_jpeg_goes_as_it_is_another_format_is_converted_and_a_missing_one_is_said() {
         let directory = tempfile::tempdir().unwrap();
         let jpeg = directory.path().join("art.jpg");
         std::fs::write(&jpeg, [0xFF, 0xD8, 0xFF, 0xE0, 0, 16]).unwrap();
         let png = directory.path().join("art.png");
-        image::RgbImage::new(1600, 800).save(&png).unwrap();
-        let wants = [want(directory.path(), Some(jpeg.clone())), Want { album: "Other".into(), ..want(directory.path(), Some(png)) },
+        std::fs::write(&png, b"\x89PNG").unwrap();
+        let small = directory.path().join("small.jpg");
+        let wants = [want(directory.path(), Some(jpeg.clone())), Want { album: "Other".into(), ..want(directory.path(), Some(png.clone())) },
             Want { album: "Bare".into(), ..want(directory.path(), None) }];
-        let resolved = resolve_with(&wants, &Cancellation::default(), &mut |_| (), |_| false).unwrap();
+        let resolved = resolve_with(&wants, &Cancellation::default(), &mut |_| (), |art, side| (art == png && side == 1000).then(|| small.clone()), |_| false).unwrap();
         assert_eq!(resolved.covers[0].source, jpeg);
-        let converted = &resolved.covers[1].source;
-        assert_eq!(image::image_dimensions(converted).unwrap(), (1000, 500));
-        assert_eq!(&std::fs::read(converted).unwrap()[..3], &[0xFF, 0xD8, 0xFF]);
+        assert_eq!(resolved.covers[1].source, small);
         assert_eq!(resolved.missing, ["Bare"]);
     }
 
@@ -67,7 +67,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let jpeg = directory.path().join("art.jpg");
         std::fs::write(&jpeg, [0xFF, 0xD8, 0xFF]).unwrap();
-        let resolved = resolve_with(&[want(directory.path(), Some(jpeg))], &Cancellation::default(), &mut |_| (), |_| true).unwrap();
+        let resolved = resolve_with(&[want(directory.path(), Some(jpeg))], &Cancellation::default(), &mut |_| (), |_, _| None, |_| true).unwrap();
         assert!(resolved.covers.is_empty() && resolved.missing.is_empty());
     }
 }

@@ -28,7 +28,7 @@ pub(crate) struct Stamp {
     pub size: u64,
     modified: Timestamp,
     created: Option<Timestamp>,
-    identity: Option<[u64; 4]>,
+    pub(crate) identity: Option<[u64; 4]>,
 }
 impl Stamp {
     fn metadata(metadata: &Metadata) -> Result<Self> {
@@ -63,6 +63,16 @@ impl Stamp {
         Ok(stamp)
     }
     pub fn read(path: &Path) -> Result<Self> { Self::file(&File::open(path)?) }
+    /// A source that is not on this computer, known by the version its owner
+    /// gives it. Its length says nothing of which version it is.
+    pub fn remote(version: &str, size: u64) -> Self {
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(version.as_bytes());
+        let word = |at: usize| u64::from_be_bytes(digest[at * 8..at * 8 + 8].try_into().expect("eight bytes of a digest"));
+        Self { size, modified:UNIX_EPOCH.into(), created:None, identity:Some([word(0), word(1), word(2), word(3)]) }
+    }
+    /// The same remote version, whatever length each was given.
+    pub fn same_version(&self, other: &Self) -> bool { self.sized(0) == other.sized(0) }
     /// The same file, standing for bytes of another length made from it.
     pub fn sized(&self, size: u64) -> Self { Self { size, ..self.clone() } }
     pub fn check(&self, path: &Path) -> Result<()> {

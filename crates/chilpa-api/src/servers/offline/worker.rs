@@ -7,6 +7,7 @@ use super::limit::{Limit, CEILING_FILE_BYTES};
 use super::limit::LIMITED_FILE_BYTES;
 use super::{destination, digest, global_directory};
 use crate::Chilpa;
+use chilpa_device_sources::{container, extension};
 use chilpa_library::{
     store::offline::{Copy, Track, MAX_TRACKS},
     Library,
@@ -208,23 +209,6 @@ impl Chilpa {
     }
 }
 
-fn extension(codec: Option<&str>) -> &str {
-    match codec.unwrap_or("") {
-        "flac" => "flac",
-        "mp3" => "mp3",
-        "aac" => "aac",
-        "alac" | "m4a" | "mp4" => "m4a",
-        "wav" | "pcm" => "wav",
-        "ogg" | "vorbis" => "ogg",
-        "opus" => "opus",
-        "aiff" | "aif" => "aiff",
-        "ape" => "ape",
-        "dsf" => "dsf",
-        "dff" => "dff",
-        _ => "audio",
-    }
-}
-
 fn draft(
     stored: &chilpa_library::StoredServer,
     track: &Track,
@@ -374,6 +358,23 @@ fn obtain(
     result
 }
 
+/// What asks a server for a track's own file, signed for the session `scope` names.
+pub(crate) fn original(lib: &Library, keys: &super::super::keys::Keys, track: &Track, scope: &super::super::session::Scope)
+    -> Result<chilpa_core::RangedRequest, String> {
+    let _session = keys.session();
+    let current = lib.server(track.source).ok().flatten().filter(|server| scope.matches(server)).ok_or_else(super::super::session::changed)?;
+    let server = super::super::net::server(&current).ok_or_else(super::super::session::changed)?;
+    let key = super::super::net::key(keys, &current).ok_or_else(|| chilpa_i18n::t_args("sign in to {} again", &[&current.label]))?;
+    let remote = chilpa_models::RemoteEntry::parse(&track.entry)
+        .filter(|remote| remote.source.provider == current.provider && remote.source.instance == current.instance)
+        .ok_or_else(super::super::session::changed)?;
+    let stream = chilpa_servers::stream(&server, &key, &remote.external_id, track.codec.as_deref(), track.revision.as_deref())
+        .map_err(|failure| failure.to_string())?;
+    let mut headers = stream.headers;
+    super::super::net::with_carried(&mut headers, &stream.url);
+    Ok(chilpa_core::RangedRequest { url: stream.url, headers })
+}
+
 fn transfer(
     lib: &Library,
     keys: &super::super::keys::Keys,
@@ -432,40 +433,7 @@ fn transfer(
         item.codec = codec;
         item.extension = container;
     } else {
-        let request = {
-            let _session = keys.session();
-            let current = lib
-                .server(stored.source_id)
-                .ok()
-                .flatten()
-                .filter(|server| scope.matches(server))
-                .ok_or_else(super::super::session::changed)?;
-            let server =
-                super::super::net::server(&current).ok_or_else(super::super::session::changed)?;
-            let key = super::super::net::key(keys, &current)
-                .ok_or_else(|| chilpa_i18n::t_args("sign in to {} again", &[&current.label]))?;
-            let remote = chilpa_models::RemoteEntry::parse(&track.entry)
-                .ok_or_else(super::super::session::changed)?;
-            if remote.source.provider != stored.provider
-                || remote.source.instance != stored.instance
-            {
-                return Err(super::super::session::changed());
-            }
-            let stream = chilpa_servers::stream(
-                &server,
-                &key,
-                &remote.external_id,
-                track.codec.as_deref(),
-                track.revision.as_deref(),
-            )
-            .map_err(|failure| failure.to_string())?;
-            let mut headers = stream.headers;
-            super::super::net::with_carried(&mut headers, &stream.url);
-            chilpa_core::RangedRequest {
-                url: stream.url,
-                headers,
-            }
-        };
+        let request = original(lib, keys, track, scope)?;
         // A managed partial has no playback eligibility. Retry starts from
         // zero instead of appending bytes without a proven validator.
         if std::fs::symlink_metadata(&temporary).is_ok_and(|metadata| !metadata.is_file()) {
@@ -569,48 +537,6 @@ fn inspect(
     Ok((bytes, format!("{:x}", hash.finalize()), codec, container))
 }
 
-fn container<'a>(header: &[u8], codec: &'a str, hint: Option<&'a str>) -> &'a str {
-    if header.starts_with(b"fLaC") {
-        return "flac";
-    }
-    if header.starts_with(b"OggS") {
-        return "ogg";
-    }
-    if header.starts_with(b"RIFF") && header.get(8..12) == Some(b"WAVE") {
-        return "wav";
-    }
-    if header.starts_with(b"FORM") && matches!(header.get(8..12), Some(b"AIFF" | b"AIFC")) {
-        return "aiff";
-    }
-    // A server can list both one-bit containers as the same "dsd".
-    if header.starts_with(b"DSD ") {
-        return "dsf";
-    }
-    if header.starts_with(b"FRM8") {
-        return "dff";
-    }
-    let mut offset = 0usize;
-    while let Some(box_header) = header.get(offset..offset.saturating_add(8)) {
-        if matches!(&box_header[4..8], b"ftyp" | b"moov" | b"mdat") {
-            return "m4a";
-        }
-        let length = u32::from_be_bytes(box_header[..4].try_into().unwrap()) as usize;
-        if length < 8 {
-            break;
-        }
-        offset = offset.saturating_add(length);
-    }
-    match codec {
-        "vorbis" | "opus" => "ogg",
-        "alac" => "m4a",
-        "pcm" => hint.unwrap_or("wav"),
-        "mp3" => "mp3",
-        "aac" => "aac",
-        "flac" => "flac",
-        _ => hint.unwrap_or(codec),
-    }
-}
-
 pub(super) mod queue;
 mod recovery;
 mod removal;
@@ -618,3 +544,5 @@ mod removal;
 mod tests;
 #[cfg(test)]
 mod playback_tests;
+#[cfg(test)]
+pub(crate) use tests::{fixture, keep_offline, silence};

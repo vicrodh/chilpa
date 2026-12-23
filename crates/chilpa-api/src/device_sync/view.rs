@@ -112,6 +112,7 @@ impl Service {
             "picture" => i18n::mark("Saving the device picture…"),
             "downloading" => i18n::mark("Downloading episodes…"),
             "preparing" => i18n::mark("Reviewing changes…"),
+            "transferring" if status.review_stage == "fetching" => i18n::mark("Downloading from your servers…"),
             "transferring" if status.verifying => i18n::mark("Verifying copied files…"),
             "transferring" => i18n::mark("Syncing music…"),
             "cancelling" => i18n::mark("Cancelling…"),
@@ -129,6 +130,7 @@ impl Service {
         value["review_stage_label"] = json!(i18n::t(match status.review_stage.as_str() {
             "selection" => i18n::mark("Resolving selected music"),
             "selection_files" => i18n::mark("Checking local files"),
+            "servers" => i18n::mark("Asking your servers"),
             "connecting" => i18n::mark("Opening device connection"),
             "profile" => i18n::mark("Checking storage identity"),
             "sources" => i18n::mark("Reading file sizes"),

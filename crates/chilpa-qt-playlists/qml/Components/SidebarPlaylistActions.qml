@@ -53,8 +53,8 @@ Item {
             {text: I18n.tr("Play now", I18n.rev), action: "play"},
             {text: I18n.tr("Shuffle", I18n.rev), action: "shuffle"},
             {text: I18n.tr("Add to queue", I18n.rev), action: "queue"},
-            // Only a playlist kept in Chilpa has files to copy.
-            {text: I18n.tr("Sync to device…", I18n.rev), action: "sync", enabled: value.local === true},
+            // A streaming service's playlist has no files to copy.
+            {text: I18n.tr("Sync to device…", I18n.rev), action: "sync", enabled: value.local === true || value.server === true},
             {text: I18n.tr("Hide from sidebar", I18n.rev), action: "hide"}]
         if (!folder && value.local) entries.push(
             {text: I18n.tr("Edit playlist", I18n.rev), action: "edit"},

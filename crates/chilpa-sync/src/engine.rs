@@ -192,7 +192,13 @@ pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transpo
     }
     if plan.operations.is_empty() { return finish(state, transport, plan, cancel); }
     let free = transport.available_bytes()?;
-    if free < plan.required_bytes() { return Err(crate::Error::Space { required:plan.required_bytes(), available:free }); }
+    // What a remote source measures beyond what its owner said counts too.
+    let longer = plan.operations.iter().filter_map(|op| match (&op.source, &op.desired) {
+        (Some(crate::model::Source::Remote { recipe }), Some(wanted)) => plan.render.as_deref()?.arrived(recipe).map(|length| length.saturating_sub(wanted.size())),
+        _ => None,
+    }).fold(0u64, u64::saturating_add);
+    let required = plan.required_bytes().saturating_add(longer);
+    if free < required { return Err(crate::Error::Space { required, available:free }); }
     for operation in &plan.operations {
         cancel.check()?;
         progress(Progress { completed_files:0, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
@@ -229,6 +235,12 @@ pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transpo
         if let Some(wanted) = &mut operation.desired {
             let source = operation.source.as_ref().ok_or_else(|| invalid("sync operation has no source"))?;
             if let Some(parent) = pending.stage.parent() { transport.create_dir_all(&parent)?; }
+            // A remote source is as long as what arrived, not as its owner said at review.
+            if let crate::model::Source::Remote { recipe } = source {
+                if let Some(length) = plan.render.as_deref().and_then(|render| render.arrived(recipe)) {
+                    wanted.source_stamp = wanted.source_stamp.as_ref().map(|stamp| stamp.sized(length));
+                }
+            }
             let mut input = source.reader(plan.render.as_deref())?;
             let mut hashed = crate::source::DigestReader::new(&mut input, cancel);
             let written = transport.write_new(&pending.stage, &mut hashed, wanted.size(), cancel, &mut |bytes| {

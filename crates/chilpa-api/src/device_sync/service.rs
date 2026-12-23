@@ -119,6 +119,7 @@ pub struct Service {
     device_error: Option<UiError>,
     picture_error: Option<UiError>,
     staged: Vec<device::Staged>,
+    access: super::Access,
 }
 impl Default for Service {
     fn default() -> Self {
@@ -173,6 +174,7 @@ impl Service {
             device_error: None,
             picture_error: None,
             staged: Vec::new(),
+            access: super::Access::default(),
         }
     }
     pub fn status(&self) -> &Status {
@@ -429,6 +431,7 @@ impl Service {
         let id = id.to_owned();
         self.launch("forgetting", move |store, _, _| {
             let (catalog, notice) = store.forget(&id)?;
+            chilpa_device_sources::forget(&super::servers::folder(&id));
             Ok(Outcome::Forgotten(id, catalog, notice))
         })
     }
@@ -482,6 +485,8 @@ impl Service {
             .map(|o| o.pick.clone())
             .collect()
     }
+    /// What lets this service read from my servers.
+    pub fn grant(&mut self, access: super::Access) { self.access = access; }
     /// I stage a menu request until its acknowledged device surface opens.
     pub fn stage_library_tracks(&mut self, raw: &str) -> Result<(), UiError> {
         self.poll();
@@ -510,14 +515,14 @@ impl Service {
         self.incoming_ids.push_back(ids);
         Ok(())
     }
-    /// I stage a playlist from its menu. Only one kept in Chilpa has a key: a
-    /// source's own has no files to copy.
+    /// I stage a playlist from its menu: one kept in Chilpa or on a server of
+    /// mine. A streaming service's has no files to copy.
     pub fn stage_playlist(&mut self, playlist_id: i64) -> Result<(), UiError> {
         self.poll();
         let key = chilpa_library::Library::open_read_only(&self.library)
             .ok()
             .and_then(|library| library.playlist_sync_key(playlist_id).ok().flatten())
-            .ok_or_else(|| failure(chilpa_i18n::mark("Only playlists kept in Chilpa go to a device."), ""))?;
+            .ok_or_else(|| failure(chilpa_i18n::mark("Playlists from streaming services do not go to a device."), ""))?;
         self.incoming_playlist = Some(key);
         Ok(())
     }
@@ -588,7 +593,7 @@ impl Service {
         self.idle()?;
         if !episode.valid() { return Err(failure(chilpa_i18n::mark("This episode does not have a supported public audio file."), "")); }
         self.invalidate();
-        let row = episode.row();
+        let row = super::episodes::row(episode);
         self.drafts.put(&self.status.profile, row.clone())?;
         if self.view_loaded { self.options.retain(|r| r.id != row.id); self.options.insert(0, row); }
         self.revision += 1;
@@ -620,10 +625,11 @@ impl Service {
         let phase = if picks.iter().any(|pick| matches!(pick, Pick::Episode { .. })) { "downloading" } else { "preparing" };
         let result = self.review_result.clone();
         let progress = self.review_progress.clone();
+        let access = self.access.clone();
         result.lock().unwrap_or_else(|e| e.into_inner()).0 = true;
         self.launch(phase, move |store, library, cancel| {
             let profile = work::save_selection(&store, &profile.id, picks, remove)?;
-            let ready = work::prepare(&store, &library, profile, destination, recover, removals, &cancel, &progress)?;
+            let ready = work::prepare(&store, &library, &access, &super::servers::folder(&profile.id), profile, destination, recover, removals, &cancel, &progress)?;
             let profile = ready.profile.clone();
             let mut slot = result.lock().unwrap_or_else(|e| e.into_inner());
             if slot.0 { slot.1 = Some(ready); }
@@ -653,10 +659,11 @@ impl Service {
         self.close_browser();
         let ready = self.ready.take().unwrap();
         let total = ready.plan.actions().len();
-        let progress = self.progress.clone();
+        let (progress, fetching, access) = (self.progress.clone(), self.review_progress.clone(), self.access.clone());
         let approvals = chilpa_sync::Approvals { managed, other, foreign };
-        self.launch("transferring", move |store, _, cancel| {
-            work::apply(&store, ready, approvals, verify_copies, &cancel, &progress)?;
+        self.launch("transferring", move |store, library, cancel| {
+            let folder = super::servers::folder(&ready.profile.id);
+            work::apply(&store, &library, &access, &folder, ready, approvals, verify_copies, &cancel, &progress, &fetching)?;
             Ok(Outcome::Applied)
         })?;
         self.status.total = total;
@@ -766,11 +773,13 @@ impl Service {
                 self.status.total = p.total;
                 self.status.current = p.current_path;
                 self.status.selected_bytes = super::bytes(p.selected_bytes);
+                if p.stage == "fetching" { self.status.transferred = self.status.selected_bytes.clone(); }
                 changed = true;
             }
         }
         if let Ok(mut slot) = self.progress.lock() {
             if let Some(p) = slot.take() {
+                self.status.review_stage.clear();
                 self.status.completed = p.completed_files;
                 self.status.total = p.total_files;
                 self.status.transferred = super::bytes(p.transferred_bytes);

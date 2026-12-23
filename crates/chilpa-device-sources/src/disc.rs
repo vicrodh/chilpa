@@ -2,12 +2,10 @@
 //! samples the disc carries, laid out as DSF, with an ID3v2 tag at the end.
 //! Nothing is written on this computer: the copy reads the image as it goes.
 use chilpa_core::dsf_stream::DsfStream;
-use chilpa_sync::{Input, Render, Rendition};
+use chilpa_sync::{Input, Rendition};
 use serde::{Deserialize, Serialize};
 use std::io::{self, Cursor, Read};
 use std::path::PathBuf;
-
-pub(crate) struct Disc;
 
 /// What makes the same bytes again: the track and the Library's names for it.
 #[derive(Serialize, Deserialize)]
@@ -33,31 +31,30 @@ fn open(recipe: &Recipe) -> io::Result<(DsfStream, Vec<u8>)> {
     Ok((stream, tag))
 }
 
-impl Render for Disc {
-    fn describe(&self, input: &Input) -> Option<io::Result<Rendition>> {
-        let (image, _) = chilpa_core::sacd_tracks::parse(&input.source)?;
-        let recipe = Recipe { source: input.source.clone(), title: input.title.clone(), album_artist: input.artist.clone(),
-            album: input.album.clone(), number: input.track_number };
-        Some(open(&recipe).and_then(|(stream, tag)| Ok(Rendition {
-            file: image,
-            length: stream.length() + tag.len() as u64,
-            extension: "dsf".into(),
-            recipe: serde_json::to_string(&recipe).map_err(io::Error::other)?,
-        })))
-    }
+pub(crate) fn describe(input: &Input) -> Option<io::Result<Rendition>> {
+    let (image, _) = chilpa_core::sacd_tracks::parse(&input.source)?;
+    let recipe = Recipe { source: input.source.clone(), title: input.title.clone(), album_artist: input.artist.clone(),
+        album: input.album.clone(), number: input.track_number };
+    Some(open(&recipe).and_then(|(stream, tag)| Ok(Rendition {
+        file: image,
+        version: None,
+        length: stream.length() + tag.len() as u64,
+        extension: "dsf".into(),
+        recipe: serde_json::to_string(&recipe).map_err(io::Error::other)?,
+    })))
+}
 
-    fn open(&self, recipe: &str) -> io::Result<Box<dyn Read + Send>> {
-        let recipe: Recipe = serde_json::from_str(recipe).map_err(io::Error::other)?;
-        let (stream, tag) = open(&recipe)?;
-        let length = stream.length();
-        let mut body = stream.read(0, length)?;
-        // The `DSD ` chunk names the file's size and where its tag starts.
-        let mut head = [0u8; 28];
-        body.read_exact(&mut head)?;
-        head[12..20].copy_from_slice(&(length + tag.len() as u64).to_le_bytes());
-        head[20..28].copy_from_slice(&length.to_le_bytes());
-        Ok(Box::new(Cursor::new(head).chain(body).chain(Cursor::new(tag))))
-    }
+pub(crate) fn open_recipe(recipe: &str) -> io::Result<Box<dyn Read + Send>> {
+    let recipe: Recipe = serde_json::from_str(recipe).map_err(io::Error::other)?;
+    let (stream, tag) = open(&recipe)?;
+    let length = stream.length();
+    let mut body = stream.read(0, length)?;
+    // The `DSD ` chunk names the file's size and where its tag starts.
+    let mut head = [0u8; 28];
+    body.read_exact(&mut head)?;
+    head[12..20].copy_from_slice(&(length + tag.len() as u64).to_le_bytes());
+    head[20..28].copy_from_slice(&length.to_le_bytes());
+    Ok(Box::new(Cursor::new(head).chain(body).chain(Cursor::new(tag))))
 }
 
 #[cfg(test)]
@@ -147,10 +144,10 @@ mod tests {
         let image = sacd_image("tagged");
         let input = Input { id: "key".into(), source: format!("sacd:{}#1", image.display()).into(), artist: "Blue Öyster Cult".into(),
             album: "Agents Of Fortune - Disc 1".into(), title: "This Ain't The Summer Of Love".into(), track_number: 1, position: None };
-        let rendition = Disc.describe(&input).unwrap().unwrap();
+        let rendition = describe(&input).unwrap().unwrap();
         assert_eq!((rendition.file.as_path(), rendition.extension.as_str()), (image.as_path(), "dsf"));
         let mut bytes = Vec::new();
-        Disc.open(&rendition.recipe).unwrap().read_to_end(&mut bytes).unwrap();
+        open_recipe(&rendition.recipe).unwrap().read_to_end(&mut bytes).unwrap();
         assert_eq!(bytes.len() as u64, rendition.length, "the copy is as long as the review measured");
         let stream = DsfStream::open(&input.source).unwrap();
         let mut plain = Vec::new();
@@ -168,6 +165,6 @@ mod tests {
         assert_eq!(tags.album_artist.as_deref(), Some("Blue Öyster Cult"));
         assert_eq!(tags.track_number, Some(1));
         let plain_file = Input { source: image.clone(), ..input };
-        assert!(Disc.describe(&plain_file).is_none(), "a file of its own is copied as it is");
+        assert!(describe(&plain_file).is_none(), "a file of its own is copied as it is");
     }
 }

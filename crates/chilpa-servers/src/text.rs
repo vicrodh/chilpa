@@ -42,7 +42,8 @@ pub(crate) fn number(value: &Value, key: &str) -> Option<u64> {
     (n > 0).then_some(n)
 }
 
-/// Seconds since 1970 of an ISO 8601 time in UTC ("2026-09-28T21:53:58.71Z").
+/// Seconds since 1970 of an ISO 8601 time ("2026-09-28T21:53:58.71Z",
+/// "2026-09-28T15:53:58-06:00"); one that names no zone is taken for UTC.
 /// Anything else, `None`: a date that cannot be read is no date at all.
 pub(crate) fn unix_time(text: &str) -> Option<i64> {
     let date = text.get(..10)?;
@@ -58,6 +59,7 @@ pub(crate) fn unix_time(text: &str) -> Option<i64> {
         }
         None => (0, 0, 0),
     };
+    let offset = zone(text.get(19..).unwrap_or(""))?;
     // Days from the civil date, after Howard Hinnant.
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
@@ -66,7 +68,29 @@ pub(crate) fn unix_time(text: &str) -> Option<i64> {
     let doy = (153 * mp + 2) / 5 + d - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     let days = era * 146_097 + doe - 719_468;
-    Some(days * 86_400 + hour * 3_600 + minute * 60 + second)
+    Some(days * 86_400 + hour * 3_600 + minute * 60 + second - offset)
+}
+
+/// How far ahead of UTC the end of a time says it is, in seconds: what comes
+/// after its whole seconds, a fraction of them included.
+fn zone(rest: &str) -> Option<i64> {
+    let rest = match rest.strip_prefix(['.', ',']) {
+        Some(fraction) => fraction.trim_start_matches(|c: char| c.is_ascii_digit()),
+        None => rest,
+    };
+    let (sign, ahead) = match rest.chars().next() {
+        None => return Some(0),
+        Some('Z' | 'z') if rest.len() == 1 => return Some(0),
+        Some('+') => (1, &rest[1..]),
+        Some('-') => (-1, &rest[1..]),
+        Some(_) => return None,
+    };
+    let digits = ahead.replacen(':', "", 1);
+    if !matches!(digits.len(), 2 | 4) || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let (hours, minutes): (i64, i64) = (digits[..2].parse().ok()?, digits.get(2..).filter(|m| !m.is_empty()).map_or(Ok(0), str::parse).ok()?);
+    (hours < 24 && minutes < 60).then_some(sign * (hours * 3_600 + minutes * 60))
 }
 
 /// A random string of that many hex digits.
@@ -95,6 +119,23 @@ mod tests {
         assert_eq!(unix_time("2000-02-29"), Some(951_782_400));
         assert_eq!(unix_time("yesterday"), None);
         assert_eq!(unix_time("2026-13-01"), None);
+    }
+
+    #[test]
+    fn a_time_is_read_in_the_zone_it_is_written_in() {
+        let utc = Some(1_790_632_438);
+        for same in ["2026-09-28T21:53:58Z", "2026-09-28T21:53:58.710398049Z", "2026-09-28T21:53:58", "2026-09-28T21:53:58.71",
+            "2026-09-28T15:53:58-06:00", "2026-09-28T15:53:58.710398049-06:00", "2026-09-29T03:23:58+05:30", "2026-09-29T03:23:58.7+0530", "2026-09-28T21:53:58+00:00"] {
+            assert_eq!(unix_time(same), utc, "{same}");
+        }
+        assert_eq!(unix_time("2026-09-28"), Some(1_790_553_600), "a date alone is its midnight in UTC");
+    }
+
+    #[test]
+    fn a_time_in_a_zone_that_cannot_be_read_is_no_date() {
+        for text in ["2026-09-28T21:53:58-6", "2026-09-28T21:53:58+99:00", "2026-09-28T21:53:58+05:99", "2026-09-28T21:53:58 more", "2026-09-28T21:53:58+é0"] {
+            assert_eq!(unix_time(text), None, "{text}");
+        }
     }
 
     #[test]

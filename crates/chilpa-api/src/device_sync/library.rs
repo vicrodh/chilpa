@@ -61,7 +61,7 @@ pub(super) fn tracks(
     cancel: &Cancellation,
 ) -> Result<Vec<ExportTrack>, UiError> {
     cancel.check().map_err(UiError::from)?;
-    if let Pick::Episode { episode, .. } = pick { return Ok(vec![episode.track()]); }
+    if let Pick::Episode { episode, .. } = pick { return Ok(vec![super::episodes::track(episode)]); }
     let library = Library::open_read_only(path).map_err(|e| {
         failure(
             chilpa_i18n::mark("I could not read this Library selection. Try again."),

@@ -563,3 +563,29 @@ fn an_enabled_server_of_a_kind_is_known_from_the_sources_alone() {
     lib.set_server_enabled(source, false).unwrap();
     assert!(!lib.has_enabled_server("example-server").unwrap(), "a disabled one does not count");
 }
+
+/// A date a server gives again replaces the one kept, later or earlier, and the album's follows it.
+#[test]
+fn a_sync_corrects_the_date_a_track_was_added() {
+    let lib = Library::in_memory().unwrap();
+    let source = lib.add_server(&new_server("dates", "dates-server")).unwrap();
+    let sync = |dates: [Option<i64>; 2]| {
+        let generation = lib.begin_server_sync(source).unwrap();
+        let tracks = [ServerTrack { added_at: dates[0], ..track("one", "record") }, ServerTrack { added_at: dates[1], ..track("two", "record") }];
+        // As two pages: the album is right when the last one is in.
+        for page in tracks.chunks(1) { lib.save_server_tracks(source, generation, page).unwrap(); }
+        lib.finish_server_sync(source, generation).unwrap();
+    };
+    let dates = || -> (i64, i64, i64) {
+        let one = |external: &str| lib.db.query_row("SELECT added_at FROM tracks WHERE source_id = ?1 AND external_id = ?2", params![source, external], |r| r.get(0)).unwrap();
+        (one("one"), one("two"), lib.db.query_row("SELECT r.added_at FROM album_rollup r JOIN tracks t ON t.album_id = r.album_id WHERE t.external_id = 'one'", [], |r| r.get(0)).unwrap())
+    };
+    sync([Some(50_000), Some(40_000)]);
+    assert_eq!(dates(), (50_000, 40_000, 50_000));
+    sync([Some(30_200), Some(20_200)]);
+    assert_eq!(dates(), (30_200, 20_200, 30_200), "read east of UTC, both were too late");
+    sync([Some(60_000), None]);
+    assert_eq!(dates(), (60_000, 20_200, 60_000), "a server that gives no date changes none");
+    sync([Some(-62_135_596_800), Some(0)]);
+    assert_eq!(dates(), (60_000, 20_200, 60_000), "the year 1 is how some servers write that they do not know");
+}

@@ -53,15 +53,43 @@ impl<'de> Deserialize<'de> for Entries {
     }
 }
 
-pub(super) struct Cache {
+pub(crate) struct Cache {
     old: BTreeMap<String, Cached>, next: BTreeMap<String, Cached>,
-    encoded_bytes: usize, pub bytes_hashed: u64,
+    encoded_bytes: usize, pub bytes_hashed: u64, pub learned: bool,
+}
+/// A remote source under the names it goes by, and the version of it that was copied.
+fn remote(input: &crate::Input, stamp: &crate::source::Stamp) -> Option<(String, Stamp)> {
+    let mut key = Sha256::new();
+    for part in ["remote", &input.id, &input.artist, &input.album, &input.title] { key.update((part.len() as u64).to_be_bytes()); key.update(part); }
+    let [a, b, c, d] = stamp.identity?;
+    Some((format!("{:x}", key.finalize()), Stamp { identity:[a, b, c, d, 0, 0], size:0 }))
 }
 impl Cache {
+    /// What this version of a remote source turned out to be when it was last
+    /// copied: its bytes cannot be read here to find out.
+    pub fn recall(&self, input: &crate::Input, stamp: &crate::source::Stamp) -> Option<Fingerprint> {
+        let (key, stamp) = remote(input, stamp)?;
+        self.next.get(&key).or_else(|| self.old.get(&key)).filter(|cached| cached.stamp == stamp).map(|cached| cached.digest.clone())
+    }
+    pub fn remember(&mut self, input: &crate::Input, stamp: &crate::source::Stamp, digest: &Fingerprint) {
+        if self.recall(input, stamp).as_ref() == Some(digest) { return; }
+        let Some((key, stamp)) = remote(input, stamp) else { return };
+        self.learned = true;
+        self.old.remove(&key);
+        self.keep(key, Cached { stamp, digest:digest.clone() });
+    }
+    fn keep(&mut self, key: String, cached: Cached) {
+        // The map stores only SHA-256 keys, never unbounded native paths.
+        let bytes = key.len() + serde_json::to_vec(&cached).expect("serializable source stamp").len() + 4;
+        if self.next.len() < MAX_ASSETS && self.encoded_bytes.saturating_add(bytes) <= MAX_METADATA_BYTES {
+            self.encoded_bytes += bytes;
+            self.next.insert(key, cached);
+        }
+    }
     pub fn load(state: &State) -> Result<Self> {
         let old = state.source_cache()?.and_then(|raw| serde_json::from_str::<Entries>(&raw).ok())
             .map_or_else(BTreeMap::new, |entries| entries.0);
-        Ok(Self { old, next:BTreeMap::new(), encoded_bytes:2, bytes_hashed:0 })
+        Ok(Self { old, next:BTreeMap::new(), encoded_bytes:2, bytes_hashed:0, learned:false })
     }
     pub fn cached(&self, path: &Path) -> Result<Option<Fingerprint>> {
         let metadata = std::fs::metadata(path)?;
@@ -95,13 +123,7 @@ impl Cache {
             return Err(conflict("sync source changed while inspecting it"));
         }
         if let Some(stamp) = before_stamp {
-            let cached = Cached { stamp, digest:digest.clone() };
-            // The map stores only SHA-256 path keys, never unbounded native paths.
-            let bytes = key.len() + serde_json::to_vec(&cached).expect("serializable source stamp").len() + 4;
-            if self.next.len() < MAX_ASSETS && self.encoded_bytes.saturating_add(bytes) <= MAX_METADATA_BYTES {
-                self.encoded_bytes += bytes;
-                self.next.insert(key, cached);
-            }
+            self.keep(key, Cached { stamp, digest:digest.clone() });
         }
         Ok(digest)
     }
