@@ -11,7 +11,6 @@ pub mod bridge {
     pub mod hotkeys;
     pub mod library_upgrade;
     pub mod now_about;
-    pub mod queues;
     pub mod place;
     pub mod player_layout;
     pub mod search;

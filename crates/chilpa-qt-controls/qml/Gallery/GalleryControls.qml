@@ -20,11 +20,9 @@ TitledFlow {
     SearchPreviewSwitch { search: previewSearch }
     SearchResultCard { row: ({kind: 3, title: "Record", detail: "Album · Artist", art: ""}) }
     SearchRail { width: Metrics.confirmWidth; title: "Albums"; rows: [{at: 0, kind: 3, title: "Record", detail: "Album · Artist", art: ""}]; card: Component { SearchResultCard { required property var modelData; row: modelData } } }
-    QueueAbout { width: Metrics.listenArt; height: Metrics.listenArt }
     StartupSplash { width: Metrics.confirmWidth; height: Metrics.panesHeight }
     StartupTask { width: Metrics.confirmWidth; text: "Reading the library…" }
     UpgradeFailure { width: Metrics.confirmWidth; upgrade: ({ title: "The library could not be updated", message: "database or disk is full", detail: "Nothing was lost: the library is as it was before this step." }) }
-    ListenNow { width: Metrics.listenArt; height: Metrics.listenArt * 2 } // derived: the art and room for a tab under it
     SearchTabs { width: Metrics.confirmWidth; tabs: [{id: "all", text: "All"}, {id: "songs", text: "Tracks"}]; tab: "songs"; selectable: true; selecting: true }
     SearchSongs { width: Metrics.confirmWidth; rows: previewChosen.rows; chosen: previewChosen }
     SearchChosenSongs { id: previewChosen; search: previewSearch; selecting: true; picked: ({"track:1": true}); rows: [{at: 0, kind: 4, title: "Song", detail: "Artist — Record", art: "", duration: "3:00", sourceIcon: "", sourceName: "", key: "track:1"}] }
@@ -39,14 +37,6 @@ TitledFlow {
     PlayButton {}
     CoverLoading { width: Metrics.lcdArt; height: Metrics.lcdArt; radius: Metrics.radiusArtSmall }
     ModelActionConfirmation {}
-    QueueFooter { width: Metrics.rightPanel }
-    QueueEnds { summary: "12 songs 1 hr 5 min"; remaining: 65 * 60000 } // derived: an hour and five minutes
-    Item {
-        width: Metrics.rightPanel
-        height: Metrics.queueRow * 2 // derived: two queued rows
-        ListView { id: sampleQueueList; anchors.fill: parent; model: 0 }
-        QueuePanelDrag { anchors.fill: parent; rows: sampleQueueList; model: ({ playingRow: () => -1, moveInPlaylistTo: () => {} }) }
-    }
     ShortcutsSheet {}
     TrackInfoModal {}
     Item { width: Metrics.confirmWidth; height: Metrics.button32; TrackInfoLink {} }

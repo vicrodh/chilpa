@@ -27,6 +27,29 @@ Item {
         font.pointSize: Type.small
         color: Theme.color.textSecondary
     }
+    // What the listener asked this list to show of each track besides.
+    Loader {
+        active: facts.row.inViewport ? facts.row.cols.composerShown || facts.row.cols.genreShown || facts.row.cols.labelShown || facts.row.cols.yearShown : item !== null
+        anchors.fill: parent
+        sourceComponent: Item {
+            Repeater {
+                model: ["composer", "genre", "label", "year"]
+                Text {
+                    required property string modelData
+                    objectName: "trackFact-" + modelData
+                    x: facts.row.cols[modelData + "X"]
+                    width: Math.max(0, facts.row.cols[modelData] - Metrics.gap12)
+                    visible: facts.row.cols[modelData + "Shown"]
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: visible ? facts.row.cols.fact(facts.row, modelData) : ""
+                    elide: Text.ElideRight
+                    font.pointSize: Type.row
+                    font.features: { "tnum": 1 }
+                    color: Theme.color.textSecondary
+                }
+            }
+        }
+    }
     // A pooled row keeps what it had and builds nothing.
     Loader {
         active: facts.row.inViewport ? facts.row.cols.bitsShown || facts.row.cols.rateShown : item !== null

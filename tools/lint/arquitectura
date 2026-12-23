@@ -154,7 +154,7 @@ ALLOWED = {
     "chilpa-core": {"chilpa-models", "chilpa-audio", "chilpa-tags", "chilpa-library", "chilpa-analysis", "chilpa-decode", "chilpa-stream", "chilpa-dsd", "chilpa-sacd", "chilpa-cd", "chilpa-alsa", "chilpa-pipewire", "chilpa-pulse", "chilpa-jack", "chilpa-coreaudio", "chilpa-wasapi", "chilpa-asio"},
     "chilpa-api": {"chilpa-sync", "chilpa-smart-lists", "chilpa-device-sources", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-output-routing", "chilpa-cast", "chilpa-models", "chilpa-diagnostics", "chilpa-genres", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-plugin-center", "chilpa-revisions", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-discord", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
     # El shell solo ve la fachada. Nunca el core ni los modelos.
-    "chilpa-qt": {"chilpa-qt-blacklist", "chilpa-qt-smart-lists", "chilpa-qt-drag", "chilpa-qt-pages", "chilpa-api", "chilpa-qt-kit", "chilpa-qt-sources", "chilpa-qt-discovery", "chilpa-qt-controls", "chilpa-qt-lyrics", "chilpa-qt-metadata", "chilpa-qt-gallery", "chilpa-qt-folders", "chilpa-qt-ambient", "chilpa-qt-mini", "chilpa-qt-dsp", "chilpa-qt-immersive", "chilpa-qt-waveform", "chilpa-qt-player", "chilpa-qt-artwork", "chilpa-qt-about", "chilpa-qt-stats", "chilpa-qt-tags", "chilpa-qt-slop-lists", "chilpa-qt-graphics", "chilpa-qt-link", "chilpa-qt-query", "chilpa-qt-wizard", "chilpa-qt-playlists", "chilpa-qt-devices", "chilpa-qt-offline", "chilpa-qt-server-playback", "chilpa-qt-servers", "chilpa-qt-themes"},
+    "chilpa-qt": {"chilpa-qt-queues", "chilpa-qt-blacklist", "chilpa-qt-smart-lists", "chilpa-qt-drag", "chilpa-qt-pages", "chilpa-api", "chilpa-qt-kit", "chilpa-qt-sources", "chilpa-qt-discovery", "chilpa-qt-controls", "chilpa-qt-lyrics", "chilpa-qt-metadata", "chilpa-qt-gallery", "chilpa-qt-folders", "chilpa-qt-ambient", "chilpa-qt-mini", "chilpa-qt-dsp", "chilpa-qt-immersive", "chilpa-qt-waveform", "chilpa-qt-player", "chilpa-qt-artwork", "chilpa-qt-about", "chilpa-qt-stats", "chilpa-qt-tags", "chilpa-qt-slop-lists", "chilpa-qt-graphics", "chilpa-qt-link", "chilpa-qt-query", "chilpa-qt-wizard", "chilpa-qt-playlists", "chilpa-qt-devices", "chilpa-qt-offline", "chilpa-qt-server-playback", "chilpa-qt-servers", "chilpa-qt-themes"},
     # La segunda mitad del shell: lo que traen los sources, como su propio
     # módulo de QML. Cada crate del shell tiene sus propios topes.
     # What every shell crate stands on: the facade they share, the theme, the
@@ -167,7 +167,7 @@ ALLOWED = {
     # sleep timer, the A-B loop.
     "chilpa-qt-controls": {"chilpa-api", "chilpa-qt-kit"},
     # How the lyrics are drawn: the lines and how they fade around the sung one.
-    "chilpa-qt-lyrics": {"chilpa-api"},
+    "chilpa-qt-lyrics": {"chilpa-api", "chilpa-qt-kit"},
     # Folders: the library's folders, browsing by folder, media opened without importing.
     "chilpa-qt-folders": {"chilpa-api", "chilpa-qt-kit"},
     # The second window that shows every piece; for whoever builds Chilpa.
@@ -187,6 +187,8 @@ ALLOWED = {
     "chilpa-qt-stats": {"chilpa-api", "chilpa-qt-kit"},
     "chilpa-qt-tags": {"chilpa-api", "chilpa-qt-kit"},
     "chilpa-qt-blacklist": {"chilpa-api", "chilpa-qt-kit"},
+    # The queues: their screen, their panels and their bridges.
+    "chilpa-qt-queues": {"chilpa-api", "chilpa-qt-kit"},
     # Lists that are their rules: page, editor, and their place in the sidebar.
     "chilpa-qt-smart-lists": {"chilpa-api", "chilpa-qt-kit"},
     "chilpa-qt-slop-lists": {"chilpa-api", "chilpa-qt-kit"},
@@ -210,7 +212,7 @@ ALLOWED = {
 # Los únicos crates que pueden tener tipos de Qt.
 # chilpa-web-sign-in is the sign-in window, a separate executable on Qt
 # WebEngine: Qt in its own process, which nothing links.
-SHELLS = {"chilpa-qt-drag", "chilpa-qt-smart-lists", "chilpa-qt-blacklist", "chilpa-qt-pages", "chilpa-web-sign-in", "chilpa-qt", "chilpa-qt-kit", "chilpa-qt-sources", "chilpa-qt-discovery", "chilpa-qt-controls", "chilpa-qt-lyrics", "chilpa-qt-metadata", "chilpa-qt-gallery", "chilpa-qt-folders", "chilpa-qt-ambient", "chilpa-qt-mini", "chilpa-qt-dsp", "chilpa-qt-immersive", "chilpa-qt-waveform", "chilpa-qt-player", "chilpa-qt-artwork", "chilpa-qt-about", "chilpa-qt-stats", "chilpa-qt-tags", "chilpa-qt-slop-lists", "chilpa-qt-graphics", "chilpa-qt-link", "chilpa-qt-query", "chilpa-qt-wizard", "chilpa-qt-playlists", "chilpa-qt-devices", "chilpa-qt-offline", "chilpa-qt-server-playback", "chilpa-qt-servers", "chilpa-qt-themes"}
+SHELLS = {"chilpa-qt-queues", "chilpa-qt-drag", "chilpa-qt-smart-lists", "chilpa-qt-blacklist", "chilpa-qt-pages", "chilpa-web-sign-in", "chilpa-qt", "chilpa-qt-kit", "chilpa-qt-sources", "chilpa-qt-discovery", "chilpa-qt-controls", "chilpa-qt-lyrics", "chilpa-qt-metadata", "chilpa-qt-gallery", "chilpa-qt-folders", "chilpa-qt-ambient", "chilpa-qt-mini", "chilpa-qt-dsp", "chilpa-qt-immersive", "chilpa-qt-waveform", "chilpa-qt-player", "chilpa-qt-artwork", "chilpa-qt-about", "chilpa-qt-stats", "chilpa-qt-tags", "chilpa-qt-slop-lists", "chilpa-qt-graphics", "chilpa-qt-link", "chilpa-qt-query", "chilpa-qt-wizard", "chilpa-qt-playlists", "chilpa-qt-devices", "chilpa-qt-offline", "chilpa-qt-server-playback", "chilpa-qt-servers", "chilpa-qt-themes"}
 QT_RE = re.compile(r"\bcxx[-_]qt\b|\bQString\b|\bQObject\b|\bQVariant\b")
 
 MAX_LOC_FILE = 1500

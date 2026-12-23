@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
-import "../Theme"
-import "../Primitives"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // Scroll requests follow user direction; model changes never trigger prefetch.
 ListView {

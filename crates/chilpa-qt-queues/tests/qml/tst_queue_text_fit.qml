@@ -1,11 +1,11 @@
 import QtQuick
-import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/queues/qml/Patterns"
 import QtTest
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.controls
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
-import "qrc:/qt/qml/app/chilpa/controls/qml/Screens"
+import "qrc:/qt/qml/app/chilpa/queues/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/qml/Patterns"
 
 // The side queue and the queue page say every title, count and button in

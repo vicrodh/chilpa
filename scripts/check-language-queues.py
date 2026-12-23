@@ -15,7 +15,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.controls
 import "qrc:/qt/qml/app/chilpa/qml/Screens" as Screens
-import "qrc:/qt/qml/app/chilpa/controls/qml/Screens" as QueueScreens
+import "qrc:/qt/qml/app/chilpa/queues/qml/Screens" as QueueScreens
 import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns" as Actions
 
 ApplicationWindow {
@@ -130,7 +130,7 @@ focus_fixture = r'''
 import QtQuick
 import QtQuick.Controls.Basic
 import app.chilpa
-import "qrc:/qt/qml/app/chilpa/controls/qml/Screens" as QueueScreens
+import "qrc:/qt/qml/app/chilpa/queues/qml/Screens" as QueueScreens
 ApplicationWindow {
     id: window
     visible: true; width: 1100; height: 700

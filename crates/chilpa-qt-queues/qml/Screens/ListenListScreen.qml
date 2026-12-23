@@ -1,11 +1,14 @@
 import QtQuick
 import QtQuick.Window
+import QtQuick.Controls.Basic as Basic
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.controls
 import app.chilpa.playlists
 import "qrc:/qt/qml/app/chilpa/controls/qml/Components" as Parts
 import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns" as Tools
+import "../Components"
+import "../Patterns"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/qml/Components"
@@ -24,6 +27,8 @@ Item {
     property bool followPlaying: false
     property bool positioningList: false
     property int playingRow: -1
+    // Room for the player beside the rows.
+    readonly property bool wide: width >= Metrics.listenWide
     readonly property string selectedQueue: String(document.selected || "")
     readonly property bool playingSelected: document.active === document.selected && Player.playing && !Player.paused
     function cancelFollow() { followPlaying = false }
@@ -67,7 +72,7 @@ Item {
     Component.onCompleted: tick()
     Timer { interval: Motion.listenRefresh; running: page.visible && (!page.Window.window || page.Window.window.visible && page.Window.window.visibility !== Window.Minimized); repeat: true; onTriggered: page.tick() }
     Parts.SleepTimer { id: sleep }
-    Tools.QueueMergeDialog { id: merging; document: page.document }
+    QueueMergeDialog { id: merging; document: page.document }
     TrackListModel {
         id: tracks
         objectName: "queueTracks"
@@ -88,7 +93,7 @@ Item {
         function onQueueRevChanged() { Qt.callLater(page.refreshPlayingRow) }
         function onPlayingChanged() { Qt.callLater(page.refreshPlayingRow) }
     }
-    Tools.ListenNow {
+    ListenNow {
         id: now
         visualizerFeed: page.visualizerFeed
         scopeRenderer: page.scopeRenderer
@@ -98,7 +103,7 @@ Item {
         y: Metrics.contentTop
         width: Metrics.listenArt
         height: content.height
-        visible: page.width >= Metrics.listenWide
+        visible: page.wide && open
     }
     Item {
         id: content
@@ -111,10 +116,21 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Metrics.playerSpace + Metrics.playerBottom + Metrics.gap16
         Behavior on anchors.bottomMargin { NumberAnimation { duration: Motion.panel; easing.type: Easing.OutCubic } }
-        Tools.ListenBuffers {
+        IconButton {
+            id: unfold
+            objectName: "queuePanelShow"
+            visible: page.wide && !now.open
+            y: (Metrics.tabHeight - height) / 2
+            glyph: Icons.layoutSidebarLeftExpand
+            size: Metrics.button26
+            tip: I18n.tr("Show what is playing", I18n.rev)
+            onClicked: now.setOpen(true)
+        }
+        ListenBuffers {
             id: tabs
             anchors.top: parent.top
-            width: list.width
+            x: unfold.visible ? unfold.width + Metrics.gap8 : 0
+            width: sheet.width - x
             document: page.document
         }
         // The tools end where the rows do, left of the viewport's buttons.
@@ -122,7 +138,7 @@ Item {
             id: tools
             anchors.top: tabs.bottom
             anchors.topMargin: Metrics.gap8
-            width: list.width
+            width: sheet.width
             readonly property bool wrapped: width < actions.width + Metrics.gap12 + Metrics.queueSearchMin + (ends.visible ? Metrics.gap12 + ends.implicitWidth : 0)
             height: wrapped ? actions.height + Metrics.gap8 + lookup.height : Math.max(actions.height, lookup.height)
             Row {
@@ -146,13 +162,14 @@ Item {
                 IconButton { objectName: "clearQueue"; glyph: Icons.trash; size: Metrics.button32; round: true; tip: I18n.tr("Clear queue", I18n.rev); onClicked: ListenList.command("clear", page.document.selected, "") }
                 IconButton { glyph: Lucide.undo2; iconFamily: Lucide.font; size: Metrics.button32; round: true; tip: I18n.tr("Undo queue edit", I18n.rev); enabled: page.document.undo || false; onClicked: ListenList.command("undo", "", "") }
                 IconButton { objectName: "queuesTimer"; glyph: SourceGlyphs.clock; iconFamily: SourceGlyphs.font; size: Metrics.button32; round: true; tone: Controls.sleepLeft !== "" ? "accent" : "secondary"; tip: Controls.sleepLeft !== "" ? I18n.trArgs("Stops in {}", [Controls.sleepLeft], I18n.rev) : I18n.tr("Sleep timer", I18n.rev); onClicked: sleep.open() }
+                QueueColumns { id: chooser; size: Metrics.button32; queue: page.selectedQueue; revision: page.document.revision || "" }
             }
             Row {
                 id: lookup
                 x: tools.wrapped ? 0 : tools.width - width
                 y: tools.wrapped ? actions.height + Metrics.gap8 : 0
                 spacing: Metrics.gap12
-                Parts.QueueEnds {
+                QueueEnds {
                     id: ends
                     y: (find.height - height) / 2
                     visible: tracks.count > 0 && (page.foot.summary || "") !== ""
@@ -169,18 +186,39 @@ Item {
                 }
             }
         }
-        TrackList {
-            id: list
-            objectName: "queueList"
+        // More columns than fit scroll sideways, the header with its rows.
+        Flickable {
+            id: sheet
+            objectName: "queueSheet"
             anchors.top: tools.bottom
             anchors.topMargin: Metrics.gap8
             anchors.bottom: parent.bottom
             width: parent.width - Metrics.queueActionRail
-            model: tracks
-            groupActionsEnabled: false
-            reorderable: page.typed === ""
-            scrollGutter: Metrics.queueScrollGutter
-            onUserScrollStarted: page.cancelFollow()
+            contentWidth: Math.max(width, list.columns.minimumWidth)
+            contentHeight: height
+            flickableDirection: Flickable.HorizontalFlick
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: contentWidth > width
+            clip: true
+            Basic.ScrollBar.horizontal: ViewportScrollBar { objectName: "queueHorizontalScrollbar"; policy: Basic.ScrollBar.AsNeeded; gutter: -Metrics.gap4; z: 2 }
+            TrackList {
+                id: list
+                objectName: "queueList"
+                width: sheet.contentWidth
+                height: sheet.height
+                model: tracks
+                groupActionsEnabled: false
+                reorderable: page.typed === ""
+                columns.chosen: true
+                optionalColumns: chooser.shown.concat(["art", "time"])
+                columns.facts: chooser.facts
+                visibleLeft: sheet.contentX
+                visibleRight: sheet.contentX + sheet.width
+                scrollGutter: Metrics.queueScrollGutter
+                scrollbarOverlay: content
+                scrollbarEdge: sheet.contentX + sheet.width
+                onUserScrollStarted: page.cancelFollow()
+            }
         }
         Connections {
             target: list.rows
@@ -188,54 +226,22 @@ Item {
                 if (!page.positioningList) page.cancelFollow()
             }
         }
-        Column {
-            id: viewportActions
+        QueueRailActions {
             anchors.right: parent.right
             anchors.rightMargin: -Metrics.queueActionInset
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Metrics.gap6
-            spacing: Metrics.gap6
             z: 3
-            Rectangle {
-                width: Metrics.queueViewportAction
-                height: width
-                radius: Metrics.radiusItem
-                color: Theme.ambient ? Theme.color.ambientRaised : Theme.color.surfaceRaised
-                border.width: 1
-                border.color: page.followPlaying ? Theme.color.accent : Theme.color.strokeHairline
-                IconButton {
-                    objectName: "queueFocusPlaying"
-                    anchors.fill: parent
-                    size: Metrics.queueViewportAction
-                    glyph: Icons.disc
-                    checked: page.followPlaying
-                    enabled: page.playingRow >= 0
-                    tip: I18n.tr("Focus on playing", I18n.rev)
-                    onClicked: page.focusPlaying()
-                }
-            }
-            Rectangle {
-                width: Metrics.queueViewportAction
-                height: width
-                radius: Metrics.radiusItem
-                color: Theme.ambient ? Theme.color.ambientRaised : Theme.color.surfaceRaised
-                border.width: 1
-                border.color: Theme.color.strokeHairline
-                IconButton {
-                    objectName: "queueBackToTop"
-                    anchors.fill: parent
-                    size: Metrics.queueViewportAction
-                    glyph: Icons.chevronUp
-                    enabled: tracks.count > 0
-                    tip: I18n.tr("Go to top", I18n.rev)
-                    onClicked: page.goToTop()
-                }
-            }
+            following: page.followPlaying
+            playing: page.playingRow >= 0
+            filled: tracks.count > 0
+            onFocusPlaying: page.focusPlaying()
+            onBackToTop: page.goToTop()
         }
         Text {
-            anchors.centerIn: list
+            anchors.centerIn: sheet
             visible: tracks.count === 0
-            width: list.width
+            width: sheet.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             text: I18n.tr("Add tracks from a track menu to this queue.", I18n.rev)

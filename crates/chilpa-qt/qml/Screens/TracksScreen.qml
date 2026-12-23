@@ -1,5 +1,6 @@
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Patterns"
 import QtQuick
+import "qrc:/qt/qml/app/chilpa/query/qml/Components"
 import QtQuick.Window
 import QtQuick.Controls.Basic as Controls
 import app.chilpa

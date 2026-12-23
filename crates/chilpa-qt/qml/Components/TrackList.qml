@@ -185,7 +185,7 @@ Item {
             immediate: visible && y + height > list.visibleTop && y < list.visibleTop + (list.viewport ? list.viewport.height : view.height)
             inViewport: visible && (!list.viewport || immediate || list.prefetch && y + height >= list.visibleTop - list.viewport.height && y < list.visibleTop + list.viewport.height * 2)
             sourceName: columns.sourceShown ? model.sourceName || "" : ""
-            composer: Prefs.trackComposers ? model.composer || "" : ""
+            composer: Prefs.trackComposers || columns.composerShown ? model.composer || "" : ""
             bitDepth: columns.bitsShown ? model.bitDepth || 0 : 0
             sampleRate: columns.rateShown ? model.sampleRate || 0 : 0
             format: columns.formatShown ? model.format || "" : ""

@@ -988,6 +988,7 @@ dependencies = [
  "chilpa-qt-player",
  "chilpa-qt-playlists",
  "chilpa-qt-query",
+ "chilpa-qt-queues",
  "chilpa-qt-server-playback",
  "chilpa-qt-servers",
  "chilpa-qt-slop-lists",
@@ -1199,6 +1200,7 @@ name = "chilpa-qt-lyrics"
 version = "0.1.5"
 dependencies = [
  "chilpa-api",
+ "chilpa-qt-kit",
  "cxx",
  "cxx-qt",
  "cxx-qt-build",
@@ -1290,6 +1292,19 @@ dependencies = [
  "cxx-qt-build",
  "cxx-qt-lib",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "chilpa-qt-queues"
+version = "0.1.5"
+dependencies = [
+ "chilpa-api",
+ "chilpa-qt-kit",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
  "serde_json",
 ]
 

@@ -1,4 +1,5 @@
 import QtQuick
+import "qrc:/qt/qml/app/chilpa/query/qml/Components"
 import QtQuick.Window
 import QtTest
 import app.chilpa

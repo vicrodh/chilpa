@@ -1,4 +1,6 @@
 import QtQuick
+import "qrc:/qt/qml/app/chilpa/queues/qml/Components"
+import "qrc:/qt/qml/app/chilpa/queues/qml/Patterns"
 import QtTest
 import app.chilpa
 import app.chilpa.kit

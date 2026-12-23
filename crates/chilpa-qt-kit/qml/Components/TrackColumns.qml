@@ -14,14 +14,20 @@ Item {
     property bool rich: false
     // Tracks opts into a table; other lists retain their existing layout.
     property bool sheet: false
+    // The listener chose the columns of an ordinary list, as Tracks does.
+    property bool chosen: false
+    readonly property bool picked: sheet || chosen
+    // Answers for the columns a row carries nothing for: genre, label, year.
+    property var facts: null
+    function fact(row, name) { return name === "composer" ? row.composer : facts ? facts.of(row.trackId, name, facts.revision) : "" }
     property real viewportLeft: 0
     property real viewportRight: width
     function inView(x, width) { return x + width > viewportLeft && x < viewportRight }
     property var optionalColumns: []
-    function includes(name) { return !sheet || optionalColumns.indexOf(name) >= 0 }
+    function includes(name) { return !picked || optionalColumns.indexOf(name) >= 0 }
     readonly property bool showFavorite: includes("favorite")
     readonly property bool showIndex: includes("index")
-    readonly property int format: sheet && includes("format") ? named(Metrics.colQualityCompact, formatName) : 0
+    readonly property int format: picked && includes("format") ? named(Metrics.colQualityCompact, formatName) : 0
     property bool showArtist: true
     property bool showAlbum: true
     property bool showSource: false
@@ -44,8 +50,13 @@ Item {
     readonly property int art: rich && showArt && includes("art") ? Metrics.colArt : 0
     readonly property int sourceWidth: showSource && includes("source") ? named(Metrics.colSource, sourceName) : 0
     readonly property int quality: !includes("quality") ? 0 : named(rich ? Metrics.colQualityRich : Metrics.colQualityCompact, qualityName)
-    readonly property int bits: sheet && includes("bits") ? named(Metrics.nerdyDepth, bitsName) : 0
-    readonly property int rate: sheet && includes("rate") ? named(Metrics.nerdyRate, rateName) : 0
+    readonly property int bits: picked && includes("bits") ? named(Metrics.nerdyDepth, bitsName) : 0
+    readonly property int rate: picked && includes("rate") ? named(Metrics.nerdyRate, rateName) : 0
+    readonly property int composer: picked && includes("composer") ? named(Metrics.colName, composerName) : 0
+    readonly property int genre: picked && includes("genre") ? named(Metrics.colName, genreName) : 0
+    readonly property int label: picked && includes("label") ? named(Metrics.colName, labelName) : 0
+    readonly property int year: picked && includes("year") ? named(Metrics.nerdyYear, yearName) : 0
+    readonly property int asked: composer + genre + label + year
     readonly property int rating: showRating && Prefs.ratings && includes("rating") ? named(Metrics.colRating, ratingName) : 0
     readonly property int plays: showPlays && includes("plays") ? named(rich ? Metrics.colPlaysRich : Metrics.colPlaysCompact, playsName) : 0
     // An hour-long track's time fits too: "1:02:47", not cut into the next column.
@@ -56,9 +67,13 @@ Item {
     // inset, so no language cuts it.
     readonly property var names: ({ title: I18n.tr("Title", I18n.rev), artist: I18n.tr("Artist", I18n.rev), album: I18n.tr("Album", I18n.rev),
         source: I18n.tr("Source", I18n.rev), quality: I18n.tr("Quality", I18n.rev), rating: I18n.tr("Rating", I18n.rev),
-        bits: I18n.tr("Bit depth", I18n.rev), rate: I18n.tr("Sample rate", I18n.rev), format: I18n.tr("Format", I18n.rev), favorite: I18n.tr("Favorite", I18n.rev), plays: I18n.tr("Plays", I18n.rev), time: I18n.tr("Time", I18n.rev) })
+        bits: I18n.tr("Bit depth", I18n.rev), rate: I18n.tr("Sample rate", I18n.rev), format: I18n.tr("Format", I18n.rev), favorite: I18n.tr("Favorite", I18n.rev), composer: I18n.tr("Composer", I18n.rev), genre: I18n.tr("Genre", I18n.rev), label: I18n.tr("Label", I18n.rev), year: I18n.tr("Year", I18n.rev), plays: I18n.tr("Plays", I18n.rev), time: I18n.tr("Time", I18n.rev) })
     function named(design, name) { return Math.max(design, Math.ceil(name.implicitWidth) + (sheet ? Metrics.gap16 + Metrics.iconSm + Metrics.gap8 : Metrics.gap8)) }
     Text { id: favoriteName; text: cols.names.favorite; font.pointSize: Type.label; font.weight: Type.bold }
+    Text { id: composerName; text: cols.names.composer; font.pointSize: Type.label; font.weight: Type.bold }
+    Text { id: genreName; text: cols.names.genre; font.pointSize: Type.label; font.weight: Type.bold }
+    Text { id: labelName; text: cols.names.label; font.pointSize: Type.label; font.weight: Type.bold }
+    Text { id: yearName; text: cols.names.year; font.pointSize: Type.label; font.weight: Type.bold }
     Text { id: bitsName; text: cols.names.bits; font.pointSize: Type.label; font.weight: Type.bold }
     Text { id: rateName; text: cols.names.rate; font.pointSize: Type.label; font.weight: Type.bold }
     Text { id: formatName; text: cols.names.format; font.pointSize: Type.label; font.weight: Type.bold }
@@ -96,8 +111,8 @@ Item {
     readonly property real titleShare: 2.4
     readonly property real artistShare: showArtist && (!rich || sheet) ? 1.4 : 0
     readonly property real albumShare: showAlbum ? (rich ? 1.4 : 1.5) : 0
-    readonly property real free: Math.max(0, width - pad * 2 - index - art - sourceWidth - format - bits - rate - quality - rating - plays - time - afterTime - more) // derived: padding on both sides
-    readonly property real minimumWidth: pad * 2 + index + art + sourceWidth + format + bits + rate + quality + rating + plays + time + afterTime + more + least * 6 // derived: two header widths per mandatory column, with padding on both sides
+    readonly property real free: Math.max(0, width - pad * 2 - index - art - asked - sourceWidth - format - bits - rate - quality - rating - plays - time - afterTime - more) // derived: padding on both sides
+    readonly property real minimumWidth: pad * 2 + index + art + asked + sourceWidth + format + bits + rate + quality + rating + plays + time + afterTime + more + (sheet ? least * 6 : (least + move) * 4) // derived: two header widths per mandatory column in a sheet; elsewhere what leaves the narrowest share one, and the album the arrows it gives up; padding on both sides
     readonly property var flex: share(free, [["title", titleShare], ["artist", artistShare], ["album", albumShare]], wants || ({}))
     function share(room, shares, wanted) {
         const out = ({title: 0, artist: 0, album: 0})
@@ -127,7 +142,11 @@ Item {
     readonly property real artistW: flex.artist
     readonly property real albumX: artistX + artistW
     readonly property real albumW: flex.album - fromAlbum
-    readonly property real sourceX: albumX + albumW
+    readonly property real composerX: albumX + albumW
+    readonly property real genreX: composerX + composer
+    readonly property real labelX: genreX + genre
+    readonly property real yearX: labelX + label
+    readonly property real sourceX: yearX + year
     // The row closes in one order everywhere: time, stars, format, and
     // then the heart and the menu.
     readonly property real playsX: sourceX + sourceWidth
@@ -143,6 +162,10 @@ Item {
     readonly property bool qualityShown: quality > 0 && inView(qualityX, quality)
     readonly property bool ratingShown: rating > 0 && inView(ratingX, rating)
     readonly property bool favoriteShown: favorite > 0 && inView(moreX, favorite)
+    readonly property bool composerShown: composer > 0 && inView(composerX, composer)
+    readonly property bool genreShown: genre > 0 && inView(genreX, genre)
+    readonly property bool labelShown: label > 0 && inView(labelX, label)
+    readonly property bool yearShown: year > 0 && inView(yearX, year)
     readonly property bool bitsShown: bits > 0 && inView(bitsX, bits)
     readonly property bool rateShown: rate > 0 && inView(rateX, rate)
     readonly property bool formatShown: format > 0 && inView(formatX, format)

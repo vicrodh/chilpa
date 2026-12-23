@@ -37,7 +37,6 @@ TitledFlow {
     StorageSettingsActions { current: false; visible: false }
     AlbumRecommendations { width: section.width; albumId: 0; shelves: [] }
 
-    QueueTools.QueueMergeDialog { document: ({selected: "1", tabs: [{id:"1", name:"First", count:12}, {id:"2", name:"Second", count:8}]}) }
     SystemControls {}
     NavMenu {}
     TabStrip { room: Metrics.sidebarWidth }
@@ -46,7 +45,6 @@ TitledFlow {
     QueueTools.RightPanel { width: Metrics.rightPanel; height: Metrics.queueMin * 3 } // derived: room for both and the divider
     Row {
         spacing: Metrics.gridGap
-        QueueTools.QueuePanel { width: Metrics.rightPanel; height: Metrics.queueMin }
         QueueTools.LyricsPanel { width: Metrics.rightPanel; height: Metrics.queueMin }
         QueueTools.LyricsOptions {}
     }
@@ -55,7 +53,6 @@ TitledFlow {
         spacing: Metrics.gap12
         TabBar { width: parent.width }
         PlayerBar { width: parent.width }
-        QueueTools.ListenBuffers { width: parent.width; document: ({ selected: "1", tabs: [{id: "1", name: "Jazz", count: 12, playing: true}, {id: "2", name: "Later", count: 8, playing: false}] }) }
         PlayerLcd { width: parent.width / 2 } // derived: half the section
         QualityTooltip {}
         SearchModel { id: sample; text: "mora" }

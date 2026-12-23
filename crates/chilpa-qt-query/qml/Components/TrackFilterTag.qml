@@ -1,7 +1,7 @@
 import QtQuick
 import app.chilpa.kit
-import "../Theme"
-import "../Primitives"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // One column per tag keeps the trail bounded even with large selections.
 Rectangle {

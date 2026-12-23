@@ -158,7 +158,7 @@ TrackRowSlot {
                     explicitContent: row.explicitContent
                     aiGenerated: row.aiGenerated
                     credit: row.credits.featured_html || ""
-                    composer: !Prefs.trackComposers ? "" : row.credits.links ? row.credits.composer_html || "" : row.composer || ""
+                    composer: !Prefs.trackComposers || row.cols.composer > 0 ? "" : row.credits.links ? row.credits.composer_html || "" : row.composer || ""
                     richCredits: !!row.credits.links
                     titleSize: row.rich ? Type.bodyLarge : Type.row
                     titleWeight: row.rich ? Type.medium : Type.regular

@@ -1,7 +1,8 @@
 import QtQuick
+import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import app.chilpa.kit
-import "../Theme"
-import "../Primitives"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // The Tracks table's controls emit edits; the screen owns persistence.
 ScreenHead {

@@ -99,10 +99,10 @@ PageTransition {
     Component { id: playlist; PlaylistScreen { playlistId: host.routeIdOf(parent) } }
     Component { id: deviceSync; DeviceSyncScreen {} }
     Component { id: playlists; PlaylistManagerScreen { route: parent?.pageRoute || "" } }
-    Component { id: listenlist; ListenListScreen {
-        visualizerFeed: Visualizer
-        visualizationsReady: true
-        scopeRenderer: Component { CompactScope {} }
+    Component { id: listenlist; Loader {
+        readonly property var scrollView: item ? item.scrollView : null; readonly property string scrollScope: item ? item.scrollScope : ""
+        Component { id: scope; CompactScope {} }
+        Component.onCompleted: setSource("qrc:/qt/qml/app/chilpa/queues/qml/Screens/ListenListScreen.qml", { visualizerFeed: Visualizer, visualizationsReady: true, scopeRenderer: scope })
     } }
     Component { id: searchResults; SearchScreen { query: host.routeKeyOf(parent) } }
     Component { id: metadata; MetadataScreen { albumId: host.routeIdOf(parent) } }

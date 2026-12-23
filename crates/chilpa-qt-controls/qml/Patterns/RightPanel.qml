@@ -38,11 +38,13 @@ Rectangle {
 
     Edge {}
 
-    QueuePanel {
+    Loader {
+        id: queue
         visible: card.queueShown
         width: parent.width
         height: card.queueHeight
-        onClosed: SettingsModel.queueOpen = false
+        source: "qrc:/qt/qml/app/chilpa/queues/qml/Patterns/QueuePanel.qml"
+        Connections { target: queue.item; function onClosed() { SettingsModel.queueOpen = false } }
     }
 
     ResizeHandle {

@@ -1,9 +1,10 @@
 import QtQuick
-import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns"
+import app.chilpa.queues
+import "qrc:/qt/qml/app/chilpa/queues/qml/Patterns"
 import QtTest
 import app.chilpa
 import app.chilpa.controls
-import "qrc:/qt/qml/app/chilpa/controls/qml/Screens"
+import "qrc:/qt/qml/app/chilpa/queues/qml/Screens"
 
 // Under the queue's art, three tabs: progress and quality, the lyrics as the
 // player bar opens them, and what is known of the track and its record. The
@@ -26,7 +27,7 @@ TestCase {
     }
 
 
-    function cleanup() { page.visible = true; panel().visualization = false; SettingsModel.keep("ui.queue.visualizer", "false"); AudioOutput.pathAnswer = "{}"; panel().show("playing"); NowAbout.trackAnswer = ({}); NowAbout.albumAnswer = ({}) }
+    function cleanup() { page.visible = true; panel().visualization = false; SettingsModel.keep("ui.queue.visualizer", "false"); AudioOutput.pathAnswer = "{}"; panel().show("playing"); panel().setOpen(true); choose(findChild(page, "queueColumns").usual); NowAbout.trackAnswer = ({}); NowAbout.albumAnswer = ({}) }
     function panel() { return findChild(page, "listenNow") }
     function shown(item, name) {
         let found = []
@@ -40,6 +41,70 @@ TestCase {
         verify(search.visible && list.visible)
         const right = item => item.mapToItem(page, item.width, 0).x
         tryVerify(() => Math.abs(right(search) - right(list)) < 1, 1000, "search " + right(search) + " rows " + right(list))
+    }
+    // Open by default; put away it leaves its room to the rows, builds and
+    // reads nothing, and a button by the tabs brings it back.
+    function test_the_panel_folds_and_comes_back() {
+        const show = findChild(page, "queuePanelShow"), list = findChild(page, "queueList"), before = list.width
+        verify(panel().visible && !show.visible, "open by default")
+        mouseClick(findChild(page, "queuePanelHide"))
+        verify(!panel().visible && show.visible)
+        compare(SettingsModel.kept("ui.queue.panel.open"), "false")
+        verify(list.width > before + 200, "the rows take its room")
+        verify(show.mapToItem(page, 0, 0).x < list.mapToItem(page, 0, 0).x + 1)
+        const reads = AudioOutput.pathReads
+        panel().refreshPath()
+        panel().show("lyrics")
+        verify(!findChild(page, "queuePanelLyrics").active, "folded lyrics are not built")
+        compare(AudioOutput.pathReads, reads)
+        mouseClick(show)
+        verify(panel().visible && !show.visible)
+        compare(SettingsModel.kept("ui.queue.panel.open"), "true")
+    }
+    function choose(names) { findChild(page, "queueColumns").chosen(names) }
+    function test_the_listener_chooses_the_columns() {
+        const list = findChild(page, "queueList"), tracks = findChild(page, "queueTracks"), cols = list.columns
+        tracks.clear()
+        tracks.append({ trackId: 7, rowKind: 0, number: 1, title: "Song", artist: "Band", album: "Album", composer: "Writer", format: "FLAC", bitDepth: 24, sampleRate: 96000,
+            sourceName: "Local", duration: "3:00", plays: 0, quality: "FLAC 24/96", tier: 3, available: true, playing: false, selected: false, headerLabel: "", headerMeta: "", art: "" })
+        QueueFacts.known = {7: {genre: "Jazz", label: "Blue Note", year: "1959"}}
+        for (const name of ["index", "sourceWidth", "rating", "quality", "favorite", "time"]) verify(cols[name] > 0, name + " is there at first")
+        for (const name of ["composer", "genre", "label", "year", "format", "bits", "rate"]) compare(cols[name], 0, name)
+        const asked = QueueFacts.asked.length
+        choose(["composer", "format", "bits", "rate"])
+        for (const name of ["sourceWidth", "rating", "quality", "favorite"]) compare(cols[name], 0, name + " can be hidden")
+        verify(!cols.showIndex && cols.time > 0)
+        for (const name of ["composer", "format", "bits", "rate"]) verify(cols[name] > 0, name)
+        wait(0)
+        compare(QueueFacts.asked.length, asked, "nothing is read for columns a row already carries")
+        choose(["composer", "genre", "label", "year", "quality"])
+        tryVerify(() => QueueFacts.asked.length === asked + 1)
+        compare(QueueFacts.asked[asked], page.selectedQueue)
+        list.rows.forceLayout()
+        const row = list.rows.itemAtIndex(0)
+        const said = name => shown(row, "trackFact-" + name).map(text => text.text)
+        tryVerify(() => said("genre").length === 1)
+        compare([said("composer")[0], said("genre")[0], said("label")[0], said("year")[0]], ["Writer", "Jazz", "Blue Note", "1959"])
+        verify(cols.titleW >= cols.least && cols.artistW >= cols.least && cols.albumW >= cols.least)
+        compare(JSON.parse(SettingsModel.kept("ui.queue.columns")).length, 5)
+        const forgotten = QueueFacts.forgotten
+        choose(["index", "source", "rating", "quality", "favorite"])
+        tryVerify(() => QueueFacts.forgotten > forgotten)
+        tracks.clear()
+    }
+    // More than fit scroll sideways and nothing is squeezed out.
+    function test_every_column_at_once_scrolls_sideways() {
+        const sheet = findChild(page, "queueSheet"), cols = findChild(page, "queueList").columns
+        verify(sheet.contentWidth === sheet.width)
+        const button = findChild(page, "queueColumns")
+        choose(button.options.map(option => option.name))
+        verify(sheet.contentWidth > sheet.width, sheet.contentWidth + " in " + sheet.width)
+        for (const name of ["titleW", "artistW", "albumW"]) verify(cols[name] >= cols.least - 1, name + " " + cols[name])
+        sheet.contentX = sheet.contentWidth - sheet.width
+        const menu = cols.moreX + cols.more - sheet.contentX
+        verify(menu <= sheet.width + 1, "the row's menu is reached")
+        choose(button.usual)
+        sheet.contentX = 0
     }
     function test_clearing_the_queue_runs_immediately() {
         ListenList.lastAction = ""

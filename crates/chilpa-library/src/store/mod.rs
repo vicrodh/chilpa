@@ -65,6 +65,7 @@ mod track_durations;
 pub mod edit;
 pub mod favorites;
 pub mod features;
+pub mod catalog_facts;
 pub mod shuffle_facts;
 pub mod analysis_runs;
 pub mod mood;

@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.controls
 import "../../../chilpa-qt-kit/qml/Theme"
 import "../../qml/Components"
+import "qrc:/qt/qml/app/chilpa/controls/qml/Components"
 
 TestCase {
     id: test

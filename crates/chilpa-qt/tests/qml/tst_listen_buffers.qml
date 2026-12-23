@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa
-import "qrc:/qt/qml/app/chilpa/controls/qml/Screens"
+import "qrc:/qt/qml/app/chilpa/queues/qml/Screens"
 import "../../qml/Patterns"
 
 TestCase {

@@ -67,6 +67,11 @@ impl Chilpa {
         }
         (rows, keys)
     }
+    /// The tracks waiting in or played from a queue, in its order.
+    pub fn listen_paths(&self, id: u64) -> Vec<String> {
+        self.buffer_view(id).map(|b| b.order.iter().filter(|&&i| b.live(i)).map(|&i| b.paths[i].clone()).collect()).unwrap_or_default()
+    }
+
     /// What the Queues screen says beside its search: how many songs the
     /// open queue holds and how long they last, and how long until it ends
     /// from where it stands, its cursor's track counted from its position.

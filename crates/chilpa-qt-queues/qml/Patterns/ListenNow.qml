@@ -1,4 +1,5 @@
 import QtQuick
+import "qrc:/qt/qml/app/chilpa/controls/qml/Components"
 import QtQuick.Window
 import QtQuick.Controls.Basic
 import app.chilpa.controls
@@ -18,6 +19,10 @@ Item {
     id: card
     objectName: "listenNow"
     property string tab: ["playing", "lyrics", "about"].indexOf(SettingsModel.kept("ui.queue.panel")) >= 0 ? SettingsModel.kept("ui.queue.panel") : "playing"
+    // Put away, it builds and reads nothing; the screen keeps a button to
+    // bring it back.
+    property bool open: SettingsModel.kept("ui.queue.panel.open") !== "false"
+    function setOpen(on) { open = on; SettingsModel.keep("ui.queue.panel.open", on ? "true" : "false") }
     readonly property var tabs: ["playing", "lyrics", "about"]
     function show(name) { tab = name; SettingsModel.keep("ui.queue.panel", name) }
     // The lyrics as the player bar shows them, given by the screen.
@@ -52,10 +57,28 @@ Item {
         id: head
         width: parent.width
         spacing: Metrics.gap12
-        Text {
-            text: I18n.tr("Now playing", I18n.rev)
-            color: Theme.color.textTertiary
-            font.pointSize: Type.label
+        Item {
+            width: parent.width
+            height: fold.height
+            Text {
+                anchors.left: parent.left
+                anchors.right: fold.left
+                anchors.rightMargin: Metrics.gap8
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.tr("Now playing", I18n.rev)
+                elide: Text.ElideRight
+                color: Theme.color.textTertiary
+                font.pointSize: Type.label
+            }
+            IconButton {
+                id: fold
+                objectName: "queuePanelHide"
+                anchors.right: parent.right
+                glyph: Icons.layoutSidebarLeftCollapse
+                size: Metrics.button26
+                tip: I18n.tr("Hide this panel", I18n.rev)
+                onClicked: card.setOpen(false)
+            }
         }
         ArtTile {
             width: parent.width
@@ -204,13 +227,13 @@ Item {
             id: lyricsTab
             objectName: "queuePanelLyrics"
             anchors.fill: parent
-            active: card.tab === "lyrics"
+            active: card.open && card.tab === "lyrics"
             sourceComponent: card.lyrics
         }
         Loader {
             objectName: "queuePanelAbout"
             anchors.fill: parent
-            active: card.tab === "about"
+            active: card.open && card.tab === "about"
             sourceComponent: QueueAbout {}
         }
     }

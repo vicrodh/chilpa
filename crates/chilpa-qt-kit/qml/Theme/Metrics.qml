@@ -420,6 +420,8 @@ QtObject {
     readonly property int colQualityCompact: 96
     readonly property int colQualityRich: 118
     readonly property int colRating: 82
+    // A name a list can be asked to show: a composer, a genre, a label.
+    readonly property int colName: 128
     // The favorite's heart and the button that opens the row's menu.
     // The heart and the menu button, a cell each.
     readonly property int rowAction: 28

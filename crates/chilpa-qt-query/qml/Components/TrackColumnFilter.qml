@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import app.chilpa.kit
-import "../Theme"
-import "../Primitives"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 Controls.Popup {
     id: popup

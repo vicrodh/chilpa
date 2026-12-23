@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import app.chilpa.kit
-import "../Theme"
-import "../Primitives"
-import "../Theme/FilterNames.js" as FilterNames
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/FilterNames.js" as FilterNames
 
 // At most thirteen column tags and one search tag; two visible lines at most.
 Item {

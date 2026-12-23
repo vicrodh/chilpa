@@ -473,6 +473,11 @@ impl Reader {
         self.paths_with_start(ids, ids.len()).0
     }
 
+    /// `None` when they could not be read.
+    pub fn catalog_facts(&self, paths: &[String]) -> Option<std::collections::HashMap<i64, crate::CatalogFacts>> {
+        self.lib.catalog_facts(paths).ok()
+    }
+
     /// Resolves a snapshot without letting missing ids move the row playback
     /// starts from. `None` means the requested row itself disappeared.
     pub fn paths_with_start(&self, ids: &[i64], row: usize) -> (Vec<String>, Option<usize>) {

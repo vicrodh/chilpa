@@ -1,6 +1,6 @@
 import QtQuick
 import app.chilpa.kit
-import "../Theme/FilterNames.js" as FilterNames
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/FilterNames.js" as FilterNames
 
 // The checklist's display names over FilterNames.js, with the source names it has seen.
 QtObject {

@@ -1,6 +1,6 @@
 import QtQuick
-import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns"
-import "qrc:/qt/qml/app/chilpa/controls/qml/Screens"
+import "qrc:/qt/qml/app/chilpa/queues/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/queues/qml/Screens"
 import QtTest
 import app.chilpa
 import app.chilpa.controls

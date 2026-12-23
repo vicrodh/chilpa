@@ -1,4 +1,5 @@
 import QtQuick
+import app.chilpa.queues
 import QtQuick.Controls.Basic
 import app.chilpa
 import app.chilpa.kit

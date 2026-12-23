@@ -1,6 +1,7 @@
 import QtQuick
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // The table shares its boundaries with the ordinary rich and compact rows.

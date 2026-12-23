@@ -1,0 +1,3 @@
+module app.chilpa.queues
+singleton QueueFacts 1.0 QueueFacts.qml
+singleton Queues 1.0 Queues.qml

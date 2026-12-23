@@ -4,7 +4,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.controls
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
-import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/queues/qml/Patterns"
 
 // Dragging a queued row in the side panel reorders it instead of scrolling the
 // list, while keeping the playing row pinned at the top and disabling drag

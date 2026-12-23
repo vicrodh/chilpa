@@ -4,7 +4,7 @@
 //! core, nor the library, nor the player. If a view needs something that is
 //! not here, this API is widened first.
 pub use chilpa_core::queue_playback::Repeat;
-pub use chilpa_library::{AlbumSort, Stats};
+pub use chilpa_library::{store::catalog_facts::CatalogFacts, AlbumSort, Stats};
 pub use plugins::{NativeCaller, PluginInfo};
 pub use search::{Hit, KEYSTROKE_DEBOUNCE, SOURCE_COOLDOWN};
 mod ab_loop;

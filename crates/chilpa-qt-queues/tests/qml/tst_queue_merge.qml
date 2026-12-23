@@ -1,4 +1,5 @@
 import QtQuick
+import app.chilpa.queues
 import QtTest
 import app.chilpa.controls
 import "../../qml/Patterns"

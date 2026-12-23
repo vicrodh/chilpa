@@ -4,7 +4,8 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.controls
 import app.chilpa.playlists
-import "qrc:/qt/qml/app/chilpa/controls/qml/Components" as Parts
+import "../Components" as Parts
+import "qrc:/qt/qml/app/chilpa/controls/qml/Components" as Timers
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
@@ -126,7 +127,7 @@ Item {
         onSave: AddToPlaylist.saveQueue(I18n.trArgs("Queue · {}", [Qt.locale().toString(new Date(), Locale.ShortFormat)], I18n.rev), 0)
     }
 
-    Parts.SleepTimer { id: sleep; parent: foot; anchors.centerIn: undefined; x: foot.width - width - Metrics.gap6; y: -height - Metrics.gap6 }
+    Timers.SleepTimer { id: sleep; parent: foot; anchors.centerIn: undefined; x: foot.width - width - Metrics.gap6; y: -height - Metrics.gap6 }
 
     TrackMenu {
         id: rowMenu
