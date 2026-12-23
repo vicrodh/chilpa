@@ -202,3 +202,73 @@ ureq-proto = { path = "vendor/ureq-proto" }
 # release build does, and the scale test's ceilings trip on that alone.
 [profile.dev.package.chilpa-collate]
 opt-level = 3
+
+# The windows are compiled for size. Their bulk is the C++ that Qt generates
+# from the QML: tens of megabytes that stay resident, and run on a click, not
+# in a loop. The two crates that paint each frame in C++ keep the speed.
+[profile.release.package.chilpa-qt]
+opt-level = "s"
+[profile.release.package.chilpa-qt-about]
+opt-level = "s"
+[profile.release.package.chilpa-qt-ambient]
+opt-level = "s"
+[profile.release.package.chilpa-qt-artwork]
+opt-level = "s"
+[profile.release.package.chilpa-qt-blacklist]
+opt-level = "s"
+[profile.release.package.chilpa-qt-controls]
+opt-level = "s"
+[profile.release.package.chilpa-qt-devices]
+opt-level = "s"
+[profile.release.package.chilpa-qt-discovery]
+opt-level = "s"
+[profile.release.package.chilpa-qt-drag]
+opt-level = "s"
+[profile.release.package.chilpa-qt-dsp]
+opt-level = "s"
+[profile.release.package.chilpa-qt-folders]
+opt-level = "s"
+[profile.release.package.chilpa-qt-gallery]
+opt-level = "s"
+[profile.release.package.chilpa-qt-immersive]
+opt-level = "s"
+[profile.release.package.chilpa-qt-kit]
+opt-level = "s"
+[profile.release.package.chilpa-qt-link]
+opt-level = "s"
+[profile.release.package.chilpa-qt-lyrics]
+opt-level = "s"
+[profile.release.package.chilpa-qt-metadata]
+opt-level = "s"
+[profile.release.package.chilpa-qt-mini]
+opt-level = "s"
+[profile.release.package.chilpa-qt-offline]
+opt-level = "s"
+[profile.release.package.chilpa-qt-pages]
+opt-level = "s"
+[profile.release.package.chilpa-qt-player]
+opt-level = "s"
+[profile.release.package.chilpa-qt-playlists]
+opt-level = "s"
+[profile.release.package.chilpa-qt-query]
+opt-level = "s"
+[profile.release.package.chilpa-qt-queues]
+opt-level = "s"
+[profile.release.package.chilpa-qt-server-playback]
+opt-level = "s"
+[profile.release.package.chilpa-qt-servers]
+opt-level = "s"
+[profile.release.package.chilpa-qt-slop-lists]
+opt-level = "s"
+[profile.release.package.chilpa-qt-smart-lists]
+opt-level = "s"
+[profile.release.package.chilpa-qt-sources]
+opt-level = "s"
+[profile.release.package.chilpa-qt-stats]
+opt-level = "s"
+[profile.release.package.chilpa-qt-tags]
+opt-level = "s"
+[profile.release.package.chilpa-qt-themes]
+opt-level = "s"
+[profile.release.package.chilpa-qt-wizard]
+opt-level = "s"
