@@ -658,6 +658,7 @@ fn the_hotplug_writes_no_settings_and_the_readers_see_its_decision() {
     api.use_output_as_chosen(SPEAKERS.0);
     assert!(api.routing.flush(Duration::from_secs(5)));
     let settings = chilpa_dirs::config().join("settings.conf");
+    crate::settle_preferences(Duration::from_secs(5));
     let before = std::fs::read(&settings).unwrap();
     api.routing.hold_writes(true);
     plug(&mut api, &held, &[DEFAULT, SPEAKERS]);

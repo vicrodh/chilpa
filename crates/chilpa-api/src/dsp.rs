@@ -110,7 +110,7 @@ impl Dsp {
         let text = serde_json::to_string(&self.saved).map_err(|e| e.to_string())?;
         if text.len() > 4*1024*1024 { return Err(chilpa_i18n::t("DSP preferences exceed the storage limit.")); }
         settings.window.insert("audio.dsp.settings".into(), text);
-        chilpa_core::settings::save(&settings).map_err(|e| e.to_string())
+        chilpa_core::settings::keep(&settings).map_err(|e| e.to_string())
     }
 }
 

@@ -139,6 +139,8 @@ fn main() {
     if let Some(app) = app.as_mut() {
         app.exec();
     }
+    // Before the clock below starts: a disk that is busy gets longer than it.
+    chilpa_api::settle_preferences(std::time::Duration::from_secs(15));
 
     // The window is gone, so the process ends now, whatever is still
     // running: a process that outlives its window is one nobody can see or
@@ -154,6 +156,7 @@ fn main() {
     // application object; the facade still answers their destructors.
     chilpa_qt_kit::close_application(app);
     app::shutdown();
+    chilpa_api::settle_preferences(std::time::Duration::from_secs(2));
     drop(log_capture);
     std::process::exit(0);
 }

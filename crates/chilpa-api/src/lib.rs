@@ -83,6 +83,7 @@ pub use playlist_export::{name_is_unusual as playlist_name_is_unusual, Exported 
 pub use playlists::PlaylistTarget;
 pub use playlists::smart_list_editor_json;
 mod preferences;
+pub use preferences::settle_preferences;
 pub mod saved_queries;
 pub mod device_sync;
 mod privacy;
@@ -1077,7 +1078,7 @@ impl Chilpa {
     pub fn remember_visualizer(&mut self, visualizer: &str) {
         let mut s = chilpa_core::settings::load();
         s.visualizer = visualizer.to_string();
-        let _ = chilpa_core::settings::save(&s);
+        let _ = chilpa_core::settings::keep(&s);
     }
 
     /// Sets the language and remembers it.
@@ -1090,7 +1091,7 @@ impl Chilpa {
         chilpa_i18n::set_language(code);
         let mut s = chilpa_core::settings::load();
         s.language = language.to_string();
-        let _ = chilpa_core::settings::save(&s);
+        let _ = chilpa_core::settings::keep(&s);
     }
 
     /// The language the window is speaking now.

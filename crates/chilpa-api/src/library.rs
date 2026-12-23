@@ -429,7 +429,7 @@ impl Chilpa {
         self.album_sort = AlbumSort::from_name(crate::albums_view::turned_order(order).0);
         let mut s = chilpa_core::settings::load();
         s.album_sort = order.to_string();
-        let _ = chilpa_core::settings::save(&s);
+        let _ = chilpa_core::settings::keep(&s);
     }
 
     /// The albums in whatever order is asked for, with their play counts.

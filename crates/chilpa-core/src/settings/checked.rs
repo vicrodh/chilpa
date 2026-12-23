@@ -1,5 +1,5 @@
 //! I serialize settings mutations and replace complete files beside their destination.
-use super::Settings;
+use super::{behind, Settings};
 use std::{io::{self, Read, Write}, path::Path, sync::Mutex};
 
 /// I reserve this value for checked catalog transactions, never stale settings snapshots.
@@ -8,6 +8,7 @@ static WRITER: Mutex<()> = Mutex::new(());
 const MAX_SETTINGS_BYTES: u64 = 16 * 1024 * 1024;
 
 fn read(file: &Path) -> io::Result<String> {
+    if let Some(text) = behind::held(file) { return Ok(text); }
     let input = match std::fs::File::open(file) {
         Ok(input) => input,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(String::new()),
@@ -52,7 +53,7 @@ fn replace(text: &str, key: &str, replacement: &str) -> io::Result<String> {
     Ok(out)
 }
 
-fn write(file: &Path, text: &str) -> io::Result<()> {
+pub(super) fn write(file: &Path, text: &str) -> io::Result<()> {
     write_before_replace(file, text, || Ok(()))
 }
 
@@ -82,19 +83,77 @@ pub fn update_value<T>(key: &str, change: impl FnOnce(Option<&str>) -> Result<(S
 }
 
 pub fn update_value_at<T>(file: &Path, key: &str, change: impl FnOnce(Option<&str>) -> Result<(String, T), String>) -> Result<T, String> {
-    let _guard = WRITER.lock().map_err(|_| "settings writer unavailable".to_string())?;
-    let text = read(file).map_err(|e| e.to_string())?;
-    let old = value(&text, key).map_err(|e| e.to_string())?;
-    let (new, result) = change(old.as_deref())?;
-    if old.as_deref() != Some(new.as_str()) {
-        write(file, &replace(&text, key, &new).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    }
+    update_with(file, key, change, write)
+}
+
+fn update_with<T>(file: &Path, key: &str, change: impl FnOnce(Option<&str>) -> Result<(String, T), String>,
+    write: impl FnOnce(&Path, &str) -> io::Result<()>) -> Result<T, String> {
+    // Holds back every other write; what is only kept does not wait for it.
+    let _disk = behind::disk();
+    let (before, after, turn, result) = {
+        let _guard = WRITER.lock().map_err(|_| "settings writer unavailable".to_string())?;
+        let turn = behind::turn(file);
+        let text = read(file).map_err(|e| e.to_string())?;
+        let old = value(&text, key).map_err(|e| e.to_string())?;
+        let (new, result) = change(old.as_deref())?;
+        // The same value kept a moment ago may not be on the disk yet.
+        if old.as_deref() == Some(new.as_str()) && turn.is_none() { return Ok(result); }
+        let after = replace(&text, key, &new).map_err(|e| e.to_string())?;
+        (text, after, turn, result)
+    };
+    write(file, &after).map_err(|e| e.to_string())?;
+    settle(file, turn, &before, &after).map_err(|e| e.to_string())?;
     Ok(result)
 }
 
-pub(super) fn save(file: &Path, settings: &Settings) -> io::Result<()> {
+/// `after` is on the disk, under `behind::disk()`. What was kept while it was
+/// written came from the text before it: it gets the values this write
+/// changed, unless it changed them itself.
+fn settle(file: &Path, turn: Option<u64>, before: &str, after: &str) -> io::Result<()> {
     let _guard = WRITER.lock().map_err(|_| io::Error::other("settings writer unavailable"))?;
+    if behind::turn(file) == turn { behind::written(file); return Ok(()); }
     let mut text = read(file)?;
+    let old = super::parse(before);
+    for (key, new) in super::parse(after) {
+        if old.get(&key) != Some(&new) && value(&text, &key)?.as_ref() == old.get(&key) { text = replace(&text, &key, &new)?; }
+    }
+    behind::keep(file, text);
+    Ok(())
+}
+
+/// Puts one value in force without waiting for the disk (see `behind`).
+pub fn keep_value(key: &str, new: &str) -> Result<(), String> { keep_value_at(&super::path(), key, new) }
+
+pub fn keep_value_at(file: &Path, key: &str, new: &str) -> Result<(), String> {
+    let _guard = WRITER.lock().map_err(|_| "settings writer unavailable".to_string())?;
+    let text = read(file).map_err(|e| e.to_string())?;
+    if value(&text, key).map_err(|e| e.to_string())?.as_deref() != Some(new) {
+        behind::keep(file, replace(&text, key, new).map_err(|e| e.to_string())?);
+    }
+    Ok(())
+}
+
+pub(super) fn save(file: &Path, settings: &Settings) -> io::Result<()> {
+    let _disk = behind::disk();
+    let (before, after, turn) = {
+        let _guard = WRITER.lock().map_err(|_| io::Error::other("settings writer unavailable"))?;
+        let text = read(file)?;
+        let after = merged(&text, settings)?;
+        (text, after, behind::turn(file))
+    };
+    write(file, &after)?;
+    settle(file, turn, &before, &after)
+}
+
+pub(super) fn keep(file: &Path, settings: &Settings) -> io::Result<()> {
+    let _guard = WRITER.lock().map_err(|_| io::Error::other("settings writer unavailable"))?;
+    behind::keep(file, merged(&read(file)?, settings)?);
+    Ok(())
+}
+
+/// The text with these preferences in it.
+fn merged(text: &str, settings: &Settings) -> io::Result<String> {
+    let mut text = text.to_owned();
     for (key, held) in [
         ("output", &settings.output), ("last_folder", &settings.last_folder), ("layout", &settings.layout),
         ("album_sort", &settings.album_sort), ("visualizer", &settings.visualizer), ("language", &settings.language),
@@ -104,7 +163,7 @@ pub(super) fn save(file: &Path, settings: &Settings) -> io::Result<()> {
             text = replace(&text, key, held)?;
         }
     }
-    write(file, &text)
+    Ok(text)
 }
 
 #[cfg(test)]
@@ -150,5 +209,41 @@ mod tests {
             assert!(update_value_at(&file, "a.b", |_| Ok(("z".into(), ()))).is_err());
             assert_eq!(std::fs::read(&file).unwrap(), bytes);
         }
+    }
+    #[test]
+    fn what_is_kept_during_a_checked_write_neither_waits_nor_is_lost() {
+        let _alone = behind::alone();
+        let dir = tempfile::tempdir().unwrap(); let file = dir.path().join("settings.conf");
+        std::fs::write(&file, "ui.both = old\n").unwrap();
+        let (slow, during) = (file.clone(), file.clone());
+        let (done, answered) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            // The disk takes its time, and the window keeps two more meanwhile.
+            let wrote = update_with(&slow, "ui.checked", |_| Ok(("yes".into(), ())), |file, text| {
+                keep_value_at(&during, "ui.kept", "yes").unwrap();
+                keep_value_at(&during, "ui.both", "newer").unwrap();
+                write(file, text)
+            });
+            done.send(wrote).unwrap();
+        });
+        answered.recv_timeout(std::time::Duration::from_secs(5)).expect("keeping a preference waited for the write").unwrap();
+        assert!(std::fs::read_to_string(&file).unwrap().contains("ui.checked = yes\n"), "on the disk when it returns");
+        assert!(behind::flush(std::time::Duration::from_secs(20)));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "ui.both = newer\nui.kept = yes\nui.checked = yes\n");
+    }
+    #[test]
+    fn a_checked_write_reaches_the_disk_though_the_value_was_kept_before() {
+        let _alone = behind::alone();
+        let dir = tempfile::tempdir().unwrap();
+        // Nothing can be written: the folder's name is taken by a file.
+        let folder = dir.path().join("config"); std::fs::write(&folder, "").unwrap();
+        let file = folder.join("settings.conf");
+        behind::keep(&file, "ui.x = v\n".into());
+        assert!(!behind::flush(std::time::Duration::from_secs(20)));
+        assert!(update_value_at(&file, "ui.x", |_| Ok(("v".into(), ()))).is_err(), "it says it is not on the disk");
+        std::fs::remove_file(&folder).unwrap();
+        update_value_at(&file, "ui.x", |_| Ok(("v".into(), ()))).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "ui.x = v\n");
+        assert!(behind::held(&file).is_none());
     }
 }

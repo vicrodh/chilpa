@@ -121,7 +121,7 @@ impl Chilpa {
         let after = before.after(frame, width, height, at);
         if after != before {
             after.write(&mut settings.window);
-            let _ = chilpa_core::settings::save(&settings);
+            let _ = chilpa_core::settings::keep(&settings);
         }
     }
 

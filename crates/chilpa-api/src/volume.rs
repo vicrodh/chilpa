@@ -95,7 +95,7 @@ impl Chilpa {
     /// I save once when the slider is released, including wheel/key steps.
     pub fn persist_player_volume(&mut self) {
         let Some(percent) = self.pending_volume else { return };
-        match self.remember_preference_checked(VOLUME, &percent.to_string()) {
+        match self.put_preference(VOLUME, &percent.to_string(), chilpa_core::settings::keep_value) {
             Ok(()) => self.pending_volume = None,
             Err(error) => self.now.error = error,
         }

@@ -10,8 +10,10 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+mod behind;
 mod checked;
-pub use checked::{read_value, read_value_from, update_value, update_value_at, SAVED_QUERIES_KEY};
+pub use behind::flush;
+pub use checked::{keep_value, read_value, read_value_from, update_value, update_value_at, SAVED_QUERIES_KEY};
 
 /// The preferences remembered today.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -92,7 +94,7 @@ fn carried_over(id: &str) -> String {
 }
 
 pub fn load_from(file: &std::path::Path) -> Settings {
-    let text = std::fs::read_to_string(file).unwrap_or_default();
+    let text = behind::held(file).unwrap_or_else(|| std::fs::read_to_string(file).unwrap_or_default());
     let pairs = parse(&text);
     let mut s = Settings::default();
     if let Some(v) = pairs.get("output") {
@@ -139,6 +141,12 @@ fn renamed(value: &str, old: &[(&str, &str)]) -> String {
 /// Saves the preferences, creating the directory if needed.
 pub fn save(settings: &Settings) -> std::io::Result<()> {
     save_to(&path(), settings)
+}
+
+/// Puts the preferences in force at once and leaves the disk for later: what
+/// the window uses, which must not wait for it.
+pub fn keep(settings: &Settings) -> std::io::Result<()> {
+    checked::keep(&path(), settings)
 }
 
 pub fn save_to(file: &std::path::Path, settings: &Settings) -> std::io::Result<()> {
