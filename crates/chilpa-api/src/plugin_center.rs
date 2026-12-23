@@ -201,8 +201,10 @@ impl PluginCenter {
                 if result.is_ok() && action == "integration" && matches!(input["field"].as_str(), Some("genres_from_musicbrainz" | "composers_from_musicbrainz")) {
                     tell_states(&plugins, &catalog);
                 }
-                if result.is_ok() && matches!(action.as_str(), "enable" | "disable" | "install" | "install_native" | "install_local" | "restart" | "grant_network") {
+                // Said after a failure too: one that would not start can leave the version before it running.
+                if matches!(action.as_str(), "enable" | "disable" | "install" | "install_native" | "install_local" | "restart" | "grant_network") {
                     tell_states(&plugins, &catalog);
+                    changed.store(true, Ordering::Release);
                 }
                 if result.is_ok() && matches!(action.as_str(), "submit" | "integration" | "enable" | "restart" | "grant_network") { if let Some(id) = input["id"].as_str() { reload.lock().unwrap().push(id.to_string()); } }
                 if result.is_ok() && action == "uninstall" { if let Some(id) = input["id"].as_str() { catalog.genre_source(id, false); catalog.composer_source(id, false); deleted.lock().unwrap().push(id.to_string()); } }
@@ -325,7 +327,7 @@ impl Chilpa {
         } }
         let removed = self.plugin_center.as_ref().map(|c| std::mem::take(&mut *c.removed.lock().unwrap())).unwrap_or_default();
         for id in removed { self.sources.native_actions.remove(&id); self.forget_source_preferences(&id); self.forget_collection_copies(&id); self.sources.choices.forget(&id); self.purge_queue(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| plugin == id)); self.catalog.forget_plugin(&id); self.invalidate_source_menus(); }
-        if self.plugin_center.as_ref().is_some_and(|center| center.library_dirty.swap(false, Ordering::AcqRel)) { self.mark_library_changed(); }
+        if self.plugin_center.as_ref().is_some_and(|center| center.library_dirty.swap(false, Ordering::AcqRel)) { self.mark_library_changed(); self.mark_playlists_changed(); }
     }
     pub fn plugin_center_command(&mut self, action: &str, input: &str) {
         let Ok(input) = serde_json::from_str::<Value>(input) else { return };
