@@ -1347,3 +1347,8 @@ lsdp
 linkplay
 netmask
 eval
+mmap
+mib
+pagesize
+sysconf
+sc
