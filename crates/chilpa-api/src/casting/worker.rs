@@ -162,8 +162,9 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                                     chilpa_core::trace_playback("cast", "asset_ready", format_args!("generation={stamp} mime={mime} bytes={}", asset.length));
                                     let before = server.requests();
                                     let url = server.publish(asset)?;
-                                    published = Some(before);
-                                    transport.load(&url, &mime, &metadata).map_err(|error| not_reached(error, kind, server, before))?;
+                                    // A format refused here never goes out, so nobody was to ask for it.
+                                    published = (kind != Kind::Chromecast || chilpa_cast::chromecast::plays(&mime)).then_some(before);
+                                    transport.load(&url, &mime, &metadata)?;
                                     (metadata, mime, presentation)
                                 }
                             };

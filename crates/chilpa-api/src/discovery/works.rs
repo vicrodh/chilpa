@@ -6,6 +6,7 @@
 use super::{classical::{self, Classical}, Selection, PAGE};
 use crate::{library_sources::{SourceIndex, SourceItem}, Reader, Snapshot, Totals};
 use chilpa_library::store::{compositions::{Composition, work_key}, query::fold};
+use chilpa_library::work_order;
 use chilpa_library::work_titles::{common_album_work_prefixes, standalone_classical_work, work_from_part_or_movement};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -76,7 +77,9 @@ fn key_of(item: &SourceItem, work: &str) -> String {
 #[cfg(test)]
 fn key(item: &SourceItem) -> String { key_of(item, &work_of(item).unwrap_or_default()) }
 
-fn rank(title: &str, key: &str) -> (String, String) { (title.to_lowercase(), key.to_string()) }
+/// Where a work goes by name, in the order SQL streams the library's: its
+/// numbers count, and the key breaks a tie.
+fn rank(title: &str, key: &str) -> (String, String) { (chilpa_collate::natural_key(&title.to_lowercase()), key.to_string()) }
 
 struct Remote<'a> {
     first: &'a SourceItem,
@@ -142,7 +145,7 @@ fn remote<'a>(index: &'a SourceIndex, composer: &str, text: &str, classical: &Cl
 fn owned(((_, key), mut work): ((String, String), Remote<'_>), labels: &HashMap<&str, &str>) -> Composition {
     let recordings = count_recording_runs(&mut work.part_refs);
     Composition { key, title: work.title, composers: work.first.composers.clone(),
-        albums: work.albums.len(), tracks: work.tracks, recordings, duration_ms: work.duration_ms,
+        albums: work.albums.len(), album_ids: work.albums.into_iter().collect(), tracks: work.tracks, recordings, duration_ms: work.duration_ms,
         example_track: work.first.track, sources: work.sources.into_iter().map(|plugin| source_label(labels, plugin).to_owned()).collect(),
         classical_genre: work.classical_genre,
         work_type: None, catalogue_number: None, composed_year: None, instrumentation: None, has_sections: false }
@@ -197,21 +200,54 @@ impl Reader {
 
     #[cfg(test)]
     pub(super) fn compositions_page(&self, composer: &str, text: &str, page: usize, descending: bool, only_classical: bool, index: &SourceIndex) -> Value {
-        self.compositions_page_filtered(composer, "", "", text, page, descending, only_classical, index)
+        self.compositions_page_filtered(composer, "", "", text, page, (if descending { "name-desc" } else { "name" }, ""), only_classical, index)
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn compositions_page_filtered(&self, composer: &str, conductor: &str, ensemble: &str, text: &str, page: usize, descending: bool, only_classical: bool, index: &SourceIndex) -> Value {
+    pub(super) fn compositions_page_filtered(&self, composer: &str, conductor: &str, ensemble: &str, text: &str, page: usize, (order, group): (&str, &str), only_classical: bool, index: &SourceIndex) -> Value {
         let (genres, classical) = self.classical_using(index);
         if page == 0 { self.read_ahead_classical_records(index, &classical); }
         let mut columns = Columns::default();
-        let (works, total) = match self.compositions_ordered_using(composer, conductor, ensemble, text, page, index, descending, &genres, &classical, only_classical, &mut columns) {
+        // By name the works stream and one page of them is kept; any other order,
+        // and a grouping, needs them all before the first row is known.
+        let whole = !work_order::by_name(order) || matches!(group, "composer" | "album");
+        let span = if whole { 0..usize::MAX } else { let start = page.saturating_mul(PAGE); start..start.saturating_add(PAGE) };
+        let descending = !whole && order == "name-desc";
+        let (mut works, count) = match self.compositions_ordered_using(composer, conductor, ensemble, text, span, index, descending, &genres, &classical, only_classical, &mut columns) {
             Ok(page) => page,
             Err(error) => return json!({"error":error,"items":[],"total":0}),
         };
+        let mut total = count;
+        let mut heads = BTreeMap::new();
+        if whole {
+            work_order::sort(&mut works, order, |(work, _)| work);
+            let list = works.iter().map(|(work, _)| work);
+            let groups = match group {
+                "composer" => work_order::under_composers(list, order),
+                "album" => work_order::under_albums(list, &self.recorded_album_titles(&works, index)),
+                _ => Vec::new(),
+            };
+            let window = page.saturating_mul(PAGE)..page.saturating_add(1).saturating_mul(PAGE);
+            if groups.is_empty() {
+                works = works.into_iter().skip(window.start).take(PAGE).collect();
+            } else {
+                let mut shown = Vec::with_capacity(PAGE);
+                let mut row = 0usize;
+                for found in groups {
+                    if window.contains(&row) { heads.insert(row - window.start, self.group_head(group, &found, index)); }
+                    row += 1;
+                    for at in found.works {
+                        if window.contains(&row) { shown.push(works[at].clone()); }
+                        row += 1;
+                    }
+                }
+                works = shown;
+                total = row;
+            }
+        }
         let (artwork, example_albums) = self.composition_examples(works.iter().map(|(work, _)| work.example_track));
         let local = chilpa_i18n::t("Local");
-        let items: Vec<_> = works.into_iter().map(|(work, is_classical)| {
+        let mut items: Vec<_> = works.into_iter().map(|(work, is_classical)| {
             let facts = work_facts(&work);
             let mut sources: Vec<_> = work.sources.into_iter().map(|name| if name.is_empty() { local.clone() } else { name }).collect();
             sources.sort();
@@ -223,10 +259,43 @@ impl Reader {
                 "form":facts.form,"period":facts.period,"date":facts.date,"instrumentation":facts.instrumentation,
                 "workType":work.work_type,"catalogueNumber":work.catalogue_number,"hasSections":work.has_sections})
         }).collect();
+        for (at, head) in heads { items.insert(at, head); }
         let about = classical::person_composer(composer).map(|known| json!({
             "name":known.name,"years":known.years(),"period":classical::period_label(known.period)}));
-        json!({"total":total,"items":items,"classical":only_classical,"composer":about,
+        json!({"total":total,"works":count,"items":items,"classical":only_classical,"composer":about,
             "columns":{"date":columns.date,"instrumentation":columns.instrumentation}})
+    }
+
+    /// The titles of the albums these works are recorded on.
+    fn recorded_album_titles(&self, works: &[(Composition, bool)], index: &SourceIndex) -> HashMap<i64, String> {
+        let wanted: BTreeSet<i64> = works.iter().flat_map(|(work, _)| work.album_ids.iter().copied()).collect();
+        let mut titles: HashMap<i64, String> = index.items.iter().filter(|item| item.album < 0 && !item.album_title.is_empty() && wanted.contains(&item.album))
+            .map(|item| (item.album, item.album_title.clone())).collect();
+        let local: Vec<i64> = wanted.into_iter().filter(|id| *id > 0).collect();
+        for ids in local.chunks(500) {
+            titles.extend(self.lib.albums_by_ids(ids).unwrap_or_default().into_iter().map(|(album, _)| (album.id, album.title)));
+        }
+        titles
+    }
+
+    /// The row that opens a group: a composer with the years and period the
+    /// table knows, or an album with its artist and cover.
+    fn group_head(&self, kind: &str, group: &work_order::Group, index: &SourceIndex) -> Value {
+        let mut head = json!({"kind":"group","group":kind,"name":group.name,"album":group.album,"count":group.works.len(),"detail":"","artwork":""});
+        if kind == "composer" && !group.name.is_empty() {
+            let known = classical::person_composer(&group.name);
+            head["detail"] = json!(known.map(|known| [known.years(), classical::period_label(known.period)].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" \u{00b7} ")).unwrap_or_default());
+            head["artwork"] = json!(self.lib.artist_artwork(&group.name).ok().flatten().unwrap_or_default());
+        } else if group.album > 0 {
+            if let Some((album, _)) = self.lib.albums_by_ids(&[group.album]).unwrap_or_default().into_iter().next() {
+                head["detail"] = json!(album.album_artist);
+                head["artwork"] = json!(album.artwork_path.unwrap_or_default());
+            }
+        } else if group.album < 0 {
+            head["detail"] = json!(index.items.iter().find(|item| item.album == group.album && !item.album_artist.is_empty()).map(|item| item.album_artist.as_str()).unwrap_or_default());
+            head["artwork"] = json!(self.catalog.as_ref().and_then(|catalog| catalog.card(group.album)).map(|card| card.image).unwrap_or_default());
+        }
+        head
     }
 
     /// Saved source records of a classical genre whose tracks were never
@@ -262,12 +331,12 @@ impl Reader {
 
     #[cfg(test)]
     pub(super) fn discovery_compositions_using(&self, composer: &str, text: &str, page: usize, index: &SourceIndex) -> Result<(Vec<Composition>, usize), String> {
-        let (rows, total) = self.compositions_ordered_using(composer, "", "", text, page, index, false, &[], &Classical::default(), false, &mut Columns::default())?;
+        let (rows, total) = self.compositions_ordered_using(composer, "", "", text, page * PAGE..(page + 1) * PAGE, index, false, &[], &Classical::default(), false, &mut Columns::default())?;
         Ok((rows.into_iter().map(|(work, _)| work).collect(), total))
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn compositions_ordered_using(&self, composer: &str, conductor: &str, ensemble: &str, text: &str, page: usize, index: &SourceIndex, descending: bool,
+    fn compositions_ordered_using(&self, composer: &str, conductor: &str, ensemble: &str, text: &str, span: std::ops::Range<usize>, index: &SourceIndex, descending: bool,
         genres: &[String], classical: &Classical, only_classical: bool, columns: &mut Columns) -> Result<(Vec<(Composition, bool)>, usize), String> {
         let labels = source_labels(index);
         let role_filtered = !conductor.trim().is_empty() || !ensemble.trim().is_empty();
@@ -276,14 +345,13 @@ impl Reader {
         let extra: Box<dyn Iterator<Item = _>> = if descending { Box::new(extra.rev()) } else { Box::new(extra) };
         let mut extra = extra.peekable();
         let (mut rows, mut total) = (Vec::with_capacity(PAGE), 0usize);
-        let offset = page.saturating_mul(PAGE);
         let mut take = |work: Composition| {
             let is_classical = work.classical_genre;
             if only_classical && !is_classical { return; }
             let facts = work_facts(&work);
             columns.date |= facts.date.is_some();
             columns.instrumentation |= facts.instrumentation.is_some();
-            if total >= offset && rows.len() < PAGE { rows.push((work, is_classical)); }
+            if span.contains(&total) { rows.push((work, is_classical)); }
             total += 1;
         };
         self.lib.visit_compositions_filtered(composer, conductor, ensemble, text, descending, genres, |mut local| {
@@ -292,6 +360,7 @@ impl Reader {
             if extra.peek().is_some_and(|(remote, _)| *remote == at) {
                 let mut remote = extra.next().unwrap().1;
                 local.albums += remote.albums.len();
+                local.album_ids.extend(remote.albums.iter().copied());
                 local.tracks += remote.tracks;
                 local.recordings += count_recording_runs(&mut remote.part_refs);
                 local.duration_ms += remote.duration_ms;

@@ -31,6 +31,19 @@ ScreenHead {
     property string viewMode: "grid"
     readonly property bool supportsSidebarView: !detail && listing && (mode === "labels" || mode === "composers")
     readonly property bool classicalChoice: (mode === "compositions" || mode === "composers") && listing && !detail
+    // A list of compositions: all of them, or a person's.
+    readonly property bool compositions: listing && !work && !recording && (mode === "compositions" || detail && (mode === "composers" || mode === "conductors" || mode === "ensembles"))
+    // What compositions are gathered under, kept from one visit to the next.
+    readonly property string groupPreference: "ui.compositions.group"
+    property string group: SettingsModel.kept(groupPreference) || ""
+    readonly property var groups: [{value:"",text:I18n.tr("No grouping", I18n.rev)}]
+        .concat(composer ? [] : [{value:"composer",text:I18n.tr("Composer", I18n.rev)}], [{value:"album",text:I18n.tr("Album", I18n.rev)}])
+    readonly property string grouping: compositions && groups.some(choice => choice.value === group) ? group : ""
+    readonly property var orders: [{value:"name",text:I18n.tr("Name", I18n.rev)}].concat(
+        compositions ? (composer ? [] : [{value:"composer",text:I18n.tr("Composer", I18n.rev)}]).concat([{value:"recordings",text:I18n.tr("Recordings", I18n.rev),descending:true}])
+        : (mode === "labels" || mode === "composers" || mode === "conductors" || mode === "ensembles") && listing && !detail ? [{value:"albums",text:I18n.tr("Most albums", I18n.rev),fixed:true}] : [])
+    // The order in use: one chosen on another tab may not exist on this one.
+    readonly property string sorting: orders.some(choice => choice.value === order.replace(/-(asc|desc)$/, "")) ? order : "name"
     // What an empty listing says, for the search, the switch and the mode.
     readonly property string emptyText: text !== "" ? I18n.tr("No matches. Try another search.", I18n.rev)
         : mode === "genres" ? I18n.tr("No genres with albums in this selection", I18n.rev)
@@ -69,10 +82,17 @@ ScreenHead {
         objectName: "discoverySort"
         anchors.verticalCenter: parent.verticalCenter
         visible: find.visible
-        value: tools.order
-        options: [{value:"name",text:I18n.tr("Name", I18n.rev)}].concat((tools.mode === "labels" || tools.mode === "composers" || tools.mode === "conductors" || tools.mode === "ensembles") && tools.listing && !tools.detail
-            ? [{value:"albums",text:I18n.tr("Most albums", I18n.rev),fixed:true}] : [])
+        value: tools.sorting
+        options: tools.orders
         onPicked: value => { tools.order = value; tools.queryChanged() }
+    }
+    SortButton {
+        objectName: "discoveryGroup"
+        anchors.verticalCenter: parent.verticalCenter
+        visible: tools.compositions
+        directed: false; glyph: Icons.stack2; value: tools.grouping
+        options: tools.groups
+        onPicked: value => { tools.group = value; SettingsModel.keep(tools.groupPreference, value); tools.queryChanged() }
     }
     SortButton {
         objectName: "discoveryFilter"

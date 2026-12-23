@@ -100,6 +100,9 @@ Item {
             id: row
             required property int index
             readonly property var modelData: table.dataSource ? table.decoded(table.dataSource.entry(index, table.dataSource.revision)) : table.entries[index] || ({})
+            // The row that opens a composer's or an album's works.
+            readonly property bool group: modelData.kind === "group"
+            readonly property bool actionable: !!modelData.kind && !group
             readonly property var composers: modelData.composers || []
             readonly property var performers: modelData.performers || []
             readonly property var structuredCredits: table.recordings ? (modelData.conductors || []).map(name => ({kind: "conductor", name: name}))
@@ -118,27 +121,29 @@ Item {
             readonly property string folded: table.recordings || table.facts ? ""
                 : ["date", "period", "form", "instrumentation"].map(key => (modelData[key] || {}).label || "").filter(Boolean).join(" · ")
             readonly property bool inViewport: table.visible && row.y + row.height > rows.contentY && row.y < rows.contentY + rows.height
+            readonly property string title: modelData.name || (!group ? "" : modelData.group === "album" ? I18n.tr("No album tracks", I18n.rev) : I18n.tr("Composer not tagged", I18n.rev))
+            readonly property string groupDetails: group ? [modelData.detail || "", I18n.trCount("{} composition", "{} compositions", modelData.count || 0, I18n.rev)].filter(Boolean).join(" · ") : ""
             function value(key) {
                 return key === "parts" ? String(modelData.tracks || 0) : key === "length" ? length
                     : key === "recordings" ? String(modelData.recordings || 0) : (modelData[key] || {}).label || ""
             }
-            objectName: "discoveryEntry:" + (modelData.name || "")
-            enabled: !!modelData.kind
+            objectName: (group ? "discoveryGroup:" : "discoveryEntry:") + (modelData.name || "")
+            enabled: actionable || group && !!modelData.name
             width: rows.width; height: Metrics.rowRich; padding: 0
             hoverEnabled: true
-            Accessible.name: modelData.name || ""
-            Accessible.description: [credit, releaseYear, folded, quantity, length, sources,
+            Accessible.name: title
+            Accessible.description: group ? groupDetails : [credit, releaseYear, folded, quantity, length, sources,
                 table.recordings ? "" : I18n.trCount("{} track", "{} tracks", modelData.tracks || 0, I18n.rev)].filter(Boolean).join(" · ")
             onClicked: table.activated(modelData)
             Keys.onReturnPressed: clicked()
             Keys.onEnterPressed: clicked()
-            Keys.onMenuPressed: if (modelData.kind) { const at = row.mapToItem(table, row.width / 2, row.height / 2); contextMenu.show(modelData, table.recordings, table.workSelection, at.x, at.y) }
-            Item { anchors.fill: parent; z: 2; TapHandler { acceptedButtons: Qt.RightButton; enabled: !!row.modelData.kind; onTapped: point => { const at = row.mapToItem(table, point.position.x, point.position.y); contextMenu.show(row.modelData, table.recordings, table.workSelection, at.x, at.y) } } }
+            Keys.onMenuPressed: if (actionable) { const at = row.mapToItem(table, row.width / 2, row.height / 2); contextMenu.show(modelData, table.recordings, table.workSelection, at.x, at.y) }
+            Item { anchors.fill: parent; z: 2; TapHandler { acceptedButtons: Qt.RightButton; enabled: row.actionable; onTapped: point => { const at = row.mapToItem(table, point.position.x, point.position.y); contextMenu.show(row.modelData, table.recordings, table.workSelection, at.x, at.y) } } }
             background: Rectangle {
                 objectName: "discoveryWorkStripe"
                 radius: Metrics.radiusRow
                 color: row.down ? Theme.color.stateSelected : row.hovered ? Theme.color.stateHover
-                    : row.index % 2 ? Theme.color.surfacePanel : "transparent"
+                    : row.index % 2 && !row.group ? Theme.color.surfacePanel : "transparent"
                 FocusRing { visible: row.activeFocus }
             }
             contentItem: Row {
@@ -150,9 +155,9 @@ Item {
                         x: table.inset
                         width: table.coverSize; height: width
                         anchors.verticalCenter: parent.verticalCenter
-                        radius: Metrics.radiusRow
+                        radius: row.group && row.modelData.group === "composer" ? width / 2 : Metrics.radiusRow // derived: a person's picture is a circle
                         source: row.inViewport ? row.modelData.artwork || "" : ""
-                        fallbackGlyph: table.recordings ? Icons.disc : Icons.music
+                        fallbackGlyph: row.group && row.modelData.group === "composer" ? Icons.user : table.recordings || row.group ? Icons.disc : Icons.music
                     }
                     Column {
                         x: table.inset * 2 + table.coverSize
@@ -162,14 +167,14 @@ Item {
                         Text {
                             objectName: "discoveryWorkTitle"
                             width: parent.width
-                            text: row.modelData.name || ""; textFormat: Text.PlainText; elide: Text.ElideRight
-                            color: Theme.color.textPrimary; font.pointSize: Type.body; font.weight: Type.semibold
+                            text: row.title; textFormat: Text.PlainText; elide: Text.ElideRight
+                            color: Theme.color.textPrimary; font.pointSize: row.group ? Type.bestResult : Type.body; font.weight: row.group ? Type.bold : Type.semibold
                         }
                         Text {
                             objectName: "discoveryWorkDetails"
                             width: parent.width
                             visible: text !== ""
-                            text: [table.counts ? "" : row.credit, row.releaseYear, row.folded, row.sources,
+                            text: row.group ? row.groupDetails : [table.counts ? "" : row.credit, row.releaseYear, row.folded, row.sources,
                                 !table.counts || !table.recordings ? row.length : "",
                                 table.counts ? "" : row.quantity].filter(Boolean).join(" · ")
                             textFormat: Text.PlainText; elide: Text.ElideRight
@@ -191,7 +196,7 @@ Item {
                         leftPadding: table.inset; rightPadding: table.inset
                         horizontalAlignment: modelData.count ? Text.AlignHCenter : Text.AlignLeft
                         // Composers and structured recording roles open their own pages.
-                        text: composerLinks ? row.composers.map((name, at) => "<a href=\"" + at + "\">" + table.escaped(name) + "</a>").join(" / ")
+                        text: row.group ? "" : composerLinks ? row.composers.map((name, at) => "<a href=\"" + at + "\">" + table.escaped(name) + "</a>").join(" / ")
                             : roleLinks ? row.structuredCredits.map((credit, at) => "<a href=\"" + at + "\">" + table.escaped(credit.name) + "</a>").join(" · ")
                             : modelData.key === "credit" ? row.credit : row.value(modelData.key)
                         textFormat: links ? Text.StyledText : Text.PlainText; elide: Text.ElideRight
@@ -215,11 +220,11 @@ Item {
                 }
                 Item {
                     width: table.arrowWidth; height: row.height
-                    Icon { anchors.centerIn: parent; glyph: Icons.chevronRight; size: Metrics.iconSm; color: Theme.color.textTertiary }
+                    Icon { anchors.centerIn: parent; visible: row.enabled; glyph: Icons.chevronRight; size: Metrics.iconSm; color: Theme.color.textTertiary }
                 }
             }
             ToolTip.visible: hovered && !namesOpen && (modelData.name || "").length > 0
-            ToolTip.text: (modelData.name || "") + "\n" + Accessible.description
+            ToolTip.text: title + "\n" + Accessible.description
         }
     }
     WorkContextMenu {

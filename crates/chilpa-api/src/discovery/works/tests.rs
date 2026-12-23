@@ -537,3 +537,51 @@ fn alias_prefix_is_stripped_and_disambiguated_works_keep_their_own_composer_and_
     assert_eq!(baroque_page["items"][0]["name"], "Sinfonia in F Major, Fk. 67");
     assert_eq!(baroque_page["items"][0]["period"]["value"], "baroque");
 }
+
+#[test]
+fn compositions_are_ordered_and_gathered_by_composer_and_by_album() {
+    let reader = reader();
+    let make = |track: i64, album: i64, title: &str, work: &str, composer: &str| SourceItem {
+        work: work.into(), album, album_title: title.into(), composers: vec![composer.into()], album_artist: "Player".into(), ..source(track, 1) };
+    let index = SourceIndex::new(vec![make(-1, -11, "Volume 10", "Zadok", "Writer"), make(-2, -12, "Volume 9", "Zadok", "Writer"),
+        make(-3, -12, "Volume 9", "Aria", "Author")], vec![]);
+    let page = |order: &str, group: &str, at: usize| reader.compositions_page_filtered("", "", "", "", at, (order, group), false, &index);
+    let names = |page: &Value| page["items"].as_array().unwrap().iter().map(|row| format!("{}{}", if row["kind"] == "group" { "#" } else { "" }, row["name"].as_str().unwrap())).collect::<Vec<_>>();
+    assert_eq!(names(&page("name", "", 0)), ["Aria", "Suite", "Zadok"]);
+    assert_eq!(names(&page("recordings", "", 0)), ["Zadok", "Aria", "Suite"]);
+    assert_eq!(names(&page("composer-desc", "", 0)), ["Suite", "Zadok", "Aria"]);
+    let composers = page("name-desc", "composer", 0);
+    assert_eq!(names(&composers), ["#Author", "Aria", "#Writer", "Zadok", "Suite"]);
+    assert_eq!((&composers["total"], &composers["works"], &composers["items"][2]["count"]), (&json!(5), &json!(3), &json!(2)));
+    let albums = page("name", "album", 0);
+    assert_eq!(names(&albums), ["#Local interpretation", "Suite", "#Volume 9", "Aria", "Zadok", "#Volume 10", "Zadok"]);
+    assert_eq!((&albums["items"][0]["artwork"], &albums["items"][0]["album"]), (&json!("/covers/local.jpg"), &json!(1)));
+    assert_eq!((&albums["items"][2]["detail"], &albums["items"][2]["album"]), (&json!("Player"), &json!(-12)));
+    assert_eq!(page("name", "album", 1)["items"], json!([]));
+    assert_eq!(page("name", "album", 1)["total"], 7);
+}
+
+#[test]
+fn a_grouped_list_keeps_its_place_from_one_page_to_the_next() {
+    let reader = reader();
+    let items = (1..=PAGE as i64 + 5).map(|n| SourceItem { work: format!("Work {n}"), album: -11, composers: vec!["Author".into()], ..source(-n, n) }).collect();
+    let index = SourceIndex::new(items, vec![]);
+    let page = |at: usize| reader.compositions_page_filtered("Author", "", "", "", at, ("name", "composer"), false, &index);
+    let (first, second) = (page(0), page(1));
+    assert_eq!((first["items"].as_array().unwrap().len(), second["items"].as_array().unwrap().len()), (PAGE, 6));
+    assert_eq!((&first["items"][0]["kind"], &first["items"][PAGE - 1]["name"], &second["items"][0]["name"]), (&json!("group"), &json!("Work 59"), &json!("Work 60")));
+    assert_eq!((&first["total"], &second["total"]), (&json!(PAGE + 6), &json!(PAGE + 6)));
+}
+
+#[test]
+fn works_of_the_library_and_of_a_source_count_up_together() {
+    let reader = reader();
+    reader.lib.connection().execute_batch("INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,work,added_at,duration_ms) VALUES
+        (2,1,'/three','Part I','Player',1,'3 Dances',1,500), (3,1,'/fifteen','Part I','Player',1,'15 Inventions',1,500);").unwrap();
+    let index = SourceIndex::new(["27 Pieces", "4 Duets", "Étude 2", "Zadok"].iter().zip(1..).map(|(work, n)| SourceItem { work: work.to_string(), ..source(-n, n) }).collect(), vec![]);
+    let names = |descending: bool| reader.compositions_page("", "", 0, descending, false, &index)["items"].as_array().unwrap().iter().map(|row| row["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let mut up = vec!["3 Dances", "4 Duets", "15 Inventions", "27 Pieces", "Étude 2", "Suite", "Zadok"];
+    assert_eq!(names(false), up);
+    up.reverse();
+    assert_eq!(names(true), up);
+}

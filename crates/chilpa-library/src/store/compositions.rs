@@ -14,6 +14,8 @@ pub struct Composition {
     pub title: String,
     pub composers: Vec<String>,
     pub albums: usize,
+    /// Those albums; a track on none adds nothing here.
+    pub album_ids: Vec<i64>,
     pub tracks: usize,
     pub recordings: usize,
     pub duration_ms: u64,
@@ -204,17 +206,23 @@ const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(comp
 const SUMMARY: &str = "SELECT work_key, min(title), composers, count(DISTINCT recording_album), count(*),
     sum((pos = 1) + (id IN (SELECT id FROM turns))),
     sum(max(0, duration_ms)), min(id), json_group_array(DISTINCT source), max(classical),
-    max(work_type), max(catalogue_number), max(composed_year), max(instrumentation), max(has_section)
+    max(work_type), max(catalogue_number), max(composed_year), max(instrumentation), max(has_section),
+    json_group_array(DISTINCT CASE WHEN recording_album > 0 THEN recording_album ELSE 0 END)
     FROM sequenced";
 
 fn composition(row: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
     let composers: String = row.get(2)?;
     let sources: String = row.get(8)?;
+    let album_ids: String = row.get(15)?;
+    let mut album_ids: Vec<i64> = serde_json::from_str(&album_ids).unwrap_or_default();
+    album_ids.retain(|id| *id != 0);
+    album_ids.sort_unstable();
     Ok(Composition {
         key: row.get(0)?,
         title: row.get(1)?,
         composers: serde_json::from_str(&composers).unwrap_or_default(),
         albums: row.get::<_, i64>(3)? as usize,
+        album_ids,
         tracks: row.get::<_, i64>(4)? as usize,
         recordings: row.get::<_, i64>(5)? as usize,
         duration_ms: row.get::<_, i64>(6)?.max(0) as u64,

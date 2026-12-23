@@ -13,6 +13,11 @@ pub struct Chromecast {
     stream: native_tls::TlsStream<TcpStream>, request: u64,
     transport: String, session: String, media_session: Option<i64>,
 }
+/// What a Cast receiver takes; anything else is refused without asking it.
+pub fn plays(mime: &str) -> bool {
+    matches!(mime, "audio/flac" | "audio/mpeg" | "audio/mp4" | "audio/wav" | "audio/aac" | "audio/ogg" | "audio/opus")
+}
+
 impl Chromecast {
     pub fn connect(address: SocketAddr) -> Result<Self> {
         let socket = TcpStream::connect_timeout(&address, Duration::from_secs(4)).map_err(|_| Error::Network)?;
@@ -55,7 +60,7 @@ impl Chromecast {
 }
 impl RemoteTransport for Chromecast {
     fn load(&mut self, url: &str, mime: &str, m: &Metadata) -> Result<()> {
-        if !matches!(mime, "audio/flac" | "audio/mpeg" | "audio/mp4" | "audio/wav" | "audio/aac" | "audio/ogg" | "audio/opus") { return Err(Error::Unsupported); }
+        if !plays(mime) { return Err(Error::Unsupported); }
         if self.transport.is_empty() {
             let reply = self.ask("receiver-0", RECEIVER, json!({"type":"LAUNCH","appId":"CC1AD845"}))?;
             let app = reply["status"]["applications"].as_array().and_then(|a| a.iter().find(|a| a["appId"] == "CC1AD845")).ok_or(Error::Protocol)?;
