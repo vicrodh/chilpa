@@ -77,6 +77,13 @@ TestCase {
         compare(Ambient.on, false)
         verify(!field("AmbientField").visible)
         verify(!field("WallpaperField").visible)
+        const canvas = findChild(made, "ambientCanvas")
+        compare(canvas.item, null, "no image as large as the window is kept for it")
+        Ambient.mode = 1
+        verify(canvas.item !== null, "without shaders the canvas draws the field")
+        compare(Qt.size(canvas.item.width, canvas.item.height), Qt.size(made.width, made.height))
+        Ambient.mode = 0
+        compare(canvas.item, null)
     }
 
     function test_the_field_waits_for_a_track() {

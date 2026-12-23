@@ -64,8 +64,8 @@ Item {
         target: field.moving ? Pulse : null
         function onMsChanged() {
             field.t += Pulse.period / 1000
-            if (!field.shaderOk)
-                canvas.requestPaint()
+            if (canvas.item)
+                canvas.item.requestPaint()
         }
     }
 
@@ -98,13 +98,18 @@ Item {
         vertexShader: "../../assets/shaders/ambient.vert.qsb"
     }
 
-    AmbientCanvas {
+    // It keeps an image as large as the window, so it is made only where the
+    // field is seen and there are no shaders.
+    Loader {
         id: canvas
+        objectName: "ambientCanvas"
         anchors.fill: parent
-        visible: !field.shaderOk
-        primary: field.shownPrimary
-        secondary: field.shownSecondary
-        accent: field.shownAccent
-        t: field.t
+        active: !field.shaderOk && field.visible
+        sourceComponent: AmbientCanvas {
+            primary: field.shownPrimary
+            secondary: field.shownSecondary
+            accent: field.shownAccent
+            t: field.t
+        }
     }
 }
