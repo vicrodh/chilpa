@@ -214,6 +214,20 @@ fn describe_answered(body: String, status: u16) -> chilpa_cast::Result<Device> {
 }
 fn describe(body: String) -> chilpa_cast::Result<Device> { describe_answered(body, 200) }
 #[test]
+fn a_renderer_is_reached_by_the_url_or_the_name_typed_by_hand() {
+    use chilpa_cast::{manual::Place, registry::{Lan, Network}, Kind};
+    for host in ["127.0.0.1", "localhost"] {
+        let (url, handle) = serve_once(renderer_description("/control", ""), 200);
+        let typed = url.replace("127.0.0.1", host);
+        let device = Lan.at(&Place::typed(Kind::Dlna, &typed).unwrap(), Duration::from_secs(4), &std::sync::atomic::AtomicBool::new(true)).unwrap();
+        handle.join().unwrap();
+        assert_eq!((device.kind, device.address.ip().to_string().as_str()), (Kind::Dlna, "127.0.0.1"));
+        assert_eq!(device.description, typed, "a name is kept: it still finds the renderer when its address changes");
+    }
+    assert_eq!(Place::typed(Kind::Chromecast, "127.0.0.1"), None, "an address does not say which receiver it is");
+    assert_eq!(Place::typed(Kind::Bluos, "http://127.0.0.1/description.xml"), None);
+}
+#[test]
 fn an_address_that_answers_without_a_description_is_not_a_renderer() {
     // The registry reads Description as "not a renderer" and Network as "no answer".
     for status in [404, 500] {

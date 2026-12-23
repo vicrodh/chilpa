@@ -3,20 +3,26 @@ import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
-// Where a player is, typed by hand: the way in on a network that carries no
-// discovery.
+// Where a device is, typed by hand: the way in on a network that carries no
+// discovery. The kinds come with the menu, one row for all of them.
 Modal {
     id: dialog
     objectName: "castAddress"
-    signal given(string address)
+    signal given(string type, string address)
+    property var types: []
+    property string type: ""
+    readonly property var chosen: types.find(entry => entry.id === type) || null
 
     function give() {
         const address = field.text.trim()
         if (address === "") return
         close()
-        given(address)
+        given(type, address)
     }
-    onAboutToShow: field.text = ""
+    onAboutToShow: {
+        field.text = ""
+        if (!chosen) type = types.length ? types[0].id : ""
+    }
     onOpened: field.focusInput()
 
     Column {
@@ -25,16 +31,28 @@ Modal {
 
         Text {
             width: parent.width
-            text: I18n.tr("Add a BluOS player", I18n.rev)
+            text: I18n.tr("Add a device", I18n.rev)
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
             font.pointSize: Type.titleSmall
             font.weight: Type.bold
             color: Theme.color.textPrimary
         }
+        SelectField {
+            objectName: "castAddressType"
+            width: parent.width
+            options: dialog.types.map(entry => entry.name)
+            values: dialog.types.map(entry => entry.id)
+            value: dialog.type
+            Accessible.name: I18n.tr("Device type", I18n.rev)
+            onPicked: (value) => {
+                dialog.type = value
+                field.focusInput()
+            }
+        }
         Text {
             width: parent.width
-            text: I18n.tr("Type the player's IP address. Your router and the BluOS app both show it.", I18n.rev)
+            text: dialog.chosen ? dialog.chosen.hint : ""
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
             font.pointSize: Type.body
@@ -44,7 +62,7 @@ Modal {
             id: field
             objectName: "castAddressField"
             width: parent.width
-            placeholder: "192.168.0.20"
+            placeholder: dialog.chosen ? dialog.chosen.example : ""
             onAccepted: dialog.give()
         }
         Flow {

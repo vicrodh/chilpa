@@ -384,12 +384,6 @@ msgstr "Aktive Module"
 msgid "Add"
 msgstr "Hinzufügen"
 
-msgid "Add a BluOS player"
-msgstr "BluOS-Player hinzufügen"
-
-msgid "Add a BluOS player by address…"
-msgstr "BluOS-Player per Adresse hinzufügen…"
-
 msgid "Add a condition before saving a query."
 msgstr "Vor dem Speichern eine Bedingung hinzufügen."
 
@@ -398,6 +392,9 @@ msgstr "Bedingung hinzufügen: Genre, Interpret oder Jahr eingeben …"
 
 msgid "Add a condition…"
 msgstr "Bedingung hinzufügen …"
+
+msgid "Add a device"
+msgstr "Gerät hinzufügen"
 
 msgid "Add a folder"
 msgstr "Ordner hinzufügen"
@@ -2926,6 +2923,9 @@ msgstr "Geräte-Sync"
 msgid "Device sync was cancelled. Its progress is saved for recovery."
 msgstr "Der Geräte-Sync wurde abgebrochen. Sein Fortschritt ist für die Wiederherstellung gespeichert."
 
+msgid "Device type"
+msgstr "Gerätetyp"
+
 msgid "Devices"
 msgstr ""
 
@@ -5166,6 +5166,9 @@ msgstr "In deiner Bibliothek nachgeschlagen"
 msgid "Looked them up in your sources"
 msgstr "In deinen Quellen nachgeschlagen"
 
+msgid "Looking at that address…"
+msgstr "Diese Adresse wird geprüft…"
+
 msgid "Looking for files…"
 msgstr "Dateien werden gesucht…"
 
@@ -5826,9 +5829,6 @@ msgstr "Nein"
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
 msgstr ""
 
-msgid "No BluOS player answered at that address."
-msgstr "Unter dieser Adresse hat kein BluOS-Player geantwortet."
-
 msgid "No Home modules are available for this source."
 msgstr "Für diese Quelle sind keine Startseiten-Module verfügbar."
 
@@ -5903,6 +5903,9 @@ msgstr "Kein Cover zum Kopieren für: {}"
 
 msgid "No credits available"
 msgstr "Keine Credits verfügbar"
+
+msgid "No device of that type answered at that address."
+msgstr "Unter dieser Adresse hat kein Gerät dieses Typs geantwortet."
 
 msgid "No devices found"
 msgstr "Keine Geräte gefunden"
@@ -6203,6 +6206,9 @@ msgstr ""
 
 msgid "Not known yet: measuring"
 msgstr "Noch unbekannt: wird gemessen"
+
+msgid "Not listed? Add it manually…"
+msgstr "Nicht aufgeführt? Manuell hinzufügen…"
 
 msgid "Not now"
 msgstr "Jetzt nicht"
@@ -9406,6 +9412,9 @@ msgstr "Verbindung wird getestet"
 msgid "Text"
 msgstr "Text"
 
+msgid "That address could not be read."
+msgstr "Diese Adresse konnte nicht gelesen werden."
+
 msgid "That answer does not belong to this window."
 msgstr "Diese Antwort gehört nicht zu diesem Fenster."
 
@@ -10925,11 +10934,11 @@ msgstr "Typ / Version"
 msgid "Type a name and press Enter"
 msgstr "Namen eingeben und Enter drücken"
 
+msgid "Type its IP address, its host name or its description URL. It works across networks and VLANs that can reach each other."
+msgstr "Gib die IP-Adresse, den Hostnamen oder die Beschreibungs-URL des Geräts ein. Das funktioniert auch zwischen Netzwerken und VLANs, die einander erreichen."
+
 msgid "Type the code"
 msgstr "Gib den Code ein"
-
-msgid "Type the player's IP address, like 192.168.0.20."
-msgstr "Gib die IP-Adresse des Players ein, zum Beispiel 192.168.0.20."
 
 msgid "Type the player's IP address. Your router and the BluOS app both show it."
 msgstr "Gib die IP-Adresse des Players ein. Dein Router und die BluOS-App zeigen sie an."

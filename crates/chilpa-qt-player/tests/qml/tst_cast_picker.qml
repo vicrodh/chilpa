@@ -68,7 +68,7 @@ TestCase {
     }
     function test_an_address_typed_by_hand_is_asked_and_the_menu_comes_back() {
         Cast.acts = []
-        Cast.snapshot = JSON.stringify({ entries: [{ act: "address", text: "Add by address" }], footer: [] })
+        Cast.snapshot = JSON.stringify({ entries: [{ act: "address", text: "Add manually", types: [{ id: "upnp", name: "DLNA / UPnP", hint: "Renderer hint", example: "192.0.2.1" }, { id: "bluos", name: "BluOS", hint: "Player hint", example: "192.0.2.2" }] }], footer: [] })
         picker.show(anchor)
         tryCompare(picker, "opened", true)
         const row = entry("address")
@@ -82,9 +82,23 @@ TestCase {
         for (const key of " 192.0.2.7") keyClick(key)
         verify(add.enabled)
         keyClick(Qt.Key_Return)
-        compare(Cast.acts, [["add-address", "bluos", "192.0.2.7"]])
+        compare(Cast.acts, [["add-address", "upnp", "192.0.2.7"]])
         tryCompare(dialog, "visible", false)
         tryCompare(picker, "opened", true)
+        // The type is chosen in the same dialog, and is kept for the next one.
+        mouseClick(entry("address"), 10, 10)
+        tryVerify(() => dialog.opened)
+        const type = findChild(dialog.contentItem, "castAddressType"), field = findChild(dialog.contentItem, "castAddressField")
+        compare(type.options, ["DLNA / UPnP", "BluOS"])
+        compare(type.value, "upnp")
+        compare(field.placeholder, "192.0.2.1")
+        type.picked("bluos")
+        compare(type.value, "bluos")
+        compare(field.placeholder, "192.0.2.2")
+        compare(field.text, "", "nothing is left of the last address")
+        for (const key of "192.0.2.8") keyClick(key)
+        keyClick(Qt.Key_Return)
+        compare(Cast.acts[1], ["add-address", "bluos", "192.0.2.8"])
     }
     function test_long_list_stays_in_overlay_and_scrolls() {
         const entries = picker.previewEntries.slice()

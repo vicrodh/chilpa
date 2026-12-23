@@ -38,10 +38,23 @@ fn error(e: DlnaError) -> Error {
 pub fn describe_within(location: &str, limit: Duration) -> Result<Device> {
     let url = location.parse::<http::Uri>().map_err(|_| Error::Description)?;
     if url.scheme_str() != Some("http") || url.authority().is_none_or(|a| a.as_str().contains('@')) { return Err(Error::Description); }
-    let ip = url.host().ok_or(Error::Description)?.trim_matches(['[', ']']).parse().map_err(|_| Error::Description)?;
-    let address = std::net::SocketAddr::new(ip, url.port_u16().unwrap_or(80));
-    let parsed = runtime()?.block_on(async { tokio::time::timeout(limit, rupnp::Device::from_url(url)).await })
-        .map_err(|_| Error::Network)?
+    // A name is looked up on every read: it is given to find the renderer
+    // after its address changes.
+    let (host, port) = (url.host().ok_or(Error::Description)?.trim_matches(['[', ']']).to_string(), url.port_u16().unwrap_or(80));
+    let runtime = runtime()?;
+    let read = runtime.block_on(async {
+        tokio::time::timeout(limit, async {
+            let address = match host.parse() {
+                Ok(ip) => std::net::SocketAddr::new(ip, port),
+                Err(_) => tokio::net::lookup_host((host.as_str(), port)).await.ok()?.min_by_key(|at| !at.is_ipv4())?,
+            };
+            Some((address, rupnp::Device::from_url(url).await))
+        }).await
+    });
+    // A resolver still at it is left behind, not waited for.
+    runtime.shutdown_background();
+    let (address, parsed) = read.ok().flatten().ok_or(Error::Network)?;
+    let parsed = parsed
         .map_err(|e| match e {
             // An address that answers, but not with a description, is not a renderer.
             rupnp::Error::HttpErrorCode(_) | rupnp::Error::XmlError(_) | rupnp::Error::XmlMissingElement(..) | rupnp::Error::ParseError(_) | rupnp::Error::InvalidResponse(_) | rupnp::Error::InvalidUtf8(_) => Error::Description,

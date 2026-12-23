@@ -384,12 +384,6 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
-msgid "Add a BluOS player"
-msgstr ""
-
-msgid "Add a BluOS player by address…"
-msgstr ""
-
 msgid "Add a condition before saving a query."
 msgstr "Add a condition before saving a query."
 
@@ -397,6 +391,9 @@ msgid "Add a condition: type a genre, artist, year…"
 msgstr ""
 
 msgid "Add a condition…"
+msgstr ""
+
+msgid "Add a device"
 msgstr ""
 
 msgid "Add a folder"
@@ -2926,6 +2923,9 @@ msgstr "Device sync"
 msgid "Device sync was cancelled. Its progress is saved for recovery."
 msgstr "Device sync was cancelled. Its progress is saved for recovery."
 
+msgid "Device type"
+msgstr ""
+
 msgid "Devices"
 msgstr "Devices"
 
@@ -5166,6 +5166,9 @@ msgstr ""
 msgid "Looked them up in your sources"
 msgstr ""
 
+msgid "Looking at that address…"
+msgstr ""
+
 msgid "Looking for files…"
 msgstr ""
 
@@ -5826,9 +5829,6 @@ msgstr ""
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
 msgstr ""
 
-msgid "No BluOS player answered at that address."
-msgstr ""
-
 msgid "No Home modules are available for this source."
 msgstr ""
 
@@ -5903,6 +5903,9 @@ msgstr ""
 
 msgid "No credits available"
 msgstr "No credits available"
+
+msgid "No device of that type answered at that address."
+msgstr ""
 
 msgid "No devices found"
 msgstr ""
@@ -6202,6 +6205,9 @@ msgid "Not installed"
 msgstr ""
 
 msgid "Not known yet: measuring"
+msgstr ""
+
+msgid "Not listed? Add it manually…"
 msgstr ""
 
 msgid "Not now"
@@ -9406,6 +9412,9 @@ msgstr ""
 msgid "Text"
 msgstr ""
 
+msgid "That address could not be read."
+msgstr ""
+
 msgid "That answer does not belong to this window."
 msgstr ""
 
@@ -10925,10 +10934,10 @@ msgstr "Type / version"
 msgid "Type a name and press Enter"
 msgstr ""
 
-msgid "Type the code"
+msgid "Type its IP address, its host name or its description URL. It works across networks and VLANs that can reach each other."
 msgstr ""
 
-msgid "Type the player's IP address, like 192.168.0.20."
+msgid "Type the code"
 msgstr ""
 
 msgid "Type the player's IP address. Your router and the BluOS app both show it."

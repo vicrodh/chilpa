@@ -58,14 +58,14 @@ Menu {
     onChosen: (index) => {
         if (preview) return
         const entry = entries[index]
-        if (entry.act === "address") { address.open(); return }
+        if (entry.act === "address") { address.types = entry.types || []; address.open(); return }
         Cast.act(entry.act, entry.protocol || "", entry.id || "")
     }
     // The menu gave way to the dialog; it comes back to show what answered.
     CastAddress {
         id: address
-        onGiven: (text) => {
-            Cast.act("add-address", "bluos", text)
+        onGiven: (type, text) => {
+            Cast.act("add-address", type, text)
             if (picker.invokingControl) picker.show(picker.invokingControl)
         }
     }

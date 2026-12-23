@@ -1,6 +1,7 @@
 //! Remembered network endpoints. Identity and descriptors are durable,
 //! locators are replaceable hints and presence lives only in this process.
 //! No queue, session or audio output is owned here.
+mod adding;
 mod controller;
 mod document;
 mod lan;

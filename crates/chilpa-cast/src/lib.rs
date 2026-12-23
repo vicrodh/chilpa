@@ -4,6 +4,7 @@ pub mod dlna;
 pub mod chromecast;
 pub mod discovery;
 pub mod end;
+pub mod manual;
 pub mod media_server;
 pub mod registry;
 pub mod trace;

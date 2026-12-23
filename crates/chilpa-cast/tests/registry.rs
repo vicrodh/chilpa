@@ -1,6 +1,6 @@
 //! The registry against a network that answers only when the test lets it,
 //! with the clock in the test's hands. No renderer on the LAN is needed.
-use chilpa_cast::{discovery::Sighting, registry::*, Device, Error, Kind, Result};
+use chilpa_cast::{discovery::Sighting, manual::Place, registry::*, Device, Error, Kind, Result};
 use std::{collections::HashMap, path::Path, sync::{atomic::{AtomicBool, Ordering}, Arc, Condvar, Mutex}, time::{Duration, Instant, SystemTime}};
 
 #[derive(Default)]
@@ -583,13 +583,58 @@ fn an_address_given_by_hand_enters_the_list_or_says_nobody_answered() {
     let mut bench = Bench::new(None, &fixture);
     let device = player("00:00:5e:00:53:02", "Attic", "192.0.2.4:11000");
     let url = device.description.clone();
-    assert!(bench.controller.add(url.clone()));
+    assert!(bench.controller.add(Place::typed(Kind::Bluos, "192.0.2.4").unwrap()));
+    assert!(bench.controller.adding());
     bench.settle();
+    assert!(!bench.controller.adding());
     assert!(bench.controller.notices().unanswered && bench.names().is_empty());
     fixture.edit(|w| { w.at.insert(url.clone(), device); });
-    assert!(bench.controller.add(url));
+    assert!(bench.controller.add(Place::typed(Kind::Bluos, "192.0.2.4").unwrap()));
     bench.settle();
     assert!(!bench.controller.notices().unanswered);
     assert_eq!(bench.names(), ["Attic"]);
     assert_eq!(bench.connects(), 0, "adding a player never connects it");
+}
+/// A bench whose network knows Attic and holds the first address typed, which nobody answers at.
+fn held_add() -> (Arc<Fixture>, Bench) {
+    let (fixture, mut bench) = found(None);
+    let attic = player("00:00:5e:00:53:02", "Attic", "192.0.2.4:11000");
+    fixture.edit(|w| { w.at.insert(attic.description.clone(), attic); w.hold_describe = true; });
+    let asked = fixture.count("describe");
+    assert!(bench.controller.add(Place::typed(Kind::Bluos, "192.0.2.9").unwrap()));
+    bench.pump();
+    let limit = Instant::now() + Duration::from_secs(5);
+    while fixture.count("describe") == asked { assert!(Instant::now() < limit); std::thread::sleep(Duration::from_millis(3)); }
+    (fixture, bench)
+}
+#[test]
+fn only_the_last_address_typed_says_whether_somebody_answered() {
+    let (fixture, mut bench) = held_add();
+    assert!(bench.controller.add(Place::typed(Kind::Bluos, "192.0.2.4").unwrap()));
+    bench.step();
+    assert_eq!(bench.controller.load().adds, 1, "one at a time");
+    fixture.edit(|w| w.hold_describe = false);
+    bench.settle();
+    assert!(bench.names().contains(&"Attic".to_string()));
+    assert!(!bench.controller.notices().unanswered, "the address that was replaced has nothing to say");
+}
+#[test]
+fn an_address_being_looked_at_takes_no_place_from_the_checks() {
+    let (fixture, mut bench) = held_add();
+    assert_eq!(bench.controller.load().probes, 0);
+    assert!(bench.controller.adding());
+    fixture.edit(|w| w.hold_describe = false);
+    bench.settle();
+    assert!(bench.controller.notices().unanswered);
+}
+#[test]
+fn leaving_the_network_ends_the_look_and_closing_the_picker_does_not() {
+    let (fixture, mut bench) = held_add();
+    bench.close();
+    assert!(bench.controller.adding(), "it was asked for, picker or not");
+    bench.controller.set_online(false);
+    assert!(!bench.controller.adding());
+    fixture.edit(|w| w.hold_describe = false);
+    bench.settle();
+    assert!(!bench.controller.notices().unanswered, "what was cancelled says nothing");
 }

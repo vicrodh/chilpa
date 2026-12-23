@@ -385,12 +385,6 @@ msgstr "Активные модули"
 msgid "Add"
 msgstr "Добавить"
 
-msgid "Add a BluOS player"
-msgstr "Добавить проигрыватель BluOS"
-
-msgid "Add a BluOS player by address…"
-msgstr "Добавить проигрыватель BluOS по адресу…"
-
 msgid "Add a condition before saving a query."
 msgstr "Добавьте условие перед сохранением запроса."
 
@@ -399,6 +393,9 @@ msgstr "Добавить условие: введите жанр, исполни
 
 msgid "Add a condition…"
 msgstr "Добавить условие…"
+
+msgid "Add a device"
+msgstr "Добавить устройство"
 
 msgid "Add a folder"
 msgstr "Добавить папку"
@@ -2929,6 +2926,9 @@ msgstr "Синхронизация устройства"
 msgid "Device sync was cancelled. Its progress is saved for recovery."
 msgstr "Синхронизация устройства отменена. Прогресс сохранён для восстановления."
 
+msgid "Device type"
+msgstr "Тип устройства"
+
 msgid "Devices"
 msgstr ""
 
@@ -5176,6 +5176,9 @@ msgstr "Поиск в вашей библиотеке выполнен"
 msgid "Looked them up in your sources"
 msgstr "Поиск в ваших источниках выполнен"
 
+msgid "Looking at that address…"
+msgstr "Проверка этого адреса…"
+
 msgid "Looking for files…"
 msgstr "Поиск файлов…"
 
@@ -5836,9 +5839,6 @@ msgstr "Нет"
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
 msgstr ""
 
-msgid "No BluOS player answered at that address."
-msgstr "По этому адресу не ответил ни один проигрыватель BluOS."
-
 msgid "No Home modules are available for this source."
 msgstr "Для этого источника нет модулей главной страницы."
 
@@ -5913,6 +5913,9 @@ msgstr "Нет обложки для копирования: {}"
 
 msgid "No credits available"
 msgstr "Сведения об авторах недоступны"
+
+msgid "No device of that type answered at that address."
+msgstr "По этому адресу не ответило ни одно устройство такого типа."
 
 msgid "No devices found"
 msgstr "Устройства не найдены"
@@ -6213,6 +6216,9 @@ msgstr ""
 
 msgid "Not known yet: measuring"
 msgstr "Пока неизвестно: идёт измерение"
+
+msgid "Not listed? Add it manually…"
+msgstr "Нет в списке? Добавьте вручную…"
 
 msgid "Not now"
 msgstr "Не сейчас"
@@ -9427,6 +9433,9 @@ msgstr "Проверяем подключение"
 msgid "Text"
 msgstr "Текст"
 
+msgid "That address could not be read."
+msgstr "Не удалось распознать этот адрес."
+
 msgid "That answer does not belong to this window."
 msgstr "Этот ответ не относится к этому окну."
 
@@ -10948,11 +10957,11 @@ msgstr "Тип / версия"
 msgid "Type a name and press Enter"
 msgstr "Введите название и нажмите Enter"
 
+msgid "Type its IP address, its host name or its description URL. It works across networks and VLANs that can reach each other."
+msgstr "Введите IP-адрес, имя хоста или URL описания устройства. Это работает между сетями и VLAN, которые доступны друг другу."
+
 msgid "Type the code"
 msgstr "Введите код"
-
-msgid "Type the player's IP address, like 192.168.0.20."
-msgstr "Введите IP-адрес проигрывателя, например 192.168.0.20."
 
 msgid "Type the player's IP address. Your router and the BluOS app both show it."
 msgstr "Введите IP-адрес проигрывателя. Его показывают роутер и приложение BluOS."

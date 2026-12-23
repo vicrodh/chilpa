@@ -11,6 +11,7 @@ simulated = ["chilpa-bluos/simulated"]
 
 [dependencies]
 chilpa-bluos.workspace = true
+chilpa-upnp-locate.workspace = true
 chilpa-i18n.workspace = true
 # Device names count up: "Room 2" before "Room 10".
 chilpa-collate.workspace = true

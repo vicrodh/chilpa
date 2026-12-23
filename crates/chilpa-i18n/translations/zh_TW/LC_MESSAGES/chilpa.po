@@ -391,12 +391,6 @@ msgstr "使用中模組"
 msgid "Add"
 msgstr "新增"
 
-msgid "Add a BluOS player"
-msgstr "新增 BluOS 播放器"
-
-msgid "Add a BluOS player by address…"
-msgstr "依位址新增 BluOS 播放器…"
-
 msgid "Add a condition before saving a query."
 msgstr "儲存查詢前請先新增條件。"
 
@@ -405,6 +399,9 @@ msgstr "新增條件：輸入類型、演出者、年份…"
 
 msgid "Add a condition…"
 msgstr "新增條件…"
+
+msgid "Add a device"
+msgstr "新增裝置"
 
 msgid "Add a folder"
 msgstr "新增資料夾"
@@ -2931,6 +2928,9 @@ msgstr "裝置同步"
 msgid "Device sync was cancelled. Its progress is saved for recovery."
 msgstr "裝置同步已取消。進度已儲存以供復原。"
 
+msgid "Device type"
+msgstr "裝置類型"
+
 msgid "Devices"
 msgstr "裝置"
 
@@ -5164,6 +5164,9 @@ msgstr "已在您的音樂庫中尋找"
 msgid "Looked them up in your sources"
 msgstr "已在您的來源中尋找"
 
+msgid "Looking at that address…"
+msgstr "正在檢查該位址…"
+
 msgid "Looking for files…"
 msgstr "正在尋找檔案…"
 
@@ -5824,9 +5827,6 @@ msgstr "否"
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
 msgstr "尚未安裝 ASIO 驅動程式。DAC 製造商通常會提供專屬驅動程式；透過該驅動程式，1-bit 音訊便能以原生方式傳送至 DAC。"
 
-msgid "No BluOS player answered at that address."
-msgstr "該位址沒有 BluOS 播放器回應。"
-
 msgid "No Home modules are available for this source."
 msgstr "此來源無可用的首頁模組。"
 
@@ -5901,6 +5901,9 @@ msgstr "沒有可複製的封面：{}"
 
 msgid "No credits available"
 msgstr "無製作人員資訊"
+
+msgid "No device of that type answered at that address."
+msgstr "該位址沒有此類型的裝置回應。"
 
 msgid "No devices found"
 msgstr "未找到裝置"
@@ -6201,6 +6204,9 @@ msgstr "尚未安裝"
 
 msgid "Not known yet: measuring"
 msgstr "尚未得知：測量中"
+
+msgid "Not listed? Add it manually…"
+msgstr "不在清單中？手動新增…"
 
 msgid "Not now"
 msgstr "暫不"
@@ -9393,6 +9399,9 @@ msgstr "正在測試連線"
 msgid "Text"
 msgstr "文字"
 
+msgid "That address could not be read."
+msgstr "無法讀取該位址。"
+
 msgid "That answer does not belong to this window."
 msgstr "該回應不屬於此視窗。"
 
@@ -10910,11 +10919,11 @@ msgstr "類型 / 版本"
 msgid "Type a name and press Enter"
 msgstr "輸入名稱後按 Enter"
 
+msgid "Type its IP address, its host name or its description URL. It works across networks and VLANs that can reach each other."
+msgstr "輸入裝置的 IP 位址、主機名稱或描述檔 URL。只要網路或 VLAN 之間可以互通，就能使用。"
+
 msgid "Type the code"
 msgstr "輸入代碼"
-
-msgid "Type the player's IP address, like 192.168.0.20."
-msgstr "請輸入播放器的 IP 位址，例如 192.168.0.20。"
 
 msgid "Type the player's IP address. Your router and the BluOS app both show it."
 msgstr "請輸入播放器的 IP 位址。路由器和 BluOS 應用程式都會顯示。"

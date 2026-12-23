@@ -1,6 +1,6 @@
 //! The output menu is built beside the session, as with the track action menu.
 use crate::Chilpa;
-use chilpa_cast::{registry::{protocol_name, EndpointKey, Presence, Unusable}, Kind};
+use chilpa_cast::{manual::KINDS, registry::{protocol_name, EndpointKey, Presence, Unusable}, Kind};
 use chilpa_i18n as i18n;
 use serde_json::{json, Value};
 
@@ -72,8 +72,17 @@ impl Chilpa {
                 entries.push(json!({"text": text, "note": true}));
             }
         }
-        // Discovery does not get through every network: an address does.
-        entries.push(json!({"act": "address", "text": i18n::t("Add a BluOS player by address…"), "enabled": !self.offline()}));
+        // Discovery does not get through every network: an address does. One
+        // row for every kind, which the dialog asks for.
+        let types: Vec<_> = KINDS.iter().map(|kind| {
+            let (hint, example) = match kind {
+                Kind::Bluos => (i18n::t("Type the player's IP address. Your router and the BluOS app both show it."), "192.168.0.20"),
+                _ => (i18n::t("Type its IP address, its host name or its description URL. It works across networks and VLANs that can reach each other."), "192.168.0.20"),
+            };
+            json!({"id": protocol_name(*kind), "name": kind.title(), "hint": hint, "example": example})
+        }).collect();
+        entries.push(json!({"act": "address", "text": i18n::t("Not listed? Add it manually…"), "types": types, "enabled": !self.offline()}));
+        if inventory.adding() { entries.push(json!({"text": i18n::t("Looking at that address…"), "note": true})); }
         entries.push(json!({"separator": true}));
         let searching = inventory.searching();
         entries.push(json!({"act": "discover", "text": if searching { i18n::t("Searching for devices…") } else { i18n::t("Search for devices") }, "enabled": !searching && !self.offline(), "keepOpen": true}));
@@ -85,7 +94,7 @@ impl Chilpa {
             (notices.kept == Some(Unusable::Unreadable), i18n::mark("The saved device list could not be read. Changes will not be saved.")),
             (notices.unsaved, i18n::mark("The device list could not be saved.")),
             (notices.full, i18n::mark("The device list is full. Forget a device to add another.")),
-            (notices.unanswered, i18n::mark("No BluOS player answered at that address.")),
+            (notices.unanswered, i18n::mark("No device of that type answered at that address.")),
             (notices.search_failed, i18n::mark("The search for devices failed.")),
         ];
         let mut notes: Vec<_> = told.into_iter().filter(|(shown, _)| *shown).map(|(_, text)| i18n::t(text)).collect();
