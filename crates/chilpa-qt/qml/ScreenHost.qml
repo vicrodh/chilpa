@@ -71,7 +71,7 @@ PageTransition {
         case "search": return searchResults
         case "stats": return stats
         case "tags": return tags
-        case "slopLists": case "blacklist": return loadedScreen
+        case "slopLists": case "blacklist": case "smartPlaylist": return loadedScreen
         case "listeningHistory": case "listeningRecap": case "listeningRanking": return listening
         case "source": return source
         case "sourceEntry": return medium ? mediaDetail : sourceEntry
@@ -111,7 +111,7 @@ PageTransition {
     Component { id: tags; TagsScreen {} }
     // AI Lists and the blacklist are read from their files on their routes: the window does not
     // compile them at start (ADR-018), and AI Lists exists only while its plugin runs.
-    Component { id: loadedScreen; Loader { readonly property var scrollView: item ? item.scrollView : null; source: ({ slopLists: "qrc:/qt/qml/app/chilpa/slop/lists/qml/Screens/SlopListsScreen.qml", blacklist: "qrc:/qt/qml/app/chilpa/blacklist/qml/Screens/BlacklistScreen.qml" })[(parent?.pageRoute || "").split("\u001f")[1]] || "" } }
+    Component { id: loadedScreen; Loader { readonly property int routeId: host.routeIdOf(parent); readonly property var scrollView: item ? item.scrollView : null; source: ({ slopLists: "qrc:/qt/qml/app/chilpa/slop/lists/qml/Screens/SlopListsScreen.qml", blacklist: "qrc:/qt/qml/app/chilpa/blacklist/qml/Screens/BlacklistScreen.qml", smartPlaylist: "qrc:/qt/qml/app/chilpa/smart/lists/qml/Screens/SmartPlaylistScreen.qml" })[(parent?.pageRoute || "").split("\u001f")[1]] || "" } }
     Component { id: listening; ListeningPage { page: parent?.pageRoute || ""; routeKey: host.routeKeyOf(parent) } }
     Component { id: source; SourceScreen { routeKey: host.routeKeyOf(parent) } }
     Component { id: mediaSource; MediaSourceScreen { routeKey: host.routeKeyOf(parent) } }
@@ -123,6 +123,7 @@ PageTransition {
     // The one add-to-playlist picker; the menus only ask for it.
     PlaylistGive { anchors.fill: parent }
     AnalysisOffer {}
-    // The one tag editor; the menus only ask for it.
+    // The one tag editor and the one of smart playlists; the menus only ask for them.
     TagEditorHost {}
+    Loader { source: "qrc:/qt/qml/app/chilpa/smart/lists/qml/Patterns/SmartListsHost.qml" }
 }

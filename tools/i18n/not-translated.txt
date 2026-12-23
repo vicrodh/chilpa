@@ -32,3 +32,5 @@ E
 AI
 # A work's mark in the metadata editor is a fixed W; the work's name shows on hover.
 W
+# The dash between the two ends of a range.
+–

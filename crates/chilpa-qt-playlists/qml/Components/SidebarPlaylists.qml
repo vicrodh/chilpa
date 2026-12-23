@@ -22,6 +22,9 @@ Item {
     function fold(value) { folded = value; SettingsModel.keep("ui.playlists.collapsed", String(value)) }
     function clearFilter() { filter.text = "" }
     signal playlistOpened()
+    // What the smart playlists have to share, and what they take of it.
+    property real smartRoom: height
+    readonly property real smartHeight: smart.showing ? smart.height + Metrics.gap6 : 0 // derived: the block and its gap
 
     property string order: SettingsModel.kept("ui.playlists.order") || "name"
     property bool ascending: SettingsModel.kept("ui.playlists.ascending") !== "false"
@@ -87,11 +90,22 @@ Item {
         Keys.onEscapePressed: text = ""
     }
 
+    SidebarSmartLists {
+        id: smart
+        anchors.top: filter.bottom
+        anchors.topMargin: Metrics.gap6
+        width: parent.width
+        visible: !section.folded
+        query: filter.text
+        room: section.smartRoom
+        onListOpened: section.playlistOpened()
+    }
+
     ListView {
         id: view
         objectName: "sidebarPlaylistList"
         visible: !section.folded
-        anchors.top: filter.bottom
+        anchors.top: smart.showing ? smart.bottom : filter.bottom
         anchors.topMargin: Metrics.gap6
         anchors.bottom: parent.bottom
         width: parent.width
@@ -192,9 +206,9 @@ Item {
     SidebarPlaylistDrop { id: drop; objectName: "sidebarPlaylistDrop"; anchors.fill: view; enabled: view.visible; rows: view }
 
     Text {
-        visible: !section.folded && section.rows.length === 0 && filter.text === "" && filter.y + filter.height + Metrics.gap10 + implicitHeight <= section.height
-        anchors.top: filter.bottom
-        anchors.topMargin: Metrics.gap10
+        visible: !section.folded && section.rows.length === 0 && filter.text === "" && y + implicitHeight <= section.height
+        anchors.top: view.top
+        anchors.topMargin: Metrics.gap4
         x: Metrics.navItemPadding
         width: parent.width - x
         wrapMode: Text.Wrap

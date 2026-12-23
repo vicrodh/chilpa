@@ -77,6 +77,7 @@ members = [
     "crates/chilpa-qt-stats",
     "crates/chilpa-qt-tags",
     "crates/chilpa-qt-blacklist",
+    "crates/chilpa-qt-smart-lists",
     "crates/chilpa-qt-slop-lists",
     "crates/chilpa-qt-folders",
     "crates/chilpa-qt-gallery",
@@ -169,6 +170,7 @@ chilpa-qt-about = { path = "crates/chilpa-qt-about" }
 chilpa-qt-stats = { path = "crates/chilpa-qt-stats" }
 chilpa-qt-tags = { path = "crates/chilpa-qt-tags" }
 chilpa-qt-blacklist = { path = "crates/chilpa-qt-blacklist" }
+chilpa-qt-smart-lists = { path = "crates/chilpa-qt-smart-lists" }
 chilpa-qt-slop-lists = { path = "crates/chilpa-qt-slop-lists" }
 chilpa-qt-folders = { path = "crates/chilpa-qt-folders" }
 chilpa-qt-gallery = { path = "crates/chilpa-qt-gallery" }

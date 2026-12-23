@@ -1,0 +1,145 @@
+import QtQuick
+import QtTest
+import app.chilpa
+import app.chilpa.playlists
+import app.chilpa.smart.lists
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "../../qml/Patterns"
+import "../../qml/Screens"
+import "../../qml/Components"
+import "qrc:/qt/qml/app/chilpa/playlists/qml/Components"
+
+// Where smart playlists are met: their page runs the rules once per visit,
+// the block above the playlists runs none, and the questions their menus ask
+// are loaded only when asked.
+TestCase {
+    id: test
+    name: "SmartPlaces"
+    when: windowShown
+    visible: true
+    width: 1100
+    height: 800
+
+    Component { id: pageOf; SmartPlaylistScreen { width: 1100; height: 800; listId: 3 } }
+    Component { id: hostOf; SmartListsHost {} }
+    Component { id: blockOf; SmartListBlock { width: 240 } }
+    Component { id: sidebarOf; SidebarPlaylists { width: 240; height: 600 } }
+    Component { id: flyoutOf; PlaylistsFlyout {} }
+    Component { id: routedOf; Item { property int routeId: 3; SmartPlaylistScreen { objectName: "routed"; width: 1100; height: 800 } } }
+
+    readonly property var evening: ({ id: 3, name: "Evening", description: "", visible: true, mode: "All of these", rules: ["Genre is Jazz", "Year is 1960"], bounds: ["Artist: A to Z"], error: "" })
+    readonly property var tucked: ({ id: 4, name: "Tucked", description: "", visible: false, mode: "", rules: [], bounds: [], error: "" })
+
+    function init() {
+        SmartLists.asked = []
+        SmartLists.lists = []
+        SmartLists.page = ""
+        SmartLists.loading = false
+        Navigation.went = []
+    }
+
+    function test_a_page_runs_its_rules_once_and_says_what_chose_them() {
+        const page = createTemporaryObject(pageOf, test)
+        compare(SmartLists.asked, ["open:3"])
+        SmartLists.page = JSON.stringify(Object.assign({ at: 1796003924, count: 2, matched: 2, duration_ms: 1000, empty: "", covers: [] }, evening))
+        const hero = findChild(page, "smartHero")
+        compare(hero.name, "Evening")
+        verify(hero.description.indexOf("Genre is Jazz · Year is 1960") >= 0)
+        verify(hero.meta.indexOf("Evaluated") >= 0)
+        verify(!findChild(page, "smartNothing").visible)
+        // The library changing under an open page runs nothing.
+        Library.contentRev++
+        compare(SmartLists.asked, ["open:3"])
+        findChild(page, "playlistPlay").clicked()
+        findChild(page, "smartRefresh").clicked()
+        compare(SmartLists.asked, ["open:3", "play:3", "refresh"])
+        const visit = page.visit
+        page.destroy()
+        tryVerify(() => SmartLists.asked.indexOf("leave:" + visit) >= 0)
+    }
+
+    function test_a_page_being_left_does_not_follow_the_window() {
+        const host = createTemporaryObject(routedOf, test)
+        compare(SmartLists.asked, ["open:3"])
+        const before = Navigation.routeId
+        Navigation.routeId = 7
+        compare(SmartLists.asked, ["open:3"])
+        Navigation.routeId = before
+    }
+
+    function test_the_playlists_keep_their_rows_under_the_block() {
+        const before = Playlists.catalog
+        SmartLists.lists = [evening]
+        SmartLists.rev++
+        Playlists.catalog = { folders: [], playlists: [{ id: 12, name: "Road", source: "", provider: "", mixed: false, visible_sidebar: true, track_count: 4, artwork_path: "", covers: [], custom_position: 0, updated_at: 1 }] }
+        const flyout = createTemporaryObject(flyoutOf, test)
+        flyout.open()
+        const rows = findChild(flyout.contentItem, "sidebarPlaylistList")
+        tryVerify(() => findChild(flyout.contentItem, "smartListRow") !== null)
+        tryVerify(() => rows.count > 0 && rows.height >= Metrics.playlistRowHeight - 1)
+        flyout.close()
+        Playlists.catalog = before
+    }
+
+    function test_an_empty_page_says_why() {
+        const page = createTemporaryObject(pageOf, test)
+        SmartLists.page = JSON.stringify(Object.assign({ at: 1, count: 0, matched: 0, duration_ms: 0, empty: "No track meets this rule", covers: [] }, evening))
+        compare(findChild(page, "smartNothing").text, "No track meets this rule")
+        verify(!findChild(page, "playlistPlay").visible)
+        SmartLists.page = '{"id": 0}'
+        compare(findChild(page, "smartNothing").text, "that list is gone")
+        verify(!findChild(page, "smartRefresh").visible)
+    }
+
+    function test_the_block_shows_what_there_is_and_runs_nothing() {
+        const block = createTemporaryObject(blockOf, test)
+        verify(!block.visible, "no lists, no block")
+        SmartLists.lists = [evening, tucked]
+        SmartLists.rev++
+        verify(block.visible)
+        compare(block.shown.map(list => list.name), ["Evening"])
+        block.everything = true
+        compare(block.shown.length, 2)
+        block.query = "tuck"
+        compare(block.shown.map(list => list.name), ["Tucked"])
+        compare(SmartLists.asked, [])
+    }
+
+    function test_the_sidebar_opens_one_and_its_menu_acts_on_it() {
+        SmartLists.lists = [evening]
+        SmartLists.rev++
+        const sidebar = createTemporaryObject(sidebarOf, test)
+        tryVerify(() => findChild(sidebar, "smartListRow") !== null)
+        const row = findChild(sidebar, "smartListRow")
+        mouseClick(row, 40, row.height / 2)
+        compare(Navigation.page, "smartPlaylist")
+        compare(Navigation.selectedId, 3)
+        mouseClick(row, 40, row.height / 2, Qt.RightButton)
+        const block = findChild(sidebar, "smartListBlock")
+        const menu = findChild(sidebar, "smartListMenu")
+        tryCompare(menu, "opened", true)
+        const acts = menu.entries.map(entry => entry.act)
+        menu.chosen(acts.indexOf("shuffle"))
+        menu.chosen(acts.indexOf("visible"))
+        menu.chosen(acts.indexOf("down"))
+        compare(SmartLists.asked, ["shuffle:3", "visible:3:false", "move:3:1"])
+        menu.close()
+    }
+
+    function test_the_host_loads_each_piece_when_it_is_asked_for() {
+        const host = createTemporaryObject(hostOf, test)
+        const editor = findChild(host, "smartEditorLoader")
+        verify(!editor.active, "a window without smart playlists builds no editor")
+        SmartLists.editAsked(0, "")
+        tryVerify(() => editor.item && editor.item.opened)
+        editor.item.saved(9)
+        compare(Navigation.page, "smartPlaylist")
+        compare(Navigation.selectedId, 9)
+        editor.item.close()
+        SmartLists.removed(9)
+        compare(Navigation.went, ["forgot", "smartPlaylist", 9])
+        SmartLists.frozen('{"id": 21, "error": ""}')
+        compare(Navigation.page, "playlist")
+        compare(Navigation.selectedId, 21)
+    }
+}

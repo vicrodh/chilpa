@@ -4,54 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-msgid "Add a BluOS player"
-msgstr "BluOS プレーヤーを追加"
-
-msgid "Add a BluOS player by address…"
-msgstr "アドレスで BluOS プレーヤーを追加…"
-
-msgid "Another app is using this player now. Chilpa disconnected from it."
-msgstr "別のアプリがこのプレーヤーを使用しています。Chilpa は接続を解除しました。"
-
-msgid "BluOS (experimental)"
-msgstr "BluOS（実験的）"
-
-msgid "No BluOS player answered at that address."
-msgstr "そのアドレスで応答した BluOS プレーヤーはありません。"
-
-msgid "Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."
-msgstr "ステレオペアのプレーヤーは WAV の曲を開始直後に停止します。この曲を FLAC で再生するか、ペアを解除してください。"
-
-msgid "Type the player's IP address, like 192.168.0.20."
-msgstr "プレーヤーの IP アドレスを入力してください（例: 192.168.0.20）。"
-
-msgid "Type the player's IP address. Your router and the BluOS app both show it."
-msgstr "プレーヤーの IP アドレスを入力してください。ルーターと BluOS アプリで確認できます。"
-
-msgid "Asking your servers"
-msgstr "サーバーに問い合わせ中"
-
-msgid "Downloading from your servers…"
-msgstr "サーバーからダウンロード中…"
-
-msgid "It needs {} and has {} free."
-msgstr "必要な容量は {}、空き容量は {} です。"
-
-msgid "Playlists from streaming services do not go to a device."
-msgstr "ストリーミングサービスのプレイリストはデバイスに転送できません。"
-
-msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
-msgstr "一部の曲をサーバーからダウンロードできませんでした。デバイスは変更されていません。これらの曲を除いて続けるにはもう一度確認してください。"
-
-msgid "The download was cancelled. The device was not changed."
-msgstr "ダウンロードをキャンセルしました。デバイスは変更されていません。"
-
-msgid "The temporary folder for the music of your servers could not be written."
-msgstr "サーバーの音楽用の一時フォルダーに書き込めませんでした。"
-
-msgid "This computer does not have enough space to download this music before copying it."
-msgstr "このコンピューターには、コピー前にこの音楽をダウンロードするための空き容量がありません。"
-
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」には今日は何もありません"
 
@@ -232,6 +184,9 @@ msgstr "以前に選んだフォルダ"
 msgid "A folder you choose, on this computer or on a drive"
 msgstr "このコンピューター上またはドライブ内の、選んだフォルダー"
 
+msgid "A group without rules changes nothing."
+msgstr "ルールのないグループは結果に影響しません。"
+
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
 
@@ -250,6 +205,9 @@ msgstr "このメモリーの名前"
 msgid "A new version of Chilpa is available."
 msgstr "Chilpaの新しいバージョンがあります。"
 
+msgid "A newer Chilpa wrote these rules, and this one cannot read them."
+msgstr "これらのルールは新しいバージョンのChilpaで作成されたため、このバージョンでは読み込めません。"
+
 msgid "A newer Chilpa wrote this sidecar."
 msgstr ""
 
@@ -267,6 +225,9 @@ msgstr "受信機はネットワーク経由で再生します。物理DACの情
 
 msgid "A road trip through 70s Brazilian funk, no ballads"
 msgstr "70年代のブラジリアン・ファンクでドライブ旅行、バラードはなしで"
+
+msgid "A rule asks for a tempo and no track has been analyzed yet."
+msgstr "テンポを条件にしたルールがありますが、まだ解析済みのトラックがありません。"
 
 msgid "A saved query already has that name."
 msgstr "同じ名前のクエリがすでにあります。"
@@ -305,11 +266,20 @@ msgstr "これはファイルではなくサイドカーが設定しています
 msgid "A small icon on the status says whether the track plays or is paused."
 msgstr "ステータスの小さなアイコンで、再生中か一時停止中かを示します。"
 
+msgid "A smart playlist has no rule for “{}”."
+msgstr "スマートプレイリストには「{}」に対応するルールがありません。"
+
+msgid "A smart playlist takes up to {} rules."
+msgstr "スマートプレイリストに設定できるルールは{}件までです。"
+
 msgid "A source's own cover, or the front cover the Cover Art Archive has of a local album, found by the file's MusicBrainz IDs or by the album's name. Local albums need MusicBrainz on."
 msgstr "ソース自身のカバー、またはローカルアルバムについて Cover Art Archive にあるフロントカバー。ファイルの MusicBrainz ID かアルバム名で探します。ローカルアルバムには MusicBrainz を有効にする必要があります。"
 
 msgid "A sync operation still uses this profile."
 msgstr "同期処理がまだこのプロファイルを使用しています。"
+
+msgid "A to Z"
+msgstr "昇順"
 
 msgid "A track counts once half of it has played, or four minutes. Listens made offline are sent later."
 msgstr "トラックは半分または4分再生された時点で1回として数えられます。オフラインでの再生は後で送信されます。"
@@ -413,6 +383,12 @@ msgstr "有効なモジュール"
 msgid "Add"
 msgstr "追加"
 
+msgid "Add a BluOS player"
+msgstr "BluOS プレーヤーを追加"
+
+msgid "Add a BluOS player by address…"
+msgstr "アドレスで BluOS プレーヤーを追加…"
+
 msgid "Add a condition before saving a query."
 msgstr "保存する前に条件を追加してください。"
 
@@ -467,6 +443,9 @@ msgstr "ライブラリにフォルダーを追加"
 msgid "Add genres to existing values"
 msgstr ""
 
+msgid "Add group"
+msgstr "グループを追加"
+
 msgid "Add image"
 msgstr "画像を追加"
 
@@ -475,6 +454,9 @@ msgstr "新しいトラックのみ追加"
 
 msgid "Add reviewed proposal to pending changes"
 msgstr ""
+
+msgid "Add rule"
+msgstr "ルールを追加"
 
 msgid "Add server"
 msgstr "サーバーを追加"
@@ -515,11 +497,11 @@ msgstr "{}を追加"
 msgid "Added"
 msgstr "追加日"
 
+msgid "Added in the last 30 days"
+msgstr "過去30日間に追加"
+
 msgid "Added in the last 30 days: d, w, m or y"
 msgstr "過去30日に追加：d、w、m、y"
-
-msgid "Added this month"
-msgstr "今月追加"
 
 msgid "Added {}"
 msgstr "{}に追加"
@@ -620,6 +602,9 @@ msgstr "アルバムピーク"
 
 msgid "Album radio"
 msgstr "アルバムラジオ"
+
+msgid "Album rating"
+msgstr "アルバムの評価"
 
 msgid "Album review"
 msgstr "アルバムレビュー"
@@ -858,6 +843,9 @@ msgstr "別の Chilpa がこのライブラリを更新しています。完了�
 msgid "Another Chilpa process is updating this library. Try opening it again shortly."
 msgstr ""
 
+msgid "Another app is using this player now. Chilpa disconnected from it."
+msgstr "別のアプリがこのプレーヤーを使用しています。Chilpa は接続を解除しました。"
+
 msgid "Another device profile update is still running."
 msgstr "別のデバイスプロファイルの更新がまだ実行中です。"
 
@@ -1004,6 +992,9 @@ msgstr "Plex にコードを問い合わせています…"
 
 msgid "Asking for replacements, round {}"
 msgstr "{}回目の置き換えを依頼中"
+
+msgid "Asking your servers"
+msgstr "サーバーに問い合わせ中"
 
 msgid "Asking {} for {}"
 msgstr "{} に{}件を依頼中"
@@ -1308,6 +1299,9 @@ msgstr "ブロックしたアルバムは、アーティストが許可されて
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr "ブロックしたジャンルは、そのサブジャンルとともに、検索・ディスカバー・一覧に表示されません。"
 
+msgid "BluOS (experimental)"
+msgstr "BluOS（実験的）"
+
 msgid "Blurred art"
 msgstr "ぼかしアートワーク"
 
@@ -1411,6 +1405,9 @@ msgstr "バイパス · 元のサンプル"
 msgid "CD in {}"
 msgstr "{}内のCD"
 
+msgid "CD quality"
+msgstr "CD音質"
+
 msgid "CDs are not read outside Linux yet"
 msgstr "Linux以外ではまだCDを読み取れません"
 
@@ -1426,8 +1423,8 @@ msgstr "計算されたゲイン"
 msgid "Calculating…"
 msgstr "計算中…"
 
-msgid "Calm"
-msgstr "穏やか"
+msgid "Calm (50–95 BPM)"
+msgstr "ゆったり（50–95 BPM）"
 
 msgid "Can't see your DAC?"
 msgstr "DACが見つかりませんか？"
@@ -1612,6 +1609,9 @@ msgstr "アドレス、サーバーの設定で DLNA がオンになっている
 msgid "Check the beets environment in Settings before looking up metadata."
 msgstr ""
 
+msgid "Check the limit."
+msgstr "上限を確認してください。"
+
 msgid "Check the selected item and the changes described above. This action cannot be undone from Chilpa."
 msgstr ""
 
@@ -1620,6 +1620,9 @@ msgstr ""
 
 msgid "Check the user and the password or the API key, then go back and try again."
 msgstr "ユーザーとパスワード、または API キーを確認し、戻ってもう一度お試しください。"
+
+msgid "Check the value of {}."
+msgstr "「{}」の値を確認してください。"
 
 msgid "Checking available space"
 msgstr "空き容量を確認中"
@@ -1950,6 +1953,9 @@ msgstr "画像を選択"
 
 msgid "Choose an output class."
 msgstr ""
+
+msgid "Choose at least one source."
+msgstr "ソースを1つ以上選んでください。"
 
 msgid "Choose at least two different queues."
 msgstr "異なるキューを2つ以上選択してください。"
@@ -2836,6 +2842,9 @@ msgstr ""
 msgid "Delete sidecar"
 msgstr "サイドカーを削除"
 
+msgid "Delete smart playlist?"
+msgstr "スマートプレイリストを削除しますか？"
+
 msgid "Delete the folder “{}” from {}?"
 msgstr "{2}のフォルダー「{1}」を削除しますか？"
 
@@ -3127,6 +3136,9 @@ msgstr "エピソードをダウンロード中…"
 msgid "Downloading for offline listening"
 msgstr "オフライン再生用にダウンロード中"
 
+msgid "Downloading from your servers…"
+msgstr "サーバーからダウンロード中…"
+
 msgid "Downloading the verified installer…"
 msgstr ""
 
@@ -3190,6 +3202,9 @@ msgstr "各ファイルをコピーし、そのコピーに書き込んで読み
 msgid "Each request is billed to your account by the provider. AI Lists shows the tokens of every run. A local model costs nothing."
 msgstr "リクエストごとに、プロバイダーからあなたのアカウントに請求されます。AI Lists は実行ごとのトークン数を表示します。ローカルのモデルは無料です。"
 
+msgid "Each rule finds tracks, but none meets them all together."
+msgstr "各ルールに一致するトラックはありますが、すべてを同時に満たすトラックはありません。"
+
 msgid "Each selected hard-link path is replaced independently. Other hard-link paths keep their previous contents."
 msgstr ""
 
@@ -3225,6 +3240,12 @@ msgstr "シーン別リストを編集"
 
 msgid "Edit playlist"
 msgstr "プレイリストを編集"
+
+msgid "Edit rules…"
+msgstr "ルールを編集…"
+
+msgid "Edit smart playlist"
+msgstr "スマートプレイリストを編集"
 
 msgid "Edit tags…"
 msgstr "タグを編集…"
@@ -3342,6 +3363,9 @@ msgstr "エラー"
 
 msgid "Errors"
 msgstr "エラー"
+
+msgid "Evaluated {}"
+msgstr "評価日時：{}"
 
 msgid "Every 12 hours"
 msgstr "12時間ごと"
@@ -3495,6 +3519,9 @@ msgstr "ジャンルの表示設定の変更に失敗しました"
 
 msgid "Fantasia"
 msgstr "幻想曲"
+
+msgid "Fastest first"
+msgstr "速い順"
 
 msgid "Favorite"
 msgstr "お気に入り"
@@ -3737,9 +3764,6 @@ msgstr "歌詞を追従"
 msgid "Font"
 msgstr "フォント"
 
-msgid "For a long while"
-msgstr "じっくり長く"
-
 msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
 msgstr "サーバーの前でプロキシが独自のキー（アクセストークンや Cookie など）を求める場合に使います。このサーバーへのすべてのリクエストに付けて送られ、サインイン情報と同じく安全に保管されます。"
 
@@ -3820,9 +3844,6 @@ msgstr "設定メニューから"
 
 msgid "From that year on"
 msgstr "その年以降"
-
-msgid "From this week"
-msgstr "今週"
 
 msgid "From “{}” · {}"
 msgstr "「{}」 · {}"
@@ -4161,10 +4182,13 @@ msgid "High pass"
 msgstr "ハイパス"
 
 msgid "High resolution"
-msgstr "ハイレゾ音質"
+msgstr "ハイレゾ"
 
 msgid "High shelf"
 msgstr "ハイシェルフ"
+
+msgid "Highest first"
+msgstr "高い順"
 
 msgid "Highest frequency"
 msgstr ""
@@ -4267,9 +4291,6 @@ msgstr "リクエストを理解できませんでした。"
 
 msgid "I do not have permission to access this USB device."
 msgstr "このUSBデバイスにアクセスする権限がありません。"
-
-msgid "I do not know the list \"{}\""
-msgstr "リスト「{}」は見つかりません"
 
 msgid "I have reviewed the changes and want to continue."
 msgstr ""
@@ -4641,8 +4662,14 @@ msgstr "今は応答がありません。戻ってきたらもう一度お試し
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "このフォルダーは読み取られず、保存時に除外されます。外して、曲が入っているフォルダーを選んでください。"
 
+msgid "It keeps the tracks the rules choose now, and the rules do not change it again."
+msgstr "現在ルールに一致しているトラックを保存します。以後、ルールによって変わることはありません。"
+
 msgid "It may have been revoked or mistyped. Nothing was sent besides the check."
 msgstr "キーが無効になったか、入力を間違えた可能性があります。確認以外は何も送信していません。"
+
+msgid "It needs {} and has {} free."
+msgstr "必要な容量は {}、空き容量は {} です。"
 
 msgid "It offers {} music library."
 msgid_plural "It offers {} music libraries."
@@ -4844,6 +4871,9 @@ msgstr "終了日"
 msgid "Last file changed: {}"
 msgstr ""
 
+msgid "Last played"
+msgstr "最後の再生"
+
 msgid "Last playlist"
 msgstr "前回のプレイリスト"
 
@@ -4876,6 +4906,9 @@ msgstr "最新リリース"
 
 msgid "Latest run"
 msgstr "直近の実行"
+
+msgid "Least first"
+msgstr "少ない順"
 
 msgid "Leave a label out: a minus means not"
 msgstr "レーベルを除外：マイナスは「以外」"
@@ -4960,6 +4993,9 @@ msgstr "お気に入りに追加"
 
 msgid "Like cursor track"
 msgstr "カーソル位置のトラックをお気に入りに追加"
+
+msgid "Limit to"
+msgstr "上限"
 
 msgid "Limiter"
 msgstr ""
@@ -5078,6 +5114,12 @@ msgstr "出力デバイスをロック"
 msgid "Logs"
 msgstr "ログ"
 
+msgid "Long tracks (8+ min)"
+msgstr "長いトラック（8分以上）"
+
+msgid "Longest first"
+msgstr "長い順"
+
 msgid "Look"
 msgstr "見た目"
 
@@ -5161,6 +5203,9 @@ msgstr "ローシェルフ"
 
 msgid "Lower the count"
 msgstr "減らす"
+
+msgid "Lowest first"
+msgstr "低い順"
 
 msgid "Lowest frequency"
 msgstr ""
@@ -5474,6 +5519,12 @@ msgstr ""
 msgid "Most at {}:00"
 msgstr "{}:00が最多"
 
+msgid "Most first"
+msgstr "多い順"
+
+msgid "Most per artist"
+msgstr "アーティストごとの上限"
+
 msgid "Most played"
 msgstr "再生回数順"
 
@@ -5711,6 +5762,9 @@ msgstr ""
 msgid "New request"
 msgstr "新しいリクエスト"
 
+msgid "New smart playlist"
+msgstr "新規スマートプレイリスト"
+
 msgid "New tab"
 msgstr "新しいタブ"
 
@@ -5752,6 +5806,9 @@ msgstr "いいえ"
 
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
 msgstr ""
+
+msgid "No BluOS player answered at that address."
+msgstr "そのアドレスで応答した BluOS プレーヤーはありません。"
 
 msgid "No Home modules are available for this source."
 msgstr "このソースで使えるホームのモジュールはありません。"
@@ -6014,6 +6071,9 @@ msgstr "タグなし"
 msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
 msgstr "タグはまだありません。トラックまたはアルバムのメニューを開いて「タグ」を選ぶか、下の提案から選んでください。"
 
+msgid "No track meets this rule by itself: {}"
+msgstr "このルールだけでも一致するトラックがありません：{}"
+
 msgid "No track playing"
 msgstr "再生中のトラックがありません"
 
@@ -6052,6 +6112,9 @@ msgstr "夜想曲"
 
 msgid "None"
 msgstr "なし"
+
+msgid "None of these"
+msgstr "いずれにも一致しない"
 
 msgid "Normalization"
 msgstr "ノーマライズ"
@@ -6139,6 +6202,9 @@ msgstr "未保存"
 
 msgid "Not specified"
 msgstr "未指定"
+
+msgid "Not stated"
+msgstr "記載なし"
 
 msgid "Not through this stack: it mixes by design."
 msgstr "このスタックでは利用できません。設計上、ミックスされます。"
@@ -6575,6 +6641,9 @@ msgstr ""
 msgid "Orchestras, ensembles, and choirs credited across your library."
 msgstr ""
 
+msgid "Order by"
+msgstr "並べ替え"
+
 msgid "Origin"
 msgstr "取り込み元"
 
@@ -6923,6 +6992,9 @@ msgstr "再生済み"
 msgid "Played 10 times or more"
 msgstr "10 回以上再生"
 
+msgid "Played in the last 7 days"
+msgstr "過去7日間に再生"
+
 msgid "Player"
 msgstr "プレーヤー"
 
@@ -6940,6 +7012,9 @@ msgstr "USB接続のプレーヤー"
 
 msgid "Player volume at {}%"
 msgstr "プレーヤー音量 {}%"
+
+msgid "Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."
+msgstr "ステレオペアのプレーヤーは WAV の曲を開始直後に停止します。この曲を FLAC で再生するか、ペアを解除してください。"
 
 msgid "Playing"
 msgstr "再生中"
@@ -6986,6 +7061,9 @@ msgstr "プレイリスト"
 
 msgid "Playlists and picks from a model you choose. Your library stays on this computer."
 msgstr "選んだモデルによるプレイリストとおすすめ。ライブラリはこのコンピューターから出ません。"
+
+msgid "Playlists from streaming services do not go to a device."
+msgstr "ストリーミングサービスのプレイリストはデバイスに転送できません。"
 
 msgid "Playlists in this folder move to the root."
 msgstr "このフォルダー内のプレイリストをルートに移動します。"
@@ -7334,6 +7412,9 @@ msgstr ""
 
 msgid "Raise the count"
 msgstr "増やす"
+
+msgid "Random"
+msgstr "ランダム"
 
 msgid "Random album"
 msgstr ""
@@ -7696,6 +7777,9 @@ msgstr "元のキューを削除"
 msgid "Remove plugin repository?"
 msgstr "プラグインリポジトリを削除しますか？"
 
+msgid "Remove rule"
+msgstr "ルールを削除"
+
 msgid "Remove saved profile"
 msgstr "保存済みプロファイルを削除"
 
@@ -7999,6 +8083,9 @@ msgstr "ロンド"
 msgid "Route"
 msgstr "経路"
 
+msgid "Rules choose these tracks. Click Refresh to update."
+msgstr "これらのトラックはルールで選ばれています。最新にするには「更新」をクリックしてください。"
+
 msgid "Run again"
 msgstr "もう一度実行"
 
@@ -8073,6 +8160,15 @@ msgstr "プレイリストとして保存"
 
 msgid "Save as playlist…"
 msgstr "プレイリストとして保存…"
+
+msgid "Save as smart playlist…"
+msgstr "スマートプレイリストとして保存…"
+
+msgid "Save as static playlist"
+msgstr "通常のプレイリストとして保存"
+
+msgid "Save as static playlist…"
+msgstr "通常のプレイリストとして保存…"
 
 msgid "Save as…"
 msgstr "名前を付けて保存…"
@@ -8559,6 +8655,9 @@ msgstr "共有モードを要求しました。"
 msgid "Short names: y g l c a al t r p ty q"
 msgstr "短縮名：y g l c a al t r p ty q"
 
+msgid "Shortest first"
+msgstr "短い順"
+
 msgid "Show"
 msgstr "表示"
 
@@ -8763,6 +8862,9 @@ msgstr "類似アーティスト"
 msgid "Since {}"
 msgstr "{}から"
 
+msgid "Single"
+msgstr "シングル"
+
 msgid "Singles"
 msgstr "シングル"
 
@@ -8788,6 +8890,9 @@ msgstr "スリープタイマー"
 msgid "Slide long titles"
 msgstr "長いタイトルをスライド表示"
 
+msgid "Slowest first"
+msgstr "遅い順"
+
 msgid "Small"
 msgstr "小"
 
@@ -8796,6 +8901,12 @@ msgstr "小さいカバーと背景画像。Chilpaが再作成できます。"
 
 msgid "Smallest"
 msgstr "小さい順"
+
+msgid "Smart playlist"
+msgstr "スマートプレイリスト"
+
+msgid "Smart playlists"
+msgstr "スマートプレイリスト"
 
 msgid "Smooth shuffle"
 msgstr "スムーズシャッフル"
@@ -8839,6 +8950,9 @@ msgstr ""
 msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
 msgstr "サーバーによっては、ここにアカウントのパスワードではなくアプリパスワードまたは API キーを、ユーザーにはメールアドレスを入力します。"
 
+msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
+msgstr "一部の曲をサーバーからダウンロードできませんでした。デバイスは変更されていません。これらの曲を除いて続けるにはもう一度確認してください。"
+
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "一部のソースはこれらの文字の一部しか受け付けず、名前が途中で切れることがあります。"
 
@@ -8868,6 +8982,9 @@ msgstr "このタグを付けたトラックに似ています"
 
 msgid "Sounds like your {}"
 msgstr "あなたの「{}」に似ています"
+
+msgid "Soundtrack"
+msgstr "サウンドトラック"
 
 msgid "Soundtracks"
 msgstr "サウンドトラック"
@@ -8928,6 +9045,9 @@ msgstr "開始"
 
 msgid "Start Ollama or LM Studio, or check the address in the plugin's settings."
 msgstr "Ollama または LM Studio を起動するか、プラグインの設定でアドレスを確認してください。"
+
+msgid "Start from a template"
+msgstr "テンプレートから始める"
 
 msgid "Start from current theme"
 msgstr "現在のテーマから開始"
@@ -9208,6 +9328,9 @@ msgstr "再生中の曲と再生位置をサーバーに伝えます。再生回
 msgid "Tells the server what plays and where. This server counts a play as soon as it hears that it started, and passes it on to the services it scrobbles to."
 msgstr "再生中の曲と再生位置をサーバーに伝えます。このサーバーは再生開始を受け取った時点で再生回数に数え、Scrobble 先のサービスにも送ります。"
 
+msgid "Tempo (BPM)"
+msgstr "テンポ（BPM）"
+
 msgid "Temporary episode storage is unavailable."
 msgstr "エピソード用の一時ストレージが利用できません。"
 
@@ -9406,6 +9529,9 @@ msgstr "ダウンロードが不完全です。もう一度お試しください
 msgid "The download view is unavailable."
 msgstr "ダウンロード表示は利用できません。"
 
+msgid "The download was cancelled. The device was not changed."
+msgstr "ダウンロードをキャンセルしました。デバイスは変更されていません。"
+
 msgid "The download was interrupted. Try again."
 msgstr "ダウンロードが中断されました。もう一度お試しください。"
 
@@ -9487,6 +9613,9 @@ msgstr ""
 msgid "The group belongs to another metadata session."
 msgstr ""
 
+msgid "The groups are nested too deep."
+msgstr "グループの入れ子が深すぎます。"
+
 msgid "The image could not be kept"
 msgstr "画像を保持できませんでした"
 
@@ -9525,6 +9654,9 @@ msgstr "ライブラリを開けませんでした。"
 
 msgid "The library could not be read."
 msgstr "ライブラリを読み取れませんでした。"
+
+msgid "The library could not be read: {}"
+msgstr "ライブラリを読み込めませんでした：{}"
 
 msgid "The library could not be updated"
 msgstr "ライブラリを更新できませんでした"
@@ -9797,6 +9929,12 @@ msgstr "レポートを書き込めませんでした。"
 msgid "The result has not been saved. Review the error before leaving."
 msgstr "結果は保存されていません。終了する前にエラーを確認してください。"
 
+msgid "The rules are too long to keep."
+msgstr "ルールが長すぎるため保存できません。"
+
+msgid "The rules cannot be read."
+msgstr "ルールを読み込めません。"
+
 msgid "The same recording, tagged elsewhere"
 msgstr "同じ録音で、別のコピーにタグあり"
 
@@ -9966,6 +10104,9 @@ msgstr "システムの壁紙。代わりに自分の画像を選ぶこともで
 msgid "The target changed. Cancel and review the action again."
 msgstr "対象が変わりました。キャンセルして操作を再確認してください。"
 
+msgid "The temporary folder for the music of your servers could not be written."
+msgstr "サーバーの音楽用の一時フォルダーに書き込めませんでした。"
+
 msgid "The temporary media queue cannot be combined."
 msgstr "一時的なメディアキューは結合できません。"
 
@@ -9990,6 +10131,9 @@ msgstr "没入表示が開くときの表示です。「前回のまま」を選
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr "ミニプレーヤーが開くときの表示です。「前回のまま」を選ぶと、最後に表示していたものが維持されます。"
 
+msgid "The whole library"
+msgstr "ライブラリ全体"
+
 msgid "The {} header is there twice."
 msgstr "{} ヘッダーが 2 回あります。"
 
@@ -10005,6 +10149,9 @@ msgstr "このフォルダの中にはフォルダがありません。上の階
 msgid "There are no selected changes to save."
 msgstr ""
 
+msgid "There are no tracks to choose from: no source with music is on, or none of those chosen here."
+msgstr "選べるトラックがありません。音楽のあるソースが有効になっていないか、ここで選んだソースが無効です。"
+
 msgid "There is no previous EQ to restore."
 msgstr "復元できる以前のEQがありません。"
 
@@ -10013,6 +10160,9 @@ msgstr "このファイルを保存できる空き容量がディスクにあり
 
 msgid "There is not enough space for this selection and its temporary files."
 msgstr "この選択内容と一時ファイルに必要な空き容量がありません。"
+
+msgid "There is room for {} smart playlists, and all are taken."
+msgstr "スマートプレイリストは{}件までで、すでに上限に達しています。"
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr "このネットワークの検索に応答したサーバーです。自分のサーバーを選ぶか、アドレスを入力してください。"
@@ -10094,6 +10244,9 @@ msgstr "この列は絞り込めません。"
 
 msgid "This computer"
 msgstr "このコンピューター"
+
+msgid "This computer does not have enough space to download this music before copying it."
+msgstr "このコンピューターには、コピー前にこの音楽をダウンロードするための空き容量がありません。"
 
 msgid "This computer's device sync identity is damaged. I kept its original data."
 msgstr "このコンピューターのデバイス同期IDが破損しています。元のデータは保持しました。"
@@ -10305,6 +10458,9 @@ msgstr "この提案の概要がメタデータのページ上限を超えてい
 msgid "This purchase is unavailable for download."
 msgstr "この購入はダウンロードできません。"
 
+msgid "This query matches nothing, so there is no list to keep."
+msgstr "この条件に一致するものがないため、保存するプレイリストがありません。"
+
 msgid "This query nests groups three levels deep. Rows show two, so it stays as text here. It still applies."
 msgstr "このクエリはグループを 3 段まで入れ子にしています。行では 2 段まで表示できるため、ここではテキストのまま表示します。条件は適用されています。"
 
@@ -10473,9 +10629,6 @@ msgstr "元に戻すには：ウィザードの設定ファイルを無効にす
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "アーティストを非表示にするには、そのページでメニューを使用してください。"
 
-msgid "To move to"
-msgstr "動きたいときに"
-
 msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
 msgstr "サインインには、Chilpa がパスワードをそのまま https で {} に送信することになります。"
 
@@ -10608,6 +10761,9 @@ msgstr "トラックピーク"
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
 
+msgid "Track rating"
+msgstr "トラックの評価"
+
 msgid "Track rows"
 msgstr "トラック行"
 
@@ -10704,8 +10860,17 @@ msgstr "種類"
 msgid "Type / version"
 msgstr "種類 / バージョン"
 
+msgid "Type a name and press Enter"
+msgstr "名前を入力してEnterを押す"
+
 msgid "Type the code"
 msgstr "コードを入力"
+
+msgid "Type the player's IP address, like 192.168.0.20."
+msgstr "プレーヤーの IP アドレスを入力してください（例: 192.168.0.20）。"
+
+msgid "Type the player's IP address. Your router and the BluOS app both show it."
+msgstr "プレーヤーの IP アドレスを入力してください。ルーターと BluOS アプリで確認できます。"
 
 msgid "Type the text to find."
 msgstr "検索するテキストを入力してください。"
@@ -10859,6 +11024,17 @@ msgstr "次に再生"
 
 msgid "Up to that year"
 msgstr "その年まで"
+
+msgid "Up to {} minute"
+msgid_plural "Up to {} minutes"
+msgstr[0] "最大{}分"
+
+msgid "Up to {} track"
+msgid_plural "Up to {} tracks"
+msgstr[0] "最大{}トラック"
+
+msgid "Upbeat (118–145 BPM)"
+msgstr "アップテンポ（118–145 BPM）"
 
 msgid "Upcoming"
 msgstr "近日公開"
@@ -11185,9 +11361,6 @@ msgstr "テストに使うもの"
 msgid "What you play is not reported to it."
 msgstr "再生内容はこのサーバーに通知されません。"
 
-msgid "What you play most"
-msgstr "最もよく再生するもの"
-
 msgid "What's new"
 msgstr "新機能"
 
@@ -11275,6 +11448,9 @@ msgstr "承認を取り消す"
 msgid "Without plugins"
 msgstr "プラグインなし"
 
+msgid "Without rules the whole library is in; the order and the limit still apply."
+msgstr "ルールがない場合はライブラリ全体が対象です。並べ替えと上限は適用されます。"
+
 msgid "Without {}"
 msgstr "{} なし"
 
@@ -11301,6 +11477,9 @@ msgstr "作品タグまたはパートのタイトルから名付けられた作
 
 msgid "Write XML"
 msgstr "XMLを書き込み"
+
+msgid "Write a query first."
+msgstr "先に条件を入力してください。"
 
 msgid "Write into the audio files?"
 msgstr "オーディオファイルに書き込みますか？"
@@ -11346,6 +11525,9 @@ msgstr "XSPF プレイリスト"
 
 msgid "YOU MAY ALSO LIKE"
 msgstr "こちらもおすすめ"
+
+msgid "YYYY-MM-DD"
+msgstr "YYYY-MM-DD"
 
 msgid "Year"
 msgstr "年"
@@ -11442,6 +11624,9 @@ msgstr "{}年のまとめ"
 
 msgid "Your {} {} recap"
 msgstr "{2}年{1}のまとめ"
+
+msgid "Z to A"
+msgstr "降順"
 
 msgid "a DASH manifest, which Chilpa cannot read yet"
 msgstr "DASHマニフェスト（Chilpaはまだ読み取れません）"
@@ -11717,6 +11902,9 @@ msgstr "破損したDSDファイル: {}"
 msgid "damaged file: {}"
 msgstr "破損したファイル: {}"
 
+msgid "days"
+msgstr "日"
+
 msgid "default"
 msgstr "既定"
 
@@ -11734,6 +11922,9 @@ msgstr "ディスクリート"
 
 msgid "display"
 msgstr "ディスプレイ"
+
+msgid "does not contain"
+msgstr "含まない"
 
 msgid "encrypted and tied to this machine (there is no system keyring)"
 msgstr "暗号化され、このコンピューターに紐づけられています（システムのキーリングがありません）"
@@ -11782,6 +11973,9 @@ msgstr "ハンドセット"
 
 msgid "has none"
 msgstr "なし"
+
+msgid "has the words"
+msgstr "次の語を含む"
 
 msgid "headphones"
 msgstr "ヘッドホン"
@@ -11834,14 +12028,56 @@ msgstr "frame-infoのタイムコードが無効です"
 msgid "is"
 msgstr "＝"
 
+msgid "is after"
+msgstr "より後"
+
 msgid "is any of"
 msgstr "いずれか"
+
+msgid "is at least"
+msgstr "≥"
+
+msgid "is at most"
+msgstr "≤"
+
+msgid "is before"
+msgstr "より前"
+
+msgid "is between"
+msgstr "範囲内"
+
+msgid "is empty"
+msgstr "空である"
+
+msgid "is in the last"
+msgstr "過去"
+
+msgid "is less than"
+msgstr "＜"
+
+msgid "is more than"
+msgstr "＞"
+
+msgid "is never"
+msgstr "なし"
+
+msgid "is no"
+msgstr "いいえ"
 
 msgid "is none of"
 msgstr "いずれでもない"
 
 msgid "is not"
 msgstr "≠"
+
+msgid "is not empty"
+msgstr "空でない"
+
+msgid "is not in the last"
+msgstr "過去の期間外："
+
+msgid "is yes"
+msgstr "はい"
 
 msgid "it answered an address not in its memory"
 msgstr "メモリにないアドレスを返しました"
@@ -11947,6 +12183,9 @@ msgid "microphone"
 msgstr "マイク"
 
 msgid "min"
+msgstr "分"
+
+msgid "minutes"
 msgstr "分"
 
 msgid "mono"
@@ -12559,6 +12798,9 @@ msgstr "ライブラリを修復できませんでした: {}"
 msgid "the library could not be written"
 msgstr "ライブラリに書き込めませんでした"
 
+msgid "the library is not open"
+msgstr "ライブラリが開かれていません"
+
 msgid "the library is unavailable"
 msgstr "ライブラリを利用できません"
 
@@ -12910,9 +13152,6 @@ msgstr "{}にはChilpaで再生できるものがありません"
 msgid "there is nothing to save"
 msgstr "保存するものがありません"
 
-msgid "there is nothing under {}"
-msgstr "{}の下には何もありません"
-
 msgid "there is nowhere to keep a secret on this machine"
 msgstr "このコンピューターには秘密情報を保管する場所がありません"
 
@@ -13151,6 +13390,9 @@ msgstr "{}アーティスト"
 
 msgid "{} available of {}"
 msgstr "{2}のうち{1}が利用可能"
+
+msgid "{} bit"
+msgstr "{}ビット"
 
 msgid "{} bit at {} Hz, {}"
 msgstr "{}ビット・{} Hz、{}"
@@ -13501,7 +13743,7 @@ msgstr[0] ""
 
 msgid "{} per artist"
 msgid_plural "{} per artist"
-msgstr[0] ""
+msgstr[0] "アーティストごとに{}曲"
 
 msgid "{} play"
 msgid_plural "{} plays"
@@ -13550,6 +13792,10 @@ msgstr "{}をブラックリストから削除しました"
 
 msgid "{} required"
 msgstr "{}が必要"
+
+msgid "{} rule in a deeper group, kept as it is"
+msgid_plural "{} rules in a deeper group, kept as they are"
+msgstr[0] "より深いグループのルール{}件（そのまま保持）"
 
 msgid "{} s"
 msgstr "{} 秒"
@@ -13630,6 +13876,10 @@ msgstr[0] "{} トラックはこのコンピューター上のファイルでは
 msgid "{} track is not copied this time, its file is not at hand:"
 msgid_plural "{} tracks are not copied this time, their files are not at hand:"
 msgstr[0] "今回は{}曲をコピーしません（ファイルを利用できません）："
+
+msgid "{} track matches"
+msgid_plural "{} tracks match"
+msgstr[0] "{}トラックが一致"
 
 msgid "{} track of its playlists is not in your library and was left out."
 msgid_plural "{} tracks of its playlists are not in your library and were left out."
@@ -13738,6 +13988,9 @@ msgstr "練習曲"
 
 msgid "“{}”"
 msgstr "「{}」"
+
+msgid "“{}” and its rules go. Your music stays as it is."
+msgstr "「{}」とそのルールを削除します。音楽ファイルはそのまま残ります。"
 
 msgid "“{}” cannot be changed."
 msgstr "「{}」は変更できません。"

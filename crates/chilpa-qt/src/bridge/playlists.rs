@@ -99,7 +99,7 @@ pub mod qobject {
 use crate::format::strings;
 use crate::{app, registry};
 use cxx_qt::Threading as _;
-use cxx_qt_lib::{QList, QString, QStringList, QUrl};
+use cxx_qt_lib::{QString, QStringList};
 use std::pin::Pin;
 
 #[derive(Default)]
@@ -161,7 +161,7 @@ impl qobject::Playlists {
     pub fn remove(mut self: Pin<&mut Self>, id: i64) {
         app::with(|api| api.delete_playlist(id));
         self.as_mut().changed();
-        registry::navigation(move |nav| nav.left_behind("playlist", id));
+        registry::navigation(move |nav| nav.left_behind(&QString::from("playlist"), id));
     }
 
     pub fn play(mut self: Pin<&mut Self>, id: i64, shuffled: bool) {
@@ -210,15 +210,7 @@ impl qobject::Playlists {
     }
 
     pub fn covers(&self, id: i64, _rev: i32) -> QStringList {
-        let mut list = QList::<QString>::default();
-        for cover in app::with(|api| api.playlist_display_covers(id)) {
-            if cover.contains("://") {
-                list.append(QString::from(&cover));
-            } else {
-                list.append(QUrl::from_local_file(&QString::from(&cover)).to_qstring());
-            }
-        }
-        QStringList::from(&list)
+        strings(app::with(|api| api.playlist_display_covers(id)).iter().map(|cover| chilpa_qt_kit::format::art_address(cover)))
     }
 
     pub fn names(&self, _rev: i32) -> QStringList {

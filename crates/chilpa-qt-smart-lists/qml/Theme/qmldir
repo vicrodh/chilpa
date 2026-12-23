@@ -1,0 +1,2 @@
+module app.chilpa.smart.lists.Theme
+singleton SmartTheme 1.0 SmartTheme.qml

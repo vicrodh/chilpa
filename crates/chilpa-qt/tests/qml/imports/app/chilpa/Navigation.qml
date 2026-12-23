@@ -25,6 +25,8 @@ QtObject {
     function openSection(id) { section = id; screen = "settings" }
     function back() { backCount++ }
     function forward() { forwardCount++ }
+    function refreshLabels() {}
+    function leftBehind(screen, id) { went = ["forgot", screen, id] }
     function step(by) { stepCount += by }
     function close(index) { closedIndex = index }
     function activate(index) { active = index }

@@ -3,6 +3,7 @@ import QtQuick.Window
 import QtQuick.Controls.Basic as Controls
 import app.chilpa
 import app.chilpa.query
+import app.chilpa.smart.lists
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -180,6 +181,14 @@ Modal {
                 text: dialog.mode === "list" ? I18n.tr("Close", I18n.rev) : I18n.tr("Cancel", I18n.rev)
                 Accessible.name: text
                 onClicked: dialog.close()
+            }
+            // The query as a playlist's rules, in the smart playlists' editor.
+            PillButton {
+                objectName: "savedQueryAsRules"
+                visible: dialog.mode === "save"
+                text: I18n.tr("Save as smart playlist…", I18n.rev)
+                Accessible.name: text
+                onClicked: { SmartLists.fromQuery(dialog.expression); dialog.close() }
             }
             PillButton {
                 objectName: "savedQuerySubmit"

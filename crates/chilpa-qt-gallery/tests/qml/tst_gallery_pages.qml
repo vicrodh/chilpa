@@ -21,7 +21,8 @@ TestCase {
         "../../../chilpa-qt-server-playback/qml/Gallery/GalleryServerPlayback.qml",
         "../../../chilpa-qt-servers/qml/Gallery/GalleryServers.qml",
         "../../../chilpa-qt-tags/qml/Gallery/GalleryTags.qml",
-        "../../../chilpa-qt-blacklist/qml/Gallery/GalleryBlacklist.qml"
+        "../../../chilpa-qt-blacklist/qml/Gallery/GalleryBlacklist.qml",
+        "../../../chilpa-qt-smart-lists/qml/Gallery/GallerySmartLists.qml"
     ]
 
     function test_every_page_loads_data() {

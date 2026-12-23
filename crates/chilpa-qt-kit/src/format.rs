@@ -5,6 +5,12 @@ pub fn art_url(path: &str) -> QUrl {
     if path.is_empty() { QUrl::default() } else { QUrl::from_local_file(&QString::from(path)) }
 }
 
+/// A cover as an address: one a source gave stays as it is, a file on disk
+/// takes its own.
+pub fn art_address(art: &str) -> String {
+    if art.contains("://") { art.to_owned() } else { QUrl::from_local_file(&QString::from(art)).to_qstring().to_string() }
+}
+
 pub use chilpa_api::format::{clock, span};
 
 /// A track list's count and duration, shared by list bridges.

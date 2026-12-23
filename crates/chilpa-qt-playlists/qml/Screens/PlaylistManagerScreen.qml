@@ -6,6 +6,8 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import app.chilpa.playlists
+import app.chilpa.smart.lists
+import "qrc:/qt/qml/app/chilpa/smart/lists/qml/Components" as Smart
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/qml/Components"
 import "qrc:/qt/qml/app/chilpa/qml/Patterns"
@@ -147,6 +149,12 @@ Item {
                     onClicked: createPicker.beginCreate()
                 }
                 PillButton {
+                    objectName: "newSmartPlaylist"
+                    glyph: Icons.adjustmentsHorizontal
+                    text: I18n.tr("New smart playlist", I18n.rev)
+                    onClicked: SmartLists.editAsked(0, "")
+                }
+                PillButton {
                     glyph: Icons.folderPlus
                     text: I18n.tr("New folder", I18n.rev)
                     onClicked: folderDialog.show(0, "", "accent")
@@ -170,6 +178,15 @@ Item {
                 SettingsModel.keep("ui.playlists.source", value)
             }
             onViewChosen: (grid) => page.grid = grid
+        }
+
+        // Lists that are their rules belong to no source and to no folder.
+        Smart.SmartListBlock {
+            width: parent.width
+            // A folder holds none.
+            query: page.folderId === 0 ? bar.query : "\u0000"
+            everything: true
+            keep: "ui.playlists.smartManagerCollapsed"
         }
 
         Text {

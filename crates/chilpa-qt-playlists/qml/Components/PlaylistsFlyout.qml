@@ -59,7 +59,8 @@ Popup {
             id: lists
             width: parent.width
             // As tall as its rows, six at most, as QBZ's (HeaderBar.qml:741).
-            height: Metrics.button24 + Metrics.playlistFilter + Metrics.gap6 * 2 + Metrics.playlistRowHeight * Math.max(1, Math.min(6, rows.length)) // derived: the head, the filter and up to six rows
+            height: Metrics.button24 + Metrics.playlistFilter + Metrics.gap6 * 2 + Metrics.playlistRowHeight * Math.max(1, Math.min(6, rows.length)) + smartHeight // derived: the head, the filter, the smart playlists and up to six rows
+            smartRoom: Infinity
             collapsible: false
             onPlaylistOpened: flyout.close()
         }

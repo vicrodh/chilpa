@@ -86,6 +86,13 @@ pub mod qobject {
         #[qinvokable]
         fn go(self: Pin<&mut Navigation>, screen: &QString, id: i64);
 
+        /// Reads the tabs' titles again: something they name was renamed.
+        #[qinvokable]
+        fn refresh_labels(self: Pin<&mut Navigation>);
+        /// Forgets a place that was deleted, from every tab and history.
+        #[qinvokable]
+        fn left_behind(self: Pin<&mut Navigation>, screen: &QString, id: i64);
+
         /// Opens somewhere in a new tab, right of the active one.
         #[qinvokable]
         fn open(self: Pin<&mut Navigation>, screen: &QString, id: i64);
@@ -238,14 +245,12 @@ impl qobject::Navigation {
         self.publish();
     }
 
-    /// Reads the tabs' titles again: something they name was renamed.
     pub fn refresh_labels(self: Pin<&mut Self>) {
         self.request_settlement();
     }
 
-    /// Forgets a place that was deleted, from every tab and history.
-    pub fn left_behind(mut self: Pin<&mut Self>, screen: &str, id: i64) {
-        if let Some(screen) = Screen::from_name(screen) {
+    pub fn left_behind(mut self: Pin<&mut Self>, screen: &QString, id: i64) {
+        if let Some(screen) = Screen::from_name(&screen.to_string()) {
             self.as_mut().rust_mut().tabs.forget(&Route { screen, id, key: String::new() });
             self.publish();
         }

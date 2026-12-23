@@ -4,54 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "Add a BluOS player"
-msgstr "Een BluOS-speler toevoegen"
-
-msgid "Add a BluOS player by address…"
-msgstr "Een BluOS-speler toevoegen op adres…"
-
-msgid "Another app is using this player now. Chilpa disconnected from it."
-msgstr "Een andere app gebruikt deze speler nu. Chilpa heeft de verbinding verbroken."
-
-msgid "BluOS (experimental)"
-msgstr "BluOS (experimenteel)"
-
-msgid "No BluOS player answered at that address."
-msgstr "Er heeft geen BluOS-speler op dat adres geantwoord."
-
-msgid "Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."
-msgstr "Spelers in een stereopaar stoppen WAV-nummers meteen na het begin. Speel dit nummer af als FLAC of hef het paar op."
-
-msgid "Type the player's IP address, like 192.168.0.20."
-msgstr "Typ het IP-adres van de speler, zoals 192.168.0.20."
-
-msgid "Type the player's IP address. Your router and the BluOS app both show it."
-msgstr "Typ het IP-adres van de speler. Je router en de BluOS-app tonen het allebei."
-
-msgid "Asking your servers"
-msgstr "Je servers raadplegen"
-
-msgid "Downloading from your servers…"
-msgstr "Downloaden van je servers…"
-
-msgid "It needs {} and has {} free."
-msgstr "Er is {} nodig en {} vrij."
-
-msgid "Playlists from streaming services do not go to a device."
-msgstr "Afspeellijsten van streamingdiensten kunnen niet naar een apparaat."
-
-msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
-msgstr "Sommige nummers konden niet van je server worden gedownload. Het apparaat is niet gewijzigd. Controleer opnieuw om zonder deze nummers door te gaan."
-
-msgid "The download was cancelled. The device was not changed."
-msgstr "De download is geannuleerd. Het apparaat is niet gewijzigd."
-
-msgid "The temporary folder for the music of your servers could not be written."
-msgstr "De tijdelijke map voor de muziek van je servers kon niet worden beschreven."
-
-msgid "This computer does not have enough space to download this music before copying it."
-msgstr "Deze computer heeft niet genoeg ruimte om deze muziek te downloaden voordat ze wordt gekopieerd."
-
 msgid "\"{}\" brings nothing today"
 msgstr "‘{}' brengt vandaag niets"
 
@@ -232,6 +184,9 @@ msgstr "Een eerder gekozen map"
 msgid "A folder you choose, on this computer or on a drive"
 msgstr "Een map die je kiest, op deze computer of op een schijf"
 
+msgid "A group without rules changes nothing."
+msgstr "Een groep zonder regels verandert niets."
+
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
 
@@ -250,6 +205,9 @@ msgstr "Een naam voor deze opslag"
 msgid "A new version of Chilpa is available."
 msgstr "Er is een nieuwe versie van Chilpa beschikbaar."
 
+msgid "A newer Chilpa wrote these rules, and this one cannot read them."
+msgstr "Deze regels komen uit een nieuwere versie van Chilpa en kunnen hier niet worden gelezen."
+
 msgid "A newer Chilpa wrote this sidecar."
 msgstr ""
 
@@ -267,6 +225,9 @@ msgstr "Een ontvanger speelt audio via het netwerk af. De fysieke DAC is hier ni
 
 msgid "A road trip through 70s Brazilian funk, no ballads"
 msgstr "Een roadtrip door Braziliaanse funk uit de jaren 70, geen ballads"
+
+msgid "A rule asks for a tempo and no track has been analyzed yet."
+msgstr "Een regel vraagt om een tempo, maar er is nog geen nummer geanalyseerd."
 
 msgid "A saved query already has that name."
 msgstr "Er bestaat al een opgeslagen zoekopdracht met die naam."
@@ -306,11 +267,20 @@ msgstr "Een sidecar-bestand bepaalt dit, niet het bestand. Klik om de waarde van
 msgid "A small icon on the status says whether the track plays or is paused."
 msgstr "Een klein pictogram op de status laat zien of het nummer speelt of gepauzeerd is."
 
+msgid "A smart playlist has no rule for “{}”."
+msgstr "Slimme afspeellijsten hebben geen regel voor “{}”."
+
+msgid "A smart playlist takes up to {} rules."
+msgstr "Een slimme afspeellijst kan maximaal {} regels bevatten."
+
 msgid "A source's own cover, or the front cover the Cover Art Archive has of a local album, found by the file's MusicBrainz IDs or by the album's name. Local albums need MusicBrainz on."
 msgstr "De eigen hoes van een bron, of de voorhoes die het Cover Art Archive van een lokaal album heeft, gevonden via de MusicBrainz-ID's van het bestand of via de naam van het album. Lokale albums hebben MusicBrainz nodig."
 
 msgid "A sync operation still uses this profile."
 msgstr "Een synchronisatie gebruikt dit profiel nog."
+
+msgid "A to Z"
+msgstr "A tot Z"
 
 msgid "A track counts once half of it has played, or four minutes. Listens made offline are sent later."
 msgstr "Een nummer telt mee zodra de helft ervan is afgespeeld, of vier minuten. Offline beluisterde nummers worden later verstuurd."
@@ -414,6 +384,12 @@ msgstr "Actieve modules"
 msgid "Add"
 msgstr "Toevoegen"
 
+msgid "Add a BluOS player"
+msgstr "Een BluOS-speler toevoegen"
+
+msgid "Add a BluOS player by address…"
+msgstr "Een BluOS-speler toevoegen op adres…"
+
 msgid "Add a condition before saving a query."
 msgstr "Voeg een voorwaarde toe voordat u opslaat."
 
@@ -468,6 +444,9 @@ msgstr "Map aan bibliotheek toevoegen"
 msgid "Add genres to existing values"
 msgstr ""
 
+msgid "Add group"
+msgstr "Groep toevoegen"
+
 msgid "Add image"
 msgstr "Afbeelding toevoegen"
 
@@ -476,6 +455,9 @@ msgstr "Alleen nieuwe nummers toevoegen"
 
 msgid "Add reviewed proposal to pending changes"
 msgstr ""
+
+msgid "Add rule"
+msgstr "Regel toevoegen"
 
 msgid "Add server"
 msgstr "Server toevoegen"
@@ -516,11 +498,11 @@ msgstr "{} toevoegen"
 msgid "Added"
 msgstr "Toegevoegd"
 
+msgid "Added in the last 30 days"
+msgstr "Toegevoegd in de laatste 30 dagen"
+
 msgid "Added in the last 30 days: d, w, m or y"
 msgstr "Toegevoegd in de laatste 30 dagen: d, w, m of y"
-
-msgid "Added this month"
-msgstr "Deze maand toegevoegd"
 
 msgid "Added {}"
 msgstr "Toegevoegd op {}"
@@ -622,6 +604,9 @@ msgstr "Albumpiek"
 
 msgid "Album radio"
 msgstr "Albumradio"
+
+msgid "Album rating"
+msgstr "Albumwaardering"
 
 msgid "Album review"
 msgstr "Albumrecensie"
@@ -860,6 +845,9 @@ msgstr "Een andere Chilpa werkt deze bibliotheek bij. Wachten…"
 msgid "Another Chilpa process is updating this library. Try opening it again shortly."
 msgstr ""
 
+msgid "Another app is using this player now. Chilpa disconnected from it."
+msgstr "Een andere app gebruikt deze speler nu. Chilpa heeft de verbinding verbroken."
+
 msgid "Another device profile update is still running."
 msgstr "Een andere update van een apparaatprofiel loopt nog."
 
@@ -1006,6 +994,9 @@ msgstr "Plex wordt om een code gevraagd…"
 
 msgid "Asking for replacements, round {}"
 msgstr "Vraagt om vervangers, ronde {}"
+
+msgid "Asking your servers"
+msgstr "Je servers raadplegen"
 
 msgid "Asking {} for {}"
 msgstr "Vraagt {} om {}"
@@ -1310,6 +1301,9 @@ msgstr "Geblokkeerde albums worden verborgen in zoeken, ontdekken en overzichten
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr "Geblokkeerde genres worden verborgen in zoeken, ontdekken en overzichten — samen met hun subgenres."
 
+msgid "BluOS (experimental)"
+msgstr "BluOS (experimenteel)"
+
 msgid "Blurred art"
 msgstr "Vervaagde albumhoes"
 
@@ -1414,6 +1408,9 @@ msgstr "Bypass · originele samples"
 msgid "CD in {}"
 msgstr "Cd in {}"
 
+msgid "CD quality"
+msgstr "Cd-kwaliteit"
+
 msgid "CDs are not read outside Linux yet"
 msgstr "Cd's worden buiten Linux nog niet gelezen"
 
@@ -1429,8 +1426,8 @@ msgstr "Berekende versterking"
 msgid "Calculating…"
 msgstr "Berekenen…"
 
-msgid "Calm"
-msgstr "Rustig"
+msgid "Calm (50–95 BPM)"
+msgstr "Rustig (50–95 BPM)"
 
 msgid "Can't see your DAC?"
 msgstr "Zie je je DAC niet?"
@@ -1615,6 +1612,9 @@ msgstr "Controleer het adres, of DLNA aanstaat in de instellingen van de server 
 msgid "Check the beets environment in Settings before looking up metadata."
 msgstr ""
 
+msgid "Check the limit."
+msgstr "Controleer de limiet."
+
 msgid "Check the selected item and the changes described above. This action cannot be undone from Chilpa."
 msgstr ""
 
@@ -1623,6 +1623,9 @@ msgstr ""
 
 msgid "Check the user and the password or the API key, then go back and try again."
 msgstr "Controleer de gebruiker en het wachtwoord of de API-sleutel, ga dan terug en probeer het opnieuw."
+
+msgid "Check the value of {}."
+msgstr "Controleer de waarde van “{}”."
 
 msgid "Checking available space"
 msgstr "Beschikbare ruimte controleren"
@@ -1953,6 +1956,9 @@ msgstr "Kies een afbeelding"
 
 msgid "Choose an output class."
 msgstr ""
+
+msgid "Choose at least one source."
+msgstr "Kies minstens één bron."
 
 msgid "Choose at least two different queues."
 msgstr "Kies minstens twee verschillende wachtrijen."
@@ -2839,6 +2845,9 @@ msgstr ""
 msgid "Delete sidecar"
 msgstr "Sidecar verwijderen"
 
+msgid "Delete smart playlist?"
+msgstr "Slimme afspeellijst verwijderen?"
+
 msgid "Delete the folder “{}” from {}?"
 msgstr "Map ‘{}’ op {} verwijderen?"
 
@@ -3130,6 +3139,9 @@ msgstr "Afleveringen downloaden…"
 msgid "Downloading for offline listening"
 msgstr "Downloaden om offline te luisteren"
 
+msgid "Downloading from your servers…"
+msgstr "Downloaden van je servers…"
+
 msgid "Downloading the verified installer…"
 msgstr ""
 
@@ -3193,6 +3205,9 @@ msgstr "Elk bestand wordt gekopieerd, de kopie wordt geschreven en teruggelezen,
 msgid "Each request is billed to your account by the provider. AI Lists shows the tokens of every run. A local model costs nothing."
 msgstr "Elk verzoek wordt door de aanbieder op je account in rekening gebracht. AI Lists toont de tokens van elke run. Een lokaal model kost niets."
 
+msgid "Each rule finds tracks, but none meets them all together."
+msgstr "Elke regel vindt nummers, maar geen enkel nummer voldoet aan alle regels samen."
+
 msgid "Each selected hard-link path is replaced independently. Other hard-link paths keep their previous contents."
 msgstr ""
 
@@ -3228,6 +3243,12 @@ msgstr "Gelegenheidslijst bewerken"
 
 msgid "Edit playlist"
 msgstr "Afspeellijst bewerken"
+
+msgid "Edit rules…"
+msgstr "Regels bewerken…"
+
+msgid "Edit smart playlist"
+msgstr "Slimme afspeellijst bewerken"
 
 msgid "Edit tags…"
 msgstr "Tags bewerken…"
@@ -3345,6 +3366,9 @@ msgstr "Fout"
 
 msgid "Errors"
 msgstr "Fouten"
+
+msgid "Evaluated {}"
+msgstr "Geëvalueerd: {}"
 
 msgid "Every 12 hours"
 msgstr "Elke 12 uur"
@@ -3498,6 +3522,9 @@ msgstr "Wijzigen van zichtbaarheid van genre mislukt"
 
 msgid "Fantasia"
 msgstr "Fantasie"
+
+msgid "Fastest first"
+msgstr "Snelste eerst"
 
 msgid "Favorite"
 msgstr "Favoriet"
@@ -3741,9 +3768,6 @@ msgstr "Songtekst volgen"
 msgid "Font"
 msgstr "Lettertype"
 
-msgid "For a long while"
-msgstr "Voor een lange zit"
-
 msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
 msgstr "Voor een proxy die vóór de server om een eigen sleutel vraagt, zoals een toegangstoken of een cookie. Ze gaan mee met elk verzoek aan deze server en worden even veilig bewaard als de aanmelding."
 
@@ -3824,9 +3848,6 @@ msgstr "Vanuit instellingenmenu"
 
 msgid "From that year on"
 msgstr "Vanaf dat jaar"
-
-msgid "From this week"
-msgstr "Van deze week"
 
 msgid "From “{}” · {}"
 msgstr "Van “{}” · {}"
@@ -4170,6 +4191,9 @@ msgstr "Hoge resolutie"
 msgid "High shelf"
 msgstr "Hoge shelf"
 
+msgid "Highest first"
+msgstr "Hoogste eerst"
+
 msgid "Highest frequency"
 msgstr ""
 
@@ -4274,9 +4298,6 @@ msgstr "Ik heb dat verzoek niet begrepen."
 
 msgid "I do not have permission to access this USB device."
 msgstr "Ik heb geen toestemming voor toegang tot dit USB-apparaat."
-
-msgid "I do not know the list \"{}\""
-msgstr "Ik ken de lijst ‘{}' niet"
 
 msgid "I have reviewed the changes and want to continue."
 msgstr ""
@@ -4649,8 +4670,14 @@ msgstr "Hij antwoordt nu niet; probeer het opnieuw als hij terug is"
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "Die wordt niet gelezen en bij opslaan weggelaten. Haal hem weg en kies de map met je nummers."
 
+msgid "It keeps the tracks the rules choose now, and the rules do not change it again."
+msgstr "De nummers die de regels nu kiezen blijven erin; daarna veranderen de regels er niets meer aan."
+
 msgid "It may have been revoked or mistyped. Nothing was sent besides the check."
 msgstr "Hij is misschien ingetrokken of verkeerd getypt. Er is niets verstuurd behalve de controle."
+
+msgid "It needs {} and has {} free."
+msgstr "Er is {} nodig en {} vrij."
 
 msgid "It offers {} music library."
 msgid_plural "It offers {} music libraries."
@@ -4854,6 +4881,9 @@ msgstr "Laatste dag"
 msgid "Last file changed: {}"
 msgstr ""
 
+msgid "Last played"
+msgstr "Laatst afgespeeld"
+
 msgid "Last playlist"
 msgstr "Laatste afspeellijst"
 
@@ -4886,6 +4916,9 @@ msgstr "Nieuwste uitgave"
 
 msgid "Latest run"
 msgstr "Laatste uitvoering"
+
+msgid "Least first"
+msgstr "Minste eerst"
 
 msgid "Leave a label out: a minus means not"
 msgstr "Een label uitsluiten: een min betekent ‘niet’"
@@ -4970,6 +5003,9 @@ msgstr "Nummer liken"
 
 msgid "Like cursor track"
 msgstr "Nummer onder de cursor liken"
+
+msgid "Limit to"
+msgstr "Beperken tot"
 
 msgid "Limiter"
 msgstr ""
@@ -5088,6 +5124,12 @@ msgstr "Uitvoerapparaat vergrendelen"
 msgid "Logs"
 msgstr "Logboeken"
 
+msgid "Long tracks (8+ min)"
+msgstr "Lange nummers (8+ min)"
+
+msgid "Longest first"
+msgstr "Langste eerst"
+
 msgid "Look"
 msgstr "Vormgeving"
 
@@ -5171,6 +5213,9 @@ msgstr "Lage shelf"
 
 msgid "Lower the count"
 msgstr "Aantal verlagen"
+
+msgid "Lowest first"
+msgstr "Laagste eerst"
 
 msgid "Lowest frequency"
 msgstr ""
@@ -5484,6 +5529,12 @@ msgstr ""
 msgid "Most at {}:00"
 msgstr "Meest om {}:00"
 
+msgid "Most first"
+msgstr "Meeste eerst"
+
+msgid "Most per artist"
+msgstr "Maximaal per artiest"
+
 msgid "Most played"
 msgstr "Meest afgespeeld"
 
@@ -5721,6 +5772,9 @@ msgstr ""
 msgid "New request"
 msgstr "Nieuw verzoek"
 
+msgid "New smart playlist"
+msgstr "Nieuwe slimme afspeellijst"
+
 msgid "New tab"
 msgstr "Nieuw tabblad"
 
@@ -5762,6 +5816,9 @@ msgstr "Nee"
 
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
 msgstr ""
+
+msgid "No BluOS player answered at that address."
+msgstr "Er heeft geen BluOS-speler op dat adres geantwoord."
 
 msgid "No Home modules are available for this source."
 msgstr "Er zijn geen startpaginamodules beschikbaar voor deze bron."
@@ -6024,6 +6081,9 @@ msgstr "Geen tag"
 msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
 msgstr "Nog geen tags. Open het menu van een nummer of album en kies Tags, of neem een van de suggesties hieronder over."
 
+msgid "No track meets this rule by itself: {}"
+msgstr "Geen enkel nummer voldoet aan deze regel op zich: {}"
+
 msgid "No track playing"
 msgstr "Geen nummer aan het afspelen"
 
@@ -6062,6 +6122,9 @@ msgstr "Nocturne"
 
 msgid "None"
 msgstr "Geen"
+
+msgid "None of these"
+msgstr "Geen van deze"
 
 msgid "Normalization"
 msgstr "Normalisatie"
@@ -6149,6 +6212,9 @@ msgstr "Nog niet opgeslagen"
 
 msgid "Not specified"
 msgstr "Niet opgegeven"
+
+msgid "Not stated"
+msgstr "Niet vermeld"
 
 msgid "Not through this stack: it mixes by design."
 msgstr "Niet via deze stack: die is gemaakt om te mixen."
@@ -6585,6 +6651,9 @@ msgstr ""
 msgid "Orchestras, ensembles, and choirs credited across your library."
 msgstr ""
 
+msgid "Order by"
+msgstr "Sorteren op"
+
 msgid "Origin"
 msgstr "Herkomst"
 
@@ -6933,6 +7002,9 @@ msgstr "Afgespeeld"
 msgid "Played 10 times or more"
 msgstr "10 keer of vaker afgespeeld"
 
+msgid "Played in the last 7 days"
+msgstr "Afgespeeld in de laatste 7 dagen"
+
 msgid "Player"
 msgstr "Speler"
 
@@ -6950,6 +7022,9 @@ msgstr "Speler via USB"
 
 msgid "Player volume at {}%"
 msgstr "Spelervolume op {}%"
+
+msgid "Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."
+msgstr "Spelers in een stereopaar stoppen WAV-nummers meteen na het begin. Speel dit nummer af als FLAC of hef het paar op."
 
 msgid "Playing"
 msgstr "Wordt afgespeeld"
@@ -6997,6 +7072,9 @@ msgstr "Afspeellijsten"
 
 msgid "Playlists and picks from a model you choose. Your library stays on this computer."
 msgstr "Afspeellijsten en aanbevelingen van een model dat je zelf kiest. Je bibliotheek blijft op deze computer."
+
+msgid "Playlists from streaming services do not go to a device."
+msgstr "Afspeellijsten van streamingdiensten kunnen niet naar een apparaat."
 
 msgid "Playlists in this folder move to the root."
 msgstr "Afspeellijsten in deze map worden naar de hoofdmap verplaatst."
@@ -7345,6 +7423,9 @@ msgstr ""
 
 msgid "Raise the count"
 msgstr "Aantal verhogen"
+
+msgid "Random"
+msgstr "Willekeurig"
 
 msgid "Random album"
 msgstr ""
@@ -7708,6 +7789,9 @@ msgstr "Originele wachtrijen verwijderen"
 msgid "Remove plugin repository?"
 msgstr "Plug-inrepository verwijderen?"
 
+msgid "Remove rule"
+msgstr "Regel verwijderen"
+
 msgid "Remove saved profile"
 msgstr "Opgeslagen profiel verwijderen"
 
@@ -8014,6 +8098,9 @@ msgstr "Rondo"
 msgid "Route"
 msgstr "Route"
 
+msgid "Rules choose these tracks. Click Refresh to update."
+msgstr "Regels kiezen deze nummers. Klik op Vernieuwen om ze bij te werken."
+
 msgid "Run again"
 msgstr "Opnieuw uitvoeren"
 
@@ -8088,6 +8175,15 @@ msgstr "Opslaan als afspeellijst"
 
 msgid "Save as playlist…"
 msgstr "Opslaan als afspeellijst…"
+
+msgid "Save as smart playlist…"
+msgstr "Opslaan als slimme afspeellijst…"
+
+msgid "Save as static playlist"
+msgstr "Opslaan als vaste afspeellijst"
+
+msgid "Save as static playlist…"
+msgstr "Opslaan als vaste afspeellijst…"
 
 msgid "Save as…"
 msgstr "Opslaan als…"
@@ -8576,6 +8672,9 @@ msgstr "Gedeelde modus is aangevraagd."
 msgid "Short names: y g l c a al t r p ty q"
 msgstr "Korte namen: y g l c a al t r p ty q"
 
+msgid "Shortest first"
+msgstr "Kortste eerst"
+
 msgid "Show"
 msgstr "Tonen"
 
@@ -8780,6 +8879,9 @@ msgstr "Vergelijkbare artiesten"
 msgid "Since {}"
 msgstr "Sinds {}"
 
+msgid "Single"
+msgstr "Single"
+
 msgid "Singles"
 msgstr "Singles"
 
@@ -8806,6 +8908,9 @@ msgstr "Slaaptimer"
 msgid "Slide long titles"
 msgstr "Lange titels laten schuiven"
 
+msgid "Slowest first"
+msgstr "Langzaamste eerst"
+
 msgid "Small"
 msgstr "Klein"
 
@@ -8814,6 +8919,12 @@ msgstr "Kleinere hoezen en achtergrondafbeeldingen; Chilpa kan deze opnieuw make
 
 msgid "Smallest"
 msgstr "Kleinste"
+
+msgid "Smart playlist"
+msgstr "Slimme afspeellijst"
+
+msgid "Smart playlists"
+msgstr "Slimme afspeellijsten"
 
 msgid "Smooth shuffle"
 msgstr "Vloeiende shuffle"
@@ -8857,6 +8968,9 @@ msgstr ""
 msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
 msgstr "Sommige servers willen hier een app-wachtwoord of API-sleutel in plaats van je accountwachtwoord, en je e-mailadres als gebruiker."
 
+msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
+msgstr "Sommige nummers konden niet van je server worden gedownload. Het apparaat is niet gewijzigd. Controleer opnieuw om zonder deze nummers door te gaan."
+
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Sommige bronnen accepteren maar een deel van deze tekens en kunnen de naam inkorten."
 
@@ -8886,6 +9000,9 @@ msgstr "Klinkt als de nummers die deze tag hebben"
 
 msgid "Sounds like your {}"
 msgstr "Klinkt als je “{}”"
+
+msgid "Soundtrack"
+msgstr "Soundtrack"
 
 msgid "Soundtracks"
 msgstr "Soundtracks"
@@ -8946,6 +9063,9 @@ msgstr "Starten"
 
 msgid "Start Ollama or LM Studio, or check the address in the plugin's settings."
 msgstr "Start Ollama of LM Studio, of controleer het adres in de instellingen van de plug-in."
+
+msgid "Start from a template"
+msgstr "Beginnen met een sjabloon"
 
 msgid "Start from current theme"
 msgstr "Beginnen vanaf huidig thema"
@@ -9229,6 +9349,9 @@ msgstr "Vertelt de server wat er speelt en waar, zonder het als afspeelbeurt te 
 msgid "Tells the server what plays and where. This server counts a play as soon as it hears that it started, and passes it on to the services it scrobbles to."
 msgstr "Vertelt de server wat er speelt en waar. Deze server telt een afspeelbeurt zodra hij hoort dat die begonnen is, en geeft die door aan de diensten waarnaar hij scrobblet."
 
+msgid "Tempo (BPM)"
+msgstr "Tempo (BPM)"
+
 msgid "Temporary episode storage is unavailable."
 msgstr "Tijdelijke opslag voor afleveringen is niet beschikbaar."
 
@@ -9427,6 +9550,9 @@ msgstr "De download is onvolledig. Probeer het opnieuw."
 msgid "The download view is unavailable."
 msgstr "De downloadweergave is niet beschikbaar."
 
+msgid "The download was cancelled. The device was not changed."
+msgstr "De download is geannuleerd. Het apparaat is niet gewijzigd."
+
 msgid "The download was interrupted. Try again."
 msgstr "De download is onderbroken. Probeer het opnieuw."
 
@@ -9508,6 +9634,9 @@ msgstr ""
 msgid "The group belongs to another metadata session."
 msgstr ""
 
+msgid "The groups are nested too deep."
+msgstr "De groepen zijn te diep genest."
+
 msgid "The image could not be kept"
 msgstr "De afbeelding kon niet worden bewaard"
 
@@ -9546,6 +9675,9 @@ msgstr "De bibliotheek kon niet worden geopend."
 
 msgid "The library could not be read."
 msgstr "De bibliotheek kon niet worden gelezen."
+
+msgid "The library could not be read: {}"
+msgstr "De bibliotheek kon niet worden gelezen: {}"
 
 msgid "The library could not be updated"
 msgstr "De bibliotheek kon niet worden bijgewerkt"
@@ -9819,6 +9951,12 @@ msgstr "Het rapport kon niet worden geschreven."
 msgid "The result has not been saved. Review the error before leaving."
 msgstr "Het resultaat is niet opgeslagen. Bekijk de fout voordat u afsluit."
 
+msgid "The rules are too long to keep."
+msgstr "De regels zijn te lang om op te slaan."
+
+msgid "The rules cannot be read."
+msgstr "De regels kunnen niet worden gelezen."
+
 msgid "The same recording, tagged elsewhere"
 msgstr "Dezelfde opname, elders getagd"
 
@@ -9989,6 +10127,9 @@ msgstr "De bureaubladachtergrond van het systeem. Je kunt ook een eigen afbeeldi
 msgid "The target changed. Cancel and review the action again."
 msgstr "Het doel is gewijzigd. Annuleer en controleer de actie opnieuw."
 
+msgid "The temporary folder for the music of your servers could not be written."
+msgstr "De tijdelijke map voor de muziek van je servers kon niet worden beschreven."
+
 msgid "The temporary media queue cannot be combined."
 msgstr "De tijdelijke mediawachtrij kan niet worden samengevoegd."
 
@@ -10013,6 +10154,9 @@ msgstr "De weergave waarmee de immersieve weergave opent. Onthouden behoudt de w
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr "De weergave waarmee de minispeler opent. Onthouden behoudt de weergave waarop je als laatste was."
 
+msgid "The whole library"
+msgstr "De hele bibliotheek"
+
 msgid "The {} header is there twice."
 msgstr "De header {} staat er twee keer."
 
@@ -10028,6 +10172,9 @@ msgstr "Deze map bevat geen mappen. Kies hem een niveau hoger, of ga terug."
 msgid "There are no selected changes to save."
 msgstr ""
 
+msgid "There are no tracks to choose from: no source with music is on, or none of those chosen here."
+msgstr "Er zijn geen nummers om uit te kiezen: geen bron met muziek staat aan, of geen van de hier gekozen bronnen."
+
 msgid "There is no previous EQ to restore."
 msgstr "Er is geen vorige EQ om te herstellen."
 
@@ -10036,6 +10183,9 @@ msgstr "Er is niet genoeg vrije ruimte op de schijf voor dit bestand."
 
 msgid "There is not enough space for this selection and its temporary files."
 msgstr "Er is niet genoeg ruimte voor deze selectie en de bijbehorende tijdelijke bestanden."
+
+msgid "There is room for {} smart playlists, and all are taken."
+msgstr "Er is plaats voor {} slimme afspeellijsten en die zijn allemaal bezet."
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr "Deze antwoordden op een zoekactie in dit netwerk. Kies de jouwe of typ het adres."
@@ -10117,6 +10267,9 @@ msgstr "Deze kolom kan niet worden gefilterd."
 
 msgid "This computer"
 msgstr "Deze computer"
+
+msgid "This computer does not have enough space to download this music before copying it."
+msgstr "Deze computer heeft niet genoeg ruimte om deze muziek te downloaden voordat ze wordt gekopieerd."
 
 msgid "This computer's device sync identity is damaged. I kept its original data."
 msgstr "De identiteit voor apparaatsynchronisatie van deze computer is beschadigd. Ik heb de oorspronkelijke gegevens bewaard."
@@ -10328,6 +10481,9 @@ msgstr "Dit overzicht van het voorstel overschrijdt de paginalimiet voor metageg
 msgid "This purchase is unavailable for download."
 msgstr "Deze aankoop kan niet worden gedownload."
 
+msgid "This query matches nothing, so there is no list to keep."
+msgstr "Deze zoekopdracht vindt niets, dus er is geen afspeellijst om op te slaan."
+
 msgid "This query nests groups three levels deep. Rows show two, so it stays as text here. It still applies."
 msgstr "Deze zoekopdracht nest groepen drie niveaus diep. Rijen tonen er twee, dus hier blijft hij tekst. Hij geldt nog steeds."
 
@@ -10496,9 +10652,6 @@ msgstr "Om terug te gaan: de configuratiebestanden van de wizard uitschakelen"
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "Om een artiest te verbergen, ga naar de artiestenpagina en gebruik het menu."
 
-msgid "To move to"
-msgstr "Om op te bewegen"
-
 msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
 msgstr "Om aan te melden zou Chilpa je wachtwoord zoals het is via https naar {} sturen."
 
@@ -10631,6 +10784,9 @@ msgstr "Nummerpiek"
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
 
+msgid "Track rating"
+msgstr "Nummerwaardering"
+
 msgid "Track rows"
 msgstr "Nummerrijen"
 
@@ -10727,8 +10883,17 @@ msgstr "Type"
 msgid "Type / version"
 msgstr "Type / versie"
 
+msgid "Type a name and press Enter"
+msgstr "Typ een naam en druk op Enter"
+
 msgid "Type the code"
 msgstr "Typ de code"
+
+msgid "Type the player's IP address, like 192.168.0.20."
+msgstr "Typ het IP-adres van de speler, zoals 192.168.0.20."
+
+msgid "Type the player's IP address. Your router and the BluOS app both show it."
+msgstr "Typ het IP-adres van de speler. Je router en de BluOS-app tonen het allebei."
 
 msgid "Type the text to find."
 msgstr "Typ de tekst die je zoekt."
@@ -10882,6 +11047,19 @@ msgstr "Hierna"
 
 msgid "Up to that year"
 msgstr "Tot en met dat jaar"
+
+msgid "Up to {} minute"
+msgid_plural "Up to {} minutes"
+msgstr[0] "Maximaal {} minuut"
+msgstr[1] "Maximaal {} minuten"
+
+msgid "Up to {} track"
+msgid_plural "Up to {} tracks"
+msgstr[0] "Maximaal {} nummer"
+msgstr[1] "Maximaal {} nummers"
+
+msgid "Upbeat (118–145 BPM)"
+msgstr "Opgewekt (118–145 BPM)"
 
 msgid "Upcoming"
 msgstr "Aankomend"
@@ -11209,9 +11387,6 @@ msgstr "Waarmee te testen"
 msgid "What you play is not reported to it."
 msgstr "Wat je afspeelt, wordt niet aan deze server gemeld."
 
-msgid "What you play most"
-msgstr "Wat je het meest afspeelt"
-
 msgid "What's new"
 msgstr "Wat is er nieuw"
 
@@ -11299,6 +11474,9 @@ msgstr "Goedkeuring intrekken"
 msgid "Without plugins"
 msgstr "Zonder plug-ins"
 
+msgid "Without rules the whole library is in; the order and the limit still apply."
+msgstr "Zonder regels telt de hele bibliotheek mee; de volgorde en de limiet gelden nog steeds."
+
 msgid "Without {}"
 msgstr "Zonder {}"
 
@@ -11325,6 +11503,9 @@ msgstr "Werken benoemd door werktags of door de titels van hun delen, met hun co
 
 msgid "Write XML"
 msgstr "XML schrijven"
+
+msgid "Write a query first."
+msgstr "Voer eerst een zoekopdracht in."
 
 msgid "Write into the audio files?"
 msgstr "In de audiobestanden schrijven?"
@@ -11370,6 +11551,9 @@ msgstr "XSPF-afspeellijst"
 
 msgid "YOU MAY ALSO LIKE"
 msgstr "DIT VIND JE MISSCHIEN OOK LEUK"
+
+msgid "YYYY-MM-DD"
+msgstr "JJJJ-MM-DD"
 
 msgid "Year"
 msgstr "Jaar"
@@ -11466,6 +11650,9 @@ msgstr "Jouw terugblik op {}"
 
 msgid "Your {} {} recap"
 msgstr "Jouw terugblik op {1} {2}"
+
+msgid "Z to A"
+msgstr "Z tot A"
 
 msgid "a DASH manifest, which Chilpa cannot read yet"
 msgstr "een DASH-manifest, dat Chilpa nog niet kan lezen"
@@ -11742,6 +11929,9 @@ msgstr "beschadigd DSD-bestand: {}"
 msgid "damaged file: {}"
 msgstr "beschadigd bestand: {}"
 
+msgid "days"
+msgstr "dagen"
+
 msgid "default"
 msgstr "standaard"
 
@@ -11759,6 +11949,9 @@ msgstr "discreet"
 
 msgid "display"
 msgstr "beeldscherm"
+
+msgid "does not contain"
+msgstr "bevat niet"
 
 msgid "encrypted and tied to this machine (there is no system keyring)"
 msgstr "versleuteld en gekoppeld aan deze machine (er is geen systeemsleutelhanger)"
@@ -11807,6 +12000,9 @@ msgstr "telefoonhoorn"
 
 msgid "has none"
 msgstr "heeft geen"
+
+msgid "has the words"
+msgstr "bevat de woorden"
 
 msgid "headphones"
 msgstr "hoofdtelefoon"
@@ -11859,14 +12055,56 @@ msgstr "ongeldige timecode in frame-info"
 msgid "is"
 msgstr "is"
 
+msgid "is after"
+msgstr "is na"
+
 msgid "is any of"
 msgstr "is een van"
+
+msgid "is at least"
+msgstr "is minstens"
+
+msgid "is at most"
+msgstr "is hoogstens"
+
+msgid "is before"
+msgstr "is voor"
+
+msgid "is between"
+msgstr "is tussen"
+
+msgid "is empty"
+msgstr "is leeg"
+
+msgid "is in the last"
+msgstr "is in de laatste"
+
+msgid "is less than"
+msgstr "is minder dan"
+
+msgid "is more than"
+msgstr "is meer dan"
+
+msgid "is never"
+msgstr "is nooit"
+
+msgid "is no"
+msgstr "is nee"
 
 msgid "is none of"
 msgstr "is geen van"
 
 msgid "is not"
 msgstr "is niet"
+
+msgid "is not empty"
+msgstr "is niet leeg"
+
+msgid "is not in the last"
+msgstr "is niet in de laatste"
+
+msgid "is yes"
+msgstr "is ja"
 
 msgid "it answered an address not in its memory"
 msgstr "het antwoordde met een adres dat niet in zijn geheugen ligt"
@@ -11974,6 +12212,9 @@ msgstr "microfoon"
 
 msgid "min"
 msgstr "min"
+
+msgid "minutes"
+msgstr "minuten"
 
 msgid "mono"
 msgstr "mono"
@@ -12586,6 +12827,9 @@ msgstr "de bibliotheek kon niet worden hersteld: {}"
 msgid "the library could not be written"
 msgstr "er kon niet naar de bibliotheek worden geschreven"
 
+msgid "the library is not open"
+msgstr "de bibliotheek is niet geopend"
+
 msgid "the library is unavailable"
 msgstr "de bibliotheek is niet beschikbaar"
 
@@ -12937,9 +13181,6 @@ msgstr "Chilpa kan niets afspelen in {}"
 msgid "there is nothing to save"
 msgstr "er is niets om op te slaan"
 
-msgid "there is nothing under {}"
-msgstr "er staat niets onder {}"
-
 msgid "there is nowhere to keep a secret on this machine"
 msgstr "er is geen plek om een geheim te bewaren op deze machine"
 
@@ -13186,6 +13427,9 @@ msgstr "{} artiesten"
 
 msgid "{} available of {}"
 msgstr "{} van {} beschikbaar"
+
+msgid "{} bit"
+msgstr "{} bit"
 
 msgid "{} bit at {} Hz, {}"
 msgstr "{} bit op {} Hz, {}"
@@ -13628,6 +13872,11 @@ msgstr "{} van de zwarte lijst verwijderd"
 msgid "{} required"
 msgstr "{} nodig"
 
+msgid "{} rule in a deeper group, kept as it is"
+msgid_plural "{} rules in a deeper group, kept as they are"
+msgstr[0] "{} regel in een diepere groep, ongewijzigd behouden"
+msgstr[1] "{} regels in een diepere groep, ongewijzigd behouden"
+
 msgid "{} s"
 msgstr "{} s"
 
@@ -13718,6 +13967,11 @@ msgid "{} track is not copied this time, its file is not at hand:"
 msgid_plural "{} tracks are not copied this time, their files are not at hand:"
 msgstr[0] "{} nummer wordt deze keer niet gekopieerd, het bestand is niet beschikbaar:"
 msgstr[1] "{} nummers worden deze keer niet gekopieerd, de bestanden zijn niet beschikbaar:"
+
+msgid "{} track matches"
+msgid_plural "{} tracks match"
+msgstr[0] "{} nummer voldoet"
+msgstr[1] "{} nummers voldoen"
 
 msgid "{} track of its playlists is not in your library and was left out."
 msgid_plural "{} tracks of its playlists are not in your library and were left out."
@@ -13835,6 +14089,9 @@ msgstr "Etude"
 
 msgid "“{}”"
 msgstr "“{}”"
+
+msgid "“{}” and its rules go. Your music stays as it is."
+msgstr "“{}” en de regels worden verwijderd. Je muziek blijft zoals die is."
 
 msgid "“{}” cannot be changed."
 msgstr "‘{}’ kan niet worden gewijzigd."

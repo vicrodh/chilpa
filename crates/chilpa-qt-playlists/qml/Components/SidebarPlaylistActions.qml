@@ -5,6 +5,7 @@ import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import app.chilpa.playlists
+import app.chilpa.smart.lists
 import app.chilpa.offline
 import app.chilpa.devices
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
@@ -29,6 +30,7 @@ Item {
         const importing = PlaylistImport.available() ? [{text: I18n.tr("Import playlist", I18n.rev), action: "import", glyph: Lucide.importGlyph, family: Lucide.font}] : []
         menu.entries = [
             {text: I18n.tr("New playlist", I18n.rev), action: "create", glyph: Icons.plus},
+            {text: I18n.tr("New smart playlist", I18n.rev), action: "createSmart", glyph: Icons.adjustmentsHorizontal},
             {text: I18n.tr("New folder", I18n.rev), action: "folder", glyph: Icons.folderPlus}].concat(importing, [
             {separator: true},
             {text: I18n.tr("Group playlists by source", I18n.rev), action: "group", checked: actions.sidebar.grouped},
@@ -125,6 +127,7 @@ Item {
             if ((item.action || "").startsWith("offline:")) return Offline.call(item.action.split(":")[1], "playlist", JSON.stringify([row.playlistId]))
             switch (item.action) {
             case "create": actions.createPlaylist(); break
+            case "createSmart": SmartLists.editAsked(0, ""); break
             case "import": Navigation.go("playlistImport", 0); break
             case "folder": folderDialog.show(0, "", "accent"); break
             case "group": actions.sidebar.setGrouped(!actions.sidebar.grouped); break

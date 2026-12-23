@@ -905,6 +905,10 @@ impl qobject::TrackListModel {
                 let (entries, ms) = chilpa_api::timed_entries(tracks.iter().cloned().map(Entry::Track).collect(), None);
                 (Rows::Loaded(entries), Some(ms))
             }
+            "smartPlaylist" => {
+                let (rows, ms) = chilpa_qt_smart_lists::entries(id, &self.rust().key.to_string());
+                (Rows::Loaded(rows), Some(ms))
+            }
             "playlist" => {
                 let order = self.rust().order.to_string();
                 let ascending = self.rust().ascending;

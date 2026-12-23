@@ -4,54 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "Add a BluOS player"
-msgstr ""
-
-msgid "Add a BluOS player by address…"
-msgstr ""
-
-msgid "Another app is using this player now. Chilpa disconnected from it."
-msgstr ""
-
-msgid "BluOS (experimental)"
-msgstr ""
-
-msgid "No BluOS player answered at that address."
-msgstr ""
-
-msgid "Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."
-msgstr ""
-
-msgid "Type the player's IP address, like 192.168.0.20."
-msgstr ""
-
-msgid "Type the player's IP address. Your router and the BluOS app both show it."
-msgstr ""
-
-msgid "Asking your servers"
-msgstr ""
-
-msgid "Downloading from your servers…"
-msgstr ""
-
-msgid "It needs {} and has {} free."
-msgstr ""
-
-msgid "Playlists from streaming services do not go to a device."
-msgstr ""
-
-msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
-msgstr ""
-
-msgid "The download was cancelled. The device was not changed."
-msgstr ""
-
-msgid "The temporary folder for the music of your servers could not be written."
-msgstr ""
-
-msgid "This computer does not have enough space to download this music before copying it."
-msgstr ""
-
 msgid "\"{}\" brings nothing today"
 msgstr ""
 
@@ -232,6 +184,9 @@ msgstr ""
 msgid "A folder you choose, on this computer or on a drive"
 msgstr ""
 
+msgid "A group without rules changes nothing."
+msgstr ""
+
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
 
@@ -250,6 +205,9 @@ msgstr "A name for this memory"
 msgid "A new version of Chilpa is available."
 msgstr ""
 
+msgid "A newer Chilpa wrote these rules, and this one cannot read them."
+msgstr ""
+
 msgid "A newer Chilpa wrote this sidecar."
 msgstr ""
 
@@ -266,6 +224,9 @@ msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr ""
 
 msgid "A road trip through 70s Brazilian funk, no ballads"
+msgstr ""
+
+msgid "A rule asks for a tempo and no track has been analyzed yet."
 msgstr ""
 
 msgid "A saved query already has that name."
@@ -306,10 +267,19 @@ msgstr ""
 msgid "A small icon on the status says whether the track plays or is paused."
 msgstr "A small icon on the status says whether the track plays or is paused."
 
+msgid "A smart playlist has no rule for “{}”."
+msgstr ""
+
+msgid "A smart playlist takes up to {} rules."
+msgstr ""
+
 msgid "A source's own cover, or the front cover the Cover Art Archive has of a local album, found by the file's MusicBrainz IDs or by the album's name. Local albums need MusicBrainz on."
 msgstr "A source's own cover, or the front cover the Cover Art Archive has of a local album, found by the file's MusicBrainz IDs or by the album's name. Local albums need MusicBrainz on."
 
 msgid "A sync operation still uses this profile."
+msgstr ""
+
+msgid "A to Z"
 msgstr ""
 
 msgid "A track counts once half of it has played, or four minutes. Listens made offline are sent later."
@@ -414,6 +384,12 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
+msgid "Add a BluOS player"
+msgstr ""
+
+msgid "Add a BluOS player by address…"
+msgstr ""
+
 msgid "Add a condition before saving a query."
 msgstr "Add a condition before saving a query."
 
@@ -468,6 +444,9 @@ msgstr "Add folder to library"
 msgid "Add genres to existing values"
 msgstr ""
 
+msgid "Add group"
+msgstr ""
+
 msgid "Add image"
 msgstr ""
 
@@ -475,6 +454,9 @@ msgid "Add only new tracks"
 msgstr ""
 
 msgid "Add reviewed proposal to pending changes"
+msgstr ""
+
+msgid "Add rule"
 msgstr ""
 
 msgid "Add server"
@@ -516,10 +498,10 @@ msgstr ""
 msgid "Added"
 msgstr "Added"
 
-msgid "Added in the last 30 days: d, w, m or y"
+msgid "Added in the last 30 days"
 msgstr ""
 
-msgid "Added this month"
+msgid "Added in the last 30 days: d, w, m or y"
 msgstr ""
 
 msgid "Added {}"
@@ -622,6 +604,9 @@ msgstr ""
 
 msgid "Album radio"
 msgstr "Album radio"
+
+msgid "Album rating"
+msgstr ""
 
 msgid "Album review"
 msgstr "Album review"
@@ -860,6 +845,9 @@ msgstr ""
 msgid "Another Chilpa process is updating this library. Try opening it again shortly."
 msgstr ""
 
+msgid "Another app is using this player now. Chilpa disconnected from it."
+msgstr ""
+
 msgid "Another device profile update is still running."
 msgstr "Another device profile update is still running."
 
@@ -1005,6 +993,9 @@ msgid "Asking Plex for a code…"
 msgstr ""
 
 msgid "Asking for replacements, round {}"
+msgstr ""
+
+msgid "Asking your servers"
 msgstr ""
 
 msgid "Asking {} for {}"
@@ -1310,6 +1301,9 @@ msgstr ""
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr ""
 
+msgid "BluOS (experimental)"
+msgstr ""
+
 msgid "Blurred art"
 msgstr ""
 
@@ -1414,6 +1408,9 @@ msgstr ""
 msgid "CD in {}"
 msgstr ""
 
+msgid "CD quality"
+msgstr ""
+
 msgid "CDs are not read outside Linux yet"
 msgstr ""
 
@@ -1429,7 +1426,7 @@ msgstr "Calculated gain"
 msgid "Calculating…"
 msgstr ""
 
-msgid "Calm"
+msgid "Calm (50–95 BPM)"
 msgstr ""
 
 msgid "Can't see your DAC?"
@@ -1615,6 +1612,9 @@ msgstr ""
 msgid "Check the beets environment in Settings before looking up metadata."
 msgstr ""
 
+msgid "Check the limit."
+msgstr ""
+
 msgid "Check the selected item and the changes described above. This action cannot be undone from Chilpa."
 msgstr "Check the selected item and the changes described above. This action cannot be undone from Chilpa."
 
@@ -1622,6 +1622,9 @@ msgid "Check the selected runtime and its beets version without looking up music
 msgstr ""
 
 msgid "Check the user and the password or the API key, then go back and try again."
+msgstr ""
+
+msgid "Check the value of {}."
 msgstr ""
 
 msgid "Checking available space"
@@ -1952,6 +1955,9 @@ msgid "Choose an image"
 msgstr ""
 
 msgid "Choose an output class."
+msgstr ""
+
+msgid "Choose at least one source."
 msgstr ""
 
 msgid "Choose at least two different queues."
@@ -2839,6 +2845,9 @@ msgstr ""
 msgid "Delete sidecar"
 msgstr ""
 
+msgid "Delete smart playlist?"
+msgstr ""
+
 msgid "Delete the folder “{}” from {}?"
 msgstr ""
 
@@ -3130,6 +3139,9 @@ msgstr ""
 msgid "Downloading for offline listening"
 msgstr ""
 
+msgid "Downloading from your servers…"
+msgstr ""
+
 msgid "Downloading the verified installer…"
 msgstr ""
 
@@ -3193,6 +3205,9 @@ msgstr ""
 msgid "Each request is billed to your account by the provider. AI Lists shows the tokens of every run. A local model costs nothing."
 msgstr ""
 
+msgid "Each rule finds tracks, but none meets them all together."
+msgstr ""
+
 msgid "Each selected hard-link path is replaced independently. Other hard-link paths keep their previous contents."
 msgstr ""
 
@@ -3227,6 +3242,12 @@ msgid "Edit occasion list"
 msgstr ""
 
 msgid "Edit playlist"
+msgstr ""
+
+msgid "Edit rules…"
+msgstr ""
+
+msgid "Edit smart playlist"
 msgstr ""
 
 msgid "Edit tags…"
@@ -3345,6 +3366,9 @@ msgstr "Error"
 
 msgid "Errors"
 msgstr "Errors"
+
+msgid "Evaluated {}"
+msgstr ""
 
 msgid "Every 12 hours"
 msgstr "Every 12 hours"
@@ -3497,6 +3521,9 @@ msgid "Failed to update genre visibility"
 msgstr ""
 
 msgid "Fantasia"
+msgstr ""
+
+msgid "Fastest first"
 msgstr ""
 
 msgid "Favorite"
@@ -3741,9 +3768,6 @@ msgstr "Follow lyrics"
 msgid "Font"
 msgstr ""
 
-msgid "For a long while"
-msgstr ""
-
 msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
 msgstr ""
 
@@ -3823,9 +3847,6 @@ msgid "From settings menu"
 msgstr "From settings menu"
 
 msgid "From that year on"
-msgstr ""
-
-msgid "From this week"
 msgstr ""
 
 msgid "From “{}” · {}"
@@ -4170,6 +4191,9 @@ msgstr ""
 msgid "High shelf"
 msgstr ""
 
+msgid "Highest first"
+msgstr ""
+
 msgid "Highest frequency"
 msgstr ""
 
@@ -4274,9 +4298,6 @@ msgstr ""
 
 msgid "I do not have permission to access this USB device."
 msgstr "I do not have permission to access this USB device."
-
-msgid "I do not know the list \"{}\""
-msgstr ""
 
 msgid "I have reviewed the changes and want to continue."
 msgstr "I have reviewed the changes and want to continue."
@@ -4649,7 +4670,13 @@ msgstr ""
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr ""
 
+msgid "It keeps the tracks the rules choose now, and the rules do not change it again."
+msgstr ""
+
 msgid "It may have been revoked or mistyped. Nothing was sent besides the check."
+msgstr ""
+
+msgid "It needs {} and has {} free."
 msgstr ""
 
 msgid "It offers {} music library."
@@ -4854,6 +4881,9 @@ msgstr ""
 msgid "Last file changed: {}"
 msgstr ""
 
+msgid "Last played"
+msgstr ""
+
 msgid "Last playlist"
 msgstr ""
 
@@ -4885,6 +4915,9 @@ msgid "Latest release"
 msgstr ""
 
 msgid "Latest run"
+msgstr ""
+
+msgid "Least first"
 msgstr ""
 
 msgid "Leave a label out: a minus means not"
@@ -4970,6 +5003,9 @@ msgstr ""
 
 msgid "Like cursor track"
 msgstr "Like selected track"
+
+msgid "Limit to"
+msgstr ""
 
 msgid "Limiter"
 msgstr ""
@@ -5088,6 +5124,12 @@ msgstr "Lock output device"
 msgid "Logs"
 msgstr "Logs"
 
+msgid "Long tracks (8+ min)"
+msgstr ""
+
+msgid "Longest first"
+msgstr ""
+
 msgid "Look"
 msgstr ""
 
@@ -5170,6 +5212,9 @@ msgid "Low shelf"
 msgstr ""
 
 msgid "Lower the count"
+msgstr ""
+
+msgid "Lowest first"
 msgstr ""
 
 msgid "Lowest frequency"
@@ -5484,6 +5529,12 @@ msgstr ""
 msgid "Most at {}:00"
 msgstr ""
 
+msgid "Most first"
+msgstr ""
+
+msgid "Most per artist"
+msgstr ""
+
 msgid "Most played"
 msgstr ""
 
@@ -5721,6 +5772,9 @@ msgstr ""
 msgid "New request"
 msgstr ""
 
+msgid "New smart playlist"
+msgstr ""
+
 msgid "New tab"
 msgstr ""
 
@@ -5761,6 +5815,9 @@ msgid "No"
 msgstr ""
 
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
+msgstr ""
+
+msgid "No BluOS player answered at that address."
 msgstr ""
 
 msgid "No Home modules are available for this source."
@@ -6024,6 +6081,9 @@ msgstr ""
 msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
 msgstr ""
 
+msgid "No track meets this rule by itself: {}"
+msgstr ""
+
 msgid "No track playing"
 msgstr ""
 
@@ -6061,6 +6121,9 @@ msgid "Nocturne"
 msgstr ""
 
 msgid "None"
+msgstr ""
+
+msgid "None of these"
 msgstr ""
 
 msgid "Normalization"
@@ -6149,6 +6212,9 @@ msgstr "Not saved yet"
 
 msgid "Not specified"
 msgstr "Not specified"
+
+msgid "Not stated"
+msgstr ""
 
 msgid "Not through this stack: it mixes by design."
 msgstr ""
@@ -6585,6 +6651,9 @@ msgstr ""
 msgid "Orchestras, ensembles, and choirs credited across your library."
 msgstr ""
 
+msgid "Order by"
+msgstr ""
+
 msgid "Origin"
 msgstr "Origin"
 
@@ -6933,6 +7002,9 @@ msgstr ""
 msgid "Played 10 times or more"
 msgstr ""
 
+msgid "Played in the last 7 days"
+msgstr ""
+
 msgid "Player"
 msgstr ""
 
@@ -6949,6 +7021,9 @@ msgid "Player over USB"
 msgstr ""
 
 msgid "Player volume at {}%"
+msgstr ""
+
+msgid "Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."
 msgstr ""
 
 msgid "Playing"
@@ -6996,6 +7071,9 @@ msgid "Playlists"
 msgstr ""
 
 msgid "Playlists and picks from a model you choose. Your library stays on this computer."
+msgstr ""
+
+msgid "Playlists from streaming services do not go to a device."
 msgstr ""
 
 msgid "Playlists in this folder move to the root."
@@ -7344,6 +7422,9 @@ msgid "Radio asks for each song's cover once, and the cover stays on screen. Nat
 msgstr ""
 
 msgid "Raise the count"
+msgstr ""
+
+msgid "Random"
 msgstr ""
 
 msgid "Random album"
@@ -7708,6 +7789,9 @@ msgstr ""
 msgid "Remove plugin repository?"
 msgstr "Remove plugin repository?"
 
+msgid "Remove rule"
+msgstr ""
+
 msgid "Remove saved profile"
 msgstr "Remove saved profile"
 
@@ -8014,6 +8098,9 @@ msgstr ""
 msgid "Route"
 msgstr ""
 
+msgid "Rules choose these tracks. Click Refresh to update."
+msgstr ""
+
 msgid "Run again"
 msgstr ""
 
@@ -8087,6 +8174,15 @@ msgid "Save as playlist"
 msgstr ""
 
 msgid "Save as playlist…"
+msgstr ""
+
+msgid "Save as smart playlist…"
+msgstr ""
+
+msgid "Save as static playlist"
+msgstr ""
+
+msgid "Save as static playlist…"
 msgstr ""
 
 msgid "Save as…"
@@ -8576,6 +8672,9 @@ msgstr ""
 msgid "Short names: y g l c a al t r p ty q"
 msgstr "Short names: y g l c a al t r p ty q"
 
+msgid "Shortest first"
+msgstr ""
+
 msgid "Show"
 msgstr ""
 
@@ -8780,6 +8879,9 @@ msgstr ""
 msgid "Since {}"
 msgstr ""
 
+msgid "Single"
+msgstr ""
+
 msgid "Singles"
 msgstr ""
 
@@ -8806,6 +8908,9 @@ msgstr ""
 msgid "Slide long titles"
 msgstr ""
 
+msgid "Slowest first"
+msgstr ""
+
 msgid "Small"
 msgstr ""
 
@@ -8813,6 +8918,12 @@ msgid "Smaller covers and background images; Chilpa can make these again."
 msgstr ""
 
 msgid "Smallest"
+msgstr ""
+
+msgid "Smart playlist"
+msgstr ""
+
+msgid "Smart playlists"
 msgstr ""
 
 msgid "Smooth shuffle"
@@ -8857,6 +8968,9 @@ msgstr ""
 msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
 msgstr ""
 
+msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
+msgstr ""
+
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr ""
 
@@ -8885,6 +8999,9 @@ msgid "Sounds like the tracks you gave it"
 msgstr ""
 
 msgid "Sounds like your {}"
+msgstr ""
+
+msgid "Soundtrack"
 msgstr ""
 
 msgid "Soundtracks"
@@ -8945,6 +9062,9 @@ msgid "Start"
 msgstr ""
 
 msgid "Start Ollama or LM Studio, or check the address in the plugin's settings."
+msgstr ""
+
+msgid "Start from a template"
 msgstr ""
 
 msgid "Start from current theme"
@@ -9229,6 +9349,9 @@ msgstr ""
 msgid "Tells the server what plays and where. This server counts a play as soon as it hears that it started, and passes it on to the services it scrobbles to."
 msgstr ""
 
+msgid "Tempo (BPM)"
+msgstr ""
+
 msgid "Temporary episode storage is unavailable."
 msgstr ""
 
@@ -9427,6 +9550,9 @@ msgstr "The download is incomplete. Try again."
 msgid "The download view is unavailable."
 msgstr "The download view is unavailable."
 
+msgid "The download was cancelled. The device was not changed."
+msgstr ""
+
 msgid "The download was interrupted. Try again."
 msgstr "The download was interrupted. Try again."
 
@@ -9508,6 +9634,9 @@ msgstr ""
 msgid "The group belongs to another metadata session."
 msgstr ""
 
+msgid "The groups are nested too deep."
+msgstr ""
+
 msgid "The image could not be kept"
 msgstr ""
 
@@ -9546,6 +9675,9 @@ msgstr ""
 
 msgid "The library could not be read."
 msgstr "The library could not be read."
+
+msgid "The library could not be read: {}"
+msgstr ""
 
 msgid "The library could not be updated"
 msgstr ""
@@ -9819,6 +9951,12 @@ msgstr "The report could not be written."
 msgid "The result has not been saved. Review the error before leaving."
 msgstr ""
 
+msgid "The rules are too long to keep."
+msgstr ""
+
+msgid "The rules cannot be read."
+msgstr ""
+
 msgid "The same recording, tagged elsewhere"
 msgstr ""
 
@@ -9989,6 +10127,9 @@ msgstr ""
 msgid "The target changed. Cancel and review the action again."
 msgstr "The target changed. Cancel and review the action again."
 
+msgid "The temporary folder for the music of your servers could not be written."
+msgstr ""
+
 msgid "The temporary media queue cannot be combined."
 msgstr ""
 
@@ -10013,6 +10154,9 @@ msgstr ""
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr ""
 
+msgid "The whole library"
+msgstr ""
+
 msgid "The {} header is there twice."
 msgstr ""
 
@@ -10028,6 +10172,9 @@ msgstr ""
 msgid "There are no selected changes to save."
 msgstr ""
 
+msgid "There are no tracks to choose from: no source with music is on, or none of those chosen here."
+msgstr ""
+
 msgid "There is no previous EQ to restore."
 msgstr "There is no previous EQ to restore."
 
@@ -10036,6 +10183,9 @@ msgstr ""
 
 msgid "There is not enough space for this selection and its temporary files."
 msgstr "There is not enough space for this selection and its temporary files."
+
+msgid "There is room for {} smart playlists, and all are taken."
+msgstr ""
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr ""
@@ -10116,6 +10266,9 @@ msgid "This column cannot be filtered."
 msgstr ""
 
 msgid "This computer"
+msgstr ""
+
+msgid "This computer does not have enough space to download this music before copying it."
 msgstr ""
 
 msgid "This computer's device sync identity is damaged. I kept its original data."
@@ -10328,6 +10481,9 @@ msgstr ""
 msgid "This purchase is unavailable for download."
 msgstr "This purchase is unavailable for download."
 
+msgid "This query matches nothing, so there is no list to keep."
+msgstr ""
+
 msgid "This query nests groups three levels deep. Rows show two, so it stays as text here. It still applies."
 msgstr ""
 
@@ -10496,9 +10652,6 @@ msgstr ""
 msgid "To hide an artist, go to their page and use the menu."
 msgstr ""
 
-msgid "To move to"
-msgstr ""
-
 msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
 msgstr ""
 
@@ -10631,6 +10784,9 @@ msgstr ""
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
 
+msgid "Track rating"
+msgstr ""
+
 msgid "Track rows"
 msgstr ""
 
@@ -10727,7 +10883,16 @@ msgstr ""
 msgid "Type / version"
 msgstr "Type / version"
 
+msgid "Type a name and press Enter"
+msgstr ""
+
 msgid "Type the code"
+msgstr ""
+
+msgid "Type the player's IP address, like 192.168.0.20."
+msgstr ""
+
+msgid "Type the player's IP address. Your router and the BluOS app both show it."
 msgstr ""
 
 msgid "Type the text to find."
@@ -10881,6 +11046,19 @@ msgid "Up next"
 msgstr ""
 
 msgid "Up to that year"
+msgstr ""
+
+msgid "Up to {} minute"
+msgid_plural "Up to {} minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Up to {} track"
+msgid_plural "Up to {} tracks"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Upbeat (118–145 BPM)"
 msgstr ""
 
 msgid "Upcoming"
@@ -11209,9 +11387,6 @@ msgstr ""
 msgid "What you play is not reported to it."
 msgstr ""
 
-msgid "What you play most"
-msgstr ""
-
 msgid "What's new"
 msgstr "What's new"
 
@@ -11299,6 +11474,9 @@ msgstr ""
 msgid "Without plugins"
 msgstr ""
 
+msgid "Without rules the whole library is in; the order and the limit still apply."
+msgstr ""
+
 msgid "Without {}"
 msgstr ""
 
@@ -11324,6 +11502,9 @@ msgid "Works named by work tags or by the titles of their parts, with their comp
 msgstr ""
 
 msgid "Write XML"
+msgstr ""
+
+msgid "Write a query first."
 msgstr ""
 
 msgid "Write into the audio files?"
@@ -11369,6 +11550,9 @@ msgid "XSPF playlist"
 msgstr ""
 
 msgid "YOU MAY ALSO LIKE"
+msgstr ""
+
+msgid "YYYY-MM-DD"
 msgstr ""
 
 msgid "Year"
@@ -11465,6 +11649,9 @@ msgid "Your {} recap"
 msgstr ""
 
 msgid "Your {} {} recap"
+msgstr ""
+
+msgid "Z to A"
 msgstr ""
 
 msgid "a DASH manifest, which Chilpa cannot read yet"
@@ -11742,6 +11929,9 @@ msgstr ""
 msgid "damaged file: {}"
 msgstr ""
 
+msgid "days"
+msgstr ""
+
 msgid "default"
 msgstr ""
 
@@ -11758,6 +11948,9 @@ msgid "discrete"
 msgstr ""
 
 msgid "display"
+msgstr ""
+
+msgid "does not contain"
 msgstr ""
 
 msgid "encrypted and tied to this machine (there is no system keyring)"
@@ -11806,6 +11999,9 @@ msgid "handset"
 msgstr ""
 
 msgid "has none"
+msgstr ""
+
+msgid "has the words"
 msgstr ""
 
 msgid "headphones"
@@ -11859,13 +12055,55 @@ msgstr ""
 msgid "is"
 msgstr ""
 
+msgid "is after"
+msgstr ""
+
 msgid "is any of"
+msgstr ""
+
+msgid "is at least"
+msgstr ""
+
+msgid "is at most"
+msgstr ""
+
+msgid "is before"
+msgstr ""
+
+msgid "is between"
+msgstr ""
+
+msgid "is empty"
+msgstr ""
+
+msgid "is in the last"
+msgstr ""
+
+msgid "is less than"
+msgstr ""
+
+msgid "is more than"
+msgstr ""
+
+msgid "is never"
+msgstr ""
+
+msgid "is no"
 msgstr ""
 
 msgid "is none of"
 msgstr ""
 
 msgid "is not"
+msgstr ""
+
+msgid "is not empty"
+msgstr ""
+
+msgid "is not in the last"
+msgstr ""
+
+msgid "is yes"
 msgstr ""
 
 msgid "it answered an address not in its memory"
@@ -11973,6 +12211,9 @@ msgid "microphone"
 msgstr ""
 
 msgid "min"
+msgstr ""
+
+msgid "minutes"
 msgstr ""
 
 msgid "mono"
@@ -12586,6 +12827,9 @@ msgstr ""
 msgid "the library could not be written"
 msgstr ""
 
+msgid "the library is not open"
+msgstr ""
+
 msgid "the library is unavailable"
 msgstr ""
 
@@ -12937,9 +13181,6 @@ msgstr ""
 msgid "there is nothing to save"
 msgstr ""
 
-msgid "there is nothing under {}"
-msgstr ""
-
 msgid "there is nowhere to keep a secret on this machine"
 msgstr ""
 
@@ -13186,6 +13427,9 @@ msgstr ""
 
 msgid "{} available of {}"
 msgstr "{} available of {}"
+
+msgid "{} bit"
+msgstr ""
 
 msgid "{} bit at {} Hz, {}"
 msgstr ""
@@ -13628,6 +13872,11 @@ msgstr ""
 msgid "{} required"
 msgstr "{} required"
 
+msgid "{} rule in a deeper group, kept as it is"
+msgid_plural "{} rules in a deeper group, kept as they are"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} s"
 msgstr ""
 
@@ -13716,6 +13965,11 @@ msgstr[1] ""
 
 msgid "{} track is not copied this time, its file is not at hand:"
 msgid_plural "{} tracks are not copied this time, their files are not at hand:"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} track matches"
+msgid_plural "{} tracks match"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -13834,6 +14088,9 @@ msgid "Étude"
 msgstr ""
 
 msgid "“{}”"
+msgstr ""
+
+msgid "“{}” and its rules go. Your music stays as it is."
 msgstr ""
 
 msgid "“{}” cannot be changed."

@@ -4,54 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
-msgid "Add a BluOS player"
-msgstr "Добавить проигрыватель BluOS"
-
-msgid "Add a BluOS player by address…"
-msgstr "Добавить проигрыватель BluOS по адресу…"
-
-msgid "Another app is using this player now. Chilpa disconnected from it."
-msgstr "Этот проигрыватель сейчас использует другое приложение. Chilpa отключилась от него."
-
-msgid "BluOS (experimental)"
-msgstr "BluOS (экспериментально)"
-
-msgid "No BluOS player answered at that address."
-msgstr "По этому адресу не ответил ни один проигрыватель BluOS."
-
-msgid "Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."
-msgstr "Проигрыватели в стереопаре останавливают дорожки WAV сразу после начала. Воспроизведите эту дорожку в FLAC или разъедините пару."
-
-msgid "Type the player's IP address, like 192.168.0.20."
-msgstr "Введите IP-адрес проигрывателя, например 192.168.0.20."
-
-msgid "Type the player's IP address. Your router and the BluOS app both show it."
-msgstr "Введите IP-адрес проигрывателя. Его показывают роутер и приложение BluOS."
-
-msgid "Asking your servers"
-msgstr "Запрос к вашим серверам"
-
-msgid "Downloading from your servers…"
-msgstr "Загрузка с ваших серверов…"
-
-msgid "It needs {} and has {} free."
-msgstr "Требуется {}, свободно {}."
-
-msgid "Playlists from streaming services do not go to a device."
-msgstr "Плейлисты стриминговых сервисов нельзя перенести на устройство."
-
-msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
-msgstr "Не удалось загрузить некоторые песни с вашего сервера. Устройство не изменено. Проверьте ещё раз, чтобы продолжить без них."
-
-msgid "The download was cancelled. The device was not changed."
-msgstr "Загрузка отменена. Устройство не изменено."
-
-msgid "The temporary folder for the music of your servers could not be written."
-msgstr "Не удалось записать во временную папку для музыки с ваших серверов."
-
-msgid "This computer does not have enough space to download this music before copying it."
-msgstr "На этом компьютере недостаточно места, чтобы загрузить эту музыку перед копированием."
-
 msgid "\"{}\" brings nothing today"
 msgstr "«{}» сегодня ничего не приносит"
 
@@ -232,6 +184,9 @@ msgstr "Папка, выбранная раньше"
 msgid "A folder you choose, on this computer or on a drive"
 msgstr "Папка на ваш выбор — на этом компьютере или на диске"
 
+msgid "A group without rules changes nothing."
+msgstr "Группа без правил ничего не меняет."
+
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
 
@@ -250,6 +205,9 @@ msgstr "Название для этого накопителя"
 msgid "A new version of Chilpa is available."
 msgstr "Доступна новая версия Chilpa."
 
+msgid "A newer Chilpa wrote these rules, and this one cannot read them."
+msgstr "Эти правила созданы в более новой версии Chilpa, и эта версия не может их прочитать."
+
 msgid "A newer Chilpa wrote this sidecar."
 msgstr ""
 
@@ -267,6 +225,9 @@ msgstr "Приёмник воспроизводит звук по сети. Ег
 
 msgid "A road trip through 70s Brazilian funk, no ballads"
 msgstr "Поездка под бразильский фанк 70-х, без баллад"
+
+msgid "A rule asks for a tempo and no track has been analyzed yet."
+msgstr "Одно из правил задаёт темп, но ни один трек ещё не проанализирован."
 
 msgid "A saved query already has that name."
 msgstr "Сохранённый запрос с таким названием уже существует."
@@ -307,11 +268,20 @@ msgstr "Это задаёт вспомогательный файл, а не с�
 msgid "A small icon on the status says whether the track plays or is paused."
 msgstr "Небольшой значок в статусе показывает, играет трек или стоит на паузе."
 
+msgid "A smart playlist has no rule for “{}”."
+msgstr "В умных плейлистах нет правила для «{}»."
+
+msgid "A smart playlist takes up to {} rules."
+msgstr "В умном плейлисте может быть не более {} правил."
+
 msgid "A source's own cover, or the front cover the Cover Art Archive has of a local album, found by the file's MusicBrainz IDs or by the album's name. Local albums need MusicBrainz on."
 msgstr "Собственная обложка источника или передняя обложка локального альбома из Cover Art Archive, найденная по идентификаторам MusicBrainz в файле или по названию альбома. Для локальных альбомов нужен включённый MusicBrainz."
 
 msgid "A sync operation still uses this profile."
 msgstr "Этот профиль ещё используется операцией синхронизации."
+
+msgid "A to Z"
+msgstr "От А до Я"
 
 msgid "A track counts once half of it has played, or four minutes. Listens made offline are sent later."
 msgstr "Прослушивание засчитывается, когда проиграна половина трека или четыре минуты. Прослушивания офлайн отправляются позже."
@@ -415,6 +385,12 @@ msgstr "Активные модули"
 msgid "Add"
 msgstr "Добавить"
 
+msgid "Add a BluOS player"
+msgstr "Добавить проигрыватель BluOS"
+
+msgid "Add a BluOS player by address…"
+msgstr "Добавить проигрыватель BluOS по адресу…"
+
 msgid "Add a condition before saving a query."
 msgstr "Добавьте условие перед сохранением запроса."
 
@@ -469,6 +445,9 @@ msgstr "Добавить папку в библиотеку"
 msgid "Add genres to existing values"
 msgstr ""
 
+msgid "Add group"
+msgstr "Добавить группу"
+
 msgid "Add image"
 msgstr "Добавить изображение"
 
@@ -477,6 +456,9 @@ msgstr "Добавить только новые треки"
 
 msgid "Add reviewed proposal to pending changes"
 msgstr ""
+
+msgid "Add rule"
+msgstr "Добавить правило"
 
 msgid "Add server"
 msgstr "Добавить сервер"
@@ -517,11 +499,11 @@ msgstr "Добавить {}"
 msgid "Added"
 msgstr "Дата добавления"
 
+msgid "Added in the last 30 days"
+msgstr "Добавлено за последние 30 дней"
+
 msgid "Added in the last 30 days: d, w, m or y"
 msgstr "Добавлены за последние 30 дней: d, w, m или y"
-
-msgid "Added this month"
-msgstr "Добавлено в этом месяце"
 
 msgid "Added {}"
 msgstr "Добавлено {}"
@@ -624,6 +606,9 @@ msgstr "Пик альбома"
 
 msgid "Album radio"
 msgstr "Радио альбома"
+
+msgid "Album rating"
+msgstr "Рейтинг альбома"
 
 msgid "Album review"
 msgstr "Рецензия на альбом"
@@ -862,6 +847,9 @@ msgstr "Другой Chilpa обновляет эту библиотеку. Ож
 msgid "Another Chilpa process is updating this library. Try opening it again shortly."
 msgstr ""
 
+msgid "Another app is using this player now. Chilpa disconnected from it."
+msgstr "Этот проигрыватель сейчас использует другое приложение. Chilpa отключилась от него."
+
 msgid "Another device profile update is still running."
 msgstr "Другое обновление профилей устройств ещё выполняется."
 
@@ -1008,6 +996,9 @@ msgstr "Запрашиваем код у Plex…"
 
 msgid "Asking for replacements, round {}"
 msgstr "Запрос замен, раунд {}"
+
+msgid "Asking your servers"
+msgstr "Запрос к вашим серверам"
 
 msgid "Asking {} for {}"
 msgstr "Запрос у {}: {}"
@@ -1312,6 +1303,9 @@ msgstr "Заблокированные альбомы скрываются из 
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr "Заблокированные жанры скрываются из поиска, рекомендаций и списков — вместе с их поджанрами."
 
+msgid "BluOS (experimental)"
+msgstr "BluOS (экспериментально)"
+
 msgid "Blurred art"
 msgstr "Размытая обложка"
 
@@ -1417,6 +1411,9 @@ msgstr "Обход · исходные сэмплы"
 msgid "CD in {}"
 msgstr "CD в {}"
 
+msgid "CD quality"
+msgstr "Качество CD"
+
 msgid "CDs are not read outside Linux yet"
 msgstr "CD пока не читаются вне Linux"
 
@@ -1432,8 +1429,8 @@ msgstr "Расчётное усиление"
 msgid "Calculating…"
 msgstr "Вычисление…"
 
-msgid "Calm"
-msgstr "Спокойное"
+msgid "Calm (50–95 BPM)"
+msgstr "Спокойное (50–95 BPM)"
 
 msgid "Can't see your DAC?"
 msgstr "Не видите свой DAC?"
@@ -1618,6 +1615,9 @@ msgstr "Проверьте адрес, включён ли DLNA в настро�
 msgid "Check the beets environment in Settings before looking up metadata."
 msgstr ""
 
+msgid "Check the limit."
+msgstr "Проверьте ограничение."
+
 msgid "Check the selected item and the changes described above. This action cannot be undone from Chilpa."
 msgstr ""
 
@@ -1626,6 +1626,9 @@ msgstr ""
 
 msgid "Check the user and the password or the API key, then go back and try again."
 msgstr "Проверьте пользователя и пароль или API-ключ, затем вернитесь и попробуйте снова."
+
+msgid "Check the value of {}."
+msgstr "Проверьте значение поля «{}»."
 
 msgid "Checking available space"
 msgstr "Проверка свободного места"
@@ -1956,6 +1959,9 @@ msgstr "Выберите изображение"
 
 msgid "Choose an output class."
 msgstr ""
+
+msgid "Choose at least one source."
+msgstr "Выберите хотя бы один источник."
 
 msgid "Choose at least two different queues."
 msgstr "Выберите не менее двух разных очередей."
@@ -2842,6 +2848,9 @@ msgstr ""
 msgid "Delete sidecar"
 msgstr "Удалить вспомогательный файл"
 
+msgid "Delete smart playlist?"
+msgstr "Удалить умный плейлист?"
+
 msgid "Delete the folder “{}” from {}?"
 msgstr "Удалить папку «{}» на {}?"
 
@@ -3133,6 +3142,9 @@ msgstr "Загрузка эпизодов…"
 msgid "Downloading for offline listening"
 msgstr "Загрузка для прослушивания офлайн"
 
+msgid "Downloading from your servers…"
+msgstr "Загрузка с ваших серверов…"
+
 msgid "Downloading the verified installer…"
 msgstr ""
 
@@ -3196,6 +3208,9 @@ msgstr "Каждый файл копируется, копия записыва�
 msgid "Each request is billed to your account by the provider. AI Lists shows the tokens of every run. A local model costs nothing."
 msgstr "Каждый запрос оплачивается с вашего аккаунта у поставщика. AI Lists показывает токены каждого запуска. Локальная модель бесплатна."
 
+msgid "Each rule finds tracks, but none meets them all together."
+msgstr "Для каждого правила есть треки, но ни один не подходит под все сразу."
+
 msgid "Each selected hard-link path is replaced independently. Other hard-link paths keep their previous contents."
 msgstr ""
 
@@ -3231,6 +3246,12 @@ msgstr "Изменить список на случай"
 
 msgid "Edit playlist"
 msgstr "Изменить плейлист"
+
+msgid "Edit rules…"
+msgstr "Изменить правила…"
+
+msgid "Edit smart playlist"
+msgstr "Изменить умный плейлист"
 
 msgid "Edit tags…"
 msgstr "Изменить теги…"
@@ -3348,6 +3369,9 @@ msgstr "Ошибка"
 
 msgid "Errors"
 msgstr "Ошибки"
+
+msgid "Evaluated {}"
+msgstr "Обновлено: {}"
 
 msgid "Every 12 hours"
 msgstr "Каждые 12 часов"
@@ -3501,6 +3525,9 @@ msgstr "Не удалось изменить видимость жанра"
 
 msgid "Fantasia"
 msgstr "Фантазия"
+
+msgid "Fastest first"
+msgstr "Сначала быстрые"
 
 msgid "Favorite"
 msgstr "Избранное"
@@ -3745,9 +3772,6 @@ msgstr "Следовать за текстом песни"
 msgid "Font"
 msgstr "Шрифт"
 
-msgid "For a long while"
-msgstr "Надолго"
-
 msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
 msgstr "Для прокси, который перед сервером требует собственный ключ, например токен доступа или cookie. Они отправляются с каждым запросом к этому серверу и хранятся так же надёжно, как данные входа."
 
@@ -3828,9 +3852,6 @@ msgstr "Из меню настроек"
 
 msgid "From that year on"
 msgstr "С этого года и позже"
-
-msgid "From this week"
-msgstr "За эту неделю"
 
 msgid "From “{}” · {}"
 msgstr "По запросу «{}» · {}"
@@ -4174,6 +4195,9 @@ msgstr "Высокое разрешение"
 msgid "High shelf"
 msgstr "Высокочастотная полка"
 
+msgid "Highest first"
+msgstr "По убыванию"
+
 msgid "Highest frequency"
 msgstr ""
 
@@ -4281,9 +4305,6 @@ msgstr "Запрос не распознан."
 
 msgid "I do not have permission to access this USB device."
 msgstr "Нет разрешения на доступ к этому USB-устройству."
-
-msgid "I do not know the list \"{}\""
-msgstr "Список «{}» неизвестен"
 
 msgid "I have reviewed the changes and want to continue."
 msgstr ""
@@ -4657,8 +4678,14 @@ msgstr "Сейчас не отвечает; попробуйте снова, к�
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "Она не читается и при сохранении не учитывается. Уберите её и выберите папку с вашими песнями."
 
+msgid "It keeps the tracks the rules choose now, and the rules do not change it again."
+msgstr "В нём останутся треки, выбранные правилами сейчас; дальше правила его не меняют."
+
 msgid "It may have been revoked or mistyped. Nothing was sent besides the check."
 msgstr "Возможно, он отозван или введён с ошибкой. Кроме проверки, ничего не отправлялось."
+
+msgid "It needs {} and has {} free."
+msgstr "Требуется {}, свободно {}."
 
 msgid "It offers {} music library."
 msgid_plural "It offers {} music libraries."
@@ -4864,6 +4891,9 @@ msgstr "Последний день"
 msgid "Last file changed: {}"
 msgstr ""
 
+msgid "Last played"
+msgstr "Последнее прослушивание"
+
 msgid "Last playlist"
 msgstr "Последний плейлист"
 
@@ -4896,6 +4926,9 @@ msgstr "Последний релиз"
 
 msgid "Latest run"
 msgstr "Последний запуск"
+
+msgid "Least first"
+msgstr "Сначала меньше"
 
 msgid "Leave a label out: a minus means not"
 msgstr "Исключить лейбл: минус значит «не»"
@@ -4980,6 +5013,9 @@ msgstr "Нравится"
 
 msgid "Like cursor track"
 msgstr "Нравится: трек под курсором"
+
+msgid "Limit to"
+msgstr "Не больше"
 
 msgid "Limiter"
 msgstr ""
@@ -5098,6 +5134,12 @@ msgstr "Заблокировать устройство вывода"
 msgid "Logs"
 msgstr "Журналы"
 
+msgid "Long tracks (8+ min)"
+msgstr "Длинные треки (от 8 мин)"
+
+msgid "Longest first"
+msgstr "Сначала длинные"
+
 msgid "Look"
 msgstr "Оформление"
 
@@ -5181,6 +5223,9 @@ msgstr "Низкочастотная полка"
 
 msgid "Lower the count"
 msgstr "Уменьшить число"
+
+msgid "Lowest first"
+msgstr "По возрастанию"
 
 msgid "Lowest frequency"
 msgstr ""
@@ -5494,6 +5539,12 @@ msgstr ""
 msgid "Most at {}:00"
 msgstr "Пик в {}:00"
 
+msgid "Most first"
+msgstr "Сначала больше"
+
+msgid "Most per artist"
+msgstr "Не больше на исполнителя"
+
 msgid "Most played"
 msgstr "Самые прослушиваемые"
 
@@ -5731,6 +5782,9 @@ msgstr ""
 msgid "New request"
 msgstr "Новый запрос"
 
+msgid "New smart playlist"
+msgstr "Новый умный плейлист"
+
 msgid "New tab"
 msgstr "Новая вкладка"
 
@@ -5772,6 +5826,9 @@ msgstr "Нет"
 
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
 msgstr ""
+
+msgid "No BluOS player answered at that address."
+msgstr "По этому адресу не ответил ни один проигрыватель BluOS."
 
 msgid "No Home modules are available for this source."
 msgstr "Для этого источника нет модулей главной страницы."
@@ -6034,6 +6091,9 @@ msgstr "Без тега"
 msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
 msgstr "Тегов пока нет. Откройте меню трека или альбома и выберите «Теги» либо возьмите одно из предложений ниже."
 
+msgid "No track meets this rule by itself: {}"
+msgstr "Ни один трек не подходит даже под одно это правило: {}"
+
 msgid "No track playing"
 msgstr "Ничего не играет"
 
@@ -6072,6 +6132,9 @@ msgstr "Ноктюрн"
 
 msgid "None"
 msgstr "Нет"
+
+msgid "None of these"
+msgstr "Ни одно из этих"
 
 msgid "Normalization"
 msgstr "Нормализация"
@@ -6158,6 +6221,9 @@ msgid "Not saved yet"
 msgstr "Ещё не сохранён"
 
 msgid "Not specified"
+msgstr "Не указано"
+
+msgid "Not stated"
 msgstr "Не указано"
 
 msgid "Not through this stack: it mixes by design."
@@ -6595,6 +6661,9 @@ msgstr ""
 msgid "Orchestras, ensembles, and choirs credited across your library."
 msgstr ""
 
+msgid "Order by"
+msgstr "Сортировать по"
+
 msgid "Origin"
 msgstr "Источник"
 
@@ -6943,6 +7012,9 @@ msgstr "Прослушанные"
 msgid "Played 10 times or more"
 msgstr "Прослушанные 10 раз и больше"
 
+msgid "Played in the last 7 days"
+msgstr "Прослушано за последние 7 дней"
+
 msgid "Player"
 msgstr "Плеер"
 
@@ -6960,6 +7032,9 @@ msgstr "Плеер по USB"
 
 msgid "Player volume at {}%"
 msgstr "Громкость плеера {}%"
+
+msgid "Players in a stereo pair stop WAV tracks right after they begin. Play this track as FLAC, or undo the pair."
+msgstr "Проигрыватели в стереопаре останавливают дорожки WAV сразу после начала. Воспроизведите эту дорожку в FLAC или разъедините пару."
 
 msgid "Playing"
 msgstr "Воспроизводится"
@@ -7008,6 +7083,9 @@ msgstr "Плейлисты"
 
 msgid "Playlists and picks from a model you choose. Your library stays on this computer."
 msgstr "Плейлисты и рекомендации от выбранной вами модели. Ваша библиотека остаётся на этом компьютере."
+
+msgid "Playlists from streaming services do not go to a device."
+msgstr "Плейлисты стриминговых сервисов нельзя перенести на устройство."
 
 msgid "Playlists in this folder move to the root."
 msgstr "Плейлисты из этой папки будут перемещены в корень."
@@ -7356,6 +7434,9 @@ msgstr ""
 
 msgid "Raise the count"
 msgstr "Увеличить число"
+
+msgid "Random"
+msgstr "Случайно"
 
 msgid "Random album"
 msgstr ""
@@ -7720,6 +7801,9 @@ msgstr "Удалить исходные очереди"
 msgid "Remove plugin repository?"
 msgstr "Удалить репозиторий плагинов?"
 
+msgid "Remove rule"
+msgstr "Удалить правило"
+
 msgid "Remove saved profile"
 msgstr "Удалить сохранённый профиль"
 
@@ -8029,6 +8113,9 @@ msgstr "Рондо"
 msgid "Route"
 msgstr "Маршрут"
 
+msgid "Rules choose these tracks. Click Refresh to update."
+msgstr "Эти треки выбраны по правилам. Нажмите «Обновить», чтобы обновить список."
+
 msgid "Run again"
 msgstr "Запустить снова"
 
@@ -8103,6 +8190,15 @@ msgstr "Сохранить как плейлист"
 
 msgid "Save as playlist…"
 msgstr "Сохранить как плейлист…"
+
+msgid "Save as smart playlist…"
+msgstr "Сохранить как умный плейлист…"
+
+msgid "Save as static playlist"
+msgstr "Сохранить как обычный плейлист"
+
+msgid "Save as static playlist…"
+msgstr "Сохранить как обычный плейлист…"
 
 msgid "Save as…"
 msgstr "Сохранить как…"
@@ -8593,6 +8689,9 @@ msgstr "Запрошен совместный режим."
 msgid "Short names: y g l c a al t r p ty q"
 msgstr "Короткие имена: y g l c a al t r p ty q"
 
+msgid "Shortest first"
+msgstr "Сначала короткие"
+
 msgid "Show"
 msgstr "Показать"
 
@@ -8797,6 +8896,9 @@ msgstr "Похожие исполнители"
 msgid "Since {}"
 msgstr "С {}"
 
+msgid "Single"
+msgstr "Сингл"
+
 msgid "Singles"
 msgstr "Синглы"
 
@@ -8824,6 +8926,9 @@ msgstr "Таймер сна"
 msgid "Slide long titles"
 msgstr "Прокручивать длинные названия"
 
+msgid "Slowest first"
+msgstr "Сначала медленные"
+
 msgid "Small"
 msgstr "Маленький"
 
@@ -8832,6 +8937,12 @@ msgstr "Уменьшенные обложки и фоновые изображе
 
 msgid "Smallest"
 msgstr "Самые маленькие"
+
+msgid "Smart playlist"
+msgstr "Умный плейлист"
+
+msgid "Smart playlists"
+msgstr "Умные плейлисты"
 
 msgid "Smooth shuffle"
 msgstr "Плавное перемешивание"
@@ -8875,6 +8986,9 @@ msgstr ""
 msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
 msgstr "Некоторые серверы ждут здесь пароль приложения или ключ API вместо пароля учётной записи, а в поле пользователя — ваш адрес электронной почты."
 
+msgid "Some songs could not be downloaded from your server. The device was not changed. Review again to continue without them."
+msgstr "Не удалось загрузить некоторые песни с вашего сервера. Устройство не изменено. Проверьте ещё раз, чтобы продолжить без них."
+
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Некоторые источники принимают лишь часть этих символов и могут обрезать название."
 
@@ -8904,6 +9018,9 @@ msgstr "Звучит как треки, у которых он уже есть"
 
 msgid "Sounds like your {}"
 msgstr "Звучит как ваши «{}»"
+
+msgid "Soundtrack"
+msgstr "Саундтрек"
 
 msgid "Soundtracks"
 msgstr "Саундтреки"
@@ -8964,6 +9081,9 @@ msgstr "Начать"
 
 msgid "Start Ollama or LM Studio, or check the address in the plugin's settings."
 msgstr "Запустите Ollama или LM Studio либо проверьте адрес в настройках плагина."
+
+msgid "Start from a template"
+msgstr "Начать с шаблона"
 
 msgid "Start from current theme"
 msgstr "Начать с текущей темы"
@@ -9250,6 +9370,9 @@ msgstr "Сообщает серверу, что играет и с какого 
 msgid "Tells the server what plays and where. This server counts a play as soon as it hears that it started, and passes it on to the services it scrobbles to."
 msgstr "Сообщает серверу, что играет и с какого места. Этот сервер засчитывает прослушивание, как только узнаёт о его начале, и передаёт его сервисам, куда он скробблит."
 
+msgid "Tempo (BPM)"
+msgstr "Темп (BPM)"
+
 msgid "Temporary episode storage is unavailable."
 msgstr "Временное хранилище эпизодов недоступно."
 
@@ -9448,6 +9571,9 @@ msgstr "Загрузка не завершена. Попробуйте снов�
 msgid "The download view is unavailable."
 msgstr "Просмотр загрузок недоступен."
 
+msgid "The download was cancelled. The device was not changed."
+msgstr "Загрузка отменена. Устройство не изменено."
+
 msgid "The download was interrupted. Try again."
 msgstr "Загрузка прервана. Попробуйте снова."
 
@@ -9529,6 +9655,9 @@ msgstr ""
 msgid "The group belongs to another metadata session."
 msgstr ""
 
+msgid "The groups are nested too deep."
+msgstr "Слишком глубокая вложенность групп."
+
 msgid "The image could not be kept"
 msgstr "Не удалось сохранить изображение в Chilpa"
 
@@ -9567,6 +9696,9 @@ msgstr "Не удалось открыть библиотеку."
 
 msgid "The library could not be read."
 msgstr "Не удалось прочитать библиотеку."
+
+msgid "The library could not be read: {}"
+msgstr "Не удалось прочитать библиотеку: {}"
 
 msgid "The library could not be updated"
 msgstr "Не удалось обновить библиотеку"
@@ -9841,6 +9973,12 @@ msgstr "Не удалось записать отчёт."
 msgid "The result has not been saved. Review the error before leaving."
 msgstr "Результат не сохранён. Просмотрите ошибку перед выходом."
 
+msgid "The rules are too long to keep."
+msgstr "Правила слишком длинные, их нельзя сохранить."
+
+msgid "The rules cannot be read."
+msgstr "Не удаётся прочитать правила."
+
 msgid "The same recording, tagged elsewhere"
 msgstr "Та же запись, теги в другой копии"
 
@@ -10012,6 +10150,9 @@ msgstr "Обои системы. Можно выбрать собственно�
 msgid "The target changed. Cancel and review the action again."
 msgstr "Объект изменился. Отмените и проверьте действие заново."
 
+msgid "The temporary folder for the music of your servers could not be written."
+msgstr "Не удалось записать во временную папку для музыки с ваших серверов."
+
 msgid "The temporary media queue cannot be combined."
 msgstr "Временную очередь медиа нельзя объединять."
 
@@ -10036,6 +10177,9 @@ msgstr "Вид, с которого открывается иммерсивны�
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr "Вид, с которого открывается мини-плеер. «Запомнить» оставляет тот, на котором он был в последний раз."
 
+msgid "The whole library"
+msgstr "Вся библиотека"
+
 msgid "The {} header is there twice."
 msgstr "Заголовок {} указан дважды."
 
@@ -10051,6 +10195,9 @@ msgstr "Внутри этой папки нет папок. Выберите е�
 msgid "There are no selected changes to save."
 msgstr ""
 
+msgid "There are no tracks to choose from: no source with music is on, or none of those chosen here."
+msgstr "Выбирать не из чего: не включён ни один источник с музыкой или ни один из выбранных здесь."
+
 msgid "There is no previous EQ to restore."
 msgstr "Нет прежнего EQ для восстановления."
 
@@ -10059,6 +10206,9 @@ msgstr "На диске недостаточно свободного места
 
 msgid "There is not enough space for this selection and its temporary files."
 msgstr "Недостаточно места для этой подборки и её временных файлов."
+
+msgid "There is room for {} smart playlists, and all are taken."
+msgstr "Можно хранить не более {} умных плейлистов, и все места заняты."
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr "Эти серверы ответили на поиск в этой сети. Выберите свой или введите его адрес."
@@ -10140,6 +10290,9 @@ msgstr "Этот столбец нельзя отфильтровать."
 
 msgid "This computer"
 msgstr "Этот компьютер"
+
+msgid "This computer does not have enough space to download this music before copying it."
+msgstr "На этом компьютере недостаточно места, чтобы загрузить эту музыку перед копированием."
 
 msgid "This computer's device sync identity is damaged. I kept its original data."
 msgstr "Идентификатор синхронизации устройств этого компьютера повреждён. Исходные данные сохранены."
@@ -10351,6 +10504,9 @@ msgstr "Сводка предложения превышает лимит стр
 msgid "This purchase is unavailable for download."
 msgstr "Эту покупку нельзя скачать."
 
+msgid "This query matches nothing, so there is no list to keep."
+msgstr "Запрос ничего не находит, поэтому сохранять нечего."
+
 msgid "This query nests groups three levels deep. Rows show two, so it stays as text here. It still applies."
 msgstr "Этот запрос вкладывает группы на три уровня. Строки показывают два, поэтому здесь он остаётся текстом. Он всё равно применяется."
 
@@ -10519,9 +10675,6 @@ msgstr "Чтобы вернуть как было: отключить файлы
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "Чтобы скрыть исполнителя, перейдите на его страницу и используйте меню."
 
-msgid "To move to"
-msgstr "Для движения"
-
 msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
 msgstr "Для входа Chilpa отправит ваш пароль как есть, по https, на {}."
 
@@ -10654,6 +10807,9 @@ msgstr "Пик трека"
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
 
+msgid "Track rating"
+msgstr "Рейтинг трека"
+
 msgid "Track rows"
 msgstr "Строки треков"
 
@@ -10750,8 +10906,17 @@ msgstr "Тип"
 msgid "Type / version"
 msgstr "Тип / версия"
 
+msgid "Type a name and press Enter"
+msgstr "Введите название и нажмите Enter"
+
 msgid "Type the code"
 msgstr "Введите код"
+
+msgid "Type the player's IP address, like 192.168.0.20."
+msgstr "Введите IP-адрес проигрывателя, например 192.168.0.20."
+
+msgid "Type the player's IP address. Your router and the BluOS app both show it."
+msgstr "Введите IP-адрес проигрывателя. Его показывают роутер и приложение BluOS."
 
 msgid "Type the text to find."
 msgstr "Введите текст для поиска."
@@ -10905,6 +11070,21 @@ msgstr "Далее"
 
 msgid "Up to that year"
 msgstr "До этого года включительно"
+
+msgid "Up to {} minute"
+msgid_plural "Up to {} minutes"
+msgstr[0] "До {} минуты"
+msgstr[1] "До {} минут"
+msgstr[2] "До {} минут"
+
+msgid "Up to {} track"
+msgid_plural "Up to {} tracks"
+msgstr[0] "До {} трека"
+msgstr[1] "До {} треков"
+msgstr[2] "До {} треков"
+
+msgid "Upbeat (118–145 BPM)"
+msgstr "Энергичное (118–145 BPM)"
 
 msgid "Upcoming"
 msgstr "Скоро"
@@ -11233,9 +11413,6 @@ msgstr "На чём тестировать"
 msgid "What you play is not reported to it."
 msgstr "Этому серверу не сообщается, что вы слушаете."
 
-msgid "What you play most"
-msgstr "Что вы слушаете чаще всего"
-
 msgid "What's new"
 msgstr "Что нового"
 
@@ -11323,6 +11500,9 @@ msgstr "Отозвать одобрение"
 msgid "Without plugins"
 msgstr "Без плагинов"
 
+msgid "Without rules the whole library is in; the order and the limit still apply."
+msgstr "Без правил берётся вся библиотека; сортировка и ограничение всё равно действуют."
+
 msgid "Without {}"
 msgstr "Без {}"
 
@@ -11349,6 +11529,9 @@ msgstr "Произведения по тегам произведения или
 
 msgid "Write XML"
 msgstr "Записать XML"
+
+msgid "Write a query first."
+msgstr "Сначала введите запрос."
 
 msgid "Write into the audio files?"
 msgstr "Записать в аудиофайлы?"
@@ -11394,6 +11577,9 @@ msgstr "Плейлист XSPF"
 
 msgid "YOU MAY ALSO LIKE"
 msgstr "ВАМ ТАКЖЕ МОЖЕТ ПОНРАВИТЬСЯ"
+
+msgid "YYYY-MM-DD"
+msgstr "ГГГГ-ММ-ДД"
 
 msgid "Year"
 msgstr "Год"
@@ -11490,6 +11676,9 @@ msgstr "Ваши итоги за {} год"
 
 msgid "Your {} {} recap"
 msgstr "Ваши итоги: {1} {2}"
+
+msgid "Z to A"
+msgstr "От Я до А"
 
 msgid "a DASH manifest, which Chilpa cannot read yet"
 msgstr "манифест DASH, который Chilpa пока не умеет читать"
@@ -11767,6 +11956,9 @@ msgstr "повреждённый файл DSD: {}"
 msgid "damaged file: {}"
 msgstr "повреждённый файл: {}"
 
+msgid "days"
+msgstr "дн."
+
 msgid "default"
 msgstr "по умолчанию"
 
@@ -11784,6 +11976,9 @@ msgstr "дискретный"
 
 msgid "display"
 msgstr "дисплей"
+
+msgid "does not contain"
+msgstr "не содержит"
 
 msgid "encrypted and tied to this machine (there is no system keyring)"
 msgstr "зашифровано и привязано к этому компьютеру (системной связки ключей нет)"
@@ -11832,6 +12027,9 @@ msgstr "телефонная трубка"
 
 msgid "has none"
 msgstr "нет"
+
+msgid "has the words"
+msgstr "содержит слова"
 
 msgid "headphones"
 msgstr "наушники"
@@ -11884,14 +12082,56 @@ msgstr "недопустимый временной код в frame-info"
 msgid "is"
 msgstr "—"
 
+msgid "is after"
+msgstr "после"
+
 msgid "is any of"
 msgstr "любое из"
+
+msgid "is at least"
+msgstr "не меньше"
+
+msgid "is at most"
+msgstr "не больше"
+
+msgid "is before"
+msgstr "до"
+
+msgid "is between"
+msgstr "в диапазоне"
+
+msgid "is empty"
+msgstr "не заполнено"
+
+msgid "is in the last"
+msgstr "за последние"
+
+msgid "is less than"
+msgstr "меньше"
+
+msgid "is more than"
+msgstr "больше"
+
+msgid "is never"
+msgstr "никогда"
+
+msgid "is no"
+msgstr "нет"
 
 msgid "is none of"
 msgstr "ни одно из"
 
 msgid "is not"
 msgstr "не"
+
+msgid "is not empty"
+msgstr "заполнено"
+
+msgid "is not in the last"
+msgstr "не за последние"
+
+msgid "is yes"
+msgstr "да"
 
 msgid "it answered an address not in its memory"
 msgstr "ответил адресом, которого нет в его памяти"
@@ -11999,6 +12239,9 @@ msgid "microphone"
 msgstr "микрофон"
 
 msgid "min"
+msgstr "мин"
+
+msgid "minutes"
 msgstr "мин"
 
 msgid "mono"
@@ -12613,6 +12856,9 @@ msgstr "не удалось исправить библиотеку: {}"
 msgid "the library could not be written"
 msgstr "не удалось записать в библиотеку"
 
+msgid "the library is not open"
+msgstr "библиотека не открыта"
+
 msgid "the library is unavailable"
 msgstr "библиотека недоступна"
 
@@ -12964,9 +13210,6 @@ msgstr "в {} нет ничего, что Chilpa может воспроизве
 msgid "there is nothing to save"
 msgstr "нечего сохранять"
 
-msgid "there is nothing under {}"
-msgstr "в жанре «{}» ничего нет"
-
 msgid "there is nowhere to keep a secret on this machine"
 msgstr "на этом компьютере негде хранить секрет"
 
@@ -13221,6 +13464,9 @@ msgstr "Исполнителей: {}"
 
 msgid "{} available of {}"
 msgstr "Доступно {} из {}"
+
+msgid "{} bit"
+msgstr "{} бит"
 
 msgid "{} bit at {} Hz, {}"
 msgstr "{} бит на {} Hz, {}"
@@ -13641,9 +13887,9 @@ msgstr[2] ""
 
 msgid "{} per artist"
 msgid_plural "{} per artist"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{} на исполнителя"
+msgstr[1] "{} на исполнителя"
+msgstr[2] "{} на исполнителя"
 
 msgid "{} play"
 msgid_plural "{} plays"
@@ -13704,6 +13950,12 @@ msgstr "{} удалён из чёрного списка"
 
 msgid "{} required"
 msgstr "Требуется {}"
+
+msgid "{} rule in a deeper group, kept as it is"
+msgid_plural "{} rules in a deeper group, kept as they are"
+msgstr[0] "{} правило во вложенной группе, остаётся без изменений"
+msgstr[1] "{} правила во вложенной группе, остаются без изменений"
+msgstr[2] "{} правил во вложенной группе, остаются без изменений"
 
 msgid "{} s"
 msgstr "{} с"
@@ -13806,6 +14058,12 @@ msgid_plural "{} tracks are not copied this time, their files are not at hand:"
 msgstr[0] "{} трек в этот раз не копируется, его файл недоступен:"
 msgstr[1] "{} трека в этот раз не копируются, их файлы недоступны:"
 msgstr[2] "{} треков в этот раз не копируются, их файлы недоступны:"
+
+msgid "{} track matches"
+msgid_plural "{} tracks match"
+msgstr[0] "Подходит {} трек"
+msgstr[1] "Подходят {} трека"
+msgstr[2] "Подходят {} треков"
 
 msgid "{} track of its playlists is not in your library and was left out."
 msgid_plural "{} tracks of its playlists are not in your library and were left out."
@@ -13932,6 +14190,9 @@ msgstr "Этюд"
 
 msgid "“{}”"
 msgstr "«{}»"
+
+msgid "“{}” and its rules go. Your music stays as it is."
+msgstr "«{}» и его правила будут удалены. Музыка останется без изменений."
 
 msgid "“{}” cannot be changed."
 msgstr "«{}» нельзя изменить."
