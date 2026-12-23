@@ -27,7 +27,7 @@ Item {
             objectName: "composerPictureMenu"
             parent: host
             kind: "artist"
-            onChoose: Artwork.chooseArtist(host.name)
+            onPictureAsked: Artwork.chooseArtist(host.name)
             onForget: Artwork.forgetArtist(host.name)
             onView: host.view(host.picture)
             onSave: Artwork.saveArtist(host.name, host.picture)

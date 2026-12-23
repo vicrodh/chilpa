@@ -16,12 +16,12 @@ Menu {
     property bool custom: false
     property bool showing: false
     property string address: ""
-    signal choose()
+    signal pictureAsked()
     signal forget()
     signal view()
     signal save()
     readonly property bool record: kind === "album"
-    function build() {
+    function offer() {
         const rows = []
         if (custom) {
             rows.push({ text: record ? I18n.tr("Change cover", I18n.rev) : I18n.tr("Change image", I18n.rev), act: "choose", glyph: Icons.photoPlus })
@@ -39,14 +39,14 @@ Menu {
     }
     // Opens where the pointer asked, with the rows of now.
     function popupAt(left, top) {
-        build()
+        offer()
         x = left
         y = top
         open()
     }
     onChosen: (index) => {
         const act = entries[index].act
-        if (act === "choose") menu.choose()
+        if (act === "choose") menu.pictureAsked()
         else if (act === "forget") menu.forget()
         else if (act === "view") menu.view()
         else if (act === "browser") Qt.openUrlExternally(menu.address)

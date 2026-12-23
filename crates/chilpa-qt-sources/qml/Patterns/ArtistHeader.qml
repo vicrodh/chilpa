@@ -92,7 +92,7 @@ Item {
         objectName: "artistPortraitMenu"
         parent: header
         kind: "artist"
-        onChoose: Artwork.chooseArtist(header.info.title || "")
+        onPictureAsked: Artwork.chooseArtist(header.info.title || "")
         onForget: Artwork.forgetArtist(header.info.title || "")
         onView: header.showPicture()
         onSave: Artwork.saveArtist(header.info.title || "", portrait.source)

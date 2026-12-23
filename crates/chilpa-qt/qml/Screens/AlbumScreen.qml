@@ -201,7 +201,7 @@ Item {
         id: coverMenu
         active: false
         sourceComponent: CoverMenu {
-            onChoose: Artwork.chooseAlbum(detail.selectedId)
+            onPictureAsked: Artwork.chooseAlbum(detail.selectedId)
             onForget: Artwork.forgetAlbum(detail.selectedId)
             onView: page.showArtwork()
             onSave: Artwork.saveAlbum(detail.selectedId, detail.title)
