@@ -85,6 +85,21 @@
   </screenshots>
 
   <releases>
+    <release version="0.1.6" date="2026-12-23">
+      <url type="details">https://github.com/vicrodh/chilpa/releases/tag/v0.1.6</url>
+      <description>
+        <p>Labels, a blacklist, smart playlists and CUE sheets.</p>
+        <ul>
+          <li>Labels have their own screen, with a sidebar view and an A-Z index</li>
+          <li>Block artists, albums and genres, and they leave the library, search, Home and suggestions</li>
+          <li>Smart playlists choose their tracks by rules, and Home shows four playlists of the week</li>
+          <li>CUE sheets play as separate tracks, and DSDIFF files compressed with DST play</li>
+          <li>Conductors, orchestras and ensembles in Compositions, and works with their sections and movements</li>
+          <li>Each output device keeps its own settings, and Infinite play keeps the queue going</li>
+          <li>Plugins start again under Flatpak 1.16</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.5" date="2026-12-13">
       <url type="details">https://github.com/vicrodh/chilpa/releases/tag/v0.1.5</url>
       <description>
