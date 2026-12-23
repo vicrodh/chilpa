@@ -76,11 +76,22 @@ pub fn chromecast_until(window: Duration, running: &AtomicBool) -> Result<Vec<De
 pub struct Sighting { pub device: Device, pub fullname: String }
 /// The most receivers one browse reports.
 pub const BROWSE_LIMIT: usize = 128;
+/// The address a receiver is driven at: IPv4 first, then the lowest, so it is
+/// the same every time. A link-local IPv6 one is none: it means nothing without
+/// an interface, and a receiver connected through it is handed a track address
+/// it cannot open.
+fn driven_at<'a>(addresses: impl IntoIterator<Item = &'a mdns_sd::ScopedIp>) -> Option<&'a mdns_sd::ScopedIp> {
+    let usable = |ip: &std::net::IpAddr| match ip { std::net::IpAddr::V4(_) => true, std::net::IpAddr::V6(ip) => !ip.is_unicast_link_local() };
+    addresses.into_iter().filter(|a| !a.is_loopback() && usable(&a.to_ip_addr())).min_by_key(|a| (!a.is_ipv4(), a.to_ip_addr()))
+}
 /// Browses for Cast receivers and hands each one over as it resolves, again
 /// when its address changes. Ends when `window` runs out, `running` clears,
 /// `found` returns false or `BROWSE_LIMIT` receivers were seen.
 pub fn browse(window: Duration, running: &AtomicBool, found: &mut dyn FnMut(Sighting) -> bool) -> Result<()> {
     let daemon = mdns_sd::ServiceDaemon::new().map_err(|_| Error::Network)?;
+    // Asked over IPv4 alone: asked over both, some receivers answer with their
+    // IPv6 address and leave the other for a later question.
+    let _ = daemon.disable_interface(mdns_sd::IfKind::IPv6);
     let result = (|| {
         let receiver = daemon.browse("_googlecast._tcp.local.").map_err(|_| Error::Network)?;
         let deadline = Instant::now() + window;
@@ -88,8 +99,7 @@ pub fn browse(window: Duration, running: &AtomicBool, found: &mut dyn FnMut(Sigh
         while running.load(Ordering::Acquire) && Instant::now() < deadline {
             if let Ok(mdns_sd::ServiceEvent::ServiceResolved(info)) = receiver.recv_timeout(Duration::from_millis(100)) {
                 let Some(id) = info.get_property_val_str("id").filter(|s| !s.is_empty()) else { continue };
-                // The same receiver gives the same address every time: IPv4 first, then the lowest.
-                let Some(ip) = info.get_addresses().iter().filter(|a| !a.is_loopback()).min_by_key(|a| (!a.is_ipv4(), a.to_ip_addr())) else { continue };
+                let Some(ip) = driven_at(info.get_addresses()) else { continue };
                 let address = match ip {
                     mdns_sd::ScopedIp::V4(ip) => std::net::SocketAddr::new((*ip.addr()).into(), info.get_port()),
                     mdns_sd::ScopedIp::V6(ip) => std::net::SocketAddr::V6(std::net::SocketAddrV6::new(*ip.addr(), info.get_port(), 0, ip.scope_id().index)),
@@ -105,4 +115,22 @@ pub fn browse(window: Duration, running: &AtomicBool, found: &mut dyn FnMut(Sigh
     })();
     let _ = daemon.shutdown();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_receiver_is_never_driven_at_a_link_local_ipv6_address() {
+        let at = |all: &[&str]| {
+            let all: Vec<mdns_sd::ScopedIp> = all.iter().map(|a| a.parse::<std::net::IpAddr>().unwrap().into()).collect();
+            driven_at(&all).map(|ip| ip.to_ip_addr().to_string())
+        };
+        assert_eq!(at(&["fe80::1", "192.0.2.70"]).as_deref(), Some("192.0.2.70"));
+        assert_eq!(at(&["fe80::1"]), None, "it waits for an address the receiver can use");
+        assert_eq!(at(&["2001:db8::7", "192.0.2.70"]).as_deref(), Some("192.0.2.70"), "IPv4 first");
+        assert_eq!(at(&["fe80::1", "2001:db8::7"]).as_deref(), Some("2001:db8::7"), "a routable IPv6 one serves");
+        assert_eq!(at(&["192.0.2.71", "192.0.2.70", "127.0.0.1"]).as_deref(), Some("192.0.2.70"));
+    }
 }

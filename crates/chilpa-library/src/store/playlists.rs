@@ -503,7 +503,7 @@ impl Library {
         let mut stmt = self.db.prepare(
             "SELECT f.id, f.name, f.color, f.position, count(p.id)
                FROM playlist_folders f
-               LEFT JOIN playlists p ON p.folder_id = f.id
+               LEFT JOIN playlists p ON p.folder_id = f.id AND p.source_id NOT IN (SELECT id FROM sources WHERE enabled = 0)
               GROUP BY f.id
               ORDER BY f.position, f.name COLLATE NATURAL_ORDER",
         )?;

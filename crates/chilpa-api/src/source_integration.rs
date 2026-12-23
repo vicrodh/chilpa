@@ -112,15 +112,18 @@ mod tests {
         };
         let before = visible(&mut api);
         for id in [local, plugin, server_list] { assert!(before.contains(&id)); }
+        let told = |api: &Chilpa, on| api.library.as_ref().unwrap().set_plugins_enabled(&[(id.into(), on)]).unwrap();
         { let mut host = host.lock().unwrap(); host.revoke(id).unwrap(); host.reload_one(id); }
+        assert!(told(&api, false));
         let hidden = visible(&mut api);
         assert!(hidden.contains(&local) && hidden.contains(&server_list));
         assert!(!hidden.contains(&plugin));
         let managed: Vec<i64> = api.managed_playlists("", "all", "", "name", true, None).iter().map(|row| row.id).collect();
         assert!(managed.contains(&local) && managed.contains(&server_list) && !managed.contains(&plugin), "the manager lists what the sidebar may");
         assert!(!api.managed_playlist_sources().iter().any(|source| source == id));
-        assert!(api.cached_playlists().iter().any(|row| row.id == plugin));
+        assert!(!api.cached_playlists().iter().any(|row| row.id == plugin));
         { let mut host = host.lock().unwrap(); host.approve(id).unwrap(); host.reload_one(id); }
+        assert!(told(&api, true));
         assert!(visible(&mut api).contains(&plugin));
     }
 }

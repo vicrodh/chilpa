@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 
 mod attribution;
+pub mod facts;
 pub use attribution::Attribution;
 
 const COMPOSERS: &str = include_str!("../../data/classical-composers.tsv");

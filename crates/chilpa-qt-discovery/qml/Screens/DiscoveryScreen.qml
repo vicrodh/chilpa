@@ -44,7 +44,7 @@ Item {
 
     readonly property alias collectionKey: route.collectionKey
     readonly property var about: route.decode(results.document)
-    readonly property string queryIdentity: JSON.stringify([route.queryKind, route.collectionKey, find.text, find.order, find.scope, find.classical])
+    readonly property string queryIdentity: JSON.stringify([route.queryKind, route.collectionKey, find.text, find.sorting, find.grouping, find.scope, find.classical])
     readonly property bool queryPending: route.needsMetadata && (requestedIdentity !== queryIdentity || results.loading || !Array.isArray(about.items))
     readonly property string failure: !queryPending && route.needsMetadata && about.error ? about.error : content.item?.error || ""
     readonly property bool waiting: failure === "" && (queryPending || !content.item || content.item.ready === false)
@@ -58,7 +58,7 @@ Item {
 
     function restore() {
         const state = route.loadVisit()
-        positions = state.positions || {}; tab = state.tab || 0
+        positions = state.positions || {}; tab = state.tab || 0; route.landing = state.landing ?? state.version === undefined
         find.text = state.text || ""; find.order = state.order || "name"; find.scope = state.scope || "all"; find.classical = state.classical ?? mode === "compositions"
         sourceOverride = state.sourceOverride === true
         find.excludedSources = route.selected.excluded_sources || state.excludedSources || []
@@ -66,8 +66,10 @@ Item {
         schedule()
     }
     function remember() {
-        route.saveVisit({version: 2, tab: tab, order: find.order, scope: find.scope, classical: find.classical, sourceOverride: sourceOverride, excludedSources: find.excludedSources, text: find.text, positions: positions, position: positions[tab] || 0})
+        route.saveVisit({version: 2, landing: route.landing, tab: tab, order: find.order, scope: find.scope, classical: find.classical, sourceOverride: sourceOverride, excludedSources: find.excludedSources, text: find.text, positions: positions, position: positions[tab] || 0})
     }
+    function land() { if (!queryPending) changeTab(route.landed(find.text)) }
+    onQueryPendingChanged: if (route.landing) Qt.callLater(land)
     function changeTab(next) {
         if (tab === next) return
         tab = next; restoredPosition = positions[next] || 0; restoring = restoredPosition > 0
@@ -96,7 +98,7 @@ Item {
     Connections { target: content.item; function onReadyChanged() { Qt.callLater(discoveryPage.restoreViewport) } }
     Component.onCompleted: { restore(); updateContent(); settle.triggered() }
     Component.onDestruction: remember()
-    onRouteKeyChanged: { playSelection = false; sourceOverride = false; tab = route.defaultTab; find.text = ""; find.excludedSources = route.decode(routeKey).excluded_sources || []; if (results) results.cancel(); schedule() }
+    onRouteKeyChanged: { playSelection = false; sourceOverride = false; tab = route.defaultTab; route.landing = true; find.text = ""; find.excludedSources = route.decode(routeKey).excluded_sources || []; if (results) results.cancel(); schedule() }
     onVisibleChanged: {
         if (visible) { restoredPosition = positions[tab] || 0; restoring = restoredPosition > 0 }
         updateContent()
@@ -125,7 +127,7 @@ Item {
         onTriggered: if (discoveryPage.visible && route.needsMetadata) {
             discoveryPage.requestedIdentity = discoveryPage.queryIdentity
             const key = route.collectionKey
-            results.request(route.queryKind, key, find.text, JSON.stringify({order: find.order, scope: find.scope, classical: find.classicalChoice && find.classical || undefined, excluded_sources: route.decode(key).excluded_sources}), Library.contentRev + (discoveryPage.mode === "labels" ? Library.rev : 0) + Library.remoteRev + Artwork.rev)
+            results.request(route.queryKind, key, find.text, JSON.stringify({order: find.sorting, group: find.grouping || undefined, scope: find.scope, classical: find.classicalChoice && find.classical || undefined, excluded_sources: route.decode(key).excluded_sources}), Library.contentRev + (discoveryPage.mode === "labels" ? Library.rev : 0) + Library.remoteRev + Artwork.rev)
         }
     }
     Column {
@@ -139,7 +141,7 @@ Item {
         }
         ComposerHeader {
             width: parent.width; visible: route.composer
-            name: route.selected.name || ""; about: discoveryPage.about.composer || null; works: discoveryPage.about.total || 0
+            name: route.selected.name || ""; about: discoveryPage.about.composer || null; works: discoveryPage.about.works ?? discoveryPage.about.total ?? 0
         }
         DiscoveryTools {
             id: find
@@ -173,7 +175,7 @@ Item {
             selected: route.selected; about: discoveryPage.about; choices: route.choices
             tab: discoveryPage.tab; overview: route.overview; loading: discoveryPage.queryPending
             onOpenRequested: entry => discoveryPage.open(entry)
-            onTabRequested: tab => discoveryPage.changeTab(tab)
+            onTabRequested: tab => { route.landing = false; discoveryPage.changeTab(tab) }
         }
         ControlsUi.CollectionPlayback {
             visible: (route.genre && (discoveryPage.tab === 1 || discoveryPage.tab === 3)) || (route.label && (discoveryPage.tab === 0 || discoveryPage.tab === 2))
@@ -243,7 +245,7 @@ Item {
             onQueueRequested: (key, action, label) => results.queue(key, action, label)
         }
     }
-    Component { id: albums; DiscoveryAlbums { key: route.collectionKey; filter: find.text; order: find.order.replace("name", "title"); scrollbarOverlay: discoveryPage } }
+    Component { id: albums; DiscoveryAlbums { key: route.collectionKey; filter: find.text; order: find.sorting.replace("name", "title"); scrollbarOverlay: discoveryPage } }
     Component { id: artists; DiscoveryArtists { key: route.collectionKey; filter: find.text; order: find.order; cards: Component { ArtistUi.ArtistCardGrid { artists: parent.artists } } } }
     Component { id: tracks; DiscoveryTracks { key: route.collectionKey; autoPlay: discoveryPage.playSelection; showLegacyActions: !route.genre && !route.label; scrollbarOverlay: discoveryPage; onPlayed: discoveryPage.playSelection = false } }
     Component { id: recordingParts; DiscoveryTracks { key: route.collectionKey; recording: true; scrollbarOverlay: discoveryPage } }

@@ -8,7 +8,7 @@ mod album_population;
 mod labels;
 pub(crate) use labels::letter_groups;
 mod works;
-mod classical;
+use chilpa_library::classical::facts as classical;
 mod options;
 mod sources;
 mod presentation;
@@ -372,7 +372,7 @@ impl Reader {
                 selected.ensemble.as_str()
             };
             let classical_only = options.classical && composer.is_empty() && conductor.is_empty() && ensemble.is_empty();
-            return self.compositions_page_filtered(composer, conductor, ensemble, &text, page, options.descending(), classical_only, &index);
+            return self.compositions_page_filtered(composer, conductor, ensemble, &text, page, (&options.order, &options.group), classical_only, &index);
         }
         if kind == "labels" {
             let excluded: &[String] = options.excluded_sources.as_deref().unwrap_or(&selected.excluded_sources);

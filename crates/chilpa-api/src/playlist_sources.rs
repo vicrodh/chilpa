@@ -198,7 +198,15 @@ mod tests {
 }
 
 impl Chilpa {
+    /// The playlists the plugins that are on keep.
     pub(crate) fn native_playlist_rows(&mut self) -> Vec<Playlist> {
+        let mut rows = self.kept_native_playlists();
+        rows.retain(|row| !self.catalog.turned_off(&row.source));
+        rows
+    }
+
+    /// Every plugin's, on or off: a page left open and a folder still name theirs.
+    pub(crate) fn kept_native_playlists(&mut self) -> Vec<Playlist> {
         for plugin in self.natives.ids() {
             if self.natives.library_kinds(&plugin).iter().any(|kind| kind == "playlists") {
                 self.catalog.shelf(&format!("{plugin} section:playlists"));
@@ -238,7 +246,7 @@ impl Chilpa {
 
     pub(crate) fn playlist_storage_id(&mut self, id: i64) -> Option<i64> {
         if id > 0 { return Some(id); }
-        let row = self.native_playlist_rows().into_iter().find(|row| row.id == id)?;
+        let row = self.kept_native_playlists().into_iter().find(|row| row.id == id)?;
         self.library()?.playlists().ok()?.into_iter()
             .find(|p| p.provider == crate::source_opener::PROVIDER && p.instance == row.source && p.external_id == row.external_id).map(|p| p.id)
     }

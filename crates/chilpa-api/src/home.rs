@@ -181,7 +181,7 @@ impl Reader {
             let blacklist = self.catalog.as_ref().map(|catalog| catalog.blacklist()).unwrap_or_default();
             return HomeRows::Albums(releases.iter().filter_map(|release| match release.album_id {
                 Some(id) => local.get(&id).cloned(),
-                None if release.provider == crate::source_opener::PROVIDER => self.catalog.as_ref()?
+                None if release.provider == crate::source_opener::PROVIDER => self.catalog.as_ref().filter(|catalog| !catalog.turned_off(&release.instance))?
                     .card_by_identity(&release.instance, &release.album_external_id).filter(|card| !blacklist.hides_card(card))
                     .map(|card| crate::source_catalog::view::album_of(&card)),
                 None => None,
@@ -226,6 +226,8 @@ mod tests {
         assert_eq!(titles(&reader), ["Blocked Record", "Kept Record"]);
         catalog.set_blacklist(Arc::new(crate::blacklist::Blacklist::of(&["Blocked Band"], &[], &[])));
         assert_eq!(titles(&reader), ["Kept Record"], "a source's record the list hides leaves the row");
+        catalog.set_source_states([("fixture".into(), false)]);
+        assert!(titles(&reader).is_empty(), "nothing of a plugin that is off");
     }
     #[test]
     fn warm_sections_are_immediate_and_expired_sections_remain_visible_during_refresh() {

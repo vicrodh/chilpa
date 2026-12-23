@@ -162,8 +162,9 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                                     chilpa_core::trace_playback("cast", "asset_ready", format_args!("generation={stamp} mime={mime} bytes={}", asset.length));
                                     let before = server.requests();
                                     let url = server.publish(asset)?;
-                                    published = Some(before);
-                                    transport.load(&url, &mime, &metadata).map_err(|error| not_reached(error, kind, server, before))?;
+                                    // A format refused here never goes out, so nobody was to ask for it.
+                                    published = (kind != Kind::Chromecast || chilpa_cast::chromecast::plays(&mime)).then_some(before);
+                                    transport.load(&url, &mime, &metadata)?;
                                     (metadata, mime, presentation)
                                 }
                             };
@@ -217,6 +218,9 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                 })();
                 if let Err(error) = result {
                     if connection != session.load(Ordering::Acquire) { continue; }
+                    // Play on a track the receiver never came for fails the same way
+                    // its load does, and says the same.
+                    let error = match (&server, published) { (Some(server), Some(before)) => not_reached(error, kind, server, before), _ => error };
                     chilpa_core::trace_playback("cast", "command_failed", format_args!("generation={stamp} command={command} cause={error:?} error={error}"));
                     if disruptive {
                         if let Some(server) = &server { server.revoke(); }

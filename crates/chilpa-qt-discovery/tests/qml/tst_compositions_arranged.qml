@@ -1,0 +1,120 @@
+import QtQuick
+import QtTest
+import app.chilpa
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "../../qml/Screens"
+
+TestCase {
+    id: test
+    name: "CompositionsArranged"
+    when: windowShown
+    visible: true
+    width: 1300
+    height: 780
+
+    Component { id: maker; DiscoveryScreen { width: 1300; height: 780 } }
+
+    function init() {
+        failOnWarning(/ReferenceError|TypeError|Binding loop|invalid context/)
+        Visit.kept = ({})
+        Navigation.went = []
+        SettingsModel.keep("ui.compositions.group", "")
+    }
+    function cleanup() { SettingsModel.keep("ui.compositions.group", "") }
+    function open(properties) {
+        const page = createTemporaryObject(maker, this, properties)
+        const model = findChild(page, "discoveryModel")
+        tryVerify(() => model.requests.length > 0)
+        return {page: page, model: model}
+    }
+    function person(kind) { return {mode: kind + "s", routeKey: JSON.stringify({kind: kind, name: "Someone"})} }
+    function asked(model) { return JSON.parse(model.requests[model.requests.length - 1].options) }
+    readonly property string none: JSON.stringify({items: [], total: 0, works: 0})
+    readonly property string one: JSON.stringify({items: [{kind: "work", name: "Suite", work: "s", composers: ["Someone"], recordings: 1}], total: 1, works: 1})
+
+    function test_a_person_without_compositions_opens_on_the_albums_data() {
+        return [{tag: "composer", kind: "composer", albums: 1}, {tag: "conductor", kind: "conductor", albums: 2}, {tag: "ensemble", kind: "ensemble", albums: 2}]
+    }
+    function test_a_person_without_compositions_opens_on_the_albums(data) {
+        const empty = open(person(data.kind))
+        compare(empty.page.tab, 0)
+        empty.model.document = none
+        tryCompare(empty.page, "tab", data.albums)
+        const tabs = findChild(empty.page, "discoveryTabs")
+        compare(tabs.options[tabs.current].text, "Albums")
+        // Compositions are still one click away, and stay open once chosen.
+        tabs.activated(0)
+        tryVerify(() => !empty.page.queryPending)
+        wait(50)
+        compare(empty.page.tab, 0)
+    }
+    function test_a_person_with_compositions_stays_on_them() {
+        const full = open(person("composer"))
+        full.model.document = one
+        tryVerify(() => !full.page.queryPending)
+        compare(full.page.tab, 0)
+        findChild(full.page, "discoverySearch").text = "nothing like it"
+        tryVerify(() => full.model.requests.length > 1)
+        full.model.document = none
+        wait(50)
+        compare(full.page.tab, 0, "a search without matches is no reason to leave")
+    }
+    function test_back_returns_to_the_tab_it_left() {
+        const first = open(person("composer"))
+        first.model.document = none
+        tryCompare(first.page, "tab", 1)
+        first.page.changeTab(2)
+        first.page.destroy(); wait(1)
+        const again = createTemporaryObject(maker, this, person("composer"))
+        compare(again.tab, 2)
+    }
+    function test_compositions_offer_their_own_orders() {
+        const list = open({mode: "compositions"})
+        const sort = findChild(list.page, "discoverySort")
+        compare(sort.options.map(option => option.value), ["name", "composer", "recordings"])
+        sort.picked("recordings")
+        tryVerify(() => asked(list.model).order === "recordings")
+        // The conductors' list has no such order: it asks for its own.
+        list.page.changeTab(1)
+        tryVerify(() => list.model.requests[list.model.requests.length - 1].kind === "conductors")
+        compare(asked(list.model).order, "name")
+        compare(findChild(list.page, "discoveryGroup").visible, false)
+        const composer = open(person("composer"))
+        compare(findChild(composer.page, "discoverySort").options.map(option => option.value), ["name", "recordings"])
+        compare(findChild(composer.page, "discoveryGroup").options.map(option => option.value), ["", "album"])
+    }
+    function test_a_grouping_is_asked_for_kept_and_drawn() {
+        const list = open({mode: "compositions"})
+        verify(asked(list.model).group === undefined)
+        findChild(list.page, "discoveryGroup").picked("composer")
+        tryVerify(() => asked(list.model).group === "composer")
+        compare(SettingsModel.kept("ui.compositions.group"), "composer")
+        list.model.document = JSON.stringify({total: 4, works: 2, items: [
+            {kind: "group", group: "composer", name: "Johann Sebastian Bach", detail: "1685-1750", count: 1, album: 0},
+            {kind: "work", name: "15 Inventions", work: "i", composers: ["Johann Sebastian Bach"], recordings: 1},
+            {kind: "group", group: "composer", name: "", detail: "", count: 1, album: 0},
+            {kind: "work", name: "Loose", work: "l", composers: [], recordings: 1}]})
+        tryVerify(() => !list.page.waiting)
+        const head = findChild(list.page, "discoveryGroup:Johann Sebastian Bach")
+        verify(head)
+        compare(findChild(head, "discoveryWorkDetails").text, "1685-1750 · 1 composition")
+        const unnamed = findChild(list.page, "discoveryGroup:")
+        compare(findChild(unnamed, "discoveryWorkTitle").text, "Composer not tagged")
+        compare(unnamed.enabled, false)
+        mouseClick(head, head.width / 2, head.height / 2, Qt.RightButton)
+        compare(findChild(list.page, "workContextMenu").visible, false)
+        mouseClick(head, 80, head.height / 2)
+        compare(Navigation.went, ["composers", JSON.stringify({kind: "composer", name: "Johann Sebastian Bach", work: "", composers: []})])
+        const next = open({mode: "compositions", visit: "9"})
+        compare(asked(next.model).group, "composer")
+    }
+    function test_an_album_heading_opens_the_album() {
+        const list = open({mode: "compositions"})
+        list.model.document = JSON.stringify({total: 1, works: 1, items: [{kind: "group", group: "album", name: "Dances", detail: "Player", count: 3, album: -12}]})
+        tryVerify(() => !list.page.waiting)
+        waitForRendering(list.page)
+        const head = findChild(list.page, "discoveryGroup:Dances")
+        mouseClick(head, 80, head.height / 2)
+        compare([Navigation.page, Navigation.selectedId], ["album", -12])
+    }
+}

@@ -45,6 +45,10 @@ QtObject {
     readonly property bool recordingsListing: work || (roleEntity && tab === 1)
     readonly property bool workTableListing: activeMode === "compositions" || composer || work || (roleEntity && (tab === 0 || tab === 1))
     readonly property string queryKind: recordingsListing ? "recordings" : (roleEntity && tab === 0 ? "compositions" : activeMode)
+    // Where a page that opens on compositions goes when it has none of them.
+    readonly property int albumsTab: composer ? 1 : roleEntity ? 2 : -1
+    // Until its first answer, such a page may still open on its albums.
+    property bool landing: false
     readonly property bool needsMetadata: !selected.recording && (listing || genre)
     readonly property var choices: rootTabsVisible ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Conductors", I18n.rev), I18n.tr("Orchestras & Ensembles", I18n.rev)]
         : label ? [I18n.tr("Albums", I18n.rev), I18n.tr("Artists", I18n.rev), I18n.tr("Tracks", I18n.rev)]
@@ -52,6 +56,15 @@ QtObject {
         : roleEntity ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Recordings", I18n.rev), I18n.tr("Albums", I18n.rev)]
         : work ? [I18n.tr("Recordings", I18n.rev), I18n.tr("Albums", I18n.rev)]
         : [I18n.tr("Overview", I18n.rev), I18n.tr("Albums", I18n.rev), I18n.tr("Artists", I18n.rev), I18n.tr("Tracks", I18n.rev), I18n.tr("Subgenres", I18n.rev)]
+
+    // Compositions come first, and most people of a library that is not
+    // classical have none: their page opens on the albums it does have. The
+    // tab to be on, once an answer without a search is in.
+    function landed(text) {
+        if (!landing || tab !== 0 || albumsTab < 0 || about.error || text !== "") return tab
+        landing = false
+        return (about.total || 0) === 0 ? albumsTab : tab
+    }
 
     function loadVisit() {
         const stored = Visit.recall("discovery.visits", {})[memory] || {}
@@ -76,6 +89,11 @@ QtObject {
 
     function openEntry(entry) {
         if (!entry || !entry.kind) return
+        if (entry.kind === "group") {
+            if (entry.album) Navigation.go("album", entry.album)
+            else if (entry.group === "composer" && entry.name) openEntry({kind: "composer", name: entry.name})
+            return
+        }
         if (entry.kind === "performer") { Navigation.openArtist(entry.name); return }
         if (entry.kind === "label") { Navigation.goKey("labels", JSON.stringify({kind: "label", name: entry.name})); return }
         if (entry.kind === "conductor") { Navigation.goKey("conductors", JSON.stringify({kind: "conductor", name: entry.name})); return }

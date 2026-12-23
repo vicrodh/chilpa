@@ -4,17 +4,17 @@
 //! (dates, instrumentation, a form stated by a catalogue) can join under the
 //! same fields with their own source. The table is parsed once, on the first
 //! composer or composition page, and holds under 512 entries.
-pub(crate) use chilpa_library::classical::{composer_credited_as, composer_key, person_composer};
+pub use super::{composer_credited_as, composer_key, person_composer};
 #[cfg(test)]
-use chilpa_library::classical::composer;
+use super::composer;
 #[cfg(test)]
-use chilpa_library::classical::composers as table;
+use super::composers as table;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
 fn key(name: &str) -> String { composer_key(name) }
 
-pub(crate) fn period_label(period: &str) -> String {
+pub fn period_label(period: &str) -> String {
     match period {
         "medieval" => chilpa_i18n::t("Medieval"),
         "renaissance" => chilpa_i18n::t("Renaissance"),
@@ -27,9 +27,9 @@ pub(crate) fn period_label(period: &str) -> String {
     }
 }
 
-pub(crate) use chilpa_library::work_titles::form_of;
+pub use crate::work_titles::form_of;
 
-pub(crate) fn form_label(form: &str) -> String {
+pub fn form_label(form: &str) -> String {
     let text = match form {
         "tone_poem" => chilpa_i18n::mark("Tone poem"), "song_cycle" => chilpa_i18n::mark("Song cycle"), "prelude_fugue" => chilpa_i18n::mark("Prelude and fugue"), "symphony" => chilpa_i18n::mark("Symphony"),
         "concerto" => chilpa_i18n::mark("Concerto"), "sonata" => chilpa_i18n::mark("Sonata"), "quartet" => chilpa_i18n::mark("Quartet"), "quintet" => chilpa_i18n::mark("Quintet"), "trio" => chilpa_i18n::mark("Trio"), "duet" => chilpa_i18n::mark("Duet"),
@@ -54,14 +54,14 @@ fn fact(value: &str, label: String, source: &str) -> Value {
 }
 
 /// The facts of a composition, for the table and its detail.
-pub(crate) struct Facts {
+pub struct Facts {
     pub form: Option<Value>,
     pub period: Option<Value>,
     pub date: Option<Value>,
     pub instrumentation: Option<Value>,
 }
 
-pub(crate) fn facts(title: &str, composers: &[String]) -> Facts {
+pub fn facts(title: &str, composers: &[String]) -> Facts {
     let form = form_of(title).map(|form| fact(form, form_label(form), "title"));
     let period = composers.iter().find_map(|name| person_composer(name)).map(|known| fact(known.period, period_label(known.period), "composers"));
     Facts { form, period, date: None, instrumentation: None }
@@ -75,7 +75,7 @@ pub(crate) fn facts(title: &str, composers: &[String]) -> Facts {
 /// as classical ([`Classical::work`]). Names are people as the library shows
 /// them: "R. Williams" is not Vaughan Williams here.
 #[derive(Default)]
-pub(crate) struct Classical {
+pub struct Classical {
     genres: HashSet<String>,
     composers: HashSet<String>,
 }

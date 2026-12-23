@@ -46,6 +46,7 @@ impl Chilpa {
             plugins.load_all_with(|done, total, name| {
                 if let Ok(mut at) = progress.lock() { *at = (done, total, name.to_string()); }
             });
+            crate::plugin_library::keep_states(&plugins.catalog_states());
             Some(plugins)
         });
     }

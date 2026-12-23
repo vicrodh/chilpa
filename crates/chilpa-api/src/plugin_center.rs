@@ -80,8 +80,7 @@ impl PluginCenter {
                         if checked || applied {
                             manager_changed = true;
                             let _ = run("filter", &json!({}), &root, &plugins, &mut pending, &mut state, &mut evidence, &playing)?;
-                            let states = plugins.lock().map_err(|_| "The plugin host is unavailable.")?.catalog_states();
-                            catalog.set_source_states(states);
+                            tell_states(&plugins, &catalog);
                             changed.store(true, Ordering::Release);
                         }
                         Ok::<(), String>(())
@@ -200,16 +199,16 @@ impl PluginCenter {
                 let result = run(&action, &input, &root, &plugins, &mut pending, &mut state, &mut evidence, &playing);
                 if let Ok(Some(id)) = &result { reload.lock().unwrap().push(id.clone()); }
                 if result.is_ok() && action == "integration" && matches!(input["field"].as_str(), Some("genres_from_musicbrainz" | "composers_from_musicbrainz")) {
-                    let states = plugins.lock().ok().map(|host| host.catalog_states());
-                    if let Some(states) = states { catalog.set_source_states(states); }
+                    tell_states(&plugins, &catalog);
                 }
-                if result.is_ok() && matches!(action.as_str(), "enable" | "disable" | "install" | "install_native" | "install_local" | "restart" | "grant_network") {
-                    let states = plugins.lock().ok().map(|host| host.catalog_states());
-                    if let Some(states) = states { catalog.set_source_states(states); }
+                // Said after a failure too: one that would not start can leave the version before it running.
+                if matches!(action.as_str(), "enable" | "disable" | "install" | "install_native" | "install_local" | "restart" | "grant_network") {
+                    tell_states(&plugins, &catalog);
+                    changed.store(true, Ordering::Release);
                 }
                 if result.is_ok() && matches!(action.as_str(), "submit" | "integration" | "enable" | "restart" | "grant_network") { if let Some(id) = input["id"].as_str() { reload.lock().unwrap().push(id.to_string()); } }
                 if result.is_ok() && action == "uninstall" { if let Some(id) = input["id"].as_str() { catalog.genre_source(id, false); catalog.composer_source(id, false); deleted.lock().unwrap().push(id.to_string()); } }
-                if result.is_ok() && matches!(action.as_str(), "library_visibility" | "integration" | "sidebar_position" | "download_access" | "enable" | "disable" | "restart" | "grant_network" | "uninstall" | "tint" | "icon") { changed.store(true, Ordering::Release); }
+                if result.is_ok() && matches!(action.as_str(), "library_visibility" | "integration" | "sidebar_position" | "download_access" | "enable" | "disable" | "install" | "install_native" | "install_local" | "restart" | "grant_network" | "uninstall" | "tint" | "icon") { changed.store(true, Ordering::Release); }
                 if result.is_ok() && matches!(action.as_str(), "restart" | "enable" | "disable" | "uninstall" | "grant_network" | "export_folder" | "install" | "install_native" | "install_local") {
                     page.turn(&mut state, None, false);
                 }
@@ -328,7 +327,7 @@ impl Chilpa {
         } }
         let removed = self.plugin_center.as_ref().map(|c| std::mem::take(&mut *c.removed.lock().unwrap())).unwrap_or_default();
         for id in removed { self.sources.native_actions.remove(&id); self.forget_source_preferences(&id); self.forget_collection_copies(&id); self.sources.choices.forget(&id); self.purge_queue(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| plugin == id)); self.catalog.forget_plugin(&id); self.invalidate_source_menus(); }
-        if self.plugin_center.as_ref().is_some_and(|center| center.library_dirty.swap(false, Ordering::AcqRel)) { self.mark_library_changed(); }
+        if self.plugin_center.as_ref().is_some_and(|center| center.library_dirty.swap(false, Ordering::AcqRel)) { self.mark_library_changed(); self.mark_playlists_changed(); }
     }
     pub fn plugin_center_command(&mut self, action: &str, input: &str) {
         let Ok(input) = serde_json::from_str::<Value>(input) else { return };
@@ -340,6 +339,13 @@ impl Chilpa {
         if matches!(action, "install" | "install_native" | "install_local" | "enable" | "disable" | "uninstall" | "grant_network" | "restart") { self.invalidate_source_menus(); }
         if let Some(center) = &self.plugin_center { center.command(action, input); }
     }
+}
+
+/// Which plugins are on now, for the library and the catalog.
+fn tell_states(plugins: &Mutex<Plugins>, catalog: &crate::source_catalog::Catalog) {
+    let Some(states) = plugins.lock().ok().map(|host| host.catalog_states()) else { return };
+    crate::plugin_library::keep_states(&states);
+    catalog.set_source_states(states);
 }
 
 /// A process plugin's settings call, as the manager's own mailbox takes its
@@ -1058,6 +1064,12 @@ mod tests {
         assert!(view["error"].as_str().unwrap_or_default().is_empty(), "{view}");
         assert!(host.lock().unwrap().enabled(id));
         assert_eq!(host.lock().unwrap().list()[0].state, "fine");
+        // Turned off here, the library lists nothing of it.
+        let library = chilpa_core::open_library().unwrap();
+        let source = library.source_id(crate::source_opener::PROVIDER, id).unwrap();
+        center.command("disable", json!({"id":id}));
+        assert_eq!(wait(&center)["installed"][0]["enabled"], false);
+        assert!(library.disabled_sources().unwrap().contains(&source));
         center.command("uninstall", json!({"id":id}));
         assert!(wait(&center)["installed"].as_array().unwrap().is_empty());
         center.command("tick", json!({"id":id}));

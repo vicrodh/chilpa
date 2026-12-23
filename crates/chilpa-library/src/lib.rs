@@ -24,6 +24,7 @@ pub mod schema;
 pub mod sidecar;
 mod sort_keys;
 pub mod store;
+pub mod work_order;
 pub mod work_titles;
 
 pub use album_folder::VARIOUS_ARTISTS;
