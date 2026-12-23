@@ -134,5 +134,48 @@ TestCase {
         compare(tree.rows(catalog, "name", true, "", {}).map(r => r.name), ["B1", "B2", "B10", "mix 1", "Mix 2", "Mix 9", "Mix 10", "Mix 11"])
         compare(tree.rows(catalog, "name", false, "", {}).filter(r => r.rowKind === 0).map(r => r.name), ["Mix 11", "Mix 10", "Mix 9", "Mix 2", "mix 1"])
     }
-
+    function test_without_folders_every_playlist_is_at_one_level() {
+        const catalog = fixture(false)
+        for (const p of catalog.playlists) if (p.name === "Playlist A") { if (p.source) p.native_folder = "folder:1"; else p.folder_id = 1 }
+        const flat = tree.rows(catalog, "name", true, "", {}, "", true)
+        compare(flat.length, 16)
+        verify(flat.every(r => r.rowKind === 0 && r.depth === 0 && !r.nested))
+        compare(flat.slice(0, 5).map(r => r.name + ":" + r.source), ["Playlist A:", "Playlist A:q", "Playlist A:t", "Playlist A:a", "Playlist B:"])
+        compare(flat[0].folderId, 1, "it is still in its folder")
+        verify(tree.rows(catalog, "name", true, "", {}).some(r => r.rowKind === 1), "folders are shown unless asked otherwise")
+    }
+    function test_without_folders_the_groups_by_source_stay_and_hold_only_playlists() {
+        const catalog = fixture(true)
+        catalog.folder_sources.push({id:"e",name:"Only folders",position:9})
+        catalog.native_folders.push({source:"e",ref:"folder:9",name:"Empty",parent:""})
+        const flat = tree.rows(catalog, "name", true, "", {}, "", true)
+        compare(flat.filter(r => r.rowKind === 2).map(r => r.source), ["", "q", "t", "a"])
+        compare(flat.filter(r => r.rowKind === 1).length, 0)
+        verify(flat.filter(r => r.rowKind === 0).every(r => r.depth === 1))
+    }
+    function test_the_choice_to_hide_folders_is_kept_and_moving_goes_by_what_is_seen() {
+        const list = (id, folder, position) => ({id:id,name:"List " + id,source:"",mixed:true,folder_id:folder,custom_position:position,track_count:1})
+        Playlists.catalog = {folders:[{id:7,name:"Folder"}],playlists:[list(1, 7, 0), list(2, 0, 1), list(3, 7, 2)]}
+        const sidebar = createTemporaryObject(sidebarMaker, this)
+        sidebar.setOrder("custom")
+        compare(sidebar.rows.map(r => r.rowKind), [1, 0])
+        const menu = findChild(sidebar, "playlistsMenu")
+        function toggle() {
+            findChild(sidebar, "playlistActions").head(0, 0)
+            const at = menu.entries.findIndex(entry => entry.action === "folders")
+            verify(at >= 0)
+            const was = menu.entries[at].checked
+            menu.choose(at, 0)
+            return was
+        }
+        compare(toggle(), true)
+        compare(sidebar.rows.map(r => r.playlistId), [1, 2, 3])
+        compare(createTemporaryObject(sidebarMaker, this).rows.length, 3, "another sidebar opens the same way")
+        const actions = findChild(sidebar, "playlistActions")
+        actions.selected = sidebar.rows[2]
+        actions.move(-1)
+        compare(Playlists.created, [1, 3, 2])
+        compare(toggle(), false)
+        compare(sidebar.rows.map(r => r.rowKind), [1, 0])
+    }
 }

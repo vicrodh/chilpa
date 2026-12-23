@@ -34,28 +34,18 @@ Item {
     property var rows: []
     property bool grouped: false
     function setGrouped(value) { PlaylistManager.groupSources(value); reload() }
+    // Whether folders are shown, or every playlist at one level.
+    property bool folders: SettingsModel.kept("ui.playlists.folders") !== "false"
+    function setFolders(value) { folders = value; SettingsModel.keep("ui.playlists.folders", String(value)); reload() }
+    function beside(row, catalog) { return playlistTree.beside(row, catalog, folders, grouped) }
     PlaylistTree { id: playlistTree }
     KeyedModel { id: stableRows; items: section.rows }
-    property var expanded: restoredGroups()
-    function restoredGroups() {
-        try {
-            const keys = JSON.parse(SettingsModel.kept("ui.playlists.collapsedSources") || "[]")
-            const result = {}
-            if (Array.isArray(keys)) for (const key of keys.slice(0, 128))
-                if (typeof key === "string" && key.startsWith("source:") && key.length <= 256) result[key] = false
-            return result
-        } catch (e) { return ({}) }
-    }
-    function toggleGroup(key) {
-        expanded[key] = expanded[key] === false
-        const closed = Object.keys(expanded).filter(k => k.startsWith("source:") && expanded[k] === false).slice(0, 128)
-        SettingsModel.keep("ui.playlists.collapsedSources", JSON.stringify(closed))
-        reload()
-    }
+    property alias expanded: playlistTree.expanded
+    function toggleGroup(key) { playlistTree.toggleGroup(key); reload() }
     function reload() {
         const catalog = JSON.parse(Playlists.catalogJson(filter.text))
         grouped = catalog.group_sources === true
-        rows = playlistTree.rows(catalog, order, ascending, filter.text, expanded, I18n.tr("Playlists", I18n.rev))
+        rows = playlistTree.rows(catalog, order, ascending, filter.text, expanded, I18n.tr("Playlists", I18n.rev), !folders)
     }
     function toggleFolder(id) { expanded[id] = !expanded[id]; reload() }
     function openPlaylist(id) {
@@ -219,6 +209,7 @@ Item {
 
     SidebarPlaylistActions {
         id: actions
+        objectName: "playlistActions"
         sidebar: section
         onCreatePlaylist: AddToPlaylist.show("[]")
     }

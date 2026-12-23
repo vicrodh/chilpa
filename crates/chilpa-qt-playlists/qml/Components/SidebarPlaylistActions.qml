@@ -34,6 +34,7 @@ Item {
             {text: I18n.tr("New folder", I18n.rev), action: "folder", glyph: Icons.folderPlus}].concat(importing, [
             {separator: true},
             {text: I18n.tr("Group playlists by source", I18n.rev), action: "group", checked: actions.sidebar.grouped},
+            {text: I18n.tr("Show folders", I18n.rev), action: "folders", checked: actions.sidebar.folders},
             {separator: true},
             order("name", I18n.tr("Name", I18n.rev), false),
             order("recent", I18n.tr("Recent", I18n.rev), true),
@@ -84,9 +85,7 @@ Item {
     function move(by) {
         const folder = selected.rowKind === 1
         const catalog = JSON.parse(Playlists.catalogJson(""))
-        const items = (folder ? catalog.folders : catalog.playlists.filter(p => (p.folder_id || 0) === selected.folderId)).slice()
-        items.sort((a,b) => (folder ? a.position - b.position : a.custom_position - b.custom_position))
-        const ids = items.map(item => item.id)
+        const ids = folder ? catalog.folders.slice().sort((a, b) => a.position - b.position).map(item => item.id) : sidebar.beside(selected, catalog)
         const from = ids.indexOf(folder ? selected.folderId : selected.playlistId), to = from + by
         if (from < 0 || to < 0 || to >= ids.length) return
         const moved = ids.splice(from, 1)[0]; ids.splice(to, 0, moved)
@@ -131,6 +130,7 @@ Item {
             case "import": Navigation.go("playlistImport", 0); break
             case "folder": folderDialog.show(0, "", "accent"); break
             case "group": actions.sidebar.setGrouped(!actions.sidebar.grouped); break
+            case "folders": actions.sidebar.setFolders(!actions.sidebar.folders); break
             case "sort": if (item.value === actions.sidebar.order && item.value !== "custom") actions.sidebar.reverseOrder(); else actions.sidebar.setOrder(item.value); break
             case "refresh": Playlists.refresh(); PlaylistManager.refreshServers(); break
             case "manage": Navigation.go("playlistManager", 0); break

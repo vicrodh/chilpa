@@ -1,11 +1,34 @@
 import QtQml
+import app.chilpa
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/NaturalOrder.js" as NaturalOrder
 
 QtObject {
+    // Which groups and folders are open; a source's closed group is kept.
+    property var expanded: restoredGroups()
+    function restoredGroups() {
+        try {
+            const keys = JSON.parse(SettingsModel.kept("ui.playlists.collapsedSources") || "[]")
+            const result = {}
+            if (Array.isArray(keys)) for (const key of keys.slice(0, 128))
+                if (typeof key === "string" && key.startsWith("source:") && key.length <= 256) result[key] = false
+            return result
+        } catch (e) { return ({}) }
+    }
+    function toggleGroup(key) {
+        expanded[key] = expanded[key] === false
+        const closed = Object.keys(expanded).filter(k => k.startsWith("source:") && expanded[k] === false).slice(0, 128)
+        SettingsModel.keep("ui.playlists.collapsedSources", JSON.stringify(closed))
+    }
+    // The playlists a listener sees beside one, in the custom order.
+    function beside(row, catalog, folders, grouped) {
+        const all = rows(catalog, "custom", true, "", {}, "", true)
+        return all.filter(other => folders ? other.folderId === row.folderId : !grouped || other.source === row.source).map(other => other.playlistId)
+    }
     // One global preference controls source groups; folder membership stays unchanged.
-    function rows(catalog, order, ascending, query, expanded, groupTitle) {
-        const playlists = (catalog.playlists || []).slice(), folders = catalog.folders || []
-        const native = catalog.native_folders || [], providers = catalog.folder_sources || []
+    // Without folders (`flat`) every playlist is at one level, in the same order.
+    function rows(catalog, order, ascending, query, expanded, groupTitle, flat) {
+        const playlists = (catalog.playlists || []).slice(), folders = flat ? [] : catalog.folders || []
+        const native = flat ? [] : catalog.native_folders || [], providers = catalog.folder_sources || []
         const direction = ascending ? 1 : -1, result = [], visited = new Set()
         const sourceIds = [...new Set(providers.map(p => p.id).concat(playlists.map(p => p.source), native.map(f => f.source)))].filter(Boolean)
         function provider(source) { return providers.find(p => p.id === source) || ({}) }
@@ -66,6 +89,7 @@ QtObject {
                 }
             }
             for (const p of chosen) {
+                if (flat) { result.push(playlist(p, depth, false)); continue }
                 if (p.folder_id) continue
                 const nativeParent = p.native_folder || ""
                 const orphan = nativeParent && !native.some(f => f.source === p.source && f.ref === nativeParent)
