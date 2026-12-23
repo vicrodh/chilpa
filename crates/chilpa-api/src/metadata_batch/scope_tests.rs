@@ -17,6 +17,14 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
+/// A folder that goes with its guard, by its real path: the session keeps
+/// real paths, and a system may keep its temporary folder behind a link.
+fn temporary() -> (tempfile::TempDir, PathBuf) {
+    let guard = tempfile::tempdir().unwrap();
+    let root = guard.path().canonicalize().unwrap();
+    (guard, root)
+}
+
 /// A file on `disc`, numbered `track`, of `album` or of none, naming `release`.
 fn file(folder: &Path, name: &str, disc: u32, track: u32, album: Option<&str>, release: Option<&str>) -> PathBuf {
     std::fs::create_dir_all(folder).unwrap();
@@ -100,73 +108,73 @@ fn paths(set: &BTreeSet<String>) -> Vec<String> {
 
 #[test]
 fn a_disc_titled_beside_one_saved_with_the_title_is_its_album() {
-    let directory = tempfile::tempdir().unwrap();
-    let record = directory.path().join("music").join("Record");
+    let (_directory, root) = temporary();
+    let record = root.join("music").join("Record");
     for track in 1..=2 {
         file(&record, &format!("a{track}"), 1, track, Some("X"), Some(R1));
     }
     let second: Vec<_> = (1..=2).map(|track| file(&record, &format!("b{track}"), 2, track, None, None)).collect();
-    let session = titled(directory.path(), &second, "X");
-    let album = predicted_is_saved("one folder", directory.path(), &session, &second);
+    let session = titled(&root, &second, "X");
+    let album = predicted_is_saved("one folder", &root, &session, &second);
     assert_eq!(paths(&album), ["a1.mp3", "a2.mp3", "b1.mp3", "b2.mp3"]);
 }
 
 #[test]
 fn disc_folders_are_one_album_once_titled() {
-    let directory = tempfile::tempdir().unwrap();
-    let record = directory.path().join("music").join("Record");
+    let (_directory, root) = temporary();
+    let record = root.join("music").join("Record");
     for track in 1..=2 {
         file(&record.join("CD1"), &format!("a{track}"), 1, track, Some("X"), Some(R1));
     }
     let second: Vec<_> = (1..=2).map(|track| file(&record.join("CD2"), &format!("b{track}"), 2, track, None, None)).collect();
-    let session = titled(directory.path(), &second, "X");
-    let album = predicted_is_saved("disc folders", directory.path(), &session, &second);
+    let session = titled(&root, &second, "X");
+    let album = predicted_is_saved("disc folders", &root, &session, &second);
     assert_eq!(paths(&album), ["a1.mp3", "a2.mp3", "b1.mp3", "b2.mp3"]);
 }
 
 #[test]
 fn sibling_folders_of_one_title_are_one_album() {
-    let directory = tempfile::tempdir().unwrap();
-    let music = directory.path().join("music");
+    let (_directory, root) = temporary();
+    let music = root.join("music");
     for track in 1..=2 {
         file(&music.join("Record A"), &format!("a{track}"), 1, track, Some("X"), Some(R1));
     }
     let second: Vec<_> =
         (1..=2).map(|track| file(&music.join("Record B"), &format!("b{track}"), 2, track, Some("Other"), None)).collect();
-    let session = titled(directory.path(), &second, "X");
-    let album = predicted_is_saved("sibling folders", directory.path(), &session, &second);
+    let session = titled(&root, &second, "X");
+    let album = predicted_is_saved("sibling folders", &root, &session, &second);
     assert_eq!(paths(&album), ["a1.mp3", "a2.mp3", "b1.mp3", "b2.mp3"]);
 }
 
 #[test]
 fn files_without_a_title_are_in_an_album_once_they_have_one() {
-    let directory = tempfile::tempdir().unwrap();
-    let music = directory.path().join("music");
+    let (_directory, root) = temporary();
+    let music = root.join("music");
     let files: Vec<_> = (1..=4).map(|track| file(&music, &format!("t{track}"), 1, track, None, None)).collect();
-    let session = titled(directory.path(), &files[2..], "X");
-    let album = predicted_is_saved("titled now", directory.path(), &session, &files[2..]);
+    let session = titled(&root, &files[2..], "X");
+    let album = predicted_is_saved("titled now", &root, &session, &files[2..]);
     assert_eq!(paths(&album), ["t3.mp3", "t4.mp3"]);
 }
 
 #[test]
 fn files_left_without_a_title_are_in_no_album() {
-    let directory = tempfile::tempdir().unwrap();
-    let music = directory.path().join("music");
+    let (_directory, root) = temporary();
+    let music = root.join("music");
     let files: Vec<_> = (1..=4).map(|track| file(&music, &format!("t{track}"), 1, track, None, None)).collect();
-    let session = library_session(directory.path(), &music);
+    let session = library_session(&root, &music);
     session.open(&files[2..], &AtomicBool::new(false)).unwrap();
     select(&session, &files[2..]);
     set(&session, "label", "A label");
-    let album = predicted_is_saved("no title", directory.path(), &session, &files[2..]);
+    let album = predicted_is_saved("no title", &root, &session, &files[2..]);
     assert!(album.is_empty(), "{album:?}");
 }
 
 #[test]
 fn a_joined_album_is_one_album_once_saved() {
-    let directory = tempfile::tempdir().unwrap();
-    let music = directory.path().join("music");
+    let (_directory, root) = temporary();
+    let music = root.join("music");
     let discs = super::tests::two_discs(&music);
-    let session = library_session(directory.path(), &music);
+    let session = library_session(&root, &music);
     let cancel = AtomicBool::new(false);
     session.open(&discs, &cancel).unwrap();
     session.group_plan(&super::tests::joining(&session), &cancel).unwrap();
@@ -175,7 +183,7 @@ fn a_joined_album_is_one_album_once_saved() {
     session.save(&cancel).unwrap();
     select(&session, &discs[..1]);
     set(&session, "label", "A label");
-    let album = predicted_is_saved("joined", directory.path(), &session, &discs[..1]);
+    let album = predicted_is_saved("joined", &root, &session, &discs[..1]);
     assert_eq!(album.len(), 2, "{album:?}");
 }
 
@@ -183,13 +191,13 @@ fn a_joined_album_is_one_album_once_saved() {
 /// title, pending: R2 is kept off disc 2.
 #[test]
 fn a_disc_folder_saved_with_one_release_keeps_another_off_the_next() {
-    let directory = tempfile::tempdir().unwrap();
-    let record = directory.path().join("music").join("Record");
+    let (_directory, root) = temporary();
+    let record = root.join("music").join("Record");
     for track in 1..=2 {
         file(&record.join("CD1"), &format!("a{track}"), 1, track, Some("X"), Some(R1));
     }
     let second: Vec<_> = (1..=2).map(|track| file(&record.join("CD2"), &format!("b{track}"), 2, track, None, None)).collect();
-    let session = titled(directory.path(), &second, "X");
+    let session = titled(&root, &second, "X");
     let group = offer_each(&session, set_release(R2, 2, 2), |row| 1 + number_of(row));
     session.candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true)).unwrap();
     let plan = session.document("plan").unwrap();
@@ -200,9 +208,9 @@ fn a_disc_folder_saved_with_one_release_keeps_another_off_the_next() {
 
 #[test]
 fn a_file_of_the_album_that_cannot_be_read_refuses_the_plan() {
-    let directory = tempfile::tempdir().unwrap();
-    let session = one_of_four(directory.path());
-    std::fs::write(directory.path().join("music").join("t2.mp3"), b"no audio here").unwrap();
+    let (_directory, root) = temporary();
+    let session = one_of_four(&root);
+    std::fs::write(root.join("music").join("t2.mp3"), b"no audio here").unwrap();
     let plan = fill_by_number(&session, numbered_release(R1, 4));
     assert_eq!(plan["canApply"], false, "{plan}");
     assert!(plan["error"].as_str().unwrap().contains("t2.mp3"), "the plan names the file: {plan}");
@@ -210,13 +218,13 @@ fn a_file_of_the_album_that_cannot_be_read_refuses_the_plan() {
 
 #[test]
 fn a_sidecar_written_beside_the_album_is_read_again() {
-    let directory = tempfile::tempdir().unwrap();
-    let session = one_of_four(directory.path());
+    let (_directory, root) = temporary();
+    let session = one_of_four(&root);
     let plan = fill_by_number(&session, numbered_release(R1, 4));
     assert_eq!(plan["canApply"], true, "{plan}");
     assert_eq!(session.scope_reads.get(), 3);
     // Another program writes the folder's sidecar.
-    let first = directory.path().join("music").join("t1.mp3");
+    let first = root.join("music").join("t1.mp3");
     let home = chilpa_library::Home::of(first.to_str().unwrap(), None);
     let mut sidecar = chilpa_library::Sidecar::new(1);
     sidecar.album.musicbrainz_release_id = chilpa_library::sidecar::Override::Value(R2.into());
@@ -228,8 +236,8 @@ fn a_sidecar_written_beside_the_album_is_read_again() {
 
 #[test]
 fn the_scope_read_stops_when_cancelled_halfway() {
-    let directory = tempfile::tempdir().unwrap();
-    let session = one_of_four(directory.path());
+    let (_directory, root) = temporary();
+    let session = one_of_four(&root);
     session.cancel_at_read.set(Some(1));
     let group = offer_each(&session, numbered_release(R1, 4), |row| number_of(row) - 1);
     let request = request(&session, &group, &IDENTITY_AND_LABEL, true);
@@ -243,12 +251,12 @@ fn the_scope_read_stops_when_cancelled_halfway() {
 /// on it puts it in G's album. The plan is judged on the album it leaves.
 #[test]
 fn a_title_the_plan_writes_into_another_release_is_refused() {
-    let directory = tempfile::tempdir().unwrap();
-    let record = directory.path().join("music").join("Record");
+    let (_directory, root) = temporary();
+    let record = root.join("music").join("Record");
     file(&record, "g", 1, 1, Some("A record"), Some(R2));
     file(&record, "h", 1, 2, Some("Other"), None);
     let untitled = file(&record, "f", 1, 3, None, None);
-    let session = library_session(directory.path(), &directory.path().join("music"));
+    let session = library_session(&root, &root.join("music"));
     session.open(std::slice::from_ref(&untitled), &AtomicBool::new(false)).unwrap();
     select(&session, std::slice::from_ref(&untitled));
     let group = offer_each(&session, numbered_release(R1, 3), |row| number_of(row) - 1);
@@ -264,10 +272,10 @@ fn a_title_the_plan_writes_into_another_release_is_refused() {
 /// gives F2 the album its neighbour now has.
 #[test]
 fn a_file_without_a_title_joins_the_one_saved_before_it() {
-    let directory = tempfile::tempdir().unwrap();
-    let music = directory.path().join("music");
+    let (_directory, root) = temporary();
+    let music = root.join("music");
     let files: Vec<_> = (1..=4).map(|track| file(&music, &format!("t{track}"), 1, track, None, None)).collect();
-    let session = library_session(directory.path(), &music);
+    let session = library_session(&root, &music);
     session.open(&files[..2], &AtomicBool::new(false)).unwrap();
     select(&session, &files[..1]);
     set(&session, "album", "X");
@@ -275,7 +283,7 @@ fn a_file_without_a_title_joins_the_one_saved_before_it() {
     set(&session, "label", "A label");
     // The save writes what is selected.
     select(&session, &files[..2]);
-    let album = predicted_is_saved("joins after", directory.path(), &session, &files[..1]);
+    let album = predicted_is_saved("joins after", &root, &session, &files[..1]);
     assert_eq!(paths(&album), ["t1.mp3", "t2.mp3"]);
 }
 
@@ -283,16 +291,16 @@ fn a_file_without_a_title_joins_the_one_saved_before_it() {
 /// selected: the save leaves it where it is, and so does the prediction.
 #[test]
 fn a_changed_file_the_save_skips_stays_in_its_album() {
-    let directory = tempfile::tempdir().unwrap();
-    let music = directory.path().join("music");
+    let (_directory, root) = temporary();
+    let music = root.join("music");
     let files: Vec<_> = (1..=4).map(|track| file(&music, &format!("t{track}"), 1, track, Some("X"), None)).collect();
-    let session = library_session(directory.path(), &music);
+    let session = library_session(&root, &music);
     session.open(&files, &AtomicBool::new(false)).unwrap();
     select(&session, &files[3..]);
     set(&session, "album", "Y");
     select(&session, &files[..1]);
     set(&session, "label", "A label");
-    let album = predicted_is_saved("skipped", directory.path(), &session, &files[..1]);
+    let album = predicted_is_saved("skipped", &root, &session, &files[..1]);
     assert_eq!(paths(&album), ["t1.mp3", "t2.mp3", "t3.mp3", "t4.mp3"]);
 }
 
@@ -300,17 +308,17 @@ fn a_changed_file_the_save_skips_stays_in_its_album() {
 /// the save reads the artist field.
 #[test]
 fn another_artist_parts_a_disc_folder_as_a_save_does() {
-    let directory = tempfile::tempdir().unwrap();
-    let record = directory.path().join("music").join("Record");
+    let (_directory, root) = temporary();
+    let record = root.join("music").join("Record");
     for track in 1..=2 {
         file(&record.join("CD1"), &format!("a{track}"), 1, track, Some("X"), None);
     }
     let second: Vec<_> = (1..=2).map(|track| file(&record.join("CD2"), &format!("b{track}"), 2, track, Some("X"), None)).collect();
-    let session = library_session(directory.path(), &directory.path().join("music"));
+    let session = library_session(&root, &root.join("music"));
     session.open(&second, &AtomicBool::new(false)).unwrap();
     select(&session, &second);
     assert_eq!(paths(&predicted(&session, &second)), ["a1.mp3", "a2.mp3", "b1.mp3", "b2.mp3"], "one album before");
     set(&session, "artist_credit", "Artist B");
-    let album = predicted_is_saved("another artist", directory.path(), &session, &second);
+    let album = predicted_is_saved("another artist", &root, &session, &second);
     assert_eq!(paths(&album), ["b1.mp3", "b2.mp3"]);
 }
