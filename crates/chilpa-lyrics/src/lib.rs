@@ -22,6 +22,7 @@ pub mod service;
 pub mod timeline;
 pub mod ttml;
 pub mod wire;
+pub mod worker;
 
 pub use cache::{Cache, Origin};
 pub use matching::Track;

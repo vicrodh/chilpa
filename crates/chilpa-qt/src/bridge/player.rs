@@ -84,8 +84,6 @@ pub mod qobject {
 
         #[qinvokable]
         fn reject_lyrics(self: Pin<&mut Player>, revision: &QString);
-        #[qinvokable]
-        fn change_lyrics_source(self: Pin<&mut Player>, revision: &QString);
 
         /// Empties the queue and stops.
         #[qinvokable]
@@ -218,11 +216,6 @@ pub struct PlayerRust {
 }
 
 impl qobject::Player {
-    pub fn change_lyrics_source(mut self: Pin<&mut Self>, revision: &QString) {
-        app::with(|api| api.change_lyrics_source(&revision.to_string()));
-        self.as_mut().rust_mut().lyrics_shown = 0;
-    }
-
     pub fn reject_lyrics(mut self: Pin<&mut Self>, revision: &QString) {
         app::with(|api| api.reject_lyrics(&revision.to_string()));
         self.as_mut().rust_mut().lyrics_shown = 0;

@@ -3,5 +3,6 @@
 //! one and keeps the panel that holds them.
 
 pub mod bridge {
+    pub mod lyrics_sources;
     pub mod lyrics_view;
 }

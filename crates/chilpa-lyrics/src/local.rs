@@ -28,12 +28,21 @@ pub struct Found {
 /// lyrics in the tags must not hide the file next door.
 pub fn find(track: &Path) -> Option<Found> {
     let mut best: Option<Found> = None;
-    let mut consider = |found: Found| {
-        if found.document.is_empty() {
-            return;
-        }
+    for found in each(track) {
         if best.as_ref().is_none_or(|b| found.document.timing > b.document.timing) {
             best = Some(found);
+        }
+    }
+    best
+}
+
+/// Everything found with a track that holds lyrics: the files next to it,
+/// then its tags.
+pub fn each(track: &Path) -> Vec<Found> {
+    let mut all = Vec::new();
+    let mut consider = |found: Found| {
+        if !found.document.is_empty() {
+            all.push(found);
         }
     };
     for (path, is_ttml) in sidecars(track) {
@@ -46,7 +55,7 @@ pub fn find(track: &Path) -> Option<Found> {
     if let Some(text) = embedded(track) {
         consider(Found { document: lrc::parse(&text), origin: origin("tags"), file: None });
     }
-    best
+    all
 }
 
 /// The files next to a track that may hold its lyrics, TTML first.

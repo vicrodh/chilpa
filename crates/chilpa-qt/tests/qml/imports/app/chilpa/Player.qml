@@ -37,8 +37,6 @@ QtObject {
     property int lyricsLine: -1
     property string rejectedLyrics: ""
     function rejectLyrics(revision) { rejectedLyrics = revision }
-    property string changedLyrics: ""
-    function changeLyricsSource(revision) { changedLyrics = revision }
     function seek(seconds) { sought = seconds; position = seconds }
     property bool shuffle: false
     property int repeat: 0

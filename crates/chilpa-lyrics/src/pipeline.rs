@@ -31,7 +31,9 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+mod choices;
 mod romanization;
+pub use choices::Choices;
 
 /// What was answered about a track's lyrics.
 #[derive(Clone, PartialEq, Debug)]

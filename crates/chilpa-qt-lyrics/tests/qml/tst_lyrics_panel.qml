@@ -3,6 +3,7 @@ import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns"
 import QtTest
 import app.chilpa
 import app.chilpa.kit
+import app.chilpa.lyrics
 import "../../../chilpa-qt/qml/Patterns"
 import "../../../chilpa-qt-kit/qml/Theme"
 
@@ -103,14 +104,53 @@ TestCase {
         compare(menu.entries.length, 2)
         compare(menu.entries[0].glyph, Lucide.searchCode)
         compare(menu.entries[1].glyph, Lucide.flagTriangleRight)
+        LyricsSources.asked = []
+        LyricsSources.answer = { looking: true, failed: false, sources: [{ id: "one", name: "One", timing: "line", current: true }] }
         menu.choose(0, 0)
-        compare(Player.changedLyrics, "43")
+        verify(menu.opened, "the same menu lists the sources")
+        compare(menu.entries.map(entry => entry.text), ["One", "Searching…"])
+        verify(menu.entries[0].checked)
+        LyricsSources.answer = { looking: false, failed: false, sources: [{ id: "one", name: "One", timing: "line", current: true }, { id: "two", name: "Two", timing: "word", current: false }] }
+        tryVerify(() => menu.entries.length === 2 && menu.entries[1].text === "Two", 2000, "one that answers later joins")
+        compare(menu.entries.map(entry => entry.hint), ["Line by line", "Word by word"])
+        document.revision = "44"
+        show(JSON.stringify(document), true, 0)
+        verify(menu.opened, "a translation that arrives leaves the list there")
+        menu.choose(1, 0)
+        compare(LyricsSources.asked, ["look:43", "choose:44:two"])
+        verify(!menu.opened)
         compare(Player.rejectedLyrics, "", "changing source does not flag a lyric")
+        mouseClick(more, more.width / 2, more.height / 2)
+        tryCompare(menu, "opened", true)
+        compare(menu.entries.map(entry => entry.act), ["sources", "wrong"], "it opens on its actions again")
+        menu.close()
+    }
+
+    function test_the_list_of_sources_says_when_there_is_no_other_or_one_failed() {
+        const document = JSON.parse(words)
+        document.revision = "50"
+        document.can_change_source = true
+        show(JSON.stringify(document), true, 0)
+        const menu = findChild(panel, "lyricsActionsMenu"), more = findChild(panel, "lyricsActionsButton")
+        const only = [{ id: "one", name: "One", timing: "unsynced", current: true }]
+        for (const [failed, said] of [[false, "No other source has them"], [true, "Some sources did not answer"]]) {
+            LyricsSources.asked = []
+            LyricsSources.answer = { looking: false, failed: failed, sources: only }
+            mouseClick(more, more.width / 2, more.height / 2)
+            tryCompare(menu, "opened", true)
+            menu.choose(0, 0)
+            compare(menu.entries.map(entry => entry.text), ["One", said])
+            compare(menu.entries[0].hint, "Not synced")
+            menu.choose(0, 0)
+            compare(LyricsSources.asked, ["look:50"], "the one shown is not chosen again")
+            tryCompare(menu, "opened", false)
+        }
     }
 
     function test_an_unavailable_source_change_is_greyed_out_and_an_old_menu_closes_with_its_track() {
         const document = JSON.parse(words)
         document.revision = "44"
+        LyricsSources.asked = []
         document.can_change_source = false
         show(JSON.stringify(document), true, 0)
         const more = findChild(panel, "lyricsActionsButton")
@@ -123,7 +163,7 @@ TestCase {
         const unavailable = list.itemAtIndex(0)
         verify(!unavailable.enabled && unavailable.opacity < 1)
         menu.choose(0, 0)
-        compare(Player.changedLyrics, "")
+        compare(LyricsSources.asked, [])
         show('{"status":"searching"}', false, -1)
         tryCompare(menu, "opened", false)
     }

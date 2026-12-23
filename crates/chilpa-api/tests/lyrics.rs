@@ -237,6 +237,38 @@ fn lyrics_of(chilpa: &mut chilpa_api::Chilpa, path: &str, title: &str, wait: Dur
     }
 }
 
+/// Asks every source for the lyrics shown and waits for all: their ids, the
+/// one shown with a star.
+fn sources_of(chilpa: &mut chilpa_api::Chilpa, wait: Duration) -> Vec<String> {
+    let shown: Value = serde_json::from_str(&chilpa.lyrics_json()).unwrap();
+    assert!(chilpa.look_for_lyrics_sources(shown["revision"].as_str().unwrap()));
+    let deadline = Instant::now() + wait;
+    loop {
+        let found: Value = serde_json::from_str(&chilpa.lyrics_sources_json()).unwrap();
+        if found["looking"] == false {
+            assert_eq!(found["failed"], false, "{found}");
+            return found["sources"].as_array().unwrap().iter()
+                .map(|source| format!("{}{}", source["id"].as_str().unwrap(), if source["current"] == true { "*" } else { "" })).collect();
+        }
+        assert!(Instant::now() < deadline, "the sources did not answer: {found}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Chooses one of the sources found and waits until its lyrics are shown.
+fn switch_to(chilpa: &mut chilpa_api::Chilpa, id: &str, wait: Duration) {
+    let shown: Value = serde_json::from_str(&chilpa.lyrics_json()).unwrap();
+    assert!(chilpa.choose_lyrics_source(shown["revision"].as_str().unwrap(), id), "{id}");
+    let deadline = Instant::now() + wait;
+    loop {
+        chilpa.poll();
+        let found: Value = serde_json::from_str(&chilpa.lyrics_sources_json()).unwrap();
+        if found["sources"].as_array().unwrap().iter().any(|source| source["id"] == id && source["current"] == true) { return; }
+        assert!(Instant::now() < deadline, "{id} was not shown: {found}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn lyrics_come_from_the_file_the_source_or_the_service_in_that_order() {
     let dir = std::env::temp_dir().join(format!("chilpa-api-lyrics-{}", std::process::id()));
@@ -437,24 +469,22 @@ fn lyrics_come_from_the_file_the_source_or_the_service_in_that_order() {
         std::thread::sleep(Duration::from_millis(20));
     }
 
-    // I can try another provider and then return to the first without a report.
+    // Every source that has the lyrics is offered, and the listener switches
+    // between them without a report.
     let changing = song(&music, "Changing Song");
     lyrics_of(&mut chilpa, &changing, "Changing Song", long).unwrap();
     let reports_before = service.rejected.lock().unwrap().len();
-    for provider in ["qq", "lrclib"] {
-        let before = said(&chilpa);
-        assert_eq!(before["can_change_source"], true);
-        assert!(chilpa.change_lyrics_source(before["revision"].as_str().unwrap()));
-        let deadline = Instant::now() + long;
-        loop {
-            chilpa.poll();
-            if said(&chilpa)["status"] == "found" { break; }
-            assert!(Instant::now() < deadline, "the requested source did not arrive: {}", said(&chilpa));
-            std::thread::sleep(Duration::from_millis(20));
-        }
+    assert_eq!(sources_of(&mut chilpa, long), ["lrclib*", "qq"], "the one shown is marked, and those without the song are not there");
+    let asked = service.asked_about("Changing Song");
+    for provider in ["qq", "lrclib", "qq"] {
+        switch_to(&mut chilpa, provider, long);
         assert_eq!(said(&chilpa)["document"]["source"]["provider"], provider);
-        assert_eq!(service.rejected.lock().unwrap().len(), reports_before);
     }
+    assert_eq!(sources_of(&mut chilpa, long), ["lrclib", "qq*"]);
+    let (text, _) = lyrics_of(&mut chilpa, &changing, "Changing Song", long).unwrap();
+    assert_eq!(text, "Another answer for Changing Song", "the one chosen is the one next time");
+    assert_eq!(service.asked_about("Changing Song"), asked, "switching asks nobody again");
+    assert_eq!(service.rejected.lock().unwrap().len(), reports_before);
 
     // Rejecting visible lyrics clears them, reports the original result
     // and requests another provider without changing saved preferences.
@@ -529,21 +559,13 @@ fn lyrics_come_from_the_file_the_source_or_the_service_in_that_order() {
     assert_eq!(source, "Sung Source");
     assert_eq!(said(&chilpa)["translation"], Value::Null);
 
-    // I can temporarily bypass a plugin's own lyrics without flagging them.
+    // The plugin's own are one more to switch from, and back to.
     let reports_before = service.rejected.lock().unwrap().len();
-    let revision = said(&chilpa)["revision"].as_str().unwrap().to_string();
-    assert!(chilpa.change_lyrics_source(&revision));
-    let deadline = Instant::now() + long;
-    loop {
-        chilpa.poll();
-        let now = said(&chilpa);
-        if now["status"] == "found" {
-            assert_eq!(now["source"], "Fixture Lyrics");
-            break;
-        }
-        assert!(Instant::now() < deadline, "the alternative to the plugin did not arrive: {now}");
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    assert_eq!(sources_of(&mut chilpa, long), [&format!("{PLUGIN_ID}*"), "lrclib", "qq"]);
+    switch_to(&mut chilpa, "lrclib", long);
+    assert_eq!(said(&chilpa)["source"], "Fixture Lyrics");
+    switch_to(&mut chilpa, PLUGIN_ID, long);
+    assert_eq!(said(&chilpa)["source"], "Sung Source");
     assert_eq!(service.rejected.lock().unwrap().len(), reports_before);
 
     // Another language for the translation asks the source again, and the

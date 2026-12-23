@@ -190,7 +190,7 @@ pub fn read(status: u16, retry_after: Option<&str>, body: &str) -> Answer {
 
 /// What the lyrics say they are for: what their provider claimed, or what
 /// the document states about itself.
-fn claim_of(document: &Document) -> Claim {
+pub(crate) fn claim_of(document: &Document) -> Claim {
     let stated = document.source.as_ref().and_then(|s| s.claim.clone()).unwrap_or_default();
     Claim {
         title: stated.title.or_else(|| document.title.clone()),

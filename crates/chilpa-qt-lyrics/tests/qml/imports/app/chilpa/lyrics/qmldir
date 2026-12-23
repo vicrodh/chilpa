@@ -1,2 +1,3 @@
 module app.chilpa.lyrics
 singleton LyricsView 1.0 LyricsView.qml
+singleton LyricsSources 1.0 LyricsSources.qml
