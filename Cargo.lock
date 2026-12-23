@@ -526,6 +526,7 @@ dependencies = [
  "chilpa-revisions",
  "chilpa-secrets",
  "chilpa-servers",
+ "chilpa-smart-lists",
  "chilpa-stream",
  "chilpa-sync",
  "chilpa-tags",
@@ -990,6 +991,7 @@ dependencies = [
  "chilpa-qt-server-playback",
  "chilpa-qt-servers",
  "chilpa-qt-slop-lists",
+ "chilpa-qt-smart-lists",
  "chilpa-qt-sources",
  "chilpa-qt-stats",
  "chilpa-qt-tags",
@@ -1329,6 +1331,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-qt-smart-lists"
+version = "0.1.5"
+dependencies = [
+ "chilpa-api",
+ "chilpa-qt-kit",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "serde_json",
+]
+
+[[package]]
 name = "chilpa-qt-sources"
 version = "0.1.5"
 dependencies = [
@@ -1451,7 +1466,10 @@ dependencies = [
 name = "chilpa-smart-lists"
 version = "0.1.5"
 dependencies = [
+ "chilpa-genres",
+ "chilpa-i18n",
  "chilpa-library",
+ "rusqlite",
  "serde",
  "serde_json",
 ]

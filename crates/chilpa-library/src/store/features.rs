@@ -369,4 +369,43 @@ mod tests {
         assert_eq!(under(Some("/ne")), 0, "a folder is not a prefix of another's name");
     }
 
+    #[test]
+    fn a_better_analyzer_replaces_what_the_old_one_said() {
+        // The table's old key kept both measurements, and one track sat in
+        // two lists of opposite tempos with no way out.
+        let lib = sample_library();
+        lib.save_features(1, "chilpa", 1, Some(128.0), None, None, None).unwrap();
+        lib.save_features(1, "chilpa", 2, Some(72.0), None, None, None).unwrap();
+        assert_eq!(lib.track_bpm(1, "chilpa").unwrap(), Some(72.0));
+        let kept: i64 = lib.db.query_row("SELECT count(*) FROM audio_features WHERE track_id = 1", [], |row| row.get(0)).unwrap();
+        assert_eq!(kept, 1, "the old measurement is gone");
+    }
+
+    #[test]
+    fn two_analyzers_do_not_get_in_each_others_way() {
+        let lib = sample_library();
+        lib.save_features(1, "chilpa", 1, Some(128.0), None, None, None).unwrap();
+        lib.save_features(1, "other", 1, Some(72.0), None, None, None).unwrap();
+        assert_eq!(lib.track_bpm(1, "chilpa").unwrap(), Some(128.0));
+        assert_eq!(lib.track_bpm(1, "other").unwrap(), Some(72.0));
+    }
+
+    #[test]
+    fn analyzing_again_with_the_same_version_replaces_its_row() {
+        let lib = sample_library();
+        lib.save_features(1, "chilpa", 1, Some(100.0), None, None, None).unwrap();
+        lib.save_features(1, "chilpa", 1, Some(128.0), None, None, None).unwrap();
+        assert_eq!(lib.track_bpm(1, "chilpa").unwrap(), Some(128.0));
+        assert_eq!(lib.analyzed_count("chilpa", 1).unwrap(), 1, "one row, not two");
+    }
+
+    #[test]
+    fn pending_means_whatever_lacks_that_version() {
+        let lib = sample_library();
+        let pending = |version| lib.tracks_pending_analysis("chilpa", version, 50).unwrap().len();
+        let all = pending(1);
+        lib.save_features(1, "chilpa", 1, Some(128.0), None, None, None).unwrap();
+        assert_eq!(pending(1), all - 1);
+        assert_eq!(pending(2), all, "a new analyzer asks for all of them again");
+    }
 }

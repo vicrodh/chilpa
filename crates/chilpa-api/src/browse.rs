@@ -677,7 +677,8 @@ impl Reader {
     /// The names a query's words may be: the artists, composers, genres and
     /// labels of the library and of the integrated sources.
     fn known_names(&self, index: &crate::library_sources::SourceIndex) -> Vec<(chilpa_library::store::query::Field, Vec<String>)> {
-        let mut known = crate::library_query::library_names(&self.lib);
+        let mut known = self.lib.query_vocabulary().unwrap_or_default();
+        if known.is_empty() { return known; }
         for item in &index.items {
             known[0].1.extend(item.artists.iter().cloned());
             known[1].1.extend(item.composers.iter().cloned());
@@ -1268,13 +1269,17 @@ impl Chilpa {
     /// anywhere in the list. Play leaves shuffle as it was, as QBZ's Play
     /// does: on, the list starts at its first track and the rest of it is
     /// shuffled.
-    pub fn play_list(&mut self, paths: &[String], shuffled: bool) {
+    pub fn play_list(&mut self, paths: &[String], shuffled: bool) { self.start_list(paths, shuffled); }
+
+    /// The same, and whether there was anything to play.
+    pub(crate) fn start_list(&mut self, paths: &[String], shuffled: bool) -> bool {
         let kept = self.playable(paths);
-        if kept.is_empty() { return; }
+        if kept.is_empty() { return false; }
         self.shuffle |= shuffled;
         let first = self.replace_queue_from(kept, if shuffled { None } else { Some(0) });
         let (device, exact) = self.chosen_output();
         self.spawn(first, &device, exact);
+        true
     }
 
     pub fn play_from(&mut self, paths: &[String], start: usize) {

@@ -243,7 +243,7 @@ fn validate_condition(condition: &Condition) -> Result<(), ValidationError> {
     validate_value(field, op, &condition.value)
 }
 
-fn operator_allowed(field: Field, op: Operator) -> bool {
+pub(crate) fn operator_allowed(field: Field, op: Operator) -> bool {
     use Field as F;
     use Operator as O;
     match field {
@@ -260,13 +260,13 @@ fn operator_allowed(field: Field, op: Operator) -> bool {
         ),
         F::Artist => matches!(
             op,
-            O::Is | O::IsNot | O::In | O::NotIn | O::Contains | O::NotContains
+            O::Is | O::IsNot | O::In | O::NotIn | O::Contains | O::NotContains | O::HasWords
         ),
         F::Album => matches!(
             op,
-            O::Is | O::IsNot | O::Contains | O::NotContains | O::IsEmpty | O::IsNotEmpty
+            O::Is | O::IsNot | O::Contains | O::NotContains | O::HasWords | O::IsEmpty | O::IsNotEmpty
         ),
-        F::Title => matches!(op, O::Is | O::IsNot | O::Contains | O::NotContains),
+        F::Title => matches!(op, O::Is | O::IsNot | O::Contains | O::NotContains | O::HasWords),
         F::Tag => matches!(
             op,
             O::Is | O::IsNot | O::In | O::NotIn | O::IsEmpty | O::IsNotEmpty
@@ -318,6 +318,7 @@ fn operator_allowed(field: Field, op: Operator) -> bool {
                 | O::LessOrEqual
                 | O::Between
                 | O::IsEmpty
+                | O::IsNotEmpty
         ),
         F::DurationSec => matches!(
             op,
@@ -364,7 +365,7 @@ fn validate_value(
     match field {
         F::Genre | F::Artist | F::Album | F::Title | F::Composer | F::Label | F::Tag => {
             match (op, value) {
-                (O::Is | O::IsNot | O::Contains | O::NotContains, ConditionValue::Text(text)) => {
+                (O::Is | O::IsNot | O::Contains | O::NotContains | O::HasWords, ConditionValue::Text(text)) => {
                     validate_text(field, op, text)
                 }
                 (O::In | O::NotIn, ConditionValue::TextList(list)) => {

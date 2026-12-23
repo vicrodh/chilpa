@@ -24,21 +24,8 @@
 //! | search | 80 ms | 12 ms | 11 ms |
 //! | most played | 72 ms | 10 ms | 0.25 ms |
 //! | last played | 70 ms | 0.2 ms | 0.16 ms |
-//! | the eight smart lists, counted | 200 ms | 60 ms | 1.7 ms |
-//!
-//! The last row is the worst case by construction and not by accident: in
-//! this fixture every track has been played, so "Never played" cannot stop
-//! at its limit and walks the whole library to find nothing. A real library
-//! is the other way round -- most of it has never been played -- and the
-//! count stops at two hundred. The number to keep an eye on is this one,
-//! because it is the one that cannot get lucky.
-//!
-//! Resolving a list is the other half and it is not in the table: the panel
-//! counts, and pressing play on one resolves it. "Never played" resolves in
-//! 51 ms here for the same reason, and that is a query taking what a query
-//! takes, once, on purpose.
 
-use chilpa_library::{AlbumSort, Library, Rule, SmartList, SmartOrder};
+use chilpa_library::{AlbumSort, Library};
 use rusqlite::params;
 use std::time::{Duration, Instant};
 
@@ -146,33 +133,6 @@ fn a_fifty_thousand_track_library_does_not_crawl() {
     within("most played", t, Duration::from_millis(20));
     let (_, t) = how_long(|| lib.recently_played(20).unwrap());
     within("last played", t, Duration::from_millis(20));
-
-    // The smart lists. Counting them is what the panel does -- eight side
-    // by side, every time the tab opens -- and resolving one is what
-    // happens when somebody presses play on it. The first has to be
-    // instant; the second can take what a query takes.
-    let (_, t) = how_long(|| {
-        chilpa_library::smart_builtins()
-            .iter()
-            .map(|l| lib.smart_count(l).unwrap())
-            .sum::<usize>()
-    });
-    within("the eight lists, counted", t, Duration::from_millis(20));
-
-    for list in chilpa_library::smart_builtins() {
-        let (_, t) = how_long(|| lib.smart_tracks(&list).unwrap());
-        within(&format!("list \"{}\"", list.name), t, Duration::from_millis(400));
-    }
-
-    // And a list with several rules at once.
-    let composite = SmartList::new(
-        "compound",
-        vec![Rule::HiRes, Rule::PlayedAtLeast(2), Rule::LongerThanMs(300_000)],
-        SmartOrder::MostPlayed,
-        200,
-    );
-    let (_, t) = how_long(|| lib.smart_tracks(&composite).unwrap());
-    within("list with three rules", t, Duration::from_millis(200));
 }
 
 /// What a scan pays per track, which nothing measured before.

@@ -261,10 +261,14 @@ impl crate::Chilpa {
     /// Plain data leaves every file out and is never M3U; a source's
     /// playlist has no file here and goes out plain.
     pub fn export_list(&mut self, id: i64, path: &Path, plain: bool) -> Exported {
-        let plain = plain || id < 0;
-        let Some((name, description, rows)) = self.list_to_export(id) else {
+        let Some(list) = self.list_to_export(id) else {
             return Exported { error: chilpa_i18n::t("that list is gone"), ..Default::default() };
         };
+        self.export_rows(list, path, plain || id < 0)
+    }
+
+    /// Writes a list's name, description and rows to `path`.
+    pub(crate) fn export_rows(&mut self, (name, description, rows): (String, String, Vec<TrackRow>), path: &Path, plain: bool) -> Exported {
         let path = with_extension(path, plain);
         let (text, left_out) = match format_of(&path, plain) {
             Format::Xspf => (xspf(&name, &description, &rows, plain), 0),

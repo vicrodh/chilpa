@@ -367,6 +367,13 @@ impl Library {
         stmt.query_row([], |r| Ok(Shown { tracks: r.get(0)?, albums: r.get(1)?, names: r.get(2)? }))
     }
 
+    /// ` AND` and the condition a listing of tracks `alias` adds to leave out
+    /// what the blacklist hides now, or nothing: for a crate that writes its
+    /// own listing over the library.
+    pub fn blacklist_track_clause(&self, alias: &str) -> rusqlite::Result<String> {
+        Ok(self.blacklist_shown()?.track(alias))
+    }
+
     /// Of these tracks, the ones the blacklist hides now. While it hides no
     /// track, the one cached `EXISTS` every listing reads answers, and no id
     /// is looked up (ADR-018).

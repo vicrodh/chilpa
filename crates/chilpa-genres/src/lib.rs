@@ -1,6 +1,7 @@
 //! The genre tree Chilpa navigates: a bundled vocabulary with its parents,
 //! MusicBrainz's aliases, and the conservative recognition of a tag in it.
 //! Nothing here reads a library or the network.
+pub mod aliases;
 mod distance;
 pub mod resolution;
 pub mod taxonomy;

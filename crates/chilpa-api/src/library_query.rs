@@ -21,46 +21,7 @@ pub use focus::{focus_rows, with_minimum, with_missing, with_range, with_value, 
 
 use chilpa_i18n as i18n;
 use chilpa_library::store::query::{parse_grouped as parse, Field, Node, Values};
-use std::collections::HashMap;
-
-/// MusicBrainz's genres that go by other names, a line each.
-const ALIASES: &str = chilpa_genres::GENRE_ALIASES;
-
-/// The names each genre goes by, as keys, and which genre a key is.
-pub(crate) struct Aliases {
-    genre_of: HashMap<String, usize>,
-    names: Vec<Vec<String>>,
-}
-
-impl Aliases {
-    pub(crate) fn read(text: &str) -> Self {
-        let mut aliases = Self { genre_of: HashMap::new(), names: Vec::new() };
-        for line in text.lines() {
-            let mut keys: Vec<String> = line.split('\t').map(genre_key).filter(|key| !key.is_empty()).collect();
-            // "hip hop" and "hip-hop" are one key already.
-            let mut seen = std::collections::HashSet::new();
-            keys.retain(|key| seen.insert(key.clone()));
-            if keys.len() < 2 { continue; }
-            let at = aliases.names.len();
-            for key in &keys { aliases.genre_of.entry(key.clone()).or_insert(at); }
-            aliases.names.push(keys);
-        }
-        aliases
-    }
-
-    /// Every name the genre of `key` goes by, `key` among them.
-    fn names_of<'a>(&'a self, key: &'a str) -> Vec<&'a str> {
-        match self.genre_of.get(key) {
-            Some(at) => self.names[*at].iter().map(String::as_str).collect(),
-            None => vec![key],
-        }
-    }
-}
-
-fn bundled() -> &'static Aliases {
-    static BUNDLED: std::sync::OnceLock<Aliases> = std::sync::OnceLock::new();
-    BUNDLED.get_or_init(|| Aliases::read(ALIASES))
-}
+use chilpa_genres::aliases::{bundled, Aliases};
 
 /// `:filter genre:jazz -label:verve` stacks conditions on the Library;
 /// `:filter` alone takes them away.
@@ -272,18 +233,6 @@ pub(crate) fn resolve_names(node: &Node, known: &[(Field, Vec<String>)]) -> Node
     notes::resolve(node, known, &mut Vec::new(), &[])
 }
 
-/// The names a query's words may be in the library: its artists,
-/// composers, genres and labels, as their columns take them.
-pub(crate) fn library_names(lib: &chilpa_library::Library) -> Vec<(Field, Vec<String>)> {
-    fn keys<E>(entries: Result<Vec<chilpa_library::FacetEntry>, E>) -> Vec<String> {
-        entries.map(|entries| entries.into_iter().map(|entry| entry.key).collect()).unwrap_or_default()
-    }
-    let all = chilpa_library::Filter::default();
-    vec![(Field::Artist, keys(lib.facet_artists(&all))), (Field::Composer, keys(lib.facet_composers(&all))),
-        (Field::Genre, keys(lib.facet_genres(&all))), (Field::Label, keys(lib.facet_labels(&all))),
-        (Field::Tag, lib.tag_names_in_use().unwrap_or_default())]
-}
-
 impl crate::Chilpa {
     /// I retain the typed words so Refine can explain and undo name resolution.
     /// Reader resolves them when applying the query, using the same vocabulary.
@@ -398,8 +347,5 @@ mod tests {
         assert_eq!(widened("Drum n Bass"), ["Drum n Bass", "Drum & Bass"]);
         assert_eq!(widened("rap music"), ["rap music", "Hip Hop"]);
         assert_eq!(widened("jungle"), ["jungle"], "a genre that is there is only itself");
-        assert!(Aliases::read("2 tone\t2-tone\ttwo-tone\n").names == [["2tone", "twotone"]], "names that fold alike are one");
-        assert!(Aliases::read("ska\tSKA\n").names.is_empty(), "a genre whose aliases fold to its name adds nothing");
-        assert!(bundled().names.iter().all(|names| names.len() >= 2), "the bundled table reads");
     }
 }

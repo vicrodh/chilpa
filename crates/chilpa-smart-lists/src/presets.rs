@@ -5,10 +5,13 @@ use crate::model::{
     RuleGroup, RuleNode, SortDirection, SortField, SortSpec, SourceScope, CURRENT_VERSION,
 };
 
+use chilpa_i18n as i18n;
+
 /// A starter template offered when creating a new smart playlist.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Preset {
     pub key: &'static str,
+    /// The catalog's msgid; `chilpa_i18n::t` says it in the listener's language.
     pub name: &'static str,
     pub definition: Definition,
 }
@@ -39,7 +42,7 @@ pub fn starter_presets() -> Vec<Preset> {
     vec![
         single_rule_preset(
             "never_played",
-            "Never played",
+            i18n::mark("Never played"),
             Condition::new(Field::LastPlayed, Operator::Never, ConditionValue::None),
             SortField::Random,
             SortDirection::Asc,
@@ -47,7 +50,7 @@ pub fn starter_presets() -> Vec<Preset> {
         ),
         single_rule_preset(
             "added_last_30_days",
-            "Added in the last 30 days",
+            i18n::mark("Added in the last 30 days"),
             Condition::new(Field::AddedAt, Operator::WithinDays, ConditionValue::Int(30)),
             SortField::AddedAt,
             SortDirection::Desc,
@@ -55,7 +58,7 @@ pub fn starter_presets() -> Vec<Preset> {
         ),
         single_rule_preset(
             "most_played",
-            "Most played",
+            i18n::mark("Most played"),
             Condition::new(Field::PlayCount, Operator::GreaterOrEqual, ConditionValue::Int(2)),
             SortField::PlayCount,
             SortDirection::Desc,
@@ -63,7 +66,7 @@ pub fn starter_presets() -> Vec<Preset> {
         ),
         single_rule_preset(
             "high_resolution",
-            "High resolution",
+            i18n::mark("High resolution"),
             Condition::new(
                 Field::Quality,
                 Operator::In,
@@ -75,7 +78,7 @@ pub fn starter_presets() -> Vec<Preset> {
         ),
         single_rule_preset(
             "played_last_7_days",
-            "Played in the last 7 days",
+            i18n::mark("Played in the last 7 days"),
             Condition::new(Field::LastPlayed, Operator::WithinDays, ConditionValue::Int(7)),
             SortField::PlayCount,
             SortDirection::Desc,
@@ -83,7 +86,7 @@ pub fn starter_presets() -> Vec<Preset> {
         ),
         single_rule_preset(
             "long_tracks",
-            "Long tracks (8+ min)",
+            i18n::mark("Long tracks (8+ min)"),
             Condition::new(Field::DurationSec, Operator::GreaterThan, ConditionValue::Int(480)),
             SortField::Artist,
             SortDirection::Asc,
@@ -91,7 +94,7 @@ pub fn starter_presets() -> Vec<Preset> {
         ),
         single_rule_preset(
             "calm_bpm",
-            "Calm (50\u{2013}95 BPM)",
+            i18n::mark("Calm (50–95 BPM)"),
             Condition::new(
                 Field::Bpm,
                 Operator::Between,
@@ -103,7 +106,7 @@ pub fn starter_presets() -> Vec<Preset> {
         ),
         single_rule_preset(
             "upbeat_bpm",
-            "Upbeat (118\u{2013}145 BPM)",
+            i18n::mark("Upbeat (118–145 BPM)"),
             Condition::new(
                 Field::Bpm,
                 Operator::Between,

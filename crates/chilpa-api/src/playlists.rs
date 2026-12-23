@@ -1,10 +1,10 @@
-//! The lists: saved, smart and by genre.
-//!
-//! A saved list has tracks; a smart one has rules and is resolved every time
-//! it is looked at. Both come out the same door.
+//! The saved lists: the library's own and the ones a source brings.
 
 use super::*;
 use chilpa_plugin::messages;
+
+mod smart;
+pub use smart::smart_list_editor_json;
 
 /// What the add-to-playlist picker says about one target.
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize)]
@@ -200,37 +200,6 @@ impl Chilpa {
     /// The sources of the manager's filter, as `playlist_manager_sources`.
     pub fn managed_playlist_sources(&mut self) -> Vec<String> {
         playlist_manager_sources(&self.playlists())
-    }
-
-    /// Starts a genre playing, shuffled.
-    pub fn play_genre(&mut self, genre: &str, device: &str, bit_perfect: bool) -> Vec<String> {
-        let list = chilpa_library::SmartList::new(genre, vec![chilpa_library::Rule::GenreIs(genre.to_string())], chilpa_library::SmartOrder::Random, 300);
-        let Some(lib) = self.library() else {
-            return Vec::new();
-        };
-        let paths: Vec<String> = lib.smart_tracks(&list).unwrap_or_default().into_iter().map(|t| t.external_id).collect();
-        if paths.is_empty() {
-            self.now.error = chilpa_i18n::t_args("there is nothing under {}", &[genre]);
-            return Vec::new();
-        }
-        self.play_tracks(&paths, device, bit_perfect)
-    }
-
-    /// Starts a smart list playing, by its name.
-    pub fn play_smart_list(&mut self, name: &str, device: &str, bit_perfect: bool) -> Vec<String> {
-        let Some(list) = chilpa_library::smart_builtins().into_iter().find(|l| l.name == name) else {
-            self.now.error = chilpa_i18n::t_args("I do not know the list \"{}\"", &[&chilpa_i18n::t(name)]);
-            return Vec::new();
-        };
-        let Some(lib) = self.library() else {
-            return Vec::new();
-        };
-        let paths: Vec<String> = lib.smart_tracks(&list).unwrap_or_default().into_iter().map(|t| t.external_id).collect();
-        if paths.is_empty() {
-            self.now.error = chilpa_i18n::t_args("\"{}\" brings nothing today", &[&chilpa_i18n::t(name)]);
-            return Vec::new();
-        }
-        self.play_tracks(&paths, device, bit_perfect)
     }
 
     /// The saved lists, the ones from here and whatever a source brings.

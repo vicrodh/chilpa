@@ -81,6 +81,7 @@ mod playlists;
 mod playlist_export;
 pub use playlist_export::{name_is_unusual as playlist_name_is_unusual, Exported as PlaylistExport};
 pub use playlists::PlaylistTarget;
+pub use playlists::smart_list_editor_json;
 mod preferences;
 pub mod saved_queries;
 pub mod device_sync;
@@ -474,13 +475,6 @@ struct InProgress {
     server_mark: Option<u8>,
     /// It was counted on its server already.
     server_counted: bool,
-}
-
-/// A smart list, with whatever it yields today.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct SmartListInfo {
-    pub name: String,
-    pub track_count: usize,
 }
 
 /// A playlist, ready to show.

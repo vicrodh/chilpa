@@ -135,6 +135,25 @@ mod tests {
     use super::*;
     use rusqlite::params;
 
+    /// The names read at once are those the columns list one by one.
+    #[test]
+    fn the_vocabulary_is_what_the_columns_offer() {
+        let lib = library();
+        let hidden = lib.source_id("local", "hidden").unwrap();
+        lib.connection().execute_batch(&format!("INSERT INTO genres(id, name) VALUES (90, 'Seen'), (91, 'Unseen');
+            INSERT INTO tracks(id, source_id, external_id, title, artist, label, added_at) VALUES (90, 1, '/seen', 'S', 'Seen', 'Seen', 1), (91, {hidden}, '/unseen', 'U', 'Unseen', 'Unseen', 1);
+            INSERT INTO track_genres(track_id, genre_id) VALUES (90, 90), (91, 91);
+            UPDATE sources SET enabled = 0 WHERE id = {hidden};")).unwrap();
+        let all = Filter::default();
+        let keys = |entries: Vec<crate::FacetEntry>| { let mut names: Vec<String> = entries.into_iter().map(|entry| entry.key).collect(); names.sort(); names };
+        let mut tags = lib.tag_names_in_use().unwrap();
+        tags.sort();
+        let expected = vec![(Field::Artist, keys(lib.facet_artists(&all).unwrap())), (Field::Composer, keys(lib.facet_composers(&all).unwrap())),
+            (Field::Genre, keys(lib.facet_genres(&all).unwrap())), (Field::Label, keys(lib.facet_labels(&all).unwrap())), (Field::Tag, tags)];
+        assert_eq!(expected[2].1, ["Seen"]);
+        assert_eq!(lib.query_vocabulary().unwrap(), expected);
+    }
+
     /// Four present spellings of one label and an absent track's fifth; one
     /// artist spelled one way on a record that can be reached and another
     /// way on one that cannot.

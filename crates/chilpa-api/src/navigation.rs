@@ -43,6 +43,8 @@ pub enum Screen {
     Folders,
     OpenMedia,
     Playlist,
+    /// A list that is its rules, run when it is opened.
+    SmartPlaylist,
     PlaylistManager,
     PlaylistImport,
     /// What a search found, whole; the key is what was typed.
@@ -98,6 +100,7 @@ impl Screen {
             Screen::Folders => "folders",
             Screen::OpenMedia => "openMedia",
             Screen::Playlist => "playlist",
+            Screen::SmartPlaylist => "smartPlaylist",
             Screen::PlaylistManager => "playlistManager",
             Screen::PlaylistImport => "playlistImport",
             Screen::Metadata => "metadata",
@@ -117,7 +120,7 @@ impl Screen {
     }
 
     pub fn from_name(name: &str) -> Option<Screen> {
-        [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Labels, Screen::Composers, Screen::Compositions, Screen::Conductors, Screen::Ensembles, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::SlopLists, Screen::Blacklist, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)
+        [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Labels, Screen::Composers, Screen::Compositions, Screen::Conductors, Screen::Ensembles, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::SmartPlaylist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::SlopLists, Screen::Blacklist, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)
     }
 }
 
@@ -401,6 +404,7 @@ impl crate::Chilpa {
             Screen::OpenMedia => (self.media.as_ref().map(|m| m.media.title.clone()).unwrap_or_else(|| self.t("Open media")), "folderOpen"),
             Screen::Album => (self.album(r.id).map(|a| a.title).unwrap_or_default(), "disc"),
             Screen::Playlist => (self.playlist(r.id).map(|p| p.name).unwrap_or_default(), "playlist"),
+            Screen::SmartPlaylist => (self.smart_list_name(r.id), "adjustmentsHorizontal"),
             Screen::PlaylistManager => (self.t("Playlist manager"), "playlist"),
             Screen::PlaylistImport => (self.t("Import playlist"), "playlist"),
             Screen::ListenList => (self.t("Queues"), "listDetails"),

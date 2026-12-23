@@ -53,7 +53,7 @@ impl Chilpa {
         }
     }
     pub fn browse_origin(&self) -> Option<QueueOrigin> { self.browse_origin.clone() }
-    fn origin_for_route(&self, route: &Route) -> Option<QueueOrigin> {
+    pub(crate) fn origin_for_route(&self, route: &Route) -> Option<QueueOrigin> {
         if matches!(route.screen, Screen::ListenList | Screen::Settings | Screen::Metadata | Screen::FolderMetadata | Screen::PlaylistManager | Screen::PlaylistImport | Screen::Stats | Screen::Tags | Screen::SlopLists | Screen::Blacklist | Screen::ListeningHistory | Screen::ListeningRecap | Screen::ListeningRanking) { return None; }
         // What plays from the results page came from that search.
         if route.screen == Screen::Search {

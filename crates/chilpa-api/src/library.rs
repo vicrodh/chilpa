@@ -364,25 +364,6 @@ impl Chilpa {
         g
     }
 
-    /// The smart lists Chilpa ships with, and how many tracks each yields
-    /// today.
-    ///
-    /// A smart list does not keep tracks: it keeps rules and is resolved
-    /// again every time. That is why the count changes on its own.
-    pub fn smart_lists(&mut self) -> Vec<SmartListInfo> {
-        let Some(lib) = self.library() else { return Vec::new() };
-        chilpa_library::smart_builtins()
-            .into_iter()
-            .map(|l| {
-                // The panel wants the number, not the tracks: eight lists
-                // side by side, each of them resolved, was two hundred
-                // milliseconds of opening a tab.
-                let n = lib.smart_count(&l).unwrap_or(0);
-                SmartListInfo { name: l.name, track_count: n }
-            })
-            .collect()
-    }
-
     /// The summary of what was listened to.
     pub fn stats(&mut self) -> Stats {
         let Some(lib) = self.library() else { return Stats::default() };

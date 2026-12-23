@@ -55,6 +55,24 @@ impl Definition {
             limit: None,
         }
     }
+
+    /// The same without what it asks about stars, for a listener who turned
+    /// them off. A group left with nothing goes; what is kept stays whole.
+    pub fn without_stars(mut self) -> Self {
+        fn drop(rules: &mut Vec<RuleNode>) {
+            rules.retain_mut(|rule| match rule {
+                RuleNode::Condition(condition) => !condition.field.is_stars(),
+                RuleNode::Group(group) => { drop(&mut group.rules); !group.rules.is_empty() }
+            });
+        }
+        drop(&mut self.root.rules);
+        if matches!(self.sort.field, SortField::TrackRating | SortField::AlbumRating) { self.sort = SortSpec::default(); }
+        self
+    }
+}
+
+impl Field {
+    pub fn is_stars(self) -> bool { matches!(self, Self::TrackRating | Self::AlbumRating) }
 }
 
 /// How the entries of a [`RuleGroup`] combine.
@@ -64,9 +82,12 @@ pub enum MatchMode {
     #[default]
     All,
     Any,
+    /// None of the rules holds. A track a rule cannot decide (no year, no
+    /// tempo) does not hold it, so it stays in.
+    None,
 }
 
-/// A boolean group of rules (`All` = AND, `Any` = OR).
+/// A boolean group of rules (`All` = AND, `Any` = OR, `None` = neither).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RuleGroup {
@@ -81,6 +102,10 @@ impl RuleGroup {
 
     pub fn any(rules: Vec<RuleNode>) -> Self {
         Self { match_mode: MatchMode::Any, rules }
+    }
+
+    pub fn none(rules: Vec<RuleNode>) -> Self {
+        Self { match_mode: MatchMode::None, rules }
     }
 }
 
@@ -181,8 +206,11 @@ pub enum Operator {
     IsNot,
     In,
     NotIn,
+    /// The text holds these letters anywhere, accents and case aside.
     Contains,
     NotContains,
+    /// Every word given starts a word of the text, as the search box reads it.
+    HasWords,
     IsEmpty,
     IsNotEmpty,
     #[serde(rename = "eq")]
@@ -218,6 +246,7 @@ impl Operator {
             Operator::NotIn => "not_in",
             Operator::Contains => "contains",
             Operator::NotContains => "not_contains",
+            Operator::HasWords => "has_words",
             Operator::IsEmpty => "is_empty",
             Operator::IsNotEmpty => "is_not_empty",
             Operator::Equal => "eq",

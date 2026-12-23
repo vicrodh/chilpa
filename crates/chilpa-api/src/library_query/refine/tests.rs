@@ -219,9 +219,6 @@ fn vocabulary_and_notes_keep_the_engines_eligibility_rules() {
     let hidden=lib.source_id("local","hidden").unwrap();
     lib.connection().execute("UPDATE tracks SET source_id=?1 WHERE id=3",[hidden]).unwrap();
     lib.connection().execute("UPDATE sources SET enabled=0 WHERE id=?1",[hidden]).unwrap();
-    let mut expected=super::super::library_names(&lib);
-    for (_,names) in &mut expected {names.sort();}
-    assert_eq!(lib.query_vocabulary().unwrap(),expected);
     let reader=crate::Reader::of(lib);
     assert!(reader.refine_notes("Electronica").is_empty());
     assert_eq!(reader.refine_notes("genre:Electronika")[0].to,"Electronica");
