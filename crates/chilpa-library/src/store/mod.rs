@@ -106,6 +106,7 @@ mod shared_versions;
 #[cfg(test)]
 mod shared_versions_tests;
 
+pub use credit_roles::TrackFacts;
 pub use albums::{AlbumDisc, AlbumSort, StoredAlbum, StoredArtist};
 pub use export::ExportTrack;
 pub use artists::{is_various, ArtistRole};

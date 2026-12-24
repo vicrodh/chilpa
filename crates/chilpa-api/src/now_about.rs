@@ -122,6 +122,18 @@ fn read_track(path: String, source: Option<(Value, String)>, musicbrainz: bool, 
     let (mut isrc, mut recording) = (String::new(), String::new());
     let mut loudness = Vec::new();
     let from_source = source.is_some();
+    if !from_source {
+        // The library goes first: it holds what was laid over a file, and
+        // all there is of a track inside a disc image or on a server.
+        let held = std::mem::take(&mut hint.held);
+        push(&mut facts, i18n::mark("Composer"), held.composers.join(", "));
+        push(&mut facts, i18n::mark("Work"), held.work.clone());
+        push(&mut facts, i18n::mark("Genre"), held.genres.join(", "));
+        push(&mut facts, i18n::mark("Release date"), held.released.clone());
+        push(&mut facts, i18n::mark("Label"), held.label.clone());
+        credits = contributors::held(&held);
+        isrc = hint.isrc.clone();
+    }
     match source {
         Some((metadata, name)) => {
             credits = crate::album_information::participants(&metadata["performers"], &json!({})).into_iter()
@@ -152,7 +164,7 @@ fn read_track(path: String, source: Option<(Value, String)>, musicbrainz: bool, 
             push(&mut facts, i18n::mark("Genre"), tags.genres.join(", "));
             push(&mut facts, i18n::mark("Release date"), tags.date.unwrap_or_default());
             push(&mut facts, i18n::mark("Label"), tags.label.unwrap_or_default());
-            isrc = tags.isrc.unwrap_or_default();
+            if isrc.is_empty() { isrc = tags.isrc.unwrap_or_default(); }
             recording = tags.musicbrainz_recording_id.unwrap_or_default();
         }
     }
@@ -168,7 +180,7 @@ fn read_track(path: String, source: Option<(Value, String)>, musicbrainz: bool, 
         let reader = Reader { library: library.as_ref(), net: &net, online: policy.musicbrainz && !policy.offline, now: metadata::now() };
         match reader.track(&hint) {
             Ok((found, url)) if !found.is_empty() => {
-                credits.extend(contributors::rows(&found));
+                for person in contributors::rows(&found) { contributors::join(&mut credits, person); }
                 origin = if origin.is_empty() { "MusicBrainz".into() } else { format!("{origin} · MusicBrainz") };
                 link = url;
             }
@@ -328,6 +340,7 @@ impl Chilpa {
                     hint.isrc = isrc.unwrap_or_default();
                     hint.recording_id = mbid.unwrap_or_default();
                 }
+                hint.held = library.track_facts(row.id).unwrap_or_default();
             }
         }
         hint

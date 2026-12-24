@@ -137,3 +137,45 @@ fn a_file_that_is_here_says_its_own_technical_data_and_one_that_is_gone_what_the
     assert_eq!(found["heading"]["title"], "Gone");
     assert_eq!(found["copy_basic"], "Gone - Band");
 }
+
+#[test]
+fn a_track_inside_a_disc_image_says_what_the_library_holds_of_it() {
+    let path = "sacd:/nonexistent/Concertos.iso#9";
+    let library = chilpa_library::Library::in_memory().unwrap();
+    let source = library.source_id("local", "default").unwrap();
+    let album = library.source_edition(source, "record", "Concertos", "Orchestra", Some(1980)).unwrap();
+    let db = library.connection();
+    db.execute("INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,added_at,work,label,release_date) VALUES (7,?1,?2,'II. Adagio','Orchestra',?3,0,'Concerto No. 3','House','1980-05-01')",
+        rusqlite::params![source, path, album]).unwrap();
+    db.execute("INSERT INTO composers(id,name) VALUES (1,'Johann Sebastian Bach')", []).unwrap();
+    db.execute("INSERT INTO track_composers(track_id,composer_id) VALUES (7,1)", []).unwrap();
+    for (ordering, (role, played, name)) in [("soloist", "", "Denis Vigay"), ("conductor", "", "Neville Marriner"), ("orchestra", "", "Academy"), ("performer", "harpsichord", "John Birch")].into_iter().enumerate() {
+        db.execute("INSERT INTO track_credits(track_id,entity_key,name,role,role_detail,ordering,source) VALUES (7,?1,?2,?3,?4,?5,'tag')",
+            rusqlite::params![name.to_lowercase(), name, role, played, ordering as i64]).unwrap();
+    }
+    let mut api = Chilpa::new();
+    api.library = Some(library);
+    let _policy = NoMusicBrainz::new();
+    let found = settled(&mut api, |api| api.track_about(path));
+    let facts: Vec<(&str, &str)> = found["facts"].as_array().unwrap().iter().map(|fact| (fact["label"].as_str().unwrap(), fact["value"].as_str().unwrap())).collect();
+    for (label, value) in [("Composer", "Johann Sebastian Bach"), ("Work", "Concerto No. 3"), ("Label", "House"), ("Release date", "1980-05-01")] {
+        assert!(facts.contains(&(i18n::t(label).as_str(), value)), "{label} in {facts:?}");
+    }
+    let credits: Vec<(&str, String)> = found["credits"].as_array().unwrap().iter().map(|who| (who["name"].as_str().unwrap(), who["roles"].as_str().unwrap().to_string())).collect();
+    assert_eq!(credits, [("Denis Vigay", i18n::t("Soloist")), ("Neville Marriner", i18n::t("Conductor")),
+        ("Academy", i18n::t("Orchestra")), ("John Birch", format!("{} (harpsichord)", i18n::t("Instrument"))), ("Johann Sebastian Bach", i18n::t("Composer"))]);
+}
+
+#[test]
+fn a_person_two_places_credit_is_one_row_with_the_fuller_role() {
+    let mut rows = vec![json!({"name": "Denis Vigay", "role_labels": [{"label": "Soloist", "attributes": []}, {"label": "Instrument", "attributes": []}]})];
+    contributors::join(&mut rows, json!({"id": "1", "name": "denis vigay", "link": "https://example.org", "role_labels": [{"label": "Instrument", "attributes": ["cello"]}]}));
+    contributors::join(&mut rows, json!({"name": "Denis Vigay", "role_labels": [{"label": "Soloist", "attributes": []}]}));
+    contributors::join(&mut rows, json!({"name": "John Birch", "role_labels": [{"label": "Instrument", "attributes": ["harpsichord"]}]}));
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["role_labels"], json!([{"label": "Soloist", "attributes": []}, {"label": "Instrument", "attributes": ["cello"]}]));
+    assert_eq!(rows[0]["link"], "https://example.org");
+    contributors::join(&mut rows, json!({"id": "2", "name": "Denis Vigay", "role_labels": [{"label": "Writer", "attributes": []}]}));
+    assert_eq!(rows.len(), 3, "another person of the same name");
+    assert_eq!(rows[0]["link"], "https://example.org");
+}

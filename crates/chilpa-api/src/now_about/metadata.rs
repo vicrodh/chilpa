@@ -18,6 +18,8 @@ pub(super) struct Hint {
     pub isrc: String,
     pub duration_ms: u64,
     pub path: String,
+    /// What the library holds of the track, whatever its file can say.
+    pub held: chilpa_library::TrackFacts,
 }
 
 #[cfg(test)]

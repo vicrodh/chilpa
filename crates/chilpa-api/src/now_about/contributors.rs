@@ -67,6 +67,44 @@ pub(super) fn rows(credits: &[ExternalContribution]) -> Vec<Value> {
     rows
 }
 
+/// The people the library credits on a track: its performers by role, and
+/// then its composers.
+pub(super) fn held(facts: &chilpa_library::TrackFacts) -> Vec<Value> {
+    let mut rows: Vec<Value> = Vec::new();
+    let composers = facts.composers.iter().map(|name| ("composer", "", name));
+    for (role, played, name) in facts.roles.iter().map(|(role, played, name)| (role.as_str(), played.as_str(), name)).chain(composers) {
+        // Said as MusicBrainz says it, so what both know is one role.
+        let label = match role {
+            "performer" if played.to_lowercase().contains("vocal") => label(CreditRole::Performer, "vocal").to_string(),
+            "performer" if !played.is_empty() => label(CreditRole::Performer, "instrument").to_string(),
+            _ => crate::album_roles::word(role),
+        };
+        let attributes: Vec<&str> = Some(played).filter(|played| !played.is_empty() && *played != "vocals").into_iter().collect();
+        let role = json!({"label": label, "attributes": attributes});
+        join(&mut rows, json!({"name": name, "role_labels": [role]}));
+    }
+    rows
+}
+
+/// Adds a person's row, or its roles to the row that already names them;
+/// two identities under one name stay two people. A
+/// role said with more detail, as an instrument, takes the plain one's place.
+pub(super) fn join(rows: &mut Vec<Value>, person: Value) {
+    let plain = |row: &Value| row["name"].as_str().unwrap_or_default().chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    let name = plain(&person);
+    let Some(row) = rows.iter_mut().find(|row| row["role_labels"].is_array() && plain(row) == name
+        && (!row["id"].is_string() || !person["id"].is_string() || row["id"] == person["id"])) else { rows.push(person); return; };
+    let mut roles = row["role_labels"].as_array().cloned().unwrap_or_default();
+    for role in person["role_labels"].as_array().into_iter().flatten() {
+        let detailed = |role: &Value| role["attributes"].as_array().is_some_and(|said| !said.is_empty());
+        if detailed(role) { roles.retain(|known| known["label"] != role["label"] || detailed(known)); }
+        else if roles.iter().any(|known| known["label"] == role["label"]) { continue; }
+        if !roles.contains(role) { roles.push(role.clone()); }
+    }
+    row["role_labels"] = json!(roles);
+    for key in ["id", "source", "link"] { if person[key].is_string() { row[key] = person[key].clone(); } }
+}
+
 pub(super) fn show(row: &mut Value) {
     let Some(roles) = row["role_labels"].as_array() else { return; };
     let roles: Vec<String> = roles.iter().map(|role| {
