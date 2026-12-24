@@ -25,7 +25,7 @@ Official builds sign requests to `api.chilpa.app` and `lyrics.chilpa.app`. The s
 
 | Service | What it is for | What it receives | Switch |
 | --- | --- | --- | --- |
-| MusicBrainz | Artist relationships, release metadata, artist network | Artist names or MusicBrainz IDs | **Use MusicBrainz** |
+| MusicBrainz | Artist relationships, release metadata, artist network, and the missing pictures of the library's artists, composers and musicians while the library is analyzed | Artist names or MusicBrainz IDs | **Use MusicBrainz** |
 | Cover Art Archive | Covers in the metadata editor and for Discord | MusicBrainz IDs or album name | **Use MusicBrainz** |
 | Wikidata and Wikimedia Commons | Artist portraits | MusicBrainz IDs or artist names | **Use MusicBrainz** |
 | Wikidata and Wikipedia | An artist's biography, only when you press Search Wikipedia | The artist's Wikidata ID and article title | **Use MusicBrainz** |

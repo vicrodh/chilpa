@@ -136,6 +136,33 @@ impl State {
 }
 
 impl Catalog {
+    /// The genres of a source's artist: what most of the releases on the
+    /// page carry, theirs or the ones looked up for them, at most six. The
+    /// records the artist only appears on do not count, nor what is blocked.
+    pub(crate) fn artist_genres(&self, document: &Value) -> Vec<String> {
+        let blacklist = self.blacklist();
+        let inner = self.lock();
+        let mut seen = HashSet::new();
+        let ids: Vec<i64> = document["shelves"].as_array().into_iter().flatten()
+            .filter(|shelf| matches!(shelf["role"].as_str(), Some("release" | "latest")))
+            .filter_map(|shelf| inner.store.shelves.get(shelf["key"].as_str()?)).flat_map(|shelf| shelf.cards.iter().copied())
+            .filter(|id| seen.insert(*id)).collect();
+        let now = super::now();
+        let mut found: Vec<(String, usize)> = Vec::new();
+        for card in ids.iter().filter_map(|id| inner.store.cards.get(id)) {
+            let card = inner.genres.card(card.clone(), now);
+            if blacklist.hides_card(&card) { continue; }
+            for genre in own_genres(&card.metadata, &card.genre).into_iter().filter(|genre| !blacklist.hides_genre(genre)) {
+                match found.iter_mut().find(|(name, _)| name.to_lowercase() == genre.to_lowercase()) {
+                    Some((_, records)) => *records += 1,
+                    None => found.push((genre, 1)),
+                }
+            }
+        }
+        found.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| chilpa_collate::natural(&a.0.to_lowercase(), &b.0.to_lowercase())));
+        found.into_iter().map(|(name, _)| name).take(6).collect()
+    }
+
     pub(crate) fn genre_source(&self, plugin: &str, enabled: bool) {
         let mut inner = self.lock();
         let state = &mut inner.genres;

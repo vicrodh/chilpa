@@ -466,6 +466,15 @@ impl crate::Chilpa {
             let lists = [format!("{plugin} section:tracks"), format!("{plugin} section:albums")];
             document["header"]["kept"] = json!(self.catalog.count_kept(&lists, |item| super::native::same_primary_artist(item, &artist)));
             crate::artist_page::shape(&mut document);
+            if document["header"]["genres"].as_array().is_none_or(Vec::is_empty) {
+                let mut genres = self.catalog.artist_genres(&document);
+                // The source says none: the listener's own files may.
+                if genres.is_empty() {
+                    let name = document["header"]["title"].as_str().unwrap_or_default().to_string();
+                    genres = self.artist_collection(&name).map(|collection| collection.genres).unwrap_or_default();
+                }
+                document["header"]["genres"] = json!(genres);
+            }
         }
         document.to_string()
     }

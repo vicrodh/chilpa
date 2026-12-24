@@ -65,7 +65,7 @@ Item {
         else if (/^label:[^:]+/.test(link)) Navigation.goKey("source", info.plugin + " native:" + link)
         else if (/^https?:\/\//.test(link)) Qt.openUrlExternally(link)
     }
-    implicitHeight: Math.max(portrait.height, body.height)
+    implicitHeight: Math.max(portrait.height, actions.y + actions.height)
 
     ArtistPortrait {
         id: portrait
@@ -122,7 +122,6 @@ Item {
     ArtistSources {
         id: switches
         anchors.right: parent.right
-        y: body.y
         z: 1
         contrasted: header.contrasted
         source: header.local ? "" : header.info.plugin || ""
@@ -135,14 +134,13 @@ Item {
     Column {
         id: body
         anchors.left: portrait.right; anchors.leftMargin: Metrics.blockGap; anchors.right: parent.right
-        anchors.verticalCenter: portrait.verticalCenter
         spacing: Metrics.gap8
         Row {
-            visible: !header.local; spacing: Metrics.gap6
-            SourceIcon { sourceInfo: ({icon: header.sourceInfo.icon_image || header.sourceInfo.icon || ""}) }
-            Text { text: header.sourceInfo.name || ""; textFormat: Text.PlainText; color: header.quiet; font.pointSize: Type.meta }
+            spacing: Metrics.gap6
+            SourceIcon { color: header.quiet; sourceInfo: header.local ? ({chilpa: true}) : ({icon: header.sourceInfo.icon_image || header.sourceInfo.icon || ""}) }
+            Text { text: header.local ? "Chilpa" : header.sourceInfo.name || ""; textFormat: Text.PlainText; color: header.quiet; font.pointSize: Type.meta }
         }
-        Text { width: parent.width - header.switchesRoom; text: header.info.title || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pointSize: Type.display; font.weight: Type.bold; color: header.ink }
+        Text { objectName: "artistName"; width: parent.width - header.switchesRoom; text: header.info.title || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pointSize: Type.display; font.weight: Type.bold; color: header.ink }
         // What the artist does, when the source says: composer, producer...
         Text { width: parent.width - header.switchesRoom; visible: text !== ""; text: (header.info.roles || []).join(" · "); textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pointSize: Type.meta; color: header.quiet }
         Text {
@@ -158,51 +156,57 @@ Item {
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: header.showBiography() }
         }
-        Flow {
-            width: parent.width; spacing: Metrics.gap12
-            FavoriteButton {
-                clock: Pulse
-                objectName: "followAction"; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32; glyph: header.favorite ? Icons.heartFilled : Icons.heart; filled: header.favorite; checked: header.favorite; heart: true
-                enabled: header.local || !!header.info.ref
-                busy: !header.local && Sources.favoritePending(header.info.plugin || "", header.info.ref || "", Sources.revision)
-                tip: header.favorite ? I18n.tr("Unfollow", I18n.rev) : I18n.tr("Follow", I18n.rev)
-                onClicked: header.local ? Ratings.setFavorite("artist", header.info.title || "", !header.favorite)
-                    : Sources.command("native", header.info.plugin, JSON.stringify({action:"favorite",ref:header.info.ref,on:!header.favorite}))
+    }
+    // Level with the portrait's foot whatever the texts above take, so the
+    // actions stay in place from one source of the artist to another.
+    Flow {
+        id: actions
+        objectName: "artistActions"
+        anchors.left: body.left; anchors.right: body.right
+        y: Math.max(body.height + Metrics.gap8, portrait.height - height)
+        spacing: Metrics.gap12
+        FavoriteButton {
+            clock: Pulse
+            objectName: "followAction"; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32; glyph: header.favorite ? Icons.heartFilled : Icons.heart; filled: header.favorite; checked: header.favorite; heart: true
+            enabled: header.local || !!header.info.ref
+            busy: !header.local && Sources.favoritePending(header.info.plugin || "", header.info.ref || "", Sources.revision)
+            tip: header.favorite ? I18n.tr("Unfollow", I18n.rev) : I18n.tr("Follow", I18n.rev)
+            onClicked: header.local ? Ratings.setFavorite("artist", header.info.title || "", !header.favorite)
+                : Sources.command("native", header.info.plugin, JSON.stringify({action:"favorite",ref:header.info.ref,on:!header.favorite}))
+        }
+        IconButton {
+            id: radio; objectName: "radioAction"; visible: !!header.info.radio_id || !!header.info.mix_id; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32
+            glyph: Lucide.radio; iconFamily: Lucide.font; tip: I18n.tr("Artist radio", I18n.rev)
+            // One source makes a radio and a mix: the button offers both.
+            onClicked: { if (header.info.mix_id && header.info.radio_id) { radioMenu.active = true; radioMenu.item.open() } else AlbumActions.play(header.info.radio_id || header.info.mix_id, false) }
+            Loader {
+                id: radioMenu; active: false
+                sourceComponent: Component { Menu {
+                parent: radio; y: radio.height + Metrics.gap4
+                entries: [{ text: I18n.tr("Artist radio", I18n.rev) }, { text: I18n.tr("Artist mix", I18n.rev) }]
+                onChosen: (index) => AlbumActions.play(index === 0 ? header.info.radio_id : header.info.mix_id, false)
+                } }
             }
-            IconButton {
-                id: radio; objectName: "radioAction"; visible: !!header.info.radio_id || !!header.info.mix_id; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32
-                glyph: Lucide.radio; iconFamily: Lucide.font; tip: I18n.tr("Artist radio", I18n.rev)
-                // One source makes a radio and a mix: the button offers both.
-                onClicked: { if (header.info.mix_id && header.info.radio_id) { radioMenu.active = true; radioMenu.item.open() } else AlbumActions.play(header.info.radio_id || header.info.mix_id, false) }
-                Loader {
-                    id: radioMenu; active: false
-                    sourceComponent: Component { Menu {
-                    parent: radio; y: radio.height + Metrics.gap4
-                    entries: [{ text: I18n.tr("Artist radio", I18n.rev) }, { text: I18n.tr("Artist mix", I18n.rev) }]
-                    onChosen: (index) => AlbumActions.play(index === 0 ? header.info.radio_id : header.info.mix_id, false)
-                    } }
-                }
+        }
+        IconButton {
+            objectName: "networkAction"; visible: header.networkEnabled; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32; glyph: SourceGlyphs.spiderWeb; iconFamily: SourceGlyphs.font; checked: header.networkOpen
+            tip: I18n.tr("About & connections", I18n.rev); onClicked: header.toggleNetwork()
+        }
+        // The scene and the artist's own links share the overflow menu;
+        // hiding the artist, or showing it again, comes last.
+        IconButton {
+            id: more; objectName: "moreAction"; visible: header.sceneAvailable || header.validLinks.length > 0 || (header.info.title || "") !== ""; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32; glyph: Icons.dots; tip: I18n.tr("More", I18n.rev)
+            onClicked: {
+                const lead = (header.sceneAvailable ? [{text:I18n.tr("Artists from this scene", I18n.rev), scene:true}] : []).concat(header.validLinks.map(l => ({ text: l.title || l.url, url: l.url })), [{text: I18n.tr("Edit biography…", I18n.rev), glyph: Icons.pencil, biography: true}])
+                const hide = {text: header.blacklisted ? I18n.tr("Show artist", I18n.rev) : I18n.tr("Blacklist artist", I18n.rev), glyph: SourceGlyphs.blindEye, family: SourceGlyphs.font, blacklist: true}
+                moreMenu.active = true; moreMenu.item.entries = lead.concat(lead.length > 0 ? [{separator: true}] : [], [hide]); moreMenu.item.open()
             }
-            IconButton {
-                objectName: "networkAction"; visible: header.networkEnabled; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32; glyph: SourceGlyphs.spiderWeb; iconFamily: SourceGlyphs.font; checked: header.networkOpen
-                tip: I18n.tr("About & connections", I18n.rev); onClicked: header.toggleNetwork()
-            }
-            // The scene and the artist's own links share the overflow menu;
-            // hiding the artist, or showing it again, comes last.
-            IconButton {
-                id: more; objectName: "moreAction"; visible: header.sceneAvailable || header.validLinks.length > 0 || (header.info.title || "") !== ""; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32; glyph: Icons.dots; tip: I18n.tr("More", I18n.rev)
-                onClicked: {
-                    const lead = (header.sceneAvailable ? [{text:I18n.tr("Artists from this scene", I18n.rev), scene:true}] : []).concat(header.validLinks.map(l => ({ text: l.title || l.url, url: l.url })), [{text: I18n.tr("Edit biography…", I18n.rev), glyph: Icons.pencil, biography: true}])
-                    const hide = {text: header.blacklisted ? I18n.tr("Show artist", I18n.rev) : I18n.tr("Blacklist artist", I18n.rev), glyph: SourceGlyphs.blindEye, family: SourceGlyphs.font, blacklist: true}
-                    moreMenu.active = true; moreMenu.item.entries = lead.concat(lead.length > 0 ? [{separator: true}] : [], [hide]); moreMenu.item.open()
-                }
-                Loader {
-                    id: moreMenu; objectName: "artistMoreMenu"; active: false
-                    sourceComponent: Component { Menu {
-                    parent: more; y: more.height + Metrics.gap4
-                    onChosen: (index) => { if (entries[index].biography) header.editBiography(); else if (entries[index].blacklist) Blacklist.toggleArtist(header.info.title || "", header.pageKey); else if (entries[index].scene) header.sceneRequested(); else { const url = entries[index].url; if (url) Qt.openUrlExternally(url) } }
-                    } }
-                }
+            Loader {
+                id: moreMenu; objectName: "artistMoreMenu"; active: false
+                sourceComponent: Component { Menu {
+                parent: more; y: more.height + Metrics.gap4
+                onChosen: (index) => { if (entries[index].biography) header.editBiography(); else if (entries[index].blacklist) Blacklist.toggleArtist(header.info.title || "", header.pageKey); else if (entries[index].scene) header.sceneRequested(); else { const url = entries[index].url; if (url) Qt.openUrlExternally(url) } }
+                } }
             }
         }
     }

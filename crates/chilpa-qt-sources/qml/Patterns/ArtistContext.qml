@@ -10,7 +10,7 @@ Flow {
     property bool networkEnabled: true
     // Over a picture: the pills of an album header.
     property bool contrasted: false
-    readonly property string pill: !contrasted ? "ghost" : Theme.dark ? "backdrop" : "secondary"
+    readonly property string pill: contrasted && Theme.dark ? "backdrop" : "secondary"
     signal aboutRequested()
     spacing: Metrics.gap8
     Repeater {
@@ -24,7 +24,7 @@ Flow {
     PillButton {
         objectName: "artistCompositions"
         visible: (context.info.compositions || 0) > 0
-        kind: context.contrasted ? context.pill : "secondary"
+        kind: context.pill
         text: I18n.trCount("{} composition", "{} compositions", context.info.compositions || 0, I18n.rev)
         onClicked: Navigation.goKey("composers", JSON.stringify({kind:"composer",name:context.info.title || ""}))
     }

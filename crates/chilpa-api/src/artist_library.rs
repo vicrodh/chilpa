@@ -219,6 +219,12 @@ impl Chilpa {
         }
         cached
     }
+    #[cfg(test)]
+    pub(crate) fn hold_artist_collection(&mut self, name: &str, collection: Collection) {
+        let mut cache = self.artist_library.cache.lock().unwrap();
+        let (_, ticket) = cache.ask(name, Instant::now());
+        assert!(cache.finish(name, ticket.unwrap(), collection, Instant::now()));
+    }
     pub fn cached_artist_releases(&mut self, name: &str, appearances: bool) -> Vec<Album> {
         self.artist_collection(name).map(|collection| if appearances { collection.appearances } else { collection.records }).unwrap_or_default()
     }

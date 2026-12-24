@@ -247,3 +247,33 @@ fn a_genre_result_refreshes_only_pages_whose_displayed_genres_changed() {
     assert_eq!(catalog.entity_revision(own), after[2]);
     assert_ne!(catalog.entity_revision(playlist), after[3]);
 }
+
+#[test]
+fn a_sources_artist_page_names_the_genres_of_its_releases() {
+    let mut app = crate::Chilpa::new();
+    app.library = Some(chilpa_library::Library::in_memory().unwrap());
+    let catalog = app.catalog.clone();
+    catalog.lock().loaded = true;
+    let page = |rows: &[(&str, &str, Vec<i64>)]| {
+        let mut inner = catalog.lock();
+        let shelves: Vec<_> = rows.iter().map(|(id, kind, _)| json!({"id":id,"kind":kind,"key":format!("fixture native:artist:1|{id}"),"items":[{"ref":"album:1"}]})).collect();
+        inner.store.shelves.insert("fixture native:artist:1".into(), super::super::store::Shelf { title: "Band".into(), read_at: super::super::now(),
+            document: json!({"header":{"kind":"artist","title":"Band","ref":"artist:1"},"shelves":shelves}), ..Default::default() });
+        for (id, _, cards) in rows {
+            inner.store.shelves.insert(format!("fixture native:artist:1|{id}"), super::super::store::Shelf { cards: cards.clone(), ..Default::default() });
+        }
+    };
+    let genres = |app: &mut crate::Chilpa| serde_json::from_str::<Value>(&app.native_page_view("fixture", "artist:1")).unwrap()["header"]["genres"].clone();
+    let own: Vec<_> = [("album:1", "Metal"), ("album:2", "Rock"), ("album:3", "rock"), ("album:4", "")].iter()
+        .map(|(reference, genre)| album(&catalog, reference, if genre.is_empty() { "123456789012" } else { "" }, genre)).collect();
+    let guest = album(&catalog, "album:5", "", "Pop");
+    page(&[("latest", "album", vec![own[0]]), ("album", "album", own.clone()), ("appears", "album", vec![guest])]);
+    assert_eq!(genres(&mut app), json!(["Rock", "Metal"]), "a record counts once and a guest's does not");
+    catalog.lock().genres = State::fixture("fixture", "123456789012", vec!["Jazz".into()], super::super::now());
+    assert_eq!(genres(&mut app), json!(["Rock", "Jazz", "Metal"]), "the ones looked up count too");
+    catalog.set_blacklist(Arc::new(crate::blacklist::Blacklist::of(&[], &[], &["Metal"])));
+    assert_eq!(genres(&mut app), json!(["Rock", "Jazz"]), "a blocked one is not offered");
+    page(&[("album", "album", vec![])]);
+    app.hold_artist_collection("Band", crate::artist_library::Collection { genres: vec!["Blues".into()], ..Default::default() });
+    assert_eq!(genres(&mut app), json!(["Blues"]), "the listener's files say what the source does not");
+}

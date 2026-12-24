@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../../qml/Screens"
+import "../../qml/Patterns"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
 // The artist page draws the facade's shaped document: the blocks in their
@@ -75,6 +76,30 @@ TestCase {
         compare(header.quiet, Theme.dark ? Theme.color.backdropTextMuted : Theme.color.textPrimary)
         compare(findChild(header, "moreAction").tone, "overlay")
         compare(findChild(header, "artistShelf").contrasted, true)
+    }
+    Component { id: headMaker; ArtistHeader { width: 1100 } }
+    Component { id: contextMaker; ArtistContext { width: 1100 } }
+    function test_the_head_keeps_its_places_from_one_source_to_another() {
+        const lines = count => "word ".repeat(count)
+        const heads = [
+            { local: true, info: { title: "Opeth", description: lines(90) } },
+            { info: { title: "Opeth", plugin: "fixture", roles: ["Artist", "Producer"], description: lines(40), radio_id: -5 } },
+            { info: { title: "Opeth", plugin: "fixture", description: "" } }
+        ].map(given => createTemporaryObject(headMaker, this, given))
+        heads.forEach(head => waitForRendering(head))
+        const at = (head, name) => findChild(head, name).mapToItem(head, 0, 0).y
+        for (const name of ["artistName", "artistSource", "artistActions"])
+            for (const head of heads) compare(at(head, name), at(heads[0], name), name)
+        for (const head of heads) compare(head.implicitHeight, Metrics.artistPortrait)
+        verify(findText(heads[0], "Chilpa"), "the library is named as a source is")
+    }
+    function test_the_pills_under_the_head_have_one_shape_and_height() {
+        const plain = createTemporaryObject(contextMaker, this, { info: { genres: [] } })
+        const over = createTemporaryObject(contextMaker, this, { info: { genres: ["Metal"] }, contrasted: true })
+        const about = [plain, over].map(row => findChild(row, "artistAbout"))
+        compare(about[0].ghost, false)
+        compare(about[0].height, about[1].height)
+        compare(plain.implicitHeight, over.implicitHeight)
     }
     function test_the_biography_can_be_written_deleted_and_read_from_wikipedia() {
         const page = createTemporaryObject(pageMaker, this)

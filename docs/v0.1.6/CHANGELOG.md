@@ -111,6 +111,8 @@
 ## Player and appearance
 
   - The pages of artists, composers, conductors, orchestras and ensembles have a wide picture behind them, from fanart.tv. Artist backgrounds under Settings, Appearance turns it off.
+  - The page of an artist keeps its layout from one source to another, and a wide picture found for one of them shows in all.
+  - An artist's page in a source lists the genres of its records there, or those of your files when the source gives none.
   - An artist without a free portrait shows the one from fanart.tv.
   - Analyzing the library also looks for the missing pictures of artists, composers and musicians.
   - Find image, in the menu of an artist's or a composer's picture, looks for one right away.
