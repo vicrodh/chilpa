@@ -46,25 +46,27 @@ def downloads(version):
     def link(label, name):
         return f"[{label}]({base}{name})"
 
-    linux, debian, fedora, macos = [], [], [], []
-    for arch, label in (("x86_64", "x86_64"), ("aarch64", "ARM64")):
+    linux, debian, fedora, macos = {}, {}, {}, {}
+    for arch in ("x86_64", "aarch64"):
         tarball, deb, rpm, appimage, _zsync, _manifest = linux_assets(version, arch)
-        linux.append(f"| Linux | {label} | {link('AppImage', appimage)} · {link('tarball', tarball)} |")
-        debian.append(f"| Debian, Ubuntu | {label} | {link('.deb', deb)} |")
-        fedora.append(f"| Fedora, RHEL, openSUSE | {label} | {link('.rpm', rpm)} |")
-    for arch, label in (("aarch64", "Apple Silicon"), ("x86_64", "Intel")):
+        linux[arch] = f"{link('AppImage', appimage)} · {link('tarball', tarball)}"
+        debian[arch], fedora[arch] = link(".deb", deb), link(".rpm", rpm)
         archive, image, _manifest = macos_assets(version, arch)
-        macos.append(f"| macOS | {label} | {link('DMG', image)} · {link('ZIP', archive)} |")
-    windows = []
-    for arch in WINDOWS_ARCHITECTURES:
-        installer, portable, _manifest = windows_assets(version, arch)
-        windows.append(f"| Windows | {arch} | {link('MSI installer', installer)} · {link('portable ZIP', portable)} |")
-    flatpak = (f"| Flatpak | x86_64 | `flatpak install --user https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref`"
-               f" · {link('bundle', f'Chilpa-{version}-x86_64.flatpak')} |")
-    rows = [*linux, *debian, *fedora,
-            "| Arch | x86_64, ARM64 | `yay -S chilpa-bin` |",
-            "| Gentoo | x86_64, ARM64 | `emerge media-sound/chilpa-bin`, from the [Chilpa overlay](https://github.com/vicrodh/chilpa-overlay) |",
-            flatpak, *macos, *windows]
+        macos[arch] = f"{link('DMG', image)} · {link('ZIP', archive)}"
+    (windows_arch,) = WINDOWS_ARCHITECTURES
+    installer, portable, _manifest = windows_assets(version, windows_arch)
+    windows = {windows_arch: f"{link('MSI', installer)} · {link('portable ZIP', portable)}"}
+    flatpak = {"x86_64": f"[Install](https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref) · {link('bundle', f'Chilpa-{version}-x86_64.flatpak')}"}
+
+    def row(system, files):
+        return f"| {system} | {files.get('x86_64', '')} | {files.get('aarch64', '')} |"
+
+    def both(command):
+        return {"x86_64": command, "aarch64": command}
+
+    rows = [row("Windows", windows), row("macOS (Intel, Apple Silicon)", macos), row("Linux", linux), row("Debian, Ubuntu", debian),
+            row("Fedora, RHEL, openSUSE", fedora), row("Flatpak", flatpak), row("Arch", both("`yay -S chilpa-bin`")),
+            row("Gentoo, with the [overlay](https://github.com/vicrodh/chilpa-overlay)", both("`emerge chilpa-bin`"))]
     return "\n".join([
         "## Downloads",
         "",
@@ -74,7 +76,7 @@ def downloads(version):
         "curl -fsSL --proto '=https' https://chilpa.app/install.sh | bash",
         "```",
         "",
-        "| System | Architecture | Download |",
+        "| System | x86_64 | ARM64 |",
         "| --- | --- | --- |",
         *rows,
         "",
