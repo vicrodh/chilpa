@@ -67,6 +67,9 @@ pub struct Selection {
     pub ensemble: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub role: String,
+    /// A list of performers opened on everyone; the page reads it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub all: bool,
 }
 
 impl Selection {

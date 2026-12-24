@@ -17,7 +17,7 @@ TestCase {
 
     function person(kind, name, recordings) { return { kind: kind, name: name, recordings: recordings, portrait: "" } }
     function section(id, name, list, key, people, total, over) { return { id: id, name: name, list: list, key: key, over: over || "", total: total || people.length, people: people } }
-    function init() { failOnWarning(/ReferenceError|TypeError|Binding loop/); Navigation.went = [] }
+    function init() { failOnWarning(/ReferenceError|TypeError|Binding loop/); Navigation.went = []; Navigation.page = "" }
 
     function test_explore_opens_the_list_of_the_section_and_a_person_their_page() {
         const page = createTemporaryObject(pageOf, test)
@@ -32,7 +32,7 @@ TestCase {
         const portrait = findChild(conductors, "periodPortrait")
         compare(portrait.radius, portrait.width / 2)
         findChild(conductors, "performersHeading").linkClicked()
-        compare(Navigation.went, ["conductors", ""])
+        compare([Navigation.page, Navigation.selectedId], ["conductors", 0])
         findChild(orchestras, "performersHeading").linkClicked()
         compare(Navigation.went, ["ensembles", "{\"role\":\"orchestra\"}"])
         mouseClick(findChild(orchestras, "performer:Town Orchestra"))

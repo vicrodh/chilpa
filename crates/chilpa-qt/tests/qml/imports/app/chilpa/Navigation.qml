@@ -17,7 +17,8 @@ QtObject {
     property int forwardCount: 0
     property int stepCount: 0
     property var went: []
-    function goKey(screen, key) { went = [screen, key] }
+    // Like the bridge, it goes nowhere without a key.
+    function goKey(screen, key) { if (key) went = [screen, key] }
     function go(target, id) { page = target; selectedId = id }
     function creditStops(credit) { return "" }
     function openCredit(credit, index) {}

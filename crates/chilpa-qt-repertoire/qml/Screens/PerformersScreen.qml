@@ -43,7 +43,7 @@ RepertoirePage {
             width: parent.width
             title: said.section.name
             link: I18n.tr("Explore", I18n.rev)
-            onLinkClicked: Navigation.goKey(said.section.list, said.section.key)
+            onLinkClicked: said.section.key ? Navigation.goKey(said.section.list, said.section.key) : Navigation.go(said.section.list, 0)
         }
     }
     cell: ComposerCell {

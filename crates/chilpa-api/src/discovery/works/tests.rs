@@ -422,6 +422,7 @@ fn conductors_ensembles_cross_filters_and_structured_recording_metadata() {
     // 1. Conductors & Ensembles root listings
     let conductors = reader.discovery_page("conductors", "", "", 0);
     assert_eq!(conductors["total"], 2);
+    assert_eq!(reader.discovery_page("conductors", r#"{"all":true}"#, "", 0)["total"], 2, "the list opened on everyone");
     assert_eq!(conductors["items"][0]["kind"], "conductor");
     assert_eq!(conductors["items"][0]["name"], "Erich Kleiber");
     assert_eq!(conductors["items"][1]["name"], "Sir Georg Solti");
