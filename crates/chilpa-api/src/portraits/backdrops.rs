@@ -19,6 +19,7 @@ impl Host for Lent {
         let library = chilpa_library::Library::open_existing(&chilpa_library::Library::default_path()).ok()?;
         library.person_mbid(name).ok().flatten()
     }
+    fn found(&self, name: &str) -> Option<String> { super::portraits().identity(name) }
     fn http(&self) -> Box<dyn chilpa_meta::Http> { Box::new(crate::metadata::worker::Network::new()) }
     fn kept(&self, address: &str) -> Option<String> { crate::pictures::kept(address) }
     fn keep(&self, address: &str) -> Option<String> { crate::pictures::keep_approved(address, &["fanart.tv".into()]) }

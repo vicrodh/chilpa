@@ -2,7 +2,9 @@
 //! an orchestra or an ensemble, from fanart.tv through Chilpa's proxy.
 //!
 //! The picture belongs to a MusicBrainz identity, never to a name alone: a
-//! name two artists share finds nothing. One worker reads one page at a
+//! name two artists share finds nothing. What one page of a name found
+//! serves the other pages of it, the library's and each source's, unless
+//! they say they are of different people. One worker reads one page at a
 //! time and ends when nothing waits; a page that closes takes its request
 //! with it. Network, disk and policy are the host's.
 mod index;
@@ -25,6 +27,8 @@ pub trait Host: Send + Sync + 'static {
     fn identifies(&self) -> bool;
     /// The identity the listener's own files give that name, if only one.
     fn known(&self, name: &str) -> Option<String>;
+    /// The identity an earlier search found for that name, asking nobody.
+    fn found(&self, name: &str) -> Option<String>;
     fn http(&self) -> Box<dyn chilpa_meta::Http>;
     /// The picture at that address if it is on disk already.
     fn kept(&self, address: &str) -> Option<String>;
@@ -60,8 +64,7 @@ impl Backdrops {
 
     /// Finds the picture of who `name` is, or of the MusicBrainz artist `id`
     /// when it is known. `own` says the page is of the listener's library, so
-    /// its tags may say who that is; on a source's page the same name can be
-    /// somebody else. `done` gets a path on disk, on the worker's thread;
+    /// its tags may say who that is. `done` gets a path on disk, on the worker's thread;
     /// it is not called when there is none or the request was dropped.
     pub fn request(&self, name: &str, id: &str, own: bool, done: impl FnOnce(String) + Send + 'static) -> Option<Request> {
         let name = name.trim();
@@ -82,6 +85,10 @@ impl Backdrops {
     }
 }
 
+/// What a page's answer is kept under: whose page it is, who it is of and
+/// the name it shows.
+fn key_of(own: bool, id: &str, name: &str) -> String { format!("{}:{id}:{name}", if own { "own" } else { "" }) }
+
 impl Shared {
     fn work(&self) {
         loop {
@@ -98,16 +105,33 @@ impl Shared {
     }
 
     fn resolve(&self, job: &Job) -> Option<String> {
-        let key = format!("{}:{}:{}", if job.own { "own" } else { "" }, job.id, job.name.to_lowercase());
-        let known = self.indexed(|index| index.get(&key, !self.host.allowed()));
+        // Who it is comes first: an error or a "none" kept for the name alone
+        // does not hold once somebody found the identity.
+        let id = self.identity(job);
+        let name = job.name.to_lowercase();
+        let mine = key_of(job.own, &id, &name);
+        let mut key = mine.clone();
+        let offline = !self.host.allowed();
+        let known = self.indexed(|index| {
+            let own = index.get(&key, offline);
+            if own.as_ref().is_some_and(|addresses| !addresses.is_empty()) { return own; }
+            let Some((other, addresses)) = index.shared(&name, &id, offline) else { return own; };
+            key = other;
+            Some(addresses)
+        });
         let addresses = match known {
             Some(addresses) => addresses,
             None if self.host.allowed() => {
-                let found = self.ask(job);
+                let found = self.ask(job, id);
                 if !job.wanted() || !self.host.allowed() { return None; }
                 let transient = found.is_err();
+                // Pictures are kept under whose they are too, for the other
+                // pages; what the page knew keeps it from asking every visit.
+                let (who, found) = found.unwrap_or_default();
+                if !found.is_empty() { key = key_of(job.own, &who, &name); }
                 self.indexed(|index| {
-                    index.put(key.clone(), found.unwrap_or_default(), transient);
+                    if key != mine { index.put(mine.clone(), found.clone(), transient); }
+                    index.put(key.clone(), found, transient);
                     index.get(&key, false)
                 })?
             }
@@ -120,21 +144,37 @@ impl Shared {
             if let Some(path) = self.host.keep(address) { return Some(path); }
         }
         // None of them can be kept: the next visits do not download them again.
-        if !tried.is_empty() && self.host.allowed() { self.indexed(|index| index.rest(key)); }
+        if !tried.is_empty() && self.host.allowed() { self.indexed(|index| {
+            if key != mine { index.rest(mine); }
+            index.rest(key);
+        }); }
         None
     }
 
-    /// The addresses of the pictures, or `Err` when the answer may change if
+    /// Who the page is of, as far as it is known here, or nothing.
+    fn identity(&self, job: &Job) -> String {
+        if !job.id.is_empty() { return job.id.clone(); }
+        job.own.then(|| self.host.known(&job.name)).flatten().filter(|id| is_uuid(id))
+            .or_else(|| self.host.found(&job.name).filter(|id| is_uuid(id)))
+            .map(|id| id.to_ascii_lowercase()).unwrap_or_default()
+    }
+
+    /// Whose pictures they are and their addresses, or `Err` when the answer may change if
     /// it is asked again soon.
-    fn ask(&self, job: &Job) -> Result<Vec<String>, ()> {
+    fn ask(&self, job: &Job, id: String) -> Result<(String, Vec<String>), ()> {
         let http = self.host.http();
-        let own = || job.own.then(|| self.host.known(&job.name)).flatten().filter(|id| is_uuid(id)).map(|id| id.to_ascii_lowercase());
-        let id = if !job.id.is_empty() { job.id.clone() } else if let Some(id) = own() { id } else {
+        let id = if !id.is_empty() { id } else {
             if !self.host.identifies() { return Err(()); }
-            match portrait::identify(&Net::musicbrainz(http.as_ref()), &job.name, &|| !job.wanted()).map_err(drop)? { Some(id) => id, None => return Ok(Vec::new()) }
+            match portrait::identify(&Net::musicbrainz(http.as_ref()), &job.name, &|| !job.wanted()) {
+                Ok(Some(id)) => id,
+                Ok(None) => return Ok(Default::default()),
+                // The page's portrait asks at the same time and may have been told.
+                Err(_) => Some(self.identity(job)).filter(|id| !id.is_empty()).ok_or(())?,
+            }
         };
         if !job.wanted() || !self.host.allowed() { return Err(()); }
-        Ok(fanart::pictures(&Net::proxy(http.as_ref()), &id)?.backgrounds)
+        let backgrounds = fanart::pictures(&Net::proxy(http.as_ref()), &id)?.backgrounds;
+        Ok((id, backgrounds))
     }
 
     fn indexed<T>(&self, with: impl FnOnce(&mut index::Index) -> T) -> T {

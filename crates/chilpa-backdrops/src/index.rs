@@ -34,6 +34,22 @@ impl Index {
             .map(|entry| entry.addresses.clone())
     }
 
+    /// The pictures another page of `name` has, and their key: of the person
+    /// `id` says, or of the only one known by that name when it says nobody.
+    pub(crate) fn shared(&self, name: &str, id: &str, offline: bool) -> Option<(String, Vec<String>)> {
+        let at = now();
+        let namesakes: Vec<_> = self.entries.iter().rev().filter_map(|entry| {
+            let mut parts = entry.key.splitn(3, ':').skip(1);
+            let (whose, called) = (parts.next()?, parts.next()?);
+            (called == name).then_some((whose, entry))
+        }).collect();
+        let mut people = namesakes.iter().map(|(whose, _)| *whose).filter(|whose| !whose.is_empty());
+        let whose = if id.is_empty() { people.next()? } else { id };
+        if id.is_empty() && people.any(|other| other != whose) { return None; }
+        namesakes.iter().find(|(other, entry)| *other == whose && !entry.addresses.is_empty() && (offline || entry.expires > at))
+            .map(|(_, entry)| (entry.key.clone(), entry.addresses.clone()))
+    }
+
     /// Sixty days for pictures, thirty for none, ten minutes for an error.
     pub(crate) fn put(&mut self, key: String, addresses: Vec<String>, transient: bool) {
         let kept = self.entries.iter().position(|entry| entry.key == key).and_then(|at| self.entries.remove(at));

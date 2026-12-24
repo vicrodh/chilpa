@@ -156,6 +156,13 @@ impl Portraits {
         Self { queue, lent }
     }
 
+    /// The MusicBrainz artist an earlier search found under that name alone,
+    /// from the index only.
+    pub fn identity(&self, name: &str) -> Option<String> {
+        let info = self.lent.1.get(&format!(":{}", name.trim().to_lowercase()), true)??;
+        is_uuid(&info.mbid).then_some(info.mbid)
+    }
+
     /// Asks for the portrait of an artist, and with `again` even when none was
     /// found before; `None` when the queue is full.
     pub fn request(&self, name: &str, id: &str, again: bool, done: impl FnOnce(PortraitImage) + Send + 'static) -> Option<PortraitRequest> {
@@ -240,6 +247,17 @@ mod tests {
         let second = host.asked.lock().unwrap().clone();
         let lasts = cache.at(&format!("{ID}:artist"), false, cache::now() + 3600).is_some();
         (image, first, second, silent, lasts)
+    }
+    #[test]
+    fn who_an_artist_is_stays_known_without_asking() {
+        let folder = tempfile::tempdir().unwrap();
+        let host = Fake { proxied: true, lists: true, folder: folder.path().into(), asked: Arc::default() };
+        let asked = host.asked.clone();
+        cache::Cache::new(host.index()).put(":opeth", Some(&Portrait { mbid: ID.into(), ..Default::default() }), false);
+        let portraits = Portraits::new(Box::new(host));
+        assert_eq!(portraits.identity(" Opeth ").as_deref(), Some(ID));
+        assert_eq!(portraits.identity("Katatonia"), None);
+        assert!(asked.lock().unwrap().is_empty());
     }
     #[test]
     fn a_proxy_that_is_off_or_older_is_no_outage_and_its_none_is_not_kept_for_long() {
