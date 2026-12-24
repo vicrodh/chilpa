@@ -30,7 +30,7 @@ pub(crate) mod media;
 /// Tracks per page.
 pub(crate) const PAGE: u64 = 250;
 
-const LISTED: &str = "Etag,ProviderIds,Genres,DateCreated,ParentId";
+const LISTED: &str = "Etag,ProviderIds,Genres,DateCreated,ParentId,People";
 
 fn authorization(client: &Client, token: Option<&str>) -> String {
     let mut header = format!(
@@ -317,9 +317,12 @@ fn track(item: &Value) -> Option<Track> {
             ..Default::default()
         },
         folder: Vec::new(),
-        composers: people_with_role(item, &["composer"]),
-        conductors: people_with_role(item, &["conductor"]),
-        ensembles: people_with_role(item, &["orchestra", "ensemble", "choir", "chorus"]),
+        credits: crate::model::Credits {
+            composers: people_with_role(item, &["composer"]),
+            conductors: people_with_role(item, &["conductor"]),
+            ensembles: people_with_role(item, &["orchestra", "ensemble", "choir", "chorus"]),
+            ..Default::default()
+        },
     })
 }
 

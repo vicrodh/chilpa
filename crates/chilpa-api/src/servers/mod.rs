@@ -26,7 +26,6 @@ mod setup;
 mod sync;
 mod untagged;
 mod offer;
-mod proxy_headers;
 pub(crate) use sync::covers_dir;
 mod watch;
 pub(crate) mod writing;

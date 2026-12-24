@@ -151,9 +151,24 @@ pub(crate) fn entry(stored: &chilpa_library::StoredServer, id: &str) -> String {
     chilpa_models::RemoteEntry::new(SourceId::new(stored.provider.clone(), stored.instance.clone()), id).to_entry()
 }
 
+/// A protocol's credits in the library's words.
+pub(super) fn credits(c: chilpa_servers::model::Credits) -> chilpa_library::ServerCredits {
+    chilpa_library::ServerCredits {
+        composers: c.composers,
+        conductors: c.conductors,
+        ensembles: c.ensembles,
+        work: c.work,
+        work_mbid: c.work_mbid,
+        movement: c.movement,
+        movement_number: c.movement_number,
+        movement_total: c.movement_total,
+    }
+}
+
 /// A protocol's track in the library's words.
 pub(crate) fn track(stored: &chilpa_library::StoredServer, t: chilpa_servers::Track) -> chilpa_library::ServerTrack {
     chilpa_library::ServerTrack {
+        credits: credits(t.credits),
         external_id: entry(stored, &t.id),
         title: t.title,
         artist: t.artist,

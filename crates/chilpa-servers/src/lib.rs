@@ -50,6 +50,7 @@ pub mod network_mark;
 pub mod play_queue;
 pub mod playlist;
 pub mod plex;
+pub mod proxy_headers;
 pub mod rating;
 pub mod reach;
 pub mod report;

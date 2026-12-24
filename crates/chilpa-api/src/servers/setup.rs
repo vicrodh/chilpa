@@ -39,7 +39,7 @@ pub struct ServerSetup {
     /// when given (`Details::connections`).
     pub address: String,
     pub away: String,
-    /// What a proxy in front of the server asks for (`proxy_headers`).
+    /// What a proxy in front of the server asks for (`chilpa_servers::proxy_headers`).
     pub headers: Vec<(String, String)>,
     pub label: String,
     pub offline_folder: String,
@@ -423,7 +423,7 @@ impl Setup {
     /// `false` when either is wrong, and the step says why.
     pub(crate) fn extras(&mut self, away: &str, headers: &str) -> bool {
         let Some(kind) = self.kind else { return false };
-        let headers = match super::proxy_headers::read(kind, headers) {
+        let headers = match chilpa_servers::proxy_headers::read(kind, headers) {
             Ok(headers) => headers,
             Err(why) => {
                 self.view.error = why;

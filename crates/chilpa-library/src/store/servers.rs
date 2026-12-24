@@ -100,6 +100,47 @@ pub struct ServerTrack {
     pub added_at: Option<i64>,
     /// What the server says about its loudness.
     pub loudness: ServerLoudness,
+    /// Who the server credits, and the work it names.
+    pub credits: ServerCredits,
+}
+
+/// Who a server credits a track to besides its artists, and the work the
+/// track records with its place in it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ServerCredits {
+    pub composers: Vec<String>,
+    pub conductors: Vec<String>,
+    /// Orchestras and choirs too: a server does not always tell them apart.
+    pub ensembles: Vec<String>,
+    pub work: Option<String>,
+    pub work_mbid: Option<String>,
+    pub movement: Option<String>,
+    pub movement_number: Option<u16>,
+    pub movement_total: Option<u16>,
+}
+
+/// What a sync compares a server's listing against: every track of the
+/// server the library holds, with its revision and whether it has credits.
+#[derive(Clone, Debug, Default)]
+pub struct KnownServerTracks {
+    revisions: HashMap<String, Option<String>>,
+    credited: std::collections::HashSet<String>,
+}
+
+impl KnownServerTracks {
+    /// Whether a listed track can stay as the library has it. One the server
+    /// credits to somebody and the library to nobody was kept from before
+    /// credits were read: it is asked for again, whatever its revision says.
+    pub fn unchanged(&self, entry: &str, revision: Option<&str>, credits: &ServerCredits) -> bool {
+        let same = revision.is_some() && self.revisions.get(entry).is_some_and(|known| known.as_deref() == revision);
+        same && (self.credited.contains(entry) || !names_somebody(credits))
+    }
+}
+
+/// Whether the credits name anybody the library would keep.
+fn names_somebody(credits: &ServerCredits) -> bool {
+    !super::split_composers(&credits.composers).is_empty()
+        || credits.conductors.iter().chain(&credits.ensembles).any(|name| !super::query::fold(name).is_empty())
 }
 
 /// A track's loudness as its server gives it, ReplayGain 2.0's way: the gain
@@ -304,6 +345,7 @@ impl Library {
         self.require_server_generation(source_id, generation)?;
         let now = now_unix();
         let mut written: Vec<(i64, Option<i64>, String, String)> = Vec::with_capacity(tracks.len());
+        let overlays = self.overlays_of(source_id)?;
         for track in tracks {
             if track.artists.len() > 1 {
                 self.state_credit(&track.artist, &track.artists)?;
@@ -379,6 +421,8 @@ impl Library {
                 |r| r.get(0),
             )?;
             self.set_track_genres(track_id, &track.genres)?;
+            let laid = super::overlay::laid_over(&overlays, source_id, album_id.map(|_| key.as_str()), &track.external_id);
+            self.save_server_credits(track_id, album_id, &track.credits, laid)?;
             written.push((track_id, album_id, key, track.external_id.clone()));
             if let (Some(album), Some(cover)) = (album_id, track.cover.as_deref().filter(|c| !c.is_empty())) {
                 // The first cover named for a record is its cover; a later
@@ -402,6 +446,101 @@ impl Library {
         }
         self.lay_overlays_over(source_id, &written)?;
         tx.finish()
+    }
+
+    /// What a sync compares the server's listing against.
+    pub fn known_server_tracks(&self, source_id: i64) -> rusqlite::Result<KnownServerTracks> {
+        Ok(KnownServerTracks { revisions: self.server_revisions(source_id)?, credited: self.credited_server_tracks(source_id)? })
+    }
+
+    /// The tracks of a server the library holds a credit for. A track kept
+    /// from before its server's credits were read has none, so a sync whose
+    /// listing names some asks for it again, whatever its revision says.
+    pub(crate) fn credited_server_tracks(&self, source_id: i64) -> rusqlite::Result<std::collections::HashSet<String>> {
+        let mut stmt = self.db.prepare(
+            "SELECT external_id FROM tracks t WHERE source_id = ?1
+               AND (EXISTS (SELECT 1 FROM composer_credits WHERE track_id = t.id)
+                 OR EXISTS (SELECT 1 FROM track_credits WHERE track_id = t.id)
+                 OR EXISTS (SELECT 1 FROM track_works WHERE track_id = t.id))",
+        )?;
+        let mut credited: std::collections::HashSet<String> = stmt.query_map(params![source_id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        // Composers taken out here leave no credit, and were read.
+        let overlays = self.overlays_of(source_id)?;
+        if overlays.values().any(|sidecar| sidecar.tracks.values().any(|track| !track.composers.is_absent())) {
+            let mut stmt = self.db.prepare(
+                "SELECT t.external_id, a.version_key FROM tracks t LEFT JOIN albums a ON a.id = t.album_id WHERE t.source_id = ?1")?;
+            let own = format!("{source_id}:");
+            for row in stmt.query_map(params![source_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))? {
+                let (entry, version) = row?;
+                let key = version.as_deref().and_then(|version| version.strip_prefix(own.as_str()));
+                if super::overlay::laid_over(&overlays, source_id, key, &entry).is_some_and(|track| !track.composers.is_absent()) {
+                    credited.insert(entry);
+                }
+            }
+        }
+        Ok(credited)
+    }
+
+    /// Files what the server credits as a file's own tags are filed. A
+    /// server read whole at every sync says the same each time: what is
+    /// already so is not written again, and a track the server credits to
+    /// nobody keeps what another source filled in. The composers and the
+    /// work laid over the track here (`laid`) are its own, whatever the
+    /// server says.
+    fn save_server_credits(&self, track_id: i64, album_id: Option<i64>, credits: &ServerCredits, laid: Option<&crate::sidecar::Track>) -> rusqlite::Result<()> {
+        use crate::sidecar::Override;
+        let composers = match laid.map(|track| &track.composers) {
+            Some(Override::Value(names)) => names.clone(),
+            Some(Override::Cleared) => Vec::new(),
+            Some(Override::Absent) | None => credits.composers.clone(),
+        };
+        let said = |value: &Option<String>| value.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
+        let mut roles: Vec<chilpa_tags::RoleCredit> = Vec::new();
+        for (role, names) in [("conductor", &credits.conductors), ("ensemble", &credits.ensembles)] {
+            for name in names {
+                let key = super::query::fold(name);
+                if !key.is_empty() && !roles.iter().any(|seen| seen.role == role && super::query::fold(&seen.name) == key) {
+                    roles.push(chilpa_tags::RoleCredit { role, name: name.trim().to_string() });
+                }
+            }
+        }
+        let work = said(&credits.work).filter(|_| !laid.is_some_and(|track| !track.work.is_absent()));
+        // A movement belongs to a work: alone it files nothing.
+        let placed = work.is_some();
+        let movement = said(&credits.movement).filter(|_| placed);
+        let (number, total) = if placed { (credits.movement_number, credits.movement_total) } else { (None, None) };
+
+        let work_mbid = said(&credits.work_mbid).filter(|_| placed);
+
+        type Filed = (String, Option<String>, Option<i64>, Option<i64>);
+        // One work can be titled two ways under one id: that is the same work.
+        let filed: Option<Filed> = self.db.prepare_cached(
+            "SELECT CASE WHEN w.mbid = ?2 THEN ?3 ELSE w.title END, tw.part_title, tw.movement_number, tw.movement_total
+             FROM track_works tw JOIN works w ON w.id = tw.root_work_id WHERE tw.track_id = ?1 AND tw.source = 'tag'")?
+            .query_row(params![track_id, work_mbid, work], |r| Ok((r.get::<_, String>(0)?.to_lowercase(), r.get(1)?, r.get(2)?, r.get(3)?))).optional()?;
+        let credited: Vec<(String, String)> = self.db.prepare_cached(
+            "SELECT role, name FROM track_credits WHERE track_id = ?1 AND source = 'tag' ORDER BY ordering")?
+            .query_map([track_id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        let composed: Vec<String> = self.db.prepare_cached(
+            "SELECT credit FROM composer_credits WHERE track_id = ?1 ORDER BY position")?
+            .query_map([track_id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let same = composed == super::split_composers(&composers)
+            && filed == work.as_ref().map(|title| (title.to_lowercase(), movement.clone(), number.map(i64::from), total.map(i64::from)))
+            && credited.iter().map(|(role, name)| (role.as_str(), name.as_str())).eq(roles.iter().map(|credit| (credit.role, credit.name.as_str())));
+        if same {
+            return Ok(());
+        }
+        let tags = chilpa_tags::Tags {
+            composers,
+            roles,
+            musicbrainz_work_id: work_mbid,
+            work,
+            movement,
+            movement_number: number,
+            movement_total: total,
+            ..Default::default()
+        };
+        self.save_track_classical_records(track_id, album_id, &tags, "tag")
     }
 
     /// Writes tracks a server was asked about outside a sync -- read back

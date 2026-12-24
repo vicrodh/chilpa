@@ -1101,3 +1101,30 @@ fn a_song_s_replaygain_is_what_its_tags_said_and_nothing_else() {
     assert_eq!(replay_gain(&serde_json::json!({"replayGain": {}})), crate::model::ReplayGain::default(), "Navidrome sends an empty object for a song without tags");
     assert_eq!(replay_gain(&serde_json::json!({})), crate::model::ReplayGain::default());
 }
+
+#[test]
+fn a_song_names_its_composers_its_work_and_its_movement() {
+    // The shape of OpenSubsonic's `Child`, as Navidrome 0.66 writes it.
+    let song = serde_json::json!({
+        "id": "1", "title": "Allegro",
+        "contributors": [
+            {"role": "composer", "artist": {"id": "a", "name": "Composer"}},
+            {"role": "conductor", "artist": {"id": "b", "name": "Conductor"}}
+        ],
+        "works": [{"name": ""}, {"name": "Symphony", "musicBrainzId": "w-1"}],
+        "movements": [{"name": "Allegro", "number": 1, "count": 4}]
+    });
+    let read = track(&song, &serde_json::json!({})).unwrap();
+    assert_eq!(read.credits, crate::model::Credits {
+        composers: vec!["Composer".into()],
+        conductors: vec!["Conductor".into()],
+        ensembles: Vec::new(),
+        work: Some("Symphony".into()),
+        work_mbid: Some("w-1".into()),
+        movement: Some("Allegro".into()),
+        movement_number: Some(1),
+        movement_total: Some(4),
+    });
+    let older = track(&serde_json::json!({"id": "1", "title": "Allegro"}), &serde_json::json!({})).unwrap();
+    assert_eq!(older.credits, crate::model::Credits::default());
+}

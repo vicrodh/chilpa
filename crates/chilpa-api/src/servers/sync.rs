@@ -648,7 +648,7 @@ fn catalogue(
     drop(opening);
     let outdated = || stopped() || lib.server(source).ok().flatten().is_none_or(|now| !now.enabled || !session.matches(&now));
     let stopped: &dyn Fn() -> bool = &outdated;
-    let known = lib.server_revisions(source).unwrap_or_default();
+    let known = lib.known_server_tracks(source).unwrap_or_default();
     let mut seen: HashSet<String> = HashSet::new();
     // What was kept or saved in this sync: only that counts as read.
     let mut sealed: usize = 0;
@@ -815,7 +815,7 @@ fn catalogue(
             // of its file left it (`untagged`): unchanged only once read.
             let read_file = media && untagged::applies(&track);
             let revision = if read_file { untagged::revision_read(track.revision.as_deref()) } else { track.revision.clone() };
-            let unchanged = revision.is_some() && known.get(&entry).is_some_and(|r| r == &revision);
+            let unchanged = known.unchanged(&entry, revision.as_deref(), &net::credits(track.credits.clone()));
             if unchanged {
                 keep.push(entry);
             } else if track.complete {

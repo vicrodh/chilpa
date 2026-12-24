@@ -312,9 +312,12 @@ fn track(
         complete: true,
         gain: Default::default(),
         folder,
-        composers: artists_with_role(node, &["composer"]),
-        conductors: artists_with_role(node, &["conductor"]),
-        ensembles: artists_with_role(node, &["orchestra", "ensemble", "choir", "chorus"]),
+        credits: crate::model::Credits {
+            composers: artists_with_role(node, &["composer"]),
+            conductors: artists_with_role(node, &["conductor"]),
+            ensembles: artists_with_role(node, &["orchestra", "ensemble", "choir", "chorus"]),
+            ..Default::default()
+        },
     };
     let stamp = fingerprint(&format!(
         "{}\u{1f}{:?}\u{1f}{}",

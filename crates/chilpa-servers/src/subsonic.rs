@@ -778,10 +778,29 @@ fn track(song: &Value, album: &Value) -> Option<Track> {
         complete: true,
         gain: replay_gain(song),
         folder: Vec::new(),
-        composers: contributors_with_role(song, &["composer"]),
-        conductors: contributors_with_role(song, &["conductor"]),
-        ensembles: contributors_with_role(song, &["orchestra", "ensemble", "choir", "chorus"]),
+        credits: crate::model::Credits {
+            composers: contributors_with_role(song, &["composer"]),
+            conductors: contributors_with_role(song, &["conductor"]),
+            ensembles: contributors_with_role(song, &["orchestra", "ensemble", "choir", "chorus"]),
+            ..work_of(song)
+        },
     })
+}
+
+/// OpenSubsonic's `works` and `movements`. The library files a track under
+/// one work: the first the server names.
+fn work_of(song: &Value) -> crate::model::Credits {
+    let first = |key: &str| song.get(key).and_then(Value::as_array).and_then(|list| list.iter().find(|entry| string(entry, "name").is_some()));
+    let place = |entry: &Value, key: &str| number(entry, key).and_then(|n| u16::try_from(n).ok()).filter(|n| *n > 0);
+    let (work, movement) = (first("works"), first("movements"));
+    crate::model::Credits {
+        work: work.and_then(|entry| string(entry, "name")),
+        work_mbid: work.and_then(|entry| string(entry, "musicBrainzId")),
+        movement: movement.and_then(|entry| string(entry, "name")),
+        movement_number: movement.and_then(|entry| place(entry, "number")),
+        movement_total: movement.and_then(|entry| place(entry, "count")),
+        ..Default::default()
+    }
 }
 
 fn contributors_with_role(song: &Value, wanted: &[&str]) -> Vec<String> {

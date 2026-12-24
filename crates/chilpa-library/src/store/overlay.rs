@@ -25,7 +25,15 @@ pub struct StoredOverlay {
 }
 
 /// The overlays of one source, by what they go under.
-type Overlays = HashMap<(Scope, String), Sidecar>;
+pub(crate) type Overlays = HashMap<(Scope, String), Sidecar>;
+
+/// What `overlays` lay over one track, found as `lay_overlays_over` finds it:
+/// under its record, or under itself when it has none.
+pub(crate) fn laid_over<'a>(overlays: &'a Overlays, source_id: i64, album_key: Option<&str>, external_id: &str) -> Option<&'a Track> {
+    let home = Home::hosted(source_id, album_key, external_id);
+    let Home::Hosted { scope, key, .. } = &home else { return None };
+    overlays.get(&(*scope, key.clone()))?.tracks.get(&home.key(external_id))
+}
 
 fn parts(home: &Home) -> Option<(i64, Scope, &str)> {
     match home {
@@ -149,7 +157,7 @@ impl Library {
 
     /// Every overlay of a source, read once. One that cannot be read is
     /// left out: it is kept as it is and lays nothing over.
-    fn overlays_of(&self, source_id: i64) -> rusqlite::Result<Overlays> {
+    pub(crate) fn overlays_of(&self, source_id: i64) -> rusqlite::Result<Overlays> {
         let mut stmt = self.db.prepare_cached("SELECT scope, key, document FROM source_overlay WHERE source_id = ?1")?;
         let rows = stmt.query_map(params![source_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
         let mut out = Overlays::new();
@@ -423,6 +431,8 @@ impl Library {
         }
         if let Some(work) = text(&track.work) {
             self.db.execute("UPDATE tracks SET work = ?2 WHERE id = ?1", params![id, work.trim()])?;
+            // The work the server filed it under is not the one it names now.
+            self.db.execute("DELETE FROM track_works WHERE track_id = ?1", params![id])?;
         }
         if let Some(recording) = nullable(&track.musicbrainz_recording_id) {
             self.db.execute("UPDATE tracks SET recording_mbid = ?2 WHERE id = ?1", params![id, recording.filter(|r| !r.is_empty())])?;

@@ -369,9 +369,23 @@ pub struct Track {
     /// library reads a record from (`chilpa_library::from_path::from_folders`).
     /// Empty otherwise.
     pub folder: Vec<String>,
+    /// Who it credits besides the artists, and the work it names.
+    pub credits: Credits,
+}
+
+/// Who a server credits a track to besides its artists, and the work the
+/// track records with its place in it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Credits {
     pub composers: Vec<String>,
     pub conductors: Vec<String>,
+    /// Orchestras and choirs too: a server does not always tell them apart.
     pub ensembles: Vec<String>,
+    pub work: Option<String>,
+    pub work_mbid: Option<String>,
+    pub movement: Option<String>,
+    pub movement_number: Option<u16>,
+    pub movement_total: Option<u16>,
 }
 
 impl Track {
@@ -383,13 +397,11 @@ impl Track {
         let bare = Track {
             gain: ReplayGain::default(),
             folder: Vec::new(),
-            composers: Vec::new(),
-            conductors: Vec::new(),
-            ensembles: Vec::new(),
+            credits: Credits::default(),
             ..self.clone()
         };
         let whole = format!("{bare:?}");
-        let tail = format!(", gain: {:?}, folder: [], composers: [], conductors: [], ensembles: [] }}", ReplayGain::default());
+        let tail = format!(", gain: {:?}, folder: [], credits: {:?} }}", ReplayGain::default(), Credits::default());
         let Some(before) = whole.strip_suffix(&tail) else { return whole };
         if self.folder.is_empty() {
             format!("{before} }}")

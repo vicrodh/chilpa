@@ -1071,9 +1071,7 @@ fn a_revision_reads_the_track_as_it_was_before_it_carried_a_loudness() {
         codec: Some("flac".into()), bits: Some(24), rate: Some(96000), channels: Some(2), isrc: None,
         recording_mbid: None, revision: None, added_at: None, complete: true, gain: Default::default(),
         folder: Vec::new(),
-        composers: Vec::new(),
-        conductors: Vec::new(),
-        ensembles: Vec::new(),
+        credits: Default::default(),
     };
     let old = r#"Track { id: "7", title: "Song \"Q\"", artist: "A, B", artists: ["A", "B"], album: "Rec", album_artist: "A", album_id: "al", cover: Some("c"), disc: Some(1), discs: None, number: Some(3), year: Some(1999), genres: ["Rock"], duration_ms: 1000, codec: Some("flac"), bits: Some(24), rate: Some(96000), channels: Some(2), isrc: None, recording_mbid: None, revision: None, added_at: None, complete: true }"#;
     assert_eq!(track.described(), old);

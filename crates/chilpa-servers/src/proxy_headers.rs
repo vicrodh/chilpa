@@ -1,16 +1,16 @@
 //! The headers a listener adds for a proxy in front of a server: a service
 //! token, a session cookie, a basic sign-in the proxy asks before the
 //! server sees anything. They go with every request to the server's
-//! addresses (`net::carry`).
+//! addresses by the facade.
 //!
 //! A name is a header's token, and never one that frames the request, nor
 //! one the server's protocol sends itself: a proxy's would replace it.
 
-use chilpa_servers::Kind;
+use crate::Kind;
 use serde::Deserialize;
 
 /// The most a server takes.
-pub(crate) const MOST: usize = 16;
+pub const MOST: usize = 16;
 const LONGEST_NAME: usize = 64;
 const LONGEST_VALUE: usize = 4_096;
 
@@ -44,7 +44,7 @@ fn token(name: &str) -> bool {
 
 /// The headers as the form typed them (`[{"name", "value"}]`), checked;
 /// a row left empty is none. Otherwise why not, in the window's words.
-pub(crate) fn read(kind: Kind, json: &str) -> Result<Vec<(String, String)>, String> {
+pub fn read(kind: Kind, json: &str) -> Result<Vec<(String, String)>, String> {
     let typed: Vec<Typed> = if json.trim().is_empty() { Vec::new() } else { serde_json::from_str(json).map_err(|_| chilpa_i18n::t("the headers could not be read"))? };
     let mut headers: Vec<(String, String)> = Vec::new();
     for row in typed {

@@ -430,3 +430,45 @@ fn a_cover_the_overlay_stops_naming_asks_for_the_server_s_again() {
     lib.store_overlay(&home(source), &Sidecar::new(0), None, 2).unwrap();
     assert_eq!(lib.pending_server_covers(source, 10).unwrap().len(), 1, "the server's cover is asked for again");
 }
+
+#[test]
+fn a_work_and_composers_changed_here_win_over_the_server_s_and_settle() {
+    let (lib, source) = shelf();
+    let mut one = track("1", "One");
+    one.credits = crate::ServerCredits {
+        composers: vec!["Server Composer".into()], work: Some("Server Work".into()), work_mbid: Some("w-1".into()),
+        movement: Some("Server Movement".into()), ..Default::default()
+    };
+    synced(&lib, source, std::slice::from_ref(&one));
+    let filed = || lib.db.query_row("SELECT count(*) FROM track_works", [], |r| r.get::<_, i64>(0)).unwrap();
+    let id = row(&lib, "1").0;
+    assert_eq!((composers(&lib, id), filed()), (vec!["Server Composer".to_string()], 1));
+
+    for laid in [Override::Value(vec!["Mine".to_string()]), Override::Cleared] {
+        let mut sidecar = Sidecar::new(0);
+        let home = home(source);
+        sidecar.tracks.insert(home.key(&one.external_id), Track { work: Override::Value("My Work".into()), composers: laid.clone(), ..Default::default() });
+        lib.store_overlay(&home, &sidecar, None, 5).unwrap();
+        let mine = || {
+            assert_eq!(composers(&lib, id), laid.value().cloned().unwrap_or_default());
+            assert_eq!(filed(), 0, "the server's work does not hide the one named here");
+            assert_eq!(lib.db.query_row("SELECT work FROM tracks WHERE id = ?1", [id], |r| r.get::<_, String>(0)).unwrap(), "My Work");
+            assert!(lib.credited_server_tracks(source).unwrap().contains(&one.external_id), "it is not asked for again for ever");
+        };
+        mine();
+        synced(&lib, source, std::slice::from_ref(&one));
+        mine();
+        lib.db.execute_batch("CREATE TEMP TABLE writes(n);
+            CREATE TEMP TRIGGER a AFTER INSERT ON main.composer_credits BEGIN INSERT INTO writes VALUES (1); END;
+            CREATE TEMP TRIGGER b AFTER DELETE ON main.composer_credits BEGIN INSERT INTO writes VALUES (1); END;").unwrap();
+        synced(&lib, source, std::slice::from_ref(&one));
+        assert_eq!(lib.db.query_row("SELECT count(*) FROM writes", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        lib.db.execute_batch("DROP TRIGGER temp.a; DROP TRIGGER temp.b; DROP TABLE temp.writes;").unwrap();
+        mine();
+    }
+
+    // Taken out of the overlay, the server's come back with its next answer.
+    lib.store_overlay(&home(source), &Sidecar::new(0), None, 6).unwrap();
+    synced(&lib, source, &[one]);
+    assert_eq!((composers(&lib, id), filed()), (vec!["Server Composer".to_string()], 1));
+}

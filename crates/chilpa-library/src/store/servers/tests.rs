@@ -589,3 +589,47 @@ fn a_sync_corrects_the_date_a_track_was_added() {
     sync([Some(-62_135_596_800), Some(0)]);
     assert_eq!(dates(), (60_000, 20_200, 60_000), "the year 1 is how some servers write that they do not know");
 }
+
+#[test]
+fn a_server_s_composers_and_works_reach_the_library_and_a_second_sync_writes_nothing() {
+    let lib = Library::in_memory().unwrap();
+    let server = lib.add_server(&new_server("aaaa", "server-id-1")).unwrap();
+    let mut first = track("one", "One");
+    first.genres = vec!["Classical".into()];
+    first.credits = crate::ServerCredits {
+        composers: vec!["Ludwig van Beethoven".into()],
+        conductors: vec!["Conductor".into(), "conductor".into()],
+        ensembles: vec!["Orchestra".into()],
+        work: Some("Symphony No. 5".into()),
+        work_mbid: None,
+        movement: Some("Allegro con brio".into()),
+        movement_number: Some(1),
+        movement_total: Some(4),
+    };
+    let one = |sql: &str| -> i64 { lib.db.query_row(sql, [], |r| r.get(0)).unwrap() };
+    // Kept from before the credits were read: the same revision, no credit.
+    let bare = ServerTrack { credits: Default::default(), ..first.clone() };
+    synced(&lib, server, &[bare]);
+    assert!(lib.credited_server_tracks(server).unwrap().is_empty());
+    synced(&lib, server, std::slice::from_ref(&first));
+    assert!(lib.credited_server_tracks(server).unwrap().contains("one"));
+    assert_eq!(one("SELECT count(*) FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE c.name = 'Ludwig van Beethoven'"), 1);
+    assert_eq!(one("SELECT count(*) FROM track_works tw JOIN works w ON w.id = tw.root_work_id
+        WHERE w.title = 'Symphony No. 5' AND tw.part_title = 'Allegro con brio' AND tw.movement_number = 1 AND tw.movement_total = 4"), 1);
+    assert_eq!(one("SELECT count(*) FROM track_credits WHERE role IN ('conductor', 'ensemble')"), 2);
+
+    lib.db.execute_batch("CREATE TEMP TABLE writes(n);
+        CREATE TEMP TRIGGER a AFTER INSERT ON main.composer_credits BEGIN INSERT INTO writes VALUES (1); END;
+        CREATE TEMP TRIGGER b AFTER INSERT ON main.track_works BEGIN INSERT INTO writes VALUES (1); END;
+        CREATE TEMP TRIGGER c AFTER INSERT ON main.track_credits BEGIN INSERT INTO writes VALUES (1); END;").unwrap();
+    synced(&lib, server, std::slice::from_ref(&first));
+    assert_eq!(one("SELECT count(*) FROM writes"), 0);
+
+    // Another composer moves the work with it, and none takes all of it away.
+    first.credits.composers = vec!["Franz Schubert".into()];
+    synced(&lib, server, std::slice::from_ref(&first));
+    assert_eq!(one("SELECT count(*) FROM track_works tw JOIN work_credits wc ON wc.work_id = tw.root_work_id WHERE wc.name = 'Franz Schubert'"), 1);
+    first.credits = Default::default();
+    synced(&lib, server, &[first]);
+    assert_eq!(one("SELECT (SELECT count(*) FROM track_works) + (SELECT count(*) FROM track_credits) + (SELECT count(*) FROM track_composers)"), 0);
+}

@@ -24,6 +24,7 @@
   - A work's recordings are counted by album, so a movement that credits another soloist no longer splits a recording (#91, #94).
   - Work titles and movements are read from more tag and title styles (#95).
   - The spellings of one classical composer are one person in Composers and Compositions (#97), and a source's album by several composers gives each track its own when that is known (#102).
+  - Composers, conductors and ensembles that Navidrome and Jellyfin send reach Composers and Compositions, and so do the works and movements of Navidrome 0.63 or later. They come in with the next sync.
   - The metadata editor and the tagger read and write the work, movement and role fields. Fill empty fields only leaves every value already there, and a release that contradicts the files fills nothing.
 
 ## Playlists
@@ -125,6 +126,8 @@
   - A display plugin is listed with the library's pages in the sidebar, not under Streaming.
   - In a plugin's collection shown as a list, the artist (#83) and the album open their pages.
   - Search filters list only the sources a search asks, and covers in the results show on Windows.
+  - The metadata tagger uses beets 2.15.0. Settings offers Update beets when Chilpa installed the earlier one.
+  - Packagers can link the system's libopus with `--no-default-features` (#103).
   - About credits jkas6607 and onlycs for their code in this release.
 
 ## Performance

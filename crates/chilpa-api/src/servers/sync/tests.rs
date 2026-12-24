@@ -1411,3 +1411,31 @@ fn a_rescanned_server_syncs_once_its_wait_says_it_is_done() {
     syncer.poll();
     assert!(inbox.try_recv().is_err());
 }
+
+/// A saved answer with a composer on every track, as the server lists one.
+fn with_a_composer(name: &str) -> String {
+    let path = format!("{}/../chilpa-servers/tests/answers/jellyfin/{name}", env!("CARGO_MANIFEST_DIR"));
+    let mut answer: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    for item in answer["Items"].as_array_mut().unwrap() {
+        item["People"] = serde_json::json!([{"Name": "Composer", "Type": "Composer"}]);
+    }
+    answer.to_string()
+}
+
+#[test]
+fn a_track_kept_from_before_its_credits_were_read_is_asked_for_once_more() {
+    let lab = jellyfin();
+    let sync = |net: &Saved| {
+        run(&lab.lib, net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+        let details = net.asked().into_iter().find(|u| u.contains("MediaSources")).unwrap();
+        details.split("Ids=").nth(1).unwrap().split('&').next().unwrap().split(',').count()
+    };
+    let listing = || Saved::default().file("jellyfin/jellyfin-views.json");
+    sync(&listing().file("jellyfin/jellyfin-items.json").file("jellyfin/jellyfin-details.json"));
+    let composed = || lab.lib.connection().query_row("SELECT count(DISTINCT track_id) FROM composer_credits WHERE credit = 'Composer'", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(composed(), 0);
+    let credited = || listing().body(&with_a_composer("jellyfin-items.json")).body(&with_a_composer("jellyfin-details.json"));
+    assert_eq!(sync(&credited()), 12, "the revisions did not change and every track is asked about");
+    assert_eq!(composed(), 5);
+    assert_eq!(sync(&credited()), 7, "the five that have their composer now are kept");
+}
