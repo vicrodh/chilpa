@@ -155,8 +155,7 @@ pub(crate) fn entry(stored: &chilpa_library::StoredServer, id: &str) -> String {
 pub(super) fn credits(c: chilpa_servers::model::Credits) -> chilpa_library::ServerCredits {
     chilpa_library::ServerCredits {
         composers: c.composers,
-        conductors: c.conductors,
-        ensembles: c.ensembles,
+        roles: c.roles,
         work: c.work,
         work_mbid: c.work_mbid,
         movement: c.movement,

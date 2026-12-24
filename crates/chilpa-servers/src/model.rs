@@ -378,9 +378,9 @@ pub struct Track {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Credits {
     pub composers: Vec<String>,
-    pub conductors: Vec<String>,
-    /// Orchestras and choirs too: a server does not always tell them apart.
-    pub ensembles: Vec<String>,
+    /// Who plays which part, as (role, name) in the server's own words. The
+    /// library keeps the roles it knows.
+    pub roles: Vec<(String, String)>,
     pub work: Option<String>,
     pub work_mbid: Option<String>,
     pub movement: Option<String>,

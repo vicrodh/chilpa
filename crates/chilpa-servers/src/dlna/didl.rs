@@ -314,8 +314,8 @@ fn track(
         folder,
         credits: crate::model::Credits {
             composers: artists_with_role(node, &["composer"]),
-            conductors: artists_with_role(node, &["conductor"]),
-            ensembles: artists_with_role(node, &["orchestra", "ensemble", "choir", "chorus"]),
+            roles: ["conductor", "orchestra", "ensemble", "choir", "chorus"].into_iter()
+                .flat_map(|role| artists_with_role(node, &[role]).into_iter().map(move |name| (role.to_string(), name))).collect(),
             ..Default::default()
         },
     };

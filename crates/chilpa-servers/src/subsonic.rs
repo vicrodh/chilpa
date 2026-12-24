@@ -779,9 +779,8 @@ fn track(song: &Value, album: &Value) -> Option<Track> {
         gain: replay_gain(song),
         folder: Vec::new(),
         credits: crate::model::Credits {
-            composers: contributors_with_role(song, &["composer"]),
-            conductors: contributors_with_role(song, &["conductor"]),
-            ensembles: contributors_with_role(song, &["orchestra", "ensemble", "choir", "chorus"]),
+            composers: contributors(song).into_iter().filter(|(role, _)| role.eq_ignore_ascii_case("composer")).map(|(_, name)| name).collect(),
+            roles: contributors(song),
             ..work_of(song)
         },
     })
@@ -803,20 +802,20 @@ fn work_of(song: &Value) -> crate::model::Credits {
     }
 }
 
-fn contributors_with_role(song: &Value, wanted: &[&str]) -> Vec<String> {
-    let mut out = Vec::new();
+/// OpenSubsonic's `contributors` as (role, name), each once. A performer's
+/// part is its `subRole`: "Name (orchestra)" in a file's tags arrives as a
+/// performer whose sub-role is the orchestra.
+fn contributors(song: &Value) -> Vec<(String, String)> {
+    let mut found: Vec<(String, String)> = Vec::new();
     for entry in song.get("contributors").and_then(Value::as_array).into_iter().flatten() {
         let Some(role) = string(entry, "role") else { continue };
-        if !wanted.iter().any(|w| w.eq_ignore_ascii_case(&role)) {
-            continue;
-        }
-        if let Some(name) = entry.get("artist").and_then(|a| string(a, "name")) {
-            if !out.iter().any(|seen: &String| seen == &name) {
-                out.push(name);
-            }
+        let role = if role.eq_ignore_ascii_case("performer") { string(entry, "subRole").unwrap_or(role) } else { role };
+        let Some(name) = entry.get("artist").and_then(|artist| string(artist, "name")) else { continue };
+        if !found.iter().any(|(held, known)| held.eq_ignore_ascii_case(&role) && known == &name) {
+            found.push((role, name));
         }
     }
-    out
+    found
 }
 
 /// OpenSubsonic's `replayGain`, as the file's tags carry it; empty when

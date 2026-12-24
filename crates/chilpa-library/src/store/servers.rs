@@ -109,9 +109,9 @@ pub struct ServerTrack {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ServerCredits {
     pub composers: Vec<String>,
-    pub conductors: Vec<String>,
-    /// Orchestras and choirs too: a server does not always tell them apart.
-    pub ensembles: Vec<String>,
+    /// Who plays which part, as (role, name) in the server's own words. The
+    /// library keeps the roles it knows.
+    pub roles: Vec<(String, String)>,
     pub work: Option<String>,
     pub work_mbid: Option<String>,
     pub movement: Option<String>,
@@ -140,7 +140,7 @@ impl KnownServerTracks {
 /// Whether the credits name anybody the library would keep.
 fn names_somebody(credits: &ServerCredits) -> bool {
     !super::split_composers(&credits.composers).is_empty()
-        || credits.conductors.iter().chain(&credits.ensembles).any(|name| !super::query::fold(name).is_empty())
+        || credits.roles.iter().any(|(role, name)| chilpa_tags::role_of(role).is_some() && !super::query::fold(name).is_empty())
 }
 
 /// A track's loudness as its server gives it, ReplayGain 2.0's way: the gain
@@ -496,12 +496,11 @@ impl Library {
         };
         let said = |value: &Option<String>| value.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
         let mut roles: Vec<chilpa_tags::RoleCredit> = Vec::new();
-        for (role, names) in [("conductor", &credits.conductors), ("ensemble", &credits.ensembles)] {
-            for name in names {
-                let key = super::query::fold(name);
-                if !key.is_empty() && !roles.iter().any(|seen| seen.role == role && super::query::fold(&seen.name) == key) {
-                    roles.push(chilpa_tags::RoleCredit { role, name: name.trim().to_string() });
-                }
+        for (word, name) in &credits.roles {
+            let Some(role) = chilpa_tags::role_of(word) else { continue };
+            let key = super::query::fold(name);
+            if !key.is_empty() && !roles.iter().any(|seen| seen.role == role && super::query::fold(&seen.name) == key) {
+                roles.push(chilpa_tags::RoleCredit { role, name: name.trim().to_string() });
             }
         }
         let work = said(&credits.work).filter(|_| !laid.is_some_and(|track| !track.work.is_absent()));

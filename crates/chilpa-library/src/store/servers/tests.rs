@@ -598,8 +598,8 @@ fn a_server_s_composers_and_works_reach_the_library_and_a_second_sync_writes_not
     first.genres = vec!["Classical".into()];
     first.credits = crate::ServerCredits {
         composers: vec!["Ludwig van Beethoven".into()],
-        conductors: vec!["Conductor".into(), "conductor".into()],
-        ensembles: vec!["Orchestra".into()],
+        roles: [("conductor", "Conductor"), ("Conductor", "conductor"), ("Orchestra", "Philharmonic"), ("Tenor Vocals", "Tenor")]
+            .map(|(role, name)| (role.to_string(), name.to_string())).to_vec(),
         work: Some("Symphony No. 5".into()),
         work_mbid: None,
         movement: Some("Allegro con brio".into()),
@@ -616,7 +616,8 @@ fn a_server_s_composers_and_works_reach_the_library_and_a_second_sync_writes_not
     assert_eq!(one("SELECT count(*) FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE c.name = 'Ludwig van Beethoven'"), 1);
     assert_eq!(one("SELECT count(*) FROM track_works tw JOIN works w ON w.id = tw.root_work_id
         WHERE w.title = 'Symphony No. 5' AND tw.part_title = 'Allegro con brio' AND tw.movement_number = 1 AND tw.movement_total = 4"), 1);
-    assert_eq!(one("SELECT count(*) FROM track_credits WHERE role IN ('conductor', 'ensemble')"), 2);
+    assert_eq!(one("SELECT count(*) FROM track_credits WHERE (role, name) IN (VALUES ('conductor', 'Conductor'), ('orchestra', 'Philharmonic'))"), 2);
+    assert_eq!(one("SELECT count(*) FROM track_credits"), 2);
 
     lib.db.execute_batch("CREATE TEMP TABLE writes(n);
         CREATE TEMP TRIGGER a AFTER INSERT ON main.composer_credits BEGIN INSERT INTO writes VALUES (1); END;

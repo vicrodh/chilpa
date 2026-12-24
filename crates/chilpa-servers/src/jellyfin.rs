@@ -319,8 +319,7 @@ fn track(item: &Value) -> Option<Track> {
         folder: Vec::new(),
         credits: crate::model::Credits {
             composers: people_with_role(item, &["composer"]),
-            conductors: people_with_role(item, &["conductor"]),
-            ensembles: people_with_role(item, &["orchestra", "ensemble", "choir", "chorus"]),
+            roles: people_with_role(item, &["conductor"]).into_iter().map(|name| ("conductor".to_string(), name)).collect(),
             ..Default::default()
         },
     })

@@ -1109,7 +1109,9 @@ fn a_song_names_its_composers_its_work_and_its_movement() {
         "id": "1", "title": "Allegro",
         "contributors": [
             {"role": "composer", "artist": {"id": "a", "name": "Composer"}},
-            {"role": "conductor", "artist": {"id": "b", "name": "Conductor"}}
+            {"role": "conductor", "artist": {"id": "b", "name": "Conductor"}},
+            {"role": "performer", "subRole": "Orchestra", "artist": {"id": "c", "name": "Philharmonic"}},
+            {"role": "performer", "artist": {"id": "d", "name": "Player"}}
         ],
         "works": [{"name": ""}, {"name": "Symphony", "musicBrainzId": "w-1"}],
         "movements": [{"name": "Allegro", "number": 1, "count": 4}]
@@ -1117,8 +1119,8 @@ fn a_song_names_its_composers_its_work_and_its_movement() {
     let read = track(&song, &serde_json::json!({})).unwrap();
     assert_eq!(read.credits, crate::model::Credits {
         composers: vec!["Composer".into()],
-        conductors: vec!["Conductor".into()],
-        ensembles: Vec::new(),
+        roles: [("composer", "Composer"), ("conductor", "Conductor"), ("Orchestra", "Philharmonic"), ("performer", "Player")]
+            .map(|(role, name)| (role.to_string(), name.to_string())).to_vec(),
         work: Some("Symphony".into()),
         work_mbid: Some("w-1".into()),
         movement: Some("Allegro".into()),
