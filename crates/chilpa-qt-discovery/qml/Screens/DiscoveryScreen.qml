@@ -125,6 +125,7 @@ Item {
         }
     }
     Backdrop {
+        id: wide
         width: parent.width; height: Metrics.backdropHeight
         name: route.composer || route.roleEntity ? route.selected.name || "" : ""
         own: true; shown: discoveryPage.visible
@@ -135,11 +136,11 @@ Item {
         width: discoveryPage.width - Metrics.contentX * 2 // derived: content margins
         spacing: Metrics.gap12
         DiscoveryBreadcrumb {
-            width: parent.width; visible: route.detail
+            width: parent.width; visible: route.detail; contrasted: wide.ready
             title: route.rootTitle; mode: discoveryPage.mode; trail: route.breadcrumb; excludedSources: discoveryPage.activeExcludedSources
         }
         ComposerHeader {
-            width: parent.width; visible: route.composer
+            width: parent.width; visible: route.composer; contrasted: wide.ready
             name: route.selected.name || ""; about: discoveryPage.about.composer || null; works: discoveryPage.about.works ?? discoveryPage.about.total ?? 0
         }
         DiscoveryTools {

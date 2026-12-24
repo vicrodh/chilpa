@@ -56,6 +56,8 @@ pub struct Filter {
     /// Who made the record or plays on one of its tracks: an artist's page,
     /// where a compilation they are on counts as theirs too.
     pub performer: Option<String>,
+    /// Who conducts, sings or plays by a credit of the track.
+    pub credited: Option<String>,
     /// What was typed to find tracks: every word of it has to be in the
     /// title, the artist or the record.
     pub text: String,
@@ -509,6 +511,10 @@ pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec
             OR t.id IN (SELECT track_id FROM ({}) WHERE artist = ? COLLATE NOCASE))", super::albumless::ARTISTS));
         args.push(Box::new(name.clone()));
         args.push(Box::new(name.clone()));
+    }
+    if let Some(name) = &f.credited {
+        sql.push_str(&format!(" AND t.id IN ({})", super::performers::credited("?")));
+        args.push(Box::new(name.trim().to_string()));
     }
     if let Some(query) = &f.query {
         let (condition, values) = query.compile(super::now_unix());

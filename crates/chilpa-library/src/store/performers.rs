@@ -3,6 +3,12 @@
 use super::{compositions::works, Library};
 use rusqlite::params;
 
+/// The tracks that credit the person at `name`, a parameter, as conductor,
+/// group, soloist or player.
+pub(crate) fn credited(name: &str) -> String {
+    format!("SELECT track_id FROM track_credits WHERE role IN ('conductor', 'orchestra', 'ensemble', 'choir', 'soloist', 'performer') AND entity_key = chilpa_fold({name})")
+}
+
 /// A credit of one track of a classical work.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Credit {

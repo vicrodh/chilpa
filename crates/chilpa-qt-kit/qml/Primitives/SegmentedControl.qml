@@ -13,6 +13,10 @@ Rectangle {
 
     property var options: []
     property int current: 0
+    // Over a picture: every word as bright as the chosen one.
+    property bool contrasted: false
+
+    readonly property color resting: contrasted ? (Theme.dark ? Theme.color.backdropText : Theme.color.textPrimary) : Theme.color.textSecondary
 
     signal activated(int index)
 
@@ -87,7 +91,7 @@ Rectangle {
                         glyph: segment.modelData.glyph || ""
                         iconFamily: segment.modelData.iconFamily || ""
                         size: Metrics.iconMd
-                        color: segment.active ? Theme.color.textPrimary : Theme.color.textSecondary
+                        color: segment.active ? Theme.color.textPrimary : root.resting
                     }
                     Text {
                         visible: !!segment.modelData.text
@@ -95,7 +99,7 @@ Rectangle {
                         text: segment.modelData.text || ""
                         font.pointSize: Type.row
                         font.weight: segment.active ? Type.medium : Type.regular
-                        color: segment.active ? Theme.color.textPrimary : Theme.color.textSecondary
+                        color: segment.active ? Theme.color.textPrimary : root.resting
                     }
                     Rectangle {
                         objectName: "segmentCount"
@@ -112,7 +116,7 @@ Rectangle {
                             text: segment.count
                             font.pointSize: Type.label
                             font.weight: Type.medium
-                            color: segment.active ? Theme.color.textPrimary : Theme.color.textSecondary
+                            color: segment.active ? Theme.color.textPrimary : root.resting
                         }
                     }
                 }

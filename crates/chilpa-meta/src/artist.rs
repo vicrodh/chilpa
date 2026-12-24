@@ -4,7 +4,7 @@
 use crate::http::{Failure, Net};
 use crate::musicbrainz::{get, API};
 use crate::text::{encode, is_uuid, query_escape};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// A search for an artist by name. `None` when there is no name.
@@ -27,7 +27,7 @@ pub fn artist_url(id: &str) -> Result<String, Failure> {
 }
 
 /// A date as MusicBrainz writes it: "1990", "1990-05" or "1990-05-14".
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Date {
     pub year: u16,
     pub month: u8,
@@ -45,7 +45,7 @@ impl Date {
 }
 
 /// Where and when an artist began and ended.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Origin {
     pub id: String,
     pub name: String,
@@ -64,7 +64,7 @@ pub struct Origin {
 }
 
 /// Another artist this one is tied to, with the role the tie names.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Relation {
     pub id: String,
     pub name: String,
@@ -74,7 +74,7 @@ pub struct Relation {
     pub ended: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Relationships {
     /// The members of a group, past and present.
     pub members: Vec<Relation>,
@@ -89,7 +89,7 @@ impl Relationships {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Artist {
     pub origin: Origin,
     pub relationships: Relationships,

@@ -876,9 +876,11 @@ TestCase {
         mouseClick(picture, picture.width / 2, picture.height / 2, Qt.RightButton)
         tryVerify(() => findChild(page, "composerPictureMenu")?.opened === true)
         const menu = findChild(page, "composerPictureMenu")
-        compare(menu.entries[0].act, "choose")
-        menu.chosen(0)
+        compare(menu.entries.map(row => row.act), ["find", "choose"])
+        menu.chosen(1)
         compare(Artwork.asked[Artwork.asked.length - 1], "choose Johann Sebastian Bach")
+        menu.chosen(0)
+        compare(findChild(picture, "portraitResolver").looks, 1)
     }
     function test_a_composer_card_opens_its_picture_menu_on_a_right_click() {
         const page = createTemporaryObject(maker, this, {mode:"composers"})
@@ -890,8 +892,10 @@ TestCase {
         mouseClick(card, card.width / 2, card.height / 2, Qt.RightButton)
         tryVerify(() => findChild(page, "composerPictureMenu")?.opened === true)
         compare(Navigation.went.length, 0, "a right click does not open the composer")
-        findChild(page, "composerPictureMenu").chosen(0)
+        findChild(page, "composerPictureMenu").chosen(1)
         compare(Artwork.asked[Artwork.asked.length - 1], "choose Composer")
+        findChild(page, "composerPictureMenu").chosen(0)
+        compare(findChild(card, "portraitResolver").looks, 1)
     }
     function test_works_show_roon_columns_and_composer_links() {
         const page = createTemporaryObject(maker, this, {mode:"compositions"})

@@ -3268,6 +3268,9 @@ msgstr "編集"
 msgid "Edit as text"
 msgstr "テキストで編集"
 
+msgid "Edit biography…"
+msgstr "バイオグラフィーを編集…"
+
 msgid "Edit folder"
 msgstr "フォルダーを編集"
 
@@ -3679,6 +3682,9 @@ msgstr "タグを検索"
 
 msgid "Find covers"
 msgstr "カバーを探す"
+
+msgid "Find image"
+msgstr "画像を探す"
 
 msgid "Find matches"
 msgstr "一致を探す"
@@ -5246,6 +5252,9 @@ msgstr "ソースで照合しました"
 msgid "Looking at that address…"
 msgstr "アドレスを確認しています…"
 
+msgid "Looking for an image…"
+msgstr "画像を探しています…"
+
 msgid "Looking for files…"
 msgstr "ファイルを探しています…"
 
@@ -5711,6 +5720,9 @@ msgstr "MusicBrainzのアーティスト"
 msgid "MusicBrainz composers"
 msgstr ""
 
+msgid "MusicBrainz is off in Settings"
+msgstr "設定で MusicBrainz がオフです"
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr "MusicBrainzは連携でオフになっています"
 
@@ -5939,6 +5951,9 @@ msgstr "アルバムが見つかりません"
 msgid "No albums in this selection"
 msgstr ""
 
+msgid "No answer. Try again later."
+msgstr "応答がありません。後でもう一度お試しください。"
+
 msgid "No artists from this scene were found."
 msgstr "このシーンのアーティストは見つかりませんでした。"
 
@@ -6040,6 +6055,9 @@ msgstr "グループ化なし"
 
 msgid "No hardware format table is available for this route."
 msgstr "この経路ではハードウェアのフォーマット表を取得できません。"
+
+msgid "No image found"
+msgstr "画像が見つかりません"
 
 msgid "No label"
 msgstr "レーベルなし"
@@ -7635,6 +7653,9 @@ msgstr "選択した出力先のオープン時に読み取った値です。可
 msgid "Read equipment details"
 msgstr "機器の詳細を取得"
 
+msgid "Read from Wikipedia. Save keeps it."
+msgstr "Wikipedia から読み込みました。保存すると残ります。"
+
 msgid "Read from the selected endpoint"
 msgstr "選択した出力先から読み取り"
 
@@ -8404,6 +8425,9 @@ msgstr "「{}」として保存しました"
 msgid "Saved device selection"
 msgstr "保存済みのデバイス選択"
 
+msgid "Saved empty, the page shows no biography."
+msgstr "空のまま保存すると、ページにバイオグラフィーは表示されません。"
+
 msgid "Saved for the displayed inspection. Refresh after changing equipment or configuration."
 msgstr "表示中の確認結果に対応する記録です。機器や設定を変更したら情報を再取得してください。"
 
@@ -8488,6 +8512,9 @@ msgstr "検索"
 
 msgid "Search MusicBrainz, or upload if not found"
 msgstr "MusicBrainz で検索し、見つからなければアップロード"
+
+msgid "Search Wikipedia"
+msgstr "Wikipedia で探す"
 
 msgid "Search again"
 msgstr "もう一度検索"
@@ -8578,6 +8605,9 @@ msgstr "{} を検索し、置き換えも依頼しました。選ぶまでこれ
 
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "MusicBrainzで{genre}のアーティストを検索しています…"
+
+msgid "Searching Wikipedia…"
+msgstr "Wikipedia を検索中…"
 
 msgid "Searching for devices…"
 msgstr "デバイスを検索しています…"
@@ -9648,6 +9678,9 @@ msgstr ""
 
 msgid "The beets task was cancelled."
 msgstr ""
+
+msgid "The biography could not be saved."
+msgstr "バイオグラフィーを保存できませんでした。"
 
 msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
 msgstr "内蔵テストは、ビット深度とサンプルレートが異なる4つのトラック（16/44.1、24/44.1、24/96、24/192）を再生し、DACの切り替わりを確認できます。各トラックは、ライブラリでそのフォーマットの最も再生回数が多いトラックで、ない場合は生成したテスト信号です。自分のキューを使いたい場合は、すべてのレートが試されるように、先に各種類のトラックを1つずつ追加してください。"
@@ -11381,6 +11414,9 @@ msgstr ""
 msgid "Use my current queue"
 msgstr "現在のキューを使用"
 
+msgid "Use the automatic one"
+msgstr "自動のものを使う"
+
 msgid "Use the default"
 msgstr "既定値を使用"
 
@@ -11685,6 +11721,9 @@ msgstr "費用の負担"
 msgid "Who the records are credited to"
 msgstr "アルバムのクレジット先"
 
+msgid "Wikipedia has no article for this artist."
+msgstr "このアーティストの記事は Wikipedia にありません。"
+
 msgid "Window system"
 msgstr "ウィンドウシステム"
 
@@ -11789,6 +11828,9 @@ msgstr "作者"
 
 msgid "Writing reviewed changes…"
 msgstr ""
+
+msgid "Written by you"
+msgstr "自分で書いたもの"
 
 msgid "Wrong lyric"
 msgstr "歌詞が違う"

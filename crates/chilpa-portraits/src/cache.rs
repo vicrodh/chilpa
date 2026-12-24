@@ -33,7 +33,7 @@ impl Cache {
     }
 
     pub(super) fn put(&self, key: &str, info: Option<&Portrait>, transient: bool) {
-        let lifetime = if transient { 600 } else if info.is_some() { 30 * 86_400 } else { 86_400 };
+        let lifetime = if transient { 600 } else if info.is_some() { 60 * 86_400 } else { 30 * 86_400 };
         let info = info.and_then(|info| serde_json::to_string(info).ok());
         let _ = self.with(|db| {
             db.prepare_cached("INSERT INTO portraits(key, expires, info) VALUES (?1, ?2, ?3)
@@ -83,7 +83,7 @@ mod tests {
         cache.put("artist", Some(&Portrait::default()), false);
         cache.put("missing", None, false);
         assert!(matches!(cache.get("missing", false), Some(None)));
-        let later = now() + 31 * 86_400;
+        let later = now() + 61 * 86_400;
         assert!(cache.at("artist", false, later).is_none());
         assert!(cache.at("artist", true, later).unwrap().is_some());
         assert!(cache.at("missing", true, later).is_none());

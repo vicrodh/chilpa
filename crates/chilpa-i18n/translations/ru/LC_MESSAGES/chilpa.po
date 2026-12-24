@@ -3274,6 +3274,9 @@ msgstr "Редактировать"
 msgid "Edit as text"
 msgstr "Редактировать как текст"
 
+msgid "Edit biography…"
+msgstr "Изменить биографию…"
+
 msgid "Edit folder"
 msgstr "Изменить папку"
 
@@ -3687,6 +3690,9 @@ msgstr "Найти тег"
 
 msgid "Find covers"
 msgstr "Найти обложки"
+
+msgid "Find image"
+msgstr "Найти изображение"
 
 msgid "Find matches"
 msgstr "Найти совпадения"
@@ -5266,6 +5272,9 @@ msgstr "Поиск в ваших источниках выполнен"
 msgid "Looking at that address…"
 msgstr "Проверка этого адреса…"
 
+msgid "Looking for an image…"
+msgstr "Поиск изображения…"
+
 msgid "Looking for files…"
 msgstr "Поиск файлов…"
 
@@ -5731,6 +5740,9 @@ msgstr "Исполнители MusicBrainz"
 msgid "MusicBrainz composers"
 msgstr ""
 
+msgid "MusicBrainz is off in Settings"
+msgstr "MusicBrainz отключён в настройках"
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr "MusicBrainz отключён в разделе «Интеграции»"
 
@@ -5959,6 +5971,9 @@ msgstr "Альбомы не найдены"
 msgid "No albums in this selection"
 msgstr ""
 
+msgid "No answer. Try again later."
+msgstr "Нет ответа. Повторите попытку позже."
+
 msgid "No artists from this scene were found."
 msgstr "Исполнители этой сцены не найдены."
 
@@ -6060,6 +6075,9 @@ msgstr "Без группировки"
 
 msgid "No hardware format table is available for this route."
 msgstr "Для этого пути нет таблицы аппаратных форматов."
+
+msgid "No image found"
+msgstr "Изображение не найдено"
 
 msgid "No label"
 msgstr "Без лейбла"
@@ -7657,6 +7675,9 @@ msgstr "Считано при открытии выбранного устрой
 msgid "Read equipment details"
 msgstr "Обновить данные оборудования"
 
+msgid "Read from Wikipedia. Save keeps it."
+msgstr "Взято из Википедии. Сохраните, чтобы оставить."
+
 msgid "Read from the selected endpoint"
 msgstr "Считано с выбранного конечного устройства"
 
@@ -8434,6 +8455,9 @@ msgstr "Сохранено как «{}»"
 msgid "Saved device selection"
 msgstr "Сохранённая подборка для устройства"
 
+msgid "Saved empty, the page shows no biography."
+msgstr "Если сохранить пустой, биография на странице не показывается."
+
 msgid "Saved for the displayed inspection. Refresh after changing equipment or configuration."
 msgstr "Сохранено для показанных данных. Обновите их после смены оборудования или конфигурации."
 
@@ -8520,6 +8544,9 @@ msgstr "Поиск"
 
 msgid "Search MusicBrainz, or upload if not found"
 msgstr "Искать в MusicBrainz, а если не найдено, загрузить"
+
+msgid "Search Wikipedia"
+msgstr "Искать в Википедии"
 
 msgid "Search again"
 msgstr "Искать снова"
@@ -8610,6 +8637,9 @@ msgstr "Поиск в {} с раундами замен. Больше ничег
 
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "Поиск в MusicBrainz исполнителей {genre}…"
+
+msgid "Searching Wikipedia…"
+msgstr "Поиск в Википедии…"
 
 msgid "Searching for devices…"
 msgstr "Поиск устройств…"
@@ -9690,6 +9720,9 @@ msgstr ""
 
 msgid "The beets task was cancelled."
 msgstr ""
+
+msgid "The biography could not be saved."
+msgstr "Не удалось сохранить биографию."
 
 msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
 msgstr "Встроенный тест воспроизводит четыре трека с разной разрядностью и частотой дискретизации (16/44.1, 24/44.1, 24/96, 24/192), чтобы вы увидели, как переключается DAC. Каждый из них — самый часто воспроизводимый трек вашей библиотеки в этом формате, а если такого нет, — сгенерированный тестовый сигнал. Если хотите использовать собственную очередь, сначала добавьте по одному треку каждого вида, чтобы проверить все частоты."
@@ -11431,6 +11464,9 @@ msgstr ""
 msgid "Use my current queue"
 msgstr "Использовать текущую очередь"
 
+msgid "Use the automatic one"
+msgstr "Использовать автоматическую"
+
 msgid "Use the default"
 msgstr "Использовать по умолчанию"
 
@@ -11737,6 +11773,9 @@ msgstr "Кто платит"
 msgid "Who the records are credited to"
 msgstr "Кому приписаны записи"
 
+msgid "Wikipedia has no article for this artist."
+msgstr "В Википедии нет статьи об этом исполнителе."
+
 msgid "Window system"
 msgstr "Оконная система"
 
@@ -11841,6 +11880,9 @@ msgstr "Автор"
 
 msgid "Writing reviewed changes…"
 msgstr ""
+
+msgid "Written by you"
+msgstr "Написано вами"
 
 msgid "Wrong lyric"
 msgstr "Неверный текст"

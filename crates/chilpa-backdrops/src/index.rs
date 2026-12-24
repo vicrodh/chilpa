@@ -34,10 +34,10 @@ impl Index {
             .map(|entry| entry.addresses.clone())
     }
 
-    /// Thirty days for pictures, one day for none, ten minutes for an error.
+    /// Sixty days for pictures, thirty for none, ten minutes for an error.
     pub(crate) fn put(&mut self, key: String, addresses: Vec<String>, transient: bool) {
         let kept = self.entries.iter().position(|entry| entry.key == key).and_then(|at| self.entries.remove(at));
-        let lifetime = if transient { 600 } else if addresses.is_empty() { DAY } else { 30 * DAY };
+        let lifetime = if transient { 600 } else if addresses.is_empty() { 30 * DAY } else { 60 * DAY };
         // An error does not forget the pictures an earlier answer named.
         let addresses = if transient { kept.map(|entry| entry.addresses).unwrap_or_default() } else { addresses };
         self.entries.push_back(Entry { key, expires: now().saturating_add(lifetime), addresses });
@@ -84,7 +84,7 @@ mod tests {
         let index = Index::open(path);
         assert_eq!(index.get("a", false).unwrap(), ["https://fanart.tv/1.jpg"]);
         assert_eq!(index.get("b", false), Some(Vec::new()));
-        let later = now() + 31 * DAY;
+        let later = now() + 61 * DAY;
         assert_eq!(index.at("a", false, later), None);
         assert!(index.at("a", true, later).is_some());
         assert_eq!(index.at("b", true, later), None);

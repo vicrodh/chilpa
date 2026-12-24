@@ -147,20 +147,27 @@ fn similar_in(reply: &Value) -> Vec<(String, String)> {
 
 /// What Last.fm says of an artist: a short biography, where it came from,
 /// and the artists it holds similar, most alike first. `None` when it does
-/// not know the artist or the network is not there.
-pub(crate) fn artist_info(name: &str) -> Option<ArtistInfo> {
+/// not know the artist; an error when it could not be asked.
+pub(crate) fn artist_info(name: &str) -> Result<Option<ArtistInfo>, ()> {
     let mut params = Map::new();
     params.insert("artist".into(), json!(name));
     params.insert("autocorrect".into(), json!("1"));
-    let reply = call("artist.getInfo", params).ok()?;
-    let artist = reply.get("artist")?;
+    let (status, body) = send("artist.getInfo", params).map_err(|_| ())?;
+    info_in(status, &body)
+}
+
+/// An `artist.getInfo` reply. Error 6 is an artist Last.fm does not know;
+/// any other refusal says nothing of the artist.
+fn info_in(status: u64, reply: &Value) -> Result<Option<ArtistInfo>, ()> {
+    if reply["error"] == 6 { return Ok(None); }
+    let Some(artist) = reply.get("artist").filter(|_| (200..300).contains(&status)) else { return Err(()) };
     let summary = artist.pointer("/bio/summary").and_then(Value::as_str).unwrap_or_default();
     // The summary ends in an anchor back to Last.fm; the text is what is
     // before it.
     let bio = summary.split("<a ").next().unwrap_or_default().trim().to_string();
     let similar = artist.pointer("/similar/artist").and_then(Value::as_array).into_iter().flatten()
         .filter_map(|a| a["name"].as_str()).map(str::to_string).collect();
-    Some(ArtistInfo { bio, similar, url: artist["url"].as_str().unwrap_or_default().to_string() })
+    Ok(Some(ArtistInfo { bio, similar, url: artist["url"].as_str().unwrap_or_default().to_string() }))
 }
 
 pub(crate) struct ArtistInfo {
@@ -178,8 +185,9 @@ fn largest_image(reply: &Value) -> Option<String> {
     (!url.contains("2a96cbd8b46e442fc41c2b86b821562f")).then(|| url.to_string())
 }
 
-/// One method through the proxy, with its parameters as JSON.
-fn call(method: &str, params: Map<String, Value>) -> Result<Value, Failure> {
+/// One method through the proxy, with its parameters as JSON: the status
+/// and the body it came with.
+fn send(method: &str, params: Map<String, Value>) -> Result<(u64, Value), Failure> {
     let request = json!({
         "url": format!("{PROXY}/{method}"),
         "method": "POST",
@@ -194,6 +202,12 @@ fn call(method: &str, params: Map<String, Value>) -> Result<Value, Failure> {
     }
     let status = reply.get("status").and_then(Value::as_u64).unwrap_or(0);
     let body: Value = reply.get("body").and_then(Value::as_str).and_then(|b| serde_json::from_str(b).ok()).unwrap_or_default();
+    Ok((status, body))
+}
+
+/// The same, with what Last.fm or the proxy refused as a failure.
+fn call(method: &str, params: Map<String, Value>) -> Result<Value, Failure> {
+    let (status, body) = send(method, params)?;
     if let Some(code) = body.get("error").and_then(Value::as_i64) {
         let message = body.get("message").and_then(Value::as_str).unwrap_or_default();
         return Err(failure(code, message));
@@ -222,6 +236,16 @@ mod tests {
             listened_at: at,
             ..Listen::default()
         }
+    }
+
+    #[test]
+    fn only_an_artist_not_known_is_an_answer_without_one() {
+        assert!(matches!(info_in(404, &json!({"error": 6, "message": "The artist you supplied could not be found"})), Ok(None)));
+        for (status, body) in [(200, json!({"error": 8})), (403, json!({"error": "bad signature"})), (404, Value::Null), (200, Value::Null)] {
+            assert!(info_in(status, &body).is_err(), "{status} {body}");
+        }
+        let found = info_in(200, &json!({"artist": {"bio": {"summary": "Singer. <a href=\"x\">More</a>"}}}));
+        assert_eq!(found.ok().flatten().map(|info| info.bio).as_deref(), Some("Singer."));
     }
 
     #[test]

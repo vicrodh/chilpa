@@ -5,8 +5,8 @@ use chilpa_backdrops::{Backdrops, Host};
 pub use chilpa_backdrops::Request as BackdropRequest;
 use std::{path::PathBuf, sync::OnceLock};
 
-/// The toggle under Integrations. On until it is turned off.
-pub(crate) const SHOWN: &str = "integrations.artistBackgrounds";
+/// The toggle under Appearance. On until it is turned off.
+pub(crate) const SHOWN: &str = "appearance.artistBackgrounds";
 
 struct Lent;
 impl Host for Lent {

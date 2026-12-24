@@ -15,6 +15,7 @@ Column {
     property string source
     property string artist
     property bool inLibrary: false
+    property bool contrasted: false
     // How many tracks and records the listener keeps of the artist there.
     property int kept: 0
     // The installed sources with artist pages: [{ id, name }].
@@ -26,6 +27,7 @@ Column {
     SegmentedControl {
         objectName: "artistSource"
         anchors.right: parent.right
+        contrasted: switches.contrasted
         visible: switches.sources.length > 0
         options: [{ text: "Chilpa" }].concat(switches.sources.map(s => ({ text: s.name })))
         current: switches.source === "" ? 0 : 1 + switches.sources.findIndex(s => s.id === switches.source)
@@ -41,6 +43,7 @@ Column {
     SegmentedControl {
         objectName: "artistShelf"
         anchors.right: parent.right
+        contrasted: switches.contrasted
         visible: switches.source !== ""
         options: [{ text: I18n.tr("From catalog", I18n.rev) }, { text: I18n.tr("In library", I18n.rev), count: switches.kept }]
         current: switches.inLibrary ? 1 : 0

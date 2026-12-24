@@ -44,6 +44,8 @@ chilpa-repertoire.workspace = true
 # The portrait of an artist and the picture behind a person's page; this
 # crate lends them the network.
 chilpa-portraits.workspace = true
+# What the network said of each artist, kept between runs.
+chilpa-artist-notes.workspace = true
 chilpa-backdrops.workspace = true
 # My servers' protocols (ADR-017).
 chilpa-servers.workspace = true

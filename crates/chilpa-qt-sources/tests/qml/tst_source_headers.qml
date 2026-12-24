@@ -160,6 +160,7 @@ TestCase {
         const at = text => { plain.text = text; return plain.implicitWidth + 2 }
         compare(preview.linkAt(at("See "), preview.height / 4), "https://x/?a=1&b=2")
         compare(preview.linkAt(at("See one and "), preview.height / 4), "https://y/?c=1&d=2")
+        compare(TextLinks.words("Beyonc&eacute;&#8217;s <a href='x'>band</a><br/>R&amp;B &#x2014; &amp;eacute; &bogus;"), "Beyoncé’s band\nR&B — &eacute; &bogus;")
         const linked = TextLinks.styled('<a href="artist:1">A</a> and <a href=\'artist:2\'>B</a>', "artist:2", "white", "red")
         compare(linked, '<a href="artist:1"><font color="white">A</font></a> and <a href="artist:2"><font color="red">B</font></a>', "the hovered link takes its color")
     }

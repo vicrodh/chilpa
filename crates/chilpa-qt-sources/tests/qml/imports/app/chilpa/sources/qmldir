@@ -5,3 +5,4 @@ singleton PlaylistImport 1.0 PlaylistImport.qml
 singleton OpenMedia 1.0 OpenMedia.qml
 
 PluginCenterModel 1.0 PluginCenterModel.qml
+singleton ArtistTexts 1.0 ArtistTexts.qml

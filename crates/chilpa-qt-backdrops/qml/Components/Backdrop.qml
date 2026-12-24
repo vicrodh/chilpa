@@ -5,8 +5,9 @@ import app.chilpa.backdrops
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
 // The wide picture behind the head of a person's page. It is loudest at the
-// top right; under the text, on the left, and at its lower edge the page's
-// own color covers it, so the words keep the contrast they have without it.
+// top right, and the page's own color covers it enough everywhere for the
+// words of a head drawn as `contrasted`, an album header's, to be read. A
+// light theme's ink is a gray and not black: its picture is paler.
 // Nothing is asked for while the page is hidden or the setting is off.
 Item {
     id: root
@@ -17,7 +18,7 @@ Item {
     property bool own: false
     property bool shown: visible
     // The dynamic background already fills the window: one or the other.
-    readonly property bool wanted: shown && name !== "" && !Theme.ambient && Prefs.rev >= 0 && SettingsModel.kept("integrations.artistBackgrounds") !== "false"
+    readonly property bool wanted: shown && name !== "" && !Theme.ambient && Prefs.rev >= 0 && SettingsModel.kept("appearance.artistBackgrounds") !== "false"
     readonly property bool ready: picture.status === Image.Ready
     readonly property color page: Theme.color.surfaceWindow
     enabled: false
@@ -50,8 +51,8 @@ Item {
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: Qt.alpha(root.page, 0.92) }
-                GradientStop { position: 0.55; color: Qt.alpha(root.page, 0.86) }
-                GradientStop { position: 1.0; color: Qt.alpha(root.page, 0.35) }
+                GradientStop { position: 0.55; color: Qt.alpha(root.page, Theme.dark ? 0.82 : 0.88) }
+                GradientStop { position: 1.0; color: Qt.alpha(root.page, Theme.dark ? 0.7 : 0.82) }
             }
         }
         Rectangle {

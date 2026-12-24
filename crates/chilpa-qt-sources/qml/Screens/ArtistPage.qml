@@ -77,9 +77,16 @@ Item {
     function jump(id) {
         sectionPosition.jump(id, blockOf(id))
     }
+    // "About" follows the biography the page shows, the listener's own first.
+    readonly property var jumps: {
+        const kept = ArtistTexts.kept(header.title || "", ArtistTexts.rev)
+        const bio = kept === "" ? header.description || "" : JSON.parse(kept).text
+        const rest = (about.jump || []).filter(entry => entry.id !== "about")
+        return bio.trim() === "" ? rest : [{ id: "about", title: I18n.tr("About", I18n.rev) }].concat(rest)
+    }
     // The last block the page scrolled past is the one the bar marks.
     readonly property string activeJump: {
-        let active = (about.jump || []).length > 0 && about.jump[0].id === "about" ? "about" : ""
+        let active = jumps.length > 0 && jumps[0].id === "about" ? "about" : ""
         for (let i = 0; i < blocks.count; i++) {
             const item = blocks.itemAt(i)
             if (item && item.visible && column.y + item.y - Metrics.jumpOffset - Metrics.gap2 <= flick.contentY) active = item.section.key || item.section.id
@@ -99,7 +106,7 @@ Item {
             viewportHovered: pageHover.hovered
         }
         HoverHandler { id: pageHover; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad }
-        Backdrop { width: flick.width; height: Metrics.backdropHeight; name: page.name; mbid: page.header.mbid || ""; own: page.local; shown: page.presented && page.visible }
+        Backdrop { id: wide; width: flick.width; height: Metrics.backdropHeight; name: page.name; mbid: page.header.mbid || ""; own: page.local; shown: page.presented && page.visible }
         Column {
             id: column
             x: Metrics.contentX; y: Metrics.contentTop
@@ -112,12 +119,12 @@ Item {
                 height: Math.max(Metrics.artistPortrait, item ? item.implicitHeight : 0)
                 active: page.presented
                 asynchronous: true
-                sourceComponent: Component { ArtistHeader { activeImages:page.visible && head.y + column.y + head.height > flick.contentY && head.y + column.y < flick.contentY + flick.height; info: page.header; local: page.local; networkOpen: page.networkOpen; networkEnabled: page.networkEnabled; sceneAvailable: page.networkEnabled && !!page.network.origin?.place && (page.network.origin?.tags || []).length > 0; onToggleNetwork: page.toggleNetwork(); onSceneRequested: page.askScene(); inLibrary: page.inLibrary; pageKey: page.key.startsWith("local artist:") ? "" : page.key; onLibraryChosen: (on) => page.inLibrary = on } }
+                sourceComponent: Component { ArtistHeader { contrasted: wide.ready; activeImages:page.visible && head.y + column.y + head.height > flick.contentY && head.y + column.y < flick.contentY + flick.height; info: page.header; local: page.local; networkOpen: page.networkOpen; networkEnabled: page.networkEnabled; sceneAvailable: page.networkEnabled && !!page.network.origin?.place && (page.network.origin?.tags || []).length > 0; onToggleNetwork: page.toggleNetwork(); onSceneRequested: page.askScene(); inLibrary: page.inLibrary; pageKey: page.key.startsWith("local artist:") ? "" : page.key; onLibraryChosen: (on) => page.inLibrary = on } }
                 ArtTile { id: preview; visible: !head.item; width: Math.min(Metrics.artistPortrait, head.width / 3); height: width; radius: width / 2; source: !page.local && page.header.plugin && page.header.image ? Sources.art(page.header.plugin,page.header.image,Library.remoteArtRev) : "" } // derived: one third of the header and a circular crop
                 Text { visible: !head.item; x: preview.width + Metrics.blockGap; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x; text: page.header.title || ""; font.pointSize: Type.display; font.weight: Type.bold; color: Theme.color.textPrimary }
             }
             BlacklistBanner { objectName: "artistBlacklistBanner"; width: parent.width; key: page.name; origin: page.key.startsWith("local artist:") ? "" : page.key }
-            ArtistContext { width: parent.width; info: page.header; networkEnabled: page.networkEnabled; onAboutRequested: page.toggleNetwork() }
+            ArtistContext { width: parent.width; contrasted: wide.ready; info: page.header; networkEnabled: page.networkEnabled; onAboutRequested: page.toggleNetwork() }
             // Where the jump bar sits when the page is at the top.
             Item { id: jumpSlot; width: parent.width; height: Metrics.jumpBar }
             Repeater {
@@ -200,7 +207,7 @@ Item {
         x: flick.x; width: flick.width
         y: Math.max(column.y + jumpSlot.y - flick.contentY, 0)
         pinned: y <= 0
-        entries: page.about.jump || []
+        entries: page.jumps
         active: page.activeJump
         onJump: (id) => page.jump(id)
     }

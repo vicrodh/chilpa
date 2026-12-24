@@ -3271,6 +3271,9 @@ msgstr ""
 msgid "Edit as text"
 msgstr ""
 
+msgid "Edit biography…"
+msgstr ""
+
 msgid "Edit folder"
 msgstr ""
 
@@ -3682,6 +3685,9 @@ msgid "Find a tag"
 msgstr ""
 
 msgid "Find covers"
+msgstr ""
+
+msgid "Find image"
 msgstr ""
 
 msgid "Find matches"
@@ -5256,6 +5262,9 @@ msgstr ""
 msgid "Looking at that address…"
 msgstr ""
 
+msgid "Looking for an image…"
+msgstr ""
+
 msgid "Looking for files…"
 msgstr ""
 
@@ -5721,6 +5730,9 @@ msgstr ""
 msgid "MusicBrainz composers"
 msgstr ""
 
+msgid "MusicBrainz is off in Settings"
+msgstr ""
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr ""
 
@@ -5949,6 +5961,9 @@ msgstr ""
 msgid "No albums in this selection"
 msgstr ""
 
+msgid "No answer. Try again later."
+msgstr ""
+
 msgid "No artists from this scene were found."
 msgstr ""
 
@@ -6049,6 +6064,9 @@ msgid "No grouping"
 msgstr ""
 
 msgid "No hardware format table is available for this route."
+msgstr ""
+
+msgid "No image found"
 msgstr ""
 
 msgid "No label"
@@ -7646,6 +7664,9 @@ msgstr ""
 msgid "Read equipment details"
 msgstr ""
 
+msgid "Read from Wikipedia. Save keeps it."
+msgstr ""
+
 msgid "Read from the selected endpoint"
 msgstr ""
 
@@ -8419,6 +8440,9 @@ msgstr ""
 msgid "Saved device selection"
 msgstr "Saved device selection"
 
+msgid "Saved empty, the page shows no biography."
+msgstr ""
+
 msgid "Saved for the displayed inspection. Refresh after changing equipment or configuration."
 msgstr "Saved for the displayed inspection. Refresh after changing equipment or configuration."
 
@@ -8504,6 +8528,9 @@ msgstr "Search"
 
 msgid "Search MusicBrainz, or upload if not found"
 msgstr "Search MusicBrainz, or upload if not found"
+
+msgid "Search Wikipedia"
+msgstr ""
 
 msgid "Search again"
 msgstr ""
@@ -8593,6 +8620,9 @@ msgid "Searched {}, with replacement rounds. Nothing more is asked until you cho
 msgstr ""
 
 msgid "Searching MusicBrainz for {genre} artists…"
+msgstr ""
+
+msgid "Searching Wikipedia…"
 msgstr ""
 
 msgid "Searching for devices…"
@@ -9668,6 +9698,9 @@ msgid "The beets task reached its time limit."
 msgstr ""
 
 msgid "The beets task was cancelled."
+msgstr ""
+
+msgid "The biography could not be saved."
 msgstr ""
 
 msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
@@ -11406,6 +11439,9 @@ msgstr ""
 msgid "Use my current queue"
 msgstr ""
 
+msgid "Use the automatic one"
+msgstr ""
+
 msgid "Use the default"
 msgstr ""
 
@@ -11711,6 +11747,9 @@ msgstr ""
 msgid "Who the records are credited to"
 msgstr ""
 
+msgid "Wikipedia has no article for this artist."
+msgstr ""
+
 msgid "Window system"
 msgstr "Window system"
 
@@ -11814,6 +11853,9 @@ msgid "Writer"
 msgstr ""
 
 msgid "Writing reviewed changes…"
+msgstr ""
+
+msgid "Written by you"
 msgstr ""
 
 msgid "Wrong lyric"

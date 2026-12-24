@@ -238,7 +238,8 @@ impl Library {
     }
 
     /// The records by someone else that an artist plays on -- the
-    /// compilations they are on -- newest first, with their play counts.
+    /// compilations they are on and the ones that credit them with a
+    /// role -- newest first, with their play counts.
     pub fn albums_appearing(&self, artist: &str) -> rusqlite::Result<Vec<(StoredAlbum, usize)>> {
         let shown = self.blacklist_shown()?;
         let mut stmt = self.db.prepare(&format!(
@@ -252,12 +253,14 @@ impl Library {
                            WHERE t.album_id = a.id AND t.present = 1{} AND
                            (t.artist = ?1 COLLATE NOCASE OR t.album_credit = ?1 COLLATE NOCASE
                             OR EXISTS (SELECT 1 FROM credit_parts p
-                                       WHERE p.name = ?1 AND p.credit IN (trim(t.artist), trim(t.album_credit)))))
+                                       WHERE p.name = ?1 AND p.credit IN (trim(t.artist), trim(t.album_credit)))
+                            OR t.id IN ({})))
              ORDER BY a.year DESC, a.title_key"),
             shown.album("a"),
-            shown.track("t")
+            shown.track("t"),
+            super::performers::credited("?1")
         ))?;
-        let rows = stmt.query_map(params![artist], |r| {
+        let rows = stmt.query_map(params![artist.trim()], |r| {
             Ok((
                 StoredAlbum {
                     id: r.get(0)?,
@@ -1005,6 +1008,19 @@ mod compilation_tests {
         let on: Vec<i64> = lib.albums_appearing("aimer").unwrap().into_iter().map(|(a, _)| a.id).collect();
         assert_eq!(on, [2], "not their own record");
         assert!(lib.albums_appearing("Various Artists").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_soloist_appears_on_the_records_that_credit_them_and_has_their_tracks() {
+        let lib = shelf();
+        lib.db.execute_batch("INSERT INTO track_credits(track_id, entity_key, name, role) VALUES (21, 'stephen shingles', 'Stephen Shingles', 'soloist'),
+            (10, 'aimer', 'Aimer', 'performer')").unwrap();
+        let on = |name: &str| lib.albums_appearing(name).unwrap().into_iter().map(|(album, _)| album.id).collect::<Vec<_>>();
+        assert_eq!(on("Stephen Shingles"), [2]);
+        assert_eq!(on("Aimer"), [2], "their own record stays out");
+        let filter = crate::store::browse::Filter { credited: Some("Stephen Shingles".into()), ..Default::default() };
+        let tracks = lib.browse_tracks(&filter, crate::store::browse::TrackOrder::Artist, 10).unwrap();
+        assert_eq!(tracks.iter().map(|track| track.id).collect::<Vec<_>>(), [21]);
     }
 }
 

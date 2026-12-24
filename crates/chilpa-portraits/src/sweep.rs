@@ -3,14 +3,12 @@
 //! nobody, so a sweep cut short goes on where it was the next time.
 use super::{resolve, Job, Portraits};
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex};
-use std::time::Duration;
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
-/// People in a row nobody could say anything of before the sweep gives up:
-/// the service is down, and the next sweep tries again.
+/// People in a row nobody could say anything of: the service is down, and
+/// the sweep rests before it goes on. It ends after some of those rests.
 const SILENT: usize = 5;
-/// The rest after a person the network was asked about: the window and the
-/// scrobbler share the services' and the proxy's allowance.
-const REST: Duration = Duration::from_millis(1_500);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Progress { pub running: bool, pub done: usize, pub total: usize, pub found: usize }
@@ -36,20 +34,31 @@ impl Portraits {
         let spawned = std::thread::Builder::new().name("chilpa-portrait-sweep".into()).spawn(move || {
             let names = names();
             tell(&|progress| progress.total = names.len());
-            let mut silent = 0;
-            for name in names {
+            let (rest, outage, outages) = lent.0.rests();
+            let wait = |time: Duration| {
+                let until = Instant::now() + time;
+                while going.load(Ordering::Acquire) && Instant::now() < until { std::thread::sleep(Duration::from_millis(100).min(time)); }
+            };
+            // Whoever was asked for while the service was down goes once more, at the end.
+            let mut names: VecDeque<(String, bool)> = names.into_iter().map(|name| (name, false)).collect();
+            let (mut silent, mut down) = (0, 0);
+            while let Some((name, second)) = names.pop_front() {
                 while going.load(Ordering::Acquire) && !queue.jobs.lock().unwrap_or_else(|error| error.into_inner()).is_empty() {
                     std::thread::sleep(Duration::from_millis(200));
                 }
                 if !going.load(Ordering::Acquire) || !lent.0.allowed() { break; }
-                let job = Job { name: name.trim().into(), id: String::new(), alive: going.clone(), done: Box::new(|_| {}) };
+                let job = Job { name: name.trim().into(), id: String::new(), alive: going.clone(), again: false, done: Box::new(|_| {}) };
                 let known = lent.1.get(&job.key(), false).is_some();
                 let (image, busy) = resolve(&job, lent.0.as_ref(), &lent.1);
-                silent = if busy { silent + 1 } else { 0 };
-                if silent == SILENT { break; }
-                tell(&|progress| { progress.done += 1; progress.found += usize::from(!image.path.is_empty()); });
-                let until = std::time::Instant::now() + REST;
-                while !known && going.load(Ordering::Acquire) && std::time::Instant::now() < until { std::thread::sleep(Duration::from_millis(100)); }
+                if busy && !second { names.push_back((name, true)); }
+                else { tell(&|progress| { progress.done += 1; progress.found += usize::from(!image.path.is_empty()); }); }
+                if known { continue; }
+                (silent, down) = if busy { (silent + 1, down) } else { (0, 0) };
+                if silent == SILENT {
+                    if down == outages { break; }
+                    (silent, down) = (0, down + 1);
+                    wait(outage);
+                } else { wait(rest); }
             }
             tell(&|progress| progress.running = false);
         });
@@ -80,12 +89,13 @@ mod tests {
         fn http(&self) -> Box<dyn Http> { Box::new(Wire(self.up, self.asked.clone())) }
         fn kept(&self, _: &str) -> Option<String> { None }
         fn keep(&self, _: &str, _: &[String]) -> Option<String> { None }
+        fn rests(&self) -> (Duration, Duration, usize) { (Duration::ZERO, Duration::from_millis(5), 1) }
         fn index(&self) -> std::path::PathBuf { self.folder.join("portraits.db") }
     }
     fn swept(portraits: &Portraits, names: &[&str]) -> Progress {
         let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
         let sweep = portraits.sweep(move || names);
-        for _ in 0..600 {
+        for _ in 0..1_200 {
             if !sweep.progress().running { return sweep.progress(); }
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -104,11 +114,13 @@ mod tests {
     }
 
     #[test]
-    fn a_service_that_is_down_ends_the_sweep() {
+    fn a_service_that_stays_down_ends_the_sweep_after_its_rests() {
         let folder = tempfile::tempdir().unwrap();
-        let portraits = Portraits::new(Box::new(Fake { up: false, folder: folder.path().into(), asked: Arc::default() }));
+        let asked = Arc::new(Mutex::new(0));
+        let portraits = Portraits::new(Box::new(Fake { up: false, folder: folder.path().into(), asked: asked.clone() }));
         let names: Vec<String> = (0..40).map(|n| format!("Artist {n}")).collect();
         let progress = swept(&portraits, &names.iter().map(String::as_str).collect::<Vec<_>>());
-        assert_eq!((progress.running, progress.done, progress.total), (false, SILENT - 1, 40));
+        assert_eq!((progress.running, progress.done, progress.total), (false, 0, 40));
+        assert!(*asked.lock().unwrap() >= SILENT * 2, "it rested once and went on");
     }
 }

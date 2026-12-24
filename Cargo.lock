@@ -502,6 +502,7 @@ dependencies = [
  "avif-parse",
  "base64 0.22.1",
  "chilpa-appkit",
+ "chilpa-artist-notes",
  "chilpa-audio",
  "chilpa-auth",
  "chilpa-backdrops",
@@ -570,6 +571,17 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "souvlaki",
+]
+
+[[package]]
+name = "chilpa-artist-notes"
+version = "0.1.5"
+dependencies = [
+ "chilpa-meta",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

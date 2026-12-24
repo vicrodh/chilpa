@@ -16,6 +16,7 @@ Button {
     // A right click, or the menu key, on a composer or a genre: where its menu opens.
     signal menuRequested(real x, real y)
     readonly property url picture: personCard && portrait.item && portrait.item.ready ? portrait.item.source : ""
+    readonly property var person: personCard ? portrait.item : null
     readonly property bool recording: entry.kind === "recording"
     readonly property bool genre: entry.kind === "genre"
     readonly property bool composer: entry.kind === "composer"

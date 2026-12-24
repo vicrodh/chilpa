@@ -3271,6 +3271,9 @@ msgstr "Bewerken"
 msgid "Edit as text"
 msgstr "Als tekst bewerken"
 
+msgid "Edit biography…"
+msgstr "Biografie bewerken…"
+
 msgid "Edit folder"
 msgstr "Map bewerken"
 
@@ -3683,6 +3686,9 @@ msgstr "Tag zoeken"
 
 msgid "Find covers"
 msgstr "Hoezen zoeken"
+
+msgid "Find image"
+msgstr "Afbeelding zoeken"
 
 msgid "Find matches"
 msgstr "Overeenkomsten zoeken"
@@ -5256,6 +5262,9 @@ msgstr "Opgezocht in je bronnen"
 msgid "Looking at that address…"
 msgstr "Dat adres wordt gecontroleerd…"
 
+msgid "Looking for an image…"
+msgstr "Afbeelding zoeken…"
+
 msgid "Looking for files…"
 msgstr "Bestanden zoeken…"
 
@@ -5721,6 +5730,9 @@ msgstr "MusicBrainz-artiesten"
 msgid "MusicBrainz composers"
 msgstr ""
 
+msgid "MusicBrainz is off in Settings"
+msgstr "MusicBrainz staat uit bij de instellingen"
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr "MusicBrainz staat uit bij Integraties"
 
@@ -5949,6 +5961,9 @@ msgstr "Geen albums gevonden"
 msgid "No albums in this selection"
 msgstr ""
 
+msgid "No answer. Try again later."
+msgstr "Geen antwoord. Probeer het later opnieuw."
+
 msgid "No artists from this scene were found."
 msgstr "Er zijn geen artiesten uit deze scène gevonden."
 
@@ -6050,6 +6065,9 @@ msgstr "Geen groepering"
 
 msgid "No hardware format table is available for this route."
 msgstr "Er is geen hardwareformaattabel beschikbaar voor dit pad."
+
+msgid "No image found"
+msgstr "Geen afbeelding gevonden"
 
 msgid "No label"
 msgstr "Geen label"
@@ -7646,6 +7664,9 @@ msgstr "Gelezen bij het openen van het geselecteerde eindpunt. Dit meet geen hoo
 msgid "Read equipment details"
 msgstr "Apparatuurdetails lezen"
 
+msgid "Read from Wikipedia. Save keeps it."
+msgstr "Van Wikipedia gelezen. Opslaan bewaart hem."
+
 msgid "Read from the selected endpoint"
 msgstr "Gelezen van het geselecteerde eindpunt"
 
@@ -8419,6 +8440,9 @@ msgstr "Opgeslagen als “{}”"
 msgid "Saved device selection"
 msgstr "Opgeslagen apparaatselectie"
 
+msgid "Saved empty, the page shows no biography."
+msgstr "Leeg opgeslagen toont de pagina geen biografie."
+
 msgid "Saved for the displayed inspection. Refresh after changing equipment or configuration."
 msgstr "Opgeslagen voor de getoonde inspectie. Vernieuw na wijzigingen aan apparatuur of configuratie."
 
@@ -8504,6 +8528,9 @@ msgstr "Zoeken"
 
 msgid "Search MusicBrainz, or upload if not found"
 msgstr "Zoeken in MusicBrainz, of uploaden als er niets is"
+
+msgid "Search Wikipedia"
+msgstr "Zoeken op Wikipedia"
 
 msgid "Search again"
 msgstr "Opnieuw zoeken"
@@ -8594,6 +8621,9 @@ msgstr "{} doorzocht, met vervangrondes. Er wordt niets meer gevraagd tot je kie
 
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "In MusicBrainz zoeken naar {genre} artiesten…"
+
+msgid "Searching Wikipedia…"
+msgstr "Zoeken op Wikipedia…"
 
 msgid "Searching for devices…"
 msgstr "Zoeken naar apparaten…"
@@ -9669,6 +9699,9 @@ msgstr ""
 
 msgid "The beets task was cancelled."
 msgstr ""
+
+msgid "The biography could not be saved."
+msgstr "De biografie kon niet worden opgeslagen."
 
 msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
 msgstr "De ingebouwde test speelt vier nummers af met verschillende bitdieptes en samplefrequenties (16/44.1, 24/44.1, 24/96, 24/192), zodat je je DAC kunt zien schakelen. Elk is het meest afgespeelde nummer van je bibliotheek in dat formaat, of een gegenereerd testsignaal als je er geen hebt. Wil je liever je eigen wachtrij gebruiken, voeg dan eerst van elk soort één nummer toe, zodat elke frequentie aan bod komt."
@@ -11406,6 +11439,9 @@ msgstr ""
 msgid "Use my current queue"
 msgstr "Mijn huidige wachtrij gebruiken"
 
+msgid "Use the automatic one"
+msgstr "Automatische gebruiken"
+
 msgid "Use the default"
 msgstr "Standaard gebruiken"
 
@@ -11711,6 +11747,9 @@ msgstr "Wie betaalt"
 msgid "Who the records are credited to"
 msgstr "Aan wie de albums worden toegeschreven"
 
+msgid "Wikipedia has no article for this artist."
+msgstr "Wikipedia heeft geen artikel over deze artiest."
+
 msgid "Window system"
 msgstr "Venstersysteem"
 
@@ -11815,6 +11854,9 @@ msgstr "Auteur"
 
 msgid "Writing reviewed changes…"
 msgstr ""
+
+msgid "Written by you"
+msgstr "Door jou geschreven"
 
 msgid "Wrong lyric"
 msgstr "Onjuiste songtekst"

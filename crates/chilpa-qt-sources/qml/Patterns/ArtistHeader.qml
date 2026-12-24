@@ -24,6 +24,10 @@ Item {
     property bool networkOpen: false
     // Showing what the listener keeps of the artist in its source.
     property bool inLibrary: false
+    // Over a picture, an album header's inks; a light theme keeps its own dark one.
+    property bool contrasted: false
+    readonly property color ink: contrasted && Theme.dark ? Theme.color.backdropText : Theme.color.textPrimary
+    readonly property color quiet: !contrasted ? Theme.color.textSecondary : Theme.dark ? Theme.color.backdropTextMuted : Theme.color.textPrimary
     signal toggleNetwork()
     signal sceneRequested()
     property bool sceneAvailable: false
@@ -35,7 +39,16 @@ Item {
     function showBiography() { biography.active = true; biography.item.open() }
     readonly property var sourceInfo: (JSON.parse(Sources.snapshot || "{}").panels || []).find(p => p.id === info.plugin) || ({name: info.plugin || ""})
     readonly property var validLinks: (info.links || []).filter(l => /^https?:\/\//.test(l.url || ""))
-    readonly property string bio: info.description || ""
+    // The biography the listener keeps wins over the network's, an empty one too.
+    readonly property string kept: ArtistTexts.kept(info.title || "", ArtistTexts.rev)
+    readonly property var own: kept === "" ? null : JSON.parse(kept)
+    readonly property string bio: own ? own.text : info.description || ""
+    // What the listener keeps is plain text; the network's brings its links.
+    function drawn(text, hovered, color) { return own ? TextLinks.plain(text) : TextLinks.render(text, hovered, color, Theme.color.accentHover) }
+    function editBiography() {
+        biographyEditor.active = true
+        biographyEditor.item.edit(info.title || "", own ? bio : TextLinks.words(bio), own !== null, own ? own.source : info.description_source || "", own ? own.url : info.description_url || "")
+    }
     // At most 360 characters, cut at the last space, with an ellipsis.
     readonly property string bioShort: {
         if (bio.length <= Metrics.bioChars) return bio
@@ -81,6 +94,7 @@ Item {
             portraitMenu.active = true
             portraitMenu.item.custom = portrait.custom.toString() !== ""
             portraitMenu.item.showing = portrait.ready
+            portraitMenu.item.findable = portrait.findable
             portraitMenu.item.address = /^https?:\/\//.test(header.info.image || "") ? header.info.image : ""
             portraitMenu.item.popupAt(at.x, at.y)
         }
@@ -93,6 +107,9 @@ Item {
         parent: header
         kind: "artist"
         onPictureAsked: Artwork.chooseArtist(header.info.title || "")
+        onFind: portrait.look()
+        extras: [{ text: I18n.tr("Edit biography…", I18n.rev), glyph: Icons.pencil, id: "biography" }]
+        onExtra: header.editBiography()
         onForget: Artwork.forgetArtist(header.info.title || "")
         onView: header.showPicture()
         onSave: Artwork.saveArtist(header.info.title || "", portrait.source)
@@ -107,6 +124,7 @@ Item {
         anchors.right: parent.right
         y: body.y
         z: 1
+        contrasted: header.contrasted
         source: header.local ? "" : header.info.plugin || ""
         artist: header.info.title || ""
         inLibrary: header.inLibrary
@@ -122,21 +140,21 @@ Item {
         Row {
             visible: !header.local; spacing: Metrics.gap6
             SourceIcon { sourceInfo: ({icon: header.sourceInfo.icon_image || header.sourceInfo.icon || ""}) }
-            Text { text: header.sourceInfo.name || ""; textFormat: Text.PlainText; color: Theme.color.textSecondary; font.pointSize: Type.meta }
+            Text { text: header.sourceInfo.name || ""; textFormat: Text.PlainText; color: header.quiet; font.pointSize: Type.meta }
         }
-        Text { width: parent.width - header.switchesRoom; text: header.info.title || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pointSize: Type.display; font.weight: Type.bold; color: Theme.color.textPrimary }
+        Text { width: parent.width - header.switchesRoom; text: header.info.title || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pointSize: Type.display; font.weight: Type.bold; color: header.ink }
         // What the artist does, when the source says: composer, producer...
-        Text { width: parent.width - header.switchesRoom; visible: text !== ""; text: (header.info.roles || []).join(" · "); textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pointSize: Type.meta; color: Theme.color.textSecondary }
+        Text { width: parent.width - header.switchesRoom; visible: text !== ""; text: (header.info.roles || []).join(" · "); textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pointSize: Type.meta; color: header.quiet }
         Text {
             id: description
             width: parent.width; visible: header.bio !== ""
-            text: TextLinks.render(header.bioShort, hoveredLink, color, Theme.color.accentHover); textFormat: Text.RichText; wrapMode: Text.WordWrap
-            font.pointSize: Type.meta; color: Theme.color.textSecondary
+            text: header.drawn(header.bioShort, hoveredLink, color); textFormat: Text.RichText; wrapMode: Text.WordWrap
+            font.pointSize: Type.meta; color: header.quiet
             onLinkActivated: (link) => header.follow(link)
         }
         Text {
             visible: header.bioShort !== header.bio
-            text: I18n.tr("Read more", I18n.rev); font.pointSize: Type.meta; color: hover.hovered ? Theme.color.accentHover : Theme.color.accent
+            text: I18n.tr("Read more", I18n.rev); font.pointSize: Type.meta; color: hover.hovered ? Theme.color.accentHover : header.contrasted ? header.ink : Theme.color.accent
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: header.showBiography() }
         }
@@ -144,7 +162,7 @@ Item {
             width: parent.width; spacing: Metrics.gap12
             FavoriteButton {
                 clock: Pulse
-                objectName: "followAction"; round: true; size: Metrics.button32; glyph: header.favorite ? Icons.heartFilled : Icons.heart; filled: header.favorite; checked: header.favorite; heart: true
+                objectName: "followAction"; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32; glyph: header.favorite ? Icons.heartFilled : Icons.heart; filled: header.favorite; checked: header.favorite; heart: true
                 enabled: header.local || !!header.info.ref
                 busy: !header.local && Sources.favoritePending(header.info.plugin || "", header.info.ref || "", Sources.revision)
                 tip: header.favorite ? I18n.tr("Unfollow", I18n.rev) : I18n.tr("Follow", I18n.rev)
@@ -152,7 +170,7 @@ Item {
                     : Sources.command("native", header.info.plugin, JSON.stringify({action:"favorite",ref:header.info.ref,on:!header.favorite}))
             }
             IconButton {
-                id: radio; objectName: "radioAction"; visible: !!header.info.radio_id || !!header.info.mix_id; round: true; size: Metrics.button32
+                id: radio; objectName: "radioAction"; visible: !!header.info.radio_id || !!header.info.mix_id; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32
                 glyph: Lucide.radio; iconFamily: Lucide.font; tip: I18n.tr("Artist radio", I18n.rev)
                 // One source makes a radio and a mix: the button offers both.
                 onClicked: { if (header.info.mix_id && header.info.radio_id) { radioMenu.active = true; radioMenu.item.open() } else AlbumActions.play(header.info.radio_id || header.info.mix_id, false) }
@@ -166,15 +184,15 @@ Item {
                 }
             }
             IconButton {
-                objectName: "networkAction"; visible: header.networkEnabled; round: true; size: Metrics.button32; glyph: SourceGlyphs.spiderWeb; iconFamily: SourceGlyphs.font; checked: header.networkOpen
+                objectName: "networkAction"; visible: header.networkEnabled; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32; glyph: SourceGlyphs.spiderWeb; iconFamily: SourceGlyphs.font; checked: header.networkOpen
                 tip: I18n.tr("About & connections", I18n.rev); onClicked: header.toggleNetwork()
             }
             // The scene and the artist's own links share the overflow menu;
             // hiding the artist, or showing it again, comes last.
             IconButton {
-                id: more; objectName: "moreAction"; visible: header.sceneAvailable || header.validLinks.length > 0 || (header.info.title || "") !== ""; round: true; size: Metrics.button32; glyph: Icons.dots; tip: I18n.tr("More", I18n.rev)
+                id: more; objectName: "moreAction"; visible: header.sceneAvailable || header.validLinks.length > 0 || (header.info.title || "") !== ""; round: true; tone: header.contrasted ? "overlay" : "secondary"; size: Metrics.button32; glyph: Icons.dots; tip: I18n.tr("More", I18n.rev)
                 onClicked: {
-                    const lead = (header.sceneAvailable ? [{text:I18n.tr("Artists from this scene", I18n.rev), scene:true}] : []).concat(header.validLinks.map(l => ({ text: l.title || l.url, url: l.url })))
+                    const lead = (header.sceneAvailable ? [{text:I18n.tr("Artists from this scene", I18n.rev), scene:true}] : []).concat(header.validLinks.map(l => ({ text: l.title || l.url, url: l.url })), [{text: I18n.tr("Edit biography…", I18n.rev), glyph: Icons.pencil, biography: true}])
                     const hide = {text: header.blacklisted ? I18n.tr("Show artist", I18n.rev) : I18n.tr("Blacklist artist", I18n.rev), glyph: SourceGlyphs.blindEye, family: SourceGlyphs.font, blacklist: true}
                     moreMenu.active = true; moreMenu.item.entries = lead.concat(lead.length > 0 ? [{separator: true}] : [], [hide]); moreMenu.item.open()
                 }
@@ -182,12 +200,13 @@ Item {
                     id: moreMenu; objectName: "artistMoreMenu"; active: false
                     sourceComponent: Component { Menu {
                     parent: more; y: more.height + Metrics.gap4
-                    onChosen: (index) => { if (entries[index].blacklist) Blacklist.toggleArtist(header.info.title || "", header.pageKey); else if (entries[index].scene) header.sceneRequested(); else { const url = entries[index].url; if (url) Qt.openUrlExternally(url) } }
+                    onChosen: (index) => { if (entries[index].biography) header.editBiography(); else if (entries[index].blacklist) Blacklist.toggleArtist(header.info.title || "", header.pageKey); else if (entries[index].scene) header.sceneRequested(); else { const url = entries[index].url; if (url) Qt.openUrlExternally(url) } }
                     } }
                 }
             }
         }
     }
+    Loader { id: biographyEditor; active: false; sourceComponent: Component { BiographyEditor {} } }
     Loader {
         id: biography
         active: false
@@ -200,10 +219,10 @@ Item {
             id: biographyContent
             width: parent.width; spacing: Metrics.gap12
             Text { id: biographyTitle; width: parent.width; text: header.info.title || ""; textFormat: Text.PlainText; font.pointSize: Type.titleSmall; color: Theme.color.textPrimary }
-            Text { width: parent.width; text: TextLinks.render(header.bio, hoveredLink, color, Theme.color.accentHover); textFormat: Text.RichText; wrapMode: Text.WordWrap; color: Theme.color.textSecondary; font.pointSize: Type.body; onLinkActivated: (link) => header.follow(link) }
+            Text { width: parent.width; text: header.drawn(header.bio, hoveredLink, color); textFormat: Text.RichText; wrapMode: Text.WordWrap; color: Theme.color.textSecondary; font.pointSize: Type.body; onLinkActivated: (link) => header.follow(link) }
             Text {
                 id: attribution; width: parent.width; textFormat: Text.PlainText; font.pointSize: Type.meta; color: Theme.color.textTertiary
-                text: [I18n.tr("Source: {}", I18n.rev).replace("{}", header.info.description_source || header.sourceInfo.name || ""), header.info.bio_updated ? I18n.tr("Updated {}", I18n.rev).replace("{}", header.info.bio_updated) : ""].filter(Boolean).join(" · ")
+                text: [I18n.tr("Source: {}", I18n.rev).replace("{}", header.own ? header.own.source || I18n.tr("Written by you", I18n.rev) : header.info.description_source || header.sourceInfo.name || ""), !header.own && header.info.bio_updated ? I18n.tr("Updated {}", I18n.rev).replace("{}", header.info.bio_updated) : ""].filter(Boolean).join(" · ")
             }
             PillButton { id: closeButton; text: I18n.tr("Close", I18n.rev); onClicked: dialog.close() }
         }

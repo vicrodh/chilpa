@@ -66,9 +66,9 @@ TestCase {
         const header = createTemporaryObject(headerOf, test, { pageKey: "local artist:Artist A", info: { title: "Artist A", radio_id: -1 } })
         verify(findChild(header, "moreAction").visible, "a name is enough for More")
         const menu = moreOf(header)
-        compare(menu.entries.map(entry => entry.text), ["Blacklist artist"])
-        compare(menu.entries[0].glyph, SourceGlyphs.blindEye)
-        menu.chosen(0)
+        compare(menu.entries.map(entry => entry.separator ? "-" : entry.text), ["Edit biography…", "-", "Blacklist artist"])
+        compare(menu.entries[2].glyph, SourceGlyphs.blindEye)
+        menu.chosen(2)
         compare(Blacklist.asked, ["artist:Artist A@local artist:Artist A"])
         menu.close()
     }
@@ -79,11 +79,8 @@ TestCase {
         const header = createTemporaryObject(headerOf, test, { pageKey: "fixture native:artist:7",
             info: { title: "Artist A", radio_id: -1, links: [{ title: "Site", url: "https://example.org" }] } })
         const menu = moreOf(header)
-        compare(menu.entries.length, 3)
-        compare(menu.entries[0].text, "Site")
-        verify(menu.entries[1].separator)
-        compare(menu.entries[2].text, "Show artist")
-        menu.chosen(2)
+        compare(menu.entries.map(entry => entry.separator ? "-" : entry.text), ["Site", "Edit biography…", "-", "Show artist"])
+        menu.chosen(3)
         compare(Blacklist.asked, ["artist:Artist A@fixture native:artist:7"])
         menu.close()
     }

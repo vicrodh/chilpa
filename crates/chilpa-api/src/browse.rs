@@ -1163,7 +1163,7 @@ impl Chilpa {
         let Some(lib) = self.library() else {
             return Vec::new();
         };
-        let f = Filter { performer: Some(name.to_string()), ..Filter::default() };
+        let f = crate::artist_library::performed(lib, name);
         lib.browse_tracks(&f, order, limit).unwrap_or_default().into_iter().map(row_of).collect()
     }
 

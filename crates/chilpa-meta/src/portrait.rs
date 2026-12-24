@@ -16,7 +16,7 @@ pub struct Portrait {
     pub license_url: String,
 }
 
-fn json(net: &Net, url: &str) -> Result<Value, Failure> {
+pub(crate) fn json(net: &Net, url: &str) -> Result<Value, Failure> {
     net.pace.wait();
     let reply = net.http.get(url, "application/json", Duration::from_secs(6), 1024 * 1024)
         .map_err(Failure::Unreachable)?;
@@ -41,7 +41,7 @@ pub fn unique(found: &Value, name: &str) -> Option<String> {
     (candidates.len() == 1 && candidates.contains(best.as_str())).then_some(best)
 }
 
-fn entity(artist: &Value) -> Option<String> {
+pub(crate) fn entity(artist: &Value) -> Option<String> {
     let entities: std::collections::HashSet<_> = artist["relations"].as_array()?.iter()
         .filter(|relation| relation["type"] == "wikidata")
         .filter_map(|relation| relation["url"]["resource"].as_str())

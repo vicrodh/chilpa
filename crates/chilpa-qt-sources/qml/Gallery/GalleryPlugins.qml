@@ -25,6 +25,7 @@ TitledFlow {
     MediaShowHeader { width: Metrics.confirmWidth; entry: ({title:"Show",subtitle:"Author",description:"A description of the show."}) }
     SourceDiscoveryControls { width: Metrics.confirmWidth; about: ({plugin:"preview",tab:"home",genres:[],shelves:[{id:"releases",title:"Releases",items:[]}]}) }
     AlbumInfoModal {}
+    BiographyEditor {}
     AlbumCreditRow { width: Metrics.confirmWidth; credit: ({title:"Song",artist:"Artist",performers:"Player, Guitar"}) }
     SourceRecordDetails { width: Metrics.confirmWidth }
     SourceSwitches { width: Metrics.confirmWidth; active: true }

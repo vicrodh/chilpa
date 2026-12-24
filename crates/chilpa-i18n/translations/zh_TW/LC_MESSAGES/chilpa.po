@@ -3276,6 +3276,9 @@ msgstr "編輯"
 msgid "Edit as text"
 msgstr "以純文字編輯"
 
+msgid "Edit biography…"
+msgstr "編輯簡介…"
+
 msgid "Edit folder"
 msgstr "編輯資料夾"
 
@@ -3687,6 +3690,9 @@ msgstr "尋找標籤"
 
 msgid "Find covers"
 msgstr "尋找封面"
+
+msgid "Find image"
+msgstr "尋找圖片"
 
 msgid "Find matches"
 msgstr "尋找符合項目"
@@ -5254,6 +5260,9 @@ msgstr "已在您的來源中尋找"
 msgid "Looking at that address…"
 msgstr "正在檢查該位址…"
 
+msgid "Looking for an image…"
+msgstr "正在尋找圖片…"
+
 msgid "Looking for files…"
 msgstr "正在尋找檔案…"
 
@@ -5719,6 +5728,9 @@ msgstr "MusicBrainz 演出者"
 msgid "MusicBrainz composers"
 msgstr ""
 
+msgid "MusicBrainz is off in Settings"
+msgstr "設定中已關閉 MusicBrainz"
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr "已在「整合」中關閉 MusicBrainz"
 
@@ -5947,6 +5959,9 @@ msgstr "未找到專輯"
 msgid "No albums in this selection"
 msgstr "此選取範圍內沒有專輯"
 
+msgid "No answer. Try again later."
+msgstr "沒有回應，請稍後再試。"
+
 msgid "No artists from this scene were found."
 msgstr "未找到此場景的演出者。"
 
@@ -6048,6 +6063,9 @@ msgstr "不分組"
 
 msgid "No hardware format table is available for this route."
 msgstr "此路徑無可用的硬體格式表。"
+
+msgid "No image found"
+msgstr "找不到圖片"
 
 msgid "No label"
 msgstr "無廠牌"
@@ -7643,6 +7661,9 @@ msgstr "在選取的端點開啟時讀取。這不會測量可聽輸出。"
 msgid "Read equipment details"
 msgstr "讀取設備詳細資訊"
 
+msgid "Read from Wikipedia. Save keeps it."
+msgstr "取自維基百科。按「儲存」即可保留。"
+
 msgid "Read from the selected endpoint"
 msgstr "從選取的端點讀取"
 
@@ -8412,6 +8433,9 @@ msgstr "已儲存為「{}」"
 msgid "Saved device selection"
 msgstr "已儲存的裝置選取內容"
 
+msgid "Saved empty, the page shows no biography."
+msgstr "若儲存為空白，頁面就不顯示簡介。"
+
 msgid "Saved for the displayed inspection. Refresh after changing equipment or configuration."
 msgstr "已為顯示的檢查進行儲存。更換設備或設定後請重新整理。"
 
@@ -8496,6 +8520,9 @@ msgstr "搜尋"
 
 msgid "Search MusicBrainz, or upload if not found"
 msgstr "搜尋 MusicBrainz，若找不到則上傳"
+
+msgid "Search Wikipedia"
+msgstr "搜尋維基百科"
 
 msgid "Search again"
 msgstr "重新搜尋"
@@ -8586,6 +8613,9 @@ msgstr "已搜尋 {}，並請求過替代建議。在你選擇之前不會再請
 
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "正在 MusicBrainz 中搜尋 {genre} 演出者…"
+
+msgid "Searching Wikipedia…"
+msgstr "正在搜尋維基百科…"
 
 msgid "Searching for devices…"
 msgstr "正在搜尋裝置…"
@@ -9656,6 +9686,9 @@ msgstr "beets 任務已達時間上限。"
 
 msgid "The beets task was cancelled."
 msgstr "beets 任務已取消。"
+
+msgid "The biography could not be saved."
+msgstr "無法儲存簡介。"
 
 msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
 msgstr "內建測試會播放四首涵蓋不同位元深度與取樣率（16/44.1、24/44.1、24/96、24/192）的曲目，方便你觀察 DAC 的切換狀態。每首皆為音樂庫中該格式最常播放的曲目，若無對應檔案則改用產生的測試訊號。若您想使用自己的佇列測試，請先加入每種格式各一首曲目，以確保測試所有取樣率。"
@@ -11389,6 +11422,9 @@ msgstr "納入碟片編排"
 msgid "Use my current queue"
 msgstr "使用我目前的佇列"
 
+msgid "Use the automatic one"
+msgstr "使用自動取得的簡介"
+
 msgid "Use the default"
 msgstr "使用預設值"
 
@@ -11693,6 +11729,9 @@ msgstr "誰付費"
 msgid "Who the records are credited to"
 msgstr "紀錄歸屬的製作人員"
 
+msgid "Wikipedia has no article for this artist."
+msgstr "維基百科沒有這位藝人的條目。"
+
 msgid "Window system"
 msgstr "視窗系統"
 
@@ -11797,6 +11836,9 @@ msgstr "創作者/詞曲作者"
 
 msgid "Writing reviewed changes…"
 msgstr "正在寫入已檢視的變更…"
+
+msgid "Written by you"
+msgstr "由你撰寫"
 
 msgid "Wrong lyric"
 msgstr "錯誤歌詞"

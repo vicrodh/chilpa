@@ -35,6 +35,7 @@ ENGINE = [
     "chilpa-repertoire",
     "chilpa-backdrops",
     "chilpa-portraits",
+    "chilpa-artist-notes",
     "chilpa-metadata-form",
     "chilpa-discord",
     "chilpa-bluos",

@@ -16,6 +16,23 @@ TestCase {
         resolver.source = "file:///automatic.jpg"
         compare(portrait.source.toString(), "file:///chosen.jpg")
     }
+    function test_a_missing_image_can_be_looked_for_and_says_how_it_went() {
+        const portrait = createTemporaryObject(maker, this, {name:"Artist"})
+        const resolver = findChild(portrait, "portraitResolver")
+        compare(portrait.findable, true)
+        compare(findChild(portrait, "portraitSearch"), null)
+        portrait.look()
+        compare(resolver.looks, 1)
+        compare(findChild(portrait, "portraitSearch").text, "Looking for an image…")
+        compare(portrait.findable, false, "one search at a time")
+        resolver.search = "missing"
+        compare(findChild(portrait, "portraitSearch").text, "No image found")
+        compare(portrait.findable, true)
+        findChild(portrait, "portraitSearchEnd").triggered()
+        tryVerify(() => findChild(portrait, "portraitSearch") === null)
+        portrait.chosen = "file:///chosen.jpg"
+        compare(portrait.findable, false, "nothing to look for")
+    }
     function test_offscreen_and_recycled_cards_cancel_metadata_and_release_images() {
         const portrait = createTemporaryObject(maker, this, {name:"First artist"})
         const resolver = findChild(portrait, "portraitResolver")

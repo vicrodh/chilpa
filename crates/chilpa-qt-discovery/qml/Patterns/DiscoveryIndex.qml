@@ -87,7 +87,7 @@ Item {
                 onMenuRequested: (x, y) => {
                     const at = mapToItem(parentView, x, y)
                     if (genre) genreMenu.popupAt(cell.modelData.key || "", at.x, at.y)
-                    else pictureMenu.popupAt(cell.modelData.name || "", picture, at.x, at.y)
+                    else pictureMenu.popupAt(cell.modelData.name || "", picture, at.x, at.y, person)
                 }
             }
         }

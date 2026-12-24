@@ -11,6 +11,9 @@
 //! it, who sounds alike -- comes from MusicBrainz, the servers that hold the
 //! artist and Last.fm, read once per artist in the background: `network`.
 
+mod texts;
+pub use texts::{BiographyAnswer, BiographyRequest};
+use chilpa_artist_notes::{now, Known, Notes};
 use chilpa_i18n as i18n;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -75,7 +78,7 @@ pub(crate) fn shape(document: &mut Value) {
         jump.push(json!({"id": "about", "title": i18n::t(i18n::mark("About"))}));
     }
     for shelf in document["shelves"].as_array().into_iter().flatten() {
-        let empty = shelf["items"].as_array().is_some_and(|items| items.is_empty()) && shelf["model"].is_null();
+        let empty = shelf["empty"] == true || shelf["items"].as_array().is_some_and(|items| items.is_empty()) && shelf["model"].is_null();
         if empty || shelf["sidebar"] == true { continue; }
         match shelf["role"].as_str() {
             Some("popular" | "release" | "appears") => jump.push(json!({"id": shelf["key"], "title": shelf["title"]})),
@@ -104,22 +107,6 @@ pub(crate) fn date_label(date: &chilpa_meta::artist::Date) -> String {
     }
 }
 
-/// What the network knows of one artist, as the page reads it.
-#[derive(Clone, Default)]
-pub(crate) struct Known {
-    pub loading: bool,
-    pub mbid: String,
-    pub origin: Option<chilpa_meta::artist::Origin>,
-    pub relationships: chilpa_meta::artist::Relationships,
-    /// The biography and the artists held similar: a server's that holds
-    /// the artist first, then Last.fm's for what it left empty.
-    pub bio: String,
-    pub bio_url: String,
-    /// Where the biography was read: the server's name, or Last.fm.
-    pub bio_source: String,
-    pub similar: Vec<String>,
-}
-
 /// The artists held alike that a page shows: none the blacklist hides.
 /// They are left out as the page is written and never where they are kept,
 /// so unblocking one brings it back without asking the network again.
@@ -127,7 +114,9 @@ fn shown_similar(similar: &[String], blacklist: &crate::blacklist::Blacklist) ->
     similar.iter().filter(|name| !blacklist.hides_artist(name)).cloned().collect()
 }
 
-impl Known {
+/// What is known of an artist, in the words of the page.
+trait Page { fn json(&self, has_sources: bool, blacklist: &crate::blacklist::Blacklist) -> Value; }
+impl Page for Known {
     fn json(&self, has_sources: bool, blacklist: &crate::blacklist::Blacklist) -> Value {
         let origin = self.origin.as_ref().map(|origin| {
             let person = origin.person;
@@ -176,20 +165,35 @@ impl Known {
 }
 
 /// Reads what MusicBrainz and Last.fm know of artists, one at a time, and
-/// keeps it for the run.
+/// keeps it: at hand for the run and in `Notes` for the next ones.
 pub(crate) struct Network {
-    known: Arc<Mutex<HashMap<String, Known>>>,
+    known: Arc<Mutex<HashMap<String, (Known, i64)>>>,
+    notes: Arc<Notes>,
     catalog: Arc<crate::source_catalog::Catalog>,
+    /// The servers that are on, each by its own instance: a row's id is given
+    /// again after a removal. An answer belongs to them: one taken away
+    /// takes its biographies along.
+    servers: Mutex<Vec<String>>,
 }
 
 impl Network {
     pub(crate) fn new(catalog: Arc<crate::source_catalog::Catalog>) -> Self {
-        Self { known: Arc::new(Mutex::new(HashMap::new())), catalog }
+        Self { known: Arc::default(), notes: Arc::new(Notes::new(chilpa_dirs::cache().join("artist-notes.db"))), catalog, servers: Mutex::default() }
     }
 
-    /// What is known of the artist now; the first time, nothing yet, and
-    /// the reading starts. `mbids` are ids the library's tags name, which
-    /// save the search.
+    /// Which servers may answer from now on.
+    fn serve(&self, mut servers: Vec<String>) {
+        servers.sort_unstable();
+        *self.servers.lock().unwrap_or_else(|e| e.into_inner()) = servers;
+    }
+
+    /// One key for each set of services that may be asked.
+    fn key(&self, name: &str, musicbrainz: bool) -> String {
+        let servers = self.servers.lock().unwrap_or_else(|e| e.into_inner()).join(",");
+        format!("{musicbrainz}:{}:{servers}:{name}", chilpa_core::network::current().proxy)
+    }
+
+    /// Forgets what is at hand; what is kept on disk stays.
     pub(crate) fn clear(&self) {
         self.known.lock().unwrap_or_else(|e| e.into_inner()).clear();
     }
@@ -198,31 +202,45 @@ impl Network {
     /// context panel calls `of`; the ordinary document only reads a result.
     fn peek(&self, name: &str, musicbrainz: bool) -> Known {
         if !chilpa_core::network::current().artist_network() { return Known::default(); }
-        let key = format!("{musicbrainz}:{}:{}", chilpa_core::network::current().proxy, name.trim());
-        self.known.lock().unwrap_or_else(|e| e.into_inner()).get(&key).cloned().unwrap_or_default()
+        self.at_hand(&self.key(name.trim(), musicbrainz)).map(|(known, _)| known).unwrap_or_default()
     }
 
+    /// What this run or one before it read, and until when it serves.
+    fn at_hand(&self, key: &str) -> Option<(Known, i64)> {
+        let mut known = self.known.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(entry) = known.get(key) { return Some(entry.clone()); }
+        let entry = self.notes.get(key)?;
+        known.insert(key.into(), entry.clone());
+        Some(entry)
+    }
+
+    /// What is known of the artist now; the first time, nothing yet, and
+    /// the reading starts. An old answer shows while it is read again.
+    /// `mbids` are ids the library's tags name, which save the search, and
     /// `keys` open the servers': without them only Last.fm is asked.
     pub(crate) fn of(&self, name: &str, mbids: &[String], musicbrainz: bool, keys: Option<Arc<crate::servers::keys::Keys>>) -> Known {
         let name = name.trim();
         if name.is_empty() || !chilpa_core::network::current().artist_network() {
             return Known::default();
         }
-        let cache_key = format!("{musicbrainz}:{}:{name}", chilpa_core::network::current().proxy);
-        let mut known = self.known.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(entry) = known.get(&cache_key) {
-            return entry.clone();
-        }
-        known.insert(cache_key.clone(), Known { loading: true, ..Default::default() });
-        drop(known);
-        let (map, catalog, name, mbid) = (self.known.clone(), self.catalog.clone(), name.to_string(), mbids.first().cloned());
+        let key = self.key(name, musicbrainz);
+        let older = match self.at_hand(&key) {
+            Some((known, until)) if until > now() => return known,
+            older => older.map(|(known, _)| known).unwrap_or_default(),
+        };
+        let shown = Known { loading: older.is_empty(), ..older.clone() };
+        // Nobody asks a second time while it is read.
+        self.known.lock().unwrap_or_else(|e| e.into_inner()).insert(key.clone(), (shown.clone(), i64::MAX));
+        let (map, notes, catalog, name, mbid) = (self.known.clone(), self.notes.clone(), self.catalog.clone(), name.to_string(), mbids.first().cloned());
         let _ = std::thread::Builder::new().name("chilpa-artist-network".into()).spawn(move || {
-            let mut found = read(&name, mbid, musicbrainz, keys);
-            found.loading = false;
-            map.lock().unwrap_or_else(|e| e.into_inner()).insert(cache_key, found);
+            let (found, whole) = read(&name, mbid, musicbrainz, keys);
+            let until = now().saturating_add(found.lifetime(whole));
+            let found = if whole { found } else { found.or(&older) };
+            notes.put(&key, &found, until);
+            map.lock().unwrap_or_else(|e| e.into_inner()).insert(key, (found, until));
             catalog.changed();
         });
-        Known { loading: true, ..Default::default() }
+        shown
     }
 
     pub(crate) fn json(&self, name: &str, mbids: &[String], has_sources: bool, musicbrainz: bool, keys: Option<Arc<crate::servers::keys::Keys>>) -> Value {
@@ -233,29 +251,33 @@ impl Network {
 }
 
 /// MusicBrainz first, then the servers, then Last.fm: a failure in one
-/// leaves the others.
-fn read(name: &str, mbid: Option<String>, musicbrainz: bool, keys: Option<Arc<crate::servers::keys::Keys>>) -> Known {
-    let mut known = Known::default();
+/// leaves the others. The second value is whether all of them answered.
+fn read(name: &str, mbid: Option<String>, musicbrainz: bool, keys: Option<Arc<crate::servers::keys::Keys>>) -> (Known, bool) {
+    let (mut known, mut whole) = (Known::default(), true);
     if musicbrainz {
         let http = crate::metadata::worker::Network::new();
         let net = chilpa_meta::Net::musicbrainz(&http);
-        let id = mbid.filter(|id| chilpa_meta::text::is_uuid(id)).or_else(|| chilpa_meta::artist::find(&net, name).ok().flatten());
+        let id = mbid.filter(|id| chilpa_meta::text::is_uuid(id)).or_else(|| chilpa_meta::artist::find(&net, name).unwrap_or_else(|_| { whole = false; None }));
         if let Some(id) = id {
-            if let Ok(artist) = chilpa_meta::artist::artist(&net, &id) {
-                known.mbid = id;
-                known.origin = Some(artist.origin);
-                known.relationships = artist.relationships;
+            match chilpa_meta::artist::artist(&net, &id) {
+                Ok(artist) => (known.mbid, known.origin, known.relationships) = (id, Some(artist.origin), artist.relationships),
+                Err(_) => whole = false,
             }
         }
     }
     if let Some(keys) = keys {
         match chilpa_library::Library::open_read_only(&chilpa_library::Library::default_path()) {
-            Ok(lib) => from_servers(&mut known, &lib, &crate::servers::net::Network, &keys, name),
-            Err(error) => eprintln!("chilpa-artist-network: the library could not be read: {error}"),
+            Ok(lib) => whole &= from_servers(&mut known, &lib, &crate::servers::net::Network, &keys, name),
+            Err(error) => {
+                eprintln!("chilpa-artist-network: the library could not be read: {error}");
+                whole = false;
+            }
         }
     }
-    if known.bio.is_empty() || known.similar.is_empty() {
-        if let Some(info) = crate::scrobble::lastfm::artist_info(name) {
+    if (known.bio.is_empty() || known.similar.is_empty()) && chilpa_core::network::current().proxy {
+        let info = crate::scrobble::lastfm::artist_info(name);
+        whole &= info.is_ok();
+        if let Ok(Some(info)) = info {
             if known.bio.is_empty() {
                 known.bio_source = if info.bio.is_empty() { String::new() } else { "Last.fm".into() };
                 known.bio = info.bio;
@@ -266,28 +288,30 @@ fn read(name: &str, mbid: Option<String>, musicbrainz: bool, keys: Option<Arc<cr
             }
         }
     }
-    known
+    (known, whole)
 }
 
 /// What the enabled servers that hold the artist say of it, in the order
 /// they came in: the first biography and the first artists alike. One that
-/// cannot be asked leaves the next.
-pub(crate) fn from_servers(known: &mut Known, lib: &chilpa_library::Library, net: &dyn chilpa_servers::Net, keys: &crate::servers::keys::Keys, name: &str) {
+/// cannot be asked leaves the next, and the answer is `false`.
+pub(crate) fn from_servers(known: &mut Known, lib: &chilpa_library::Library, net: &dyn chilpa_servers::Net, keys: &crate::servers::keys::Keys, name: &str) -> bool {
     use crate::servers::net;
-    let holding = lib.artist_servers(name).unwrap_or_default();
+    // A library that could not be read says nothing of who holds the artist.
+    let (Ok(holding), Ok(servers)) = (lib.artist_servers(name), lib.servers()) else { return false };
+    let mut whole = true;
     if holding.is_empty() {
-        return;
+        return whole;
     }
-    for stored in lib.servers().unwrap_or_default().into_iter().filter(|s| s.enabled && holding.contains(&s.source_id)) {
-        let (Some(server), Some(key)) = (net::server(&stored), net::key(keys, &stored)) else { continue };
-        if !chilpa_servers::artist::offered(server.kind) {
-            continue;
-        }
+    for stored in servers.into_iter().filter(|s| s.enabled && holding.contains(&s.source_id)) {
+        let Some(server) = net::server(&stored).filter(|server| chilpa_servers::artist::offered(server.kind)) else { continue };
+        // Its key may open later: nothing is concluded without it.
+        let Some(key) = net::key(keys, &stored) else { whole = false; continue };
         let about = match chilpa_servers::artist::about(net, &server, &key, name) {
             Ok(Some(about)) => about,
             Ok(None) => continue,
             Err(failure) => {
                 eprintln!("chilpa-artist-network: {} could not be asked about an artist: {failure}", stored.label);
+                whole = false;
                 continue;
             }
         };
@@ -298,9 +322,10 @@ pub(crate) fn from_servers(known: &mut Known, lib: &chilpa_library::Library, net
             known.similar = about.similar;
         }
         if !known.bio.is_empty() && !known.similar.is_empty() {
-            return;
+            break;
         }
     }
+    whole
 }
 
 impl crate::Chilpa {
@@ -320,8 +345,14 @@ impl crate::Chilpa {
     /// The sidebar's data for an artist by name, as JSON; empty while it
     /// is read.
     pub fn artist_network(&mut self, name: &str) -> String {
+        self.name_artist_servers();
         let has_sources = !self.natives.ids().is_empty();
         self.artist_network.json(name, &[], has_sources, self.musicbrainz_enabled(), self.servers.keys.clone()).to_string()
+    }
+
+    fn name_artist_servers(&mut self) {
+        let Some(Ok(servers)) = self.library().map(|lib| lib.servers()) else { return };
+        self.artist_network.serve(servers.into_iter().filter(|server| server.enabled).map(|server| server.instance).collect());
     }
 
     /// Whether the library has records under that artist's name.
@@ -338,6 +369,7 @@ impl crate::Chilpa {
         let (records, guest, labels) = (collection.records, collection.appearances, collection.labels);
         let art = Some(collection.art).filter(|a| !a.is_empty())
             .and_then(|path| url::Url::from_file_path(path).ok()).map(|u| u.to_string()).unwrap_or_default();
+        self.name_artist_servers();
         let known = self.artist_network.peek(name, self.musicbrainz_enabled());
         // The labels its records' tracks name, which the sidebar lists.
         let similar: Vec<Value> = shown_similar(&known.similar, &self.catalog.blacklist()).into_iter().take(12)
@@ -345,6 +377,7 @@ impl crate::Chilpa {
         // `model` names the window's model for the library ("artist",
         // "artistTop"...), which reads by the artist's name: `model_key`.
         let shelf = |id: &str, kind: &str, model: &str, items: Value| json!({"id": id, "kind": kind, "model": model, "model_key": name, "items": items});
+        let nothing = [("tracks", collection.popular.is_empty()), ("latest", records.is_empty()), ("album", records.is_empty()), ("appearances", guest.is_empty())];
         let mut shelves = vec![
             shelf("tracks", "track", "artistTop", json!([])),
             shelf("latest", "album", "artistLatest", json!([])),
@@ -354,6 +387,8 @@ impl crate::Chilpa {
         shelves.push(json!({"id": "labels", "kind": "label", "items": labels.iter().map(|l| json!({"kind": "label", "title": l})).collect::<Vec<_>>()}));
         shelves.push(json!({"id": "similar", "kind": "artist", "items": similar}));
         for shelf in &mut shelves {
+            // Read, and with nothing in it: the jump bar leaves it out.
+            shelf["empty"] = json!(!loading && nothing.iter().any(|(id, none)| *none && shelf["id"] == *id));
             shelf["key"] = json!(format!("local artist:{name}|{}", shelf["id"].as_str().unwrap_or_default()));
             shelf["tracks"] = json!(shelf["kind"] == "track");
             shelf["round"] = json!(shelf["kind"] == "artist");
@@ -484,6 +519,29 @@ mod tests {
         let mut known = Known { bio: "Kept.".into(), similar: vec!["Kept".into()], ..Default::default() };
         from_servers(&mut known, &lib, &Saved::default(), &keys, "Nobody");
         assert_eq!((known.bio.as_str(), known.similar.len()), ("Kept.", 1), "an artist no server holds asks nothing");
+
+        let locked = crate::servers::keys::Keys::derived(directory.path().join("other"));
+        assert!(!from_servers(&mut Known::default(), &lib, &Saved::default(), &locked, "Aimer"), "a server whose key does not open was not asked");
+    }
+
+    #[test]
+    fn what_an_earlier_run_read_shows_at_once_and_asks_nobody() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("notes.db");
+        let known = Known { bio: "English singer.".into(), ..Default::default() };
+        let policy = chilpa_core::network::current();
+        if !policy.artist_network() { return; }
+        let network = Network { known: Arc::default(), notes: Arc::new(Notes::new(path.clone())), catalog: crate::source_catalog::Catalog::new(), servers: Mutex::default() };
+        network.serve(vec!["b".into(), "a".into()]);
+        Notes::new(path).put(&network.key("David Bowie", true), &known, now() + 100);
+        assert_eq!(network.peek("David Bowie", true), known, "the page, before its panel opens");
+        assert_eq!(network.of("David Bowie", &[], true, None), known, "not loading");
+        network.clear();
+        assert_eq!(network.of("david bowie", &[], true, None), known);
+        network.serve(vec!["a".into()]);
+        assert_eq!(network.peek("David Bowie", true), Known::default(), "a server taken away takes its text along");
+        network.serve(vec!["a".into(), "b".into()]);
+        assert_eq!(network.peek("David Bowie", true), known);
     }
 
     #[test]

@@ -1354,3 +1354,4 @@ pagesize
 sysconf
 sc
 fanart
+wikipedia

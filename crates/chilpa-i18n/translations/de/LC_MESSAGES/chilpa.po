@@ -3271,6 +3271,9 @@ msgstr "Bearbeiten"
 msgid "Edit as text"
 msgstr "Als Text bearbeiten"
 
+msgid "Edit biography…"
+msgstr "Biografie bearbeiten…"
+
 msgid "Edit folder"
 msgstr "Ordner bearbeiten"
 
@@ -3683,6 +3686,9 @@ msgstr "Tag suchen"
 
 msgid "Find covers"
 msgstr "Cover suchen"
+
+msgid "Find image"
+msgstr "Bild suchen"
 
 msgid "Find matches"
 msgstr "Treffer suchen"
@@ -5256,6 +5262,9 @@ msgstr "In deinen Quellen nachgeschlagen"
 msgid "Looking at that address…"
 msgstr "Diese Adresse wird geprüft…"
 
+msgid "Looking for an image…"
+msgstr "Bild wird gesucht…"
+
 msgid "Looking for files…"
 msgstr "Dateien werden gesucht…"
 
@@ -5721,6 +5730,9 @@ msgstr "MusicBrainz-Künstler"
 msgid "MusicBrainz composers"
 msgstr ""
 
+msgid "MusicBrainz is off in Settings"
+msgstr "MusicBrainz ist in den Einstellungen aus"
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr "MusicBrainz ist unter Integrationen ausgeschaltet"
 
@@ -5949,6 +5961,9 @@ msgstr "Keine Alben gefunden"
 msgid "No albums in this selection"
 msgstr ""
 
+msgid "No answer. Try again later."
+msgstr "Keine Antwort. Später erneut versuchen."
+
 msgid "No artists from this scene were found."
 msgstr "Es wurden keine Künstler aus dieser Szene gefunden."
 
@@ -6050,6 +6065,9 @@ msgstr "Keine Gruppierung"
 
 msgid "No hardware format table is available for this route."
 msgstr "Für diesen Signalweg ist keine Hardwareformattabelle verfügbar."
+
+msgid "No image found"
+msgstr "Kein Bild gefunden"
 
 msgid "No label"
 msgstr "Ohne Label"
@@ -7646,6 +7664,9 @@ msgstr "Beim Öffnen des ausgewählten Endpunkts gelesen. Dies misst keine hörb
 msgid "Read equipment details"
 msgstr "Gerätedetails einlesen"
 
+msgid "Read from Wikipedia. Save keeps it."
+msgstr "Aus Wikipedia gelesen. Speichern übernimmt sie."
+
 msgid "Read from the selected endpoint"
 msgstr "Vom ausgewählten Endpunkt gelesen"
 
@@ -8419,6 +8440,9 @@ msgstr "Gespeichert als „{}“"
 msgid "Saved device selection"
 msgstr "Gespeicherte Geräteauswahl"
 
+msgid "Saved empty, the page shows no biography."
+msgstr "Leer gespeichert zeigt die Seite keine Biografie."
+
 msgid "Saved for the displayed inspection. Refresh after changing equipment or configuration."
 msgstr "Für die angezeigten Daten gespeichert. Aktualisieren Sie nach Änderungen an Gerät oder Konfiguration."
 
@@ -8504,6 +8528,9 @@ msgstr "Suche"
 
 msgid "Search MusicBrainz, or upload if not found"
 msgstr "In MusicBrainz suchen, sonst hochladen"
+
+msgid "Search Wikipedia"
+msgstr "In Wikipedia suchen"
 
 msgid "Search again"
 msgstr "Erneut suchen"
@@ -8594,6 +8621,9 @@ msgstr "{} durchsucht, mit Ersatzrunden. Es wird nichts weiter angefragt, bis du
 
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "MusicBrainz wird nach Künstlern ({genre}) durchsucht…"
+
+msgid "Searching Wikipedia…"
+msgstr "Wikipedia wird durchsucht…"
 
 msgid "Searching for devices…"
 msgstr "Suche nach Geräten…"
@@ -9669,6 +9699,9 @@ msgstr ""
 
 msgid "The beets task was cancelled."
 msgstr ""
+
+msgid "The biography could not be saved."
+msgstr "Die Biografie konnte nicht gespeichert werden."
 
 msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
 msgstr "Der integrierte Test spielt vier Titel mit unterschiedlichen Bittiefen und Abtastraten ab (16/44.1, 24/44.1, 24/96, 24/192), sodass du siehst, wie dein DAC umschaltet. Jeder ist der meistgespielte Titel deiner Bibliothek in diesem Format oder ein erzeugtes Testsignal, falls du keinen hast. Wenn du lieber deine eigene Warteschlange nutzen möchtest, füge zuerst einen Titel jeder Art hinzu, damit jede Rate geprüft wird."
@@ -11406,6 +11439,9 @@ msgstr ""
 msgid "Use my current queue"
 msgstr "Meine aktuelle Warteschlange verwenden"
 
+msgid "Use the automatic one"
+msgstr "Automatische verwenden"
+
 msgid "Use the default"
 msgstr "Standard verwenden"
 
@@ -11711,6 +11747,9 @@ msgstr "Wer zahlt"
 msgid "Who the records are credited to"
 msgstr "Wem die Alben zugeschrieben werden"
 
+msgid "Wikipedia has no article for this artist."
+msgstr "Wikipedia hat keinen Artikel zu diesem Künstler."
+
 msgid "Window system"
 msgstr "Fenstersystem"
 
@@ -11815,6 +11854,9 @@ msgstr "Autor"
 
 msgid "Writing reviewed changes…"
 msgstr ""
+
+msgid "Written by you"
+msgstr "Von dir geschrieben"
 
 msgid "Wrong lyric"
 msgstr "Falscher Liedtext"

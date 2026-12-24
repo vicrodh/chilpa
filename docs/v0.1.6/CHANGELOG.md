@@ -110,9 +110,14 @@
 
 ## Player and appearance
 
-  - The pages of artists, composers, conductors, orchestras and ensembles have a wide picture behind them, from fanart.tv. Artist backgrounds under Settings, Integrations turns it off.
+  - The pages of artists, composers, conductors, orchestras and ensembles have a wide picture behind them, from fanart.tv. Artist backgrounds under Settings, Appearance turns it off.
   - An artist without a free portrait shows the one from fanart.tv.
   - Analyzing the library also looks for the missing pictures of artists, composers and musicians.
+  - Find image, in the menu of an artist's or a composer's picture, looks for one right away.
+  - Edit biography, in the same menu and under More, writes an artist's biography by hand, deletes it or reads it from Wikipedia.
+  - Biographies, similar artists and connections are kept, so a page seen before shows them at once.
+  - Appears On lists the records that credit someone as conductor, soloist or player.
+  - Very large artist pictures from a source show instead of an empty circle.
   - The main menu has Library, with Folders, Self-hosted servers and Resync everything.
   - The favorite of what plays is on the player bar and the mini player (#107).
   - The player bar shows when a track is on its way.

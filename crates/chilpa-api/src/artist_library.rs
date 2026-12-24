@@ -152,6 +152,13 @@ pub(crate) fn ordered_artist_records(records: Vec<Album>, known: &HashMap<i64, R
     let (albums, groups) = groups::shelf_groups(shelf, group, order);
     ShelfRecords { albums, groups, choices }
 }
+/// The tracks of an artist: the ones under their name or, for somebody who
+/// is only credited with a role, the ones that credit them.
+pub(crate) fn performed(lib: &chilpa_library::Library, name: &str) -> crate::Filter {
+    let filter = crate::Filter { performer: Some(name.into()), ..Default::default() };
+    if lib.browse_tracks(&filter, crate::TrackOrder::Artist, 1).is_ok_and(|rows| !rows.is_empty()) { return filter; }
+    crate::Filter { credited: Some(name.into()), ..Default::default() }
+}
 impl Reader {
     fn artist_collection(&self, name: &str) -> Collection {
         let records = releases(&self.lib, name, false);
@@ -161,7 +168,7 @@ impl Reader {
         let labels = self.lib.albums_labels(&ids).unwrap_or_default();
         let art = self.lib.artist_artwork(name).ok().flatten().filter(|art| !art.is_empty())
             .or_else(|| records.first().or(appearances.first()).map(|album| album.artwork_path.clone())).unwrap_or_default();
-        let filter = crate::Filter { performer: Some(name.into()), ..Default::default() };
+        let filter = performed(&self.lib, name);
         let mut popular: Vec<_> = self.lib.browse_tracks(&filter, crate::TrackOrder::Plays, 10).unwrap_or_default().into_iter().map(crate::browse::row_of).collect();
         popular.retain(|track| track.plays > 0);
         if popular.is_empty() { popular = self.lib.browse_tracks(&filter, crate::TrackOrder::Artist, 10).unwrap_or_default().into_iter().map(crate::browse::row_of).collect(); }

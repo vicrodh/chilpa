@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../../qml/Screens"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
 // The artist page draws the facade's shaped document: the blocks in their
 // order, the jump bar, and the Network sidebar with what the source and
@@ -62,6 +63,63 @@ TestCase {
         mouseClick(picture, picture.width / 2, picture.height / 2, Qt.RightButton)
         tryVerify(() => findChild(page, "artistPortraitMenu")?.opened === true)
         findChild(page, "artistPortraitMenu").close()
+    }
+    function test_a_head_over_a_picture_takes_the_inks_of_an_album_header() {
+        const page = createTemporaryObject(pageMaker, this)
+        rendered(page)
+        const header = findChild(page, "artistPortrait").parent
+        compare(header.ink, Theme.color.textPrimary)
+        compare(header.quiet, Theme.color.textSecondary)
+        header.contrasted = true
+        compare(header.ink, Theme.dark ? Theme.color.backdropText : Theme.color.textPrimary)
+        compare(header.quiet, Theme.dark ? Theme.color.backdropTextMuted : Theme.color.textPrimary)
+        compare(findChild(header, "moreAction").tone, "overlay")
+        compare(findChild(header, "artistShelf").contrasted, true)
+    }
+    function test_the_biography_can_be_written_deleted_and_read_from_wikipedia() {
+        const page = createTemporaryObject(pageMaker, this)
+        rendered(page)
+        const header = findChild(page, "artistPortrait").parent
+        const name = header.info.title, first = header.bio
+        const picture = findChild(page, "artistPortrait")
+        mouseClick(picture, picture.width / 2, picture.height / 2, Qt.RightButton)
+        tryVerify(() => findChild(page, "artistPortraitMenu")?.opened === true)
+        const menu = findChild(page, "artistPortraitMenu")
+        menu.chosen(menu.entries.findIndex(row => row.id === "biography"))
+        menu.close()
+        tryVerify(() => findChild(header, "biographyEditor")?.opened === true)
+        const editor = findChild(header, "biographyEditor"), field = findChild(editor.contentItem, "biographyText")
+        compare(field.text, first, "it starts from the one shown")
+        findChild(editor.contentItem, "biographyLook").clicked()
+        compare(ArtistTexts.looked, [name])
+        ArtistTexts.found = "From the article."; ArtistTexts.address = "https://en.wikipedia.org/wiki/X"; ArtistTexts.search = "found"
+        compare(field.text, "From the article.")
+        compare(header.bio, first, "not kept yet")
+        findChild(editor.contentItem, "biographySave").clicked()
+        compare(header.bio, "From the article.")
+        compare(header.own.source, "Wikipedia")
+        header.editBiography()
+        findChild(editor.contentItem, "biographyDelete").clicked()
+        findChild(editor.contentItem, "biographySave").clicked()
+        compare(header.bio, "", "none is shown")
+        verify(!page.jumps.some(entry => entry.id === "about"), "nothing to jump to")
+        header.editBiography()
+        verify(findChild(editor.contentItem, "biographyAutomatic").visible)
+        findChild(editor.contentItem, "biographyAutomatic").clicked()
+        compare(header.bio, first)
+        header.editBiography()
+        findChild(editor.contentItem, "biographySave").clicked()
+        verify(header.own === null, "unchanged, it stays automatic")
+        header.editBiography()
+        field.text = "a <b\nand <img src=x> & more"
+        ArtistTexts.refuses = true
+        findChild(editor.contentItem, "biographySave").clicked()
+        verify(editor.opened && editor.failed, "what was typed is not lost")
+        ArtistTexts.refuses = false
+        findChild(editor.contentItem, "biographySave").clicked()
+        compare(header.drawn(header.bio, "", "white"), "a &lt;b<br>and &lt;img src=x&gt; &amp; more")
+        verify(page.jumps.some(entry => entry.id === "about"))
+        ArtistTexts.forget(name)
     }
     function init() {
         SettingsModel.keep("ui.artist.network", "true")

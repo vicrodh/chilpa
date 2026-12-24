@@ -172,6 +172,7 @@ pub const SECTIONS: &[Section] = &[
                 setting("appearance.accent", Chilpa::mark("Accent"), Chilpa::mark("The first is the theme's own accent, and the pencil takes a color of your own. They apply to every theme but Custom."), Control::Swatches),
                 setting("appearance.font", Chilpa::mark("Font"), Chilpa::mark("Inter ships with Chilpa and has every weight the design uses. Takes effect the next time Chilpa starts."), Control::Segmented),
                 setting("appearance.albumHeader", Chilpa::mark("Album header"), Chilpa::mark("Full atmosphere, artwork colors only, or no derived background."), Control::Segmented),
+                setting(crate::portraits::backdrops::SHOWN, Chilpa::mark("Artist backgrounds"), Chilpa::mark("A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."), Control::Toggle),
                 setting(crate::play_indicator::ANIMATED, Chilpa::mark("Play indicator animation"), Chilpa::mark("Animate the playing track's mark with equalizer bars. Off by default: a still mark with an accent edge, lighter on the CPU."), Control::Toggle),
                 setting(crate::title_ticker::SLIDES, Chilpa::mark("Slide long titles"), Chilpa::mark("A track or album title too long for its place slides to show the rest while the pointer rests on it."), Control::Toggle),
             ],
@@ -390,7 +391,6 @@ pub const SECTIONS: &[Section] = &[
             Group { title: Chilpa::mark("Privacy & network"), settings: &[
                 setting("integrations.offline", Chilpa::mark("Offline mode"), Chilpa::mark("Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."), Control::Toggle),
                 setting("integrations.proxy.enabled", Chilpa::mark("Chilpa proxy"), Chilpa::mark("Allow optional metadata, biographies, podcast discovery and Last.fm requests through Chilpa's proxy. No telemetry. Requests run in the background."), Control::Toggle),
-                setting(crate::portraits::backdrops::SHOWN, Chilpa::mark("Artist backgrounds"), Chilpa::mark("A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."), Control::Toggle),
             ] },
             Group {
                 title: Chilpa::mark("Scrobbling"),
