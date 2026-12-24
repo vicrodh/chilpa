@@ -221,6 +221,7 @@ pub mod library_query;
 mod album_page;
 mod album_roles;
 pub use album_page::action_targets as album_action_targets;
+pub use chilpa_metadata_form::joined::join_key as album_join_key;
 mod album_shelves;
 pub use album_page::{entries_matching, ordered_entries, AlbumPage};
 mod album_information;

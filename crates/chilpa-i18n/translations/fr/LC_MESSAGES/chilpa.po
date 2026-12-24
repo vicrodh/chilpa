@@ -4,6 +4,30 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+msgid "Albums on a server cannot be joined here."
+msgstr "Les albums d’un serveur ne peuvent pas être réunis ici."
+
+msgid "Join as discs of one album"
+msgstr "Réunir comme disques d’un même album"
+
+msgid "Join as discs of one album…"
+msgstr "Réunir comme disques d’un même album…"
+
+msgid "Loading works and credits…"
+msgstr "Chargement des œuvres et des crédits…"
+
+msgid "Mark works and credits"
+msgstr "Cocher les œuvres et les crédits"
+
+msgid "The discs were saved, but they could not be joined into one album."
+msgstr "Les disques ont été enregistrés, mais n’ont pas pu être réunis en un seul album."
+
+msgid "The works and credits of this release could not be loaded: {}"
+msgstr "Impossible de charger les œuvres et les crédits de cette édition : {}"
+
+msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
+msgstr "Ces albums sont dans des dossiers différents. Placez leurs disques dans un même dossier et relancez l’analyse pour les réunir."
+
 msgid "\"{}\" brings nothing today"
 msgstr "« {} » ne propose rien aujourd'hui"
 

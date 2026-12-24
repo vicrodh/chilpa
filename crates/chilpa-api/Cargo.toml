@@ -35,6 +35,8 @@ chilpa-revisions.workspace = true
 chilpa-secrets.workspace = true
 chilpa-auth.workspace = true
 chilpa-meta.workspace = true
+# What the metadata editor holds of a record.
+chilpa-metadata-form.workspace = true
 # Discord Rich Presence: the thread that keeps Discord told.
 chilpa-discord.workspace = true
 # The portrait of an artist and the picture behind a person's page; this

@@ -23,6 +23,8 @@ Column {
     readonly property bool beets: lookup.engine === "beets"
     readonly property int selectedDisc: lookup.selected_disc || 0
     readonly property bool busy: lookup.searching === true || lookup.loading === true || lookup.beets_busy === true
+    // Works and credits proposed that could be marked and are not.
+    readonly property int unmarkedWorks: (lookup.changes || []).filter(change => change.classical === true && change.selected !== true && !(change.invalid || "") && change.held !== true).length
     property int chosen: -1
 
     spacing: Metrics.gap8
@@ -165,6 +167,13 @@ Column {
                     root.forceActiveFocus()
                     MetadataEditor.apply()
                 }
+            }
+            PillButton {
+                objectName: "metadataMarkClassical"
+                text: root.lookup.completing === true ? I18n.tr("Loading works and credits…", I18n.rev) : I18n.tr("Mark works and credits", I18n.rev)
+                visible: root.lookup.completing === true || root.unmarkedWorks > 0
+                enabled: !root.busy && root.lookup.completing !== true && root.doc.state === "ready"
+                onClicked: { root.forceActiveFocus(); MetadataEditor.markClassical() }
             }
             PillButton {
                 kind: "ghost"

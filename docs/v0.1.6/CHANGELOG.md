@@ -26,6 +26,7 @@
   - The spellings of one classical composer are one person in Composers and Compositions (#97), and a source's album by several composers gives each track its own when that is known (#102).
   - Composers that Navidrome and Jellyfin send reach Composers and Compositions. Navidrome also gives conductors, orchestras, ensembles and choirs, and from 0.63 works and movements. They come in with the next sync.
   - The metadata editor and the tagger read and write the work, movement and role fields. Fill empty fields only leaves every value already there, and a release that contradicts the files fills nothing.
+  - Mark works and credits, in the metadata editor's look up, marks every work, composer and performer a release proposes in one click. A release found with beets brings its works and credits too.
 
 ## Playlists
 
@@ -55,6 +56,8 @@
   - Covers in a folder named Covers, Artwork or Scans beside the album are found.
   - Names sort in natural order everywhere: B2 before B10, and accents with their letter. Artists sort without a leading "The", "A" or "An", or by their sort tag.
   - Setting or clearing the cover of an M4A replaces the old picture instead of leaving it in the file.
+  - Join as discs of one album, in the menu of several selected albums, opens them together in the metadata editor with one title and their discs numbered, and saves them as one album. Their folders have to share the folder above.
+  - Saving the metadata editor joins or splits a record's discs at once, SACD images included, without waiting for a rescan. An image that says it is disc 1 of 1 no longer stays apart after being numbered.
   - The metadata editor reads and writes loudness gains and peaks, and Track info and Album info show them.
   - Track info shows the composer, work, label and credited performers of a track inside an SACD image, on a CUE sheet or on a server, and whatever a sidecar changed, without asking MusicBrainz.
   - Your own tags can be a column in Library.

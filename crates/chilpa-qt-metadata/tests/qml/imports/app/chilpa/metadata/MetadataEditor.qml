@@ -22,6 +22,10 @@ QtObject {
     property var loadedHits: []
     function document(rev) { return JSON.stringify(view) }
     function openAlbum(album, track) { opened = opened.concat([album]) }
+    property var joinedOpened: []
+    function openAlbums(ids) { joinedOpened = joinedOpened.concat([ids]); return true }
+    property int worksMarked: 0
+    function markClassical() { ++worksMarked; return 1 }
     function save() { ++saved }
     property int saveCancels: 0
     function cancelSave() { ++saveCancels }

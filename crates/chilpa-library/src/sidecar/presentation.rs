@@ -125,6 +125,11 @@ impl Sidecar {
             .unknown
             .insert("presentation".into(), presentation.value());
     }
+    pub fn drop_presentation(&mut self, key: &str) {
+        if let Some(track) = self.tracks.get_mut(key) {
+            track.unknown.remove("presentation");
+        }
+    }
 }
 
 #[cfg(test)]

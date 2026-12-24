@@ -105,7 +105,7 @@ PageTransition {
         Component.onCompleted: setSource("qrc:/qt/qml/app/chilpa/queues/qml/Screens/ListenListScreen.qml", { visualizerFeed: Visualizer, visualizationsReady: true, scopeRenderer: scope })
     } }
     Component { id: searchResults; SearchScreen { query: host.routeKeyOf(parent) } }
-    Component { id: metadata; MetadataScreen { albumId: host.routeIdOf(parent) } }
+    Component { id: metadata; MetadataScreen { albumId: host.routeIdOf(parent); routeKey: host.routeKeyOf(parent) } }
     Component { id: folderMetadata; FolderMetadataScreen { routeKey:host.routeKeyOf(parent) } }
     Component { id: stats; StatsScreen {} }
     Component { id: tags; TagsScreen {} }

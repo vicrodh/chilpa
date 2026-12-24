@@ -729,19 +729,7 @@ impl qobject::TrackListModel {
         };
         let target = target.to_string();
         if target == "metadata" {
-            // The editor opens on this track before its screen shows.
-            let (album, id) = (track.album_id, track.id);
-            chilpa_qt_metadata::bridge::metadata::ask(move |editor| {
-                // A record already open keeps what was typed into it; the
-                // screen asks before another's changes are lost.
-                let kept = app::with(|api| {
-                    let view = api.metadata_view();
-                    view.state != "closed" && (view.album_id == album || view.dirty)
-                });
-                if !kept {
-                    editor.open_album(album, id);
-                }
-            });
+            chilpa_qt_metadata::bridge::metadata::open_on(track.album_id, track.id);
         }
         let place = target.strip_prefix("artist:").map_or(0, |at| at.parse().unwrap_or(-1));
         let source_artist = app::with(|api| api.source_track_artist(&track.path, &track.artist, place));

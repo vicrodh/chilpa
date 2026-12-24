@@ -40,6 +40,7 @@ hi
 is
 iso
 jis
+joinable
 kcfstringencodingutf8
 kr
 len

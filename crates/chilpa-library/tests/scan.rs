@@ -586,6 +586,56 @@ fn scan_boxes(lib: &Library, dir: &std::path::Path, boxes: &Boxes) -> chilpa_lib
     chilpa_library::scan::scan_root_with(lib, dir, None, &|_| {}, boxes).unwrap()
 }
 
+/// Two images of one record, each saying its own title, as many are authored.
+struct Pair;
+
+impl chilpa_library::scan::Containers for Pair {
+    fn may_hold(&self, path: &std::path::Path) -> bool { path.extension().is_some_and(|e| e == "iso") }
+    fn tracks(&self, path: &std::path::Path) -> Option<Vec<chilpa_library::scan::ContainedTrack>> {
+        let name = path.file_stem()?.to_string_lossy().into_owned();
+        Some(vec![chilpa_library::scan::ContainedTrack {
+            path: format!("sacd:{}#1", path.display()),
+            info: chilpa_tags::FileInfo {
+                tags: chilpa_tags::Tags { title: Some("Air".into()), artists: vec!["Orchestra".into()], album: Some(format!("Suites {name}")),
+                    album_artist: Some("Orchestra".into()), track_number: Some(1), disc_number: Some(1), disc_total: Some(1), ..chilpa_tags::Tags::default() },
+                duration: std::time::Duration::from_secs(60), sample_rate_hz: Some(2_822_400), bit_depth: Some(1), channels: Some(2),
+            },
+            codec: None,
+        }])
+    }
+}
+
+#[test]
+fn a_save_joins_the_images_it_named_alike_and_reads_their_credits() {
+    use chilpa_library::sidecar::{stage, Home, Override, Sidecar};
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::in_memory().unwrap();
+    for name in ["one", "two"] { std::fs::write(dir.path().join(format!("{name}.iso")), b"image").unwrap(); }
+    chilpa_library::scan::scan_root_with(&lib, dir.path(), None, &|_| {}, &Pair).unwrap();
+    assert_eq!(lib.connection().query_row("SELECT count(*) FROM albums", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
+    let rows: Vec<(i64, String, i64)> = lib.connection().prepare("SELECT id, external_id, album_id FROM tracks ORDER BY external_id").unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().collect::<Result<_, _>>().unwrap();
+    for (at, (id, path, _)) in rows.iter().enumerate() {
+        let image = chilpa_models::inside::container_of(path).unwrap();
+        let home = Home::of(path, Some(image));
+        let mut sidecar = Sidecar::new(1);
+        sidecar.album.title = Override::Value("Suites".into());
+        let track = sidecar.track_mut(&home.key(path));
+        track.disc_number = Override::Value(at as u32 + 1);
+        track.disc_total = Override::Value(2);
+        track.conductors = Override::Value(vec!["A Conductor".into()]);
+        stage(&home, sidecar, None, 1).unwrap().land().unwrap();
+        lib.connection().execute("UPDATE tracks SET release_evidence_read = 0 WHERE id = ?1", [id]).unwrap();
+        lib.note_home(&home, path, 1).unwrap();
+    }
+    let ids: Vec<i64> = rows.iter().map(|row| row.0).collect();
+    let albums = chilpa_library::scan::settle_saved(&lib, &ids, &Pair, None).unwrap();
+    assert_eq!(albums[0], albums[1], "one record, without a scan");
+    assert_eq!(lib.connection().query_row("SELECT count(*) FROM albums", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    let credited: i64 = lib.connection().query_row("SELECT count(*) FROM track_credits WHERE name = 'A Conductor' AND role = 'conductor'", [], |r| r.get(0)).unwrap();
+    assert_eq!(credited, 2, "what the save wrote and the form does not carry");
+}
+
 #[test]
 fn a_file_that_holds_tracks_goes_in_as_its_tracks() {
     let Some(dir) = album("boxes", 1) else {

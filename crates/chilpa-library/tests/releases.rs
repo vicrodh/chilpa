@@ -119,6 +119,23 @@ fn sacd_set_tags_and_confirmed_folders_keep_the_raw_toc() {
 }
 
 #[test]
+fn an_image_that_says_one_of_one_joins_the_disc_a_save_numbered() {
+    for (one, two) in [("/box/Disc 1/one.iso", "/box/Disc 2/two.iso"), ("/box/one.iso", "/box/two.iso")] {
+        let lib = library();
+        part(&lib, 1, &format!("sacd:{one}#1"), Some(1), Some(1));
+        part(&lib, 2, &format!("sacd:{two}#1"), Some(2), Some(1));
+        lib.assemble_local_releases().unwrap();
+        assert_eq!(ids(&lib), [1], "{one}");
+    }
+    // Two copies of one disc, side by side, are two records.
+    let lib = library();
+    part(&lib, 1, "sacd:/box/one.iso#1", Some(1), Some(1));
+    part(&lib, 2, "sacd:/box/two.iso#1", Some(1), Some(1));
+    lib.assemble_local_releases().unwrap();
+    assert_eq!(ids(&lib).len(), 2);
+}
+
+#[test]
 fn partial_refresh_and_an_overlapping_edition_do_not_interleave() {
     let lib = library();
     part(&lib, 1, "/set/one/1.flac", Some(1), Some(2));

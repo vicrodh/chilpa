@@ -46,7 +46,7 @@ pub(crate) fn dropped(draft: &Draft, now: i64) -> Vec<Dropped> {
 
 /// Does it. Runs on the worker.
 pub(crate) fn run(session: u64, plan: DropPlan) -> Done {
-    let failed = |reason: String| Done::Dropped { session, failed: Some(reason), contained: plan.contained };
+    let failed = |reason: String| Done::Dropped { session, failed: Some(reason), contained: plan.contained, album: None };
     for dropped in &plan.homes {
         let landed = stage(&dropped.home, dropped.sidecar.clone(), None, plan.now).and_then(|staged| staged.land());
         if let Err(error) = landed {
@@ -56,6 +56,7 @@ pub(crate) fn run(session: u64, plan: DropPlan) -> Done {
             });
         }
     }
+    let mut album = None;
     if !plan.files.is_empty() {
         let library = match chilpa_library::Library::open_existing(&plan.library) {
             Ok(library) => library,
@@ -68,13 +69,19 @@ pub(crate) fn run(session: u64, plan: DropPlan) -> Done {
                 return failed(chilpa_i18n::t_args("the sidecar was deleted, and the library could not read the files again: {}; rescan to see them", &[&error]));
             }
         }
+        // Discs only the sidecars put together are apart again.
+        let ids: Vec<i64> = plan.files.iter().map(|(id, _)| *id).collect();
+        match chilpa_library::scan::assemble_saved(&library, &ids) {
+            Ok(albums) => album = albums.into_iter().find(|id| *id > 0),
+            Err(error) => eprintln!("chilpa-api: the next scan puts the discs in their albums: {error}"),
+        }
         // What the files say again reaches the composers; the next scan
         // does it when this cannot.
         if let Err(error) = library.settle_composers() {
             eprintln!("chilpa-api: the composers were not worked out after a sidecar went: {error}");
         }
     }
-    Done::Dropped { session, failed: None, contained: plan.contained }
+    Done::Dropped { session, failed: None, contained: plan.contained, album }
 }
 
 impl Chilpa {
@@ -128,13 +135,13 @@ impl Chilpa {
 
     /// What deleting the sidecars left: the library is told, and the
     /// editor lets the record go, as after a save.
-    pub(super) fn metadata_dropped(&mut self, failed: Option<String>, contained: bool) {
+    pub(super) fn metadata_dropped(&mut self, failed: Option<String>, contained: bool, album: Option<i64>) {
         self.mark_library_changed();
         // An image's tracks are read again by the scan, which knows them.
         if contained && failed.is_none() {
             self.rescan();
         }
-        let album_id = self.metadata.album_id;
+        let album_id = album.unwrap_or(self.metadata.album_id);
         let editor = &mut self.metadata;
         editor.forget();
         editor.album_id = album_id;

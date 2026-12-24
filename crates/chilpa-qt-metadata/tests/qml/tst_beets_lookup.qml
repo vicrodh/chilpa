@@ -25,7 +25,7 @@ TestCase {
         Navigation.went=[]
         MetadataEditor.engineCalls=[]; MetadataEditor.runtimeCalls=[]; MetadataEditor.changesChosen=[]
         MetadataEditor.loadedHits=[]; MetadataEditor.probes=0; MetadataEditor.lookupCancels=0
-        MetadataEditor.applied=0; MetadataEditor.saved=0; MetadataEditor.choosingBeetsRuntime=false
+        MetadataEditor.worksMarked=0; MetadataEditor.applied=0; MetadataEditor.saved=0; MetadataEditor.choosingBeetsRuntime=false
         MetadataEditor.show(document("native"))
     }
     function test_runtime_configuration_is_in_settings_and_keeps_the_real_source() {
@@ -120,5 +120,22 @@ TestCase {
         waitForRendering(row)
         verify(check.width <= row.width)
         verify(check.height < row.height)
+    }
+    function test_works_and_credits_are_marked_with_one_button() {
+        const page=createTemporaryObject(maker,this)
+        const mark=findChild(page,"metadataMarkClassical")
+        compare(mark.visible,false,"nothing classical is proposed")
+        const works=[{key:"1:work",field:"work",label:"Work",current:"",proposed:"Suite",selected:false,classical:true},
+            {key:"1:opus",field:"opus",label:"Opus",current:"",proposed:"1",selected:false,classical:true,held:true}]
+        MetadataEditor.updateLookup({changes:MetadataEditor.view.lookup.changes.concat(works),completing:true})
+        verify(mark.visible); compare(mark.enabled,false)
+        MetadataEditor.updateLookup({completing:false})
+        compare(mark.enabled,true)
+        compare(page.unmarkedWorks,1,"what the form keeps is not counted")
+        mark.forceActiveFocus(); keyClick(Qt.Key_Return)
+        compare(MetadataEditor.worksMarked,1)
+        compare(MetadataEditor.applied,0)
+        MetadataEditor.chooseChange("1:work",true)
+        compare(mark.visible,false)
     }
 }

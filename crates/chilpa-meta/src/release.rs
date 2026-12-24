@@ -126,6 +126,49 @@ impl Default for Provider {
     }
 }
 
+impl Release {
+    /// Takes the works and the credits `whole` says of the same release,
+    /// track by track, and leaves everything else as it is. What `whole`
+    /// does not say is not taken away.
+    pub fn take_works(&mut self, whole: &Release) {
+        fn text(mine: &mut String, theirs: &str) { if !theirs.is_empty() { *mine = theirs.to_string(); } }
+        fn list(mine: &mut Vec<String>, theirs: &[String]) { if !theirs.is_empty() { *mine = theirs.to_vec(); } }
+        fn number(mine: &mut u16, theirs: u16) { if theirs > 0 { *mine = theirs; } }
+        list(&mut self.album_composers, &whole.album_composers);
+        for track in &mut self.tracks {
+            let same = |of: &dyn Fn(&ReleaseTrack) -> bool| whole.tracks.iter().find(|other| of(other));
+            let found = if !track.track_id.is_empty() {
+                same(&|other| other.track_id.eq_ignore_ascii_case(&track.track_id))
+            } else {
+                None
+            }
+            // A recording can be on the release twice: its place decides.
+            .or_else(|| same(&|other| other.disc == track.disc && other.number == track.number
+                && (track.recording_id.is_empty() || other.recording_id.eq_ignore_ascii_case(&track.recording_id))));
+            let Some(other) = found else { continue };
+            text(&mut track.work, &other.work);
+            text(&mut track.section, &other.section);
+            text(&mut track.movement, &other.movement);
+            number(&mut track.movement_number, other.movement_number);
+            number(&mut track.movement_total, other.movement_total);
+            text(&mut track.work_type, &other.work_type);
+            text(&mut track.opus, &other.opus);
+            text(&mut track.work_id, &other.work_id);
+            text(&mut track.recording_work_id, &other.recording_work_id);
+            list(&mut track.composers, &other.composers);
+            list(&mut track.composer_sort, &other.composer_sort);
+            list(&mut track.composer_ids, &other.composer_ids);
+            list(&mut track.lyricists, &other.lyricists);
+            list(&mut track.arrangers, &other.arrangers);
+            list(&mut track.conductors, &other.conductors);
+            list(&mut track.orchestras, &other.orchestras);
+            list(&mut track.ensembles, &other.ensembles);
+            list(&mut track.choirs, &other.choirs);
+            list(&mut track.performers, &other.performers);
+        }
+    }
+}
+
 /// Computes `album_composers` from a release's tracks: excludes placeholder
 /// names (`[anonymous]`, `[traditional]`, `[unknown]`); if composers appearing
 /// on more than one track cover at least half of all tracks (`covered * 2 >= total`),
@@ -189,6 +232,24 @@ mod tests {
         ];
         assert_eq!(display(&credits), "Alpha feat. Beta");
         assert_eq!(display(&[]), "");
+    }
+
+    #[test]
+    fn a_release_takes_its_works_from_a_fuller_reading_of_itself() {
+        let track = |disc, number, recording: &str| ReleaseTrack { disc, number, title: format!("{disc}.{number}"), recording_id: recording.into(), ..ReleaseTrack::default() };
+        // The same recording is on it twice.
+        let mut shown = Release { title: "As shown".into(), tracks: vec![track(1, 1, "r1"), track(2, 1, "R1"), track(1, 2, "other")], ..Release::default() };
+        shown.tracks[0].composers = vec!["Kept".into()];
+        let mut whole = Release { title: "Another".into(), album_composers: vec!["Alpha".into()], tracks: vec![track(1, 1, "r1"), track(2, 1, "r1"), track(1, 2, "r2")], ..Release::default() };
+        whole.tracks[1].work = "Suite".into();
+        whole.tracks[1].movement_number = 3;
+        whole.tracks[1].conductors = vec!["Beta".into()];
+        whole.tracks[2].work = "Of another recording".into();
+        shown.take_works(&whole);
+        assert_eq!((shown.title.as_str(), shown.album_composers.as_slice()), ("As shown", ["Alpha".to_string()].as_slice()));
+        assert_eq!(shown.tracks[0].composers, ["Kept"], "nothing said takes nothing away");
+        assert_eq!((shown.tracks[1].work.as_str(), shown.tracks[1].movement_number, shown.tracks[1].conductors.as_slice()), ("Suite", 3, ["Beta".to_string()].as_slice()));
+        assert_eq!((shown.tracks[0].work.as_str(), shown.tracks[2].work.as_str()), ("", ""));
     }
 
     #[test]

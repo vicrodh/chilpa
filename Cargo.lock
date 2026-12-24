@@ -519,6 +519,7 @@ dependencies = [
  "chilpa-library",
  "chilpa-lyrics",
  "chilpa-meta",
+ "chilpa-metadata-form",
  "chilpa-models",
  "chilpa-mpris",
  "chilpa-output-routing",
@@ -872,6 +873,17 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "chilpa-metadata-form"
+version = "0.1.5"
+dependencies = [
+ "chilpa-collate",
+ "chilpa-i18n",
+ "chilpa-library",
+ "chilpa-meta",
+ "chilpa-tags",
 ]
 
 [[package]]

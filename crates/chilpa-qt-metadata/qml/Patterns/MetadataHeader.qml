@@ -21,6 +21,7 @@ Item {
 
     readonly property var save: doc.save || ({})
     readonly property var layers: doc.layers || ({})
+    readonly property bool joins: (doc.joined || []).length > 1
     readonly property bool files: save.mode === "files"
     readonly property bool xml: save.mode === "xml"
     // The record is on a server: a save goes to the server, or stays on
@@ -46,7 +47,7 @@ Item {
 
         Text {
             width: parent.width
-            text: I18n.tr("Edit metadata", I18n.rev)
+            text: root.joins ? I18n.tr("Join as discs of one album", I18n.rev) : I18n.tr("Edit metadata", I18n.rev)
             elide: Text.ElideRight
             font.pointSize: Type.title
             font.weight: Type.bold

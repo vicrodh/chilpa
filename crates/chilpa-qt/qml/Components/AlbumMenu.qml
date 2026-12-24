@@ -40,6 +40,7 @@ CascadingMenu {
         // 1 kept apart from its other versions, 0 grouped with one, -1 neither.
         const apart = one && id > 0 ? Library.albumApart(id) : -1
         const deletable = one && id > 0 && !!JSON.parse(Sources.serverMediaInfo("album", id)).ref
+        const joinKey = one ? "" : AlbumActions.joinKey
         const all = [
             { text: I18n.trCount("{} record", "{} records", AlbumActions.selectedCount, I18n.rev), note: true, when: !one },
             { text: I18n.tr("Play now", I18n.rev), act: "play", glyph: Icons.playerPlayFilled, filled: true },
@@ -55,6 +56,7 @@ CascadingMenu {
             { text: I18n.tr("Quick view", I18n.rev), act: "quick", when: one && canExpand, at: index },
             { text: I18n.tr("Go to artist", I18n.rev), act: "artist", when: one && name !== "" && name !== artistPage, artist: name },
             { text: I18n.tr("Edit metadata…", I18n.rev), act: "metadata", when: one && id > 0, enabled: !Prefs.protectLibrary || Prefs.protectedSidecars },
+            { text: I18n.tr("Join as discs of one album…", I18n.rev), act: "join", glyph: Icons.disc, key: joinKey, when: joinKey !== "", enabled: !Prefs.protectLibrary || Prefs.protectedSidecars },
             { text: apart === 1 ? I18n.tr("Group with other versions", I18n.rev) : I18n.tr("Don't group with other versions", I18n.rev),
               act: "apart", when: apart >= 0, keepApart: apart === 0 },
             { separator: true, when: one && id > 0 },
@@ -100,6 +102,7 @@ CascadingMenu {
         case "quick": menu.quick(entry.at); break
         case "artist": { const key = Sources.artistKey(albumId, ""); if (key) Navigation.goKey("source", key); else Navigation.openArtist(entry.artist); break }
         case "metadata": Navigation.go("metadata", albumId); break
+        case "join": Navigation.goKey("metadata", entry.key); break
         case "apart": Library.keepAlbumApart(albumId, entry.keepApart); break
         case "favorite":
         case "unfavorite":
