@@ -42,6 +42,13 @@ impl Chilpa {
         self.start_scan_roots(roots)
     }
 
+    /// Reads every folder again and syncs every enabled server.
+    pub fn resync_everything(&mut self) {
+        if self.scan.is_none() && !self.roots().is_empty() { self.rescan(); }
+        let servers = self.library().and_then(|library| library.servers().ok()).unwrap_or_default();
+        for server in servers.into_iter().filter(|server| server.enabled) { self.sync_server(server.source_id); }
+    }
+
     fn allow_new_scan(&mut self) -> bool {
         self.ensure_scan_runtime();
         if self.scan.is_none() && !self.scan_runtime.intent.is_empty() {

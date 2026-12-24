@@ -111,6 +111,9 @@
 ## Player and appearance
 
   - The pages of artists, composers, conductors, orchestras and ensembles have a wide picture behind them, from fanart.tv. Artist backgrounds under Settings, Integrations turns it off.
+  - An artist without a free portrait shows the one from fanart.tv.
+  - Analyzing the library also looks for the missing pictures of artists, composers and musicians.
+  - The main menu has Library, with Folders, Self-hosted servers and Resync everything.
   - The favorite of what plays is on the player bar and the mini player (#107).
   - The player bar shows when a track is on its way.
   - The mini player comes back from the tray as itself, and the tray offers Back to Full Player.

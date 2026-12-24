@@ -5,20 +5,15 @@
 //! name two artists share finds nothing. One worker reads one page at a
 //! time and ends when nothing waits; a page that closes takes its request
 //! with it. Network, disk and policy are the host's.
-mod answer;
 mod index;
 
-use chilpa_meta::{artist, portrait, text::is_uuid, Net};
+use chilpa_meta::{fanart, portrait, text::is_uuid, Net};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex};
-use std::time::Duration;
 
-const PROXY: &str = "https://api.chilpa.app/fanart/music/";
 /// Pages waiting for their picture. The oldest gives way to a new one.
 const WAITING: usize = 4;
-/// What an answer of twenty addresses takes, with room to spare.
-const ANSWER: usize = 64 * 1024;
 /// Pictures tried for one page before it stays without one.
 const TRIES: usize = 2;
 
@@ -136,23 +131,10 @@ impl Shared {
         let own = || job.own.then(|| self.host.known(&job.name)).flatten().filter(|id| is_uuid(id)).map(|id| id.to_ascii_lowercase());
         let id = if !job.id.is_empty() { job.id.clone() } else if let Some(id) = own() { id } else {
             if !self.host.identifies() { return Err(()); }
-            match self.identify(http.as_ref(), &job.name)? { Some(id) => id, None => return Ok(Vec::new()) }
+            match portrait::identify(&Net::musicbrainz(http.as_ref()), &job.name, &|| !job.wanted()).map_err(drop)? { Some(id) => id, None => return Ok(Vec::new()) }
         };
         if !job.wanted() || !self.host.allowed() { return Err(()); }
-        let net = Net::proxy(http.as_ref());
-        net.pace.wait();
-        let reply = http.get(&format!("{PROXY}{id}"), "application/json", Duration::from_secs(8), ANSWER).map_err(drop)?;
-        if reply.status != 200 { return Err(()); }
-        answer::addresses(&reply.body).ok_or(())
-    }
-
-    fn identify(&self, http: &dyn chilpa_meta::Http, name: &str) -> Result<Option<String>, ()> {
-        let Some(url) = artist::search_url(name, 5) else { return Ok(None); };
-        Net::musicbrainz(http).pace.wait();
-        let reply = http.get(&url, "application/json", Duration::from_secs(8), 1024 * 1024).map_err(drop)?;
-        if reply.status != 200 { return Err(()); }
-        let found = serde_json::from_slice(&reply.body).map_err(drop)?;
-        Ok(portrait::unique(&found, name))
+        Ok(fanart::pictures(&Net::proxy(http.as_ref()), &id)?.backgrounds)
     }
 
     fn indexed<T>(&self, with: impl FnOnce(&mut index::Index) -> T) -> T {

@@ -36,6 +36,13 @@ fn folder() -> PathBuf {
     chilpa_core::artwork_cache().join("remote")
 }
 
+/// Where the portraits of people are, apart from the covers: those of a
+/// whole library would push the covers out (`storage_cache`).
+pub(crate) const PORTRAITS: &str = "portraits";
+/// The longest side a portrait is kept at: the page of an artist draws it
+/// at 200, twice that on a dense screen.
+const PORTRAIT_SIDE: u32 = 640;
+
 /// What the bytes are, by looking at them: the extension a file of them
 /// takes, or `None` when the window could not draw them.
 fn kind(bytes: &[u8]) -> Option<&'static str> {
@@ -61,11 +68,15 @@ fn drawable(bytes: Vec<u8>) -> Option<(Vec<u8>, &'static str)> {
 
 fn validate(bytes: &[u8]) -> Option<()> {
     let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
+    crate::covers::with_decoded(reader, raster_limits(), |_| ())
+}
+
+fn raster_limits() -> image::Limits {
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(4096);
     limits.max_image_height = Some(4096);
     limits.max_alloc = Some(32 * 1024 * 1024);
-    crate::covers::with_decoded(reader, limits, |_| ())
+    limits
 }
 
 fn name_of(address: &str) -> String {
@@ -75,11 +86,13 @@ fn name_of(address: &str) -> String {
 }
 
 /// The picture at that address if it is already on disk.
-pub(crate) fn kept(address: &str) -> Option<String> {
+pub(crate) fn kept(address: &str) -> Option<String> { kept_in(folder(), address) }
+
+fn kept_in(dir: PathBuf, address: &str) -> Option<String> {
     if address.is_empty() {
         return None;
     }
-    let (dir, name) = (folder(), name_of(address));
+    let name = name_of(address);
     ["jpg", "png", "webp"].into_iter().find_map(|extension| {
         let path = dir.join(format!("{name}.{extension}"));
         let meta = path.metadata().ok().filter(|meta| meta.is_file())?;
@@ -88,8 +101,9 @@ pub(crate) fn kept(address: &str) -> Option<String> {
     })
 }
 
-fn store(address: &str, extension: &str, bytes: &[u8]) -> Option<String> {
-    let dir = folder();
+fn store(address: &str, extension: &str, bytes: &[u8]) -> Option<String> { store_in(folder(), address, extension, bytes) }
+
+fn store_in(dir: PathBuf, address: &str, extension: &str, bytes: &[u8]) -> Option<String> {
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join(format!("{}.{}", name_of(address), extension));
     let mut temporary = tempfile::NamedTempFile::new_in(&dir).ok()?;
@@ -137,6 +151,38 @@ fn keep_matching(address: &str, timeout: Duration, wanted: impl Fn(&[u8]) -> boo
 pub(crate) fn keep_approved(address: &str, domains: &[String]) -> Option<String> {
     if !chilpa_core::worker_url_allowed(address, domains) { return None; }
     if let Some(path) = kept(address) { return Some(path); }
+    let (bytes, extension) = fetch_approved(address, domains)?;
+    store(address, extension, &bytes)
+}
+
+/// The portrait at that address if it is on disk, also where portraits were
+/// kept before they had a folder.
+pub(crate) fn kept_portrait(address: &str) -> Option<String> {
+    kept_in(chilpa_core::artwork_cache().join(PORTRAITS), address).or_else(|| kept(address))
+}
+
+/// As `keep_approved`, no larger than a page draws it.
+pub(crate) fn keep_portrait(address: &str, domains: &[String]) -> Option<String> {
+    if !chilpa_core::worker_url_allowed(address, domains) { return None; }
+    if let Some(path) = kept_portrait(address) { return Some(path); }
+    let (bytes, extension) = fetch_approved(address, domains)?;
+    let (bytes, extension) = portrait_sized(&bytes).map_or((bytes, extension), |small| (small, "jpg"));
+    store_in(chilpa_core::artwork_cache().join(PORTRAITS), address, extension, &bytes)
+}
+
+/// The picture made smaller, as a JPEG; `None` when it is small enough.
+fn portrait_sized(bytes: &[u8]) -> Option<Vec<u8>> {
+    let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
+    let small = crate::covers::with_decoded(reader, raster_limits(), |picture| {
+        (picture.width().max(picture.height()) > PORTRAIT_SIDE).then(|| picture.thumbnail(PORTRAIT_SIDE, PORTRAIT_SIDE).into_rgb8())
+    })??;
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 88).encode_image(&small).ok()?;
+    Some(jpeg)
+}
+
+/// What a picture on an approved address holds, asked hop by hop.
+fn fetch_approved(address: &str, domains: &[String]) -> Option<(Vec<u8>, &'static str)> {
     let started = std::time::Instant::now();
     let mut url = url::Url::parse(address).ok()?;
     for _ in 0..5 {
@@ -149,8 +195,7 @@ pub(crate) fn keep_approved(address: &str, domains: &[String]) -> Option<String>
             continue;
         }
         if reply.status != 200 { return None; }
-        let (bytes, extension) = drawable(reply.body)?;
-        return store(address, extension, &bytes);
+        return drawable(reply.body);
     }
     None
 }
@@ -183,6 +228,19 @@ mod tests {
         picture.write_to(&mut bytes, image::ImageFormat::WebP).unwrap();
         assert_eq!(kind(bytes.get_ref()), Some("webp"));
         assert!(validate(bytes.get_ref()).is_some());
+    }
+
+    #[test]
+    fn a_portrait_is_kept_no_larger_than_a_page_draws_it() {
+        let png = |width, height| {
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            image::DynamicImage::new_rgb8(width, height).write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+            bytes.into_inner()
+        };
+        let small = portrait_sized(&png(1000, 500)).unwrap();
+        let small = image::load_from_memory(&small).unwrap();
+        assert_eq!((small.width(), small.height()), (640, 320));
+        assert!(portrait_sized(&png(640, 640)).is_none());
     }
 
     #[test]

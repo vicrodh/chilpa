@@ -1,5 +1,5 @@
 //! Identity-linked, freely licensed portraits. No name-only image search.
-use crate::{artist, text::{encode, is_uuid}, Failure, Net};
+use crate::{artist, musicbrainz::get_within, text::{encode, is_uuid}, Failure, Net};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
@@ -94,22 +94,23 @@ pub fn commons_url(file: &str) -> String {
     format!("https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&titles={}&iiprop=url%7Cextmetadata&iiurlwidth=800&iiextmetadatafilter=Artist%7CLicenseShortName%7CLicenseUrl", encode(&format!("File:{file}")))
 }
 
-pub fn lookup(net: &Net, name: &str, id: Option<&str>) -> Result<Option<Portrait>, Failure> {
+/// Who `name` is, when only one artist carries it. A busy MusicBrainz is
+/// asked again, until `stopped` says nobody waits.
+pub fn identify(net: &Net, name: &str, stopped: &dyn Fn() -> bool) -> Result<Option<String>, Failure> {
     if name.trim().is_empty() || name.len() > 512 { return Ok(None); }
-    let id = match id.filter(|id| is_uuid(id)) {
-        Some(id) => id.to_string(),
-        None => {
-            let Some(url) = artist::search_url(name, 5) else { return Ok(None); };
-            let Some(id) = unique(&json(net, &url)?, name) else { return Ok(None); };
-            id
-        }
-    };
+    let Some(url) = artist::search_url(name, 5) else { return Ok(None); };
+    Ok(unique(&get_within(net, &url, None, stopped)?, name))
+}
+
+/// The free portrait of the artist `id`.
+pub fn lookup(net: &Net, id: &str, stopped: &dyn Fn() -> bool) -> Result<Option<Portrait>, Failure> {
+    if !is_uuid(id) { return Ok(None); }
     let url = format!("https://musicbrainz.org/ws/2/artist/{id}?inc=url-rels&fmt=json");
-    let Some(entity) = entity(&json(net, &url)?) else { return Ok(None); };
+    let Some(entity) = entity(&get_within(net, &url, None, stopped)?) else { return Ok(None); };
     let data = json(&Net::free(net.http), &format!("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids={entity}"))?;
     let Some(file) = image_file(&data["entities"][&entity]) else { return Ok(None); };
     let Some(mut portrait) = commons(&json(&Net::free(net.http), &commons_url(&file))?) else { return Ok(None); };
-    portrait.mbid = id; portrait.entity = entity; portrait.file = file;
+    portrait.mbid = id.into(); portrait.entity = entity; portrait.file = file;
     Ok(Some(portrait))
 }
 

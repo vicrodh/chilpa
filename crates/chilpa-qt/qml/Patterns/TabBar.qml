@@ -11,6 +11,7 @@ import "qrc:/qt/qml/app/chilpa/wizard/qml/Components" as WizardUi
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Components" as Lists
 import app.chilpa.about
 import app.chilpa.controls
+import app.chilpa.folders
 
 // The strip above everything (design/02 3): history and the sidebar's
 // button at the window's left, after the room macOS wants for its own
@@ -27,6 +28,9 @@ Item {
     function menuChosen(act) {
         if (act === "settings") Navigation.openSection("")
         else if (act === "folders") Navigation.go("libraryFolders", 0)
+        else if (act === "servers") Navigation.openSection("sources")
+        // The folders' page shows how the scan goes.
+        else if (act === "resync") { LibraryFolders.resyncEverything(); Navigation.go("libraryFolders", 0) }
         else if (act === "deviceSync") Navigation.go("deviceSync", 0)
         else if (act === "stats") Navigation.go("stats", 0)
         else if (act === "about") about.open()
@@ -186,6 +190,7 @@ Item {
             }
             CascadingMenu {
                 id: mainMenu
+                objectName: "mainMenu"
                 y: more.height + Metrics.gap4
                 x: more.width - width
                 // QBZ's app menu (HeaderBar.qml:1428-1667), Chilpa's own pages
@@ -193,7 +198,11 @@ Item {
                 entries: [
                     { act: "settings", text: I18n.tr("Settings", I18n.rev), glyph: Lucide.settings2, family: Lucide.font, hint: Hotkeys.shortcut("nav.settings") },
                     { act: "ui.openLink", text: I18n.tr("Open music link", I18n.rev), glyph: Lucide.link, family: Lucide.font, hint: Hotkeys.shortcut("ui.openLink") },
-                    { act: "folders", text: I18n.tr("Library folders", I18n.rev), glyph: Lucide.folder, family: Lucide.font },
+                    { text: I18n.tr("Library", I18n.rev), glyph: Lucide.folder, family: Lucide.font, submenu: true, children: [
+                        { act: "folders", text: I18n.tr("Folders", I18n.rev) },
+                        { act: "servers", text: I18n.tr("Self-hosted servers", I18n.rev) },
+                        { act: "resync", text: I18n.tr("Resync everything", I18n.rev) }
+                    ] },
                     { act: "deviceSync", text: I18n.tr("Device sync", I18n.rev), glyph: Icons.deviceMobile },
                     { act: "stats", text: I18n.tr("Listening stats", I18n.rev), glyph: Lucide.chartColumn, family: Lucide.font },
                     { act: "ui.showShortcuts", text: I18n.tr("Keyboard shortcuts", I18n.rev), glyph: Lucide.keyboard, family: Lucide.font, hint: Hotkeys.shortcut("ui.showShortcuts") },

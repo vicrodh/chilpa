@@ -3,6 +3,8 @@ import QtQuick
 QtObject {
     signal added(string path)
     property bool busy: false
+    property int resyncs: 0
+    function resyncEverything() { resyncs++ }
     property int count: 1
     property int rev: 0
     property bool scanning: false

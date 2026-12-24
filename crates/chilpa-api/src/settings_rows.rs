@@ -527,7 +527,7 @@ impl Chilpa {
             }
             "library.analysis" => {
                 let status = self.analysis_status().clone();
-                row.action = if status.running || status.waiting.is_some() { chilpa_i18n::t("Cancel") } else { chilpa_i18n::t("Analyze") };
+                row.action = if status.going() { chilpa_i18n::t("Cancel") } else { chilpa_i18n::t("Analyze") };
                 if status.waiting.is_some() {
                     row.description = chilpa_i18n::t("Starts when the scan is done");
                 } else if status.running {
@@ -539,11 +539,16 @@ impl Chilpa {
                         row.description = if status.last.is_empty() { progress } else { format!("{progress} · {}", status.last) };
                         row.value = (status.done as f64 / status.total as f64).to_string();
                     }
+                } else if let Some((done, total)) = status.pictures {
+                    row.description = chilpa_i18n::t_args("Looking for pictures of people: {} of {}", &[&done.to_string(), &total.to_string()]);
+                    if total > 0 { row.value = (done as f64 / total as f64).to_string(); }
                 } else if status.playlists_updated {
                     row.description = status.last;
                 } else if status.analyzed + status.without_pulse + status.failed > 0 {
                     let (analyzed, quiet, failed) = (status.analyzed.to_string(), status.without_pulse.to_string(), status.failed.to_string());
                     row.description = chilpa_i18n::t_args("{} analyzed, {} without pulse, {} unreadable", &[&analyzed, &quiet, &failed]);
+                } else {
+                    row.description = format!("{} {}", row.description, chilpa_i18n::t("It also looks for missing pictures of artists, composers and musicians."));
                 }
             }
             "library.mood.generate" => {

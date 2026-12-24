@@ -1,5 +1,6 @@
 use super::*;
-use chilpa_meta::{Http, Reply};
+use chilpa_meta::{fanart::PROXY, Http, Reply};
+use std::time::Duration;
 use std::sync::mpsc;
 
 const ID: &str = "24f1766e-9635-4d58-a4d4-9413f9f98a4c";

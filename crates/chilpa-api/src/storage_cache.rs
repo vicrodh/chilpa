@@ -10,6 +10,8 @@ const DEFAULT_REMOTE_MB: u64 = 200;
 // A library with thousands of records needs its scaled covers to survive
 // ordinary scrolling. A 128 MiB ceiling evicted the warm grid cache.
 const DERIVATIVE_BYTES: u64 = 512 * 1024 * 1024;
+/// The portraits of a library's people, small ones of some 60 KiB.
+const PORTRAIT_BYTES: u64 = 256 * 1024 * 1024;
 const TRIM_AFTER_BYTES: u64 = 16 * 1024 * 1024;
 /// A file used or written this recently may be one a reader was just handed,
 /// or a `.making-` temporary still being written (its time is when it was
@@ -105,6 +107,7 @@ pub(crate) fn trim_later() {
             let root = chilpa_dirs::cache();
             trim_remote(&root, &chilpa_library::Library::default_path(), REMOTE_MB.load(Ordering::Relaxed) * 1024 * 1024);
             prune(&derivative_dirs(&root), DERIVATIVE_BYTES, &Default::default());
+            prune(&[portrait_dir(&root)], PORTRAIT_BYTES, &Default::default());
         }
         WORKING.store(false, Ordering::Release);
         request_scan();
@@ -121,6 +124,7 @@ pub(crate) fn clear(kind: &str) -> bool {
             let root = chilpa_dirs::cache();
             if kind == "remote" {
                 trim_remote(&root, &chilpa_library::Library::default_path(), 0);
+                prune(&[portrait_dir(&root)], 0, &Default::default());
             } else {
                 prune(&derivative_dirs(&root), 0, &Default::default());
             }
@@ -142,7 +146,7 @@ fn scan_usage(root: &Path, database: &Path) -> Usage {
         let mut parts = relative.components();
         let first = parts.next().map(|part| part.as_os_str().to_string_lossy());
         let category = match first.as_deref() {
-            Some("artwork") if parts.next().is_some_and(|part| part.as_os_str() == "remote") => &mut usage.remote,
+            Some("artwork") if parts.next().is_some_and(|part| part.as_os_str() == "remote" || part.as_os_str() == crate::pictures::PORTRAITS) => &mut usage.remote,
             Some("artwork") => &mut usage.embedded,
             Some("covers" | "contained-covers" | "atmosphere") => &mut usage.derivatives,
             _ => &mut usage.other,
@@ -163,6 +167,8 @@ fn trim_remote(root: &Path, database: &Path, limit: u64) {
     // remote files alone until the primary connection initializes it.
     if let Some(pinned) = pinned_artwork(database, &remote) { prune(&[remote], limit, &pinned); }
 }
+
+fn portrait_dir(root: &Path) -> PathBuf { root.join("artwork").join(crate::pictures::PORTRAITS) }
 
 fn derivative_dirs(root: &Path) -> [PathBuf; 3] {
     [root.join("covers"), root.join("contained-covers"), root.join("atmosphere")]

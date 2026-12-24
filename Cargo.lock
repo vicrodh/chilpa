@@ -981,6 +981,7 @@ name = "chilpa-portraits"
 version = "0.1.5"
 dependencies = [
  "chilpa-meta",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",

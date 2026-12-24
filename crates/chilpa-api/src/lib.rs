@@ -650,6 +650,9 @@ pub struct AnalysisStatus {
     /// Asked for while a scan runs, for that folder: it starts when the scan
     /// ends.
     pub waiting: Option<String>,
+    /// How many people were looked at for a picture, of how many, while the
+    /// search that goes with an analysis runs. It can outlive the analysis.
+    pub pictures: Option<(usize, usize)>,
 }
 
 /// The Chilpa instance a frontend talks to.
@@ -749,6 +752,7 @@ pub struct Chilpa {
     mood_analysis: Option<mood::Job>,
     analysis_folder: Option<String>,
     analysis_status: AnalysisStatus,
+    picture_sweep: Option<portraits::Sweep>,
     player: Option<chilpa_core::player::Player>,
     /// The search in progress: what is local, what the sources contributed
     /// and what the view draws.
@@ -902,6 +906,7 @@ impl Chilpa {
             mood_analysis: None,
             analysis_folder: None,
             analysis_status: AnalysisStatus::default(),
+            picture_sweep: None,
             player: None,
             search: search::SearchState::default(),
             sources: sources::SourcesState::default(),

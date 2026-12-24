@@ -72,6 +72,10 @@ pub mod qobject {
         /// Scans every folder again.
         #[qinvokable]
         fn rescan_all(self: Pin<&mut LibraryFolders>);
+
+        /// Scans every folder again and syncs every server.
+        #[qinvokable]
+        fn resync_everything(self: Pin<&mut LibraryFolders>);
         #[qinvokable]
         fn stop_scan(self: Pin<&mut LibraryFolders>);
         #[qinvokable]
@@ -164,6 +168,11 @@ impl qobject::LibraryFolders {
 
     pub fn rescan_all(self: Pin<&mut Self>) {
         self.scan(None);
+    }
+
+    pub fn resync_everything(self: Pin<&mut Self>) {
+        app::with(|api| api.resync_everything());
+        self.poll();
     }
 
     pub fn forget(mut self: Pin<&mut Self>, path: &QString) {

@@ -12,33 +12,6 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.10\n"
 
-msgid "Albums on a server cannot be joined here."
-msgstr "伺服器上的專輯無法在此合併。"
-
-msgid "Join as discs of one album"
-msgstr "合併為同一張專輯的光碟"
-
-msgid "Join as discs of one album…"
-msgstr "合併為同一張專輯的光碟…"
-
-msgid "Loading works and credits…"
-msgstr "正在載入作品與製作人員…"
-
-msgid "Mark works and credits"
-msgstr "勾選作品與製作人員"
-
-msgid "The discs were saved, but they could not be joined into one album."
-msgstr "光碟已儲存，但無法合併為一張專輯。"
-
-msgid "The works and credits of this release could not be loaded: {}"
-msgstr "無法載入此發行版本的作品與製作人員：{}"
-
-msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
-msgstr "這些專輯位於不同的資料夾。請將光碟放在同一個資料夾並重新掃描，即可合併。"
-
-msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
-msgstr "這會拆開該資料夾中的專輯「{}」，因為光碟編號不相符。請全部選取並合併，或變更標題。"
-
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」今天沒有帶來任何內容"
 
@@ -321,6 +294,9 @@ msgstr "曲目播放過半或達四分鐘即計為一次聆聽。離線時的聆
 
 msgid "A track or album title too long for its place slides to show the rest while the pointer rests on it."
 msgstr "曲目或專輯標題超出顯示範圍時，游標停留其上會滑動顯示其餘部分。"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "在藝人、作曲家、指揮、管弦樂團與合奏團的頁面後方顯示寬幅圖片，圖片透過 Chilpa 的代理伺服器取自 fanart.tv。"
 
 msgid "A-B loop"
 msgstr "A-B 循環"
@@ -671,6 +647,9 @@ msgstr "音樂庫中的專輯"
 msgid "Albums like Blackwater Park, heavier and newer"
 msgstr "類似 Blackwater Park 的專輯，更重也更新"
 
+msgid "Albums on a server cannot be joined here."
+msgstr "伺服器上的專輯無法在此合併。"
+
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "從音樂庫移除的專輯。檔案未被更動，任何一張都能找回。"
 
@@ -970,6 +949,9 @@ msgstr ""
 
 msgid "Artist"
 msgstr "演出者"
+
+msgid "Artist backgrounds"
+msgstr "藝人背景"
 
 msgid "Artist discovery"
 msgstr "探索演出者"
@@ -4754,6 +4736,9 @@ msgstr "反轉左聲道相位"
 msgid "Invert right polarity"
 msgstr "反轉右聲道相位"
 
+msgid "It also looks for missing pictures of artists, composers and musicians."
+msgstr "也會尋找藝人、作曲家與樂手缺少的圖片。"
+
 msgid "It does not answer now; try again when it is back"
 msgstr "目前無回應；請待其恢復後再試"
 
@@ -4839,6 +4824,12 @@ msgstr "日文"
 
 msgid "Join as a multidisc album"
 msgstr "合併為多碟片專輯"
+
+msgid "Join as discs of one album"
+msgstr "合併為同一張專輯的光碟"
+
+msgid "Join as discs of one album…"
+msgstr "合併為同一張專輯的光碟…"
 
 msgid "Jul"
 msgstr "7 月"
@@ -5179,6 +5170,9 @@ msgstr "正在載入購買項目…"
 msgid "Loading the release…"
 msgstr "正在載入發行版本…"
 
+msgid "Loading works and credits…"
+msgstr "正在載入作品與製作人員…"
+
 msgid "Loading…"
 msgstr "載入中…"
 
@@ -5268,6 +5262,9 @@ msgstr "正在尋找檔案… 已找到 {}"
 
 msgid "Looking for lyrics…"
 msgstr "正在尋找歌詞…"
+
+msgid "Looking for pictures of people: {} of {}"
+msgstr "正在尋找人物圖片：{} / {}"
 
 msgid "Looking for players…"
 msgstr "正在尋找播放器…"
@@ -5427,6 +5424,9 @@ msgstr "標記為未播放"
 
 msgid "Mark the start first with :loop a."
 msgstr "請先使用 :loop a 標記起點。"
+
+msgid "Mark works and credits"
+msgstr "勾選作品與製作人員"
 
 msgid "Mass"
 msgstr "彌撒曲"
@@ -8184,6 +8184,9 @@ msgstr "每首曲目處理完畢後都會儲存結果。再次執行「分析」
 msgid "Resume"
 msgstr "繼續播放"
 
+msgid "Resync everything"
+msgstr "全部重新同步"
+
 msgid "Retry"
 msgstr "重試"
 
@@ -8710,6 +8713,9 @@ msgstr "選取的輸出"
 
 msgid "Self-hosted ({})"
 msgstr "自架伺服器（{}）"
+
+msgid "Self-hosted servers"
+msgstr "自架伺服器"
 
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "將此電腦上的專輯封面傳送至公開檔案空間 litterbox.catbox.moe，以便在 Discord 上顯示。在連結過期前，任何擁有該連結的人都能檢視圖片。僅會上傳圖片本身，不包含名稱或檔案路徑。"
@@ -9735,6 +9741,9 @@ msgstr "裝置任務已取消。"
 msgid "The disc proposal was cancelled."
 msgstr "碟片編排建議已取消。"
 
+msgid "The discs were saved, but they could not be joined into one album."
+msgstr "光碟已儲存，但無法合併為一張專輯。"
+
 msgid "The download is incomplete. Try again."
 msgstr "下載不完整，請再試一次。"
 
@@ -10349,6 +10358,9 @@ msgstr "迷你播放器開啟時顯示的頁面。「記住設定」會保留上
 msgid "The whole library"
 msgstr "整個音樂庫"
 
+msgid "The works and credits of this release could not be loaded: {}"
+msgstr "無法載入此發行版本的作品與製作人員：{}"
+
 msgid "The {} header is there twice."
 msgstr "{} 標頭出現了兩次。"
 
@@ -10384,6 +10396,9 @@ msgstr "最多可有 {} 個智慧播放清單，目前已滿。"
 
 msgid "Theremin"
 msgstr "特雷門琴"
+
+msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
+msgstr "這些專輯位於不同的資料夾。請將光碟放在同一個資料夾並重新掃描，即可合併。"
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr "這些是在此網路搜尋中獲得回應的項目。請選擇您的伺服器，或直接輸入其位址。"
@@ -10810,6 +10825,9 @@ msgstr "此精靈協助您在 Linux 上設定 DAC 以實現位元完美播放。
 
 msgid "This wizard tests PCM rates. Chilpa currently converts DSD to PCM on PipeWire; exclusive mode and rate switching alone cannot verify an untouched DoP stream. For a DAC that supports DSD, use ALSA direct (hw) and choose a supported DSD mode in Audio settings."
 msgstr "此精靈測試 PCM 取樣率。Chilpa 目前在 PipeWire 上將 DSD 轉換為 PCM；僅靠獨佔模式與取樣率切換無法驗證未變更的 DoP 串流。對於支援 DSD 的 DAC，請使用 ALSA 直接模式 (hw) 並在音訊設定中選擇支援的 DSD 模式。"
+
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "這會拆開該資料夾中的專輯「{}」，因為光碟編號不相符。請全部選取並合併，或變更標題。"
 
 msgid "This year"
 msgstr "今年"
@@ -14276,9 +14294,3 @@ msgstr "「{}」只接受來自 {} 的曲目。若要混合來源，請將曲目
 
 msgid "“{}” saved"
 msgstr "已儲存「{}」"
-
-msgid "Artist backgrounds"
-msgstr "藝人背景"
-
-msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
-msgstr "在藝人、作曲家、指揮、管弦樂團與合奏團的頁面後方顯示寬幅圖片，圖片透過 Chilpa 的代理伺服器取自 fanart.tv。"

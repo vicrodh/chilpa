@@ -4,33 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "Albums on a server cannot be joined here."
-msgstr ""
-
-msgid "Join as discs of one album"
-msgstr ""
-
-msgid "Join as discs of one album…"
-msgstr ""
-
-msgid "Loading works and credits…"
-msgstr ""
-
-msgid "Mark works and credits"
-msgstr ""
-
-msgid "The discs were saved, but they could not be joined into one album."
-msgstr ""
-
-msgid "The works and credits of this release could not be loaded: {}"
-msgstr ""
-
-msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
-msgstr ""
-
-msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
-msgstr ""
-
 msgid "\"{}\" brings nothing today"
 msgstr ""
 
@@ -314,6 +287,9 @@ msgstr ""
 
 msgid "A track or album title too long for its place slides to show the rest while the pointer rests on it."
 msgstr ""
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
 
 msgid "A-B loop"
 msgstr ""
@@ -665,6 +641,9 @@ msgstr ""
 msgid "Albums like Blackwater Park, heavier and newer"
 msgstr ""
 
+msgid "Albums on a server cannot be joined here."
+msgstr ""
+
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr ""
 
@@ -964,6 +943,9 @@ msgstr ""
 
 msgid "Artist"
 msgstr ""
+
+msgid "Artist backgrounds"
+msgstr "Artist backgrounds"
 
 msgid "Artist discovery"
 msgstr ""
@@ -4754,6 +4736,9 @@ msgstr ""
 msgid "Invert right polarity"
 msgstr ""
 
+msgid "It also looks for missing pictures of artists, composers and musicians."
+msgstr ""
+
 msgid "It does not answer now; try again when it is back"
 msgstr ""
 
@@ -4840,6 +4825,12 @@ msgid "Japanese"
 msgstr ""
 
 msgid "Join as a multidisc album"
+msgstr ""
+
+msgid "Join as discs of one album"
+msgstr ""
+
+msgid "Join as discs of one album…"
 msgstr ""
 
 msgid "Jul"
@@ -5181,6 +5172,9 @@ msgstr "Loading purchases…"
 msgid "Loading the release…"
 msgstr ""
 
+msgid "Loading works and credits…"
+msgstr ""
+
 msgid "Loading…"
 msgstr ""
 
@@ -5269,6 +5263,9 @@ msgid "Looking for files… {} found"
 msgstr ""
 
 msgid "Looking for lyrics…"
+msgstr ""
+
+msgid "Looking for pictures of people: {} of {}"
 msgstr ""
 
 msgid "Looking for players…"
@@ -5428,6 +5425,9 @@ msgid "Mark as unplayed"
 msgstr ""
 
 msgid "Mark the start first with :loop a."
+msgstr ""
+
+msgid "Mark works and credits"
 msgstr ""
 
 msgid "Mass"
@@ -8191,6 +8191,9 @@ msgstr ""
 msgid "Resume"
 msgstr ""
 
+msgid "Resync everything"
+msgstr ""
+
 msgid "Retry"
 msgstr ""
 
@@ -8719,6 +8722,9 @@ msgstr "Selected output"
 
 msgid "Self-hosted ({})"
 msgstr "Self-hosted ({})"
+
+msgid "Self-hosted servers"
+msgstr ""
 
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
@@ -9748,6 +9754,9 @@ msgstr ""
 msgid "The disc proposal was cancelled."
 msgstr ""
 
+msgid "The discs were saved, but they could not be joined into one album."
+msgstr ""
+
 msgid "The download is incomplete. Try again."
 msgstr "The download is incomplete. Try again."
 
@@ -10364,6 +10373,9 @@ msgstr ""
 msgid "The whole library"
 msgstr ""
 
+msgid "The works and credits of this release could not be loaded: {}"
+msgstr ""
+
 msgid "The {} header is there twice."
 msgstr ""
 
@@ -10398,6 +10410,9 @@ msgid "There is room for {} smart playlists, and all are taken."
 msgstr ""
 
 msgid "Theremin"
+msgstr ""
+
+msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
 msgstr ""
 
 msgid "These answered a search of this network. Choose yours, or type its address."
@@ -10824,6 +10839,9 @@ msgid "This wizard helps you configure your DAC for bit-perfect playback on Linu
 msgstr ""
 
 msgid "This wizard tests PCM rates. Chilpa currently converts DSD to PCM on PipeWire; exclusive mode and rate switching alone cannot verify an untouched DoP stream. For a DAC that supports DSD, use ALSA direct (hw) and choose a supported DSD mode in Audio settings."
+msgstr ""
+
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
 msgstr ""
 
 msgid "This year"
@@ -14370,9 +14388,3 @@ msgstr "“{}” only takes tracks from {}. To mix sources, save its tracks to a
 
 msgid "“{}” saved"
 msgstr ""
-
-msgid "Artist backgrounds"
-msgstr "Artist backgrounds"
-
-msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
-msgstr "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."

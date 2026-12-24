@@ -4,33 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-msgid "Albums on a server cannot be joined here."
-msgstr "サーバー上のアルバムはここでは結合できません。"
-
-msgid "Join as discs of one album"
-msgstr "1つのアルバムのディスクとして結合"
-
-msgid "Join as discs of one album…"
-msgstr "1つのアルバムのディスクとして結合…"
-
-msgid "Loading works and credits…"
-msgstr "作品とクレジットを読み込み中…"
-
-msgid "Mark works and credits"
-msgstr "作品とクレジットを選択"
-
-msgid "The discs were saved, but they could not be joined into one album."
-msgstr "ディスクは保存されましたが、1つのアルバムに結合できませんでした。"
-
-msgid "The works and credits of this release could not be loaded: {}"
-msgstr "このリリースの作品とクレジットを読み込めませんでした: {}"
-
-msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
-msgstr "これらのアルバムは別々のフォルダにあります。ディスクを1つのフォルダにまとめて再スキャンすると結合できます。"
-
-msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
-msgstr "ディスク番号が合わないため、そのフォルダのアルバム「{}」が分割されます。すべて選択して結合するか、タイトルを変更してください。"
-
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」には今日は何もありません"
 
@@ -313,6 +286,9 @@ msgstr "トラックは半分または4分再生された時点で1回として�
 
 msgid "A track or album title too long for its place slides to show the rest while the pointer rests on it."
 msgstr "表示領域に収まらない曲名やアルバム名は、ポインターを置いている間スライドして続きを表示します。"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "アーティスト、作曲家、指揮者、オーケストラ、アンサンブルのページの背景に横長の画像を表示します。画像は Chilpa のプロキシ経由で fanart.tv から取得します。"
 
 msgid "A-B loop"
 msgstr "ABループ"
@@ -663,6 +639,9 @@ msgstr ""
 msgid "Albums like Blackwater Park, heavier and newer"
 msgstr "Blackwater Park のような、もっと重くて新しいアルバム"
 
+msgid "Albums on a server cannot be joined here."
+msgstr "サーバー上のアルバムはここでは結合できません。"
+
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "ライブラリから外したアルバムです。ファイルには手を加えていないので、どれでも戻せます。"
 
@@ -962,6 +941,9 @@ msgstr ""
 
 msgid "Artist"
 msgstr "アーティスト"
+
+msgid "Artist backgrounds"
+msgstr "アーティストの背景"
 
 msgid "Artist discovery"
 msgstr ""
@@ -4746,6 +4728,9 @@ msgstr "左の極性を反転"
 msgid "Invert right polarity"
 msgstr "右の極性を反転"
 
+msgid "It also looks for missing pictures of artists, composers and musicians."
+msgstr "アーティスト、作曲家、演奏者の不足している画像も探します。"
+
 msgid "It does not answer now; try again when it is back"
 msgstr "今は応答がありません。戻ってきたらもう一度お試しください"
 
@@ -4831,6 +4816,12 @@ msgstr "日本語"
 
 msgid "Join as a multidisc album"
 msgstr ""
+
+msgid "Join as discs of one album"
+msgstr "1つのアルバムのディスクとして結合"
+
+msgid "Join as discs of one album…"
+msgstr "1つのアルバムのディスクとして結合…"
 
 msgid "Jul"
 msgstr "7月"
@@ -5171,6 +5162,9 @@ msgstr "購入履歴を読み込み中…"
 msgid "Loading the release…"
 msgstr "リリースを読み込み中…"
 
+msgid "Loading works and credits…"
+msgstr "作品とクレジットを読み込み中…"
+
 msgid "Loading…"
 msgstr "読み込み中…"
 
@@ -5260,6 +5254,9 @@ msgstr "ファイルを探しています… {} 件見つかりました"
 
 msgid "Looking for lyrics…"
 msgstr "歌詞を探しています…"
+
+msgid "Looking for pictures of people: {} of {}"
+msgstr "人物の画像を検索中: {} / {}"
 
 msgid "Looking for players…"
 msgstr "プレーヤーを探しています…"
@@ -5419,6 +5416,9 @@ msgstr "未再生にする"
 
 msgid "Mark the start first with :loop a."
 msgstr "先に :loop a で開始点を指定してください。"
+
+msgid "Mark works and credits"
+msgstr "作品とクレジットを選択"
 
 msgid "Mass"
 msgstr "ミサ曲"
@@ -8176,6 +8176,9 @@ msgstr "結果はトラックごとに保存されます。未処理のトラッ
 msgid "Resume"
 msgstr "再開"
 
+msgid "Resync everything"
+msgstr "すべてを再同期"
+
 msgid "Retry"
 msgstr "再試行"
 
@@ -8702,6 +8705,9 @@ msgstr "選択中の出力"
 
 msgid "Self-hosted ({})"
 msgstr ""
+
+msgid "Self-hosted servers"
+msgstr "セルフホストのサーバー"
 
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Discord で表示できるように、このコンピューターからアルバムのカバーを公開ファイルホスティングの litterbox.catbox.moe に送信します。リンクを知っている人は期限が切れるまで開けます。送られるのは画像だけで、名前やファイルパスは送られません。"
@@ -9727,6 +9733,9 @@ msgstr "デバイスのタスクはキャンセルされました。"
 msgid "The disc proposal was cancelled."
 msgstr ""
 
+msgid "The discs were saved, but they could not be joined into one album."
+msgstr "ディスクは保存されましたが、1つのアルバムに結合できませんでした。"
+
 msgid "The download is incomplete. Try again."
 msgstr "ダウンロードが不完全です。もう一度お試しください。"
 
@@ -10341,6 +10350,9 @@ msgstr "ミニプレーヤーが開くときの表示です。「前回のまま
 msgid "The whole library"
 msgstr "ライブラリ全体"
 
+msgid "The works and credits of this release could not be loaded: {}"
+msgstr "このリリースの作品とクレジットを読み込めませんでした: {}"
+
 msgid "The {} header is there twice."
 msgstr "{} ヘッダーが 2 回あります。"
 
@@ -10376,6 +10388,9 @@ msgstr "スマートプレイリストは{}件までで、すでに上限に達�
 
 msgid "Theremin"
 msgstr "テルミン"
+
+msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
+msgstr "これらのアルバムは別々のフォルダにあります。ディスクを1つのフォルダにまとめて再スキャンすると結合できます。"
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr "このネットワークの検索に応答したサーバーです。自分のサーバーを選ぶか、アドレスを入力してください。"
@@ -10802,6 +10817,9 @@ msgstr "このウィザードは、Linuxでビットパーフェクト再生を�
 
 msgid "This wizard tests PCM rates. Chilpa currently converts DSD to PCM on PipeWire; exclusive mode and rate switching alone cannot verify an untouched DoP stream. For a DAC that supports DSD, use ALSA direct (hw) and choose a supported DSD mode in Audio settings."
 msgstr "このウィザードはPCMのレートをテストします。ChilpaはPipeWireでは現在DSDをPCMに変換するため、排他モードとレート切り替えだけでは、手を加えていないDoPストリームを検証できません。DSD対応のDACでは、ALSAダイレクト（hw）を使い、オーディオ設定で対応しているDSDモードを選んでください。"
+
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "ディスク番号が合わないため、そのフォルダのアルバム「{}」が分割されます。すべて選択して結合するか、タイトルを変更してください。"
 
 msgid "This year"
 msgstr "今年"
@@ -14268,9 +14286,3 @@ msgstr "「{}」に追加できるのは {} のトラックだけです。ソー
 
 msgid "“{}” saved"
 msgstr "「{}」を保存しました"
-
-msgid "Artist backgrounds"
-msgstr "アーティストの背景"
-
-msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
-msgstr "アーティスト、作曲家、指揮者、オーケストラ、アンサンブルのページの背景に横長の画像を表示します。画像は Chilpa のプロキシ経由で fanart.tv から取得します。"

@@ -94,6 +94,8 @@ type Row = chilpa_api::SettingsRow;
 #[derive(Default)]
 pub struct SettingsPageRust {
     section: QString,
+    /// Whether the analysis is being followed already.
+    following: Arc<AtomicBool>,
     pending: bool,
     working: bool,
     rows: Vec<Row>,
@@ -353,7 +355,7 @@ impl qobject::SettingsPage {
                 return;
             }
             "library.analysis" => {
-                let running = app::with(|api| { let status = api.analysis_status(); status.running || status.waiting.is_some() });
+                let running = app::with(|api| api.analysis_status().going());
                 if running {
                     app::with(|api| api.cancel_analysis());
                 } else {
@@ -382,31 +384,27 @@ impl qobject::SettingsPage {
 
     /// Follows analysis progress and refreshes the player switches when AutoMix becomes available.
     fn watch_analysis(self: Pin<&mut Self>) {
+        let following = Arc::clone(&self.rust().following);
+        if following.swap(true, Ordering::Relaxed) { return; }
         let thread = self.qt_thread();
-        let done = Arc::new(AtomicBool::new(false));
-        std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_millis(250));
-            let finished = Arc::clone(&done);
-            let queued = thread.queue(move |page| {
-                let (running, playlists_updated) = app::with(|api| {
-                    let status = api.analysis_status();
-                    (status.running, status.playlists_updated)
-                });
-                page.reload();
-                if !running {
-                    if playlists_updated {
-                        registry::playlists(|mut playlists| playlists.as_mut().changed());
+        std::thread::spawn(move || {
+            let (mut heard, mut pause) = (true, Duration::from_millis(250));
+            loop {
+                std::thread::sleep(pause);
+                let (tell, told) = std::sync::mpsc::channel();
+                let queued = thread.queue(move |page| {
+                    let look = app::with(|api| api.look_at_analysis(heard));
+                    if page.section().to_string() == "library" { page.reload(); }
+                    if look.ended {
+                        if look.playlists { registry::playlists(|mut playlists| playlists.as_mut().changed()); }
+                        registry::player(|player| player.read_switches());
                     }
-                    registry::player(|player| player.read_switches());
-                    finished.store(true, Ordering::Relaxed);
-                }
-            });
-            if queued.is_err() {
-                break;
+                    let _ = tell.send(look.again);
+                });
+                let Some(Ok(Some(again))) = queued.is_ok().then(|| told.recv()) else { break };
+                (heard, pause) = (again < Duration::from_secs(1), again);
             }
-            if done.load(Ordering::Relaxed) {
-                break;
-            }
+            following.store(false, Ordering::Relaxed);
         });
     }
 
@@ -488,6 +486,10 @@ impl qobject::SettingsPage {
 
 impl cxx_qt::Initialize for qobject::SettingsPage {
     fn initialize(mut self: Pin<&mut Self>) {
-        self.as_mut().on_section_changed(|m| m.reload()).release();
+        self.as_mut().on_section_changed(|mut m| {
+            m.as_mut().reload();
+            // One that was started elsewhere is followed from here too.
+            if m.section().to_string() == "library" && app::with(|api| api.analysis_status().going()) { m.watch_analysis(); }
+        }).release();
     }
 }

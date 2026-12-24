@@ -4,6 +4,7 @@
 pub(crate) mod backdrops;
 use chilpa_portraits::{Host, Portraits};
 pub use chilpa_portraits::{PortraitImage, PortraitRequest};
+pub(crate) use chilpa_portraits::Sweep;
 use std::sync::OnceLock;
 
 fn allowed() -> bool {
@@ -14,15 +15,31 @@ fn allowed() -> bool {
 struct Lent;
 impl Host for Lent {
     fn allowed(&self) -> bool { allowed() }
+    fn proxied(&self) -> bool { chilpa_core::network::current().proxy }
     fn http(&self) -> Box<dyn chilpa_meta::Http> { Box::new(crate::metadata::worker::Network::new()) }
-    fn kept(&self, address: &str) -> Option<String> { crate::pictures::kept(address) }
-    fn keep(&self, address: &str, domains: &[String]) -> Option<String> { crate::pictures::keep_approved(address, domains) }
-    fn index(&self) -> std::path::PathBuf { chilpa_core::artwork_cache().join("portrait-index.json") }
+    fn kept(&self, address: &str) -> Option<String> { crate::pictures::kept_portrait(address) }
+    fn keep(&self, address: &str, domains: &[String]) -> Option<String> { crate::pictures::keep_portrait(address, domains) }
+    fn index(&self) -> std::path::PathBuf { chilpa_core::artwork_cache().join("portrait-index.db") }
 }
 
 /// The portrait of an artist; `done` gets it off the caller's thread.
 /// Dropping the request cancels it.
 pub fn request_artist_portrait(name: &str, id: &str, done: impl FnOnce(PortraitImage) + Send + 'static) -> Option<PortraitRequest> {
+    portraits().request(name, id, done)
+}
+
+fn portraits() -> &'static Portraits {
     static PORTRAITS: OnceLock<Portraits> = OnceLock::new();
-    PORTRAITS.get_or_init(|| Portraits::new(Box::new(Lent))).request(name, id, done)
+    PORTRAITS.get_or_init(|| Portraits::new(Box::new(Lent)))
+}
+
+/// Looks for the missing portraits of the library's people, or only of
+/// those in `folder`; nothing when MusicBrainz may not be asked.
+pub(crate) fn sweep(folder: Option<String>) -> Option<Sweep> {
+    allowed().then(|| portraits().sweep(move || {
+        let library = chilpa_library::Library::open_read_only(&chilpa_library::Library::default_path());
+        library.map_err(|error| error.to_string())
+            .and_then(|library| library.people_without_picture(folder.as_deref()).map_err(|error| error.to_string()))
+            .unwrap_or_else(|error| { eprintln!("chilpa-portraits: the library's people could not be read: {error}"); Vec::new() })
+    }))
 }

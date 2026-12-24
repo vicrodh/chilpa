@@ -16,6 +16,7 @@ pub mod cover_art;
 pub mod credits;
 pub mod contributions;
 pub mod discogs;
+pub mod fanart;
 pub mod http;
 pub mod identity;
 pub mod musicbrainz;

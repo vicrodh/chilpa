@@ -5,7 +5,32 @@
 
 use super::*;
 
+/// What whoever follows an analysis does after a look at it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AnalysisLook {
+    /// The audio is through since the last look: the player's switches and,
+    /// with `playlists`, the generated lists read again.
+    pub ended: bool,
+    pub playlists: bool,
+    /// When to look again; nothing is left to follow without one. The
+    /// pictures of people can take hours and are looked at less often.
+    pub again: Option<std::time::Duration>,
+}
+
+impl AnalysisStatus {
+    /// Whether anything of it runs or waits: the audio or the pictures.
+    pub fn going(&self) -> bool { self.running || self.waiting.is_some() || self.pictures.is_some() }
+}
+
 impl Chilpa {
+    /// Looks at the analysis for whoever follows it; `heard` says whether
+    /// the audio was running at the last look.
+    pub fn look_at_analysis(&mut self, heard: bool) -> AnalysisLook {
+        let status = self.analysis_status();
+        let wait = std::time::Duration::from_millis(if status.running { 250 } else { 2_000 });
+        AnalysisLook { ended: heard && !status.running, playlists: status.playlists_updated, again: status.going().then_some(wait) }
+    }
+
     /// A read-only, paged inventory of local tracks and their stored analyses.
     pub fn analysis_inventory(&mut self, filter: &str, search: &str, offset: usize) -> serde_json::Value {
         self.analysis_inventory_for_run(filter, search, offset, 0)
@@ -80,6 +105,10 @@ impl Chilpa {
             chilpa_library::Library::default_path(),
             folder.clone(),
         ));
+        // One already on its way gives way to one of the whole library, so
+        // what it had left is not dropped.
+        let looking = self.picture_sweep.as_ref().is_some_and(|sweep| sweep.progress().running);
+        self.picture_sweep = crate::portraits::sweep(folder.clone().filter(|_| !looking));
         self.analysis_folder = folder;
         self.analysis_status = AnalysisStatus { running: true, ..AnalysisStatus::default() };
     }
@@ -123,6 +152,7 @@ impl Chilpa {
     /// Asks the analysis to stop, or not to start after the scan.
     pub fn cancel_analysis(&mut self) {
         self.analysis_status.waiting = None;
+        self.picture_sweep = None;
         if let Some(j) = &self.analysis {
             j.cancel();
         }
@@ -224,6 +254,8 @@ impl Chilpa {
         if mood_finished {
             self.mood_analysis = None;
         }
+        self.analysis_status.pictures = self.picture_sweep.as_ref().map(|sweep| sweep.progress())
+            .filter(|progress| progress.running).map(|progress| (progress.done, progress.total));
         &self.analysis_status
     }
 

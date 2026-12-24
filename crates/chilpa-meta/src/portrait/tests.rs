@@ -58,9 +58,22 @@ fn a_lookup_follows_identity_relations_and_returns_attribution() {
         .json(r#"{"relations":[{"type":"wikidata","url":{"resource":"https://www.wikidata.org/wiki/Q42"}}]}"#)
         .json(r#"{"entities":{"Q42":{"claims":{"P18":[{"rank":"normal","mainsnak":{"datavalue":{"value":"Portrait.jpg"}}}]}}}}"#)
         .json(&image("CC BY-SA 4.0").to_string());
-    let portrait = lookup(&Net::free(&http), "Known name", None).unwrap().unwrap();
+    let net = Net::free(&http);
+    let id = identify(&net, "Known name", &|| false).unwrap().unwrap();
+    let portrait = lookup(&net, &id, &|| false).unwrap().unwrap();
     assert_eq!((portrait.mbid.as_str(),portrait.entity.as_str(),portrait.file.as_str()), (FIRST,"Q42","Portrait.jpg"));
     assert_eq!(http.asked().len(), 4);
     assert!(http.asked()[1].contains("inc=url-rels"));
     assert!(http.asked()[3].contains("File%3APortrait.jpg"));
+}
+
+#[test]
+fn a_busy_musicbrainz_is_asked_again_and_not_once_nobody_waits() {
+    let busy = || crate::http::testing::Canned::new().status(503, &[], b"busy")
+        .json(&json!({"artists":[{"id":FIRST,"name":"Known name","score":100}]}).to_string());
+    let http = busy();
+    assert_eq!(identify(&Net::free(&http), "Known name", &|| false).unwrap().as_deref(), Some(FIRST));
+    let http = busy();
+    assert!(identify(&Net::free(&http), "Known name", &|| true).is_err());
+    assert!(http.asked().is_empty());
 }

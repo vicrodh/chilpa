@@ -1,15 +1,18 @@
-//! Freely licensed portraits of artists, found by their identity.
+//! Portraits of artists, found by their identity: a freely licensed one,
+//! or the one fanart.tv has, through Chilpa's proxy.
 //!
 //! Visible portraits share two workers and a queue of at most 32 jobs.
 //! Each mounted image owns a cancellation handle; there is no polling.
 //! Network, disk and policy are the host's.
 mod cache;
-use chilpa_meta::{Http, Reply};
+mod sweep;
+pub use sweep::{Progress, Sweep};
+use chilpa_meta::{fanart, portrait::{self, Portrait}, text::is_uuid, Http, Net, Reply};
 use std::sync::{Arc, Mutex, Condvar, atomic::{AtomicBool, Ordering}};
 use std::time::Duration;
 
 #[derive(Default)]
-pub struct PortraitImage { pub path: String, pub info: chilpa_meta::portrait::Portrait }
+pub struct PortraitImage { pub path: String, pub info: Portrait }
 
 pub struct PortraitRequest(Arc<AtomicBool>);
 impl Drop for PortraitRequest { fn drop(&mut self) { self.0.store(false, Ordering::Release); } }
@@ -18,6 +21,8 @@ impl Drop for PortraitRequest { fn drop(&mut self) { self.0.store(false, Orderin
 pub trait Host: Send + Sync + 'static {
     /// Whether MusicBrainz and what it links to may be asked now.
     fn allowed(&self) -> bool;
+    /// Whether Chilpa's proxy may be asked now.
+    fn proxied(&self) -> bool;
     fn http(&self) -> Box<dyn Http>;
     /// The picture at that address if it is on disk already.
     fn kept(&self, address: &str) -> Option<String>;
@@ -31,6 +36,10 @@ struct Job {
     name: String, id: String, alive: Arc<AtomicBool>,
     done: Box<dyn FnOnce(PortraitImage) + Send>,
 }
+impl Job {
+    fn wanted(&self) -> bool { self.alive.load(Ordering::Acquire) }
+    fn key(&self) -> String { format!("{}:{}", self.id, self.name.trim().to_lowercase()) }
+}
 
 struct Network<'a> { alive: Arc<AtomicBool>, host: &'a dyn Host, http: Box<dyn Http> }
 impl Http for Network<'_> {
@@ -40,35 +49,70 @@ impl Http for Network<'_> {
     }
 }
 
-fn resolve(job: &Job, host: &dyn Host, cache: &cache::Cache) -> PortraitImage {
-    let key = format!("{}:{}", job.id, job.name.trim().to_lowercase());
+/// How far an answer goes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Answer {
+    /// Every place said what it has.
+    Known,
+    /// One place was not asked, or does not list portraits yet: the answer
+    /// is kept for a short time.
+    Partial,
+    /// One place did not answer.
+    Silent,
+}
+
+/// Who the artist is, the free portrait of that identity and, without one,
+/// the picture the proxy lists.
+fn find(job: &Job, host: &dyn Host) -> (Option<Portrait>, Answer) {
+    let http = Network { alive: job.alive.clone(), host, http: host.http() };
+    let net = Net::musicbrainz(&http);
+    let stopped = || !job.wanted();
+    let id = if is_uuid(&job.id) { Ok(Some(job.id.to_ascii_lowercase())) } else { portrait::identify(&net, &job.name, &stopped) };
+    let id = match id { Ok(Some(id)) => id, Ok(None) => return (None, Answer::Known), Err(_) => return (None, Answer::Silent) };
+    let free = portrait::lookup(&net, &id, &stopped);
+    let otherwise = if free.is_err() { Answer::Silent } else { Answer::Known };
+    if let Ok(Some(info)) = free { return (Some(info), Answer::Known); }
+    // With the proxy off nobody failed to answer, and it can be turned on.
+    if stopped() || !host.proxied() { return (None, if otherwise == Answer::Known { Answer::Partial } else { otherwise }); }
+    match fanart::pictures(&Net::proxy(&http), &id) {
+        Ok(fanart::Pictures { portraits: None, .. }) => (None, Answer::Partial),
+        Ok(found) => (found.portraits.into_iter().flatten().next().map(|image| Portrait {
+            page: format!("https://fanart.tv/artist/{id}"), credit: "fanart.tv".into(), mbid: id, image, ..Default::default()
+        }), otherwise),
+        Err(()) => (None, Answer::Silent),
+    }
+}
+
+/// The portrait of a job, and whether nobody could say now.
+fn resolve(job: &Job, host: &dyn Host, cache: &cache::Cache) -> (PortraitImage, bool) {
+    let key = job.key();
     let cached = cache.get(&key, !host.allowed());
+    let mut busy = false;
     let info = match cached {
         Some(info) => info,
         None if host.allowed() => {
-            let http = Network { alive:job.alive.clone(), host, http:host.http() };
-            let result = chilpa_meta::portrait::lookup(&chilpa_meta::Net::musicbrainz(&http), &job.name, Some(&job.id));
-            if !job.alive.load(Ordering::Acquire) || !host.allowed() { return PortraitImage::default(); }
-            match result {
-                Ok(info) => { cache.put(key, info.clone(), false); info }
-                Err(_) => { cache.put(key, None, true); None }
-            }
+            let (info, answer) = find(job, host);
+            if !job.wanted() || !host.allowed() { return (PortraitImage::default(), true); }
+            cache.put(&key, info.as_ref(), answer != Answer::Known);
+            busy = answer == Answer::Silent && info.is_none();
+            info
         }
         None => None,
     };
-    let Some(info) = info else { return PortraitImage::default(); };
-    if !job.alive.load(Ordering::Acquire) { return PortraitImage::default(); }
+    let Some(info) = info else { return (PortraitImage::default(), busy); };
+    if !job.wanted() { return (PortraitImage::default(), true); }
     let path = host.kept(&info.image).or_else(|| {
         host.allowed().then(|| host.keep(&info.image,
-            &["upload.wikimedia.org".into(),"thumb.wikimedia.org".into()])).flatten()
+            &["upload.wikimedia.org".into(),"thumb.wikimedia.org".into(),fanart::DOMAIN.into()])).flatten()
     }).unwrap_or_default();
-    PortraitImage { path, info }
+    (PortraitImage { path, info }, false)
 }
 
 struct Queue { jobs:Mutex<std::collections::VecDeque<Job>>, ready:Condvar }
 
 /// The two workers and what waits for them.
-pub struct Portraits(Arc<Queue>);
+pub struct Portraits { queue: Arc<Queue>, lent: Arc<Lent> }
+type Lent = (Box<dyn Host>, cache::Cache);
 
 impl Portraits {
     pub fn new(host: Box<dyn Host>) -> Self {
@@ -84,11 +128,11 @@ impl Portraits {
                     jobs.pop_front().unwrap()
                 };
                 if !job.alive.load(Ordering::Acquire) { continue; }
-                let result = resolve(&job, lent.0.as_ref(), &lent.1);
+                let (result, _) = resolve(&job, lent.0.as_ref(), &lent.1);
                 if job.alive.load(Ordering::Acquire) { (job.done)(result); }
             });
         }
-        Self(queue)
+        Self { queue, lent }
     }
 
     /// Asks for the portrait of an artist; `None` when the queue is full.
@@ -96,7 +140,7 @@ impl Portraits {
         if name.trim().is_empty() || name.len() > 512 || id.len() > 36 { return None; }
         let alive = Arc::new(AtomicBool::new(true));
         let job = Job { name:name.trim().into(), id:id.into(), alive:alive.clone(), done:Box::new(done) };
-        push(&self.0, job).then(|| PortraitRequest(alive))
+        push(&self.queue, job).then(|| PortraitRequest(alive))
     }
 }
 
@@ -129,5 +173,69 @@ mod tests {
         assert_eq!(queue.jobs.lock().unwrap().len(),1);
         drop(handle);
         assert!(!queue.jobs.lock().unwrap()[0].alive.load(Ordering::Acquire));
+    }
+
+    const ID: &str = "ca891d65-d9b0-4258-89f7-e6ba29d83767";
+    /// MusicBrainz knows the artist and no free portrait of them.
+    struct Fake { proxied: bool, lists: bool, folder: std::path::PathBuf, asked: Arc<Mutex<Vec<String>>> }
+    struct Wire(Arc<Mutex<Vec<String>>>, bool);
+    impl Http for Wire {
+        fn get(&self, url: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            self.0.lock().unwrap().push(url.into());
+            let body = if url.starts_with(fanart::PROXY) && !self.1 { r#"{"backgrounds":[]}"# } else if url.starts_with(fanart::PROXY) {
+                r#"{"backgrounds":[{"url":"https://assets.fanart.tv/wide.jpg"}],"portraits":[{"url":"https://assets.fanart.tv/face.jpg"}]}"#
+            } else { r#"{"relations":[]}"# };
+            Ok(Reply { status: 200, headers: Default::default(), body: body.into() })
+        }
+    }
+    impl Host for Fake {
+        fn allowed(&self) -> bool { true }
+        fn proxied(&self) -> bool { self.proxied }
+        fn http(&self) -> Box<dyn Http> { Box::new(Wire(self.asked.clone(), self.lists)) }
+        fn kept(&self, _: &str) -> Option<String> { None }
+        fn keep(&self, address: &str, domains: &[String]) -> Option<String> {
+            domains.contains(&fanart::DOMAIN.to_string()).then(|| address.into())
+        }
+        fn index(&self) -> std::path::PathBuf { self.folder.join("portraits.db") }
+    }
+    fn found(proxied: bool) -> (PortraitImage, Vec<String>, Vec<String>) {
+        let (image, first, second, _, _) = told(proxied, true);
+        (image, first, second)
+    }
+    /// The picture, what the first and the second time asked, whether nobody
+    /// answered, and whether the answer is still kept in an hour.
+    fn told(proxied: bool, lists: bool) -> (PortraitImage, Vec<String>, Vec<String>, bool, bool) {
+        let folder = tempfile::tempdir().unwrap();
+        let host = Fake { proxied, lists, folder: folder.path().into(), asked: Arc::default() };
+        let cache = cache::Cache::new(host.index());
+        let job = Job { name: "Artist".into(), id: ID.into(), alive: Arc::new(AtomicBool::new(true)), done: Box::new(|_| {}) };
+        let (image, silent) = resolve(&job, &host, &cache);
+        let first = std::mem::take(&mut *host.asked.lock().unwrap());
+        resolve(&job, &host, &cache);
+        let second = host.asked.lock().unwrap().clone();
+        let lasts = cache.at(&format!("{ID}:artist"), false, cache::now() + 3600).is_some();
+        (image, first, second, silent, lasts)
+    }
+    #[test]
+    fn a_proxy_that_is_off_or_older_is_no_outage_and_its_none_is_not_kept_for_long() {
+        for (proxied, lists) in [(false, true), (true, false)] {
+            let (image, _, _, silent, lasts) = told(proxied, lists);
+            assert_eq!((image.path.as_str(), silent, lasts), ("", false, false), "proxied {proxied}, lists {lists}");
+        }
+        assert!(told(true, true).4);
+    }
+    #[test]
+    fn an_artist_without_a_free_portrait_shows_the_one_the_proxy_lists() {
+        let (image, first, second) = found(true);
+        assert_eq!(image.path, "https://assets.fanart.tv/face.jpg");
+        assert_eq!((image.info.credit.as_str(), image.info.page.as_str()), ("fanart.tv", format!("https://fanart.tv/artist/{ID}").as_str()));
+        assert_eq!(first.len(), 2, "the identity's links and the proxy");
+        assert!(second.is_empty(), "the answer is kept");
+    }
+    #[test]
+    fn a_proxy_that_is_off_is_not_asked() {
+        let (image, first, _) = found(false);
+        assert_eq!(image.path, "");
+        assert!(first.iter().all(|url| !url.starts_with(fanart::PROXY)));
     }
 }

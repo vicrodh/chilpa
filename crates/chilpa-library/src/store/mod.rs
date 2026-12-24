@@ -45,6 +45,7 @@ pub mod advisory;
 pub mod artists;
 pub mod browse;
 mod letters;
+mod people;
 pub mod blacklist;
 pub mod order_keys;
 #[cfg(test)]

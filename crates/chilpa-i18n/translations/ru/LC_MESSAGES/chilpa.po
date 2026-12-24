@@ -4,33 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
-msgid "Albums on a server cannot be joined here."
-msgstr "Альбомы на сервере нельзя объединить здесь."
-
-msgid "Join as discs of one album"
-msgstr "Объединить как диски одного альбома"
-
-msgid "Join as discs of one album…"
-msgstr "Объединить как диски одного альбома…"
-
-msgid "Loading works and credits…"
-msgstr "Загрузка произведений и авторов…"
-
-msgid "Mark works and credits"
-msgstr "Отметить произведения и авторов"
-
-msgid "The discs were saved, but they could not be joined into one album."
-msgstr "Диски сохранены, но объединить их в один альбом не удалось."
-
-msgid "The works and credits of this release could not be loaded: {}"
-msgstr "Не удалось загрузить произведения и авторов этого издания: {}"
-
-msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
-msgstr "Эти альбомы находятся в разных папках. Поместите их диски в одну папку и выполните повторное сканирование, чтобы объединить их."
-
-msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
-msgstr "Это разделит альбом «{}» в этой папке: номера дисков не согласуются. Выберите все и объедините их или измените название."
-
 msgid "\"{}\" brings nothing today"
 msgstr "«{}» сегодня ничего не приносит"
 
@@ -315,6 +288,9 @@ msgstr "Прослушивание засчитывается, когда про
 
 msgid "A track or album title too long for its place slides to show the rest while the pointer rests on it."
 msgstr "Название трека или альбома, которое не помещается на своём месте, прокручивается и показывает остальное, пока на нём стоит указатель."
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "Широкое изображение позади страниц исполнителей, композиторов, дирижёров, оркестров и ансамблей с fanart.tv через прокси Chilpa."
 
 msgid "A-B loop"
 msgstr "Повтор A-B"
@@ -667,6 +643,9 @@ msgstr ""
 msgid "Albums like Blackwater Park, heavier and newer"
 msgstr "Альбомы вроде Blackwater Park, тяжелее и новее"
 
+msgid "Albums on a server cannot be joined here."
+msgstr "Альбомы на сервере нельзя объединить здесь."
+
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "Альбомы, убранные из библиотеки. Их файлы не тронуты; любой можно вернуть."
 
@@ -966,6 +945,9 @@ msgstr ""
 
 msgid "Artist"
 msgstr "Исполнитель"
+
+msgid "Artist backgrounds"
+msgstr "Фон на страницах исполнителей"
 
 msgid "Artist discovery"
 msgstr ""
@@ -4762,6 +4744,9 @@ msgstr "Инвертировать полярность слева"
 msgid "Invert right polarity"
 msgstr "Инвертировать полярность справа"
 
+msgid "It also looks for missing pictures of artists, composers and musicians."
+msgstr "Также выполняется поиск недостающих изображений исполнителей, композиторов и музыкантов."
+
 msgid "It does not answer now; try again when it is back"
 msgstr "Сейчас не отвечает; попробуйте снова, когда он вернётся"
 
@@ -4851,6 +4836,12 @@ msgstr "Японский"
 
 msgid "Join as a multidisc album"
 msgstr ""
+
+msgid "Join as discs of one album"
+msgstr "Объединить как диски одного альбома"
+
+msgid "Join as discs of one album…"
+msgstr "Объединить как диски одного альбома…"
 
 msgid "Jul"
 msgstr "июл."
@@ -5191,6 +5182,9 @@ msgstr "Загрузка покупок…"
 msgid "Loading the release…"
 msgstr "Загрузка релиза…"
 
+msgid "Loading works and credits…"
+msgstr "Загрузка произведений и авторов…"
+
 msgid "Loading…"
 msgstr "Загрузка…"
 
@@ -5280,6 +5274,9 @@ msgstr "Поиск файлов… найдено: {}"
 
 msgid "Looking for lyrics…"
 msgstr "Поиск текста песни…"
+
+msgid "Looking for pictures of people: {} of {}"
+msgstr "Поиск изображений людей: {} из {}"
 
 msgid "Looking for players…"
 msgstr "Поиск плееров…"
@@ -5439,6 +5436,9 @@ msgstr "Отметить как непрослушанное"
 
 msgid "Mark the start first with :loop a."
 msgstr "Сначала отметьте начало командой :loop a."
+
+msgid "Mark works and credits"
+msgstr "Отметить произведения и авторов"
 
 msgid "Mass"
 msgstr "Месса"
@@ -8206,6 +8206,9 @@ msgstr "Результаты сохраняются после каждого т
 msgid "Resume"
 msgstr "Продолжить"
 
+msgid "Resync everything"
+msgstr "Синхронизировать всё заново"
+
 msgid "Retry"
 msgstr "Повторить"
 
@@ -8736,6 +8739,9 @@ msgstr "Выбранный выход"
 
 msgid "Self-hosted ({})"
 msgstr ""
+
+msgid "Self-hosted servers"
+msgstr "Собственные серверы"
 
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Отправляет обложку альбома с этого компьютера на litterbox.catbox.moe, публичный файловый хостинг, чтобы Discord мог её показать. Любой, у кого есть ссылка, может открыть её до истечения срока. Отправляется только изображение: без имени и пути к файлу."
@@ -9769,6 +9775,9 @@ msgstr "Задача устройства отменена."
 msgid "The disc proposal was cancelled."
 msgstr ""
 
+msgid "The discs were saved, but they could not be joined into one album."
+msgstr "Диски сохранены, но объединить их в один альбом не удалось."
+
 msgid "The download is incomplete. Try again."
 msgstr "Загрузка не завершена. Попробуйте снова."
 
@@ -10387,6 +10396,9 @@ msgstr "Вид, с которого открывается мини-плеер. 
 msgid "The whole library"
 msgstr "Вся библиотека"
 
+msgid "The works and credits of this release could not be loaded: {}"
+msgstr "Не удалось загрузить произведения и авторов этого издания: {}"
+
 msgid "The {} header is there twice."
 msgstr "Заголовок {} указан дважды."
 
@@ -10422,6 +10434,9 @@ msgstr "Можно хранить не более {} умных плейлист
 
 msgid "Theremin"
 msgstr "Терменвокс"
+
+msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
+msgstr "Эти альбомы находятся в разных папках. Поместите их диски в одну папку и выполните повторное сканирование, чтобы объединить их."
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr "Эти серверы ответили на поиск в этой сети. Выберите свой или введите его адрес."
@@ -10848,6 +10863,9 @@ msgstr "Этот мастер поможет настроить DAC для во�
 
 msgid "This wizard tests PCM rates. Chilpa currently converts DSD to PCM on PipeWire; exclusive mode and rate switching alone cannot verify an untouched DoP stream. For a DAC that supports DSD, use ALSA direct (hw) and choose a supported DSD mode in Audio settings."
 msgstr "Этот мастер проверяет частоты PCM. Сейчас Chilpa преобразует DSD в PCM в PipeWire; эксклюзивный режим и переключение частоты сами по себе не могут подтвердить, что поток DoP остался нетронутым. Для DAC с поддержкой DSD используйте «ALSA напрямую» (hw) и выберите поддерживаемый режим DSD в настройках звука."
+
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "Это разделит альбом «{}» в этой папке: номера дисков не согласуются. Выберите все и объедините их или измените название."
 
 msgid "This year"
 msgstr "Этот год"
@@ -14472,9 +14490,3 @@ msgstr "«{}» принимает только треки из {}. Чтобы о
 
 msgid "“{}” saved"
 msgstr "«{}» сохранён"
-
-msgid "Artist backgrounds"
-msgstr "Фон на страницах исполнителей"
-
-msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
-msgstr "Широкое изображение позади страниц исполнителей, композиторов, дирижёров, оркестров и ансамблей с fanart.tv через прокси Chilpa."

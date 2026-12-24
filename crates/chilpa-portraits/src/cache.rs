@@ -1,73 +1,112 @@
-//! At most 256 identity records and 1 MiB, shared by two workers. The atomic
-//! disk index has the same bounds; downloaded rasters use the artwork budget.
+//! What is known of each name, in a small database of its own: a library
+//! has thousands of people, and one answer must not rewrite the others nor
+//! keep them all in memory. At most 20,000 rows; the oldest give way.
 use chilpa_meta::portrait::Portrait;
-use serde::{Deserialize, Serialize};
-use std::{collections::VecDeque, io::{Read, Write}, path::PathBuf, sync::{Mutex, OnceLock}, time::{SystemTime, UNIX_EPOCH}};
+use rusqlite::{params, Connection, OptionalExtension as _};
+use std::{path::{Path, PathBuf}, sync::{Mutex, OnceLock}, time::{SystemTime, UNIX_EPOCH}};
 
-const LIMIT: usize = 1024 * 1024;
-#[derive(Deserialize, Serialize)]
-struct Entry { key: String, expires: u64, info: Option<Portrait> }
-impl Entry {
-    fn available(&self, at: u64, offline: bool) -> bool { self.expires > at || offline && self.info.is_some() }
-}
-fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() }
-pub(super) struct Cache { path: PathBuf, entries: OnceLock<Mutex<VecDeque<Entry>>> }
+const ROWS: usize = 20_000;
+/// The largest index of the shape before this one that is read.
+const OLDER: u64 = 1024 * 1024;
+
+pub(super) fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64) }
+
+pub(super) struct Cache { path: PathBuf, db: OnceLock<Mutex<Option<Connection>>> }
 impl Cache {
-    pub(super) fn new(path: PathBuf) -> Self { Self { path, entries: OnceLock::new() } }
-    fn entries(&self) -> &Mutex<VecDeque<Entry>> {
-        self.entries.get_or_init(|| {
-            let read = || -> Option<VecDeque<Entry>> {
-                let file = std::fs::File::open(&self.path).ok()?;
-                if file.metadata().ok()?.len() > LIMIT as u64 { return None; }
-                let mut bytes = Vec::new(); file.take(LIMIT as u64).read_to_end(&mut bytes).ok()?;
-                let rows: VecDeque<Entry> = serde_json::from_slice(&bytes).ok()?;
-                (rows.len() <= 256).then_some(rows)
-            };
-            Mutex::new(read().unwrap_or_default())
-        })
+    pub(super) fn new(path: PathBuf) -> Self { Self { path, db: OnceLock::new() } }
+
+    fn with<T>(&self, work: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Option<T> {
+        let db = self.db.get_or_init(|| Mutex::new(open(&self.path).ok()));
+        let db = db.lock().unwrap_or_else(|error| error.into_inner());
+        work(db.as_ref()?).ok()
     }
-    pub(super) fn get(&self, key: &str, offline: bool) -> Option<Option<Portrait>> {
-        self.entries().lock().unwrap_or_else(|error| error.into_inner()).iter()
-            .find(|entry| entry.key == key && entry.available(now(), offline)).map(|entry| entry.info.clone())
+
+    /// What is known of `key`: nothing, that it has no portrait, or which.
+    /// Offline, an old portrait still serves.
+    pub(super) fn get(&self, key: &str, offline: bool) -> Option<Option<Portrait>> { self.at(key, offline, now()) }
+
+    pub(super) fn at(&self, key: &str, offline: bool, at: i64) -> Option<Option<Portrait>> {
+        let (expires, info): (i64, Option<String>) = self.with(|db| db.prepare_cached("SELECT expires, info FROM portraits WHERE key = ?1")?
+            .query_row([key], |row| Ok((row.get(0)?, row.get(1)?))).optional())??;
+        let info = info.and_then(|info| serde_json::from_str(&info).ok());
+        (expires > at || offline && info.is_some()).then_some(info)
     }
-    pub(super) fn put(&self, key: String, info: Option<Portrait>, transient: bool) {
-        let mut entries = self.entries().lock().unwrap_or_else(|error| error.into_inner());
-        entries.retain(|entry| entry.key != key && (entry.info.is_some() || entry.expires > now()));
-        let lifetime = if transient { 600 } else if info.is_some() { 30 * 86400 } else { 86400 };
-        entries.push_back(Entry { key, info, expires:now().saturating_add(lifetime) });
-        while entries.len() > 256 { entries.pop_front(); }
-        let bytes = loop {
-            let Ok(bytes) = serde_json::to_vec(&*entries) else { return; };
-            if bytes.len() <= LIMIT { break bytes; }
-            entries.pop_front();
-        };
-        let save = || -> Option<()> {
-            std::fs::create_dir_all(self.path.parent()?).ok()?;
-            let mut file = tempfile::NamedTempFile::new_in(self.path.parent()?).ok()?;
-            file.write_all(&bytes).ok()?; file.persist(&self.path).ok()?; Some(())
-        };
-        let _ = save();
+
+    pub(super) fn put(&self, key: &str, info: Option<&Portrait>, transient: bool) {
+        let lifetime = if transient { 600 } else if info.is_some() { 30 * 86_400 } else { 86_400 };
+        let info = info.and_then(|info| serde_json::to_string(info).ok());
+        let _ = self.with(|db| {
+            db.prepare_cached("INSERT INTO portraits(key, expires, info) VALUES (?1, ?2, ?3)
+                ON CONFLICT(key) DO UPDATE SET expires = excluded.expires, info = excluded.info")?
+                .execute(params![key, now().saturating_add(lifetime), info])?;
+            db.prepare_cached("DELETE FROM portraits WHERE key IN (SELECT key FROM portraits ORDER BY expires DESC LIMIT -1 OFFSET ?1)")?
+                .execute([ROWS as i64])
+        });
     }
+}
+
+fn open(path: &Path) -> rusqlite::Result<Connection> {
+    if let Some(folder) = path.parent() { let _ = std::fs::create_dir_all(folder); }
+    let db = Connection::open(path)?;
+    db.busy_timeout(std::time::Duration::from_secs(2))?;
+    db.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -512;")?;
+    let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    if version == 0 {
+        db.execute_batch("BEGIN IMMEDIATE;
+            CREATE TABLE IF NOT EXISTS portraits(key TEXT PRIMARY KEY, expires INTEGER NOT NULL, info TEXT) WITHOUT ROWID;
+            CREATE INDEX IF NOT EXISTS portraits_expires ON portraits(expires);
+            PRAGMA user_version = 1; COMMIT;")?;
+        for (key, expires, info) in older(&path.with_extension("json")) {
+            db.execute("INSERT OR IGNORE INTO portraits(key, expires, info) VALUES (?1, ?2, ?3)", params![key, expires, info])?;
+        }
+    }
+    Ok(db)
+}
+
+/// The portraits of the index before this one. Its names without one are
+/// asked again: fanart.tv was not asked then.
+fn older(path: &Path) -> Vec<(String, i64, String)> {
+    if !path.metadata().is_ok_and(|meta| meta.len() <= OLDER) { return Vec::new(); }
+    let rows: Vec<serde_json::Value> = std::fs::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+    rows.iter().filter(|row| row["info"].is_object())
+        .filter_map(|row| Some((row["key"].as_str()?.into(), row["expires"].as_i64()?, row["info"].to_string()))).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
-    fn cached_identity_still_serves_offline_after_its_refresh_date() {
-        let image = Entry { key:"artist".into(),expires:10,info:Some(Portrait::default()) };
-        assert!(!image.available(20,false));
-        assert!(image.available(20,true));
-        let absent = Entry { key:"missing".into(),expires:10,info:None };
-        assert!(!absent.available(20,true));
+    fn an_old_portrait_serves_only_offline_and_an_old_absence_never() {
+        let folder = tempfile::tempdir().unwrap();
+        let cache = Cache::new(folder.path().join("portraits.db"));
+        cache.put("artist", Some(&Portrait::default()), false);
+        cache.put("missing", None, false);
+        assert!(matches!(cache.get("missing", false), Some(None)));
+        let later = now() + 31 * 86_400;
+        assert!(cache.at("artist", false, later).is_none());
+        assert!(cache.at("artist", true, later).unwrap().is_some());
+        assert!(cache.at("missing", true, later).is_none());
     }
+
     #[test]
     fn an_identity_found_once_is_read_back_by_the_next_run() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("portraits.json");
+        let path = folder.path().join("portraits.db");
         let cache = Cache::new(path.clone());
         assert!(cache.get("artist", false).is_none());
-        cache.put("artist".into(), Some(Portrait { mbid: "id".into(), ..Default::default() }), false);
+        cache.put("artist", Some(&Portrait { mbid: "id".into(), ..Default::default() }), false);
         assert_eq!(Cache::new(path).get("artist", false).unwrap().unwrap().mbid, "id");
+    }
+
+    #[test]
+    fn the_index_before_this_one_gives_its_portraits_and_not_its_absences() {
+        let folder = tempfile::tempdir().unwrap();
+        let info = serde_json::to_value(Portrait { mbid: "id".into(), ..Default::default() }).unwrap();
+        let rows = serde_json::json!([{"key":"artist","expires":now() + 100,"info":info},{"key":"missing","expires":now() + 100,"info":null}]);
+        std::fs::write(folder.path().join("portraits.json"), rows.to_string()).unwrap();
+        let cache = Cache::new(folder.path().join("portraits.db"));
+        assert_eq!(cache.get("artist", false).unwrap().unwrap().mbid, "id");
+        assert!(cache.get("missing", false).is_none());
     }
 }
