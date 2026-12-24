@@ -12,8 +12,11 @@ use std::io::Write;
 use std::sync::{mpsc, OnceLock};
 use std::time::Duration;
 
-/// A logo is small. More than this is somebody serving something else.
-const LARGEST: usize = 2 * 1024 * 1024;
+/// More than this is somebody serving something else: a logo is small, and a
+/// portrait of 3,500 pixels a side comes near 2 MiB.
+const LARGEST: usize = 4 * 1024 * 1024;
+/// The longest side kept of a photograph too large to be opened as it came.
+const REDUCED_SIDE: u32 = 1600;
 static TOUCHES: OnceLock<mpsc::SyncSender<PathBuf>> = OnceLock::new();
 
 fn touch_later(path: &PathBuf, accessed: std::time::SystemTime) {
@@ -62,8 +65,23 @@ fn drawable(bytes: Vec<u8>) -> Option<(Vec<u8>, &'static str)> {
         return crate::covers::avif::to_jpeg(&bytes).map(|jpeg| (jpeg, "jpg"));
     }
     let extension = kind(&bytes)?;
-    validate(&bytes)?;
-    Some((bytes, extension))
+    if validate(&bytes).is_some() { return Some((bytes, extension)); }
+    reduced(&bytes).map(|jpeg| (jpeg, "jpg"))
+}
+
+/// A photograph within the dimensions allowed and past the memory one may
+/// take open, made smaller once so it never takes that again.
+fn reduced(bytes: &[u8]) -> Option<Vec<u8>> {
+    let reader = || image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok();
+    let (width, height) = reader()?.into_dimensions().ok()?;
+    if kind(bytes)? != "jpg" || u64::from(width) * u64::from(height) * 3 <= RASTER { return None; }
+    let mut limits = raster_limits();
+    // The dimensions allowed, at three bytes a pixel.
+    limits.max_alloc = Some(48 * 1024 * 1024);
+    let small = crate::covers::with_decoded(reader()?, limits, |picture| picture.thumbnail(REDUCED_SIDE, REDUCED_SIDE).into_rgb8())?;
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 88).encode_image(&small).ok()?;
+    Some(jpeg)
 }
 
 fn validate(bytes: &[u8]) -> Option<()> {
@@ -71,11 +89,14 @@ fn validate(bytes: &[u8]) -> Option<()> {
     crate::covers::with_decoded(reader, raster_limits(), |_| ())
 }
 
+/// The memory a picture may take open.
+const RASTER: u64 = 32 * 1024 * 1024;
+
 fn raster_limits() -> image::Limits {
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(4096);
     limits.max_image_height = Some(4096);
-    limits.max_alloc = Some(32 * 1024 * 1024);
+    limits.max_alloc = Some(RASTER);
     limits
 }
 
@@ -262,6 +283,15 @@ mod tests {
                 .with_guessed_format().unwrap().into_dimensions().unwrap(), (width, height));
             assert!(validate(bytes.get_ref()).is_none());
         }
+    }
+
+    #[test]
+    fn a_photograph_too_large_to_open_is_kept_smaller() {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::new_rgb8(3462, 3400).write_to(&mut bytes, image::ImageFormat::Jpeg).unwrap();
+        let (kept, extension) = drawable(bytes.into_inner()).expect("an artist's portrait of 3,462 pixels");
+        let kept = image::load_from_memory(&kept).unwrap();
+        assert_eq!((extension, kept.width(), kept.height()), ("jpg", 1600, 1571));
     }
 
     #[test]
