@@ -341,7 +341,7 @@ fn sung(title: &str) -> bool {
     let plain = format!(" {} ", words.join(" "));
     SUNG.lines().filter(|line| !line.starts_with('#') && !line.is_empty()).any(|name| match name.strip_prefix('-') {
         // "-passion" ends a compound: "Johannespassion".
-        Some(end) => words.iter().any(|word| word.ends_with(end) && word.len() > end.len()),
+        Some(end) => words.iter().any(|word| word.ends_with(end) && word.len() > end.len() && *word != "compassion"),
         None => plain.contains(&format!(" {name} ")),
     })
 }
@@ -474,5 +474,11 @@ mod tests {
     #[test]
     fn every_instrument_has_a_name() {
         for id in ids() { assert!(!crate::instruments::label(id).is_empty(), "{id}"); }
+    }
+
+    #[test]
+    fn a_word_that_only_ends_like_a_sung_form_is_not_one() {
+        assert!(sung("Johannespassion"));
+        assert!(!sung("Compassion"));
     }
 }

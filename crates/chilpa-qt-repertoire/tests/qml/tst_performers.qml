@@ -48,6 +48,16 @@ TestCase {
         compare(Navigation.went, ["ensembles", "{\"role\":\"choir\"}"])
     }
 
+    function test_a_section_with_nobody_classical_opens_everyone() {
+        const page = createTemporaryObject(pageOf, test)
+        page.pageModel.answer({ sections: [section("conductors", "Conductors", "conductors", "{\"all\":true}", [], 3)] })
+        verify(!page.empty)
+        const slot = findChild(page, "section:conductors")
+        verify(slot.height > 0)
+        findChild(slot, "performersHeading").linkClicked()
+        compare(Navigation.went, ["conductors", "{\"all\":true}"])
+    }
+
     function test_an_instrument_says_that_its_people_are_soloists() {
         const page = createTemporaryObject(pageOf, test)
         page.pageModel.answer({ sections: [section("conductors", "Conductors", "conductors", "", [person("conductor", "Ann", 1)])] })

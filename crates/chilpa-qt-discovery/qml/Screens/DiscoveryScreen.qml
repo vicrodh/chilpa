@@ -60,7 +60,7 @@ Item {
     function restore() {
         const state = route.loadVisit()
         positions = state.positions || {}; tab = state.tab || 0; route.landing = state.landing ?? state.version === undefined
-        find.text = state.text || ""; find.order = state.order || ""; find.scope = state.scope || "all"; find.classical = state.classical ?? ["compositions", "instruments", "conductors", "ensembles"].includes(mode)
+        find.text = state.text || ""; find.order = state.order || ""; find.scope = state.scope || "all"; find.classical = state.classical ?? (!route.selected.all && ["compositions", "instruments", "conductors", "ensembles"].includes(mode))
         sourceOverride = state.sourceOverride === true
         find.excludedSources = route.selected.excluded_sources || state.excludedSources || []
         restoredPosition = positions[tab] || state.position || 0; restoring = restoredPosition > 0

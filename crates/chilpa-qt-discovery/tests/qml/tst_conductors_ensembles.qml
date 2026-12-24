@@ -38,6 +38,13 @@ TestCase {
         choice.activated(1)
         tryVerify(() => options().classical === undefined)
     }
+    function test_a_list_opened_on_everyone_starts_with_all() {
+        const page = createTemporaryObject(screenMaker, this, {mode: "conductors", routeKey: "{\"all\":true}"})
+        const model = findChild(page, "discoveryModel")
+        tryVerify(() => model.requests.length > 0)
+        compare(JSON.parse(model.requests[0].options).classical, undefined)
+        verify(findChild(page, "discoveryClassical").visible)
+    }
     function test_a_part_of_a_list_is_named_by_its_answer() {
         const key = JSON.stringify({role: "choir"})
         const page = createTemporaryObject(screenMaker, this, {mode: "ensembles", routeKey: key})

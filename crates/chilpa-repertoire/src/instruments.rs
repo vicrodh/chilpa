@@ -93,12 +93,12 @@ fn by_work(players: &[Played]) -> HashMap<&str, Vec<&Played>> {
     credits
 }
 
-/// The credits of `players` that make a work theirs, by work, recording and
-/// what they play.
-pub(crate) fn featured<'a>(works: &[Work], players: &'a [Played]) -> HashSet<(&'a str, i64, &'a str)> {
+/// The credits of `players` that make a work theirs, by work, recording,
+/// role and what they play.
+pub(crate) fn featured<'a>(works: &[Work], players: &'a [Played]) -> HashSet<(&'a str, i64, &'a str, &'a str)> {
     let credits = by_work(players);
     works.iter().filter_map(|work| Some((work, credits.get(work.key.as_str())?)))
-        .flat_map(|(work, rows)| credited(work, !stated(work).is_empty(), rows)).map(|(_, row)| (row.work.as_str(), row.recording, row.detail.as_str())).collect()
+        .flat_map(|(work, rows)| credited(work, !stated(work).is_empty(), rows)).map(|(_, row)| (row.work.as_str(), row.recording, row.role.as_str(), row.detail.as_str())).collect()
 }
 
 /// The page of `works`: a section per instrument in name order, or `only`

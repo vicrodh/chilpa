@@ -75,7 +75,7 @@ fn read(library: &Library, genres: &[String], roles: &[&str]) -> Result<Vec<Row>
     library.classical_credits(roles, genres, &details, |credit| {
         let (kind, part) = match credit.role.as_str() {
             "conductor" => ("conductor", ""),
-            "performer" if !featured.contains(&(credit.work.as_str(), credit.recording, credit.detail.as_str())) => return,
+            "performer" if !featured.contains(&(credit.work.as_str(), credit.recording, "performer", credit.detail.as_str())) => return,
             "soloist" | "performer" => ("soloist", part(&credit.detail)),
             role => ("ensemble", GROUPS.into_iter().find(|known| *known == role).unwrap_or_default()),
         };
@@ -125,7 +125,7 @@ pub fn document(library: &Library, genres: &[String]) -> Result<Value, String> {
     let apart = !played.is_empty();
     parts.extend(played.iter().map(|(_, part)| ("soloists", *part)));
     parts.extend(GROUPS.map(|part| ("ensembles", part)));
-    let sections: Vec<Value> = parts.into_iter().filter_map(|(list, part)| {
+    let mut sections: Vec<Value> = parts.into_iter().filter_map(|(list, part)| {
         let kind = kind_of(list)?;
         let mut people = gather(rows.iter().filter(|row| row.kind == kind && row.part == part));
         if people.is_empty() { return None; }
@@ -138,6 +138,13 @@ pub fn document(library: &Library, genres: &[String]) -> Result<Value, String> {
         Some(json!({"id": if part.is_empty() { list } else { part }, "name": named(list, part), "over": over, "list": list, "key": key, "total": total,
             "people": people.iter().map(|person| entry(library, kind, person)).collect::<Vec<_>>()}))
     }).collect();
+    // A list nobody of the classical works is in still opens, on everyone.
+    for (list, roles, at) in [("conductors", &["conductor"][..], 0), ("ensembles", &GROUPS[..], usize::MAX)] {
+        if sections.iter().any(|section| section["list"] == list) { continue; }
+        let (_, total) = library.facet_roles(roles, "", "name", 0).map_err(|error| error.to_string())?;
+        if total == 0 { continue; }
+        sections.insert(at.min(sections.len()), json!({"id": list, "name": named(list, ""), "over": "", "list": list, "key": json!({"all": true}).to_string(), "total": total, "people": []}));
+    }
     Ok(json!({"sections": sections}))
 }
 
@@ -229,7 +236,7 @@ mod tests {
     #[test]
     fn a_rock_band_and_the_conductor_of_a_film_score_are_not_there() {
         let lib = library(&[("Metal", "Song", &["ensemble:Loud Band"], &[]), ("Soundtrack", "Main Title", &["conductor:Studio Hand"], &[]), ("Classical", "Mass", &["conductor:Ann"], &[])]);
-        assert_eq!(page(&lib), ["Conductors: Ann"]);
+        assert_eq!(page(&lib), ["Conductors: Ann", "Orchestras & Ensembles: "], "the band is only behind the list of everyone");
         let all = |classical| people(&list(&lib, &genres(), "conductors", "", "", "name", 0, classical)["items"]);
         assert_eq!((all(true), all(false)), ("Ann".to_string(), "Ann | Studio Hand".to_string()));
     }
@@ -295,5 +302,20 @@ mod tests {
         let desk: Vec<&str> = desk.iter().map(String::as_str).collect();
         assert_eq!(page(&library(&[("Classical", "Night Music", &[], &desk)])), [""; 0], "an orchestra named one by one");
         assert_eq!(page(&library(&[("Classical", "Night Music", &[], &desk[1..])])).len(), 1);
+    }
+
+    #[test]
+    fn a_list_without_classical_people_still_opens_on_everyone() {
+        let lib = library(&[("Soundtrack", "Main Title", &["conductor:Studio Hand", "orchestra:Studio Orchestra"], &[]), ("Classical", "Toccata", &["soloist:Ann"], &[])]);
+        assert_eq!(page(&lib), ["Conductors: ", "Soloists: Ann", "Orchestras & Ensembles: "]);
+        let section = &document(&lib, &genres()).unwrap()["sections"][0];
+        assert_eq!((section["list"].as_str(), section["key"].as_str(), section["total"].as_u64()), (Some("conductors"), Some(r#"{"all":true}"#), Some(1)));
+    }
+
+    #[test]
+    fn a_player_beside_the_soloist_of_the_same_instrument_is_not_one() {
+        let lib = library(&[("Classical", "Violin Concerto", &["soloist:Ann", "orchestra:Town Orchestra"], &["Bob (violin)"])]);
+        says(&lib, "Ann", "violin");
+        assert_eq!(page(&lib), ["Violin: Ann", "Orchestras: Town Orchestra"]);
     }
 }
