@@ -1,8 +1,8 @@
-# External optional beets runtime. Generated with uv 0.13.8 for Python 3.13.
-beets==2.14.1 \
-    --hash=sha256:1a28161462f757ee34672585109597f3973105f24db8fb6ca91ff7e9e339cfc1 \
-    --hash=sha256:b25dc7bf8ed093d8b6e043e88013736902c1082c958b81a598af5db5275539a5
-    # via -r /mnt/build/artifacts/chilpa/beets-integration-20261113/beets-requirements.in
+# External optional beets runtime. Generated with uv 0.11.8 for Python 3.13.
+beets==2.15.0 \
+    --hash=sha256:667ef8da61e2ca3c61ecfeac7bed6312d1576449f5c984f2156fbc3586202f32 \
+    --hash=sha256:db8ff6f6db3b9214e6e33ff5e18b2a44813a3bc2cbc7ed8bc78ec81ade150bb1
+    # via -r beets-requirements.in
 certifi==2026.10.23 \
     --hash=sha256:a9895e6e2758b371e0545e321a3a8fd1fcfd9829ada8824a936dfb16aaaf36cd \
     --hash=sha256:e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1

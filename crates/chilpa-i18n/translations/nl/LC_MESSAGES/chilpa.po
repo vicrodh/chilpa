@@ -1945,8 +1945,8 @@ msgstr ""
 msgid "Choose an available writable storage."
 msgstr "Kies een beschikbare beschrijfbare opslag."
 
-msgid "Choose an existing environment with beets. Chilpa is tested with beets 2.14.1; another version may not work. Leave this empty to use Chilpa's installed copy."
-msgstr "Kies een bestaande omgeving met beets. Chilpa is getest met beets 2.14.1; een andere versie werkt mogelijk niet. Laat dit leeg om de door Chilpa geïnstalleerde kopie te gebruiken."
+msgid "Choose an existing environment with beets. Chilpa is tested with beets 2.15.0; another version may not work. Leave this empty to use Chilpa's installed copy."
+msgstr "Kies een bestaande omgeving met beets. Chilpa is getest met beets 2.15.0; een andere versie werkt mogelijk niet. Laat dit leeg om de door Chilpa geïnstalleerde kopie te gebruiken."
 
 msgid "Choose an image"
 msgstr "Kies een afbeelding"
@@ -10065,7 +10065,7 @@ msgstr "Het zoeken naar apparaten is mislukt."
 msgid "The selected Python environment could not start beets."
 msgstr ""
 
-msgid "The selected environment does not provide beets 2.14.1."
+msgid "The selected environment does not provide beets 2.15.0."
 msgstr ""
 
 msgid "The selected file belongs to another metadata group."
@@ -11896,7 +11896,7 @@ msgstr "wacht op goedkeuring"
 msgid "be a plugin of another kind: {}"
 msgstr "een plug-in van een andere soort zijn: {}"
 
-msgid "beets 2.14.1 is ready."
+msgid "beets 2.15.0 is ready."
 msgstr ""
 
 msgid "beets accepts up to {} tracks per lookup."

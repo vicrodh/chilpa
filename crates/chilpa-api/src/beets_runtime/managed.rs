@@ -16,7 +16,7 @@ impl Failure {
             Self::Verify => chilpa_i18n::t("The installer did not match its pinned checksum."),
             Self::Archive => chilpa_i18n::t("The installer archive could not be opened safely."),
             Self::Install => chilpa_i18n::t("The private beets environment could not be installed. The previous runtime is unchanged."),
-            Self::Version => chilpa_i18n::t("The selected environment does not provide beets 2.14.1."),
+            Self::Version => chilpa_i18n::t("The selected environment does not provide beets 2.15.0."),
             Self::Timeout => chilpa_i18n::t("The beets task reached its time limit."),
             Self::OutputLimit => chilpa_i18n::t("The installer exceeded its output limit."),
             Self::DiskLimit => chilpa_i18n::t("The private beets environment exceeded its size limit."),
@@ -152,7 +152,7 @@ impl Managed {
             Phase::Checking => chilpa_i18n::t("Checking beets…"),
             Phase::Ready if !self.version.is_empty() && self.version != packages::BEETS =>
                 chilpa_i18n::t_args("beets {} is ready, but Chilpa was tested with beets {}; lookups may not work.", &[&self.version, packages::BEETS]),
-            Phase::Ready => chilpa_i18n::t("beets 2.14.1 is ready."),
+            Phase::Ready => chilpa_i18n::t("beets 2.15.0 is ready."),
             Phase::Cancelling => chilpa_i18n::t("Cancelling the beets task…"),
             Phase::Failed(error) => error.message(),
         };

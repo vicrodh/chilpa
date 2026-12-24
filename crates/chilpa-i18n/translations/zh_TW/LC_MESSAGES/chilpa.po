@@ -1950,8 +1950,8 @@ msgstr "選擇自動儲存原則。"
 msgid "Choose an available writable storage."
 msgstr "選擇可用的可寫入儲存空間。"
 
-msgid "Choose an existing environment with beets. Chilpa is tested with beets 2.14.1; another version may not work. Leave this empty to use Chilpa's installed copy."
-msgstr "選擇已安裝 beets 的現有環境。Chilpa 已在 beets 2.14.1 上測試；其他版本可能無法運作。留空即可使用 Chilpa 安裝的副本。"
+msgid "Choose an existing environment with beets. Chilpa is tested with beets 2.15.0; another version may not work. Leave this empty to use Chilpa's installed copy."
+msgstr "選擇已安裝 beets 的現有環境。Chilpa 已在 beets 2.15.0 上測試；其他版本可能無法運作。留空即可使用 Chilpa 安裝的副本。"
 
 msgid "Choose an image"
 msgstr "選擇圖片"
@@ -10051,8 +10051,8 @@ msgstr "搜尋裝置失敗。"
 msgid "The selected Python environment could not start beets."
 msgstr "所選的 Python 環境無法啟動 beets。"
 
-msgid "The selected environment does not provide beets 2.14.1."
-msgstr "所選的環境未提供 beets 2.14.1。"
+msgid "The selected environment does not provide beets 2.15.0."
+msgstr "所選的環境未提供 beets 2.15.0。"
 
 msgid "The selected file belongs to another metadata group."
 msgstr "所選檔案屬於另一個中繼資料群組。"
@@ -11877,8 +11877,8 @@ msgstr "等待核准"
 msgid "be a plugin of another kind: {}"
 msgstr "為另一種類型的外掛：{}"
 
-msgid "beets 2.14.1 is ready."
-msgstr "beets 2.14.1 已就緒。"
+msgid "beets 2.15.0 is ready."
+msgstr "beets 2.15.0 已就緒。"
 
 msgid "beets accepts up to {} tracks per lookup."
 msgstr "beets 單次查詢最多支援 {} 首曲目。"

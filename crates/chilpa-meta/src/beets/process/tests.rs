@@ -57,7 +57,7 @@ print(json.dumps([named, unnamed, config['musicbrainz']['genres'].get('value'), 
 #[test]
 fn the_owner_keeps_the_pipe_open_until_the_result_frame_is_flushed() {
     let workspace = tempfile::tempdir().unwrap();
-    let helper = with_lookup("def fixture_lookup(request):\n    return {'protocol': 1, 'beets_version': '2.14.1', 'candidates': [], 'recommendation': 'none'}");
+    let helper = with_lookup("def fixture_lookup(request):\n    return {'protocol': 1, 'beets_version': '2.15.0', 'candidates': [], 'recommendation': 'none'}");
     let result = exchange(&python(), workspace.path(), &Request::probe(), &AtomicBool::new(false), &helper, Duration::from_secs(5)).unwrap();
     assert_eq!(result.beets_version, super::super::BEETS_VERSION);
     assert!(result.candidates.is_empty());

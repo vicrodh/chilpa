@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use super::Error;
 
 pub const PROTOCOL: u8 = 1;
-pub const BEETS_VERSION: &str = "2.14.1";
+pub const BEETS_VERSION: &str = "2.15.0";
 pub const MAX_TRACKS: usize = 1024;
 pub const MAX_CANDIDATES: usize = 5;
 /// Releases the host found on its own and asks beets to score as well.

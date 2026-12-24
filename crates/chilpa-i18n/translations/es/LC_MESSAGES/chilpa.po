@@ -1945,8 +1945,8 @@ msgstr "Selecciona una política de guardado automático."
 msgid "Choose an available writable storage."
 msgstr "Elige una memoria disponible que permita escritura."
 
-msgid "Choose an existing environment with beets. Chilpa is tested with beets 2.14.1; another version may not work. Leave this empty to use Chilpa's installed copy."
-msgstr "Elige un entorno existente con beets. Chilpa está probado con beets 2.14.1; otra versión podría no funcionar. Déjalo vacío para usar la copia que instaló Chilpa."
+msgid "Choose an existing environment with beets. Chilpa is tested with beets 2.15.0; another version may not work. Leave this empty to use Chilpa's installed copy."
+msgstr "Elige un entorno existente con beets. Chilpa está probado con beets 2.15.0; otra versión podría no funcionar. Déjalo vacío para usar la copia que instaló Chilpa."
 
 msgid "Choose an image"
 msgstr "Elige una imagen"
@@ -10065,8 +10065,8 @@ msgstr "La búsqueda de dispositivos falló."
 msgid "The selected Python environment could not start beets."
 msgstr "El entorno de Python seleccionado no pudo iniciar beets."
 
-msgid "The selected environment does not provide beets 2.14.1."
-msgstr "El entorno seleccionado no tiene beets 2.14.1."
+msgid "The selected environment does not provide beets 2.15.0."
+msgstr "El entorno seleccionado no tiene beets 2.15.0."
 
 msgid "The selected file belongs to another metadata group."
 msgstr "El archivo seleccionado pertenece a otro álbum."
@@ -11896,8 +11896,8 @@ msgstr "pendiente de aprobación"
 msgid "be a plugin of another kind: {}"
 msgstr "ser un plugin de otro tipo: {}"
 
-msgid "beets 2.14.1 is ready."
-msgstr "beets 2.14.1 está listo."
+msgid "beets 2.15.0 is ready."
+msgstr "beets 2.15.0 está listo."
 
 msgid "beets accepts up to {} tracks per lookup."
 msgstr "beets acepta hasta {} pistas por búsqueda."
