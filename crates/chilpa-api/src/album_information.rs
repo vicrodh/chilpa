@@ -169,6 +169,9 @@ pub(crate) fn artist_document(artist: &str, info: &Value, rows: &[crate::TrackRo
             }
             add_artist(&mut artists, who);
         }
+        if !chilpa_library::is_various(artist) && said_by_roles(&credit_names(artist), artist, &artists) {
+            artists.retain(|who| who["name"] != artist);
+        }
         if chilpa_library::is_various(artist) {
             for row in rows {
                 let metadata = metadata(&row.path);
@@ -183,6 +186,17 @@ pub(crate) fn artist_document(artist: &str, info: &Value, rows: &[crate::TrackRo
         let links = linked_names(&artists);
         let html = json!(if chilpa_library::is_various(artist) && !artists.is_empty() { format!("{} ({links})", escape(artist)) } else if artists.is_empty() { escape(artist) } else { links });
         json!({"artist_html":html,"artist_links":artists})
+}
+
+/// Whether a joined credit ("Composer & Orchestra & Conductor") only repeats
+/// people the header already names with their roles. One of them without a
+/// role keeps the credit, or that person would go unnamed.
+fn said_by_roles(names: &[String], credit: &str, artists: &[Value]) -> bool {
+    names.len() > 1 && names.iter().all(|name| {
+        let name = name.trim().to_lowercase();
+        name != credit.to_lowercase()
+            && artists.iter().any(|who| who["role"].is_string() && who["name"].as_str().is_some_and(|held| held.to_lowercase() == name))
+    })
 }
 
 fn person(name: &str, reference: &str, info: &Value) -> Value {
@@ -314,6 +328,20 @@ mod tests {
         assert_eq!(document["artist_links"][0]["key"], "fixture.source native:artist:9");
         assert_eq!(document["artist_links"][1]["name"], "Guest");
     }
+    #[test]
+    fn a_joined_credit_gives_way_once_everyone_in_it_has_a_role() {
+        let joined = "Composer & Orchestra & Conductor";
+        let names = |credit: &str| credit.split(" & ").map(str::to_string).collect::<Vec<_>>();
+        let header = |credits: Value| artist_document(joined, &json!({"credits": credits}), &[], names, |_| Value::Null);
+        let shown = |document: &Value| document["artist_links"].as_array().unwrap().iter().map(|who| who["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        let whole = header(json!([{"name":"Conductor","role":"conductor"},{"name":"orchestra","role":"orchestra"},{"name":"Composer","role":"composer"}]));
+        assert_eq!(shown(&whole), ["Conductor", "orchestra", "Composer"]);
+        assert!(whole["artist_html"].as_str().unwrap().starts_with("<a href=\"0\">Conductor</a>"), "the links follow the names left");
+        let missing = header(json!([{"name":"Conductor","role":"conductor"},{"name":"Composer","role":"composer"}]));
+        assert_eq!(shown(&missing), [joined, "Conductor", "Composer"], "the orchestra is named nowhere else");
+        assert_eq!(shown(&header(json!([]))), [joined]);
+    }
+
     #[test]
     fn local_information_uses_library_metadata_without_a_plugin() {
         let library = chilpa_library::Library::in_memory().unwrap();

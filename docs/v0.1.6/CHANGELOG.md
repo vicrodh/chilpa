@@ -19,7 +19,7 @@
 
   - Compositions has tabs for Conductors and for Orchestras & Ensembles.
   - Works read three levels, work, section and movement, from the tags, with catalogue number, year and instrumentation when they are known. An album shows headers for a work and its sections.
-  - Album headers name conductor, orchestra, ensemble, choir and soloists, and each name opens its page.
+  - Album headers name conductor, orchestra, ensemble, choir and soloists, and each name opens its page. A joined album artist is left out when everyone in it is already named with a role.
   - Compositions sort by name, composer or number of recordings, and group by composer or album.
   - A work's recordings are counted by album, so a movement that credits another soloist no longer splits a recording (#91, #94).
   - Work titles and movements are read from more tag and title styles (#95).
