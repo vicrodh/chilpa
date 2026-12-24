@@ -1,6 +1,8 @@
 # 0.1.6 - Labels & Blacklist
 
-402 changes since 0.1.5, 216 of them fixes. Labels get a screen of their own, a blacklist hides the artists, albums and genres you do not want to hear, and playlists can write themselves from rules.
+402 changes since 0.1.5, 216 of them fixes. Labels get a screen of their own, a blacklist hides the artists, albums and genres you do not want to hear, and playlists can write themselves from rules. Two big features: Labels and Blacklist; tons of QoL improvements and even more tons of bugfixes.
+
+This is probably the last release of the year, so happy holidays to everyone!
 
 ## Highlights
 
