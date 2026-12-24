@@ -77,8 +77,17 @@ mod tests {
     }
 
     #[test]
+    fn every_name_the_table_writes_is_shown_in_its_period() {
+        for known in chilpa_library::classical::composers() {
+            let page = document(people(&[(known.name, 1)]), known.period, |_| String::new());
+            assert_eq!(page["sections"][0]["composers"][0]["name"], known.name);
+        }
+    }
+
+    #[test]
     fn a_long_period_shows_those_with_the_most_records_by_name_and_explore_all_of_them() {
-        let baroque: Vec<_> = chilpa_library::classical::composers().iter().filter(|known| known.period == "baroque" && person_composer(known.name).is_some()).take(CAP + 5).collect();
+        let all: Vec<_> = chilpa_library::classical::composers().iter().filter(|known| known.period == "baroque").collect();
+        let baroque = &all[..CAP + 5];
         let list: Vec<_> = baroque.iter().enumerate().map(|(at, known)| (known.name.to_string(), at)).collect();
         let page = document(list.clone(), "", |_| String::new());
         let shown = names(&page["sections"][0]);

@@ -1,0 +1,64 @@
+# Choral and other sung works by the titles that say no form, folded and with
+# plain spaces. "-" before a word: the end of a compound.
+messiah
+messias
+magnificat
+stabat mater
+te deum
+tedeum
+gloria
+credo
+kyrie
+sanctus
+agnus dei
+vespers
+vesper
+vespro
+vespri
+vesperae
+vepres
+visperas
+all night vigil
+dixit dominus
+nisi dominus
+laudate dominum
+laudate pueri
+beatus vir
+confitebor tibi
+miserere
+de profundis
+salve regina
+exsultate jubilate
+lamentations
+lamentatio
+lamentationes
+lecons de tenebres
+tenebrae
+psalm
+psalms
+psalmus
+psaume
+psaumes
+salmo
+salmos
+anthem
+anthems
+membra jesu nostri
+the creation
+die schopfung
+die jahreszeiten
+israel in egypt
+judas maccabaeus
+belshazzar s feast
+alexander s feast
+the dream of gerontius
+a child of our time
+carmina burana
+messa
+pasion
+-passion
+-oratorium
+-kantate
+-messe
+-requiem
+-motette

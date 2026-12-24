@@ -138,6 +138,17 @@ mod tests {
     }
 
     #[test]
+    fn instruments_read_ahead_the_classical_records_never_read() {
+        let api = Chilpa::new();
+        let mut reader = crate::Reader::of(chilpa_library::Library::in_memory().unwrap());
+        reader.catalog = Some(api.catalog.clone());
+        let items = (0..20).map(|n| crate::library_sources::SourceItem { album: api.catalog.lock().store.card_id("source-a", &format!("album:{n}")), genres: vec![if n < 18 { "Classical" } else { "Rock" }.into()], ..Default::default() }).collect();
+        reader.instruments_page("", &crate::library_sources::SourceIndex::new(items, Vec::new())).unwrap();
+        // The queue keeps the last few of the sixteen that a page asks for.
+        assert_eq!(api.catalog.lock().queue.queued.len(), super::super::BACKGROUND_JOBS);
+    }
+
+    #[test]
     fn deferred_collections_and_ready_picker_tracks_remain_roots() {
         let api = Chilpa::new();
         let remote = row("source-a");

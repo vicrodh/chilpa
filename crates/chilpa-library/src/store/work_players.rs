@@ -4,7 +4,8 @@ use super::{compositions::works, Library};
 use rusqlite::params;
 
 /// A credit of one recording of a work: on how many of its tracks there it
-/// stands, and whether an orchestra, a choir or an ensemble is credited too.
+/// stands, and whether an orchestra, a choir, an ensemble or more than one singer is
+/// credited there too.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Played {
     /// The key of the work, as the compositions have it.
@@ -35,12 +36,18 @@ impl Library {
         let sql = format!("{}, credited_players AS (
                 SELECT track_id, role, lower(role_detail) AS detail FROM track_credits
                 WHERE role IN ('soloist', 'performer') AND role_detail IN (SELECT value FROM json_each(?4))
+            ), casts AS (
+                SELECT i.work_key, coalesce(i.album_id, -i.id) AS recording FROM identified i JOIN track_credits v ON v.track_id = i.id
+                WHERE v.role IN ('soloist', 'performer') AND (lower(v.role_detail) LIKE '%vocal%'
+                    OR lower(v.role_detail) IN ('soprano', 'mezzo-soprano', 'mezzo soprano', 'contralto', 'countertenor', 'tenor', 'baritone', 'bass-baritone', 'bass baritone', 'singer', 'voice'))
+                GROUP BY 1, 2 HAVING count(DISTINCT v.name) > 1
             ), sizes AS (
                 SELECT work_key, coalesce(album_id, -id) AS recording, count(*) AS tracks,
                     max(EXISTS (SELECT 1 FROM track_credits g WHERE g.track_id = id AND g.role IN ('orchestra', 'ensemble', 'choir'))) AS grouped
                 FROM identified GROUP BY 1, 2
             )
-            SELECT w.work_key, s.recording, p.role, p.detail, count(DISTINCT w.id), s.tracks, s.grouped
+            SELECT w.work_key, s.recording, p.role, p.detail, count(DISTINCT w.id), s.tracks,
+                s.grouped OR EXISTS (SELECT 1 FROM casts c WHERE c.work_key = w.work_key AND c.recording = s.recording)
             FROM identified w JOIN credited_players p ON p.track_id = w.id
             JOIN sizes s ON s.work_key = w.work_key AND s.recording = coalesce(w.album_id, -w.id)
             WHERE (?1 = ?2)
@@ -93,6 +100,13 @@ mod tests {
         assert_eq!(rows.len(), 1, "a track with no work says nothing: {rows:?}");
         assert_eq!((rows[0].role.as_str(), rows[0].detail.as_str(), rows[0].tracks, rows[0].of, rows[0].grouped), ("performer", "piano", 2, 3, true));
         assert_eq!(rows[0].work, lib.compositions("", "", 0).unwrap().0[0].key);
+    }
+
+    #[test]
+    fn several_singers_are_a_group_and_one_with_a_pianist_is_not() {
+        let grouped = |first: &[&str], second: &[&str]| library(&[(1, "Giulio Cesare", first, false), (2, "Giulio Cesare", second, false)]).work_players(&[], &["harpsichord".into()]).unwrap()[0].grouped;
+        assert!(grouped(&["Ann (harpsichord)", "Bea (soprano vocals)"], &["Ann (harpsichord)", "Cy (Baritone)"]), "a cast, each on their own track");
+        assert!(!grouped(&["Ann (harpsichord)", "Bea (soprano vocals)"], &["Ann (harpsichord)", "Bea (soprano vocals)"]));
     }
 
     #[test]

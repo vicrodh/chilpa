@@ -9,6 +9,9 @@ use std::sync::OnceLock;
 
 const TABLE: &str = include_str!("../data/instruments.tsv");
 
+/// Sung works whose titles say no form.
+const SUNG: &str = include_str!("../data/sung-works.txt");
+
 const FORMS: &[&str] = &[
     "concerto", "concertos", "concerti", "concertino", "konzert", "konzerte", "konzertstuck", "konzertstucke", "concierto", "conciertos", "concert", "concerten",
     "sonata", "sonatas", "sonate", "sonaten", "sonates", "sonatina", "sonatinas", "sonatine", "sonatinen", "suite", "suites", "suiten", "partita", "partitas", "partiten",
@@ -35,7 +38,10 @@ const BETWEEN: &[&str] = &[
     "left", "right", "hand", "hands", "electric", "prepared", "natural", "baroque", "amplified", "small", "large", "full",
 ];
 /// After one of these, a title says what the recorded version is for.
-const ARRANGED: &[&str] = &["arr", "arranged", "arrangement", "arrangiert", "arrange", "arreglo", "arreglado", "transcr", "transcribed", "transcription", "transkription", "trans", "version", "fassung", "bearb", "bearbeitet", "bearbeitung"];
+const ARRANGED: &[&str] = &["arr", "arranged", "arrangement", "arrangiert", "arrange", "arreglo", "arreglado", "transcr", "transcribed", "transcription", "transkription", "trans", "version", "fassung", "bearb", "bearbeitet", "bearbeitung",
+    "versione", "versao", "transcripcion", "trascrizione", "transcricao", "arrangiamento", "arranjo", "адаптация", "версия", "переложение", "транскрипция"];
+/// Of those, the ones an instrument may stand before ("Guitar Version").
+const VERSIONS: &[&str] = &["version", "transcription", "transkription", "arrangement", "fassung", "bearbeitung"];
 
 struct Name { words: Vec<String>, instrument: Option<usize>, whole: bool }
 
@@ -75,18 +81,19 @@ pub(crate) fn ids() -> &'static [&'static str] { &table().ids }
 enum Gap { Close, Comma, Wide }
 
 /// A word of a title and what stands before it: nothing, a comma, or a
-/// break that ends whatever was being said (a colon, a dash).
-struct Word { text: String, gap: Gap }
+/// break that ends whatever was being said (a colon, a dash). `opens` when
+/// a parenthesis opens just before it.
+struct Word { text: String, gap: Gap, opens: bool }
 
 /// The words of a title without what it puts in quotes, which is a nickname.
 fn words(title: &str) -> Vec<Word> {
     let mut out: Vec<Word> = Vec::new();
-    let (mut word, mut gap) = (String::new(), Gap::Close);
+    let (mut word, mut gap, mut opens) = (String::new(), Gap::Close, false);
     let letters: Vec<char> = title.chars().collect();
     let mut at = 0;
-    let mut push = |word: &mut String, gap: &mut Gap| {
+    let mut push = |word: &mut String, gap: &mut Gap, opens: &mut bool| {
         if word.is_empty() { return; }
-        out.push(Word { text: fold(word), gap: *gap });
+        out.push(Word { text: fold(word), gap: *gap, opens: std::mem::take(opens) });
         word.clear();
         *gap = Gap::Close;
     };
@@ -94,19 +101,20 @@ fn words(title: &str) -> Vec<Word> {
         let c = letters[at];
         if c.is_alphanumeric() { word.push(c); at += 1; continue; }
         let after_letter = !word.is_empty();
-        push(&mut word, &mut gap);
+        push(&mut word, &mut gap, &mut opens);
         if let Some(end) = quoted(&letters, at, after_letter) { gap = Gap::Wide; at = end + 1; continue; }
         let spaced = at > 0 && letters[at - 1] == ' ' && letters.get(at + 1) == Some(&' ');
         match c {
-            '&' | '+' => { let mut and = "and".to_string(); push(&mut and, &mut gap); }
+            '&' | '+' => { let mut and = "and".to_string(); push(&mut and, &mut gap, &mut opens); }
             ':' | ';' | '|' => gap = Gap::Wide,
             '-' | '–' | '—' | '/' if spaced => gap = Gap::Wide,
+            '(' | '[' => opens = true,
             ',' if gap == Gap::Close => gap = Gap::Comma,
             _ => {}
         }
         at += 1;
     }
-    push(&mut word, &mut gap);
+    push(&mut word, &mut gap, &mut opens);
     out
 }
 
@@ -214,6 +222,50 @@ fn scan(words: &[Word], orchestral: bool) -> Vec<usize> {
     found
 }
 
+/// "Guitar Version", "Klavierfassung", "version guitare": what the word at
+/// `at` says the recorded version is for, before it or after it.
+fn arranged(words: &[Word], at: usize, orchestral: bool) -> Vec<usize> {
+    let text = words[at].text.as_str();
+    if let Some((_, instrument)) = table().stems.iter().find(|(stem, _)| text.strip_prefix(stem.as_str()).is_some_and(|rest| VERSIONS.contains(&rest))) { return vec![*instrument]; }
+    if !ARRANGED.contains(&text) { return Vec::new(); }
+    let follows = words.get(at + 1).filter(|next| next.gap == Gap::Close && !next.opens);
+    if VERSIONS.contains(&text) && !follows.is_some_and(|next| FOR.contains(&next.text.as_str())) {
+        let before = before_version(words, at);
+        if !before.is_empty() { return before; }
+        if follows.is_some() && name_at(words, at + 1).is_some() {
+            let mut found = Vec::new();
+            list(words, at + 1, false, orchestral, &mut found);
+            return found;
+        }
+    }
+    scan(&words[at..], orchestral)
+}
+
+/// The list of instruments that ends just before the word at `end`, no
+/// further back than the parenthesis or the break it is in.
+fn before_version(words: &[Word], end: usize) -> Vec<usize> {
+    if words[end].opens || words[end].gap != Gap::Close { return Vec::new(); }
+    let first = (0..end).rev().find(|&at| words[at].opens || words[at].gap == Gap::Wide).unwrap_or(0);
+    // A comma belongs to the list only when an "and" closes it.
+    let joined = |at: usize| words[at..end].iter().any(|word| AND.contains(&word.text.as_str()));
+    (first..end).find_map(|start| {
+        let (mut at, mut found) = (start, Vec::new());
+        while at < end {
+            let text = words[at].text.as_str();
+            if at > start && words[at].gap == Gap::Comma && !joined(at) { return None; }
+            if let Some((length, name)) = name_at(words, at).filter(|(length, _)| at + length <= end) {
+                found.extend(name.instrument);
+                at += length;
+            } else if number(text) || AND.contains(&text) || BETWEEN.contains(&text) {
+                at += 1;
+            } else {
+                return None;
+            }
+        }
+        Some(found)
+    }).unwrap_or_default()
+}
+
 /// Titles with no spaces between words: an instrument, then a form.
 const JOINED: &[(&str, &[&str])] = &[
     ("english_horn", &["イングリッシュホルン", "コーラングレ", "英國管"]), ("viola_da_gamba", &["ヴィオラダガンバ"]), ("double_bass", &["コントラバス", "低音提琴"]),
@@ -227,6 +279,10 @@ const JOINED_FORMS: &[&str] = &["協奏曲", "ソナタ", "奏鳴曲", "組曲",
 fn joined(title: &str) -> Vec<usize> {
     let mut plain: String = title.chars().filter(|c| !c.is_whitespace() && !matches!(c, '・' | '=' | '＝' | '-')).collect();
     let mut found = Vec::new();
+    // "ギター版", "ギター編曲": the version recorded.
+    if let Some((id, _)) = JOINED.iter().find(|(_, names)| names.iter().any(|name| ["版", "編曲"].iter().any(|version| plain.contains(&format!("{name}{version}"))))) {
+        return ids().iter().position(|known| known == id).into_iter().collect();
+    }
     for (id, names) in JOINED {
         for name in *names {
             if !plain.contains(name) { continue; }
@@ -247,7 +303,7 @@ pub(crate) fn of_title(title: &str, composers: &[String]) -> Vec<usize> {
     let surname = |name: &String| fold(name).split(|c: char| !c.is_alphanumeric()).rfind(|word| !word.is_empty()).map(str::to_string);
     if all.first().is_some_and(|first| composers.iter().any(|name| surname(name).is_some_and(|last| last == first.text))) { all.remove(0); }
     let orchestral = form_of(title) == Some("symphony");
-    let arranged = all.iter().position(|word| ARRANGED.contains(&word.text.as_str())).map(|at| scan(&all[at..], orchestral)).unwrap_or_default();
+    let arranged = (0..all.len()).map(|at| arranged(&all, at, orchestral)).find(|found| !found.is_empty()).unwrap_or_default();
     let mut found = if arranged.is_empty() { scan(&all, orchestral) } else { arranged };
     if found.is_empty() { found = joined(title); }
     let mut seen = std::collections::HashSet::new();
@@ -267,10 +323,27 @@ pub(crate) fn section(text: &str) -> bool {
     words(text).iter().any(|word| word.text.starts_with("orchest") || matches!(word.text.as_str(), "orquesta" | "strings" | "streicher" | "cordes" | "archi"))
 }
 
-/// A form an orchestra, a stage or a choir gives a work: who plays in it
+/// A form an orchestra, a stage or a choir gives a work, or a sung work
+/// whose title says no form ("Messiah", "Stabat Mater"): who plays in it
 /// does not make it a work for their instrument.
 pub(crate) fn of_many(title: &str) -> bool {
-    matches!(form_of(title), Some("symphony" | "tone_poem" | "overture" | "ballet" | "opera" | "operetta" | "oratorio" | "cantata" | "mass" | "requiem" | "passion" | "motet" | "madrigal"))
+    match form_of(title) {
+        Some("symphony" | "tone_poem" | "overture" | "ballet" | "opera" | "operetta" | "oratorio" | "cantata" | "mass" | "requiem" | "passion" | "motet" | "madrigal") => true,
+        // "Fugue on the Magnificat" is a fugue.
+        None | Some("aria" | "song" | "chorale") => sung(title),
+        Some(_) => false,
+    }
+}
+
+fn sung(title: &str) -> bool {
+    let folded = fold(title);
+    let words: Vec<&str> = folded.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).collect();
+    let plain = format!(" {} ", words.join(" "));
+    SUNG.lines().filter(|line| !line.starts_with('#') && !line.is_empty()).any(|name| match name.strip_prefix('-') {
+        // "-passion" ends a compound: "Johannespassion".
+        Some(end) => words.iter().any(|word| word.ends_with(end) && word.len() > end.len()),
+        None => plain.contains(&format!(" {name} ")),
+    })
 }
 
 #[cfg(test)]
@@ -358,6 +431,37 @@ mod tests {
         assert_eq!(named("Cello Suite No. 1 (Arr. for Guitar)"), ["guitar"]);
         assert_eq!(named("Fantasia on Themes from Gounod's Faust, Op. 20 (Version for Violin & Piano)"), ["violin", "piano"]);
         assert_eq!(named("Violin Concerto (1947 version)"), ["violin"], "a version that names nothing changes nothing");
+    }
+
+    #[test]
+    fn what_a_version_is_named_after_is_what_it_is_for() {
+        for (title, expected) in [
+            ("Cello Suite No. 1 (Guitar Version)", &["guitar"][..]),
+            ("Violin Concerto, Op. 61a (Piano Version)", &["piano"]),
+            ("Sonata for Violin (Solo Guitar Transcription)", &["guitar"]),
+            ("Sonata for Violin and Guitar Version", &["violin", "guitar"]),
+            ("Concerto for Violin - Flute Arrangement by Somebody", &["flute"]),
+            ("Cello Suite No. 1, Viola da Gamba Version", &["viola_da_gamba"]),
+            ("Violin Sonata (Flute, Viola and Harp Version)", &["flute", "viola", "harp"]),
+            ("Guitar Transcription of the Cello Suite No. 1", &["guitar"]),
+            ("Violin Sonata (Arr. Smith) [Piano Version]", &["piano"]),
+            ("Sonata for Violin arr. for Guitar", &["guitar"]),
+            ("Cello Suite No. 1 (Original Version)", &["cello"]),
+            ("Violin Concerto (Version for Orchestra)", &["violin"]),
+        ] {
+            assert_eq!(named(title), expected, "{title}");
+        }
+    }
+
+    #[test]
+    fn a_sung_work_is_of_many_with_or_without_a_form_in_its_title() {
+        for title in ["Messiah, HWV 56", "Magnificat in D major, BWV 243", "Stabat Mater", "Te Deum in D major", "Gloria in D major, RV 589", "Vespers, Op. 37", "Vespro della Beata Vergine",
+            "Requiem in D minor, K. 626", "Mass in B minor, BWV 232", "St. Matthew Passion, BWV 244", "Johannespassion", "Cantata No. 140", "Weihnachtsoratorium", "Dixit Dominus", "Miserere", "Psalm 150"] {
+            assert!(of_many(title), "{title}");
+        }
+        for title in ["Goldberg Variations, BWV 988", "Fugue on the Magnificat", "Variations on a Theme from Messiah", "Glorious Morning", "Ave Maria", "Massenet Album", "Winterreise, D. 911"] {
+            assert!(!of_many(title), "{title}");
+        }
     }
 
     #[test]

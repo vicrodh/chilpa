@@ -215,11 +215,12 @@ pub fn composer_credited_as(spelled: &str, classical: bool) -> String {
 }
 
 /// The table's composer a person is, by the name the library shows: one of
-/// the table's names spelled out whole. A credit the library linked to the
+/// the table's names spelled out whole, or just as the table writes it, which
+/// may be one word or an initial ("Pérotin", "Manuel M. Ponce"). A credit the library linked to the
 /// table already carries that name (`composer_credited_as`), so initials or
 /// a surname alone ("R. Williams", "Haydn") name somebody else.
 pub fn person_composer(name: &str) -> Option<&'static Composer> {
-    named(name).filter(|_| full_name(name))
+    named(name).filter(|known| known.name == name || full_name(name))
 }
 
 /// What the spellings of one person share: folded, one space between
@@ -337,6 +338,14 @@ mod tests {
         assert!(full_name("Ludwig van Beethoven") && !full_name("L. v. Beethoven") && !full_name("Haydn"));
         assert!(is_table_name("Gustav Mahler") && !is_table_name("G. Mahler") && !is_table_name("gustav mahler"));
         assert_eq!(composer_key("Zo\u{eb}\u{a0}Keating"), composer_key("zoe keating"));
+    }
+
+    #[test]
+    fn a_name_the_table_writes_is_its_composer_and_a_shorter_one_is_not() {
+        for known in composers() { assert_eq!(person_composer(known.name).map(|found| found.name), Some(known.name)); }
+        for name in ["Haydn", "R. Williams", "M. Ponce", "perotin"] { assert!(person_composer(name).is_none(), "{name}"); }
+        assert_eq!(composer_credited_as("Hildur Gudnadottir", true), "Hildur Guðnadóttir");
+        assert_eq!(composer_credited_as("Ysaye", true), "Eugène Ysaÿe");
     }
 
     #[test]

@@ -301,7 +301,7 @@ impl Reader {
     /// Saved source records of a classical genre whose tracks were never
     /// read carry no works yet: their tracks are read ahead while a work
     /// page is shown, 16 records per request.
-    fn read_ahead_classical_records(&self, index: &SourceIndex, classical: &Classical) {
+    pub(super) fn read_ahead_classical_records(&self, index: &SourceIndex, classical: &Classical) {
         let Some(catalog) = &self.catalog else { return };
         let records: Vec<i64> = index.items.iter().filter(|item| item.track == 0 && item.album < 0 && classical.genre(&item.genres))
             .map(|item| item.album).take(16).collect();

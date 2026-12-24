@@ -152,6 +152,13 @@ mod tests {
     }
 
     #[test]
+    fn the_continuo_of_a_sung_work_does_not_make_it_the_organs() {
+        for title in ["Messiah, HWV 56", "Magnificat in D major", "Stabat Mater"] {
+            assert_eq!(read(&document(&[work(title, "Somebody")], &[played(title, 1, "soloist", "organ"), played(title, 2, "performer", "harpsichord")], "")), [""; 0], "{title}");
+        }
+    }
+
+    #[test]
     fn one_movement_with_a_player_is_not_the_whole_work() {
         let title = "Night Music";
         assert_eq!(read(&document(&[work(title, "Somebody")], &[Played { tracks: 1, of: 4, ..played(title, 1, "performer", "horn") }], "")), [""; 0]);
