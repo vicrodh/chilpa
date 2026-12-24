@@ -1,7 +1,11 @@
 //! What the pictures of people borrow from the application: its network and
 //! policy, its picture cache and what its library knows. Finding them is
-//! `chilpa-portraits` and `chilpa-backdrops`.
+//! `chilpa-portraits` and `chilpa-backdrops`; a label's logo is
+//! `chilpa-label-logos`.
 pub(crate) mod backdrops;
+mod labels;
+pub use backdrops::{request_backdrop, BackdropRequest};
+pub use labels::request_label_logo;
 use chilpa_portraits::{Host, Portraits};
 pub use chilpa_portraits::{Outcome as PortraitOutcome, PortraitImage, PortraitRequest};
 pub(crate) use chilpa_portraits::Sweep;

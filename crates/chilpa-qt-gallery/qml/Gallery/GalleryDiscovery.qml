@@ -126,6 +126,8 @@ TitledFlow {
     ArtistContext { width: Metrics.settingsMaxWidth; info: ({title:"Artist",genres:["Jazz","Soul Jazz"],compositions:8}) }
     DiscoveryEntry { width: Metrics.discoveryEntryWidth; entry: ({kind:"genre",name:"Personal shelf"}); detail:"A genre without an image" }
     DiscoveryEntry { width: Metrics.sceneCardWidth; activeImages:false; entry: ({kind:"composer",name:"Composer"}); detail:"3 albums" }
+    DiscoveryEntry { width: Metrics.discoveryEntryWidth; activeImages:false; entry: ({kind:"label",name:"Blue Note"}); detail:"5 albums" }
+    LabelLogo { width: Metrics.discoveryLogoWidth; name: "Blue Note"; activeImages: false }
     DiscoveryMosaic { width: Metrics.discoveryEntryWidth; height: Metrics.discoveryGenreHeight; tint: 3 }
     DiscoveryActions { width:Metrics.settingsMaxWidth; selected:({kind:"genre",name:"Jazz"}); choices:["Overview","Albums","Artists","Tracks","Subgenres"]; overview:true }
     DiscoveryTools { width:Metrics.settingsMaxWidth; title:"Genres" }

@@ -131,3 +131,16 @@ fn source_scope_precedes_name_resolution_and_release_deduplication() {
     assert_eq!(lib.genre_names_excluding(&["server:home' OR 1=1 --".into()]).unwrap(),lib.genre_names().unwrap());
     assert_eq!(lib.read_revision().unwrap(),revision);
 }
+
+#[test]
+fn the_records_of_a_label_come_from_sources_that_are_on_and_are_told_once() {
+    let lib = Library::in_memory().unwrap();
+    lib.db.execute_batch("INSERT INTO sources(id,provider,instance,enabled) VALUES (1,'local','on',1),(2,'local','off',0);
+        INSERT INTO albums(id,title,album_artist) VALUES (1,'First','Band'),(2,'Second','Band'),(3,'Hidden','Band'),(4,'Gone','Band'),(5,'Other','Band');
+        INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,present,added_at,label) VALUES
+        (1,1,'/a','A','Band',1,1,1,'Kscope'),(2,1,'/b','B','Band',1,1,1,'KSCOPE '),(3,1,'/c','C','Band',2,1,1,'kscope'),
+        (4,2,'/d','D','Band',3,1,1,'Kscope'),(5,1,'/e','E','Band',4,0,1,'Kscope'),(6,1,'/f','F','Band',5,1,1,'Peaceville');").unwrap();
+    let record = |title: &str| (title.to_string(), "Band".to_string());
+    assert_eq!(lib.records_of_label(" Kscope", 9).unwrap(), [record("First"), record("Second")]);
+    assert_eq!(lib.records_of_label("Kscope", 1).unwrap(), [record("First")]);
+}

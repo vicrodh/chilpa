@@ -20,6 +20,7 @@ pub mod biography;
 pub mod fanart;
 pub mod http;
 pub mod identity;
+pub mod label;
 pub mod musicbrainz;
 pub mod music_link;
 pub mod proxy;

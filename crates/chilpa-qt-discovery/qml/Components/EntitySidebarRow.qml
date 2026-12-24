@@ -82,16 +82,8 @@ Item {
 
         Component {
             id: labelBadge
-            Rectangle {
-                radius: Metrics.radiusControl
-                color: Theme.color.surfaceRaised
-                Edge {}
-                Icon {
-                    anchors.centerIn: parent
-                    glyph: Icons.building
-                    size: Metrics.iconSm
-                    color: Theme.color.accent
-                }
+            Item {
+                LabelLogo { width: parent.width; anchors.verticalCenter: parent.verticalCenter; name: row.name; activeImages: row.activeImages }
             }
         }
 

@@ -1,0 +1,14 @@
+[package]
+name = "chilpa-label-logos"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Which label a name is and where its logo is listed.
+chilpa-meta.workspace = true
+# The queue, the workers and the answers kept, as for people.
+chilpa-portraits.workspace = true
+# A logo is set on a ground of its own before it is kept.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }

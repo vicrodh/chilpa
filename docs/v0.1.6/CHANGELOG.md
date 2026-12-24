@@ -6,6 +6,7 @@
   - Labels and Composers offer a sidebar view beside the grid: an A-Z index and the list on one side, the albums of the chosen name on the other. The choice is kept for each screen, and Back returns to the same name and place.
   - Labels sort by name or by most albums.
   - The label in an album's header opens its page.
+  - Labels show their logo when fanart.tv or Wikimedia Commons has one. Among labels that share a name, one of your albums tells which it is.
 
 ## Blacklist
 

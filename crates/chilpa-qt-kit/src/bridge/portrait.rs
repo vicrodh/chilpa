@@ -12,6 +12,8 @@ pub mod qobject {
         #[qml_element]
         #[qproperty(QString, name)]
         #[qproperty(QString, mbid)]
+        /// The name is a record label's, and the picture its logo.
+        #[qproperty(bool, label)]
         #[qproperty(bool, active)]
         #[qproperty(QString, source)]
         #[qproperty(QString, credit)]
@@ -38,7 +40,7 @@ use std::pin::Pin;
 
 #[derive(Default)]
 pub struct PortraitRust {
-    name:QString, mbid:QString, active:bool, source:QString, credit:QString, page:QString, search:QString,
+    name:QString, mbid:QString, label:bool, active:bool, source:QString, credit:QString, page:QString, search:QString,
     scheduled:bool, request:Option<chilpa_api::PortraitRequest>,
     generation:crate::album_pages::Generation,
 }
@@ -76,7 +78,7 @@ impl qobject::PortraitModel {
         if !*self.active() || self.name().to_string().trim().is_empty() { self.set_search(QString::default()); return; }
         let ticket = self.rust().generation.next();
         let thread = self.qt_thread();
-        let request = chilpa_api::request_artist_portrait(&self.name().to_string(), &self.mbid().to_string(), again, move |image| {
+        let show = move |image: chilpa_api::PortraitImage| {
             if !ticket.current() { return; }
             let _ = thread.queue(move |mut model| {
                 if !ticket.current() || !*model.active() { return; }
@@ -92,7 +94,10 @@ impl qobject::PortraitModel {
                 model.as_mut().set_credit(QString::from(credit));
                 model.set_page(QString::from(image.info.page));
             });
-        });
+        };
+        let name = self.name().to_string();
+        let request = if *self.label() { chilpa_api::request_label_logo(&name, show) }
+            else { chilpa_api::request_artist_portrait(&name, &self.mbid().to_string(), again, show) };
         if again && request.is_none() { self.as_mut().set_search(QString::from("silent")); }
         self.as_mut().rust_mut().request = request;
     }
@@ -101,6 +106,7 @@ impl cxx_qt::Initialize for qobject::PortraitModel {
     fn initialize(mut self: Pin<&mut Self>) {
         self.as_mut().on_name_changed(|model| model.schedule()).release();
         self.as_mut().on_mbid_changed(|model| model.schedule()).release();
+        self.as_mut().on_label_changed(|model| model.schedule()).release();
         self.as_mut().on_active_changed(|model| model.schedule()).release();
         self.schedule();
     }

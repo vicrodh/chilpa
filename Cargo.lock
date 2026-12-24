@@ -517,6 +517,7 @@ dependencies = [
  "chilpa-discord",
  "chilpa-genres",
  "chilpa-i18n",
+ "chilpa-label-logos",
  "chilpa-library",
  "chilpa-lyrics",
  "chilpa-meta",
@@ -847,6 +848,15 @@ dependencies = [
  "chilpa-i18n",
  "jack",
  "libc",
+]
+
+[[package]]
+name = "chilpa-label-logos"
+version = "0.1.5"
+dependencies = [
+ "chilpa-meta",
+ "chilpa-portraits",
+ "image",
 ]
 
 [[package]]

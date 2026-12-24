@@ -1,5 +1,5 @@
 //! The pictures fanart.tv has of an artist, listed by Chilpa's proxy under
-//! the artist's MusicBrainz identity:
+//! the artist's MusicBrainz identity, and the logos of a record label:
 //! `{"backgrounds":[{"id","url","likes"}],"portraits":[...]}`, the best
 //! liked first.
 use crate::Net;
@@ -7,6 +7,7 @@ use serde_json::Value;
 use std::time::Duration;
 
 pub const PROXY: &str = "https://api.chilpa.app/fanart/music/";
+pub const LABELS: &str = "https://api.chilpa.app/fanart/label/";
 /// The only place its pictures are read from.
 pub const DOMAIN: &str = "fanart.tv";
 /// What an answer of forty addresses takes, with room to spare.
@@ -30,15 +31,29 @@ pub fn pictures(net: &Net, id: &str) -> Result<Pictures, ()> {
     read(&reply.body).ok_or(())
 }
 
+/// Asks for the logos of the record label `id`, by its MusicBrainz identity:
+/// `{"logos":[{"id","url","likes","colour"}]}`. `None` from a proxy that does
+/// not list them yet.
+pub fn logos(net: &Net, id: &str) -> Result<Option<Vec<String>>, ()> {
+    net.pace.wait();
+    let reply = net.http.get(&format!("{LABELS}{id}"), "application/json", Duration::from_secs(8), ANSWER).map_err(drop)?;
+    match reply.status {
+        200 => list(&serde_json::from_slice(&reply.body).map_err(drop)?, "logos").map(Some).ok_or(()),
+        404 => Ok(None),
+        _ => Err(()),
+    }
+}
+
 /// The addresses in an answer, or `None` when it is not one.
 fn read(body: &[u8]) -> Option<Pictures> {
     let answer: Value = serde_json::from_slice(body).ok()?;
-    let list = |kind: &str| -> Option<Vec<String>> {
-        Some(answer[kind].as_array()?.iter()
-            .filter_map(|picture| picture["url"].as_str()).filter(|url| from_service(url))
-            .take(KEPT).map(str::to_string).collect())
-    };
-    Some(Pictures { backgrounds: list("backgrounds")?, portraits: list("portraits") })
+    Some(Pictures { backgrounds: list(&answer, "backgrounds")?, portraits: list(&answer, "portraits") })
+}
+
+fn list(answer: &Value, kind: &str) -> Option<Vec<String>> {
+    Some(answer[kind].as_array()?.iter()
+        .filter_map(|picture| picture["url"].as_str()).filter(|url| from_service(url))
+        .take(KEPT).map(str::to_string).collect())
 }
 
 /// Only fanart.tv's own hosts, over https, on no odd port or account.

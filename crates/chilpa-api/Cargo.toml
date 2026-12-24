@@ -47,6 +47,7 @@ chilpa-portraits.workspace = true
 # What the network said of each artist, kept between runs.
 chilpa-artist-notes.workspace = true
 chilpa-backdrops.workspace = true
+chilpa-label-logos.workspace = true
 # My servers' protocols (ADR-017).
 chilpa-servers.workspace = true
 chilpa-i18n.workspace = true

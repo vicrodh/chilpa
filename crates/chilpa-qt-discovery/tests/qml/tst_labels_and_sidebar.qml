@@ -8,6 +8,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../../qml/Screens"
 import "../../qml/Patterns"
+import "../../qml/Components"
 
 TestCase {
     name: "LabelsAndSidebarViews"
@@ -19,6 +20,8 @@ TestCase {
     Component { id: screenMaker; DiscoveryScreen { anchors.fill: parent } }
     Component { id: artistSidebarMaker; ArtistSidebarView { width: 960; height: 560 } }
 
+    Component { id: entryMaker; DiscoveryEntry { width: Metrics.discoveryEntryWidth } }
+    Component { id: rowMaker; EntitySidebarRow { width: Metrics.scenePanelRailWidth } }
     Component { id: browserMaker; EntitySidebarBrowser { width: 960; height: 560; entityKind: "label" } }
     Component {
         id: artistModelMaker
@@ -61,6 +64,29 @@ TestCase {
         SettingsModel.keep("ui.labels.view", "grid")
         SettingsModel.keep("ui.composers.view", "grid")
         SettingsModel.keep("ui.artists.view", "grid")
+    }
+
+    function test_a_label_shows_its_logo_and_its_glyph_while_there_is_none() {
+        for (const [maker, properties] of [[entryMaker, { entry: { kind: "label", name: "Blue Note" } }], [rowMaker, { kind: "label", name: "Blue Note" }]]) {
+            const item = createTemporaryObject(maker, this, properties)
+            const found = findChild(item, "labelLogo")
+            verify(found)
+            compare([found.label, found.name, found.active].join(), "true,Blue Note,true")
+            tryVerify(() => findChild(item, "artFallback") !== null)
+            found.source = Qt.resolvedUrl("../../../chilpa-qt-kit/assets/missing.png")
+            compare(findChild(item, "artImage").source.toString() !== "", true)
+            item.activeImages = false
+            compare(found.active, false, "out of sight, nothing is looked for")
+            compare(findChild(item, "artImage").source.toString(), "")
+        }
+    }
+    function test_every_other_entry_keeps_its_glyph() {
+        for (const [kind, glyph] of [["genre", Icons.hierarchy2], ["composer", Icons.pencil], ["conductor", Icons.user], ["recording", Icons.disc], ["work", Icons.music]])
+            compare(findChild(createTemporaryObject(entryMaker, this, { entry: { kind: kind, name: "Name" } }), "entryGlyph").glyph, glyph, kind)
+    }
+    function test_only_labels_ask_for_a_logo() {
+        verify(!findChild(createTemporaryObject(entryMaker, this, { entry: { kind: "genre", name: "Jazz" } }), "labelLogo"))
+        verify(!findChild(createTemporaryObject(rowMaker, this, { kind: "composer", name: "Bach" }), "labelLogo"))
     }
 
     function test_labels_page_lists_labels_filters_sources_and_switches_to_sidebar() {

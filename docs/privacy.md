@@ -25,11 +25,11 @@ Official builds sign requests to `api.chilpa.app` and `lyrics.chilpa.app`. The s
 
 | Service | What it is for | What it receives | Switch |
 | --- | --- | --- | --- |
-| MusicBrainz | Artist relationships, release metadata, artist network, and the missing pictures of the library's artists, composers and musicians while the library is analyzed | Artist names or MusicBrainz IDs | **Use MusicBrainz** |
+| MusicBrainz | Artist relationships, release metadata, artist network, which record label a name is, and the missing pictures of the library's artists, composers and musicians while the library is analyzed | Artist names or MusicBrainz IDs; for a label, its name and, when several share it, the title and artist of up to two of your albums | **Use MusicBrainz** |
 | Cover Art Archive | Covers in the metadata editor and for Discord | MusicBrainz IDs or album name | **Use MusicBrainz** |
-| Wikidata and Wikimedia Commons | Artist portraits | MusicBrainz IDs or artist names | **Use MusicBrainz** |
+| Wikidata and Wikimedia Commons | Artist portraits and the logos of record labels | MusicBrainz IDs or artist names | **Use MusicBrainz** |
 | Wikidata and Wikipedia | An artist's biography, only when you press Search Wikipedia | The artist's Wikidata ID and article title | **Use MusicBrainz** |
-| fanart.tv | Artist portraits where Wikimedia Commons has none, and backgrounds of artist, composer, conductor, orchestra and ensemble pages, listed through `api.chilpa.app` and downloaded from fanart.tv | MusicBrainz IDs | **Artist backgrounds**, and **Use MusicBrainz** for portraits |
+| fanart.tv | The logos of record labels, artist portraits where Wikimedia Commons has none, and backgrounds of artist, composer, conductor, orchestra and ensemble pages, listed through `api.chilpa.app` and downloaded from fanart.tv | MusicBrainz IDs | **Artist backgrounds**, and **Use MusicBrainz** for portraits and logos |
 | Discogs | Metadata and covers, through the proxy or with your own Discogs account | Artist, title, and catalog number | **Look records up in** |
 
 Covers and images that a source or plugin points to are downloaded from that address, only while Offline mode is off.

@@ -46,6 +46,21 @@ pub trait Host: Send + Sync + 'static {
     fn rests(&self) -> (Duration, Duration, usize) { (Duration::from_millis(1_500), Duration::from_secs(605), 6) }
     /// Where the index of identities lives.
     fn index(&self) -> std::path::PathBuf;
+    /// Whose picture it is and where. An artist's, unless the host looks for
+    /// something else.
+    fn find(&self, search: &Search) -> (Option<Portrait>, Answer) { artist(search) }
+}
+
+/// What a worker is looking for, and what it may use.
+pub struct Search<'a> {
+    pub name: &'a str,
+    /// Its MusicBrainz identity, or nothing.
+    pub id: &'a str,
+    pub http: &'a dyn Http,
+    /// Whether Chilpa's proxy may be asked.
+    pub proxied: bool,
+    /// Says that nobody waits any more.
+    pub stopped: &'a dyn Fn() -> bool,
 }
 
 struct Job {
@@ -68,8 +83,8 @@ impl Http for Network<'_> {
 }
 
 /// How far an answer goes.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Answer {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
     /// Every place said what it has.
     Known,
     /// One place was not asked, or does not list portraits yet: the answer
@@ -81,18 +96,16 @@ enum Answer {
 
 /// Who the artist is, the free portrait of that identity and, without one,
 /// the picture the proxy lists.
-fn find(job: &Job, host: &dyn Host) -> (Option<Portrait>, Answer) {
-    let http = Network { alive: job.alive.clone(), host, http: host.http() };
-    let net = Net::musicbrainz(&http);
-    let stopped = || !job.wanted();
-    let id = if is_uuid(&job.id) { Ok(Some(job.id.to_ascii_lowercase())) } else { portrait::identify(&net, &job.name, &stopped) };
+fn artist(&Search { name, id, http, proxied, stopped }: &Search) -> (Option<Portrait>, Answer) {
+    let net = Net::musicbrainz(http);
+    let id = if is_uuid(id) { Ok(Some(id.to_ascii_lowercase())) } else { portrait::identify(&net, name, stopped) };
     let id = match id { Ok(Some(id)) => id, Ok(None) => return (None, Answer::Known), Err(_) => return (None, Answer::Silent) };
-    let free = portrait::lookup(&net, &id, &stopped);
+    let free = portrait::lookup(&net, &id, stopped);
     let otherwise = if free.is_err() { Answer::Silent } else { Answer::Known };
     if let Ok(Some(info)) = free { return (Some(info), Answer::Known); }
     // With the proxy off nobody failed to answer, and it can be turned on.
-    if stopped() || !host.proxied() { return (None, if otherwise == Answer::Known { Answer::Partial } else { otherwise }); }
-    match fanart::pictures(&Net::proxy(&http), &id) {
+    if stopped() || !proxied { return (None, if otherwise == Answer::Known { Answer::Partial } else { otherwise }); }
+    match fanart::pictures(&Net::proxy(http), &id) {
         Ok(fanart::Pictures { portraits: None, .. }) => (None, Answer::Partial),
         Ok(found) => (found.portraits.into_iter().flatten().next().map(|image| Portrait {
             page: format!("https://fanart.tv/artist/{id}"), credit: "fanart.tv".into(), mbid: id, image, ..Default::default()
@@ -109,7 +122,8 @@ fn resolve(job: &Job, host: &dyn Host, cache: &cache::Cache) -> (PortraitImage, 
     let info = match cached {
         Some(info) => info,
         None if host.allowed() => {
-            let (info, answer) = find(job, host);
+            let http = Network { alive: job.alive.clone(), host, http: host.http() };
+            let (info, answer) = host.find(&Search { name: &job.name, id: &job.id, http: &http, proxied: host.proxied(), stopped: &|| !job.wanted() });
             if !job.wanted() || !host.allowed() { return (PortraitImage::default(), true); }
             cache.put(&key, info.as_ref(), answer != Answer::Known);
             busy = answer == Answer::Silent && info.is_none();

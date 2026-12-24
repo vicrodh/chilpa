@@ -50,8 +50,10 @@ pub(crate) fn entity(artist: &Value) -> Option<String> {
     (entities.len() == 1).then(|| entities.into_iter().next().unwrap().to_string())
 }
 
-pub fn image_file(entity: &Value) -> Option<String> {
-    let claims = entity["claims"]["P18"].as_array()?;
+pub fn image_file(entity: &Value) -> Option<String> { file_of(entity, "P18") }
+
+fn file_of(entity: &Value, claim: &str) -> Option<String> {
+    let claims = entity["claims"][claim].as_array()?;
     let best = claims.iter().find(|claim| claim["rank"] == "preferred")
         .or_else(|| claims.iter().find(|claim| claim["rank"] == "normal"))?;
     best["mainsnak"]["datavalue"]["value"].as_str()
@@ -104,11 +106,21 @@ pub fn identify(net: &Net, name: &str, stopped: &dyn Fn() -> bool) -> Result<Opt
 
 /// The free portrait of the artist `id`.
 pub fn lookup(net: &Net, id: &str, stopped: &dyn Fn() -> bool) -> Result<Option<Portrait>, Failure> {
+    linked(net, "artist", id, "P18", stopped)
+}
+
+/// The free logo of the record label `id`.
+pub fn logo(net: &Net, id: &str, stopped: &dyn Fn() -> bool) -> Result<Option<Portrait>, Failure> {
+    linked(net, "label", id, "P154", stopped)
+}
+
+/// The free picture the entity linked from MusicBrainz names under `claim`.
+fn linked(net: &Net, kind: &str, id: &str, claim: &str, stopped: &dyn Fn() -> bool) -> Result<Option<Portrait>, Failure> {
     if !is_uuid(id) { return Ok(None); }
-    let url = format!("https://musicbrainz.org/ws/2/artist/{id}?inc=url-rels&fmt=json");
+    let url = format!("https://musicbrainz.org/ws/2/{kind}/{id}?inc=url-rels&fmt=json");
     let Some(entity) = entity(&get_within(net, &url, None, stopped)?) else { return Ok(None); };
     let data = json(&Net::free(net.http), &format!("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids={entity}"))?;
-    let Some(file) = image_file(&data["entities"][&entity]) else { return Ok(None); };
+    let Some(file) = file_of(&data["entities"][&entity], claim) else { return Ok(None); };
     let Some(mut portrait) = commons(&json(&Net::free(net.http), &commons_url(&file))?) else { return Ok(None); };
     portrait.mbid = id.into(); portrait.entity = entity; portrait.file = file;
     Ok(Some(portrait))

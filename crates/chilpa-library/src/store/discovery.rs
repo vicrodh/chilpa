@@ -44,6 +44,16 @@ impl Library {
             .query_map([], |row| row.get(0))?.collect()
     }
 
+    /// Up to `limit` albums of the sources that are on, released on `label`,
+    /// as (title, album artist).
+    pub fn records_of_label(&self, label: &str, limit: usize) -> rusqlite::Result<Vec<(String, String)>> {
+        self.db.prepare("SELECT DISTINCT a.title, a.album_artist FROM tracks t JOIN albums a ON a.id = t.album_id
+              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+              WHERE trim(t.label) = ?1 COLLATE NOCASE AND t.present = 1 AND a.title <> '' AND a.album_artist <> ''
+              ORDER BY a.id LIMIT ?2")?
+            .query_map(rusqlite::params![label.trim(), limit as i64], |row| Ok((row.get(0)?, row.get(1)?)))?.collect()
+    }
+
     /// Compact navigation anchors reuse the existing genre primary key.
     pub fn genre_id_for_name(&self, name: &str) -> rusqlite::Result<Option<i64>> {
         self.db.query_row("SELECT id FROM genres WHERE name=?1", [name], |row| row.get(0)).optional()

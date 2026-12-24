@@ -19,6 +19,7 @@ Button {
     readonly property var person: personCard ? portrait.item : null
     readonly property bool recording: entry.kind === "recording"
     readonly property bool genre: entry.kind === "genre"
+    readonly property bool label: entry.kind === "label"
     readonly property bool composer: entry.kind === "composer"
     readonly property bool personCard: composer || ["conductor", "ensemble", "soloist"].includes(entry.kind)
     // A genre without an image is a flat tile in a color of its own name.
@@ -97,13 +98,26 @@ Button {
         }
         Icon {
             id: icon
+            objectName: "entryGlyph"
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            glyph: card.entry.kind === "genre" ? Icons.hierarchy2 : card.entry.kind === "label" ? Icons.building : card.entry.kind === "composer" ? Icons.pencil : card.entry.kind === "conductor" ? Icons.user : card.recording ? Icons.disc : Icons.music
+            glyph: card.entry.kind === "genre" ? Icons.hierarchy2 : card.entry.kind === "composer" ? Icons.pencil : card.entry.kind === "conductor" ? Icons.user : card.recording ? Icons.disc : Icons.music
             size: Metrics.iconMd; color: Theme.color.accent
-            visible: !card.genre && !card.personCard
+            visible: !card.genre && !card.personCard && !card.label
+        }
+        Loader {
+            id: logo
+            active: card.label
+            visible: active
+            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+            width: Metrics.discoveryLogoWidth
+            sourceComponent: labelLogo
+        }
+        Component {
+            id: labelLogo
+            LabelLogo { name: card.entry.name || ""; activeImages: card.activeImages }
         }
         Column {
-            anchors.left: icon.right; anchors.leftMargin: Metrics.gap12
+            anchors.left: card.label ? logo.right : icon.right; anchors.leftMargin: Metrics.gap12
             anchors.right: arrow.left; anchors.rightMargin: Metrics.gap8
             anchors.verticalCenter: parent.verticalCenter
             spacing: Metrics.gap4
