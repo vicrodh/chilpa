@@ -1,0 +1,73 @@
+# The instruments a work's title or a credit can name. Columns: instrument,
+# kind, words ("|"). Case and accents do not count.
+#   name   the instrument, in the languages titles are printed in
+#   stem   how it opens a compound ("Klavier" in "Klavierkonzert")
+#   whole  a title that names it by itself, without "for" or a form
+# An instrument of "-" is a phrase that holds the name of an instrument and
+# is not one: it hides that name.
+piano	name	piano|pianos|pianoforte|fortepiano|forte piano|hammerklavier|klavier|klaviere|flugel|pianino|фортепиано|рояля
+piano	stem	klavier|piano
+keyboard	name	keyboard|keyboards|tasteninstrument|tasteninstrumente|clavier|claviers
+keyboard	whole	well tempered clavier|well tempered klavier|wohltemperierte clavier|wohltemperierte klavier|wohltemperiertes klavier|clavier bien tempere|clave bien temperado|clavicembalo ben temperato|klavierubung|clavierubung|clavier ubung|klavier ubung
+harpsichord	name	harpsichord|harpsichords|cembalo|cembali|clavicembalo|clavicembali|clavecin|clavecins|clavecimbel|klavecimbel|clave|cravo|клавесина
+harpsichord	stem	cembalo|klavecimbel
+clavichord	name	clavichord|clavicorde|clavicordio|klavichord
+organ	name	organ|organs|orgel|orgeln|orgue|orgues|organo|organi|orgao|органа
+organ	stem	orgel
+organ	whole	orgelbuchlein
+celesta	name	celesta|celeste
+accordion	name	accordion|akkordeon|accordeon|fisarmonica|acordeon|bayan|bajan|баяна|аккордеона
+violin	name	violin|violins|violine|violinen|geige|geigen|violon|violons|violino|violini|violines|viool|violen|violinos|скрипки|скрипок
+violin	stem	violin|geigen|viool
+viola	name	viola|violas|bratsche|bratschen|altviool|viola da braccio|viole da braccio|viola alta|альта
+viola	stem	viola|bratschen|altviool
+cello	name	cello|cellos|celli|violoncello|violoncellos|violoncelli|violoncelle|violoncelles|violonchelo|violonchelos|violoncelo|violoncello piccolo|violoncelo piccolo|cello piccolo|виолончели
+cello	stem	cello|violoncello
+double_bass	name	double bass|double basses|contrabass|string bass|kontrabass|contrebasse|contrabbasso|contrabbassi|contrabajo|contrabaixo|contrabas|контрабаса
+double_bass	stem	kontrabass|contrabas
+viola_da_gamba	name	viola da gamba|viole da gamba|violas da gamba|viol da gamba|bass viol|viole de gambe|violes de gambe|basse de viole|basses de viole|gamba|gambe|gamben|viol|viols
+viola_da_gamba	stem	gamben
+viola_da_gamba	whole	pieces de viole|pieces de violes
+viola_damore	name	viola d amore|viole d amore|viole d amour|viola damore
+harp	name	harp|harps|harfe|harfen|harpe|harpes|arpa|arpas|арфы
+harp	stem	harfen|harp
+guitar	name	guitar|guitars|gitarre|gitarren|guitare|guitares|guitarra|guitarras|chitarra|chitarre|gitaar|violao|гитары
+guitar	stem	gitarren|gitaar
+lute	name	lute|lutes|laute|lauten|luth|luths|liuto|liuti|laud|luit|vihuela
+lute	stem	lauten
+theorbo	name	theorbo|theorbe|tiorba|chitarrone
+mandolin	name	mandolin|mandolins|mandoline|mandolinen|mandolino|mandolini|mandolina
+mandolin	stem	mandolinen
+flute	name	flute|flutes|flote|floten|flauto|flauti|flauta|flautas|fluit|fluiten|traverso|flauto traverso|flute traversiere|traversflote|querflote|flute d amour|флейты|флейт
+flute	stem	floten|fluit
+piccolo	name	piccolo|piccoloflote|ottavino
+recorder	name	recorder|recorders|blockflote|blockfloten|flute a bec|flutes a bec|flauto dolce|flauti dolci|flauta dulce|flauta de pico|blokfluit|treble recorder
+recorder	stem	blockfloten|blokfluit
+oboe	name	oboe|oboes|oboen|oboi|hautbois|hobo|hobos|гобоя
+oboe	stem	oboen|hobo
+oboe_damore	name	oboe d amore|oboes d amore|oboi d amore|hautbois d amour|oboe damore
+english_horn	name	english horn|cor anglais|corno inglese|corni inglesi|englischhorn|englisch horn|corno ingles|althobo
+clarinet	name	clarinet|clarinets|klarinette|klarinetten|clarinette|clarinettes|clarinetto|clarinetti|clarinete|clarinetes|klarinet|basset clarinet|кларнета
+clarinet	stem	klarinetten|klarinet
+basset_horn	name	basset horn|basset horns|bassetthorn|bassetthorner|cor de basset|cors de basset|corno di bassetto|corni di bassetto
+bassoon	name	bassoon|bassoons|fagott|fagotte|basson|bassons|fagotto|fagotti|fagot|фагота
+bassoon	stem	fagott|fagot
+saxophone	name	saxophone|saxophones|saxophon|saxophone alto|saxofon|saxofono|sassofono|sax|саксофона
+saxophone	stem	saxophon|saxofon|saxofoon
+horn	name	horn|horns|horner|french horn|french horns|waldhorn|cor|cors|corno|corni|trompa|trompas|hoorn|hoorns|валторны|валторн
+horn	stem	horn|hoorn
+trumpet	name	trumpet|trumpets|trompete|trompeten|trompette|trompettes|tromba|trombe|trompeta|trompetas|trompet|piccolo trumpet|трубы
+trumpet	stem	trompeten|trompet
+cornet	name	cornet a pistons|cornet
+trombone	name	trombone|trombones|posaune|posaunen|tromboni|trombon|тромбона
+trombone	stem	posaunen|trombone
+tuba	name	tuba|bass tuba|basstuba
+harmonica	name	harmonica|mundharmonika|armonica a bocca
+timpani	name	timpani|timpano|pauken|timbales|kettledrums
+timpani	stem	pauken
+percussion	name	percussion|schlagzeug|schlagwerk|percussioni|percusion|slagwerk
+marimba	name	marimba|marimbas|marimbaphon
+vibraphone	name	vibraphone|vibraphon|vibrafono|vibrafon
+ondes_martenot	name	ondes martenot|ondes
+theremin	name	theremin
+-	name	organ grinder|barrel organ|mouth organ|hammond organ|mechanical organ|player piano|player pianos|toy piano|glass harmonica|jew s harp|jews harp|lute harpsichord|tromba marina|post horn|hunting horn|hunting horns|horn signal|oboe da caccia|flauto piccolo|flautino|harp quartet|harfenquartett|magic flute|flute enchantee|trumpet voluntary|trumpet tune|trumpet shall sound

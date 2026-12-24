@@ -177,7 +177,7 @@ const WORKS: &str = "WITH classical_tracks(track_id) AS (
 ) ";
 
 /// `WORKS` with the blacklist's condition where `/* shown */` stands.
-fn works(shown: super::blacklist::Shown) -> String {
+pub(super) fn works(shown: super::blacklist::Shown) -> String {
     WORKS.replacen("/* shown */", &shown.track("t"), 1)
 }
 

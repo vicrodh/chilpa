@@ -154,7 +154,7 @@ fn owned(((_, key), mut work): ((String, String), Remote<'_>), labels: &HashMap<
 /// What a page of works reports beside its rows: whether any work of the
 /// whole result has a date or an instrumentation, so empty columns stay hidden.
 #[derive(Default)]
-struct Columns { date: bool, instrumentation: bool }
+pub(super) struct Columns { date: bool, instrumentation: bool }
 
 fn work_facts(work: &Composition) -> classical::Facts {
     let mut facts = classical::facts(&work.title, &work.composers);
@@ -336,7 +336,7 @@ impl Reader {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn compositions_ordered_using(&self, composer: &str, conductor: &str, ensemble: &str, text: &str, span: std::ops::Range<usize>, index: &SourceIndex, descending: bool,
+    pub(super) fn compositions_ordered_using(&self, composer: &str, conductor: &str, ensemble: &str, text: &str, span: std::ops::Range<usize>, index: &SourceIndex, descending: bool,
         genres: &[String], classical: &Classical, only_classical: bool, columns: &mut Columns) -> Result<(Vec<(Composition, bool)>, usize), String> {
         let labels = source_labels(index);
         let role_filtered = !conductor.trim().is_empty() || !ensemble.trim().is_empty();

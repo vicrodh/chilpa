@@ -32,6 +32,7 @@ ENGINE = [
     "chilpa-collate",
     "chilpa-auth",
     "chilpa-meta",
+    "chilpa-repertoire",
     "chilpa-discord",
     "chilpa-bluos",
     "chilpa-upnp-locate",

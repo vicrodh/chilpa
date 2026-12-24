@@ -347,6 +347,9 @@ msgstr "受け入れ済み"
 msgid "Access to downloader"
 msgstr "ダウンローダーへのアクセス"
 
+msgid "Accordion"
+msgstr "アコーディオン"
+
 msgid "Account"
 msgstr "アカウント"
 
@@ -1227,6 +1230,12 @@ msgstr "低音"
 msgid "Bass and treble work alongside your headphone correction. Zero dB is neutral; EQ filters stay intact."
 msgstr ""
 
+msgid "Basset horn"
+msgstr "バセットホルン"
+
+msgid "Bassoon"
+msgstr "ファゴット"
+
 msgid "Before"
 msgstr ""
 
@@ -1500,6 +1509,12 @@ msgstr "カテゴリ"
 
 msgid "Ceiling"
 msgstr ""
+
+msgid "Celesta"
+msgstr "チェレスタ"
+
+msgid "Cello"
+msgstr "チェロ"
 
 msgid "Chaconne"
 msgstr "シャコンヌ"
@@ -2074,11 +2089,17 @@ msgstr "コラール"
 msgid "Chosen in Device"
 msgstr "「デバイス」で選択済み"
 
+msgid "Clarinet"
+msgstr "クラリネット"
+
 msgid "Classical"
 msgstr "クラシック"
 
 msgid "Classical period"
 msgstr "古典派"
+
+msgid "Clavichord"
+msgstr "クラヴィコード"
 
 msgid "Clean"
 msgstr "露骨な表現なし"
@@ -2496,6 +2517,9 @@ msgstr "著作権"
 
 msgid "CoreAudio reports no device that can play"
 msgstr "CoreAudioは再生可能なデバイスを検出していません"
+
+msgid "Cornet"
+msgstr "コルネット"
 
 msgid "Could not add tracks to this playlist."
 msgstr "このプレイリストにトラックを追加できませんでした。"
@@ -3103,6 +3127,9 @@ msgstr "完了"
 msgid "Done. You can close this tab and go back to Chilpa."
 msgstr "完了しました。このタブを閉じてChilpaに戻れます。"
 
+msgid "Double bass"
+msgstr "コントラバス"
+
 msgid "Download"
 msgstr "ダウンロード"
 
@@ -3321,6 +3348,9 @@ msgstr "エンジニア"
 
 msgid "English"
 msgstr "英語"
+
+msgid "English horn"
+msgstr "イングリッシュホルン"
 
 msgid "Ensemble"
 msgstr "アンサンブル"
@@ -3719,6 +3749,9 @@ msgstr "フローティング"
 msgid "Floating over the content, or spanning the window at the top or bottom."
 msgstr "コンテンツの上に浮かせるか、ウィンドウの上端または下端に全幅で表示します。"
 
+msgid "Flute"
+msgstr "フルート"
+
 msgid "Focus on playing"
 msgstr "再生中のトラックへ移動"
 
@@ -4061,6 +4094,9 @@ msgstr "グループ:オフ"
 msgid "Guided DAC Setup"
 msgstr "ガイド付きDACセットアップ"
 
+msgid "Guitar"
+msgstr "ギター"
+
 msgid "Half page down"
 msgstr "半ページ下へ"
 
@@ -4078,6 +4114,15 @@ msgstr "ハードウェア音量"
 
 msgid "Hardware volume control"
 msgstr "ハードウェア音量コントロール"
+
+msgid "Harmonica"
+msgstr "ハーモニカ"
+
+msgid "Harp"
+msgstr "ハープ"
+
+msgid "Harpsichord"
+msgstr "チェンバロ"
 
 msgid "Header image"
 msgstr "ヘッダー画像"
@@ -4204,6 +4249,9 @@ msgstr "履歴"
 
 msgid "Home"
 msgstr "ホーム"
+
+msgid "Horn"
+msgstr "ホルン"
 
 msgid "How long Litterbox keeps an uploaded cover. While the album still plays, it is uploaded again before then."
 msgstr "アップロードしたカバーを Litterbox が保持する時間。アルバムの再生が続いている間は、期限が切れる前に再度アップロードします。"
@@ -4554,6 +4602,9 @@ msgstr "楽器"
 msgid "Instrumentation"
 msgstr "編成"
 
+msgid "Instruments"
+msgstr "楽器"
+
 msgid "Integrations"
 msgstr "連携"
 
@@ -4822,6 +4873,9 @@ msgstr "カーネル"
 
 msgid "Keyboard Shortcuts"
 msgstr "キーボードショートカット"
+
+msgid "Keyboard instruments"
+msgstr "鍵盤楽器"
 
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
@@ -5222,6 +5276,9 @@ msgstr "低い順"
 msgid "Lowest frequency"
 msgstr ""
 
+msgid "Lute"
+msgstr "リュート"
+
 msgid "Lyricist"
 msgstr "作詞"
 
@@ -5303,6 +5360,9 @@ msgstr "プロファイルを管理"
 msgid "Managed file"
 msgstr "管理対象ファイル"
 
+msgid "Mandolin"
+msgstr "マンドリン"
+
 msgid "Manually"
 msgstr "手動"
 
@@ -5311,6 +5371,9 @@ msgstr "3月"
 
 msgid "March"
 msgstr "3月"
+
+msgid "Marimba"
+msgstr "マリンバ"
 
 msgid "Mark as heard"
 msgstr "再生済みにする"
@@ -5876,6 +5939,9 @@ msgstr "作曲者なし"
 msgid "No composer credits yet. Add composers in the metadata editor."
 msgstr ""
 
+msgid "No composers with a known period"
+msgstr "時代のわかる作曲家がいません"
+
 msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "条件はまだありません。下で追加するか、列で値をクリックしてください。"
 
@@ -6119,6 +6185,9 @@ msgstr ""
 msgid "No work tags in this selection. Composer credits are still available under Albums and Tracks."
 msgstr ""
 
+msgid "No works for an instrument yet"
+msgstr "楽器のための作品はまだありません"
+
 msgid "No year"
 msgstr "年なし"
 
@@ -6350,6 +6419,12 @@ msgstr "OR の両側に条件が必要です"
 msgid "OTHER"
 msgstr "その他"
 
+msgid "Oboe"
+msgstr "オーボエ"
+
+msgid "Oboe d'amore"
+msgstr "オーボエ・ダモーレ"
+
 msgid "Occasion"
 msgstr "シーン"
 
@@ -6418,6 +6493,9 @@ msgstr "{}にあります"
 
 msgid "Onboarding"
 msgstr "はじめに"
+
+msgid "Ondes Martenot"
+msgstr "オンド・マルトノ"
 
 msgid "One row"
 msgstr "1行"
@@ -6671,6 +6749,9 @@ msgstr ""
 msgid "Order by"
 msgstr "並べ替え"
 
+msgid "Organ"
+msgstr "オルガン"
+
 msgid "Origin"
 msgstr "取り込み元"
 
@@ -6857,6 +6938,9 @@ msgstr "保留中：これらの曲と一緒に送信"
 msgid "Per-app bit-perfect (PipeWire client)"
 msgstr "アプリごとのビットパーフェクト（PipeWireクライアント）"
 
+msgid "Percussion"
+msgstr "打楽器"
+
 msgid "Performer"
 msgstr "演奏者"
 
@@ -6864,6 +6948,9 @@ msgid "Performers"
 msgstr "演奏者"
 
 msgid "Period"
+msgstr "時代"
+
+msgid "Periods"
 msgstr "時代"
 
 msgid "Permission required"
@@ -6886,6 +6973,12 @@ msgstr "物理フォーマットの一致"
 
 msgid "Physical output unreported"
 msgstr "物理出力の情報なし"
+
+msgid "Piano"
+msgstr "ピアノ"
+
+msgid "Piccolo"
+msgstr "ピッコロ"
 
 msgid "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
 msgstr "テーマを選ぶか、「システム」のままにしてデスクトップに合わせます。言語を選び、: を押すとコマンドラインが開きます。"
@@ -7635,6 +7728,9 @@ msgstr "おすすめのアルバム"
 msgid "Recommended songs"
 msgstr "おすすめの曲"
 
+msgid "Recorder"
+msgstr "リコーダー"
+
 msgid "Recording"
 msgstr "録音"
 
@@ -8308,6 +8404,9 @@ msgstr "保存中…"
 
 msgid "Saving… {} of {} files"
 msgstr "保存中… {} / {}個のファイル"
+
+msgid "Saxophone"
+msgstr "サクソフォン"
 
 msgid "Scales the whole interface, like browser zoom. Small fits more content on screen, Large and Extra large improve readability (requires restart)"
 msgstr "ブラウザーのズームのようにインターフェース全体を拡大縮小します。「小」は画面により多くのコンテンツを表示し、「大」と「特大」は読みやすさを向上させます（再起動が必要）"
@@ -10194,6 +10293,9 @@ msgstr "その音楽があなたのライブラリに加わります。すべて
 msgid "Theme"
 msgstr "テーマ"
 
+msgid "Theorbo"
+msgstr "テオルボ"
+
 msgid "There are no folders inside this one. Choose it from the level above, or go back up."
 msgstr "このフォルダの中にはフォルダがありません。上の階層で選ぶか、戻ってください。"
 
@@ -10214,6 +10316,9 @@ msgstr "この選択内容と一時ファイルに必要な空き容量があり
 
 msgid "There is room for {} smart playlists, and all are taken."
 msgstr "スマートプレイリストは{}件までで、すでに上限に達しています。"
+
+msgid "Theremin"
+msgstr "テルミン"
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr "このネットワークの検索に応答したサーバーです。自分のサーバーを選ぶか、アドレスを入力してください。"
@@ -10659,6 +10764,9 @@ msgstr "時間"
 msgid "Time is out of range."
 msgstr "時間が範囲外です。"
 
+msgid "Timpani"
+msgstr "ティンパニ"
+
 msgid "Title"
 msgstr "タイトル"
 
@@ -10875,6 +10983,12 @@ msgstr "トレンドの番組"
 msgid "Trio"
 msgstr "三重奏曲"
 
+msgid "Trombone"
+msgstr "トロンボーン"
+
+msgid "Trumpet"
+msgstr "トランペット"
+
 msgid "Try"
 msgstr "例"
 
@@ -10883,6 +10997,9 @@ msgstr "もう一度試す"
 
 msgid "Try again to get a new code."
 msgstr "もう一度試すと新しいコードが表示されます。"
+
+msgid "Tuba"
+msgstr "チューバ"
 
 msgid "Tue"
 msgstr "火"
@@ -11252,6 +11369,9 @@ msgstr "バージョン{}が利用可能です。"
 msgid "Version: {}"
 msgstr "バージョン: {}"
 
+msgid "Vibraphone"
+msgstr "ヴィブラフォン"
+
 msgid "View"
 msgstr "表示"
 
@@ -11278,6 +11398,18 @@ msgstr "精密フィルターを表示"
 
 msgid "View tracks"
 msgstr "トラックを表示"
+
+msgid "Viola"
+msgstr "ヴィオラ"
+
+msgid "Viola d'amore"
+msgstr "ヴィオラ・ダモーレ"
+
+msgid "Viola da gamba"
+msgstr "ヴィオラ・ダ・ガンバ"
+
+msgid "Violin"
+msgstr "ヴァイオリン"
 
 msgid "Vocals"
 msgstr "ボーカル"
@@ -11420,6 +11552,12 @@ msgstr "新機能"
 
 msgid "What's new in v{}"
 msgstr "v{} の新機能"
+
+msgid "When your library has classical works that say what they are for, such as a cello suite, they appear here under each instrument."
+msgstr "チェロ組曲のように、何の楽器のための曲かがわかるクラシック作品がライブラリにあると、楽器ごとにここに表示されます。"
+
+msgid "When your music names composers from the Middle Ages to today, they appear here on a timeline."
+msgstr "音楽に中世から現代までの作曲家の情報があると、ここに年表として表示されます。"
 
 msgid "Where from"
 msgstr "取得元"
@@ -13463,6 +13601,10 @@ msgstr "{}は異なる音声で出力されました。何も置き換えられ�
 msgid "{} channel"
 msgid_plural "{} channels"
 msgstr[0] "{}チャンネル"
+
+msgid "{} composer"
+msgid_plural "{} composers"
+msgstr[0] "作曲家{}人"
 
 msgid "{} composition"
 msgid_plural "{} compositions"

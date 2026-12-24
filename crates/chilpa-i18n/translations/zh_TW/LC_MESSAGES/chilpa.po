@@ -355,6 +355,9 @@ msgstr "已接受"
 msgid "Access to downloader"
 msgstr "下載器存取權限"
 
+msgid "Accordion"
+msgstr "手風琴"
+
 msgid "Account"
 msgstr "帳號"
 
@@ -1235,6 +1238,12 @@ msgstr "低音"
 msgid "Bass and treble work alongside your headphone correction. Zero dB is neutral; EQ filters stay intact."
 msgstr "低音與高音調整會與耳機修正同時生效。0 dB 為中性；EQ 濾波器維持不變。"
 
+msgid "Basset horn"
+msgstr "巴塞管"
+
+msgid "Bassoon"
+msgstr "低音管"
+
 msgid "Before"
 msgstr "之前"
 
@@ -1508,6 +1517,12 @@ msgstr "分類"
 
 msgid "Ceiling"
 msgstr "上限值"
+
+msgid "Celesta"
+msgstr "鋼片琴"
+
+msgid "Cello"
+msgstr "大提琴"
 
 msgid "Chaconne"
 msgstr "夏康舞曲"
@@ -2082,11 +2097,17 @@ msgstr "聖詠"
 msgid "Chosen in Device"
 msgstr "已在「裝置」中選取"
 
+msgid "Clarinet"
+msgstr "單簧管"
+
 msgid "Classical"
 msgstr "古典"
 
 msgid "Classical period"
 msgstr "古典時期"
+
+msgid "Clavichord"
+msgstr "古鋼琴"
 
 msgid "Clean"
 msgstr "乾淨"
@@ -2504,6 +2525,9 @@ msgstr "版權"
 
 msgid "CoreAudio reports no device that can play"
 msgstr "CoreAudio 回報沒有可播放的裝置"
+
+msgid "Cornet"
+msgstr "短號"
 
 msgid "Could not add tracks to this playlist."
 msgstr "無法新增曲目至此播放清單。"
@@ -3111,6 +3135,9 @@ msgstr "完成"
 msgid "Done. You can close this tab and go back to Chilpa."
 msgstr "完成。您可以關閉此分頁並返回 Chilpa。"
 
+msgid "Double bass"
+msgstr "低音提琴"
+
 msgid "Download"
 msgstr "下載"
 
@@ -3329,6 +3356,9 @@ msgstr "工程師"
 
 msgid "English"
 msgstr "英文"
+
+msgid "English horn"
+msgstr "英國管"
 
 msgid "Ensemble"
 msgstr "合奏團"
@@ -3727,6 +3757,9 @@ msgstr "浮動"
 msgid "Floating over the content, or spanning the window at the top or bottom."
 msgstr "浮動於內容上方，或延伸至視窗頂部/底部。"
 
+msgid "Flute"
+msgstr "長笛"
+
 msgid "Focus on playing"
 msgstr "專注播放"
 
@@ -4069,6 +4102,9 @@ msgstr "分組：關閉"
 msgid "Guided DAC Setup"
 msgstr "引導式 DAC 設定"
 
+msgid "Guitar"
+msgstr "吉他"
+
 msgid "Half page down"
 msgstr "向下半頁"
 
@@ -4086,6 +4122,15 @@ msgstr "硬體音量"
 
 msgid "Hardware volume control"
 msgstr "硬體音量控制"
+
+msgid "Harmonica"
+msgstr "口琴"
+
+msgid "Harp"
+msgstr "豎琴"
+
+msgid "Harpsichord"
+msgstr "大鍵琴"
 
 msgid "Header image"
 msgstr "頂部橫幅圖片"
@@ -4212,6 +4257,9 @@ msgstr "歷史紀錄"
 
 msgid "Home"
 msgstr "首頁"
+
+msgid "Horn"
+msgstr "法國號"
 
 msgid "How long Litterbox keeps an uploaded cover. While the album still plays, it is uploaded again before then."
 msgstr "Litterbox 保留已上傳封面的時間。若到期時專輯仍在播放，系統會提前重新上傳。"
@@ -4562,6 +4610,9 @@ msgstr "樂器"
 msgid "Instrumentation"
 msgstr "編制"
 
+msgid "Instruments"
+msgstr "樂器"
+
 msgid "Integrations"
 msgstr "整合"
 
@@ -4830,6 +4881,9 @@ msgstr "核心"
 
 msgid "Keyboard Shortcuts"
 msgstr "鍵盤捷徑"
+
+msgid "Keyboard instruments"
+msgstr "鍵盤樂器"
 
 msgid "Keyboard shortcuts"
 msgstr "鍵盤捷徑"
@@ -5230,6 +5284,9 @@ msgstr "由低到高"
 msgid "Lowest frequency"
 msgstr "最低頻率"
 
+msgid "Lute"
+msgstr "魯特琴"
+
 msgid "Lyricist"
 msgstr "填詞者"
 
@@ -5311,6 +5368,9 @@ msgstr "管理設定檔"
 msgid "Managed file"
 msgstr "受管理的檔案"
 
+msgid "Mandolin"
+msgstr "曼陀林"
+
 msgid "Manually"
 msgstr "手動"
 
@@ -5319,6 +5379,9 @@ msgstr "3 月"
 
 msgid "March"
 msgstr "三月"
+
+msgid "Marimba"
+msgstr "馬林巴"
 
 msgid "Mark as heard"
 msgstr "標記為已聽過"
@@ -5884,6 +5947,9 @@ msgstr "無作曲者"
 msgid "No composer credits yet. Add composers in the metadata editor."
 msgstr "尚無作曲者資訊。請在中繼資料編輯器中新增作曲者。"
 
+msgid "No composers with a known period"
+msgstr "沒有已知時期的作曲家"
+
 msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "尚無條件。請在下方新增，或點選欄位中的數值。"
 
@@ -6127,6 +6193,9 @@ msgstr "沒有無專輯的曲目符合這些篩選條件。"
 msgid "No work tags in this selection. Composer credits are still available under Albums and Tracks."
 msgstr "此選取範圍內沒有作品標籤。您仍可在「專輯」與「曲目」中檢視作曲者資訊。"
 
+msgid "No works for an instrument yet"
+msgstr "尚無為樂器而作的作品"
+
 msgid "No year"
 msgstr "無年份"
 
@@ -6358,6 +6427,12 @@ msgstr "OR 的兩側均需要條件"
 msgid "OTHER"
 msgstr "其他"
 
+msgid "Oboe"
+msgstr "雙簧管"
+
+msgid "Oboe d'amore"
+msgstr "柔音雙簧管"
+
 msgid "Occasion"
 msgstr "情境"
 
@@ -6426,6 +6501,9 @@ msgstr "在 {} 上"
 
 msgid "Onboarding"
 msgstr "初始設定"
+
+msgid "Ondes Martenot"
+msgstr "馬特諾音波琴"
 
 msgid "One row"
 msgstr "單列"
@@ -6679,6 +6757,9 @@ msgstr ""
 msgid "Order by"
 msgstr "排序依據"
 
+msgid "Organ"
+msgstr "管風琴"
+
 msgid "Origin"
 msgstr "來源"
 
@@ -6865,6 +6946,9 @@ msgstr "待處理：連同這些曲目一同傳送"
 msgid "Per-app bit-perfect (PipeWire client)"
 msgstr "獨立應用程式位元完美（PipeWire 使用者端）"
 
+msgid "Percussion"
+msgstr "打擊樂器"
+
 msgid "Performer"
 msgstr "演出者"
 
@@ -6872,6 +6956,9 @@ msgid "Performers"
 msgstr "演出者"
 
 msgid "Period"
+msgstr "時期"
+
+msgid "Periods"
 msgstr "時期"
 
 msgid "Permission required"
@@ -6894,6 +6981,12 @@ msgstr "實體格式符合"
 
 msgid "Physical output unreported"
 msgstr "實體輸出未回報"
+
+msgid "Piano"
+msgstr "鋼琴"
+
+msgid "Piccolo"
+msgstr "短笛"
 
 msgid "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
 msgstr "選擇主題，或保持「系統」以跟隨你的桌面，選擇語言，然後按 : 開啟指令列。"
@@ -7643,6 +7736,9 @@ msgstr "推薦專輯"
 msgid "Recommended songs"
 msgstr "推薦歌曲"
 
+msgid "Recorder"
+msgstr "直笛"
+
 msgid "Recording"
 msgstr "錄音"
 
@@ -8316,6 +8412,9 @@ msgstr "正在儲存…"
 
 msgid "Saving… {} of {} files"
 msgstr "正在儲存第 {} 個檔案，共 {} 個"
+
+msgid "Saxophone"
+msgstr "薩克斯風"
 
 msgid "Scales the whole interface, like browser zoom. Small fits more content on screen, Large and Extra large improve readability (requires restart)"
 msgstr "縮放整個介面，類似瀏覽器縮放功能。「小」可在螢幕上顯示更多內容，「大」與「特大」可提升可讀性（需重新啟動）"
@@ -10202,6 +10301,9 @@ msgstr "它們的音樂會加入你的音樂庫。全選時，伺服器日後新
 msgid "Theme"
 msgstr "主題"
 
+msgid "Theorbo"
+msgstr "短頸魯特琴"
+
 msgid "There are no folders inside this one. Choose it from the level above, or go back up."
 msgstr "此資料夾內無其他資料夾。請從上層進行選擇，或返回上一層。"
 
@@ -10222,6 +10324,9 @@ msgstr "沒有足夠的空間存放此選取內容及其暫存檔案。"
 
 msgid "There is room for {} smart playlists, and all are taken."
 msgstr "最多可有 {} 個智慧播放清單，目前已滿。"
+
+msgid "Theremin"
+msgstr "特雷門琴"
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr "這些是在此網路搜尋中獲得回應的項目。請選擇您的伺服器，或直接輸入其位址。"
@@ -10667,6 +10772,9 @@ msgstr "時間"
 msgid "Time is out of range."
 msgstr "時間超出範圍。"
 
+msgid "Timpani"
+msgstr "定音鼓"
+
 msgid "Title"
 msgstr "標題"
 
@@ -10883,6 +10991,12 @@ msgstr "熱門節目"
 msgid "Trio"
 msgstr "三重奏"
 
+msgid "Trombone"
+msgstr "長號"
+
+msgid "Trumpet"
+msgstr "小號"
+
 msgid "Try"
 msgstr "試試"
 
@@ -10891,6 +11005,9 @@ msgstr "重試"
 
 msgid "Try again to get a new code."
 msgstr "請再試一次以取得新代碼。"
+
+msgid "Tuba"
+msgstr "低音號"
 
 msgid "Tue"
 msgstr "週二"
@@ -11260,6 +11377,9 @@ msgstr "版本 {} 現已可用。"
 msgid "Version: {}"
 msgstr "版本：{}"
 
+msgid "Vibraphone"
+msgstr "鐵琴"
+
 msgid "View"
 msgstr "檢視"
 
@@ -11286,6 +11406,18 @@ msgstr "檢視精確濾波器"
 
 msgid "View tracks"
 msgstr "檢視曲目"
+
+msgid "Viola"
+msgstr "中提琴"
+
+msgid "Viola d'amore"
+msgstr "柔音中提琴"
+
+msgid "Viola da gamba"
+msgstr "古大提琴"
+
+msgid "Violin"
+msgstr "小提琴"
 
 msgid "Vocals"
 msgstr "人聲"
@@ -11428,6 +11560,12 @@ msgstr "最新功能"
 
 msgid "What's new in v{}"
 msgstr "v{} 中的最新功能"
+
+msgid "When your library has classical works that say what they are for, such as a cello suite, they appear here under each instrument."
+msgstr "當音樂庫中有標明所用樂器的古典作品（例如大提琴組曲）時，會依樂器顯示在這裡。"
+
+msgid "When your music names composers from the Middle Ages to today, they appear here on a timeline."
+msgstr "當你的音樂標有從中世紀到今日的作曲家時，他們會以時間軸顯示在這裡。"
 
 msgid "Where from"
 msgstr "來源"
@@ -13471,6 +13609,10 @@ msgstr "{} 輸出了不同的音訊；未替換任何內容"
 msgid "{} channel"
 msgid_plural "{} channels"
 msgstr[0] "{} 聲道"
+
+msgid "{} composer"
+msgid_plural "{} composers"
+msgstr[0] "{} 位作曲家"
 
 msgid "{} composition"
 msgid_plural "{} compositions"

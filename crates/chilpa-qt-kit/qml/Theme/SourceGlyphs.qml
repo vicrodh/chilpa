@@ -45,4 +45,6 @@ QtObject {
     readonly property string composers: "\ue01d"
     readonly property string genresTree: "\ue01e"
     readonly property string blindEye: "\ue01f"
+    readonly property string periods: "\ue020"
+    readonly property string instruments: "\ue021"
 }

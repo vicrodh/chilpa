@@ -26,6 +26,7 @@ chilpa-qt-player.workspace = true
 chilpa-qt-themes.workspace = true
 chilpa-qt-graphics.workspace = true
 chilpa-qt-link.workspace = true
+chilpa-qt-repertoire.workspace = true
 chilpa-qt-query.workspace = true
 chilpa-qt-playlists.workspace = true
 chilpa-qt-devices.workspace = true

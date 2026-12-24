@@ -60,6 +60,7 @@ mod classical_records;
 pub(crate) mod composer_identity;
 pub mod metadata;
 pub mod compositions;
+pub mod work_players;
 mod discovery;
 mod track_durations;
 pub mod edit;

@@ -8,6 +8,7 @@ mod album_population;
 mod labels;
 pub(crate) use labels::letter_groups;
 mod works;
+mod repertoire;
 use chilpa_library::classical::facts as classical;
 mod options;
 mod sources;

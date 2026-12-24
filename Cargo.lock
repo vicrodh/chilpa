@@ -523,6 +523,7 @@ dependencies = [
  "chilpa-output-routing",
  "chilpa-plugin",
  "chilpa-plugin-center",
+ "chilpa-repertoire",
  "chilpa-revisions",
  "chilpa-secrets",
  "chilpa-servers",
@@ -990,6 +991,7 @@ dependencies = [
  "chilpa-qt-playlists",
  "chilpa-qt-query",
  "chilpa-qt-queues",
+ "chilpa-qt-repertoire",
  "chilpa-qt-server-playback",
  "chilpa-qt-servers",
  "chilpa-qt-slop-lists",
@@ -1310,6 +1312,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-qt-repertoire"
+version = "0.1.5"
+dependencies = [
+ "chilpa-api",
+ "chilpa-qt-kit",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "serde_json",
+]
+
+[[package]]
 name = "chilpa-qt-server-playback"
 version = "0.1.5"
 dependencies = [
@@ -1431,6 +1446,16 @@ dependencies = [
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
+]
+
+[[package]]
+name = "chilpa-repertoire"
+version = "0.1.5"
+dependencies = [
+ "chilpa-collate",
+ "chilpa-i18n",
+ "chilpa-library",
+ "serde_json",
 ]
 
 [[package]]

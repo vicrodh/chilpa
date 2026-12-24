@@ -348,6 +348,9 @@ msgstr ""
 msgid "Access to downloader"
 msgstr "Access to downloader"
 
+msgid "Accordion"
+msgstr ""
+
 msgid "Account"
 msgstr ""
 
@@ -1229,6 +1232,12 @@ msgstr "Bass"
 msgid "Bass and treble work alongside your headphone correction. Zero dB is neutral; EQ filters stay intact."
 msgstr ""
 
+msgid "Basset horn"
+msgstr ""
+
+msgid "Bassoon"
+msgstr ""
+
 msgid "Before"
 msgstr ""
 
@@ -1502,6 +1511,12 @@ msgid "Categories"
 msgstr ""
 
 msgid "Ceiling"
+msgstr ""
+
+msgid "Celesta"
+msgstr ""
+
+msgid "Cello"
 msgstr ""
 
 msgid "Chaconne"
@@ -2077,10 +2092,16 @@ msgstr ""
 msgid "Chosen in Device"
 msgstr ""
 
+msgid "Clarinet"
+msgstr ""
+
 msgid "Classical"
 msgstr ""
 
 msgid "Classical period"
+msgstr ""
+
+msgid "Clavichord"
 msgstr ""
 
 msgid "Clean"
@@ -2498,6 +2519,9 @@ msgid "Copyright"
 msgstr "Copyright"
 
 msgid "CoreAudio reports no device that can play"
+msgstr ""
+
+msgid "Cornet"
 msgstr ""
 
 msgid "Could not add tracks to this playlist."
@@ -3106,6 +3130,9 @@ msgstr ""
 msgid "Done. You can close this tab and go back to Chilpa."
 msgstr ""
 
+msgid "Double bass"
+msgstr ""
+
 msgid "Download"
 msgstr "Download"
 
@@ -3323,6 +3350,9 @@ msgid "Engineer"
 msgstr ""
 
 msgid "English"
+msgstr ""
+
+msgid "English horn"
 msgstr ""
 
 msgid "Ensemble"
@@ -3723,6 +3753,9 @@ msgstr ""
 msgid "Floating over the content, or spanning the window at the top or bottom."
 msgstr ""
 
+msgid "Flute"
+msgstr ""
+
 msgid "Focus on playing"
 msgstr ""
 
@@ -4065,6 +4098,9 @@ msgstr ""
 msgid "Guided DAC Setup"
 msgstr ""
 
+msgid "Guitar"
+msgstr ""
+
 msgid "Half page down"
 msgstr ""
 
@@ -4081,6 +4117,15 @@ msgid "Hardware volume"
 msgstr ""
 
 msgid "Hardware volume control"
+msgstr ""
+
+msgid "Harmonica"
+msgstr ""
+
+msgid "Harp"
+msgstr ""
+
+msgid "Harpsichord"
 msgstr ""
 
 msgid "Header image"
@@ -4207,6 +4252,9 @@ msgid "History"
 msgstr ""
 
 msgid "Home"
+msgstr ""
+
+msgid "Horn"
 msgstr ""
 
 msgid "How long Litterbox keeps an uploaded cover. While the album still plays, it is uploaded again before then."
@@ -4562,6 +4610,9 @@ msgstr ""
 msgid "Instrumentation"
 msgstr ""
 
+msgid "Instruments"
+msgstr ""
+
 msgid "Integrations"
 msgstr ""
 
@@ -4831,6 +4882,9 @@ msgid "Kernel"
 msgstr "Kernel"
 
 msgid "Keyboard Shortcuts"
+msgstr ""
+
+msgid "Keyboard instruments"
 msgstr ""
 
 msgid "Keyboard shortcuts"
@@ -5232,6 +5286,9 @@ msgstr ""
 msgid "Lowest frequency"
 msgstr ""
 
+msgid "Lute"
+msgstr ""
+
 msgid "Lyricist"
 msgstr "Lyricist"
 
@@ -5313,6 +5370,9 @@ msgstr ""
 msgid "Managed file"
 msgstr ""
 
+msgid "Mandolin"
+msgstr ""
+
 msgid "Manually"
 msgstr "Manually"
 
@@ -5320,6 +5380,9 @@ msgid "Mar"
 msgstr ""
 
 msgid "March"
+msgstr ""
+
+msgid "Marimba"
 msgstr ""
 
 msgid "Mark as heard"
@@ -5886,6 +5949,9 @@ msgstr "No composer"
 msgid "No composer credits yet. Add composers in the metadata editor."
 msgstr ""
 
+msgid "No composers with a known period"
+msgstr ""
+
 msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr ""
 
@@ -6129,6 +6195,9 @@ msgstr "No tracks without an album match these filters."
 msgid "No work tags in this selection. Composer credits are still available under Albums and Tracks."
 msgstr ""
 
+msgid "No works for an instrument yet"
+msgstr ""
+
 msgid "No year"
 msgstr "No year"
 
@@ -6360,6 +6429,12 @@ msgstr ""
 msgid "OTHER"
 msgstr ""
 
+msgid "Oboe"
+msgstr ""
+
+msgid "Oboe d'amore"
+msgstr ""
+
 msgid "Occasion"
 msgstr ""
 
@@ -6428,6 +6503,9 @@ msgstr ""
 
 msgid "Onboarding"
 msgstr "Onboarding"
+
+msgid "Ondes Martenot"
+msgstr ""
 
 msgid "One row"
 msgstr ""
@@ -6681,6 +6759,9 @@ msgstr ""
 msgid "Order by"
 msgstr ""
 
+msgid "Organ"
+msgstr ""
+
 msgid "Origin"
 msgstr "Origin"
 
@@ -6867,6 +6948,9 @@ msgstr ""
 msgid "Per-app bit-perfect (PipeWire client)"
 msgstr ""
 
+msgid "Percussion"
+msgstr ""
+
 msgid "Performer"
 msgstr ""
 
@@ -6874,6 +6958,9 @@ msgid "Performers"
 msgstr ""
 
 msgid "Period"
+msgstr ""
+
+msgid "Periods"
 msgstr ""
 
 msgid "Permission required"
@@ -6896,6 +6983,12 @@ msgstr "Physical format match"
 
 msgid "Physical output unreported"
 msgstr "Physical output unreported"
+
+msgid "Piano"
+msgstr ""
+
+msgid "Piccolo"
+msgstr ""
 
 msgid "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
 msgstr "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
@@ -7646,6 +7739,9 @@ msgstr ""
 msgid "Recommended songs"
 msgstr ""
 
+msgid "Recorder"
+msgstr ""
+
 msgid "Recording"
 msgstr ""
 
@@ -8323,6 +8419,9 @@ msgid "Saving…"
 msgstr ""
 
 msgid "Saving… {} of {} files"
+msgstr ""
+
+msgid "Saxophone"
 msgstr ""
 
 msgid "Scales the whole interface, like browser zoom. Small fits more content on screen, Large and Extra large improve readability (requires restart)"
@@ -10217,6 +10316,9 @@ msgstr ""
 msgid "Theme"
 msgstr ""
 
+msgid "Theorbo"
+msgstr ""
+
 msgid "There are no folders inside this one. Choose it from the level above, or go back up."
 msgstr ""
 
@@ -10236,6 +10338,9 @@ msgid "There is not enough space for this selection and its temporary files."
 msgstr "There is not enough space for this selection and its temporary files."
 
 msgid "There is room for {} smart playlists, and all are taken."
+msgstr ""
+
+msgid "Theremin"
 msgstr ""
 
 msgid "These answered a search of this network. Choose yours, or type its address."
@@ -10682,6 +10787,9 @@ msgstr ""
 msgid "Time is out of range."
 msgstr ""
 
+msgid "Timpani"
+msgstr ""
+
 msgid "Title"
 msgstr ""
 
@@ -10898,6 +11006,12 @@ msgstr ""
 msgid "Trio"
 msgstr ""
 
+msgid "Trombone"
+msgstr ""
+
+msgid "Trumpet"
+msgstr ""
+
 msgid "Try"
 msgstr ""
 
@@ -10905,6 +11019,9 @@ msgid "Try again"
 msgstr ""
 
 msgid "Try again to get a new code."
+msgstr ""
+
+msgid "Tuba"
 msgstr ""
 
 msgid "Tue"
@@ -11277,6 +11394,9 @@ msgstr "Version {} is available."
 msgid "Version: {}"
 msgstr "Version: {}"
 
+msgid "Vibraphone"
+msgstr ""
+
 msgid "View"
 msgstr ""
 
@@ -11302,6 +11422,18 @@ msgid "View precise filters"
 msgstr "View precise filters"
 
 msgid "View tracks"
+msgstr ""
+
+msgid "Viola"
+msgstr ""
+
+msgid "Viola d'amore"
+msgstr ""
+
+msgid "Viola da gamba"
+msgstr ""
+
+msgid "Violin"
 msgstr ""
 
 msgid "Vocals"
@@ -11446,6 +11578,12 @@ msgstr "What's new"
 
 msgid "What's new in v{}"
 msgstr "What's new in v{}"
+
+msgid "When your library has classical works that say what they are for, such as a cello suite, they appear here under each instrument."
+msgstr ""
+
+msgid "When your music names composers from the Middle Ages to today, they appear here on a timeline."
+msgstr ""
 
 msgid "Where from"
 msgstr ""
@@ -13499,6 +13637,11 @@ msgstr ""
 
 msgid "{} channel"
 msgid_plural "{} channels"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} composer"
+msgid_plural "{} composers"
 msgstr[0] ""
 msgstr[1] ""
 

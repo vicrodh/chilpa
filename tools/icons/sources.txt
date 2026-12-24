@@ -33,3 +33,5 @@ compositions
 composers
 genres-tree
 blind-eye
+periods
+instruments

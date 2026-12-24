@@ -18,6 +18,7 @@
 ## Classical music
 
   - Compositions has tabs for Conductors and for Orchestras & Ensembles.
+  - Periods shows the composers in the library on a timeline, from contemporary music back to the Middle Ages. Instruments lists its works under the instruments their titles, or their credits, say they are for. Both are in the sidebar and in Settings > Navigation.
   - Works read three levels, work, section and movement, from the tags, with catalogue number, year and instrumentation when they are known. An album shows headers for a work and its sections.
   - Album headers name conductor, orchestra, ensemble, choir and soloists, and each name opens its page. A joined album artist is left out when everyone in it is already named with a role.
   - Compositions sort by name, composer or number of recordings, and group by composer or album.

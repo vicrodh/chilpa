@@ -21,6 +21,7 @@ members = [
     "crates/chilpa-secrets",
     "crates/chilpa-auth",
     "crates/chilpa-meta",
+    "crates/chilpa-repertoire",
     "crates/chilpa-discord",
     "crates/chilpa-servers",
     "crates/chilpa-bluos",
@@ -65,6 +66,7 @@ members = [
     "crates/chilpa-qt-player",
     "crates/chilpa-qt-themes",
     "crates/chilpa-qt-graphics",
+    "crates/chilpa-qt-repertoire",
     "crates/chilpa-qt-link",
     "crates/chilpa-qt-query",
     "crates/chilpa-qt-playlists",
@@ -113,6 +115,7 @@ chilpa-bwrap = { path = "crates/chilpa-bwrap" }
 chilpa-secrets = { path = "crates/chilpa-secrets" }
 chilpa-auth = { path = "crates/chilpa-auth" }
 chilpa-meta = { path = "crates/chilpa-meta" }
+chilpa-repertoire = { path = "crates/chilpa-repertoire" }
 chilpa-discord = { path = "crates/chilpa-discord" }
 chilpa-bluos = { path = "crates/chilpa-bluos" }
 chilpa-upnp-locate = { path = "crates/chilpa-upnp-locate" }
@@ -160,6 +163,7 @@ chilpa-qt-drag = { path = "crates/chilpa-qt-drag" }
 chilpa-qt-waveform = { path = "crates/chilpa-qt-waveform" }
 chilpa-qt-themes = { path = "crates/chilpa-qt-themes" }
 chilpa-qt-graphics = { path = "crates/chilpa-qt-graphics" }
+chilpa-qt-repertoire = { path = "crates/chilpa-qt-repertoire" }
 chilpa-qt-link = { path = "crates/chilpa-qt-link" }
 chilpa-qt-query = { path = "crates/chilpa-qt-query" }
 chilpa-qt-playlists = { path = "crates/chilpa-qt-playlists" }
@@ -233,6 +237,8 @@ opt-level = "s"
 [profile.release.package.chilpa-qt-immersive]
 opt-level = "s"
 [profile.release.package.chilpa-qt-kit]
+opt-level = "s"
+[profile.release.package.chilpa-qt-repertoire]
 opt-level = "s"
 [profile.release.package.chilpa-qt-link]
 opt-level = "s"
