@@ -9,7 +9,8 @@ mod labels;
 pub(crate) use labels::letter_groups;
 mod works;
 mod repertoire;
-use chilpa_library::classical::facts as classical;
+use chilpa_library::{classical::facts as classical, store::performers::Beside};
+use chilpa_repertoire::performers;
 mod options;
 mod sources;
 mod presentation;
@@ -274,11 +275,8 @@ impl Reader {
             selected
         };
         if selected.kind == "work" { return self.work_snapshot(&selected); }
-        if selected.kind == "conductor" {
-            return self.lib.role_credit_snapshot(&["conductor"], &selected.name).unwrap_or_default();
-        }
-        if selected.kind == "ensemble" {
-            return self.lib.role_credit_snapshot(&["orchestra", "ensemble", "choir"], &selected.name).unwrap_or_default();
+        if performers::is_person(&selected.kind) {
+            return self.credited_tracks(&selected, &self.source_index().1).and_then(|tracks| self.lib.role_credit_snapshot(&tracks).map_err(|error| error.to_string())).unwrap_or_default();
         }
         let Some(filter) = self.discovery_scope_using(&selected, sheet, extras, &self.source_index().1) else { return Snapshot::default() };
         self.refresh(&filter, TrackOrder::Album, || true).map(|(_, snapshot)| snapshot).unwrap_or_default()
@@ -350,13 +348,11 @@ impl Reader {
         };
         if kind == "genre_plugins" { return self.genre_plugin_page(key, &selected, page); }
         if kind == "recordings" { return self.recordings_page_ordered(&selected, &text, page, options.descending(), &index); }
-        if kind == "conductors" && selected.kind.is_empty() {
-            return self.role_facet_page("conductor", &text, &options.order, page);
+        if selected.kind.is_empty() && performers::kind_of(kind).is_some() {
+            return performers::list(&self.lib, &self.classical_using(&index).0, kind, &selected.role, &text, &options.order, page, options.classical);
         }
-        if kind == "ensembles" && selected.kind.is_empty() {
-            return self.role_facet_page("ensemble", &text, &options.order, page);
-        }
-        if kind == "compositions" || matches!(selected.kind.as_str(), "composer" | "conductor" | "ensemble") {
+        if kind == "compositions" || selected.kind == "composer" || performers::is_person(&selected.kind) {
+            let played = if selected.kind == "soloist" { self.credited_tracks(&selected, &index).unwrap_or_default() } else { Vec::new() };
             let composer = if selected.kind == "composer" { selected.name.as_str() } else { "" };
             let conductor = if selected.kind == "conductor" {
                 selected.name.as_str()
@@ -365,12 +361,11 @@ impl Reader {
             } else {
                 selected.conductor.as_str()
             };
-            let ensemble = if selected.kind == "ensemble" {
-                selected.name.as_str()
-            } else if !options.ensemble.is_empty() {
-                options.ensemble.as_str()
-            } else {
-                selected.ensemble.as_str()
+            let ensemble = match selected.kind.as_str() {
+                "soloist" => Beside::Tracks(&played),
+                "ensemble" => Beside::Group(&selected.name),
+                _ if !options.ensemble.is_empty() => Beside::Group(&options.ensemble),
+                _ => Beside::Group(&selected.ensemble),
             };
             let classical_only = options.classical && composer.is_empty() && conductor.is_empty() && ensemble.is_empty();
             return self.compositions_page_filtered(composer, conductor, ensemble, &text, page, (&options.order, &options.group), classical_only, &index);
@@ -454,29 +449,8 @@ impl Reader {
             "summary":if selected.kind == "genre" { summaries.last() } else { None }, "items":items})
     }
 
-    fn role_facet_page(&self, kind: &str, text: &str, order: &str, page: usize) -> Value {
-        let fetched = if kind == "conductor" {
-            self.lib.facet_conductors_ordered(text, order, page)
-        } else {
-            self.lib.facet_ensembles_ordered(text, order, page)
-        };
-        let (rows, total) = match fetched {
-            Ok(result) => result,
-            Err(error) => return json!({"error": error.to_string(), "items": [], "total": 0}),
-        };
-        let items: Vec<_> = rows.into_iter().map(|row| {
-            let portrait = self.lib.artist_artwork(&row.name).ok().flatten().unwrap_or_default();
-            json!({
-                "kind": kind,
-                "name": row.name,
-                "entityKey": row.entity_key,
-                "works": row.works,
-                "recordings": row.recordings,
-                "albums": row.albums,
-                "roles": row.roles,
-                "portrait": portrait,
-            })
-        }).collect();
-        json!({"total": total, "items": items})
+    /// The tracks behind the page of a conductor, a soloist or a group.
+    fn credited_tracks(&self, selected: &Selection, index: &crate::library_sources::SourceIndex) -> Result<Vec<i64>, String> {
+        performers::tracks(&self.lib, &self.classical_using(index).0, &selected.kind, &selected.name)
     }
 }

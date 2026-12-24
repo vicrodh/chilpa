@@ -1843,7 +1843,7 @@ msgid "Choir Conductor"
 msgstr "合唱指揮"
 
 msgid "Choirs"
-msgstr ""
+msgstr "合唱團"
 
 msgid "Choose"
 msgstr "選擇"
@@ -2374,10 +2374,10 @@ msgid "Conductor"
 msgstr "指揮"
 
 msgid "Conductors"
-msgstr ""
+msgstr "指揮家"
 
 msgid "Conductors credited across your recordings and works."
-msgstr ""
+msgstr "您的錄音與作品中列出的指揮家。"
 
 msgid "Config files from an earlier run are in place"
 msgstr "先前執行時建立的設定檔仍在"
@@ -3367,7 +3367,7 @@ msgid "Ensemble"
 msgstr "合奏團"
 
 msgid "Ensembles"
-msgstr ""
+msgstr "室內樂團"
 
 msgid "Enter"
 msgstr "Enter"
@@ -5957,7 +5957,7 @@ msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "尚無條件。請在下方新增，或點選欄位中的數值。"
 
 msgid "No conductor credits yet."
-msgstr ""
+msgstr "尚無指揮家的資料。"
 
 msgid "No connected profiles"
 msgstr "無已連線的設定檔"
@@ -6071,10 +6071,13 @@ msgid "No opening was confirmed"
 msgstr "未確認開啟"
 
 msgid "No orchestra or ensemble credits yet."
-msgstr ""
+msgstr "尚無管弦樂團或合奏團的資料。"
 
 msgid "No other source has them"
 msgstr "其他來源都沒有"
+
+msgid "No performers of classical works yet"
+msgstr "尚無古典作品的演出者"
 
 msgid "No physical readback is available for this route."
 msgstr "此路徑無可用的實體讀回。"
@@ -6142,6 +6145,9 @@ msgstr "沒有設定項指定該內容"
 msgid "No sinks detected — reinstall the ALSA UCM profiles, then reboot"
 msgstr "未偵測到接收端——請重新安裝 ALSA UCM 設定檔並重新開機"
 
+msgid "No soloist credits yet."
+msgstr "尚無獨奏家的資料。"
+
 msgid "No songs in it: it holds other things, such as the server's own settings"
 msgstr "內無歌曲：其存放的是其他內容，例如伺服器自身的設定"
 
@@ -6204,6 +6210,9 @@ msgstr "無年份"
 
 msgid "No year; genre, label and composer take none too"
 msgstr "無年份；類型、廠牌與作曲者亦無設定"
+
+msgid "Nobody is credited on a classical work here yet. Choose All to see every credit."
+msgstr "這裡尚無人列名於古典作品。選擇「全部」即可查看所有人員。"
 
 msgid "Nocturne"
 msgstr "夜曲"
@@ -6749,13 +6758,13 @@ msgid "Orchestra"
 msgstr "管弦樂團"
 
 msgid "Orchestras"
-msgstr ""
+msgstr "管弦樂團"
 
 msgid "Orchestras & Ensembles"
-msgstr ""
+msgstr "管弦樂團與合奏團"
 
 msgid "Orchestras, ensembles, and choirs credited across your library."
-msgstr ""
+msgstr "您的媒體庫中列出的管弦樂團、合奏團與合唱團。"
 
 msgid "Order by"
 msgstr "排序依據"
@@ -9078,6 +9087,12 @@ msgstr "軟體音量"
 msgid "Soloist"
 msgstr "獨奏家"
 
+msgid "Soloists"
+msgstr "獨奏家"
+
+msgid "Soloists credited on the classical works in your library."
+msgstr "您的媒體庫中古典作品所列出的獨奏家。"
+
 msgid "Some endpoint streams could not be read."
 msgstr "無法讀取部分端點串流。"
 
@@ -9974,6 +9989,9 @@ msgstr "輸出已中斷連線，已切換至 {}。"
 
 msgid "The people behind the music in your library."
 msgstr "音樂庫作品背後的創作者與演出人員。"
+
+msgid "The people who play the classical works in your library, the most recorded first."
+msgstr "演奏媒體庫中古典作品的人，依錄音數量由多到少排列。"
 
 msgid "The player holds more files than Chilpa lists at once."
 msgstr "播放器上的檔案數量超過 Chilpa 一次可列出的上限。"
@@ -11428,6 +11446,9 @@ msgstr "小提琴"
 msgid "Vocals"
 msgstr "人聲"
 
+msgid "Voice"
+msgstr "聲樂"
+
 msgid "Volume"
 msgstr "音量"
 
@@ -11566,6 +11587,9 @@ msgstr "最新功能"
 
 msgid "What's new in v{}"
 msgstr "v{} 中的最新功能"
+
+msgid "When your classical recordings credit a conductor, a soloist or an orchestra, they appear here."
+msgstr "當您的古典錄音列出指揮家、獨奏家或管弦樂團時，就會顯示在這裡。"
 
 msgid "When your library has classical works that say what they are for, such as a cello suite, they appear here under each instrument."
 msgstr "當音樂庫中有標明所用樂器的古典作品（例如大提琴組曲）時，會依樂器顯示在這裡。"

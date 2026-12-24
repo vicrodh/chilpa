@@ -16,7 +16,7 @@ Item {
     property string kind: "genres"
     // The page whose margin holds the scrollbar: hover reaches it there.
     property Item scrollbarOverlay: null
-    readonly property bool portraits: kind === "composers" || kind === "genres" || kind === "conductors" || kind === "ensembles"
+    readonly property bool portraits: kind === "composers" || kind === "genres" || kind === "conductors" || kind === "ensembles" || kind === "soloists"
     readonly property int entryWidth: portraits ? Metrics.sceneCardWidth : Metrics.discoveryEntryWidth
     readonly property int entryHeight: portraits ? Metrics.sceneCardHeight : Metrics.discoveryEntryHeight
     readonly property alias scrollView: grid
@@ -39,7 +39,7 @@ Item {
         }
         if (entry.kind === "work") return (entry.composers || []).join(" · ") || I18n.tr("Composer not tagged", I18n.rev)
         if (entry.kind === "composer" && entry.years) return [entry.years, entry.period].filter(Boolean).join(" · ")
-        if (entry.kind === "conductor") return [
+        if (entry.kind === "conductor" || entry.kind === "soloist") return [
             (entry.works || 0) > 0 ? I18n.trCount("{} work", "{} works", entry.works, I18n.rev) : "",
             I18n.trCount("{} album", "{} albums", entry.albums || 0, I18n.rev)
         ].filter(Boolean).join(" · ")

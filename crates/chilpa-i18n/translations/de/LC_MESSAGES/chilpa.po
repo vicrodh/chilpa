@@ -1838,7 +1838,7 @@ msgid "Choir Conductor"
 msgstr "Chorleiter"
 
 msgid "Choirs"
-msgstr ""
+msgstr "Chöre"
 
 msgid "Choose"
 msgstr "Auswählen"
@@ -2345,10 +2345,10 @@ msgid "Composers"
 msgstr "Komponisten"
 
 msgid "Composition"
-msgstr ""
+msgstr "Werk"
 
 msgid "Compositions"
-msgstr ""
+msgstr "Werke"
 
 msgid "Compression reduction"
 msgstr ""
@@ -2369,10 +2369,10 @@ msgid "Conductor"
 msgstr "Dirigent"
 
 msgid "Conductors"
-msgstr ""
+msgstr "Dirigenten"
 
 msgid "Conductors credited across your recordings and works."
-msgstr ""
+msgstr "Dirigenten, die bei deinen Aufnahmen und Werken genannt sind."
 
 msgid "Config files from an earlier run are in place"
 msgstr "Konfigurationsdateien eines früheren Durchlaufs sind vorhanden"
@@ -3362,7 +3362,7 @@ msgid "Ensemble"
 msgstr "Ensemble"
 
 msgid "Ensembles"
-msgstr ""
+msgstr "Ensembles"
 
 msgid "Enter"
 msgstr "Eingabetaste"
@@ -5959,7 +5959,7 @@ msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "Noch keine Bedingungen. Füge unten eine hinzu oder klicke Werte in den Spalten an."
 
 msgid "No conductor credits yet."
-msgstr ""
+msgstr "Noch keine Dirigenten genannt."
 
 msgid "No connected profiles"
 msgstr "Keine verbundenen Profile"
@@ -6073,10 +6073,13 @@ msgid "No opening was confirmed"
 msgstr "Kein Öffnen wurde bestätigt"
 
 msgid "No orchestra or ensemble credits yet."
-msgstr ""
+msgstr "Noch keine Orchester oder Ensembles genannt."
 
 msgid "No other source has them"
 msgstr "Keine andere Quelle hat sie"
+
+msgid "No performers of classical works yet"
+msgstr "Noch keine Ausführenden klassischer Werke"
 
 msgid "No physical readback is available for this route."
 msgstr "Für diesen Signalweg ist keine Rückmeldung zum physischen Format verfügbar."
@@ -6144,6 +6147,9 @@ msgstr "Keine passende Einstellung"
 msgid "No sinks detected — reinstall the ALSA UCM profiles, then reboot"
 msgstr "Keine Sinks erkannt – installiere die ALSA-UCM-Profile neu und starte dann neu"
 
+msgid "No soloist credits yet."
+msgstr "Noch keine Solisten genannt."
+
 msgid "No songs in it: it holds other things, such as the server's own settings"
 msgstr "Keine Titel darin: Er enthält anderes, etwa die Einstellungen des Servers"
 
@@ -6206,6 +6212,9 @@ msgstr "Ohne Jahr"
 
 msgid "No year; genre, label and composer take none too"
 msgstr "Ohne Jahr; auch Genre, Label und Komponist kennen none"
+
+msgid "Nobody is credited on a classical work here yet. Choose All to see every credit."
+msgstr "Noch niemand ist hier bei einem klassischen Werk genannt. Wähle „Alle“, um alle Nennungen zu sehen."
 
 msgid "Nocturne"
 msgstr "Nocturne"
@@ -6751,13 +6760,13 @@ msgid "Orchestra"
 msgstr "Orchester"
 
 msgid "Orchestras"
-msgstr ""
+msgstr "Orchester"
 
 msgid "Orchestras & Ensembles"
-msgstr ""
+msgstr "Orchester und Ensembles"
 
 msgid "Orchestras, ensembles, and choirs credited across your library."
-msgstr ""
+msgstr "Orchester, Ensembles und Chöre, die in deiner Bibliothek genannt sind."
 
 msgid "Order by"
 msgstr "Sortieren nach"
@@ -9088,6 +9097,12 @@ msgstr "Softwarelautstärke"
 msgid "Soloist"
 msgstr "Solist"
 
+msgid "Soloists"
+msgstr "Solisten"
+
+msgid "Soloists credited on the classical works in your library."
+msgstr "Solisten, die bei den klassischen Werken deiner Bibliothek genannt sind."
+
 msgid "Some endpoint streams could not be read."
 msgstr "Einige Streams des Endpunkts konnten nicht gelesen werden."
 
@@ -9987,6 +10002,9 @@ msgstr "Die Ausgabe wurde getrennt; gewechselt zu {}."
 
 msgid "The people behind the music in your library."
 msgstr ""
+
+msgid "The people who play the classical works in your library, the most recorded first."
+msgstr "Wer die klassischen Werke deiner Bibliothek spielt, die mit den meisten Aufnahmen zuerst."
 
 msgid "The player holds more files than Chilpa lists at once."
 msgstr "Auf dem Player sind mehr Dateien, als Chilpa auf einmal auflistet."
@@ -11445,6 +11463,9 @@ msgstr "Violine"
 msgid "Vocals"
 msgstr "Gesang"
 
+msgid "Voice"
+msgstr "Gesang"
+
 msgid "Volume"
 msgstr "Lautstärke"
 
@@ -11584,6 +11605,9 @@ msgstr "Neuigkeiten"
 
 msgid "What's new in v{}"
 msgstr "Neu in v{}"
+
+msgid "When your classical recordings credit a conductor, a soloist or an orchestra, they appear here."
+msgstr "Wenn deine klassischen Aufnahmen Dirigenten, Solisten oder Orchester nennen, erscheinen sie hier."
 
 msgid "When your library has classical works that say what they are for, such as a cello suite, they appear here under each instrument."
 msgstr "Wenn deine Bibliothek klassische Werke enthält, deren Titel die Besetzung nennt, etwa eine Cellosuite, erscheinen sie hier unter dem jeweiligen Instrument."
@@ -14069,8 +14093,8 @@ msgstr[1] "{} hier bearbeitete Alben oder Titel werden vom Server nicht mehr auf
 
 msgid "{} recording"
 msgid_plural "{} recordings"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Aufnahme"
+msgstr[1] "{} Aufnahmen"
 
 msgid "{} removed from blacklist"
 msgstr "{} von der Sperrliste entfernt"

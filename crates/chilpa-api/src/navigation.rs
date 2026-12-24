@@ -25,6 +25,7 @@ pub enum Screen {
     Instruments,
     Conductors,
     Ensembles,
+    Soloists,
     Albums,
     /// Every track of the library, in one list.
     Tracks,
@@ -91,6 +92,7 @@ impl Screen {
             Screen::Instruments => "instruments",
             Screen::Conductors => "conductors",
             Screen::Ensembles => "ensembles",
+            Screen::Soloists => "soloists",
             Screen::Albums => "albums",
             Screen::Tracks => "tracks",
             Screen::Album => "album",
@@ -124,7 +126,7 @@ impl Screen {
     }
 
     pub fn from_name(name: &str) -> Option<Screen> {
-        [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Labels, Screen::Composers, Screen::Compositions, Screen::Periods, Screen::Instruments, Screen::Conductors, Screen::Ensembles, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::SmartPlaylist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::SlopLists, Screen::Blacklist, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)
+        [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Labels, Screen::Composers, Screen::Compositions, Screen::Periods, Screen::Instruments, Screen::Conductors, Screen::Ensembles, Screen::Soloists, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::SmartPlaylist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::SlopLists, Screen::Blacklist, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)
     }
 }
 
@@ -391,7 +393,8 @@ impl crate::Chilpa {
             Screen::Periods => (Some(chilpa_repertoire::periods::label(&r.key)).filter(|name| !name.is_empty()).unwrap_or_else(|| self.t("Periods")), "periods"),
             Screen::Instruments => (Some(chilpa_repertoire::instruments::label(&r.key)).filter(|name| !name.is_empty()).unwrap_or_else(|| self.t("Instruments")), "instruments"),
             Screen::Conductors => (discovery_title(&r.key, self.t("Conductors")), "user"),
-            Screen::Ensembles => (discovery_title(&r.key, self.t("Orchestras & Ensembles")), "music"),
+            Screen::Ensembles => (discovery_title(&r.key, chilpa_repertoire::performers::title("ensembles", &r.key)), "music"),
+            Screen::Soloists => (discovery_title(&r.key, chilpa_repertoire::performers::title("soloists", &r.key)), "user"),
             Screen::Albums => (self.t("Albums"), "disc"),
             Screen::Tracks => (self.t("Tracks"), "music"),
             Screen::Settings => (self.t("Settings"), "settings"),

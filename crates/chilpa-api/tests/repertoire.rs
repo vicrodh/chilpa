@@ -53,6 +53,37 @@ fn the_library_is_read_by_period_and_by_instrument() {
 }
 
 #[test]
+fn a_soloist_has_a_page_like_a_conductors_and_the_lists_agree_with_the_page() {
+    isolated("a_soloist_has_a_page_like_a_conductors_and_the_lists_agree_with_the_page", || {
+        let path = chilpa_dirs::data().join("library.db");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        {
+            let lib = Library::open(&path).unwrap();
+            track(&lib, 1, "Classical", "Arabeske", "Robert Schumann", &["Ann (piano)"], false);
+            track(&lib, 2, "Classical", "Kinderszenen", "Robert Schumann", &["Ann (piano)"], false);
+            track(&lib, 3, "Classical", "Ein Heldenleben", "Richard Strauss", &["Bob (violin)"], true);
+            track(&lib, 4, "Rock", "Rock Opera", "Some Rocker", &[], true);
+            lib.rebuild_composers().unwrap();
+        }
+        let api = chilpa_api::Chilpa::new();
+        let reader = api.reader().expect("the library is open");
+        assert_eq!(names(&reader.repertoire_page("performers", ""), "people"), ["Piano: Ann", "Orchestras: Town Orchestra"]);
+        let list = |kind: &str, key: &str, options: &str| reader.discovery_page_options(kind, key, "", options, 0);
+        assert_eq!((list("soloists", "", "{}")["total"].as_u64(), list("soloists", r#"{"role":"piano"}"#, "{}")["title"].as_str()), (Some(1), Some("Piano")));
+        assert_eq!(list("ensembles", r#"{"role":"orchestra"}"#, r#"{"classical":true}"#)["items"][0]["albums"], 1, "the rock record does not count");
+        assert_eq!(list("ensembles", "", "{}")["items"][0]["albums"], 2);
+        let pianist = r#"{"kind":"soloist","name":"Ann"}"#;
+        let works = list("compositions", pianist, "{}");
+        assert_eq!(works["items"].as_array().unwrap().iter().map(|row| row["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Arabeske", "Kinderszenen"]);
+        assert_eq!(list("recordings", pianist, "{}")["total"], 2);
+        assert_eq!(reader.discovery_snapshot(pianist).ids, [1, 2]);
+        let nobody = r#"{"kind":"soloist","name":"Bob"}"#;
+        assert_eq!((list("compositions", nobody, "{}")["total"].as_u64(), reader.discovery_snapshot(nobody).ids.len()), (Some(0), 0));
+        assert_eq!(list("compositions", r#"{"kind":"ensemble","name":"town orchestra"}"#, "{}")["total"], 2);
+    });
+}
+
+#[test]
 fn a_tab_is_named_after_what_it_opened() {
     isolated("a_tab_is_named_after_what_it_opened", || {
         use chilpa_api::navigation::{Route, Screen};
@@ -61,6 +92,10 @@ fn a_tab_is_named_after_what_it_opened() {
         assert_eq!(label(Screen::Periods, ""), "Periods");
         assert_eq!(label(Screen::Periods, "baroque"), "Baroque");
         assert_eq!(label(Screen::Instruments, "cello"), "Cello");
+        assert_eq!(label(Screen::Ensembles, r#"{"role":"choir"}"#), "Choirs");
+        assert_eq!(label(Screen::Soloists, ""), "Soloists");
+        assert_eq!(label(Screen::Soloists, r#"{"role":"cello"}"#), "Cello");
+        assert_eq!(label(Screen::Soloists, r#"{"kind":"soloist","name":"Ann"}"#), "Ann");
         assert_eq!(label(Screen::Instruments, "nothing"), "Instruments");
     });
 }

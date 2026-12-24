@@ -19,7 +19,7 @@ Button {
     readonly property bool recording: entry.kind === "recording"
     readonly property bool genre: entry.kind === "genre"
     readonly property bool composer: entry.kind === "composer"
-    readonly property bool personCard: composer || entry.kind === "conductor" || entry.kind === "ensemble"
+    readonly property bool personCard: composer || ["conductor", "ensemble", "soloist"].includes(entry.kind)
     // A genre without an image is a flat tile in a color of its own name.
     readonly property int tint: Array.from(entry.name || "").reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 65521, 0) // derived: a stable hash
     function initials() { return (entry.name || "").split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join("").toUpperCase() }

@@ -1,6 +1,6 @@
 import QtQuick
 
-// The periods or the instruments as tabs of `page`, each by its mode. Their
+// The periods, the performers or the instruments as tabs of `page`, each by its mode. Their
 // screen is read from its file when the tab opens: the window does not
 // compile it at start (ADR-018), and a tab that was not opened reads nothing.
 QtObject {
@@ -9,6 +9,7 @@ QtObject {
     // What the Gallery shows in place of what is read.
     property var sample: null
     readonly property Component periods: Component { Tab { screen: "Periods" } }
+    readonly property Component performers: Component { Tab { screen: "Performers" } }
     readonly property Component instruments: Component { Tab { screen: "Instruments" } }
 
     component Tab: Loader {

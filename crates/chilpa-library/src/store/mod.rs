@@ -61,6 +61,7 @@ pub(crate) mod composer_identity;
 pub mod metadata;
 pub mod compositions;
 pub mod work_players;
+pub mod performers;
 mod discovery;
 mod track_durations;
 pub mod edit;

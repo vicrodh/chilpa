@@ -6,7 +6,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 
-// What periods and instruments share: every section one under the other, in
+// What periods, performers and instruments share: every section one under the other, in
 // a tab of Composers or of Compositions, or `only` one of them whole, on a
 // page of its own. It is read when it is
 // first shown and stays as it was read while it is open. A section is built
@@ -22,7 +22,7 @@ Item {
     property string emptyText
     // What the head of a section opened whole says beside its name.
     property string wholeDetail
-    // "composers" or "works": where a section keeps its rows.
+    // "composers", "people" or "works": where a section keeps its rows.
     property string rowsOf
     // A section's heading, over its rows: `parent.section` is its entry.
     property Component heading

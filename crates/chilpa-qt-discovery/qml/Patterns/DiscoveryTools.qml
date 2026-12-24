@@ -24,17 +24,19 @@ ScreenHead {
     property bool detail: false
     property var sources: []
     property var excludedSources: []
-    // Composers and compositions of the classical tradition only, as Roon
-    // opens them; the other choice shows every one.
+    // Composers, compositions and performers of the classical tradition only,
+    // as Roon opens them; the other choice shows every one.
     property bool classical: true
     property bool composer: false
     // A genre's own page: its route key, for its More; empty elsewhere.
     property string genreKey: ""
     property string viewMode: "grid"
     readonly property bool supportsSidebarView: !detail && listing && (mode === "labels" || mode === "composers")
-    readonly property bool classicalChoice: (mode === "compositions" || mode === "composers") && listing && !detail
+    // A list of who plays, conducts or sings.
+    readonly property bool performers: mode === "conductors" || mode === "ensembles" || mode === "soloists"
+    readonly property bool classicalChoice: (mode === "compositions" || mode === "composers" || mode === "conductors" || mode === "ensembles") && listing && !detail
     // A list of compositions: all of them, or a person's.
-    readonly property bool compositions: listing && !work && !recording && (mode === "compositions" || detail && (mode === "composers" || mode === "conductors" || mode === "ensembles"))
+    readonly property bool compositions: listing && !work && !recording && (mode === "compositions" || detail && (mode === "composers" || performers))
     // What compositions are gathered under, kept from one visit to the next.
     readonly property string groupPreference: "ui.compositions.group"
     property string group: SettingsModel.kept(groupPreference) || ""
@@ -43,13 +45,15 @@ ScreenHead {
     readonly property string grouping: compositions && groups.some(choice => choice.value === group) ? group : ""
     readonly property var orders: [{value:"name",text:I18n.tr("Name", I18n.rev)}].concat(
         compositions ? (composer ? [] : [{value:"composer",text:I18n.tr("Composer", I18n.rev)}]).concat([{value:"recordings",text:I18n.tr("Recordings", I18n.rev),descending:true}])
-        : (mode === "labels" || mode === "composers" || mode === "conductors" || mode === "ensembles") && listing && !detail ? [{value:"albums",text:I18n.tr("Most albums", I18n.rev),fixed:true}] : [])
+        : (mode === "labels" || mode === "composers" || performers) && listing && !detail ? [{value:"albums",text:I18n.tr("Most albums", I18n.rev),fixed:true}] : [])
     // The order in use: one chosen on another tab may not exist on this one.
     readonly property string sorting: orders.some(choice => choice.value === order.replace(/-(asc|desc)$/, "")) ? order : "name"
     // What an empty listing says, for the search, the switch and the mode.
     readonly property string emptyText: text !== "" ? I18n.tr("No matches. Try another search.", I18n.rev)
         : mode === "genres" ? I18n.tr("No genres with albums in this selection", I18n.rev)
         : mode === "labels" ? I18n.tr("No labels with albums in this selection", I18n.rev)
+        : classicalChoice && classical && performers ? I18n.tr("Nobody is credited on a classical work here yet. Choose All to see every credit.", I18n.rev)
+        : mode === "soloists" && !detail ? I18n.tr("No soloist credits yet.", I18n.rev)
         : mode === "conductors" && !detail ? I18n.tr("No conductor credits yet.", I18n.rev)
         : mode === "ensembles" && !detail ? I18n.tr("No orchestra or ensemble credits yet.", I18n.rev)
         : classicalChoice && classical ? (mode === "composers" ? I18n.tr("No classical composers yet. Choose All composers to see every composer credit.", I18n.rev)
@@ -76,7 +80,7 @@ ScreenHead {
         objectName: "discoveryClassical"
         anchors.verticalCenter: parent.verticalCenter
         visible: tools.classicalChoice
-        options: [{text:I18n.tr("Classical", I18n.rev)}, {text:tools.mode === "composers" ? I18n.tr("All composers", I18n.rev) : I18n.tr("All compositions", I18n.rev)}]
+        options: [{text:I18n.tr("Classical", I18n.rev)}, {text:tools.performers ? I18n.tr("All", I18n.rev) : tools.mode === "composers" ? I18n.tr("All composers", I18n.rev) : I18n.tr("All compositions", I18n.rev)}]
         current: tools.classical ? 0 : 1
         onActivated: index => { tools.classical = index === 0; tools.queryChanged() }
     }

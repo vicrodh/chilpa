@@ -62,11 +62,12 @@ fn scored(text: &str) -> Vec<usize> {
     if found.len() > if titles::section(text) { 2 } else { GROUP } { Vec::new() } else { found }
 }
 
-/// What the credits of a work add to its title, one recording at a time.
-fn credited(work: &Work, titled: bool, rows: &[&Played]) -> Vec<usize> {
+/// What the credits of a work add to its title, one recording at a time,
+/// each with the row that says it.
+fn credited<'a>(work: &Work, titled: bool, rows: &[&'a Played]) -> Vec<(usize, &'a Played)> {
     if titles::of_many(&work.title) { return Vec::new(); }
     let concerto = chilpa_library::work_titles::form_of(&work.title) == Some("concerto");
-    let mut recordings: HashMap<i64, Vec<usize>> = HashMap::new();
+    let mut recordings: HashMap<i64, Vec<(usize, &Played)>> = HashMap::new();
     for row in rows {
         // Beside an orchestra a player is one of it, unless the credit says
         // soloist or the work is a concerto that names nobody.
@@ -74,24 +75,42 @@ fn credited(work: &Work, titled: bool, rows: &[&Played]) -> Vec<usize> {
         // One movement's obbligato is not what the work is for.
         if row.tracks * 2 < row.of { continue; }
         let Some(instrument) = titles::exactly(&row.detail) else { continue };
-        let found = recordings.entry(row.recording).or_default();
-        if !found.contains(&instrument) { found.push(instrument); }
+        recordings.entry(row.recording).or_default().push((instrument, row));
     }
-    recordings.into_values().filter(|found| found.len() <= GROUP).flatten().collect()
+    recordings.into_values().filter(|found| found.iter().map(|(instrument, _)| instrument).collect::<HashSet<_>>().len() <= GROUP).flatten().collect()
+}
+
+/// The instruments a work is for by its title, or by what a catalogue says.
+fn stated(work: &Work) -> HashSet<usize> {
+    let mut found: HashSet<usize> = titles::of_title(&work.title, &work.composers).into_iter().collect();
+    if let Some(text) = work.instrumentation.as_deref().filter(|_| !titles::of_many(&work.title)) { found.extend(scored(text)); }
+    found
+}
+
+fn by_work(players: &[Played]) -> HashMap<&str, Vec<&Played>> {
+    let mut credits: HashMap<&str, Vec<&Played>> = HashMap::new();
+    for row in players { credits.entry(&row.work).or_default().push(row); }
+    credits
+}
+
+/// The credits of `players` that make a work theirs, by work, recording and
+/// what they play.
+pub(crate) fn featured<'a>(works: &[Work], players: &'a [Played]) -> HashSet<(&'a str, i64, &'a str)> {
+    let credits = by_work(players);
+    works.iter().filter_map(|work| Some((work, credits.get(work.key.as_str())?)))
+        .flat_map(|(work, rows)| credited(work, !stated(work).is_empty(), rows)).map(|(_, row)| (row.work.as_str(), row.recording, row.detail.as_str())).collect()
 }
 
 /// The page of `works`: a section per instrument in name order, or `only`
 /// that one and whole. A longer section shows the works with the most
 /// recordings; those shown are by composer and title.
 pub fn document(works: &[Work], players: &[Played], only: &str) -> Value {
-    let mut credits: HashMap<&str, Vec<&Played>> = HashMap::new();
-    for row in players { credits.entry(&row.work).or_default().push(row); }
+    let credits = by_work(players);
     let mut sections: Vec<Vec<usize>> = vec![Vec::new(); titles::ids().len()];
     for (at, work) in works.iter().enumerate() {
-        let mut found: HashSet<usize> = titles::of_title(&work.title, &work.composers).into_iter().collect();
-        if let Some(text) = work.instrumentation.as_deref().filter(|_| !titles::of_many(&work.title)) { found.extend(scored(text)); }
+        let mut found = stated(work);
         let titled = !found.is_empty();
-        if let Some(rows) = credits.get(work.key.as_str()) { found.extend(credited(work, titled, rows)); }
+        if let Some(rows) = credits.get(work.key.as_str()) { found.extend(credited(work, titled, rows).into_iter().map(|(instrument, _)| instrument)); }
         for instrument in found { sections[instrument].push(at); }
     }
     let ordered = |a: &usize, b: &usize| {

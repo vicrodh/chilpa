@@ -3,7 +3,7 @@
 //! work retains sort keys, a borrowed entry and its album ids for this query.
 //! Live collection roots may exceed the source index's pruning target; only
 //! 60 owned work cards cross the facade. No cache or worker is added.
-use super::{classical::{self, Classical}, Selection, PAGE};
+use super::{classical::{self, Classical}, performers, Beside, Selection, PAGE};
 use crate::{library_sources::{SourceIndex, SourceItem}, Reader, Snapshot, Totals};
 use chilpa_library::store::{compositions::{Composition, work_key}, query::fold};
 use chilpa_library::work_order;
@@ -204,7 +204,7 @@ impl Reader {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn compositions_page_filtered(&self, composer: &str, conductor: &str, ensemble: &str, text: &str, page: usize, (order, group): (&str, &str), only_classical: bool, index: &SourceIndex) -> Value {
+    pub(super) fn compositions_page_filtered<'a>(&self, composer: &str, conductor: &str, ensemble: impl Into<Beside<'a>>, text: &str, page: usize, (order, group): (&str, &str), only_classical: bool, index: &SourceIndex) -> Value {
         let (genres, classical) = self.classical_using(index);
         if page == 0 { self.read_ahead_classical_records(index, &classical); }
         let mut columns = Columns::default();
@@ -336,10 +336,11 @@ impl Reader {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn compositions_ordered_using(&self, composer: &str, conductor: &str, ensemble: &str, text: &str, span: std::ops::Range<usize>, index: &SourceIndex, descending: bool,
+    pub(super) fn compositions_ordered_using<'a>(&self, composer: &str, conductor: &str, ensemble: impl Into<Beside<'a>>, text: &str, span: std::ops::Range<usize>, index: &SourceIndex, descending: bool,
         genres: &[String], classical: &Classical, only_classical: bool, columns: &mut Columns) -> Result<(Vec<(Composition, bool)>, usize), String> {
         let labels = source_labels(index);
-        let role_filtered = !conductor.trim().is_empty() || !ensemble.trim().is_empty();
+        let ensemble = ensemble.into();
+        let role_filtered = !conductor.trim().is_empty() || !ensemble.is_empty();
         let extra_map = if role_filtered { BTreeMap::new() } else { remote(index, composer, text, classical) };
         let extra = extra_map.into_iter();
         let extra: Box<dyn Iterator<Item = _>> = if descending { Box::new(extra.rev()) } else { Box::new(extra) };
@@ -406,9 +407,8 @@ impl Reader {
         let local = chilpa_i18n::t("Local");
         let labels = source_labels(index);
         let (genres, classical) = self.classical_using(index);
-        let mut parts: Vec<Part> = if matches!(selected.kind.as_str(), "conductor" | "ensemble") && selected.work.is_empty() {
-            let roles: &[&str] = if selected.kind == "conductor" { &["conductor"] } else { &["orchestra", "ensemble", "choir"] };
-            self.lib.role_credit_parts(roles, &selected.name, &genres).map_err(|error| error.to_string())?.into_iter()
+        let mut parts: Vec<Part> = if performers::is_person(&selected.kind) && selected.work.is_empty() {
+            self.lib.role_credit_parts(&self.credited_tracks(selected, index)?, &genres).map_err(|error| error.to_string())?.into_iter()
                 .map(|row| Self::part_from_composition(row.work_key, row.work_title, row.composers, row.part, &local))
                 .collect()
         } else {

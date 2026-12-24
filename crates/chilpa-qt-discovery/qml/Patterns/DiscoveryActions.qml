@@ -30,6 +30,8 @@ Column {
             : root.mode === "labels" ? I18n.tr("The labels that released the albums in your library.", I18n.rev)
             : root.mode === "composers" ? I18n.tr("The people behind the music in your library.", I18n.rev)
             : root.mode === "periods" ? I18n.tr("The composers in your library on a timeline, the newest period first.", I18n.rev)
+            : root.mode === "performers" ? I18n.tr("The people who play the classical works in your library, the most recorded first.", I18n.rev)
+            : root.mode === "soloists" ? I18n.tr("Soloists credited on the classical works in your library.", I18n.rev)
             : root.mode === "instruments" ? I18n.tr("Classical works under the instruments their titles or their credits say they are for.", I18n.rev)
             : root.mode === "conductors" ? I18n.tr("Conductors credited across your recordings and works.", I18n.rev)
             : root.mode === "ensembles" ? I18n.tr("Orchestras, ensembles, and choirs credited across your library.", I18n.rev)

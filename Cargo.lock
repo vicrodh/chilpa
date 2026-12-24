@@ -1455,6 +1455,7 @@ dependencies = [
  "chilpa-collate",
  "chilpa-i18n",
  "chilpa-library",
+ "chilpa-tags",
  "serde_json",
 ]
 

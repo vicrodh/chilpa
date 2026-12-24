@@ -5,10 +5,12 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 
-// A composer in a period: the round portrait, the name and the years.
+// A person in a section: the round portrait, the name and a line under it,
+// the years of a composer or what a performer recorded.
 Button {
     id: cell
     property var entry: ({})
+    property string detail: entry.years || ""
     property bool activeImages: true
     function initials() { return (entry.name || "").split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join("").toUpperCase() }
     padding: Metrics.gap8
@@ -18,7 +20,7 @@ Button {
     rightInset: Metrics.gap8
     hoverEnabled: true
     Accessible.name: entry.name || ""
-    Accessible.description: entry.years || ""
+    Accessible.description: detail
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
     HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -60,7 +62,7 @@ Button {
             Text {
                 width: parent.width
                 visible: text !== ""
-                text: cell.entry.years || ""
+                text: cell.detail
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.pointSize: Type.meta

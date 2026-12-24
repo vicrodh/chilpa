@@ -1,17 +1,19 @@
-//! The pages of periods and of instruments, from what this reader has.
+//! The pages of periods, performers and instruments, from what this reader has.
 use super::works::Columns;
 use crate::{library_sources::SourceIndex, Reader};
-use chilpa_repertoire::{instruments, periods};
+use chilpa_repertoire::{instruments, performers, periods};
 use serde_json::{json, Value};
 
 impl Reader {
-    /// The "periods" or the "instruments" of the library, a section each;
+    /// The "periods", the "performers" or the "instruments" of the library, a section each;
     /// `only` is the id of the one opened, which comes whole.
     pub fn repertoire_page(&self, kind: &str, only: &str) -> Value {
         let index = self.source_index().1;
         let page = if kind == "periods" {
             self.discovery_names_checked(true, &[], &index)
                 .map(|people| periods::document(people, only, |name| self.lib.artist_artwork(name).ok().flatten().unwrap_or_default()))
+        } else if kind == "performers" {
+            performers::document(&self.lib, &self.classical_using(&index).0)
         } else {
             self.instruments_page(only, &index)
         };

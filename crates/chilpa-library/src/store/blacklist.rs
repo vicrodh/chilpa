@@ -172,6 +172,9 @@ INSERT OR IGNORE INTO blacklist_hidden_names (name)
 WITH names AS MATERIALIZED (SELECT DISTINCT credit AS name FROM composer_credits)
 INSERT OR IGNORE INTO blacklist_hidden_names (name)
     SELECT name FROM names WHERE name <> '' AND chilpa_name_key(name) IN (SELECT key FROM blacklist_artists);
+WITH names AS MATERIALIZED (SELECT DISTINCT name FROM track_credits)
+INSERT OR IGNORE INTO blacklist_hidden_names (name)
+    SELECT name FROM names WHERE name <> '' AND chilpa_name_key(name) IN (SELECT key FROM blacklist_artists);
 INSERT OR IGNORE INTO blacklist_hidden_names (name)
     SELECT DISTINCT credit FROM credit_parts WHERE name IN (SELECT name FROM blacklist_hidden_names);
 WITH names AS MATERIALIZED (SELECT DISTINCT artist AS name FROM tracks)

@@ -22,22 +22,54 @@ TestCase {
         Navigation.selectedId = 0
     }
 
-    function test_compositions_root_tabs_switch_between_compositions_conductors_and_ensembles() {
-        const page = createTemporaryObject(screenMaker, this, {mode: "compositions"})
+    function test_a_list_shows_the_classical_ones_and_all_of_them_when_asked_data() {
+        return [{tag: "conductors", title: "Conductors"}, {tag: "ensembles", title: "Orchestras & Ensembles"}]
+    }
+    function test_a_list_shows_the_classical_ones_and_all_of_them_when_asked(data) {
+        const page = createTemporaryObject(screenMaker, this, {mode: data.tag})
+        const model = findChild(page, "discoveryModel")
+        const options = () => JSON.parse(model.requests[model.requests.length - 1].options)
+        tryVerify(() => model.requests.length > 0)
+        compare(options().classical, true, "the people of the page of performers")
+        compare(findChild(page, "discoveryTools").title, data.title)
+        verify(findChild(page, "discoverySearch").visible && findChild(page, "discoverySort").visible)
+        const choice = findChild(page, "discoveryClassical")
+        compare(choice.options.map(option => option.text), ["Classical", "All"])
+        choice.activated(1)
+        tryVerify(() => options().classical === undefined)
+    }
+    function test_a_part_of_a_list_is_named_by_its_answer() {
+        const key = JSON.stringify({role: "choir"})
+        const page = createTemporaryObject(screenMaker, this, {mode: "ensembles", routeKey: key})
         const model = findChild(page, "discoveryModel")
         tryVerify(() => model.requests.length > 0)
-        compare(model.requests[0].kind, "compositions")
-        const tabs = findChild(page, "discoveryTabs")
-        verify(tabs.visible)
-        compare(tabs.options.map(option => option.text), ["Compositions", "Instruments", "Conductors", "Orchestras & Ensembles"])
-        compare(tabs.current, 0)
-
-        page.changeTab(2)
-        tryVerify(() => model.requests.some(request => request.kind === "conductors"))
-        compare(findChild(page, "discoveryTools").title, "Compositions")
-
-        page.changeTab(3)
-        tryVerify(() => model.requests.some(request => request.kind === "ensembles"))
+        compare([model.requests[0].kind, model.requests[0].key], ["ensembles", key])
+        model.document = JSON.stringify({total: 1, title: "Choirs", items: [{kind: "ensemble", name: "Bach Choir", works: 1, recordings: 1, albums: 1, roles: ["choir"], portrait: ""}]})
+        tryCompare(findChild(page, "discoveryTools"), "title", "Choirs")
+    }
+    function test_soloists_have_a_list_and_a_page_like_the_conductors() {
+        const page = createTemporaryObject(screenMaker, this, {mode: "soloists"})
+        const model = findChild(page, "discoveryModel")
+        tryVerify(() => model.requests.length > 0)
+        compare(model.requests[0].kind, "soloists")
+        compare(findChild(page, "discoveryTools").title, "Soloists")
+        verify(!findChild(page, "discoveryClassical").visible, "they are always the classical ones")
+        model.document = JSON.stringify({total: 1, title: "Soloists", items: [{kind: "soloist", name: "Ann", works: 4, recordings: 5, albums: 3, roles: ["soloist"], portrait: ""}]})
+        const content = findChild(page, "discoveryContent")
+        tryCompare(content, "visible", true)
+        const card = findChild(content.item, "discoveryEntry:Ann")
+        compare(card.detail, "4 works · 3 albums")
+        verify(card.personCard)
+        mouseClick(card)
+        const key = JSON.stringify({kind: "soloist", name: "Ann"})
+        compare(Navigation.went, ["soloists", key])
+        const detail = createTemporaryObject(screenMaker, this, {mode: "soloists", routeKey: key})
+        const asked = findChild(detail, "discoveryModel")
+        tryVerify(() => asked.requests.length > 0)
+        compare(asked.requests[0].kind, "compositions")
+        compare(findChild(detail, "discoveryTabs").options.map(option => option.text), ["Compositions", "Recordings", "Albums"])
+        detail.changeTab(1)
+        tryVerify(() => asked.requests.some(request => request.kind === "recordings"))
     }
 
     function test_conductors_root_and_detail_tabs() {

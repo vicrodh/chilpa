@@ -1835,7 +1835,7 @@ msgid "Choir Conductor"
 msgstr "合唱指揮"
 
 msgid "Choirs"
-msgstr ""
+msgstr "合唱団"
 
 msgid "Choose"
 msgstr "選択"
@@ -2342,10 +2342,10 @@ msgid "Composers"
 msgstr "作曲者"
 
 msgid "Composition"
-msgstr ""
+msgstr "作品"
 
 msgid "Compositions"
-msgstr ""
+msgstr "作品"
 
 msgid "Compression reduction"
 msgstr ""
@@ -2366,10 +2366,10 @@ msgid "Conductor"
 msgstr "指揮者"
 
 msgid "Conductors"
-msgstr ""
+msgstr "指揮者"
 
 msgid "Conductors credited across your recordings and works."
-msgstr ""
+msgstr "録音と作品にクレジットされた指揮者です。"
 
 msgid "Config files from an earlier run are in place"
 msgstr "以前の実行で作成した設定ファイルがあります"
@@ -3359,7 +3359,7 @@ msgid "Ensemble"
 msgstr "アンサンブル"
 
 msgid "Ensembles"
-msgstr ""
+msgstr "アンサンブル"
 
 msgid "Enter"
 msgstr "Enter"
@@ -5949,7 +5949,7 @@ msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "条件はまだありません。下で追加するか、列で値をクリックしてください。"
 
 msgid "No conductor credits yet."
-msgstr ""
+msgstr "指揮者のクレジットはまだありません。"
 
 msgid "No connected profiles"
 msgstr "接続中のプロファイルはありません"
@@ -6063,10 +6063,13 @@ msgid "No opening was confirmed"
 msgstr "オープンは確認されていません"
 
 msgid "No orchestra or ensemble credits yet."
-msgstr ""
+msgstr "オーケストラやアンサンブルのクレジットはまだありません。"
 
 msgid "No other source has them"
 msgstr "他のソースにはありません"
+
+msgid "No performers of classical works yet"
+msgstr "クラシック作品の演奏者はまだいません"
 
 msgid "No physical readback is available for this route."
 msgstr "この経路では物理フォーマットを読み取れません。"
@@ -6134,6 +6137,9 @@ msgstr "該当する設定はありません"
 msgid "No sinks detected — reinstall the ALSA UCM profiles, then reboot"
 msgstr "シンクが検出されません — ALSA UCMプロファイルを再インストールして再起動してください"
 
+msgid "No soloist credits yet."
+msgstr "ソリストのクレジットはまだありません。"
+
 msgid "No songs in it: it holds other things, such as the server's own settings"
 msgstr "曲はありません：サーバー自身の設定など、ほかのものが入っています"
 
@@ -6196,6 +6202,9 @@ msgstr "年なし"
 
 msgid "No year; genre, label and composer take none too"
 msgstr "年なし。ジャンル・レーベル・作曲者にも none が使えます"
+
+msgid "Nobody is credited on a classical work here yet. Choose All to see every credit."
+msgstr "クラシック作品にクレジットされた人はまだいません。「すべて」を選ぶと、すべてのクレジットを表示します。"
 
 msgid "Nocturne"
 msgstr "夜想曲"
@@ -6741,13 +6750,13 @@ msgid "Orchestra"
 msgstr "管弦楽団"
 
 msgid "Orchestras"
-msgstr ""
+msgstr "オーケストラ"
 
 msgid "Orchestras & Ensembles"
-msgstr ""
+msgstr "オーケストラとアンサンブル"
 
 msgid "Orchestras, ensembles, and choirs credited across your library."
-msgstr ""
+msgstr "ライブラリにクレジットされたオーケストラ、アンサンブル、合唱団です。"
 
 msgid "Order by"
 msgstr "並べ替え"
@@ -9070,6 +9079,12 @@ msgstr "ソフトウェア音量"
 msgid "Soloist"
 msgstr "ソリスト"
 
+msgid "Soloists"
+msgstr "ソリスト"
+
+msgid "Soloists credited on the classical works in your library."
+msgstr "ライブラリのクラシック作品にクレジットされたソリストです。"
+
 msgid "Some endpoint streams could not be read."
 msgstr "出力先の一部のストリーム情報を読み取れませんでした。"
 
@@ -9966,6 +9981,9 @@ msgstr "出力が切断されたため、{} に切り替えました。"
 
 msgid "The people behind the music in your library."
 msgstr ""
+
+msgid "The people who play the classical works in your library, the most recorded first."
+msgstr "ライブラリのクラシック作品を演奏する人々を、録音の多い順に表示します。"
 
 msgid "The player holds more files than Chilpa lists at once."
 msgstr "プレーヤーにあるファイルが、Chilpaが一度に表示できる数を超えています。"
@@ -11420,6 +11438,9 @@ msgstr "ヴァイオリン"
 msgid "Vocals"
 msgstr "ボーカル"
 
+msgid "Voice"
+msgstr "声楽"
+
 msgid "Volume"
 msgstr "音量"
 
@@ -11558,6 +11579,9 @@ msgstr "新機能"
 
 msgid "What's new in v{}"
 msgstr "v{} の新機能"
+
+msgid "When your classical recordings credit a conductor, a soloist or an orchestra, they appear here."
+msgstr "クラシックの録音に指揮者、ソリスト、オーケストラのクレジットがあると、ここに表示されます。"
 
 msgid "When your library has classical works that say what they are for, such as a cello suite, they appear here under each instrument."
 msgstr "チェロ組曲のように、何の楽器のための曲かがわかるクラシック作品がライブラリにあると、楽器ごとにここに表示されます。"
@@ -13990,7 +14014,7 @@ msgstr[0] "ここで編集した{}件のアルバムまたはトラックはサ�
 
 msgid "{} recording"
 msgid_plural "{} recordings"
-msgstr[0] ""
+msgstr[0] "録音{}件"
 
 msgid "{} removed from blacklist"
 msgstr "{}をブラックリストから削除しました"

@@ -1,4 +1,4 @@
-//! One page of periods or instruments, read once on the queries thread. A
+//! One page of periods, performers or instruments, read once on the queries thread. A
 //! section opened whole keeps its rows here, and the view takes them by
 //! index. A page that was read is not read again while it stays open.
 #[cxx_qt::bridge]
@@ -16,7 +16,7 @@ pub mod qobject {
         #[qproperty(i32, count, READ, NOTIFY)]
         #[qproperty(i32, revision, READ, NOTIFY)]
         type RepertoireModel = super::RepertoireRust;
-        /// "periods" or "instruments", and the section to open whole.
+        /// "periods", "performers" or "instruments", and the section to open whole.
         #[qinvokable]
         fn request(self: Pin<&mut RepertoireModel>, kind: &QString, only: &QString);
         /// A row of the section opened whole, as JSON.
@@ -105,7 +105,7 @@ impl qobject::RepertoireModel {
 fn shown(page: &mut Value, whole: bool) -> Vec<String> {
     let mut rows = Vec::new();
     for section in page["sections"].as_array_mut().into_iter().flatten() {
-        for list in ["composers", "works"] {
+        for list in ["composers", "people", "works"] {
             let Some(entries) = section.get_mut(list).and_then(Value::as_array_mut) else { continue };
             for entry in entries.iter_mut() {
                 if let Some(path) = entry["portrait"].as_str().filter(|path| !path.is_empty() && !path.contains("://")) {

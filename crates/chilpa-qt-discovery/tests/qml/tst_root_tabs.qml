@@ -29,13 +29,13 @@ TestCase {
     function people(count) { return Array.from({ length: count }, (_, at) => ({ name: "Composer " + (at + 1), years: "1700–1750", albums: 1, portrait: "" })) }
     function answer(page, count) {
         const model = findChild(page, "repertoireModel")
-        model.answer({ sections: Array.from({ length: count }, (_, at) => ({ id: "p" + at, name: "P" + at, years: "1600–1750", total: 30, composers: people(12), works: [] })) })
+        model.answer({ sections: Array.from({ length: count }, (_, at) => ({ id: "p" + at, name: "P" + at, years: "1600–1750", total: 30, composers: people(12), works: [], people: [] })) })
         return model
     }
 
     function test_each_page_has_its_tabs() {
-        compare(names(createTemporaryObject(screenMaker, test, { mode: "composers" })), ["Composers", "Periods"])
-        compare(names(createTemporaryObject(screenMaker, test, { mode: "compositions" })), ["Compositions", "Instruments", "Conductors", "Orchestras & Ensembles"])
+        compare(names(createTemporaryObject(screenMaker, test, { mode: "composers" })), ["Composers", "Periods", "Performers"])
+        compare(names(createTemporaryObject(screenMaker, test, { mode: "compositions" })), ["Compositions", "Instruments"])
         verify(!findChild(createTemporaryObject(screenMaker, test, { mode: "genres" }), "discoveryTabs").visible)
     }
 
@@ -45,12 +45,15 @@ TestCase {
         verify(!findChild(page, "repertoireModel"))
         mouseClick(findChild(page, "discoveryTabs"), findChild(page, "discoveryTabs").width - Metrics.gap12)
         tryVerify(() => findChild(page, "repertoireModel"))
-        compare(page.tab, 1)
-        compare(findChild(page, "repertoireModel").asked, ["periods:"])
+        compare(page.tab, 2)
+        compare(findChild(page, "repertoireModel").asked, ["performers:"])
+        page.changeTab(1)
+        tryVerify(() => findChild(page, "repertoireModel")?.asked[0] === "periods:")
     }
 
     function test_no_control_stays_that_does_nothing_there() {
-        for (const [mode, tab] of [["composers", 1], ["compositions", 1]]) {
+        for (const [mode, tab] of [["composers", 1], ["composers", 2], ["compositions", 1]]) {
+            Visit.kept = ({}) // each one opens on its first tab
             const page = createTemporaryObject(screenMaker, test, { mode: mode })
             page.changeTab(tab)
             tryVerify(() => findChild(page, "repertoireModel"))
@@ -91,8 +94,7 @@ TestCase {
     function test_a_route_to_a_tab_opens_it() {
         compare(createTemporaryObject(screenMaker, test, { mode: "periods" }).tab, 1)
         compare(createTemporaryObject(screenMaker, test, { mode: "instruments" }).tab, 1)
-        const conductors = createTemporaryObject(screenMaker, test, { mode: "conductors" })
-        compare(names(conductors)[conductors.tab], "Conductors")
+        verify(!findChild(createTemporaryObject(screenMaker, test, { mode: "conductors" }), "discoveryTabs").visible, "a list of its own now")
     }
 
     function test_a_failure_is_said_once_and_can_be_tried_again() {

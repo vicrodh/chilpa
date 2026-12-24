@@ -33,7 +33,7 @@ TestCase {
     readonly property string one: JSON.stringify({items: [{kind: "work", name: "Suite", work: "s", composers: ["Someone"], recordings: 1}], total: 1, works: 1})
 
     function test_a_person_without_compositions_opens_on_the_albums_data() {
-        return [{tag: "composer", kind: "composer", albums: 1}, {tag: "conductor", kind: "conductor", albums: 2}, {tag: "ensemble", kind: "ensemble", albums: 2}]
+        return [{tag: "composer", kind: "composer", albums: 1}, {tag: "conductor", kind: "conductor", albums: 2}, {tag: "ensemble", kind: "ensemble", albums: 2}, {tag: "soloist", kind: "soloist", albums: 2}]
     }
     function test_a_person_without_compositions_opens_on_the_albums(data) {
         const empty = open(person(data.kind))
@@ -74,11 +74,6 @@ TestCase {
         compare(sort.options.map(option => option.value), ["name", "composer", "recordings"])
         sort.picked("recordings")
         tryVerify(() => asked(list.model).order === "recordings")
-        // The conductors' list has no such order: it asks for its own.
-        list.page.changeTab(2)
-        tryVerify(() => list.model.requests[list.model.requests.length - 1].kind === "conductors")
-        compare(asked(list.model).order, "name")
-        compare(findChild(list.page, "discoveryGroup").visible, false)
         const composer = open(person("composer"))
         compare(findChild(composer.page, "discoverySort").options.map(option => option.value), ["name", "recordings"])
         compare(findChild(composer.page, "discoveryGroup").options.map(option => option.value), ["", "album"])
