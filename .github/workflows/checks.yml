@@ -19,10 +19,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-26, macos-26-intel]
+        # MACOS_ARM_RUNNER sends the Apple Silicon job of a push to a
+        # self-hosted runner. A pull request always runs on GitHub's.
+        os:
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+          - ${{ github.event_name == 'push' && vars.MACOS_ARM_RUNNER || 'macos-26' }}
+          - macos-26-intel
     runs-on: ${{ matrix.os }}
     # The Intel Mac builds a cold cache in more than 45 minutes; a job that times out saves no cache, so it never warms up.
-    timeout-minutes: ${{ matrix.os == 'macos-26-intel' && 90 || 45 }}
+    # A self-hosted Mac keeps no cache and builds cold every time.
+    timeout-minutes: ${{ startsWith(matrix.os, 'ubuntu') && 45 || 90 }}
     env:
       CARGO_BUILD_JOBS: '2'
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -40,11 +47,19 @@ jobs:
           # Ubuntu 24.04 confines unprivileged user namespaces, and the plugin sandbox tests need them.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - if: runner.os == 'macOS'
-        run: brew install pkg-config cmake
+        run: |
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            command -v pkg-config cmake node
+            mkdir -p "$RUNNER_TEMP/empty-pkgconfig"
+            echo "PKG_CONFIG_LIBDIR=$RUNNER_TEMP/empty-pkgconfig" >> "$GITHUB_ENV"
+          else
+            brew install pkg-config cmake
+          fi
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
         with:
           toolchain: '1.96.0'
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: runner.environment == 'github-hosted'
         with:
           path: |
             ~/.cargo/registry
