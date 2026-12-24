@@ -16,6 +16,9 @@ pub struct MetadataView {
     pub state: &'static str,
     pub session: u64,
     pub album_id: i64,
+    /// The records a save joins as the discs of one. Empty for one record
+    /// alone.
+    pub joined: Vec<i64>,
     /// The row to show first; -1 for none.
     pub focus: i32,
     /// Somebody changed something that a save would write.
@@ -136,6 +139,9 @@ pub struct LookupView {
     pub recommendation: String,
     pub probing: bool,
     pub beets_busy: bool,
+    /// The works and credits of the release shown are still being asked
+    /// for.
+    pub completing: bool,
     pub changes: Vec<ChangeView>,
     /// "musicbrainz" | "discogs"
     pub provider: &'static str,
@@ -266,6 +272,7 @@ impl Editor {
             // What was said stays said until something else is.
             error: self.error.clone(),
             notice: self.notice.clone(),
+            joined: if self.albums.len() > 1 { self.albums.iter().map(|(album, _)| album.id).collect() } else { Vec::new() },
             replaceable: super::substitute::offered(),
             ..MetadataView::default()
         };
@@ -358,6 +365,7 @@ impl Editor {
         view.lookup.recommendation = self.beets.recommendation.clone();
         view.lookup.probing = self.beets.probing;
         view.lookup.beets_busy = self.beets.busy();
+        view.lookup.completing = self.completing;
         view.lookup.searching = self.searching;
         view.lookup.loading = self.loading;
         view.lookup.hits = self.hits.clone();

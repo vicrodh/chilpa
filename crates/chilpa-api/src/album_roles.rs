@@ -24,7 +24,12 @@ fn key(role: &str) -> String {
 /// The localized label of a role key; a role it has no word for is shown
 /// as it is written, split at its capitals and separators.
 pub(crate) fn label(role: &str) -> String {
-    let text = match key(role).as_str() {
+    chilpa_i18n::t(&word(role))
+}
+
+/// The catalog key of a role's label, for an answer kept in no language.
+pub(crate) fn word(role: &str) -> String {
+    match key(role).as_str() {
         "conductor" => chilpa_i18n::mark("Conductor"),
         "orchestra" => chilpa_i18n::mark("Orchestra"),
         "chamberorchestra" => chilpa_i18n::mark("Chamber Orchestra"),
@@ -34,8 +39,7 @@ pub(crate) fn label(role: &str) -> String {
         "soloist" => chilpa_i18n::mark("Soloist"),
         "composer" => chilpa_i18n::mark("Composer"),
         _ => return humanize(role),
-    };
-    chilpa_i18n::t(text)
+    }.to_string()
 }
 
 fn humanize(role: &str) -> String {

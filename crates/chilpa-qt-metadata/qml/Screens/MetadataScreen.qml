@@ -22,17 +22,28 @@ Item {
     readonly property real contentWidth: width - Metrics.contentX * 2 // derived: padding on both sides
     property bool saving: false
     property double albumId: 0
+    // Several records to join as the discs of one, as a JSON list of ids.
+    property string routeKey: ""
+    readonly property var joined: { try { return JSON.parse(routeKey || "[]") } catch (_) { return [] } }
+    readonly property bool joins: joined.length > 1
+    readonly property double firstId: joins ? joined[0] : albumId
 
     function ensure() {
-        if (albumId <= 0)
+        if (firstId <= 0)
             return
-        if (doc.state !== "closed" && doc.album_id === page.albumId)
+        if (doc.state !== "closed" && doc.album_id === firstId && JSON.stringify(doc.joined || []) === JSON.stringify(joins ? joined : []))
             return
         // One record is open at a time: another with changes asks first.
         if (doc.state === "ready" && doc.dirty)
             switchRecord.open()
         else
-            MetadataEditor.openAlbum(page.albumId, 0)
+            openRecord()
+    }
+    function openRecord() {
+        if (joins)
+            MetadataEditor.openAlbums(JSON.stringify(joined))
+        else
+            MetadataEditor.openAlbum(albumId, 0)
     }
     Component.onCompleted: ensure()
 
@@ -69,7 +80,7 @@ Item {
         if (Navigation.canBack)
             Navigation.back()
         else
-            Navigation.go("album", page.albumId)
+            Navigation.go("album", page.doc.album_id > 0 ? page.doc.album_id : page.firstId)
     }
 
     MetadataHeader {
@@ -101,7 +112,7 @@ Item {
         PillButton {
             visible: page.doc.state === "closed"
             text: I18n.tr("Open it again", I18n.rev)
-            onClicked: MetadataEditor.openAlbum(page.doc.album_id > 0 ? page.doc.album_id : page.albumId, 0)
+            onClicked: page.joins ? page.openRecord() : MetadataEditor.openAlbum(page.doc.album_id > 0 ? page.doc.album_id : page.albumId, 0)
         }
     }
 
@@ -170,8 +181,13 @@ Item {
         message: I18n.trArgs("“{}” has changes that were not saved. Opening this record loses them.", [(page.doc.album || []).length > 0 ? page.doc.album[0].value : ""], I18n.rev)
         confirmText: I18n.tr("Discard", I18n.rev)
         destructive: true
-        onConfirmed: MetadataEditor.openAlbum(page.albumId, 0)
-        onDismissed: Navigation.go("metadata", page.doc.album_id)
+        onConfirmed: page.openRecord()
+        onDismissed: {
+            if ((page.doc.joined || []).length > 1)
+                Navigation.goKey("metadata", JSON.stringify(page.doc.joined))
+            else
+                Navigation.go("metadata", page.doc.album_id)
+        }
     }
     ConfirmDialog {
         id: discard

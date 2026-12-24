@@ -4,6 +4,33 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
+msgid "Albums on a server cannot be joined here."
+msgstr "Альбомы на сервере нельзя объединить здесь."
+
+msgid "Join as discs of one album"
+msgstr "Объединить как диски одного альбома"
+
+msgid "Join as discs of one album…"
+msgstr "Объединить как диски одного альбома…"
+
+msgid "Loading works and credits…"
+msgstr "Загрузка произведений и авторов…"
+
+msgid "Mark works and credits"
+msgstr "Отметить произведения и авторов"
+
+msgid "The discs were saved, but they could not be joined into one album."
+msgstr "Диски сохранены, но объединить их в один альбом не удалось."
+
+msgid "The works and credits of this release could not be loaded: {}"
+msgstr "Не удалось загрузить произведения и авторов этого издания: {}"
+
+msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
+msgstr "Эти альбомы находятся в разных папках. Поместите их диски в одну папку и выполните повторное сканирование, чтобы объединить их."
+
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "Это разделит альбом «{}» в этой папке: номера дисков не согласуются. Выберите все и объедините их или измените название."
+
 msgid "\"{}\" brings nothing today"
 msgstr "«{}» сегодня ничего не приносит"
 
@@ -14445,3 +14472,9 @@ msgstr "«{}» принимает только треки из {}. Чтобы о
 
 msgid "“{}” saved"
 msgstr "«{}» сохранён"
+
+msgid "Artist backgrounds"
+msgstr "Фон на страницах исполнителей"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "Широкое изображение позади страниц исполнителей, композиторов, дирижёров, оркестров и ансамблей с fanart.tv через прокси Chilpa."

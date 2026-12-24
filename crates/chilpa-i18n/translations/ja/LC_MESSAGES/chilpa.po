@@ -4,6 +4,33 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+msgid "Albums on a server cannot be joined here."
+msgstr "サーバー上のアルバムはここでは結合できません。"
+
+msgid "Join as discs of one album"
+msgstr "1つのアルバムのディスクとして結合"
+
+msgid "Join as discs of one album…"
+msgstr "1つのアルバムのディスクとして結合…"
+
+msgid "Loading works and credits…"
+msgstr "作品とクレジットを読み込み中…"
+
+msgid "Mark works and credits"
+msgstr "作品とクレジットを選択"
+
+msgid "The discs were saved, but they could not be joined into one album."
+msgstr "ディスクは保存されましたが、1つのアルバムに結合できませんでした。"
+
+msgid "The works and credits of this release could not be loaded: {}"
+msgstr "このリリースの作品とクレジットを読み込めませんでした: {}"
+
+msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
+msgstr "これらのアルバムは別々のフォルダにあります。ディスクを1つのフォルダにまとめて再スキャンすると結合できます。"
+
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "ディスク番号が合わないため、そのフォルダのアルバム「{}」が分割されます。すべて選択して結合するか、タイトルを変更してください。"
+
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」には今日は何もありません"
 
@@ -14241,3 +14268,9 @@ msgstr "「{}」に追加できるのは {} のトラックだけです。ソー
 
 msgid "“{}” saved"
 msgstr "「{}」を保存しました"
+
+msgid "Artist backgrounds"
+msgstr "アーティストの背景"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "アーティスト、作曲家、指揮者、オーケストラ、アンサンブルのページの背景に横長の画像を表示します。画像は Chilpa のプロキシ経由で fanart.tv から取得します。"

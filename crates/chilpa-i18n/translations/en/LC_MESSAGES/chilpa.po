@@ -4,6 +4,33 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "Albums on a server cannot be joined here."
+msgstr ""
+
+msgid "Join as discs of one album"
+msgstr ""
+
+msgid "Join as discs of one album…"
+msgstr ""
+
+msgid "Loading works and credits…"
+msgstr ""
+
+msgid "Mark works and credits"
+msgstr ""
+
+msgid "The discs were saved, but they could not be joined into one album."
+msgstr ""
+
+msgid "The works and credits of this release could not be loaded: {}"
+msgstr ""
+
+msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
+msgstr ""
+
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr ""
+
 msgid "\"{}\" brings nothing today"
 msgstr ""
 
@@ -14343,3 +14370,9 @@ msgstr "“{}” only takes tracks from {}. To mix sources, save its tracks to a
 
 msgid "“{}” saved"
 msgstr ""
+
+msgid "Artist backgrounds"
+msgstr "Artist backgrounds"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."

@@ -108,6 +108,7 @@ mod shared_versions;
 #[cfg(test)]
 mod shared_versions_tests;
 
+pub use credit_roles::TrackFacts;
 pub use albums::{AlbumDisc, AlbumSort, StoredAlbum, StoredArtist};
 pub use export::ExportTrack;
 pub use artists::{is_various, ArtistRole};
@@ -115,7 +116,7 @@ pub use edit::{AlbumEdit, EditTrack, Edited, Hosted, Put, TrackEdit};
 pub use letters::letter_of;
 pub use browse::{BrowseTrack, FacetEntry, Filter, FolderEntry, Snapshot, Totals, TrackOrder};
 pub use find::Found;
-pub use releases::Pending;
+pub use releases::{DiscSaid, Pending};
 pub use playlists::{PlaylistEdit, PlaylistEntry, PlaylistFolder, PlaylistMembership, PlaylistTrackMetadata, StoredPlaylist};
 pub use plays::{RecentRelease, Stats, TrackStat};
 pub use server_playlists::{MirroredPlaylist, ServerPlaylist};

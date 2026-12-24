@@ -48,6 +48,8 @@ pub struct ChangeView {
     /// The form holds a value and only empty fields are filled: it cannot
     /// be marked.
     pub held: bool,
+    /// Of the works and credits, which are proposed unmarked.
+    pub classical: bool,
 }
 
 impl Change {
@@ -89,7 +91,7 @@ impl Change {
         ChangeView { key:self.key.clone(), field:self.field, label:fields::label(self.field,self.row.is_some()), track:self.row.map(|row| draft.rows[row].track.id),
             title:self.row.map(|row| draft.rows[row].track.title.clone()).unwrap_or_default(), current:cell.now.clone(),
             current_mixed:cell.mixed, proposed:proposed.to_string(), proposed_mixed:mixed, selected:self.selected,
-            invalid:self.invalid(draft), held:self.held }
+            invalid:self.invalid(draft), held:self.held, classical:CLASSICAL.contains(&self.field) }
     }
     pub fn apply(&self, draft: &mut Draft) {
         if self.restore {
@@ -324,9 +326,15 @@ impl Editor {
             for mapping in &candidate.mappings {
                 let Some(row) = draft.row(mapping.track) else { continue };
                 if self.selected_disc > 0 && release.tracks.get(mapping.index).is_none_or(|track| track.disc != self.selected_disc) { continue; }
-                plan.propose(draft, Some(row), "composers", join(&mapping.composers));
-                let title = release.tracks.get(mapping.index).map_or("", |track| track.title.as_str());
-                plan.propose(draft, Some(row), "work", chilpa_library::work_titles::proposed_work(&mapping.work, title).unwrap_or_default());
+                let track = release.tracks.get(mapping.index);
+                // What the release itself says of its works stands.
+                if track.is_none_or(|track| track.composers.is_empty()) {
+                    plan.propose(draft, Some(row), "composers", join(&mapping.composers));
+                }
+                if track.is_none_or(|track| track.work.is_empty()) {
+                    let title = track.map_or("", |track| track.title.as_str());
+                    plan.propose(draft, Some(row), "work", chilpa_library::work_titles::proposed_work(&mapping.work, title).unwrap_or_default());
+                }
             }
         }
         // What the lookup adds is judged like the rest.
@@ -821,5 +829,23 @@ impl crate::Chilpa {
         editor.choices.insert((change.key.clone(), change.value.clone()), selected);
         editor.refresh();
         true
+    }
+
+    /// Marks every work and credit the release proposes, as if each were
+    /// marked by hand. Returns how many it marked.
+    pub fn metadata_mark_classical(&mut self) -> usize {
+        let editor = &mut self.metadata;
+        if editor.state != super::State::Ready { return 0; }
+        if editor.stale { editor.rebuild_preview(); }
+        let Some(draft) = editor.draft.as_ref() else { return 0 };
+        let mut marked = 0;
+        for change in editor.changes.iter_mut().filter(|change| CLASSICAL.contains(&change.field)) {
+            if change.selected || !change.markable(draft) { continue; }
+            change.selected = true;
+            editor.choices.insert((change.key.clone(), change.value.clone()), true);
+            marked += 1;
+        }
+        editor.refresh();
+        marked
     }
 }

@@ -1,5 +1,6 @@
 use super::*;
 use super::super::draft::testing::plain;
+use super::super::worker::Done;
 
 fn candidate() -> Candidate {
     let id = "3d3207f9-c4c2-425c-a364-f359b4320805";
@@ -267,4 +268,61 @@ fn a_row_that_says_it_is_another_track_takes_nothing_even_by_hand() {
         assert!(api.metadata.changes.iter().any(|change| change.key == key), "no change {key}");
         assert!(!api.metadata_choose_change(key, true), "{key} is not this file's to take");
     }
+}
+
+fn loaded(editor: &Editor, release: Result<Release, chilpa_meta::Failure>) -> Done {
+    Done::Loaded { session: editor.session, turn: editor.lookup_turn, account_epoch: 0, release }
+}
+
+#[test]
+fn the_works_and_credits_of_a_candidate_come_from_the_whole_release() {
+    let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+    api.metadata = ready();
+    api.metadata.completing = true;
+    let mut whole = api.metadata.release.clone().unwrap();
+    whole.title = "Not taken".into();
+    whole.tracks[1].work = "Whole suite".into();
+    whole.tracks[1].conductors = vec!["Someone else".into()];
+    // The candidate's own id is one for both tracks: their place decides.
+    for (at, track) in whole.tracks.iter_mut().enumerate() { track.track_id = format!("t{at}"); }
+    let shown = api.metadata.release.as_mut().unwrap();
+    for (at, track) in shown.tracks.iter_mut().enumerate() { track.track_id = format!("t{at}"); }
+    api.metadata_take(loaded(&api.metadata, Ok(whole)));
+
+    let editor = &api.metadata;
+    assert!(!editor.completing);
+    assert_eq!(editor.release.as_ref().unwrap().title, "Found album");
+    let proposed = |key: &str| editor.changes.iter().filter(|change| change.key == key).map(|change| change.value.clone()).collect::<Vec<_>>();
+    assert_eq!(proposed("track:1:work"), ["Whole suite"], "the release's own word, once");
+    assert_eq!(proposed("track:1:conductors"), ["Someone else"]);
+    assert_eq!(proposed("track:1:composers"), ["Writer"], "what the release does not say stays beets'");
+    assert!(!marked(editor, "track:1:conductors"));
+}
+
+#[test]
+fn a_candidate_stays_when_the_rest_of_it_does_not_come() {
+    let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+    api.metadata = ready();
+    api.metadata.completing = true;
+    let before = api.metadata.changes.len();
+    api.metadata_take(loaded(&api.metadata, Err(chilpa_meta::Failure::BadId)));
+    assert!(!api.metadata.completing && api.metadata.release.is_some());
+    assert_eq!(api.metadata.changes.len(), before);
+    assert!(api.metadata.error.is_empty() && !api.metadata.notice.is_empty());
+}
+
+#[test]
+fn every_work_and_credit_is_marked_at_once_and_nothing_else_is() {
+    let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+    api.metadata = ready();
+    assert_eq!(api.metadata_mark_classical(), 2);
+    let editor = &api.metadata;
+    assert!(marked(editor, "track:1:composers") && marked(editor, "track:1:work"));
+    assert!(!marked(editor, "album:genres"));
+    assert_eq!(editor.view.lookup.changes.iter().filter(|change| change.classical).count(), 2);
+    assert!(!editor.draft.as_ref().unwrap().touched, "marking is not applying");
+    // Read again, as after an edit, they are still marked.
+    api.metadata.rebuild_preview();
+    assert!(marked(&api.metadata, "track:1:work"));
+    assert_eq!(api.metadata_mark_classical(), 0);
 }

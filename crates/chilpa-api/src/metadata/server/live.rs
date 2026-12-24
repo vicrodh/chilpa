@@ -320,7 +320,7 @@ fn save(reach: &Reach, tracks: &[EditTrack], change: impl FnOnce(&mut Draft), co
     assert!(state.writable, "the lab server takes changes: {}", state.why);
     assert!(reads.iter().all(Option::is_some), "every track was read from the server");
     let album = StoredAlbum { id: 1, title: reads[0].as_ref().unwrap().said.album.clone().unwrap_or_default(), album_artist: String::new(), year: None, artwork_path: None, track_count: tracks.len(), explicit: None };
-    let home = HomeState { home: tracks[0].home(), of: tracks[0].external_id.clone(), sidecar: None, unreadable: String::new(), xml: None };
+    let home = HomeState { home: tracks[0].home(), of: tracks[0].external_id.clone(), sidecar: None, unreadable: String::new(), xml: None, shared: false };
     let mut draft = Draft::open(&album, tracks.to_vec(), reads.into_iter().map(Option::unwrap).collect(), vec![home]);
     change(&mut draft);
     let made = plan(&draft, &state, cover, crate::now_unix()).expect("the server keeps what was changed");

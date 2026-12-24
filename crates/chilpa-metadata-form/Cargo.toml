@@ -1,0 +1,18 @@
+[package]
+name = "chilpa-metadata-form"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The sidecars laid over the files, and what the library keeps of a track.
+chilpa-library.workspace = true
+# What a file's tags say.
+chilpa-tags.workspace = true
+# The shape of an identifier of an outside catalogue.
+chilpa-meta.workspace = true
+# The names of the fields and why a value cannot be saved.
+chilpa-i18n.workspace = true
+# Discs in the order a person reads them.
+chilpa-collate.workspace = true

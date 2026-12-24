@@ -18,6 +18,8 @@ pub(super) struct Hint {
     pub isrc: String,
     pub duration_ms: u64,
     pub path: String,
+    /// What the library holds of the track, whatever its file can say.
+    pub held: chilpa_library::TrackFacts,
 }
 
 #[cfg(test)]
@@ -30,7 +32,7 @@ mod tests;
 pub(super) fn file_hint(path: &str, hint: &mut Hint, library: Option<&Library>) {
     if path.is_empty() || crate::source_opener::of_plugin(path).is_some() { return; }
     let laid = if chilpa_models::RemoteEntry::parse(path).is_some() {
-        library.and_then(|library| library.overlay_of_entry(path).ok().flatten())
+        library.and_then(|library| library.overlay_of_entry(path).ok().flatten()).map(|sidecar| sidecar.album)
     } else {
         let container = chilpa_models::inside::container_of(path).map(str::to_owned);
         let home = chilpa_library::sidecar::Home::of(path, container.as_deref());
@@ -41,12 +43,12 @@ pub(super) fn file_hint(path: &str, hint: &mut Hint, library: Option<&Library>) 
                 if let Some(artist) = snapshot.album_artist { hint.album_artist = artist; }
             }
         }
-        chilpa_library::sidecar::load(&home, path).ok().flatten()
+        chilpa_library::sidecar::load(&home, path).ok().flatten().map(|sidecar| sidecar.effective_album(&home.key(path)))
     };
-    if let Some(sidecar) = laid {
+    if let Some(album) = laid {
         use chilpa_library::sidecar::Override;
-        for (value, target) in [(&sidecar.album.musicbrainz_release_id, &mut hint.release_id),
-            (&sidecar.album.catalog_number, &mut hint.catalog_number), (&sidecar.album.album_artist, &mut hint.album_artist)] {
+        for (value, target) in [(&album.musicbrainz_release_id, &mut hint.release_id),
+            (&album.catalog_number, &mut hint.catalog_number), (&album.album_artist, &mut hint.album_artist)] {
             match value { Override::Absent => {}, Override::Cleared => target.clear(), Override::Value(value) => *target = value.clone() }
         }
     }

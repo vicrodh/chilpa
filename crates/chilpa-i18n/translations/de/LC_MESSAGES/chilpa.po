@@ -4,6 +4,33 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "Albums on a server cannot be joined here."
+msgstr "Alben auf einem Server können hier nicht zusammengefügt werden."
+
+msgid "Join as discs of one album"
+msgstr "Als CDs eines Albums zusammenfügen"
+
+msgid "Join as discs of one album…"
+msgstr "Als CDs eines Albums zusammenfügen…"
+
+msgid "Loading works and credits…"
+msgstr "Werke und Mitwirkende werden geladen…"
+
+msgid "Mark works and credits"
+msgstr "Werke und Mitwirkende markieren"
+
+msgid "The discs were saved, but they could not be joined into one album."
+msgstr "Die CDs wurden gespeichert, konnten aber nicht zu einem Album zusammengefügt werden."
+
+msgid "The works and credits of this release could not be loaded: {}"
+msgstr "Werke und Mitwirkende dieser Veröffentlichung konnten nicht geladen werden: {}"
+
+msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
+msgstr "Diese Alben liegen in verschiedenen Ordnern. Lege ihre CDs in einen gemeinsamen Ordner und scanne erneut, um sie zusammenzufügen."
+
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "Das würde das Album „{}“ in diesem Ordner aufteilen, weil die CD-Nummern nicht zusammenpassen. Wähle alle aus und füge sie zusammen oder ändere den Titel."
+
 msgid "\"{}\" brings nothing today"
 msgstr "„{}“ liefert heute nichts"
 
@@ -14343,3 +14370,9 @@ msgstr "„{}“ nimmt nur Titel aus {} auf. Um Quellen zu mischen, speichere di
 
 msgid "“{}” saved"
 msgstr "„{}“ gespeichert"
+
+msgid "Artist backgrounds"
+msgstr "Hintergründe für Künstler"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "Ein breites Bild hinter den Seiten von Künstlern, Komponisten, Dirigenten, Orchestern und Ensembles, von fanart.tv über den Proxy von Chilpa."

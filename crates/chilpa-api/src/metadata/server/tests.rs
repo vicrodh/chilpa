@@ -114,7 +114,7 @@ fn known(n: u32) -> Read {
 }
 
 fn home(sidecar: Option<Sidecar>) -> HomeState {
-    HomeState { home: Home::hosted(1, Some("al"), "remote:jellyfin/inst/t1"), of: "remote:jellyfin/inst/t1".into(), sidecar, unreadable: String::new(), xml: None }
+    HomeState { home: Home::hosted(1, Some("al"), "remote:jellyfin/inst/t1"), of: "remote:jellyfin/inst/t1".into(), sidecar, unreadable: String::new(), xml: None, shared: false }
 }
 
 fn draft(provider: &str, sidecar: Option<Sidecar>) -> Draft {

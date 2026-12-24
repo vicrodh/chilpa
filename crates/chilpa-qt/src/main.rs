@@ -26,6 +26,7 @@ use chilpa_qt_smart_lists as _;
 use chilpa_qt_slop_lists as _;
 use chilpa_qt_link as _;
 use chilpa_qt_repertoire as _;
+use chilpa_qt_backdrops as _;
 use chilpa_qt_query as _;
 use chilpa_qt_devices as _;
 use chilpa_qt_offline as _;

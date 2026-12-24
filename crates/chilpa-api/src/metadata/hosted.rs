@@ -27,7 +27,7 @@ pub(super) fn homes(lib: &Library, tracks: &[EditTrack]) -> Vec<HomeState> {
             Ok(sidecar) => (sidecar, String::new()),
             Err(why) => (None, why),
         };
-        out.push(HomeState { home, of: track.external_id.clone(), sidecar, unreadable, xml: None });
+        out.push(HomeState { home, of: track.external_id.clone(), sidecar, unreadable, xml: None, shared: false });
     }
     out
 }

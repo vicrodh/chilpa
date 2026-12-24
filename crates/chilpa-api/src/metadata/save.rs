@@ -7,12 +7,12 @@
 use super::artwork::Waiting;
 use super::check::{self, Check};
 use super::draft::{Cell, Draft, Row};
-use super::fields::{self, ALBUM, TRACK};
+use super::fields::{ALBUM, TRACK};
 use super::worker::{Done, Job};
 use super::{Editor, Mode, State};
 use crate::Chilpa;
 use chilpa_library::sidecar::{split, stage, Home, Override, Sidecar, SidecarError, StagedHome, VERSION};
-use chilpa_library::{AlbumEdit, Put, TrackEdit};
+use chilpa_metadata_form::told::edits;
 use chilpa_tags::edit::{self, Change, Cover, FileChanges, Options, Refusal, WriteError};
 use chilpa_core::sacd_xml::{self, XmlChanges};
 use std::path::PathBuf;
@@ -204,6 +204,24 @@ pub(crate) fn plan(draft: &Draft, mode: Mode, options: Options, cover: Option<Wa
                 sidecar.album.put(field.name, if cell.now.is_empty() { Override::Cleared } else { Override::Absent });
                 continue;
             }
+            // Said on each track where the folder has files of other records.
+            // What the folder already says of them all is left as it is.
+            if draft.homes[home].shared {
+                let whole = !sidecar.album.get(field.name).is_absent();
+                let mask = format!("album.{}", field.name);
+                for (i, row) in in_home(home) {
+                    let mut laid = Override::Absent;
+                    if to_the_file(row, true, field.name) {
+                        if cell.now != row.album_file[at] { put(&mut files[i], true, field.name, &cell.now); }
+                    } else {
+                        laid = over(&cell.now, &row.album_file[at]);
+                    }
+                    let track = sidecar.track_mut(&row.key);
+                    if whole && laid.is_absent() { track.file_fields.insert(mask.clone()); } else { track.file_fields.remove(&mask); }
+                    track.album.put(field.name, laid);
+                }
+                continue;
+            }
             // What every file of the home ends up saying is not laid over
             // any of them.
             let mut laid = Override::Absent;
@@ -258,14 +276,38 @@ pub(crate) fn plan(draft: &Draft, mode: Mode, options: Options, cover: Option<Wa
             }
         }
     }
-    // A file of a joined album stays in it once its tags change.
-    if mode == Mode::Files {
-        for (i, row) in draft.rows.iter().enumerate().filter(|(i, _)| !files[*i].is_empty()) {
-            let sidecar = &mut sidecars[row.home];
-            if let Some(mut kept) = sidecar.presentation(&row.key, &row.said) {
-                kept.evidence = chilpa_library::sidecar::presentation_evidence_written(&row.said, &files[i]);
-                sidecar.put_presentation(&row.key, &kept);
+    // The discs of a join say how many they are, which is what makes the
+    // library read them as one set.
+    if let Some(total) = draft.set_total() {
+        for (i, row) in draft.rows.iter().enumerate() {
+            let said = row.said.disc_total;
+            let of_the_file = to_the_file(row, false, "disc_number");
+            if of_the_file && said != Some(total) {
+                files[i].disc_total = Change::Set(total);
             }
+            let laid = if of_the_file || said == Some(total) { Override::Absent } else { Override::Value(total.to_string()) };
+            let sidecar = &mut sidecars[row.home];
+            if !laid.is_absent() || sidecar.tracks.contains_key(&row.key) {
+                sidecar.track_mut(&row.key).put("disc_total", laid);
+            }
+        }
+    }
+    // A file the folder editor joined stays in its album once its tags
+    // change, under the title and the artist it has in the form. One joined
+    // here goes by what it says from now on.
+    for (i, row) in draft.rows.iter().enumerate() {
+        let sidecar = &mut sidecars[row.home];
+        if draft.joins() {
+            sidecar.drop_presentation(&row.key);
+        } else if let Some(mut kept) = sidecar.presentation(&row.key, &row.said) {
+            for (name, value) in [("title", &mut kept.title), ("album_artist", &mut kept.artist)] {
+                let cell = draft.album_cell(name);
+                if cell.dirty() && !cell.now.is_empty() { *value = cell.now.clone(); }
+            }
+            if mode == Mode::Files && !files[i].is_empty() {
+                kept.evidence = chilpa_library::sidecar::presentation_evidence_written(&row.said, &files[i]);
+            }
+            sidecar.put_presentation(&row.key, &kept);
         }
     }
     for sidecar in &mut sidecars {
@@ -424,52 +466,6 @@ pub(crate) fn run(session: u64, plan: Plan, finished: &Sender<Done>) -> Done {
     Done::Saved { session, written }
 }
 
-/// What the library is told, for the tracks a save reached.
-pub(crate) fn project(draft: &Draft, reached: &[i64], cover: &str) -> AlbumEdit {
-    let went = |cell: &Cell| cell.materializes();
-    let set = |cell: &Cell| if went(cell) { Put::Set(cell.now.clone()) } else { Put::Keep };
-    let number = |cell: &Cell| if went(cell) { Put::Set(cell.now.parse::<u16>().ok()) } else { Put::Keep };
-    let track_cell = |row: &Row, name: &str| row.cells[fields::track(name).unwrap_or(0)].clone();
-
-    let genres = draft.album_cell("genres");
-    let date = draft.album_cell("date");
-    let label = draft.album_cell("label");
-    let tracks = draft
-        .rows
-        .iter()
-        .filter(|row| reached.contains(&row.track.id))
-        .map(|row| {
-            let recording = track_cell(row, "musicbrainz_recording_id");
-            let artists = track_cell(row, "artists");
-            let composers = track_cell(row, "composers");
-            let explicit = track_cell(row, "explicit");
-            TrackEdit {
-                id: row.track.id,
-                title: set(&track_cell(row, "title")),
-                artist: set(&track_cell(row, "artist_credit")),
-                artists: if went(&artists) { Put::Set(split(&artists.now)) } else { Put::Keep },
-                track_number: number(&track_cell(row, "track_number")),
-                disc_number: number(&track_cell(row, "disc_number")),
-                disc_subtitle: set(&track_cell(row, "disc_subtitle")),
-                work: set(&track_cell(row, "work")),
-                recording_mbid: if went(&recording) { Put::Set((!recording.now.is_empty()).then(|| recording.now.clone())) } else { Put::Keep },
-                genres: if went(genres) { Put::Set(split(&genres.now)) } else { Put::Keep },
-                composers: if went(&composers) { Put::Set(split(&composers.now)) } else { Put::Keep },
-                explicit: if went(&explicit) { Put::Set(explicit.now.parse::<bool>().ok()) } else { Put::Keep },
-            }
-        })
-        .collect();
-    AlbumEdit {
-        album_id: draft.album_id,
-        title: draft.album_cell("title").now.clone(),
-        album_artist: draft.album_cell("album_artist").now.clone(),
-        year: if went(date) { Put::Set(fields::year_of(&date.now)) } else { Put::Keep },
-        label: if went(label) { Put::Set((!label.now.trim().is_empty()).then(|| label.now.trim().to_string())) } else { Put::Keep },
-        artwork: if cover.is_empty() { Put::Keep } else { Put::Set(cover.to_string()) },
-        tracks,
-    }
-}
-
 impl Editor {
     /// Hands the worker the save `made` plans.
     fn start_save(&mut self, made: Plan) -> bool {
@@ -532,6 +528,7 @@ impl Chilpa {
             .and_then(|library| library.connection().path())
             .map(PathBuf::from)
             .unwrap_or_else(chilpa_library::Library::default_path);
+        let beside = self.metadata_set_beside();
         let editor = &mut self.metadata;
         let Some(draft) = editor.draft.as_ref() else { return false };
 
@@ -557,6 +554,9 @@ impl Chilpa {
         if editor.mode == Mode::Xml {
             let refused = super::view::xml_refused(draft);
             if !refused.is_empty() { return editor.refuse(refused); }
+        }
+        if let Some(name) = &beside {
+            return editor.refuse(chilpa_i18n::t_args("This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title.", &[name]));
         }
         let mut made = plan(draft, editor.mode, Options { id3: editor.id3, secondary_layers: editor.secondary_layers }, editor.waiting.clone(), crate::now_unix());
         for home in made.homes.iter().chain(&made.hosted) {
@@ -639,27 +639,24 @@ impl Chilpa {
         editor.refresh();
     }
 
-    /// What a save left is told to the library, and the editor is left as
-    /// it has to be after it.
+    /// What a save left is told to the library, which then reads it
+    /// (`metadata_settle`).
     pub(super) fn metadata_saved(&mut self, written: Written, failed: Option<String>) {
         let reached: Vec<i64> = written.files.iter().chain(&written.sidecars).chain(&written.xmls).copied().collect();
-        let edit = self.metadata.draft.as_ref().filter(|_| !reached.is_empty()).map(|draft| project(draft, &reached, &written.cover));
+        let edits = self.metadata.draft.as_ref().map(|draft| edits(draft, &reached, &written.cover)).unwrap_or_default();
         let now = crate::now_unix();
 
         let mut album_id = self.metadata.album_id;
         let mut told = None;
-        if let (Some(edit), Some(lib)) = (edit, self.library()) {
-            match lib.apply_edit(&edit) {
-                Ok(edited) => {
-                    album_id = edited.album_id;
-                    // Only once the library says what the sidecars say: a
-                    // sidecar written down as seen is one the next scan
-                    // skips, and it would never catch the library up.
-                    for (home, of) in &written.homes {
-                        let _ = lib.note_home(home, of, now);
+        if let (false, Some(lib)) = (edits.is_empty(), self.library()) {
+            for edit in &edits {
+                match lib.apply_edit(edit) {
+                    Ok(edited) => album_id = edited.album_id,
+                    Err(e) => {
+                        told = Some(chilpa_i18n::t_args("what was saved could not be written down in the library: {}; rescan to see it", &[&e.to_string()]));
+                        break;
                     }
                 }
-                Err(e) => told = Some(chilpa_i18n::t_args("what was saved could not be written down in the library: {}; rescan to see it", &[&e.to_string()])),
             }
         }
 
@@ -680,27 +677,8 @@ impl Chilpa {
             }
         }
 
-        // Whatever reached the library reaches its composers, off the window.
-        self.settle_composers_later();
-        let editor = &mut self.metadata;
         let nothing_landed = written.nothing() && !hosted_landed;
-        match failed.or(hosted_failed) {
-            // Nothing was written: the form is as it was, and so is the record.
-            Some(reason) if nothing_landed => {
-                editor.state = State::Ready;
-                editor.progress = (0, 0);
-                editor.error = reason;
-                editor.notice.clear();
-            }
-            outcome => {
-                // The picture the form was taken from is no longer true.
-                editor.forget();
-                editor.album_id = album_id;
-                editor.notice = if outcome.is_none() && told.is_none() { chilpa_i18n::t("the changes were saved") } else { String::new() };
-                editor.error = outcome.or(told).unwrap_or_default();
-            }
-        }
-        editor.refresh();
+        self.metadata_settle(super::settle::After { album_id, reached, homes: written.homes, failed: failed.or(hosted_failed), told, nothing_landed });
     }
 }
 
@@ -709,6 +687,7 @@ mod tests {
     use super::super::artwork::testing::picture;
     use super::super::draft::testing::*;
     use super::*;
+    use chilpa_library::Put;
 
     #[test]
     fn advisory_saves_project_all_three_states_and_fall_back_to_sidecars() {
@@ -719,7 +698,7 @@ mod tests {
             assert!(draft.set_track(1, "explicit", text));
             let made = plan(&draft, Mode::Files, options(), None, 1);
             assert_eq!(made.files[0].explicit, expected.map_or(Change::Clear, Change::Set));
-            assert_eq!(project(&draft, &[1], "").tracks[0].explicit, Put::Set(expected));
+            assert_eq!(edits(&draft, &[1], "").remove(0).tracks[0].explicit, Put::Set(expected));
             draft.rows[0].placed.retain(|field| *field != "explicit");
             let made = plan(&draft, Mode::Files, options(), None, 1);
             assert!(made.files[0].explicit.is_keep());
@@ -735,7 +714,7 @@ mod tests {
         sided.said.track_position = Some("A1".into());
         let mut stored = track(1, 101);
         stored.position = Some("A1".into());
-        let at = fields::track("track_number").unwrap();
+        let at = crate::metadata::fields::track("track_number").unwrap();
         let mut draft = Draft::open(&album(), vec![stored.clone(), track(2, 2)], vec![sided, read(2)], vec![home(None)]);
         assert_eq!(draft.rows[0].cells[at].now, "A1", "the side and place, not the number it sorts by");
         assert!(!draft.set_track(1, "track_number", "7"), "it is not typed over");
@@ -750,7 +729,7 @@ mod tests {
                 assert!(laid.track_number.is_absent(), "and no number is laid over it");
             }
         }
-        assert_eq!(project(&draft, &[1], "").tracks[0].track_number, Put::Keep, "nor does the library get one");
+        assert_eq!(edits(&draft, &[1], "").remove(0).tracks[0].track_number, Put::Keep, "nor does the library get one");
         // A file that cannot be read now shows what the library keeps.
         let unread = Draft::open(&album(), vec![stored], vec![super::super::draft::Read::default()], vec![home(None)]);
         assert_eq!(unread.rows[0].cells[at].now, "A1");
@@ -783,7 +762,7 @@ mod tests {
         second.container = first.container.clone();
         let home = super::super::draft::HomeState {
             home: Home::of("", Some("/m/disc.iso")), of: first.external_id.clone(),
-            sidecar: None, unreadable: String::new(), xml: Some(PathBuf::from("/m/disc.xml")),
+            sidecar: None, unreadable: String::new(), xml: Some(PathBuf::from("/m/disc.xml")), shared: false,
         };
         let mut draft = Draft::open(&album(), vec![first, second], vec![read(1), read(2)], vec![home]);
         draft.set_album("title", "New album");
@@ -815,6 +794,50 @@ mod tests {
         written.musicbrainz_release_id = Some(release.into());
         let kept = made.homes.iter().find_map(|home| home.sidecar.presentation("01.flac", &written));
         assert_eq!(kept.map(|kept| kept.key).as_deref(), Some("local:joined"), "the file stays in the album it was joined to");
+    }
+
+    #[test]
+    fn a_new_title_reaches_the_album_a_file_was_joined_to_and_a_join_here_ends_it() {
+        let said = read(1).said;
+        let joined = chilpa_library::sidecar::Presentation { key: "local:joined".into(), title: "Joined".into(), artist: "Them".into(),
+            evidence: chilpa_library::sidecar::presentation_evidence(&said) };
+        let mut sidecar = Sidecar::new(0);
+        sidecar.put_presentation("01.flac", &joined);
+        let mut draft = Draft::open(&album(), vec![track(1, 1)], vec![read(1)], vec![home(Some(sidecar.clone()))]);
+        assert!(draft.set_album("title", "Renamed"));
+        let made = plan(&draft, Mode::Sidecar, options(), None, 5);
+        let kept = made.homes[0].sidecar.presentation("01.flac", &said).expect("it stays joined");
+        assert_eq!((kept.title.as_str(), kept.artist.as_str()), ("Renamed", "Them"));
+
+        let other = chilpa_library::StoredAlbum { id: 2, title: "Second".into(), ..album() };
+        let set = Draft::open_set(&[(album(), 1), (other, 1)], vec![track(1, 1), track(2, 1)], vec![read(1), read(1)], vec![home(Some(sidecar))]);
+        let made = plan(&set, Mode::Sidecar, options(), None, 5);
+        assert!(made.homes[0].sidecar.presentation("01.flac", &said).is_none(), "it goes by what it says now");
+    }
+
+    #[test]
+    fn a_folder_with_files_of_another_album_says_the_album_on_each_track() {
+        let mut sidecar = Sidecar::new(0);
+        sidecar.album.label = Override::Value("Of them all".into());
+        let shared = |sidecar| super::super::draft::HomeState { shared: true, ..home(sidecar) };
+        let mut draft = Draft::open(&album(), vec![track(1, 1), track(2, 2)], vec![read(1), read(2)], vec![shared(Some(sidecar))]);
+        draft.set_album("title", "Renamed");
+        draft.set_album("label", "");
+        let made = plan(&draft, Mode::Sidecar, options(), None, 5);
+        let sidecar = &made.homes[0].sidecar;
+        assert!(sidecar.album.title.is_absent(), "it would rename the others");
+        assert_eq!(sidecar.album.label, Override::Value("Of them all".into()), "theirs still");
+        for key in ["01.flac", "02.flac"] {
+            let own = sidecar.effective_album(key);
+            assert_eq!(own.title, Override::Value("Renamed".into()));
+            assert!(!matches!(own.label, Override::Value(_)));
+        }
+        assert!(sidecar.effective_album("another.flac").title.is_absent());
+
+        let mut draft = Draft::open(&album(), vec![track(1, 1)], vec![read(1)], vec![shared(None)]);
+        draft.set_album("title", "Renamed");
+        let made = plan(&draft, Mode::Files, options(), None, 5);
+        assert_eq!(made.files[0].album, Change::Set("Renamed".into()));
     }
 
     #[test]
@@ -914,6 +937,7 @@ mod tests {
             sidecar: None,
             unreadable: String::new(),
             xml: None,
+            shared: false,
         };
         let mut draft = Draft::open(&album(), vec![track(1, 1), second], vec![read(1), read(2)], vec![home(None), other]);
         draft.set_album("title", "Renamed");
@@ -934,6 +958,7 @@ mod tests {
             sidecar: None,
             unreadable: String::new(),
             xml: None,
+            shared: false,
         };
         let mut draft = Draft::open(&album(), vec![track(1, 1), second], vec![read(1), read(2)], vec![home(None), other]);
         draft.set_track(2, "title", "Another");
@@ -962,7 +987,7 @@ mod tests {
         draft.set_track(1, "title", "Another");
         draft.set_track(1, "disc_number", "2");
         draft.set_track(1, "artists", "One; Two");
-        let edit = project(&draft, &[1, 2], "");
+        let edit = edits(&draft, &[1, 2], "").remove(0);
         assert_eq!((edit.title.as_str(), edit.album_artist.as_str()), ("A record", "Someone"));
         assert_eq!(edit.year, Put::Set(Some(1984)));
         assert_eq!(edit.artwork, Put::Keep);
@@ -975,7 +1000,7 @@ mod tests {
         assert_eq!(edit.tracks[1].title, Put::Keep);
         assert_eq!(edit.tracks[1].artists, Put::Keep);
 
-        let only = project(&draft, &[2], "/covers/new.png");
+        let only = edits(&draft, &[2], "/covers/new.png").remove(0);
         assert_eq!(only.tracks.len(), 1, "a track the save did not reach is not told");
         assert_eq!(only.artwork, Put::Set("/covers/new.png".into()));
     }

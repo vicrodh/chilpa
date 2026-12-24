@@ -22,6 +22,7 @@ pub mod qobject {
         #[qml_singleton]
         #[qproperty(i32, rev)]
         #[qproperty(i32, selected_count)]
+        #[qproperty(QString, join_key)]
         type AlbumActions = super::AlbumActionsRust;
 
         #[qinvokable] fn information(self: &AlbumActions, id: i64, rev: i32) -> QString;
@@ -77,6 +78,7 @@ pub mod qobject {
 }
 
 use crate::{app, registry};
+use chilpa_qt_kit::bridge::queue_activity;
 use cxx_qt::{CxxQtType as _, Threading as _};
 use std::pin::Pin;
 
@@ -84,6 +86,7 @@ use std::pin::Pin;
 pub struct AlbumActionsRust {
     rev: i32,
     selected_count: i32,
+    join_key: cxx_qt_lib::QString,
     /// In the order it was picked, which is the order it plays in.
     selection: Vec<i64>,
 }
@@ -146,11 +149,7 @@ impl qobject::AlbumActions {
     /// Plays, puts next or queues the record, or the selection it is in.
     fn act(&self, id: i64, act: &str, shuffled: bool) {
         let ids = self.rust().targets(id);
-        self.act_on(ids, act.to_string(), shuffled, String::new());
-    }
-
-    fn act_on(&self, ids: Vec<i64>, action: String, shuffled: bool, label: String) {
-        chilpa_qt_kit::bridge::queue_activity::albums(ids, action, shuffled, label);
+        queue_activity::albums(ids, act.to_string(), shuffled, String::new());
     }
 
     pub fn play(&self, id: i64, shuffled: bool) { self.act(id, "play", shuffled) }
@@ -158,18 +157,18 @@ impl qobject::AlbumActions {
     pub fn queue(&self, id: i64) { self.act(id, "queue", false) }
     pub fn play_many(&self, ids_json: &cxx_qt_lib::QString, shuffled: bool) {
         let ids: Vec<i64> = serde_json::from_str(&ids_json.to_string()).unwrap_or_default();
-        self.act_on(ids, "play".into(), shuffled, String::new());
+        queue_activity::albums(ids, "play".into(), shuffled, String::new());
     }
     pub fn play_later(&self, id: i64, label: &cxx_qt_lib::QString) {
         let ids = self.rust().targets(id);
-        self.act_on(ids, "later".into(), false, label.to_string());
+        queue_activity::albums(ids, "later".into(), false, label.to_string());
     }
     pub fn listen_targets_json(&self) -> cxx_qt_lib::QString {
         cxx_qt_lib::QString::from(serde_json::to_string(&app::with(|api| api.listen_targets())).unwrap_or_default())
     }
     pub fn list_action(&self, id: i64, action: &cxx_qt_lib::QString) {
         let ids = self.rust().targets(id);
-        self.act_on(ids, action.to_string(), false, String::new());
+        queue_activity::albums(ids, action.to_string(), false, String::new());
     }
 
     pub fn track_ids_json(&self, id: i64) -> cxx_qt_lib::QString {
@@ -188,6 +187,8 @@ impl qobject::AlbumActions {
     fn bump(mut self: Pin<&mut Self>) {
         let count = self.rust().selection.len() as i32;
         self.as_mut().set_selected_count(count);
+        let key = cxx_qt_lib::QString::from(chilpa_api::album_join_key(&self.rust().selection));
+        self.as_mut().set_join_key(key);
         let next = self.rev().wrapping_add(1);
         self.set_rev(next);
     }

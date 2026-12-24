@@ -4,14 +4,14 @@
 //! sidecar lays over it, and what the form holds now. A save writes a field
 //! when what the form holds is not what was in force, and nothing else.
 
-use super::fields::{self, Field, ALBUM, TRACK};
+use crate::fields::{self, Field, ALBUM, TRACK};
 use chilpa_library::sidecar::{join, Home, Override, Sidecar};
 use chilpa_library::{EditTrack, StoredAlbum};
 use chilpa_tags::edit::Snapshot;
 
 /// One field of the form.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub(crate) struct Cell {
+pub struct Cell {
     /// What was in force when the record was opened.
     start: String,
     start_mixed: bool,
@@ -27,6 +27,12 @@ pub(crate) struct Cell {
 }
 
 impl Cell {
+    /// A value worked out here and in none of the files yet: it is written
+    /// even when nobody edits it.
+    pub(crate) fn worked_out(now: String, overridden: bool) -> Self {
+        Self { unwritten: true, ..Self::of(now, overridden) }
+    }
+
     pub fn of(value: String, overridden: bool) -> Self {
         Self { start: value.clone(), now: value, overridden, ..Self::default() }
     }
@@ -60,7 +66,7 @@ impl Cell {
 
 /// What a file's tags said when the record was opened.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Read {
+pub struct Read {
     pub said: Snapshot,
     /// False when nothing could be read: what the library keeps stands in.
     pub known: bool,
@@ -70,7 +76,7 @@ pub(crate) struct Read {
 
 /// A home of the record, and the sidecar in force for it.
 #[derive(Clone, Debug)]
-pub(crate) struct HomeState {
+pub struct HomeState {
     pub home: Home,
     /// A track of it, which is what QBZ's sidecars are looked for by.
     pub of: String,
@@ -79,9 +85,13 @@ pub(crate) struct HomeState {
     pub unreadable: String,
     /// The verified external XML beside a SACD image, if there is one.
     pub xml: Option<std::path::PathBuf>,
+    /// It holds files of records that are not in the form: what is said of
+    /// the album goes on each track, and not on the whole folder.
+    pub shared: bool,
 }
 
-pub(crate) struct Row {
+#[derive(Clone, Debug)]
+pub struct Row {
     pub track: EditTrack,
     /// Which of the draft's homes is its own.
     pub home: usize,
@@ -121,13 +131,26 @@ impl Row {
     }
 }
 
-pub(crate) struct Draft {
+pub struct Draft {
     pub album_id: i64,
     pub album: Vec<Cell>,
     pub rows: Vec<Row>,
     pub homes: Vec<HomeState>,
-    /// Somebody changed something since it was opened.
+    /// Somebody changed something since it was opened, or it opened to
+    /// join records, which is a change by itself.
     pub touched: bool,
+    /// The records it holds, each with its tracks. One, except in a join.
+    pub members: Vec<Member>,
+    /// How many discs the set has once joined. `None` outside a join: what
+    /// the files say of it is left alone.
+    pub disc_total: Option<u32>,
+}
+
+/// One of the library's records in the form.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Member {
+    pub album: i64,
+    pub tracks: Vec<i64>,
 }
 
 /// An override as the form holds it: `None` when there is none, empty when
@@ -222,8 +245,26 @@ impl Draft {
     /// The form as a record opens: `reads` one per track and in their
     /// order, `homes` with every home any of the tracks lives in.
     pub fn open(album: &StoredAlbum, tracks: Vec<EditTrack>, reads: Vec<Read>, homes: Vec<HomeState>) -> Self {
+        let count = tracks.len();
+        Self::open_set(&[(album.clone(), count)], tracks, reads, homes)
+    }
+
+    /// The form of several records as the discs of one: each with how many
+    /// of `tracks` are its own, which come together and in the same order.
+    /// One record alone opens as itself. `albums` is never empty.
+    pub fn open_set(albums: &[(StoredAlbum, usize)], tracks: Vec<EditTrack>, reads: Vec<Read>, homes: Vec<HomeState>) -> Self {
+        let album = &albums[0].0;
+        let mut members: Vec<Member> = Vec::with_capacity(albums.len());
+        let mut from = 0;
+        for (album, count) in albums {
+            let to = (from + count).min(tracks.len());
+            members.push(Member { album: album.id, tracks: tracks[from..to].iter().map(|track| track.id).collect() });
+            from = to;
+        }
+        let owners: Vec<&StoredAlbum> = albums.iter().flat_map(|(album, count)| std::iter::repeat_n(album, *count)).collect();
         let mut rows: Vec<Row> = Vec::with_capacity(tracks.len());
-        for (track, read) in tracks.into_iter().zip(reads) {
+        for (at, (track, read)) in tracks.into_iter().zip(reads).enumerate() {
+            let owner = owners.get(at).copied().unwrap_or(album);
             let home = track.home();
             let at = homes.iter().position(|h| h.home == home).unwrap_or(0);
             let key = home.key(&track.external_id);
@@ -243,7 +284,7 @@ impl Draft {
                     },
                 })
                 .collect();
-            let album_file = ALBUM.iter().map(|f| album_file(f, &read, &track, album)).collect();
+            let album_file = ALBUM.iter().map(|f| album_file(f, &read, &track, owner)).collect();
             let total = |name: &str, said: Option<u32>| match over.as_ref().map(|o| o.get(name)) {
                 Some(Override::Value(value)) => value.trim().parse().unwrap_or(0),
                 Some(Override::Cleared) => 0,
@@ -280,7 +321,18 @@ impl Draft {
                 }
             })
             .collect();
-        Self { album_id: album.id, album: cells, rows, homes, touched: false }
+        let mut draft = Self { album_id: album.id, album: cells, rows, homes, touched: false, members, disc_total: None };
+        if draft.members.len() > 1 {
+            let artists: Vec<&str> = albums.iter().map(|(album, _)| album.album_artist.as_str()).collect();
+            let titles: Vec<&str> = albums.iter().map(|(album, _)| album.title.as_str()).collect();
+            draft.join(&titles, &artists);
+        }
+        draft
+    }
+
+    /// Several records are open, to be saved as the discs of one.
+    pub fn joins(&self) -> bool {
+        self.members.len() > 1
     }
 
     pub fn row(&self, track_id: i64) -> Option<usize> {
@@ -311,7 +363,7 @@ impl Draft {
         for cell in self.album.iter_mut().chain(self.rows.iter_mut().flat_map(|row| row.cells.iter_mut())) {
             cell.revert();
         }
-        self.touched = false;
+        self.touched = self.joins();
     }
 
     pub fn album_cell(&self, name: &str) -> &Cell {
@@ -340,15 +392,16 @@ impl Draft {
     }
 }
 
-#[cfg(test)]
-pub(crate) mod testing {
+/// Records to try the form with, for the tests of whoever uses it.
+#[doc(hidden)]
+pub mod testing {
     use super::*;
 
-    pub(crate) fn album() -> StoredAlbum {
+    pub fn album() -> StoredAlbum {
         StoredAlbum { id: 7, title: "A record".into(), album_artist: "Someone".into(), year: Some(1990), artwork_path: None, track_count: 2, explicit: None }
     }
 
-    pub(crate) fn track(id: i64, number: u16) -> EditTrack {
+    pub fn track(id: i64, number: u16) -> EditTrack {
         EditTrack {
             id,
             external_id: format!("/m/A record/{number:02}.flac"),
@@ -367,7 +420,7 @@ pub(crate) mod testing {
         }
     }
 
-    pub(crate) fn read(number: u32) -> Read {
+    pub fn read(number: u32) -> Read {
         Read {
             said: Snapshot {
                 title: Some(format!("Track {number}")),
@@ -389,12 +442,12 @@ pub(crate) mod testing {
         }
     }
 
-    pub(crate) fn home(sidecar: Option<Sidecar>) -> HomeState {
-        HomeState { home: Home::of("/m/A record/01.flac", None), of: "/m/A record/01.flac".into(), sidecar, unreadable: String::new(), xml: None }
+    pub fn home(sidecar: Option<Sidecar>) -> HomeState {
+        HomeState { home: Home::of("/m/A record/01.flac", None), of: "/m/A record/01.flac".into(), sidecar, unreadable: String::new(), xml: None, shared: false }
     }
 
     /// Two tracks in one folder, as their files say.
-    pub(crate) fn plain() -> Draft {
+    pub fn plain() -> Draft {
         Draft::open(&album(), vec![track(1, 1), track(2, 2)], vec![read(1), read(2)], vec![home(None)])
     }
 }
@@ -502,7 +555,7 @@ mod tests {
         let mut held = track(1, 1);
         held.external_id = "sacd:/m/disc.iso#1".into();
         held.container = Some("/m/disc.iso".into());
-        let at = HomeState { home: Home::of("", Some("/m/disc.iso")), of: held.external_id.clone(), sidecar: None, unreadable: String::new(), xml: None };
+        let at = HomeState { home: Home::of("", Some("/m/disc.iso")), of: held.external_id.clone(), sidecar: None, unreadable: String::new(), xml: None, shared: false };
         let mut draft = Draft::open(&album(), vec![held], vec![Read::default()], vec![at]);
         assert_eq!(draft.rows[0].key, "#1");
         assert!(!draft.set_track(1, "track_number", "5"));

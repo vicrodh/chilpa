@@ -12,6 +12,33 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.10\n"
 
+msgid "Albums on a server cannot be joined here."
+msgstr "伺服器上的專輯無法在此合併。"
+
+msgid "Join as discs of one album"
+msgstr "合併為同一張專輯的光碟"
+
+msgid "Join as discs of one album…"
+msgstr "合併為同一張專輯的光碟…"
+
+msgid "Loading works and credits…"
+msgstr "正在載入作品與製作人員…"
+
+msgid "Mark works and credits"
+msgstr "勾選作品與製作人員"
+
+msgid "The discs were saved, but they could not be joined into one album."
+msgstr "光碟已儲存，但無法合併為一張專輯。"
+
+msgid "The works and credits of this release could not be loaded: {}"
+msgstr "無法載入此發行版本的作品與製作人員：{}"
+
+msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
+msgstr "這些專輯位於不同的資料夾。請將光碟放在同一個資料夾並重新掃描，即可合併。"
+
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "這會拆開該資料夾中的專輯「{}」，因為光碟編號不相符。請全部選取並合併，或變更標題。"
+
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」今天沒有帶來任何內容"
 
@@ -14249,3 +14276,9 @@ msgstr "「{}」只接受來自 {} 的曲目。若要混合來源，請將曲目
 
 msgid "“{}” saved"
 msgstr "已儲存「{}」"
+
+msgid "Artist backgrounds"
+msgstr "藝人背景"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "在藝人、作曲家、指揮、管弦樂團與合奏團的頁面後方顯示寬幅圖片，圖片透過 Chilpa 的代理伺服器取自 fanart.tv。"

@@ -120,6 +120,11 @@ pub(super) fn collect(tracks: Vec<Track>) -> Vec<Part> {
                 p.folder_disc = Some(disc.number);
             }
         }
+        // An image authored on its own says it is one of one whatever set it
+        // came in: that total is no evidence against the disc a save numbered.
+        if p.tracks[0].path.starts_with(chilpa_models::inside::SACD) && p.totals == BTreeSet::from([1]) {
+            p.totals.clear();
+        }
     }
     // A numbered "Scene" inside a box is a disc even when each disc was
     // tagged as a separate album. Require another numbered scene beside it

@@ -111,4 +111,23 @@ TestCase {
         tryCompare(menu, "opened", true)
         compare(entry("metadata").enabled, true, "sidecars are allowed")
     }
+
+    function test_several_records_are_joined_from_their_menu() {
+        menu.show(7, "Record", "Artist", 0, 100, 100)
+        verify(!menu.entries.some(item => item.act === "join"), "one record has nothing to join")
+        menu.close()
+        AlbumActions.selectedIds = [7,9]
+        AlbumActions.selectedCount = 2
+        menu.show(7, "Record", "Artist", 0, 100, 100)
+        const join = menu.entries.find(item => item.act === "join")
+        compare(join.text, "Join as discs of one album…")
+        verify(join.enabled)
+        AlbumActions.selectedIds = []
+        menu.actionChosen(join)
+        compare(Navigation.went, ["metadata", "[7,9]"])
+        menu.close()
+        AlbumActions.selectedIds = [7,-9]
+        menu.show(7, "Record", "Artist", 0, 100, 100)
+        verify(!menu.entries.some(item => item.act === "join"), "a source's record is not the library's to join")
+    }
 }

@@ -3,7 +3,54 @@
 //! read for its page without loading its tracks.
 use super::Library;
 
+/// What the library knows of one track beyond its row: what its tags said,
+/// with whatever was laid over them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TrackFacts {
+    pub composers: Vec<String>,
+    /// `(role, what they played if it says, name)`, as they were credited.
+    pub roles: Vec<(String, String, String)>,
+    pub genres: Vec<String>,
+    pub work: String,
+    pub label: String,
+    pub released: String,
+}
+
 impl Library {
+    /// The facts and credits of one track. A disc image's track has no tags
+    /// of its own to read, so this is the only place that holds them.
+    pub fn track_facts(&self, track: i64) -> rusqlite::Result<TrackFacts> {
+        let names = |sql: &str| -> rusqlite::Result<Vec<String>> {
+            let mut statement = self.db.prepare_cached(sql)?;
+            let found = statement.query_map([track], |row| row.get(0))?.collect();
+            found
+        };
+        let mut facts = TrackFacts {
+            composers: names("SELECT c.name FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = ?1 ORDER BY c.id")?,
+            genres: names("SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id WHERE tg.track_id = ?1 ORDER BY g.id")?,
+            ..Default::default()
+        };
+        let row = self.db.prepare_cached("SELECT coalesce(work, ''), coalesce(label, ''), coalesce(release_date, '') FROM tracks WHERE id = ?1")?
+            .query_row([track], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)));
+        (facts.work, facts.label, facts.released) = match row {
+            Err(rusqlite::Error::QueryReturnedNoRows) => Default::default(),
+            row => row?,
+        };
+        let mut statement = self.db.prepare_cached("SELECT role, trim(role_detail), trim(name) FROM track_credits WHERE track_id = ?1 AND trim(name) <> '' ORDER BY ordering")?;
+        facts.roles = statement.query_map([track], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(facts)
+    }
+
+    /// The MusicBrainz identity the tags give a person of that name, when
+    /// they give only one.
+    pub fn person_mbid(&self, name: &str) -> rusqlite::Result<Option<String>> {
+        let mut statement = self.db.prepare_cached(
+            "SELECT lower(mbid) FROM composer_credits WHERE credit = ?1 COLLATE NOCASE AND mbid <> ''
+              UNION SELECT lower(mbid) FROM track_credits WHERE name = ?1 COLLATE NOCASE AND mbid <> '' LIMIT 2")?;
+        let found: Vec<String> = statement.query_map([name.trim()], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(<[String; 1]>::try_from(found).ok().map(|[only]| only))
+    }
+
     /// Every role the album's present tracks credit as `(role, name)`, in the
     /// order the tracks come and each person once per role.
     pub fn album_role_credits(&self, album: i64) -> rusqlite::Result<Vec<(String, String)>> {
@@ -56,6 +103,20 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_person_has_an_identity_only_while_the_tags_agree() {
+        let lib = Library::in_memory().unwrap();
+        let source = lib.source_id("local", "default").unwrap();
+        for (id, mbid) in [(1, "AAAA"), (2, "aaaa"), (3, "bbbb")] {
+            lib.connection().execute("INSERT INTO tracks(id,source_id,external_id,title,artist,added_at) VALUES (?1,?2,?3,'T','A',0)",
+                rusqlite::params![id, source, format!("{id}.flac")]).unwrap();
+            if id == 3 { assert_eq!(lib.person_mbid("johann bach").unwrap().as_deref(), Some("aaaa")); }
+            lib.connection().execute("INSERT INTO composer_credits(track_id,position,credit,mbid) VALUES (?1,0,'Johann Bach',?2)", rusqlite::params![id, mbid]).unwrap();
+        }
+        assert_eq!(lib.person_mbid("Johann Bach").unwrap(), None);
+        assert_eq!(lib.person_mbid("Nobody").unwrap(), None);
+    }
 
     #[test]
     fn an_album_lists_each_credited_role_once_in_track_order() {

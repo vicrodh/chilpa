@@ -1,0 +1,42 @@
+//! What the pictures behind a person's page borrow from the application:
+//! its network and policy, its picture cache and what its library knows.
+use crate::Chilpa;
+use chilpa_backdrops::{Backdrops, Host};
+pub use chilpa_backdrops::Request as BackdropRequest;
+use std::{path::PathBuf, sync::OnceLock};
+
+/// The toggle under Integrations. On until it is turned off.
+pub(crate) const SHOWN: &str = "integrations.artistBackgrounds";
+
+struct Lent;
+impl Host for Lent {
+    fn allowed(&self) -> bool {
+        let policy = chilpa_core::network::current();
+        !policy.offline && policy.proxy
+    }
+    fn identifies(&self) -> bool { super::allowed() }
+    fn known(&self, name: &str) -> Option<String> {
+        let library = chilpa_library::Library::open_existing(&chilpa_library::Library::default_path()).ok()?;
+        library.person_mbid(name).ok().flatten()
+    }
+    fn http(&self) -> Box<dyn chilpa_meta::Http> { Box::new(crate::metadata::worker::Network::new()) }
+    fn kept(&self, address: &str) -> Option<String> { crate::pictures::kept(address) }
+    fn keep(&self, address: &str) -> Option<String> { crate::pictures::keep_approved(address, &["fanart.tv".into()]) }
+    fn index(&self) -> PathBuf { chilpa_core::artwork_cache().join("backdrop-index.json") }
+}
+
+/// The picture behind the page of `name`, which is of the library when `own`
+/// says so; `done` gets its path on disk, off
+/// the caller's thread. Dropping the request cancels it.
+pub fn request_backdrop(name: &str, id: &str, own: bool, done: impl FnOnce(String) + Send + 'static) -> Option<BackdropRequest> {
+    static BACKDROPS: OnceLock<Backdrops> = OnceLock::new();
+    BACKDROPS.get_or_init(|| Backdrops::new(Box::new(Lent))).request(name, id, own, done)
+}
+
+impl Chilpa {
+    pub(crate) fn backdrops_setting(&mut self, key: &str, value: &str) -> bool {
+        if key != SHOWN || !matches!(value, "true" | "false") { return false; }
+        self.remember_preference(key, value);
+        true
+    }
+}

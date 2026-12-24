@@ -242,8 +242,11 @@ impl Library {
                 tx.execute("UPDATE tracks SET album_id = ?2 WHERE id = ?1", params![id, to])?;
             }
             let left: i64 = tx.query_row("SELECT count(*) FROM tracks WHERE album_id = ?1", params![from], |r| r.get(0))?;
+            let here: i64 = tx.query_row("SELECT count(*) FROM tracks WHERE album_id = ?1 AND present = 1", params![from], |r| r.get(0))?;
+            // A record left with only files that are away is no longer on any
+            // screen: its rating and its favorite go with what is here.
+            if here == 0 { super::album_marks::carry(&tx, from, to)?; }
             if left == 0 {
-                super::album_marks::carry(&tx, from, to)?;
                 // What the record that goes knew and the one that stays did not.
                 tx.execute(
                     "UPDATE albums SET
@@ -491,6 +494,22 @@ mod tests {
         assert!(lib.favorite_albums().unwrap().contains(&1), "which keeps its favorite");
         assert_eq!(plays(&lib, out.album_id), 2);
         assert_eq!(plays(&lib, 1), 0);
+    }
+
+    #[test]
+    fn what_is_here_takes_the_favorite_and_the_rating_from_what_is_away() {
+        let lib = shelf();
+        lib.db.execute("INSERT INTO tags (id, name, created_at) VALUES (9, 'Mine', 1)", []).unwrap();
+        lib.db.execute("INSERT INTO album_tags (tag_id, album_id, origin, added_at) VALUES (9, 1, 'hand', 1)", []).unwrap();
+        let out = lib.apply_edit(&edit(1, "First, corrected", &[1, 2])).unwrap();
+        assert!(lib.favorite_albums().unwrap().contains(&out.album_id));
+        let tags: i64 = lib.db.query_row("SELECT count(*) FROM album_tags WHERE album_id = ?1", [out.album_id], |r| r.get(0)).unwrap();
+        assert_eq!(tags, 1);
+
+        // Some of it is still here: the record keeps what is its own.
+        let lib = shelf();
+        let out = lib.apply_edit(&edit(1, "First, corrected", &[1])).unwrap();
+        assert!(!lib.favorite_albums().unwrap().contains(&out.album_id));
     }
 
     #[test]

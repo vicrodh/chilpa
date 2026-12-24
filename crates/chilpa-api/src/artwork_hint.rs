@@ -17,7 +17,7 @@ impl Reader {
         let home = chilpa_library::sidecar::Home::of(&track.external_id, None);
         if let Some(sidecar) = chilpa_library::sidecar::load(&home, &track.external_id).ok().flatten() {
             use chilpa_library::sidecar::Override;
-            match sidecar.album.musicbrainz_release_id { Override::Absent => {}, Override::Cleared => release.clear(), Override::Value(value) => release = value }
+            match sidecar.effective_album(&home.key(&track.external_id)).musicbrainz_release_id { Override::Absent => {}, Override::Cleared => release.clear(), Override::Value(value) => release = value }
         }
         json!({"release_id":release}).to_string()
     }

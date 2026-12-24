@@ -28,6 +28,8 @@ pub mod qobject {
 
         /// Zero as the track opens the record on its first.
         #[qinvokable] fn open_album(self: Pin<&mut MetadataEditor>, album_id: i64, focus_track: i64) -> bool;
+        /// Opens several records, a JSON list of ids, as the discs of one.
+        #[qinvokable] fn open_albums(self: Pin<&mut MetadataEditor>, ids_json: &QString) -> bool;
         #[qinvokable] fn close(self: Pin<&mut MetadataEditor>);
         /// The whole view, as JSON.
         #[qinvokable] fn document(self: &MetadataEditor, rev: i32) -> QString;
@@ -49,6 +51,8 @@ pub mod qobject {
         #[qinvokable] fn probe_beets(self: Pin<&mut MetadataEditor>) -> bool;
         #[qinvokable] fn cancel_lookup(self: Pin<&mut MetadataEditor>);
         #[qinvokable] fn choose_change(self: Pin<&mut MetadataEditor>, key: &QString, selected: bool) -> bool;
+        /// Marks every work and credit proposed.
+        #[qinvokable] fn mark_classical(self: Pin<&mut MetadataEditor>) -> i32;
         #[qinvokable] fn search(self: Pin<&mut MetadataEditor>) -> bool;
         #[qinvokable] fn load(self: Pin<&mut MetadataEditor>, hit: i32) -> bool;
         #[qinvokable] fn select_disc(self: Pin<&mut MetadataEditor>, disc: i32) -> bool;
@@ -97,6 +101,10 @@ pub struct MetadataEditorRust {
 
 impl qobject::MetadataEditor {
     pub fn open_album(self: Pin<&mut Self>, album_id: i64, focus_track: i64) -> bool { self.then(|api| api.metadata_open(album_id, focus_track)) }
+    pub fn open_albums(self: Pin<&mut Self>, ids_json: &QString) -> bool {
+        let ids: Vec<i64> = serde_json::from_str(&ids_json.to_string()).unwrap_or_default();
+        self.then(|api| api.metadata_open_set(&ids, 0))
+    }
     pub fn close(self: Pin<&mut Self>) { self.then(|api| api.metadata_close()) }
     pub fn document(&self, _rev: i32) -> QString { QString::from(&app::with(|api| serde_json::to_string(api.metadata_view()).unwrap_or_else(|_| "{}".into()))) }
     pub fn set_album(self: Pin<&mut Self>, name: &QString, value: &QString) -> bool { let (name, value) = (name.to_string(), value.to_string()); self.then(|api| api.metadata_set_album(&name, &value)) }
@@ -113,6 +121,7 @@ impl qobject::MetadataEditor {
     pub fn probe_beets(self: Pin<&mut Self>) -> bool { self.then(|api| api.metadata_probe_beets()) }
     pub fn cancel_lookup(self: Pin<&mut Self>) { self.then(|api| api.metadata_cancel_lookup()) }
     pub fn choose_change(self: Pin<&mut Self>, key: &QString, selected: bool) -> bool { let key = key.to_string(); self.then(|api| api.metadata_choose_change(&key, selected)) }
+    pub fn mark_classical(self: Pin<&mut Self>) -> i32 { self.then(|api| api.metadata_mark_classical() as i32) }
     pub fn search(self: Pin<&mut Self>) -> bool { self.then(|api| api.metadata_search()) }
     pub fn load(self: Pin<&mut Self>, hit: i32) -> bool { self.then(|api| api.metadata_load(hit.max(0) as usize)) }
     pub fn select_disc(self: Pin<&mut Self>, disc: i32) -> bool {
@@ -169,7 +178,7 @@ impl qobject::MetadataEditor {
     fn sync(mut self: Pin<&mut Self>) {
         let (rev, state, waiting) = app::with(|api| {
             let view = api.metadata_view();
-            (view.rev as i32, view.state, view.state != "closed" && (view.lookup.searching || view.lookup.loading || view.lookup.beets_busy || view.artwork.searching || view.artwork.loading))
+            (view.rev as i32, view.state, view.state != "closed" && (view.lookup.searching || view.lookup.loading || view.lookup.completing || view.lookup.beets_busy || view.artwork.searching || view.artwork.loading))
         });
         let (open, saving) = (state != "closed", state == "saving");
         let was_saving = std::mem::replace(&mut self.as_mut().rust_mut().saving, saving);
@@ -212,6 +221,21 @@ impl cxx_qt::Initialize for qobject::MetadataEditor {
 thread_local! {
     /// The editor's thread, for whoever has to ask it something.
     static THREAD: std::cell::RefCell<Option<cxx_qt::CxxQtThread<qobject::MetadataEditor>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Opens the editor on a track of a record before its screen shows. A
+/// record already open keeps what was typed into it; the screen asks before
+/// another's changes are lost.
+pub fn open_on(album: i64, track: i64) {
+    ask(move |editor| {
+        let kept = app::with(|api| {
+            let view = api.metadata_view();
+            view.state != "closed" && (view.album_id == album || view.dirty)
+        });
+        if !kept {
+            editor.open_album(album, track);
+        }
+    });
 }
 
 /// Queues `f` on the editor, from another object: a list of tracks opening

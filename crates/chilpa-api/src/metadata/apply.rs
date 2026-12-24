@@ -192,7 +192,12 @@ impl Chilpa {
             let release = super::beets::release(candidate);
             editor.beets.selected = Some(hit);
             editor.release = Some(release); editor.selected_disc = 0;
-            editor.error.clear(); editor.notice.clear(); editor.rebuild_preview(); editor.refresh();
+            editor.error.clear(); editor.notice.clear(); editor.rebuild_preview();
+            // beets says little of the works and nothing of who performs.
+            editor.next_lookup();
+            let job = Job::Load { session: editor.session, turn: editor.lookup_turn, provider, id, stop: editor.load_stop.clone() };
+            editor.completing = editor.ask(job);
+            editor.refresh();
             return true;
         }
         editor.next_lookup();

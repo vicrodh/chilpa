@@ -19,6 +19,7 @@ QtObject {
     property var technicalOf: ({})
     function technical(id, revision) { return JSON.stringify(technicalOf[id] || {}) }
     property var selectedIds: []
+    property string joinKey: selectedIds.length > 1 && selectedIds.every(id => id > 0) ? JSON.stringify(selectedIds) : ""
     function selected(id, revision) { return selectedIds.indexOf(id) >= 0 }
     property double playedId: 0
     function play(id, shuffled) { playedId = id }

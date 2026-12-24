@@ -12,7 +12,7 @@ const MOST_VALUES: usize = 64;
 const LONGEST_VALUE: usize = 512;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Kind {
+pub enum Kind {
     /// A text of up to that many characters.
     Text(usize),
     List,
@@ -30,7 +30,7 @@ pub(crate) enum Kind {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Field {
+pub struct Field {
     pub name: &'static str,
     pub kind: Kind,
     /// It cannot be left empty.
@@ -42,7 +42,7 @@ const fn field(name: &'static str, kind: Kind, required: bool) -> Field {
 }
 
 /// A record's fields, in the order they are shown.
-pub(crate) const ALBUM: [Field; 15] = [
+pub const ALBUM: [Field; 15] = [
     field("title", Kind::Text(512), true),
     field("album_artist", Kind::Text(512), true),
     field("album_artists", Kind::List, false),
@@ -61,7 +61,7 @@ pub(crate) const ALBUM: [Field; 15] = [
 ];
 
 /// A track's.
-pub(crate) const TRACK: [Field; 31] = [
+pub const TRACK: [Field; 31] = [
     field("title", Kind::Text(512), true),
     field("artist_credit", Kind::Text(512), true),
     field("artists", Kind::List, false),
@@ -95,17 +95,17 @@ pub(crate) const TRACK: [Field; 31] = [
     field("replaygain_track_peak", Kind::Peak, false),
 ];
 
-pub(crate) fn album(name: &str) -> Option<usize> {
+pub fn album(name: &str) -> Option<usize> {
     ALBUM.iter().position(|f| f.name == name)
 }
 
-pub(crate) fn track(name: &str) -> Option<usize> {
+pub fn track(name: &str) -> Option<usize> {
     TRACK.iter().position(|f| f.name == name)
 }
 
 /// Whether a field's values can have text replaced in them: words, and the
 /// words of a list. Numbers, dates and identifiers cannot.
-pub(crate) fn replaceable(kind: Kind) -> bool {
+pub fn replaceable(kind: Kind) -> bool {
     matches!(kind, Kind::Text(_) | Kind::List)
 }
 
@@ -113,7 +113,7 @@ pub(crate) fn replaceable(kind: Kind) -> bool {
 /// it is `find`, ignoring the spaces around it; otherwise every occurrence
 /// is replaced. `case` tells capitals apart. Letters are compared one by one,
 /// so no character is ever cut in half.
-pub(crate) fn substitute(text: &str, find: &str, to: &str, whole: bool, case: bool) -> String {
+pub fn substitute(text: &str, find: &str, to: &str, whole: bool, case: bool) -> String {
     if find.is_empty() {
         return text.to_string();
     }
@@ -141,7 +141,7 @@ pub(crate) fn substitute(text: &str, find: &str, to: &str, whole: bool, case: bo
     out
 }
 
-pub(crate) fn label(name: &str, of_track: bool) -> String {
+pub fn label(name: &str, of_track: bool) -> String {
     let label = match name {
         "title" if of_track => chilpa_i18n::mark("Title"), "title" => chilpa_i18n::mark("Album"), "album_artist" => chilpa_i18n::mark("Album artist"), "album_artists" => chilpa_i18n::mark("Album artists"),
         "compilation" => chilpa_i18n::mark("Compilation"), "date" => chilpa_i18n::mark("Date"), "genres" => chilpa_i18n::mark("Genres"), "catalog_number" => chilpa_i18n::mark("Catalog number"), "label" => chilpa_i18n::mark("Label"),
@@ -168,7 +168,7 @@ pub(crate) fn label(name: &str, of_track: bool) -> String {
 }
 
 /// What somebody typed, as it is kept.
-pub(crate) fn normalize(kind: Kind, text: &str) -> String {
+pub fn normalize(kind: Kind, text: &str) -> String {
     match kind {
         Kind::Text(_) | Kind::Date | Kind::Number | Kind::Digits | Kind::Advisory => text.trim().to_string(),
         Kind::List => join(&split(text)),
@@ -196,7 +196,7 @@ fn fraction(text: &str) -> Option<f64> {
 
 /// Whether two values say the same. Two lists do in any order and any case,
 /// and an id in any case.
-pub(crate) fn same(kind: Kind, a: &str, b: &str) -> bool {
+pub fn same(kind: Kind, a: &str, b: &str) -> bool {
     match kind {
         Kind::Uuid => a.trim().eq_ignore_ascii_case(b.trim()),
         Kind::List | Kind::UuidList => {
@@ -212,7 +212,7 @@ pub(crate) fn same(kind: Kind, a: &str, b: &str) -> bool {
 }
 
 /// A year, a year and a month, or a whole day.
-pub(crate) fn is_date(text: &str) -> bool {
+pub fn is_date(text: &str) -> bool {
     let bytes = text.as_bytes();
     if !matches!(bytes.len(), 4 | 7 | 10) {
         return false;
@@ -232,7 +232,7 @@ pub(crate) fn is_date(text: &str) -> bool {
 }
 
 /// The year a date starts with.
-pub(crate) fn year_of(date: &str) -> Option<i32> {
+pub fn year_of(date: &str) -> Option<i32> {
     is_date(date).then(|| date.get(..4)?.parse().ok()).flatten()
 }
 
@@ -242,7 +242,7 @@ fn is_uuid(text: &str) -> bool {
 
 /// Why a value cannot be saved, in the user's language. Empty when it can.
 /// `of_a_track` says whose field it is, for the words of what is missing.
-pub(crate) fn invalid(field: &Field, of_a_track: bool, value: &str) -> String {
+pub fn invalid(field: &Field, of_a_track: bool, value: &str) -> String {
     if value.is_empty() {
         if !field.required {
             return String::new();

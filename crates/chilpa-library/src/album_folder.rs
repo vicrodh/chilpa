@@ -6,7 +6,7 @@
 //! a compilation are one record. A folder whose name only ends in a disc,
 //! like "Now 75 - CD1", is a record of its own and not a disc of one.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// A folder name that may identify one disc of a set.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -105,6 +105,9 @@ pub fn disc_title(dir: &Path) -> Option<String> {
 /// names its disc from one that only numbers it.
 pub fn without_disc(title: &str) -> String {
     let trimmed = title.trim();
+    if let Some(rest) = without_disc_of(trimmed) {
+        return rest;
+    }
     for (open, close) in [('(', ')'), ('[', ']')] {
         if let (true, Some(start)) = (trimmed.ends_with(close), trimmed.rfind(open)) {
             if is_disc_designator(trimmed[start + 1..trimmed.len() - 1].trim()) {
@@ -117,15 +120,90 @@ pub fn without_disc(title: &str) -> String {
         let marker = matches!(word.to_lowercase().as_str(), "disc" | "disk" | "cd");
         // "Disc 2" alone is left with nothing: it never was a title.
         if marker && number.chars().all(|c| c.is_ascii_digit()) {
-            return rest.join(" ");
+            return rest.join(" ").trim_end_matches([':', ',']).trim_end().to_owned();
         }
     }
     if let [rest @ .., last] = tokens.as_slice() {
         if !rest.is_empty() && is_disc_designator(last) {
-            return rest.join(" ");
+            return rest.join(" ").trim_end_matches([':', ',']).trim_end().to_owned();
         }
     }
     trimmed.to_owned()
+}
+
+/// "Box: Disc 1 of 2", "Box (CD 1/2)" and "Box - Disc 2 de 3" are "Box".
+/// `None` when the title does not end in a disc and how many there are.
+fn without_disc_of(title: &str) -> Option<String> {
+    let (body, open) = match title.chars().last()? {
+        ')' => (&title[..title.len() - 1], Some('(')),
+        ']' => (&title[..title.len() - 1], Some('[')),
+        _ => (title, None),
+    };
+    let ends = |text: &str| {
+        let head = text.trim_end_matches(|c: char| c.is_ascii_digit());
+        text[head.len()..].parse::<u16>().ok().map(|number| (head.len(), number))
+    };
+    let (at, total) = ends(body)?;
+    let head = body[..at].trim_end();
+    let before = head.strip_suffix('/').or_else(|| {
+        let word = head.rsplit(char::is_whitespace).next()?;
+        // The number stands apart from the word: "Disc 1 of 2".
+        (matches!(word.to_lowercase().as_str(), "of" | "de") && at > head.len()).then(|| &head[..head.len() - word.len()])
+    })?;
+    let (at, number) = ends(before.trim_end())?;
+    if number == 0 || number > total {
+        return None;
+    }
+    let head = before[..at].trim_end();
+    let word = head.rsplit(|c: char| !c.is_alphabetic()).next()?;
+    if !matches!(word.to_lowercase().as_str(), "disc" | "disk" | "cd") {
+        return None;
+    }
+    let mut rest = head[..head.len() - word.len()].trim_end();
+    if let Some(open) = open {
+        rest = rest.strip_suffix(open)?.trim_end();
+    }
+    Some(rest.trim_end_matches([':', '-', ',', '\u{2013}', '\u{2014}']).trim_end().to_owned())
+}
+
+/// The folder a track's set of discs is read from: above its disc folder
+/// when it is in one. Two records can be the discs of one only when theirs
+/// is the same, which is the question the assembler asks.
+pub fn set_folder(external_id: &str) -> PathBuf {
+    let inside = chilpa_models::inside::container_of(external_id);
+    let folder = Path::new(inside.unwrap_or(external_id)).parent().unwrap_or(Path::new("")).to_path_buf();
+    if disc_folder(&folder).is_none() && inside.is_some() {
+        return folder;
+    }
+    let mut set = folder.parent().unwrap_or(Path::new("")).to_path_buf();
+    while disc_folder(&set).is_some_and(|disc| !disc.needs_confirmation) {
+        let Some(above) = set.parent() else { break };
+        set = above.to_path_buf();
+    }
+    set
+}
+
+/// The disc a track's folder names, or the image or file itself does:
+/// "Box/CD 2/01.flac" and "Box/Disc 2.iso" are both the second.
+pub fn disc_number(external_id: &str) -> Option<u16> {
+    let inside = chilpa_models::inside::container_of(external_id);
+    let file = Path::new(inside.unwrap_or(external_id));
+    let named = |path: &Path| disc_folder(path).map(|disc| disc.number);
+    file.parent().and_then(named).or_else(|| inside.and_then(|_| named(&file.with_extension(""))))
+}
+
+/// The disc a record's title ends in: two for "Box (Disc 2)" and for "Box:
+/// Disc 2 of 3".
+pub fn title_disc(title: &str) -> Option<u16> {
+    let title = title.trim();
+    if without_disc(title) == title {
+        return None;
+    }
+    let mut numbers = title.rsplit(|c: char| !c.is_ascii_digit()).filter(|run| !run.is_empty());
+    if without_disc_of(title).is_some() {
+        numbers.next();
+    }
+    numbers.next()?.parse().ok().filter(|number| *number > 0)
 }
 
 /// "Disc 2", "disc02", "CD-3": a disc word and its number, nothing else.
@@ -187,8 +265,37 @@ mod tests {
 
     #[test]
     fn a_title_loses_the_disc_it_ends_in() {
-        for title in ["Box (Disc 2)", "Box [CD2]", "Box - Disc 2", "Box \u{2013} CD 2", "Box Disc2", "Box disk 03", " Box (disc 1) "] {
+        for title in ["Box (Disc 2)", "Box [CD2]", "Box - Disc 2", "Box \u{2013} CD 2", "Box Disc2", "Box disk 03", "Box: Disc 2", "Box, CD2", " Box (disc 1) "] {
             assert_eq!(without_disc(title), "Box", "{title}");
+        }
+        for title in ["Box: Disc 1 of 2", "Box (Disc 1 of 2)", "Box [CD 2/2]", "Box Disc 1/2", "Box - disk 2 de 3", "Box, CD1/2"] {
+            assert_eq!(without_disc(title), "Box", "{title}");
+        }
+        assert_eq!(without_disc("J.S.Bach: The Four Orchestral Suites: Disc 1 of 2"), "J.S.Bach: The Four Orchestral Suites");
+        for title in ["Disc 3 of 2 Box", "Box 1 of 2", "Best of 2", "Disc World 1/2", "Box Disc 3 of 2", "1/2", "(1 of 2)"] {
+            assert_eq!(without_disc(title), title, "{title}");
+        }
+    }
+
+    #[test]
+    fn a_set_is_read_from_the_folder_its_discs_share() {
+        let of = |path: &str| set_folder(path).display().to_string();
+        assert_eq!(of("sacd:/m/Box/Disc 1/a.iso#1"), of("sacd:/m/Box/Disc 2/b.iso#1"));
+        assert_eq!(of("sacd:/m/Box/a.iso#1"), of("sacd:/m/Box/b.iso#1"));
+        assert_ne!(of("sacd:/m/One/a.iso#1"), of("sacd:/m/Two/b.iso#1"), "images in unrelated folders");
+        assert_eq!(of("/m/Box/CD1/01.flac"), of("/m/Box/CD 2/01.flac"));
+        assert_ne!(of("/m/Box/CD1/01.flac"), of("/m/Other/CD2/01.flac"));
+    }
+
+    #[test]
+    fn a_disc_is_numbered_by_its_folder_its_image_or_its_title() {
+        for (path, number) in [("/m/Box/CD 2/01.flac", Some(2)), ("sacd:/m/Box/Disc 3/a.iso#1", Some(3)), ("sacd:/m/Box/Disc 2.iso#1", Some(2)),
+            ("sacd:/m/Box/a.iso#1", None), ("/m/Box/01.flac", None), ("/m/Box/CD 01.flac", None)] {
+            assert_eq!(disc_number(path), number, "{path}");
+        }
+        for (title, number) in [("Box: Disc 2 of 3", Some(2)), ("Box (CD 1/2)", Some(1)), ("Box 7 (Disc 2)", Some(2)), ("Box Disc03", Some(3)),
+            ("Box 2", None), ("Box", None), ("", None)] {
+            assert_eq!(title_disc(title), number, "{title}");
         }
     }
 

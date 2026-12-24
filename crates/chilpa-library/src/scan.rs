@@ -173,6 +173,9 @@ pub fn scan_root(lib: &Library, root: &Path) -> rusqlite::Result<ScanReport> {
 /// The root a library track `t` was scanned from, as SQL.
 pub(crate) const ROOT_OF: &str = "(SELECT r.path FROM scanned_files sf JOIN roots r ON r.id=sf.root_id WHERE sf.track_id=t.id LIMIT 1)";
 
+mod saved;
+pub use saved::{assemble_saved, settle_saved};
+
 /// Reconcile one already indexed file after an explicit metadata write. This
 /// never imports an external file, prunes a root, or opens another media file.
 /// The caller assembles releases once after the batch has reconciled its files.

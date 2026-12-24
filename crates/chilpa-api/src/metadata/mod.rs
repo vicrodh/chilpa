@@ -13,20 +13,21 @@ pub(crate) use apply::said as failure_message;
 mod artwork;
 pub(crate) mod beets;
 mod check;
-mod draft;
 mod drop;
-pub(crate) mod fields;
+pub(crate) use chilpa_metadata_form::{draft, fields};
 mod hosted;
 mod preview;
 mod save;
 mod substitute;
 pub use substitute::ReplaceField;
 mod server;
+mod settle;
 pub mod view;
 pub(crate) mod worker;
 
 use crate::Chilpa;
 use chilpa_meta::{Hit, Provider, Release};
+use chilpa_metadata_form::joined::Apart;
 use chilpa_tags::edit::{Id3Version, Layers};
 use draft::Draft;
 use std::sync::Arc;
@@ -94,7 +95,9 @@ pub(crate) struct Editor {
     album_id: i64,
     focus: i32,
     focus_track: i64,
-    album: Option<chilpa_library::StoredAlbum>,
+    /// The records opened, each with how many tracks. More than one is a
+    /// join.
+    albums: Vec<(chilpa_library::StoredAlbum, usize)>,
     draft: Option<Draft>,
     layers: Layers,
     mode: Mode,
@@ -119,6 +122,9 @@ pub(crate) struct Editor {
     decisions: u64,
     searching: bool,
     loading: bool,
+    /// The release shown came from beets, which says little of its works:
+    /// the rest of it is being loaded.
+    completing: bool,
     hits: Vec<Hit>,
     release: Option<Release>,
     selected_disc: u16,
@@ -132,6 +138,8 @@ pub(crate) struct Editor {
     /// The homes on a server a save is going to write once the worker has
     /// landed the rest.
     pending_hosted: Vec<save::HomePlan>,
+    /// A save the library is still reading.
+    after: Option<settle::After>,
     /// A save that waits for its check, and the check.
     check: Option<(check::Check, save::Plan)>,
     /// The server of a record on one: what it lets be done.
@@ -164,7 +172,7 @@ impl Default for Editor {
             album_id: 0,
             focus: -1,
             focus_track: 0,
-            album: None,
+            albums: Vec::new(),
             draft: None,
             layers: Layers::default(),
             mode: Mode::Sidecar,
@@ -183,6 +191,7 @@ impl Default for Editor {
             decisions: 0,
             searching: false,
             loading: false,
+            completing: false,
             hits: Vec::new(),
             release: None,
             selected_disc: 0,
@@ -193,6 +202,7 @@ impl Default for Editor {
             waiting: None,
             cover: String::new(),
             pending_hosted: Vec::new(),
+            after: None,
             check: None,
             server: None,
             server_access: None,
@@ -244,6 +254,7 @@ impl Editor {
     }
 
     fn stop_load(&mut self) {
+        self.completing = false;
         self.load_stop.store(true, std::sync::atomic::Ordering::Release);
         self.load_stop = Arc::default();
     }
@@ -257,7 +268,7 @@ impl Editor {
         self.stop_load();
         self.state = State::Closed;
         self.draft = None;
-        self.album = None;
+        self.albums.clear();
         self.layers = Layers::default();
         self.mode = Mode::Sidecar;
         self.id3 = Id3Version::V24;
@@ -273,6 +284,7 @@ impl Editor {
         self.waiting = None;
         self.cover.clear();
         self.pending_hosted.clear();
+        self.after = None;
         self.check = None;
         self.server = None;
         self.progress = (0, 0);
@@ -328,18 +340,26 @@ impl Chilpa {
     /// Opens a record in the editor. `focus_track` is the track to show
     /// first, or zero.
     pub fn metadata_open(&mut self, album_id: i64, focus_track: i64) -> bool {
+        self.metadata_open_set(&[album_id], focus_track)
+    }
+
+    /// Opens several records as the discs of one: a save joins them. One
+    /// alone opens as itself.
+    pub fn metadata_open_set(&mut self, ids: &[i64], focus_track: i64) -> bool {
         if self.metadata.saving() {
             return false;
         }
-        let found = self.library().map(|lib| (lib.album(album_id).ok().flatten(), lib.edit_tracks(album_id).unwrap_or_default()));
-        let (album, tracks) = match found {
-            None => {
-                let why = self.now.error.clone();
+        let (albums, tracks) = match self.metadata_records(ids) {
+            Ok(found) => found,
+            Err(why) => {
+                // What was open is not what was asked for: it does not stay
+                // under the reason.
+                self.metadata.forget();
+                self.metadata.album_id = ids.first().copied().unwrap_or(0);
                 return self.metadata.refuse(why);
             }
-            Some((Some((album, _)), tracks)) if !tracks.is_empty() => (album, tracks),
-            Some(_) => return self.metadata.refuse(chilpa_i18n::t("none of that record's files are here now")),
         };
+        let Some((album, _)) = albums.first().cloned() else { return false };
         // What the worker would read beside a file is read from the library
         // for a record on a server, here, where the library is.
         let hosted = self.library().map(|lib| hosted::homes(lib, &tracks)).unwrap_or_default();
@@ -359,10 +379,10 @@ impl Chilpa {
         let editor = &mut self.metadata;
         editor.forget();
         editor.state = State::Opening;
-        editor.album_id = album_id;
+        editor.album_id = album.id;
         editor.focus_track = focus_track;
         editor.cover = album.artwork_path.clone().unwrap_or_default();
-        editor.album = Some(album);
+        editor.albums = albums;
         editor.provider = chosen;
         editor.beets.runtime = beets_runtime;
         editor.beets.enabled = beets_enabled;
@@ -377,6 +397,30 @@ impl Chilpa {
         }
         editor.refresh();
         true
+    }
+
+    /// The records asked for and their tracks, or why they do not open. It
+    /// stops at the first that cannot be one with those before it.
+    fn metadata_records(&mut self, ids: &[i64]) -> Result<(Vec<(chilpa_library::StoredAlbum, usize)>, Vec<chilpa_library::EditTrack>), String> {
+        let mut albums: Vec<(chilpa_library::StoredAlbum, usize)> = Vec::new();
+        let mut tracks: Vec<chilpa_library::EditTrack> = Vec::new();
+        for id in ids {
+            if albums.iter().any(|(album, _)| album.id == *id) { continue; }
+            let found = self.library().map(|lib| (lib.album(*id).ok().flatten(), lib.edit_tracks(*id).unwrap_or_default()));
+            let Some((album, own)) = found else { return Err(self.now.error.clone()) };
+            let Some((album, _)) = album.filter(|_| !own.is_empty()) else {
+                return Err(chilpa_i18n::t("none of that record's files are here now"));
+            };
+            if let Some(first) = tracks.first() {
+                chilpa_metadata_form::joined::joinable(own.iter().chain([first])).map_err(|why| match why {
+                    Apart::Hosted => chilpa_i18n::t("Albums on a server cannot be joined here."),
+                    Apart::Folders => chilpa_i18n::t("These albums are in different folders. Put their discs in one folder and rescan to join them."),
+                })?;
+            }
+            albums.push((album, own.len()));
+            tracks.extend(own);
+        }
+        Ok((albums, tracks))
     }
 
     /// Closes the editor without saving. Not while a save is running.
@@ -523,7 +567,7 @@ impl Chilpa {
         &self.metadata.view
     }
 
-    fn metadata_take(&mut self, done: Done) {
+    fn metadata_take(&mut self, mut done: Done) {
         if done.session() != self.metadata.session {
             artwork::discard(&done);
             return;
@@ -535,17 +579,18 @@ impl Chilpa {
             _=>true,
         };
         if !current_account {
-            match &done {Done::Found {..}=>self.metadata.searching=false,Done::Loaded {..}=>self.metadata.loading=false,
+            match &done {Done::Found {..}=>self.metadata.searching=false,Done::Loaded {..}=>{self.metadata.loading=false;self.metadata.completing=false}
                 Done::Candidates {..}=>self.metadata.artwork_searching=false,_=>{}}
             artwork::discard(&done);
             self.metadata.refuse(chilpa_i18n::t("The Discogs account changed. Search again."));
             return;
         }
+        if let Done::Opened { homes, .. } = &mut done { self.metadata_shared_homes(homes); }
         let editor = &mut self.metadata;
         match done {
             Done::Opened { reads, homes, layers, tracks, server, .. } => {
-                let Some(album) = editor.album.as_ref() else { return };
-                let draft = Draft::open(album, tracks, reads, homes);
+                if editor.albums.is_empty() { return; }
+                let draft = Draft::open_set(&editor.albums, tracks, reads, homes);
                 editor.focus = draft.row(editor.focus_track).map_or(-1, |row| row as i32);
                 // A record on a server saves to the server when it takes the
                 // changes; when it does not, nothing is chosen for the
@@ -572,6 +617,17 @@ impl Chilpa {
                     Ok(hits) if hits.is_empty() => editor.error = chilpa_i18n::t("nothing was found"),
                     Ok(hits) => editor.hits = hits,
                     Err(failure) => editor.error = apply::said(editor.provider, &failure),
+                }
+            }
+            Done::Loaded { turn, release, .. } if turn == editor.lookup_turn && editor.completing => {
+                editor.completing = false;
+                match (release, editor.release.as_mut()) {
+                    (Ok(whole), Some(shown)) => {
+                        shown.take_works(&whole);
+                        editor.rebuild_preview();
+                    }
+                    (Err(failure), _) => editor.notice = chilpa_i18n::t_args("The works and credits of this release could not be loaded: {}", &[&apply::said(editor.provider, &failure)]),
+                    _ => {}
                 }
             }
             Done::Loaded { turn, release, .. } if turn == editor.lookup_turn => {
@@ -638,7 +694,11 @@ impl Chilpa {
             Done::Saved { written, .. } => return self.metadata_saved(written, None),
             Done::SaveFailed { reason, written, .. } => return self.metadata_saved(written, Some(reason)),
             Done::ServerSaved { outcome, .. } => return self.metadata_server_saved(outcome),
-            Done::Dropped { failed, contained, .. } => return self.metadata_dropped(failed, contained),
+            Done::Settled { settled, .. } => {
+                if let Some(after) = self.metadata.after.take() { self.metadata_settled(after, settled); }
+                return;
+            }
+            Done::Dropped { failed, contained, album, .. } => return self.metadata_dropped(failed, contained, album),
             // For a search, a load or a cover that is no longer the last asked for.
             other => artwork::discard(&other),
         }
