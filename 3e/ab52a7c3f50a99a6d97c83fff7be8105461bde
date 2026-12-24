@@ -1,0 +1,3 @@
+review: claude Sonnet subagent 1, session of 2026-12-23, not safe (window crates tested alone linked the system libopus), fixed, then safe
+review: claude Sonnet subagent 2, session of 2026-12-23, the libopus part safe
+smoke: owner 2026-12-24, releases 20261224-a34557245 (7f2d136356e3bbba4cce75f13d6f0500f1165a107fd3ac4af0f7522e6476fd32) and 20261224-54a0413be (5d0828d237d36906cc3085b5b86b326ceb315d61fe558a59f2494ff3bb1e7c36); the owner did not say on which Opus was heard: "opus si lo escuché por el dac y todo", and every point marked green on the second
