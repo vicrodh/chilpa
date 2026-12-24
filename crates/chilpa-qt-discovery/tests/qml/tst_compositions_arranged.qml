@@ -75,7 +75,7 @@ TestCase {
         sort.picked("recordings")
         tryVerify(() => asked(list.model).order === "recordings")
         // The conductors' list has no such order: it asks for its own.
-        list.page.changeTab(1)
+        list.page.changeTab(2)
         tryVerify(() => list.model.requests[list.model.requests.length - 1].kind === "conductors")
         compare(asked(list.model).order, "name")
         compare(findChild(list.page, "discoveryGroup").visible, false)

@@ -25,13 +25,16 @@ QtObject {
     readonly property bool genre: selected.kind === "genre"
     readonly property bool label: selected.kind === "label"
     readonly property bool overview: genre && tab === 0
-    readonly property bool compositionsFamily: mode === "compositions" || mode === "conductors" || mode === "ensembles"
-    readonly property bool rootTabsVisible: !detail && compositionsFamily
-    readonly property int defaultTab: !detail && mode === "conductors" ? 1 : !detail && mode === "ensembles" ? 2 : 0
-    readonly property string activeMode: rootTabsVisible ? (tab === 1 ? "conductors" : tab === 2 ? "ensembles" : "compositions") : mode
+    // The tabs of a root page by the mode each one is, in their order; `choices` names them.
+    readonly property var rootModes: detail ? [] : [["composers", "periods"], ["compositions", "instruments", "conductors", "ensembles"]].find(modes => modes.includes(mode)) || []
+    readonly property bool rootTabsVisible: rootModes.length > 0
+    readonly property int defaultTab: Math.max(0, rootModes.indexOf(mode))
+    readonly property string activeMode: rootModes[tab] || rootModes[0] || mode
+    // Tabs that read their own page (chilpa-qt-repertoire) and ask for nothing here.
+    readonly property bool repertoire: activeMode === "periods" || activeMode === "instruments"
     readonly property string rootTitle: mode === "genres" ? I18n.tr("Genres", I18n.rev)
         : mode === "labels" ? I18n.tr("Labels", I18n.rev)
-        : mode === "composers" ? I18n.tr("Composers", I18n.rev)
+        : mode === "composers" || mode === "periods" ? I18n.tr("Composers", I18n.rev)
         : detail && mode === "conductors" ? I18n.tr("Conductors", I18n.rev)
         : detail && mode === "ensembles" ? I18n.tr("Orchestras & Ensembles", I18n.rev)
         : I18n.tr("Compositions", I18n.rev)
@@ -41,7 +44,7 @@ QtObject {
         ? routeKey
         : JSON.stringify(Object.assign({}, selected, {excluded_sources: excludedSources}, selected.albumScope ? {albumScope: false} : {}))
     readonly property var breadcrumb: (selected.trail || []).length > 1 ? selected.trail : about.breadcrumb || selected.trail || []
-    readonly property bool listing: !detail || composer && tab === 0 || roleEntity && (tab === 0 || tab === 1) || work && tab === 0 || genre && tab === 4
+    readonly property bool listing: !detail && !repertoire || composer && tab === 0 || roleEntity && (tab === 0 || tab === 1) || work && tab === 0 || genre && tab === 4
     readonly property bool recordingsListing: work || (roleEntity && tab === 1)
     readonly property bool workTableListing: activeMode === "compositions" || composer || work || (roleEntity && (tab === 0 || tab === 1))
     readonly property string queryKind: recordingsListing ? "recordings" : (roleEntity && tab === 0 ? "compositions" : activeMode)
@@ -50,7 +53,9 @@ QtObject {
     // Until its first answer, such a page may still open on its albums.
     property bool landing: false
     readonly property bool needsMetadata: !selected.recording && (listing || genre)
-    readonly property var choices: rootTabsVisible ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Conductors", I18n.rev), I18n.tr("Orchestras & Ensembles", I18n.rev)]
+    readonly property var choices: rootTabsVisible ? rootModes.map(root => root === "composers" ? I18n.tr("Composers", I18n.rev) : root === "periods" ? I18n.tr("Periods", I18n.rev)
+            : root === "instruments" ? I18n.tr("Instruments", I18n.rev) : root === "conductors" ? I18n.tr("Conductors", I18n.rev)
+            : root === "ensembles" ? I18n.tr("Orchestras & Ensembles", I18n.rev) : I18n.tr("Compositions", I18n.rev))
         : label ? [I18n.tr("Albums", I18n.rev), I18n.tr("Artists", I18n.rev), I18n.tr("Tracks", I18n.rev)]
         : composer ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Albums", I18n.rev), I18n.tr("Tracks", I18n.rev)]
         : roleEntity ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Recordings", I18n.rev), I18n.tr("Albums", I18n.rev)]

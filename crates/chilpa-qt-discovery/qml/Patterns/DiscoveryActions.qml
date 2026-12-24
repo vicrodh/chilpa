@@ -29,6 +29,8 @@ Column {
             : root.mode === "genres" ? I18n.tr("Follow a style into its subgenres, or search for one directly.", I18n.rev)
             : root.mode === "labels" ? I18n.tr("The labels that released the albums in your library.", I18n.rev)
             : root.mode === "composers" ? I18n.tr("The people behind the music in your library.", I18n.rev)
+            : root.mode === "periods" ? I18n.tr("The composers in your library on a timeline, the newest period first.", I18n.rev)
+            : root.mode === "instruments" ? I18n.tr("Classical works under the instruments their titles or their credits say they are for.", I18n.rev)
             : root.mode === "conductors" ? I18n.tr("Conductors credited across your recordings and works.", I18n.rev)
             : root.mode === "ensembles" ? I18n.tr("Orchestras, ensembles, and choirs credited across your library.", I18n.rev)
             : I18n.tr("Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context.", I18n.rev)
@@ -58,11 +60,31 @@ Column {
         PillButton { objectName: "discoveryRecordingAlbum"; maximumWidth: parent.width; text: root.selected.recordingTitle || ""; visible: (root.selected.album || 0) !== 0; onClicked: Navigation.go("album", root.selected.album) }
         Text { width: Math.min(implicitWidth, parent.width); elide: Text.ElideRight; text: root.selected.performer || ""; textFormat: Text.PlainText; font.pointSize: Type.body; color: Theme.color.textSecondary }
     }
-    SegmentedControl {
-        objectName: "discoveryTabs"
+    // Tabs that do not fit are dragged, as a collection's are.
+    Flickable {
+        id: strip
+        objectName: "discoveryTabStrip"
+        width: parent.width
         visible: (root.detail && !root.selected.recording) || root.rootTabs
-        options: root.choices.map(text => ({text:text}))
-        current: root.tab
-        onActivated: index => root.tabRequested(index)
+        height: tabs.implicitHeight
+        contentWidth: tabs.implicitWidth
+        contentHeight: height
+        clip: interactive
+        interactive: contentWidth > width
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        // The last tabs are in sight when one of them is the open one.
+        function reveal() { contentX = Math.max(0, contentWidth - width) * (root.choices.length > 1 ? root.tab / (root.choices.length - 1) : 0) }
+        onWidthChanged: reveal()
+        onContentWidthChanged: reveal()
+        Connections { target: root; function onTabChanged() { strip.reveal() } }
+        SegmentedControl {
+            id: tabs
+            objectName: "discoveryTabs"
+            visible: strip.visible
+            options: root.choices.map(text => ({text:text}))
+            current: root.tab
+            onActivated: index => root.tabRequested(index)
+        }
     }
 }

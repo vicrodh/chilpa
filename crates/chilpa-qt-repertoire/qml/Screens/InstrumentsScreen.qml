@@ -10,7 +10,7 @@ import "../Patterns"
 // that shows only some of its works has "Explore", which opens it whole.
 RepertoirePage {
     id: instruments
-    // The route's key, from whatever loaded the page: the instrument opened.
+    // The instrument opened, from the page's route; a tab of Compositions has none.
     only: parent?.routeKey || ""
     kind: "instruments"
     rowsOf: "works"

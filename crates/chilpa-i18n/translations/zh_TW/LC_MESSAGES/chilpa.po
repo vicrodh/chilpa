@@ -2106,6 +2106,9 @@ msgstr "古典"
 msgid "Classical period"
 msgstr "古典時期"
 
+msgid "Classical works under the instruments their titles or their credits say they are for."
+msgstr "依曲名或演出人員所示的樂器，列出古典作品。"
+
 msgid "Clavichord"
 msgstr "古鋼琴"
 
@@ -9635,6 +9638,9 @@ msgstr "無法讀取收藏。"
 
 msgid "The collection keeps returning the same pages."
 msgstr "收藏一直傳回相同的頁面。"
+
+msgid "The composers in your library on a timeline, the newest period first."
+msgstr "以時間軸呈現媒體庫中的作曲家，從最近的時期開始。"
 
 msgid "The connection is not encrypted."
 msgstr "此連線未加密。"

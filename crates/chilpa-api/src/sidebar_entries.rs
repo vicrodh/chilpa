@@ -22,9 +22,9 @@ const PLAYLISTS_ENTRY: &str = "playlistManager";
 /// Every destination, in the order a new profile shows them. The ids are
 /// the screens' names.
 /// "slopLists" is drawn only while an AI Lists plugin runs.
-pub(crate) const ENTRIES: [&str; 17] = [
+pub(crate) const ENTRIES: [&str; 15] = [
     "home", "library", "artists", "albums", "tracks", PLAYLISTS_ENTRY, "labels", "genres", "tags", "slopLists",
-    "composers", "compositions", "periods", "instruments", "folders", "openMedia", "deviceSync",
+    "composers", "compositions", "folders", "openMedia", "deviceSync",
 ];
 
 /// Every known entry exactly once, as `(id, shown)`: unknown and repeated
@@ -158,31 +158,32 @@ mod tests {
 
     #[test]
     fn encoding_round_trips() {
-        let raw = "albums,-home,library,artists,tracks,playlistManager,labels,genres,tags,slopLists,composers,compositions,periods,instruments,folders,openMedia,-deviceSync";
+        let raw = "albums,-home,library,artists,tracks,playlistManager,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,-deviceSync";
         assert_eq!(encoded(&normalized(raw)), raw);
     }
 
     #[test]
     fn a_layout_saved_before_tags_existed_shows_them_at_the_end() {
-        let got = normalized("albums,-home,library,artists,tracks,genres,composers,compositions,periods,instruments,folders,openMedia,-deviceSync");
+        let got = normalized("albums,-home,library,artists,tracks,genres,composers,compositions,folders,openMedia,-deviceSync");
         assert_eq!(&got[got.len() - 3..], [("labels", true), ("tags", true), ("slopLists", true)]);
     }
 
     #[test]
     fn a_layout_saved_before_ai_lists_existed_shows_them_at_the_end() {
-        let got = normalized("albums,-home,library,artists,tracks,genres,tags,composers,compositions,periods,instruments,folders,openMedia,-deviceSync");
+        let got = normalized("albums,-home,library,artists,tracks,genres,tags,composers,compositions,folders,openMedia,-deviceSync");
         assert_eq!(&got[got.len() - 2..], [("labels", true), ("slopLists", true)]);
     }
 
     #[test]
-    fn a_layout_saved_before_labels_existed_shows_them_at_the_end() {
-        let got = normalized("albums,-home,library,artists,tracks,genres,tags,slopLists,composers,compositions,periods,instruments,folders,openMedia,-deviceSync");
-        assert_eq!(got.last(), Some(&("labels", true)));
+    fn a_saved_entry_that_is_no_longer_one_leaves_no_row() {
+        let got = normalized("albums,composers,compositions,periods,-instruments,folders");
+        assert_eq!(&got[..4], [("albums", true), ("composers", true), ("compositions", true), ("folders", true)]);
+        assert_eq!(got.len(), ENTRIES.len());
     }
 
     #[test]
-    fn a_layout_saved_before_periods_and_instruments_shows_them_at_the_end() {
-        let got = normalized("albums,-home,library,artists,tracks,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,-deviceSync");
-        assert_eq!(&got[got.len() - 2..], [("periods", true), ("instruments", true)]);
+    fn a_layout_saved_before_labels_existed_shows_them_at_the_end() {
+        let got = normalized("albums,-home,library,artists,tracks,genres,tags,slopLists,composers,compositions,folders,openMedia,-deviceSync");
+        assert_eq!(got.last(), Some(&("labels", true)));
     }
 }

@@ -6,8 +6,9 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 
-// What the pages of periods and of instruments share: every section one
-// under the other, or `only` one of them whole. The page is read when it is
+// What periods and instruments share: every section one under the other, in
+// a tab of Composers or of Compositions, or `only` one of them whole, on a
+// page of its own. It is read when it is
 // first shown and stays as it was read while it is open. A section is built
 // when it comes near the viewport; its height is known before that, so the
 // page keeps its place.
@@ -36,6 +37,14 @@ Item {
     // Drawn under a whole section: `parent.section`, `parent.last`.
     property Component backdrop: null
 
+    // The page whose tab this is: it has the margins, the title and what it
+    // says while it waits or fails, and its margin holds the scrollbar.
+    property Item scrollbarOverlay: null
+    readonly property bool tabbed: scrollbarOverlay !== null
+    readonly property bool ready: read
+    readonly property real inset: tabbed ? 0 : Metrics.contentX
+    readonly property real listTop: tabbed ? 0 : Metrics.contentTop + head.height + Metrics.gap16
+
     readonly property alias pageModel: pageModel
     readonly property bool whole: only !== ""
     // A sample, in the Gallery, instead of what was read.
@@ -47,7 +56,7 @@ Item {
     readonly property string failure: doc.error || ""
     readonly property bool empty: read && failure === "" && sections.length === 0
     readonly property var scrollView: whole ? grid : list
-    readonly property real wide: Math.max(0, width - Metrics.contentHorizontalMargins)
+    readonly property real wide: Math.max(0, width - inset * 2) // derived: a margin on both sides
 
     function columnsIn(room) { return Math.max(1, Math.min(columnsMost, Math.floor(room / cellWidth))) }
     // Where every section starts and how tall it is, before any is built.
@@ -61,9 +70,9 @@ Item {
         })
     }
     property bool made: false
-    function ask() { if (made && visible && sample === null) pageModel.request(kind, only) }
+    function ask() { if (made && (visible || tabbed) && sample === null) pageModel.request(kind, only) }
     Component.onCompleted: { made = true; ask() }
-    onVisibleChanged: ask()
+    onVisibleChanged: if (!tabbed) ask() // a tab is read once, when it opens
     onOnlyChanged: ask()
 
     RepertoireModel { id: pageModel; objectName: "repertoireModel" }
@@ -72,19 +81,20 @@ Item {
         id: list
         objectName: "repertoireSections"
         visible: !page.whole
-        x: Metrics.contentX
+        x: page.inset
         width: page.wide
         height: page.height
         contentWidth: width
-        contentHeight: Metrics.contentTop + head.height + Metrics.gap16 + stack.height + Metrics.contentBottom
+        contentHeight: page.listTop + stack.height + Metrics.contentBottom
+        clip: page.tabbed
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter; overlayParent: page; bottomClearance: Metrics.floatingPlayerClearance }
+        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter; overlayParent: page.scrollbarOverlay || page; bottomClearance: page.tabbed ? 0 : Metrics.floatingPlayerClearance }
 
-        ScreenHead { id: head; y: Metrics.contentTop; width: parent.width; title: page.title }
+        ScreenHead { id: head; visible: !page.tabbed; y: Metrics.contentTop; width: parent.width; title: page.title }
         Item {
             id: stack
             readonly property var end: page.places[page.places.length - 1]
-            y: head.y + head.height + Metrics.gap16
+            y: page.listTop
             width: parent.width
             height: end ? end.y + end.height : 0
             Repeater {
@@ -134,7 +144,7 @@ Item {
         id: grid
         objectName: "repertoireRows"
         visible: page.whole
-        x: Metrics.contentX
+        x: page.inset
         width: page.wide
         height: page.height
         model: page.whole ? pageModel.count : 0

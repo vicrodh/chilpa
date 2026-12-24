@@ -10,7 +10,7 @@ import "../Patterns"
 // that shows only some of them has "Explore", which opens it whole.
 RepertoirePage {
     id: periods
-    // The route's key, from whatever loaded the page: the period opened.
+    // The period opened, from the page's route; a tab of Composers has none.
     only: parent?.routeKey || ""
     kind: "periods"
     rowsOf: "composers"

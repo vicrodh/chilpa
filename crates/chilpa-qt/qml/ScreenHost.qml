@@ -71,7 +71,8 @@ PageTransition {
         case "search": return searchResults
         case "stats": return stats
         case "tags": return tags
-        case "slopLists": case "blacklist": case "smartPlaylist": case "periods": case "instruments": return loadedScreen
+        // A period or an instrument opened whole; without one it is a tab.
+        case "slopLists": case "blacklist": case "smartPlaylist": case "periods": case "instruments": return routeKey === "" && ["periods", "instruments"].includes(screen) ? discovery : loadedScreen
         case "listeningHistory": case "listeningRecap": case "listeningRanking": return listening
         case "source": return source
         case "sourceEntry": return medium ? mediaDetail : sourceEntry
@@ -109,7 +110,7 @@ PageTransition {
     Component { id: folderMetadata; FolderMetadataScreen { routeKey:host.routeKeyOf(parent) } }
     Component { id: stats; StatsScreen {} }
     Component { id: tags; TagsScreen {} }
-    // AI Lists, the blacklist, periods and instruments are read from their files on their routes: the window does not
+    // AI Lists, the blacklist, a period and an instrument are read from their files on their routes: the window does not
     // compile them at start (ADR-018), and AI Lists exists only while its plugin runs.
     Component { id: loadedScreen; Loader { readonly property int routeId: host.routeIdOf(parent); readonly property string routeKey: host.routeKeyOf(parent); readonly property var scrollView: item ? item.scrollView : null; source: ({ slopLists: "qrc:/qt/qml/app/chilpa/slop/lists/qml/Screens/SlopListsScreen.qml", blacklist: "qrc:/qt/qml/app/chilpa/blacklist/qml/Screens/BlacklistScreen.qml", smartPlaylist: "qrc:/qt/qml/app/chilpa/smart/lists/qml/Screens/SmartPlaylistScreen.qml", periods: "qrc:/qt/qml/app/chilpa/repertoire/qml/Screens/PeriodsScreen.qml", instruments: "qrc:/qt/qml/app/chilpa/repertoire/qml/Screens/InstrumentsScreen.qml" })[(parent?.pageRoute || "").split("\u001f")[1]] || "" } }
     Component { id: listening; ListeningPage { page: parent?.pageRoute || ""; routeKey: host.routeKeyOf(parent) } }

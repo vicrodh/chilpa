@@ -17,6 +17,8 @@ ScreenHead {
     property bool listing: true
     property bool recording: false
     property bool tracks: false
+    // A tab that is read whole: nothing here searches or orders it.
+    property bool repertoire: false
     property bool overview: false
     property bool work: false
     property bool detail: false
@@ -65,7 +67,7 @@ ScreenHead {
         maximumLength: Metrics.discoverySearchChars
         anchors.verticalCenter: parent.verticalCenter
         width: Math.max(0, Math.min(Metrics.screenSearch, tools.flexibleRoom))
-        visible: !tools.recording && !tools.tracks
+        visible: !tools.recording && !tools.tracks && !tools.repertoire
         placeholder: tools.work ? I18n.tr("Filter recordings", I18n.rev) : I18n.tr("Search your library", I18n.rev)
         onTextChanged: tools.queryChanged()
         onEscaped: text = ""

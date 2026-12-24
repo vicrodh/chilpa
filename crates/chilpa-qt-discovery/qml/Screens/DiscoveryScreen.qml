@@ -49,7 +49,7 @@ Item {
     readonly property string failure: !queryPending && route.needsMetadata && about.error ? about.error : content.item?.error || ""
     readonly property bool waiting: failure === "" && (queryPending || !content.item || content.item.ready === false)
     readonly property Component contentComponent: route.selected.recording ? recordingParts
-        : route.overview ? genreOverview
+        : route.repertoire ? repertoire[route.activeMode] : route.overview ? genreOverview
         : route.listing ? (route.workTableListing ? workTable : (!route.detail && (route.activeMode === "labels" || route.activeMode === "composers") && viewMode === "sidebar") ? sidebarView : navigationList)
         : route.roleEntity ? albums
         : route.label ? (tab === 1 ? artists : tab === 2 ? tracks : albums)
@@ -59,7 +59,7 @@ Item {
     function restore() {
         const state = route.loadVisit()
         positions = state.positions || {}; tab = state.tab || 0; route.landing = state.landing ?? state.version === undefined
-        find.text = state.text || ""; find.order = state.order || "name"; find.scope = state.scope || "all"; find.classical = state.classical ?? mode === "compositions"
+        find.text = state.text || ""; find.order = state.order || "name"; find.scope = state.scope || "all"; find.classical = state.classical ?? ["compositions", "instruments"].includes(mode)
         sourceOverride = state.sourceOverride === true
         find.excludedSources = route.selected.excluded_sources || state.excludedSources || []
         restoredPosition = positions[tab] || state.position || 0; restoring = restoredPosition > 0
@@ -148,7 +148,7 @@ Item {
             width: parent.width
             title: route.composer ? "" : route.detail ? route.selected.name || route.rootTitle : route.rootTitle
             mode: route.activeMode; listing: route.listing; work: route.recordingsListing; detail: route.detail; composer: route.composer
-            overview: route.overview; recording: !!route.selected.recording; genreKey: route.genre && !route.selected.recording ? discoveryPage.routeKey : ""
+            repertoire: route.repertoire; overview: route.overview; recording: !!route.selected.recording; genreKey: route.genre && !route.selected.recording ? discoveryPage.routeKey : ""
             viewMode: discoveryPage.viewMode
             tracks: route.detail && !route.roleEntity && discoveryPage.tab === (route.genre ? 3 : 2)
             sources: discoveryPage.about.sources || []
@@ -248,6 +248,7 @@ Item {
     Component { id: albums; DiscoveryAlbums { key: route.collectionKey; filter: find.text; order: find.sorting.replace("name", "title"); scrollbarOverlay: discoveryPage } }
     Component { id: artists; DiscoveryArtists { key: route.collectionKey; filter: find.text; order: find.order; cards: Component { ArtistUi.ArtistCardGrid { artists: parent.artists } } } }
     Component { id: tracks; DiscoveryTracks { key: route.collectionKey; autoPlay: discoveryPage.playSelection; showLegacyActions: !route.genre && !route.label; scrollbarOverlay: discoveryPage; onPlayed: discoveryPage.playSelection = false } }
+    RepertoireTabs { id: repertoire; page: discoveryPage }
     Component { id: recordingParts; DiscoveryTracks { key: route.collectionKey; recording: true; scrollbarOverlay: discoveryPage } }
     DiscoveryStatus {
         anchors.fill: content; loading: discoveryPage.waiting; failure: discoveryPage.failure

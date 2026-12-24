@@ -2098,6 +2098,9 @@ msgstr "クラシック"
 msgid "Classical period"
 msgstr "古典派"
 
+msgid "Classical works under the instruments their titles or their credits say they are for."
+msgstr "曲名やクレジットが示す楽器ごとに、クラシック作品を並べます。"
+
 msgid "Clavichord"
 msgstr "クラヴィコード"
 
@@ -9627,6 +9630,9 @@ msgstr "コレクションを読み込めませんでした。"
 
 msgid "The collection keeps returning the same pages."
 msgstr "コレクションが同じページを返し続けています。"
+
+msgid "The composers in your library on a timeline, the newest period first."
+msgstr "ライブラリの作曲家を年表で、新しい時代から順に表示します。"
 
 msgid "The connection is not encrypted."
 msgstr "接続は暗号化されていません。"

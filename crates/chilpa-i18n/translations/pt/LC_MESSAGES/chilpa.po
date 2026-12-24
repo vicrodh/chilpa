@@ -2101,6 +2101,9 @@ msgstr "Clássica"
 msgid "Classical period"
 msgstr "Classicismo"
 
+msgid "Classical works under the instruments their titles or their credits say they are for."
+msgstr "Obras clássicas sob os instrumentos a que se destinam, segundo seus títulos ou créditos."
+
 msgid "Clavichord"
 msgstr "Clavicórdio"
 
@@ -9648,6 +9651,9 @@ msgstr "Não foi possível ler a coleção."
 
 msgid "The collection keeps returning the same pages."
 msgstr "A coleção continua devolvendo as mesmas páginas."
+
+msgid "The composers in your library on a timeline, the newest period first."
+msgstr "Os compositores da sua biblioteca em uma linha do tempo, o período mais recente primeiro."
 
 msgid "The connection is not encrypted."
 msgstr "A conexão não é criptografada."

@@ -29,14 +29,14 @@ TestCase {
         compare(model.requests[0].kind, "compositions")
         const tabs = findChild(page, "discoveryTabs")
         verify(tabs.visible)
-        compare(tabs.options.map(option => option.text), ["Compositions", "Conductors", "Orchestras & Ensembles"])
+        compare(tabs.options.map(option => option.text), ["Compositions", "Instruments", "Conductors", "Orchestras & Ensembles"])
         compare(tabs.current, 0)
 
-        page.changeTab(1)
+        page.changeTab(2)
         tryVerify(() => model.requests.some(request => request.kind === "conductors"))
         compare(findChild(page, "discoveryTools").title, "Compositions")
 
-        page.changeTab(2)
+        page.changeTab(3)
         tryVerify(() => model.requests.some(request => request.kind === "ensembles"))
     }
 

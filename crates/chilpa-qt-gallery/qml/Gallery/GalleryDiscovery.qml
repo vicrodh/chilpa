@@ -153,6 +153,9 @@ TitledFlow {
     DiscoveryTracks { width: Metrics.discoveryEntryWidth * 2; height: Metrics.queueMin } // derived: the same two-card preview width
     DiscoveryAlbums { width:Metrics.settingsMaxWidth; height:Metrics.queueMin }
     DiscoveryArtists { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; cards: Component { ArtistCardGrid { artists:parent.artists } } }
+    // A tab that reads its own screen, with nothing to show.
+    RepertoireTabs { id:repertoire; page:section; sample:({sections:[]}) }
+    Loader { width:Metrics.settingsMaxWidth; height:Metrics.discoveryHeroHeight; sourceComponent:repertoire.periods }
     DiscoveryStatus { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; loading:true }
     DiscoveryStatus { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; failure:"A library read failed" }
     DiscoveryStatus { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; empty:true; emptyText:"No albums in this selection" }
