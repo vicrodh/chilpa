@@ -67,25 +67,25 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.5/assets/captures/04_artist_page_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.6/assets/captures/04_artist_page_light.png</image>
       <caption>An artist page with popular tracks, the latest release and similar artists</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.5/assets/captures/05_refine_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.6/assets/captures/05_refine_light.png</image>
       <caption>The library narrowed with Refine</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.5/assets/captures/02_bit-perfect_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.6/assets/captures/02_bit-perfect_light.png</image>
       <caption>A queue and the route of the current track to the output device</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.5/assets/captures/06_immersive_lyrics.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.6/assets/captures/06_immersive_lyrics.png</image>
       <caption>The immersive view with synchronized lyrics</caption>
     </screenshot>
   </screenshots>
 
   <releases>
-    <release version="0.1.6" date="2026-12-23">
+    <release version="0.1.6" date="2026-12-24">
       <url type="details">https://github.com/vicrodh/chilpa/releases/tag/v0.1.6</url>
       <description>
         <p>Labels, a blacklist, smart playlists and CUE sheets.</p>
@@ -94,7 +94,7 @@
           <li>Block artists, albums and genres, and they leave the library, search, Home and suggestions</li>
           <li>Smart playlists choose their tracks by rules, and Home shows four playlists of the week</li>
           <li>CUE sheets play as separate tracks, and DSDIFF files compressed with DST play</li>
-          <li>Conductors, orchestras and ensembles in Compositions, and works with their sections and movements</li>
+          <li>Composers by period, performers and instruments, and works with their sections and movements</li>
           <li>Each output device keeps its own settings, and Infinite play keeps the queue going</li>
           <li>Plugins start again under Flatpak 1.16</li>
         </ul>
