@@ -14164,3 +14164,9 @@ msgstr "„{}“ nimmt nur Titel aus {} auf. Um Quellen zu mischen, speichere di
 
 msgid "“{}” saved"
 msgstr "„{}“ gespeichert"
+
+msgid "Artist backgrounds"
+msgstr "Hintergründe für Künstler"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "Ein breites Bild hinter den Seiten von Künstlern, Komponisten, Dirigenten, Orchestern und Ensembles, von fanart.tv über den Proxy von Chilpa."

@@ -14164,3 +14164,9 @@ msgstr "« {} » n'accepte que des pistes de {}. Pour mélanger les sources, enr
 
 msgid "“{}” saved"
 msgstr "« {} » enregistrée"
+
+msgid "Artist backgrounds"
+msgstr "Arrière-plans d'artiste"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "Une grande image derrière les pages des artistes, compositeurs, chefs d'orchestre, orchestres et ensembles, depuis fanart.tv via le proxy de Chilpa."

@@ -14164,3 +14164,9 @@ msgstr "‘{}’ accepteert alleen nummers van {}. Sla de nummers op in een geme
 
 msgid "“{}” saved"
 msgstr "“{}” opgeslagen"
+
+msgid "Artist backgrounds"
+msgstr "Artiestachtergronden"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "Een brede afbeelding achter de pagina's van artiesten, componisten, dirigenten, orkesten en ensembles, van fanart.tv via de proxy van Chilpa."

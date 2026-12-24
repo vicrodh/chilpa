@@ -14265,3 +14265,9 @@ msgstr "«{}» принимает только треки из {}. Чтобы о
 
 msgid "“{}” saved"
 msgstr "«{}» сохранён"
+
+msgid "Artist backgrounds"
+msgstr "Фон на страницах исполнителей"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "Широкое изображение позади страниц исполнителей, композиторов, дирижёров, оркестров и ансамблей с fanart.tv через прокси Chilpa."

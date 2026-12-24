@@ -14164,3 +14164,9 @@ msgstr "“{}” only takes tracks from {}. To mix sources, save its tracks to a
 
 msgid "“{}” saved"
 msgstr ""
+
+msgid "Artist backgrounds"
+msgstr "Artist backgrounds"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."

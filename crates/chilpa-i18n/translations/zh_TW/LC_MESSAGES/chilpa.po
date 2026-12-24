@@ -14071,3 +14071,9 @@ msgstr "「{}」只接受來自 {} 的曲目。若要混合來源，請將曲目
 
 msgid "“{}” saved"
 msgstr "已儲存「{}」"
+
+msgid "Artist backgrounds"
+msgstr "藝人背景"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "在藝人、作曲家、指揮、管弦樂團與合奏團的頁面後方顯示寬幅圖片，圖片透過 Chilpa 的代理伺服器取自 fanart.tv。"

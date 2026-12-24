@@ -14164,3 +14164,9 @@ msgstr "«{}» solo acepta pistas de {}. Para mezclar fuentes, guarda sus pistas
 
 msgid "“{}” saved"
 msgstr "«{}» guardada"
+
+msgid "Artist backgrounds"
+msgstr "Fondos de artista"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "Una imagen ancha detrás de las páginas de artistas, compositores, directores, orquestas y ensambles, de fanart.tv a través del proxy de Chilpa."

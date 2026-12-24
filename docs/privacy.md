@@ -28,6 +28,7 @@ Official builds sign requests to `api.chilpa.app` and `lyrics.chilpa.app`. The s
 | MusicBrainz | Artist relationships, release metadata, artist network | Artist names or MusicBrainz IDs | **Use MusicBrainz** |
 | Cover Art Archive | Covers in the metadata editor and for Discord | MusicBrainz IDs or album name | **Use MusicBrainz** |
 | Wikidata and Wikimedia Commons | Artist portraits | MusicBrainz IDs or artist names | **Use MusicBrainz** |
+| fanart.tv | Backgrounds of artist, composer, conductor, orchestra and ensemble pages, listed through `api.chilpa.app` and downloaded from fanart.tv | MusicBrainz IDs | **Artist backgrounds** |
 | Discogs | Metadata and covers, through the proxy or with your own Discogs account | Artist, title, and catalog number | **Look records up in** |
 
 Covers and images that a source or plugin points to are downloaded from that address, only while Offline mode is off.

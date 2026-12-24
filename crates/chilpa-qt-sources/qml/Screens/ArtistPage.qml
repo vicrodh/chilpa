@@ -12,6 +12,7 @@ import "../Components"
 import "../Patterns"
 import "qrc:/qt/qml/app/chilpa/pages/qml/Patterns"
 import "qrc:/qt/qml/app/chilpa/blacklist/qml/Components"
+import "qrc:/qt/qml/app/chilpa/backdrops/qml/Components"
 
 // An artist's page, one for every source and for the library (ui/adr:
 // artist page): the header, a jump bar that sticks, then the blocks in
@@ -98,6 +99,7 @@ Item {
             viewportHovered: pageHover.hovered
         }
         HoverHandler { id: pageHover; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad }
+        Backdrop { width: flick.width; height: Metrics.backdropHeight; name: page.name; mbid: page.header.mbid || ""; own: page.local; shown: page.presented && page.visible }
         Column {
             id: column
             x: Metrics.contentX; y: Metrics.contentTop

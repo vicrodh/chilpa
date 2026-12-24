@@ -56,6 +56,7 @@
   - Names sort in natural order everywhere: B2 before B10, and accents with their letter. Artists sort without a leading "The", "A" or "An", or by their sort tag.
   - Setting or clearing the cover of an M4A replaces the old picture instead of leaving it in the file.
   - The metadata editor reads and writes loudness gains and peaks, and Track info and Album info show them.
+  - Track info shows the composer, work, label and credited performers of a track inside an SACD image, on a CUE sheet or on a server, and whatever a sidecar changed, without asking MusicBrainz.
   - Your own tags can be a column in Library.
   - Files opened from the file manager start playing at once.
 
@@ -104,6 +105,7 @@
 
 ## Player and appearance
 
+  - The pages of artists, composers, conductors, orchestras and ensembles have a wide picture behind them, from fanart.tv. Artist backgrounds under Settings, Integrations turns it off.
   - The favorite of what plays is on the player bar and the mini player (#107).
   - The player bar shows when a track is on its way.
   - The mini player comes back from the tray as itself, and the tray offers Back to Full Player.

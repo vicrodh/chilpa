@@ -390,6 +390,7 @@ pub const SECTIONS: &[Section] = &[
             Group { title: Chilpa::mark("Privacy & network"), settings: &[
                 setting("integrations.offline", Chilpa::mark("Offline mode"), Chilpa::mark("Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."), Control::Toggle),
                 setting("integrations.proxy.enabled", Chilpa::mark("Chilpa proxy"), Chilpa::mark("Allow optional metadata, biographies, podcast discovery and Last.fm requests through Chilpa's proxy. No telemetry. Requests run in the background."), Control::Toggle),
+                setting(crate::portraits::backdrops::SHOWN, Chilpa::mark("Artist backgrounds"), Chilpa::mark("A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."), Control::Toggle),
             ] },
             Group {
                 title: Chilpa::mark("Scrobbling"),

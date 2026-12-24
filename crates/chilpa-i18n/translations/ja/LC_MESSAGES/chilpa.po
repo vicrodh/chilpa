@@ -14063,3 +14063,9 @@ msgstr "「{}」に追加できるのは {} のトラックだけです。ソー
 
 msgid "“{}” saved"
 msgstr "「{}」を保存しました"
+
+msgid "Artist backgrounds"
+msgstr "アーティストの背景"
+
+msgid "A wide picture behind the pages of artists, composers, conductors, orchestras and ensembles, from fanart.tv through Chilpa's proxy."
+msgstr "アーティスト、作曲家、指揮者、オーケストラ、アンサンブルのページの背景に横長の画像を表示します。画像は Chilpa のプロキシ経由で fanart.tv から取得します。"

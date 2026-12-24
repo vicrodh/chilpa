@@ -32,6 +32,8 @@ ENGINE = [
     "chilpa-collate",
     "chilpa-auth",
     "chilpa-meta",
+    "chilpa-backdrops",
+    "chilpa-portraits",
     "chilpa-discord",
     "chilpa-bluos",
     "chilpa-upnp-locate",

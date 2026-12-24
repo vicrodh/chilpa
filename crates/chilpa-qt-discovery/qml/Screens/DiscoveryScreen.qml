@@ -12,6 +12,7 @@ import "qrc:/qt/qml/app/chilpa/qml/Components"
 import "../Patterns"
 import "../Components"
 import "qrc:/qt/qml/app/chilpa/blacklist/qml/Components"
+import "qrc:/qt/qml/app/chilpa/backdrops/qml/Components"
 
 Item {
     id: discoveryPage
@@ -104,14 +105,7 @@ Item {
         updateContent()
         if (visible) schedule(); else { settle.stop(); results.cancel() }
     }
-    Connections {
-        target: Library
-        function onContentRevChanged() { discoveryPage.schedule() }
-        function onRemoteRevChanged() { discoveryPage.schedule() }
-        function onRevChanged() { if (discoveryPage.mode === "labels") discoveryPage.schedule() }
-        function onExcludedSourcesChanged() { if (discoveryPage.mode === "labels") discoveryPage.schedule() }
-    }
-    Connections { target: Artwork; function onRevChanged() { discoveryPage.schedule() } }
+    DiscoveryFreshness { mode: discoveryPage.mode; onStale: discoveryPage.schedule() }
 
     DiscoveryModel {
         id: results
@@ -129,6 +123,11 @@ Item {
             const key = route.collectionKey
             results.request(route.queryKind, key, find.text, JSON.stringify({order: find.sorting, group: find.grouping || undefined, scope: find.scope, classical: find.classicalChoice && find.classical || undefined, excluded_sources: route.decode(key).excluded_sources}), Library.contentRev + (discoveryPage.mode === "labels" ? Library.rev : 0) + Library.remoteRev + Artwork.rev)
         }
+    }
+    Backdrop {
+        width: parent.width; height: Metrics.backdropHeight
+        name: route.composer || route.roleEntity ? route.selected.name || "" : ""
+        own: true; shown: discoveryPage.visible
     }
     Column {
         id: heading

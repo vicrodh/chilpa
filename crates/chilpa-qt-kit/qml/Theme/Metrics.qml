@@ -653,6 +653,10 @@ QtObject {
     // the latest release, the Network sidebar and its rows, the jump bar,
     // and how much is shown before "Load more".
     readonly property int artistPortrait: 200
+    // The picture behind a person's page: how far down it reaches, and the
+    // width it is decoded at.
+    readonly property int backdropHeight: 420
+    readonly property int backdropDecode: 1280
     readonly property int networkPanel: 300
     readonly property int networkPad: 14
     readonly property int networkRow: 28
