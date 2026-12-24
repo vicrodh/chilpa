@@ -208,7 +208,8 @@ jobs:
           - arch: x86_64
             runner: macos-26-intel
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 150
+    # The Intel Mac took from 105 to 148 minutes in December 2026, by runner speed.
+    timeout-minutes: 210
     env:
       CARGO_BUILD_JOBS: '2'
       QT_VERSION: '6.11.2'
