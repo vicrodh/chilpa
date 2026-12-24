@@ -71,7 +71,7 @@ TestCase {
     function test_compositions_offer_their_own_orders() {
         const list = open({mode: "compositions"})
         const sort = findChild(list.page, "discoverySort")
-        compare(sort.options.map(option => option.value), ["name", "composer", "recordings"])
+        compare(sort.options.map(option => option.value), ["name", "composer", "catalogue", "recordings"])
         sort.picked("recordings")
         tryVerify(() => asked(list.model).order === "recordings")
         // The conductors' list has no such order: it asks for its own.
@@ -80,8 +80,8 @@ TestCase {
         compare(asked(list.model).order, "name")
         compare(findChild(list.page, "discoveryGroup").visible, false)
         const composer = open(person("composer"))
-        compare(findChild(composer.page, "discoverySort").options.map(option => option.value), ["name", "recordings"])
-        compare(findChild(composer.page, "discoveryGroup").options.map(option => option.value), ["", "album"])
+        compare(findChild(composer.page, "discoverySort").options.map(option => option.value), ["name", "catalogue", "recordings"])
+        compare(findChild(composer.page, "discoveryGroup").options.map(option => option.value), ["", "album", "form"])
     }
     function test_a_grouping_is_asked_for_kept_and_drawn() {
         const list = open({mode: "compositions"})
@@ -107,6 +107,50 @@ TestCase {
         compare(Navigation.went, ["composers", JSON.stringify({kind: "composer", name: "Johann Sebastian Bach", work: "", composers: []})])
         const next = open({mode: "compositions", visit: "9"})
         compare(asked(next.model).group, "composer")
+    }
+    function test_each_grouping_has_its_own_order_until_one_is_chosen() {
+        const list = open({mode: "compositions"})
+        const sort = findChild(list.page, "discoverySort"), group = findChild(list.page, "discoveryGroup")
+        const label = () => sort.options[sort.current].text
+        compare([asked(list.model).order, label()], ["name", "Name"])
+        for (const [under, order, text] of [["album", "album", "Album order"], ["composer", "catalogue", "Catalog number"], ["form", "catalogue", "Catalog number"], ["", "name", "Name"]]) {
+            group.picked(under)
+            tryVerify(() => asked(list.model).order === order && asked(list.model).group === (under || undefined))
+            compare(label(), text)
+        }
+        group.picked("album")
+        compare(sort.options.map(option => option.value), ["album", "name", "composer", "catalogue", "recordings"])
+        sort.picked("name")
+        tryVerify(() => asked(list.model).order === "name" && asked(list.model).group === "album")
+        compare(label(), "Name")
+        sort.picked("album")
+        tryVerify(() => asked(list.model).order === "album")
+        // The order of an album means nothing without albums.
+        group.picked("")
+        tryVerify(() => asked(list.model).order === "name")
+        const composer = open(person("composer"))
+        compare(asked(composer.model).order, "catalogue")
+        compare(asked(open(person("conductor")).model).order, "name")
+    }
+    function test_a_work_under_an_album_opens_and_plays_that_recording() {
+        const list = open({mode: "compositions"})
+        const key = JSON.stringify(["library", 7, ""])
+        list.model.document = JSON.stringify({total: 3, works: 1, items: [{kind: "group", group: "form", name: "Suite", detail: "", count: 2, album: 0},
+            {kind: "work", name: "Suite", work: "s", composers: ["Someone"], recordings: 3, album: 7, recording: key, recordingTitle: "Dances"},
+            {kind: "work", name: "Loose", work: "l", composers: ["Someone"], recordings: 1, album: 7, recording: null}]})
+        tryVerify(() => !list.page.waiting)
+        waitForRendering(list.page)
+        compare(findChild(list.page, "discoveryGroup:Suite").enabled, false)
+        const menu = findChild(list.page, "workContextMenu"), row = findChild(list.page, "discoveryEntry:Suite")
+        const chosen = {kind: "work", name: "Suite", work: "s", composers: ["Someone"], recording: key, recordingTitle: "Dances", album: 7}
+        menu.show(row.modelData, false, {}, 0, 0)
+        compare(JSON.parse(menu.selectionKey), chosen)
+        menu.show(findChild(list.page, "discoveryEntry:Loose").modelData, false, {}, 0, 0)
+        compare(JSON.parse(menu.selectionKey), {kind: "work", name: "Loose", work: "l", composers: ["Someone"]})
+        menu.close()
+        list.page.open(row.modelData)
+        compare(Navigation.went[0], "compositions")
+        compare(JSON.parse(Navigation.went[1]), chosen)
     }
     function test_an_album_heading_opens_the_album() {
         const list = open({mode: "compositions"})

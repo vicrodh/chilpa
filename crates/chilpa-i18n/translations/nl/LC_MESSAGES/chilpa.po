@@ -593,6 +593,9 @@ msgstr ""
 msgid "Album header"
 msgstr "Albumkop"
 
+msgid "Album order"
+msgstr "Albumvolgorde"
+
 msgid "Album page"
 msgstr "Albumpagina"
 
@@ -3785,6 +3788,9 @@ msgstr "Vergeet de tot nu toe gevonden songteksten en de nummers waarvan bekend 
 
 msgid "Form"
 msgstr "Vorm"
+
+msgid "Form not known"
+msgstr "Vorm onbekend"
 
 msgid "Format"
 msgstr "Formaat"

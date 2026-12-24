@@ -593,6 +593,9 @@ msgstr ""
 msgid "Album header"
 msgstr "Cabeçalho do álbum"
 
+msgid "Album order"
+msgstr "Ordem do álbum"
+
 msgid "Album page"
 msgstr "Página do álbum"
 
@@ -3785,6 +3788,9 @@ msgstr "Esquece as letras encontradas até agora e as faixas que se sabe não te
 
 msgid "Form"
 msgstr "Forma"
+
+msgid "Form not known"
+msgstr "Forma desconhecida"
 
 msgid "Format"
 msgstr "Formato"

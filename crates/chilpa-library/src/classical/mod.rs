@@ -6,8 +6,10 @@ use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 
 mod attribution;
+mod catalogue;
 pub mod facts;
 pub use attribution::Attribution;
+pub use catalogue::{catalogue_number, CatalogueNumber};
 
 const COMPOSERS: &str = include_str!("../../data/classical-composers.tsv");
 

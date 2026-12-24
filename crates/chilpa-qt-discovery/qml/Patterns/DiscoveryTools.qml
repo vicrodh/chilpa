@@ -12,7 +12,8 @@ ScreenHead {
     objectName: "discoveryTools"
     property alias text: find.text
     property string mode: "genres"
-    property string order: "name"
+    // The order chosen here; none leaves it to what the list is gathered under.
+    property string order: ""
     property string scope: "all"
     property bool listing: true
     property bool recording: false
@@ -37,13 +38,15 @@ ScreenHead {
     readonly property string groupPreference: "ui.compositions.group"
     property string group: SettingsModel.kept(groupPreference) || ""
     readonly property var groups: [{value:"",text:I18n.tr("No grouping", I18n.rev)}]
-        .concat(composer ? [] : [{value:"composer",text:I18n.tr("Composer", I18n.rev)}], [{value:"album",text:I18n.tr("Album", I18n.rev)}])
+        .concat(composer ? [] : [{value:"composer",text:I18n.tr("Composer", I18n.rev)}], [{value:"album",text:I18n.tr("Album", I18n.rev)}, {value:"form",text:I18n.tr("Form", I18n.rev)}])
     readonly property string grouping: compositions && groups.some(choice => choice.value === group) ? group : ""
-    readonly property var orders: [{value:"name",text:I18n.tr("Name", I18n.rev)}].concat(
-        compositions ? (composer ? [] : [{value:"composer",text:I18n.tr("Composer", I18n.rev)}]).concat([{value:"recordings",text:I18n.tr("Recordings", I18n.rev),descending:true}])
+    readonly property var orders: (grouping === "album" ? [{value:"album",text:I18n.tr("Album order", I18n.rev),fixed:true}] : []).concat([{value:"name",text:I18n.tr("Name", I18n.rev)}],
+        compositions ? (composer ? [] : [{value:"composer",text:I18n.tr("Composer", I18n.rev)}]).concat([{value:"catalogue",text:I18n.tr("Catalog number", I18n.rev)}, {value:"recordings",text:I18n.tr("Recordings", I18n.rev),descending:true}])
         : (mode === "labels" || mode === "composers" || mode === "conductors" || mode === "ensembles") && listing && !detail ? [{value:"albums",text:I18n.tr("Most albums", I18n.rev),fixed:true}] : [])
-    // The order in use: one chosen on another tab may not exist on this one.
-    readonly property string sorting: orders.some(choice => choice.value === order.replace(/-(asc|desc)$/, "")) ? order : "name"
+    // Under an album works go as it plays them; under a composer or a form, and on a composer's own page, by catalogue number.
+    readonly property string ownOrder: grouping === "album" ? "album" : compositions && (composer || grouping !== "") ? "catalogue" : "name"
+    // The order in use: one chosen on another tab or grouping may not exist on this one.
+    readonly property string sorting: orders.some(choice => choice.value === order.replace(/-(asc|desc)$/, "")) ? order : ownOrder
     // What an empty listing says, for the search, the switch and the mode.
     readonly property string emptyText: text !== "" ? I18n.tr("No matches. Try another search.", I18n.rev)
         : mode === "genres" ? I18n.tr("No genres with albums in this selection", I18n.rev)

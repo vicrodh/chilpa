@@ -100,7 +100,7 @@ Item {
             id: row
             required property int index
             readonly property var modelData: table.dataSource ? table.decoded(table.dataSource.entry(index, table.dataSource.revision)) : table.entries[index] || ({})
-            // The row that opens a composer's or an album's works.
+            // The row that heads the works of a composer, an album or a form.
             readonly property bool group: modelData.kind === "group"
             readonly property bool actionable: !!modelData.kind && !group
             readonly property var composers: modelData.composers || []
@@ -121,14 +121,14 @@ Item {
             readonly property string folded: table.recordings || table.facts ? ""
                 : ["date", "period", "form", "instrumentation"].map(key => (modelData[key] || {}).label || "").filter(Boolean).join(" · ")
             readonly property bool inViewport: table.visible && row.y + row.height > rows.contentY && row.y < rows.contentY + rows.height
-            readonly property string title: modelData.name || (!group ? "" : modelData.group === "album" ? I18n.tr("No album tracks", I18n.rev) : I18n.tr("Composer not tagged", I18n.rev))
+            readonly property string title: modelData.name || (!group ? "" : modelData.group === "album" ? I18n.tr("No album tracks", I18n.rev) : modelData.group === "form" ? I18n.tr("Form not known", I18n.rev) : I18n.tr("Composer not tagged", I18n.rev))
             readonly property string groupDetails: group ? [modelData.detail || "", I18n.trCount("{} composition", "{} compositions", modelData.count || 0, I18n.rev)].filter(Boolean).join(" · ") : ""
             function value(key) {
                 return key === "parts" ? String(modelData.tracks || 0) : key === "length" ? length
                     : key === "recordings" ? String(modelData.recordings || 0) : (modelData[key] || {}).label || ""
             }
             objectName: (group ? "discoveryGroup:" : "discoveryEntry:") + (modelData.name || "")
-            enabled: actionable || group && !!modelData.name
+            enabled: actionable || group && modelData.group !== "form" && !!modelData.name
             width: rows.width; height: Metrics.rowRich; padding: 0
             hoverEnabled: true
             Accessible.name: title
@@ -157,7 +157,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         radius: row.group && row.modelData.group === "composer" ? width / 2 : Metrics.radiusRow // derived: a person's picture is a circle
                         source: row.inViewport ? row.modelData.artwork || "" : ""
-                        fallbackGlyph: row.group && row.modelData.group === "composer" ? Icons.user : table.recordings || row.group ? Icons.disc : Icons.music
+                        fallbackGlyph: row.group && row.modelData.group === "composer" ? Icons.user : table.recordings || row.group && row.modelData.group !== "form" ? Icons.disc : Icons.music
                     }
                     Column {
                         x: table.inset * 2 + table.coverSize

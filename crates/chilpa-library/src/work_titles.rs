@@ -125,7 +125,7 @@ pub fn form_of(text: &str) -> Option<&'static str> {
     })
 }
 
-fn letter_numeral_value(word: &str) -> Option<u32> {
+pub(crate) fn letter_numeral_value(word: &str) -> Option<u32> {
     if word.is_empty() || word.len() > 7 || !word.bytes().all(|b| matches!(b, b'I' | b'V' | b'X' | b'L')) { return None; }
     let val = |b: u8| match b { b'I' => 1u32, b'V' => 5, b'X' => 10, b'L' => 50, _ => 0 };
     let bytes = word.as_bytes();

@@ -595,6 +595,9 @@ msgstr ""
 msgid "Album header"
 msgstr "Заголовок альбома"
 
+msgid "Album order"
+msgstr "Порядок альбома"
+
 msgid "Album page"
 msgstr "Страница альбома"
 
@@ -3789,6 +3792,9 @@ msgstr "Забывает найденные до сих пор тексты пе
 
 msgid "Form"
 msgstr "Форма"
+
+msgid "Form not known"
+msgstr "Форма неизвестна"
 
 msgid "Format"
 msgstr "Формат"

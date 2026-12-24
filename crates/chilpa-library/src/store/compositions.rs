@@ -28,6 +28,45 @@ pub struct Composition {
     pub composed_year: Option<i32>,
     pub instrumentation: Option<String>,
     pub has_sections: bool,
+    /// Where it is on each of its albums, when that was asked for.
+    pub places: Vec<Place>,
+}
+
+/// A work on one album: where it starts, and what the album holds of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub album: i64,
+    pub disc: i64,
+    pub number: i64,
+    /// Its first track there.
+    pub track: i64,
+    pub tracks: usize,
+    pub duration_ms: u64,
+    /// The plugin that has the album; empty for the library's own.
+    pub plugin: String,
+    /// The source as it is shown.
+    pub source: String,
+}
+
+impl Place {
+    /// Counts one more track, given as a place of its own, in the place of
+    /// its album. A track on no album has none.
+    pub fn count(self, places: &mut Vec<Place>) {
+        if self.album == 0 { return; }
+        let Some(place) = places.iter_mut().find(|place| place.album == self.album) else { return places.push(self) };
+        place.tracks += self.tracks;
+        place.duration_ms += self.duration_ms;
+        if (self.disc, self.number, self.track) < (place.disc, place.number, place.track) {
+            (place.disc, place.number, place.track) = (self.disc, self.number, self.track);
+        }
+    }
+
+    /// The key of what this album holds of the work, however many times it is
+    /// played there: a recording key whose third part is text names the album.
+    pub fn recording(&self) -> String {
+        let source = if self.plugin.is_empty() { "library".to_string() } else { format!("source:{}", self.plugin) };
+        json!([source, self.album, ""]).to_string()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -207,8 +246,11 @@ const SUMMARY: &str = "SELECT work_key, min(title), composers, count(DISTINCT re
     sum((pos = 1) + (id IN (SELECT id FROM turns))),
     sum(max(0, duration_ms)), min(id), json_group_array(DISTINCT source), max(classical),
     max(work_type), max(catalogue_number), max(composed_year), max(instrumentation), max(has_section),
-    json_group_array(DISTINCT CASE WHEN recording_album > 0 THEN recording_album ELSE 0 END)
+    json_group_array(DISTINCT CASE WHEN recording_album > 0 THEN recording_album ELSE 0 END), '[]'
     FROM sequenced";
+
+/// What stands where `SUMMARY` has '[]' when the places are asked for.
+const PLACES: &str = "json_group_array(json_array(recording_album, disc, number, id, max(0, duration_ms), source))";
 
 fn composition(row: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
     let composers: String = row.get(2)?;
@@ -217,6 +259,11 @@ fn composition(row: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
     let mut album_ids: Vec<i64> = serde_json::from_str(&album_ids).unwrap_or_default();
     album_ids.retain(|id| *id != 0);
     album_ids.sort_unstable();
+    let tracks: Vec<(i64, i64, i64, i64, u64, String)> = serde_json::from_str(&row.get::<_, String>(16)?).unwrap_or_default();
+    let mut places = Vec::new();
+    for (album, disc, number, track, duration_ms, source) in tracks {
+        Place { album: album.max(0), disc, number, track, tracks: 1, duration_ms, plugin: String::new(), source }.count(&mut places);
+    }
     Ok(Composition {
         key: row.get(0)?,
         title: row.get(1)?,
@@ -234,6 +281,7 @@ fn composition(row: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
         composed_year: row.get(12)?,
         instrumentation: row.get(13)?,
         has_sections: row.get::<_, i64>(14)? != 0,
+        places,
     })
 }
 
@@ -269,10 +317,11 @@ impl Library {
 
     /// `classical` names the genres whose tracks mark a work as classical.
     pub fn visit_compositions_ordered(&self, composer: &str, text: &str, descending: bool, classical: &[String], mut visit: impl FnMut(Composition)) -> rusqlite::Result<()> {
-        self.visit_compositions_filtered(composer, "", "", text, descending, classical, &mut visit)
+        self.visit_compositions_filtered(composer, "", "", text, descending, classical, false, &mut visit)
     }
 
-    /// Stream ordered works filtered by composer, conductor, ensemble, and text.
+    /// Stream ordered works filtered by composer, conductor, ensemble, and text,
+    /// with their place on each album when `places` asks for it.
     #[allow(clippy::too_many_arguments)]
     pub fn visit_compositions_filtered(
         &self,
@@ -282,6 +331,7 @@ impl Library {
         text: &str,
         descending: bool,
         classical: &[String],
+        places: bool,
         mut visit: impl FnMut(Composition),
     ) -> rusqlite::Result<()> {
         let direction = if descending { "DESC" } else { "ASC" };
@@ -291,7 +341,8 @@ impl Library {
             " AND (?4 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = id AND tc.role = 'conductor' AND tc.entity_key = chilpa_fold(?4)))
               AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))"
         };
-        let sql = format!("{}{RUNS} {SUMMARY}{CONDITION}{role_filter}
+        let summary = if places { SUMMARY.replacen("'[]'", PLACES, 1) } else { SUMMARY.to_string() };
+        let sql = format!("{}{RUNS} {summary}{CONDITION}{role_filter}
             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER {direction}, work_key {direction}",
             works(self.blacklist_shown()?));
         let mut statement = self.db.prepare(&sql)?;

@@ -10,7 +10,7 @@ pub(super) struct Options {
     /// Optional cross-filters by conductor or orchestra/ensemble/choir name.
     pub conductor: String,
     pub ensemble: String,
-    /// What compositions are gathered under: "composer", "album" or nothing.
+    /// What compositions are gathered under: "composer", "album", "form" or nothing.
     pub group: String,
 }
 impl Options {
