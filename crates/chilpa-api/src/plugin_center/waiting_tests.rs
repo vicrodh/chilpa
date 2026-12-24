@@ -134,6 +134,8 @@ fn an_answer_after_closing_changing_plugin_restarting_or_disabling_is_dropped() 
             let other = bench.peers[1].call("settings.open");
             bench.peers[1].answer(other, form("ready", 5));
             bench.until(|view| view["form"]["revision"] == 5);
+        } else {
+            bench.until(|view| view["settings_id"].is_null());
         }
         let before = bench.settle();
         assert_eq!(before["settings_id"].is_null(), leave != "settings", "{leave}");
