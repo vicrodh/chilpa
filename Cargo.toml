@@ -129,7 +129,7 @@ chilpa-smart-lists = { path = "crates/chilpa-smart-lists" }
 # a decoder that changes changes what reaches the DAC.
 dst-decoder = "=0.1.2"
 chilpa-stream = { path = "crates/chilpa-stream" }
-chilpa-decode = { path = "crates/chilpa-decode" }
+chilpa-decode = { path = "crates/chilpa-decode", default-features = false }
 chilpa-dsd = { path = "crates/chilpa-dsd" }
 chilpa-sacd = { path = "crates/chilpa-sacd" }
 chilpa-cd = { path = "crates/chilpa-cd" }
@@ -144,8 +144,8 @@ chilpa-asio = { path = "crates/chilpa-asio" }
 chilpa-asio-host = { path = "crates/chilpa-asio-host" }
 chilpa-wasapi = { path = "crates/chilpa-wasapi" }
 chilpa-winshell = { path = "crates/chilpa-winshell" }
-chilpa-core = { path = "crates/chilpa-core" }
-chilpa-api = { path = "crates/chilpa-api" }
+chilpa-core = { path = "crates/chilpa-core", default-features = false }
+chilpa-api = { path = "crates/chilpa-api", default-features = false }
 chilpa-qt-kit = { path = "crates/chilpa-qt-kit" }
 chilpa-qt-sources = { path = "crates/chilpa-qt-sources" }
 chilpa-qt-pages = { path = "crates/chilpa-qt-pages" }

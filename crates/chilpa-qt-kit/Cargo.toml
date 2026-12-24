@@ -21,3 +21,6 @@ pollster = "0.4"
 
 [build-dependencies]
 cxx-qt-build = "0.7"
+
+[dev-dependencies]
+chilpa-api = { workspace = true, features = ["bundled-opus"] }

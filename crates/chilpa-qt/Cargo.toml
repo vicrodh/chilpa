@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["bundled-opus"]
+bundled-opus = ["chilpa-api/bundled-opus"]
+
 [dependencies]
 chilpa-api.workspace = true
 chilpa-qt-kit.workspace = true

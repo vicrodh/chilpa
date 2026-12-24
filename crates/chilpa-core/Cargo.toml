@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["bundled-opus"]
+bundled-opus = ["chilpa-decode/bundled-opus"]
+
 [dependencies]
 # Where Chilpa's files go, per platform (ADR-010 M3).
 chilpa-dirs.workspace = true

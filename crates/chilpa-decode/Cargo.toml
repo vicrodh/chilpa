@@ -5,13 +5,19 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["bundled-opus"]
+# Builds libopus with Chilpa. Without it the system's is linked, for
+# packagers: `cargo build -p chilpa-qt --no-default-features`.
+bundled-opus = ["opusic-sys/bundled"]
+
 [dependencies]
 # Why a file could not be decoded is read by the user.
 chilpa-i18n.workspace = true
 chilpa-audio.workspace = true
 chilpa-stream.workspace = true
 symphonia = { version = "0.5", features = ["all"] }
-opusic-sys = "=0.7.7"
+opusic-sys = { version = "=0.7.7", default-features = false }
 oxideav-ac3 = { path = "../../vendor/oxideav-ac3" }
 
 [dev-dependencies]

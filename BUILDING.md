@@ -43,6 +43,16 @@ cargo build --locked --release -p chilpa-qt
 
 The plugin protocol is a vendored copy of the public SDK, so the build needs no other repository. `vendor/chilpa-plugin-api/ORIGIN.json` records the upstream revision.
 
+## Linking the system's libopus
+
+Chilpa builds its own libopus by default. A package can link the system's instead:
+
+```sh
+cargo build --release -p chilpa-qt --no-default-features
+```
+
+The linker has to find `libopus`. `OPUS_LIB_DIR` names its folder when it is elsewhere, and `OPUS_LIB_STATIC=true` links it statically.
+
 ## The exact release setup
 
 [`.github/workflows/release-linux.yml`](.github/workflows/release-linux.yml) lists the packages used for published builds. [packaging/linux/README.md](packaging/linux/README.md) describes how the AppImage and the tarball are made.
