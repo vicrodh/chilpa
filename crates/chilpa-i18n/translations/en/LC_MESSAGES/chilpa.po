@@ -596,6 +596,9 @@ msgstr ""
 msgid "Album header"
 msgstr ""
 
+msgid "Album order"
+msgstr "Album order"
+
 msgid "Album page"
 msgstr ""
 
@@ -3821,6 +3824,9 @@ msgstr ""
 
 msgid "Form"
 msgstr ""
+
+msgid "Form not known"
+msgstr "Form not known"
 
 msgid "Format"
 msgstr ""

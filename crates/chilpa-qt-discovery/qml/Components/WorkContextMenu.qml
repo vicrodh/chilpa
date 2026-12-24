@@ -26,6 +26,8 @@ MenuCascade {
         const target = recordings || entry.kind === "recording"
             ? Object.assign({}, base, {recording: entry.recording || "", recordingTitle: entry.name || "", performer: entry.artist || "", album: entry.album || 0})
             : {kind: "work", name: entry.name || "", work: entry.work || "", composers: entry.composers || []}
+        // Under an album, a work is that album's recording of it.
+        if (target.kind === "work" && !target.recording && entry.recording) Object.assign(target, {recording: entry.recording, recordingTitle: entry.recordingTitle || "", album: entry.album || 0})
         selectionKey = JSON.stringify(target)
         entryLabel = entry.name || ""
         title = entryLabel

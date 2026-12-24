@@ -67,6 +67,30 @@ pub fn facts(title: &str, composers: &[String]) -> Facts {
     Facts { form, period, date: None, instrumentation: None }
 }
 
+/// The facts of a work of the library: what it stores, and what its title and
+/// composers say.
+pub fn work_facts(work: &crate::store::compositions::Composition) -> Facts {
+    let mut facts = facts(&work.title, &work.composers);
+    if let Some(year) = work.composed_year {
+        let label = year.to_string();
+        facts.date = Some(json!({"value": label, "label": label, "source": "work"}));
+    }
+    if let Some(inst) = work.instrumentation.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        facts.instrumentation = Some(json!({"value": inst, "label": inst, "source": "work"}));
+    }
+    if facts.form.is_none() {
+        if let Some(wt) = work.work_type.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            // "Prelude and Fugue" is the form a title names the same way.
+            let named = wt.to_lowercase().replace([' ', '-'], "_");
+            let normalized = if form_label(&named).is_empty() { form_of(wt).map_or(named, str::to_string) } else { named };
+            let label = form_label(&normalized);
+            let display = if label.is_empty() { wt.to_string() } else { label };
+            facts.form = Some(json!({"value": normalized, "label": display, "source": "work"}));
+        }
+    }
+    facts
+}
+
 /// Which composers and works are classical: a composer the library credits
 /// on a record of the Classical family, or on a source item of it, and a
 /// work with a track of a classical genre (the Classical switch). A name the

@@ -602,6 +602,9 @@ msgstr "專輯分組"
 msgid "Album header"
 msgstr "專輯標題"
 
+msgid "Album order"
+msgstr "專輯順序"
+
 msgid "Album page"
 msgstr "專輯頁面"
 
@@ -3825,6 +3828,9 @@ msgstr "忘記目前找到的歌詞以及已知無歌詞的曲目。播放曲目
 
 msgid "Form"
 msgstr "曲式"
+
+msgid "Form not known"
+msgstr "曲式未知"
 
 msgid "Format"
 msgstr "格式"

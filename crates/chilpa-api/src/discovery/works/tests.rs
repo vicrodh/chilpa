@@ -585,3 +585,28 @@ fn works_of_the_library_and_of_a_source_count_up_together() {
     up.reverse();
     assert_eq!(names(true), up);
 }
+
+#[test]
+fn under_an_album_a_work_is_that_albums_recording_in_its_own_order() {
+    let reader = reader();
+    reader.lib.connection().execute_batch("INSERT INTO albums(id,title,album_artist,artwork_path) VALUES (2,'Violin Alone','Player','/covers/violin.jpg');
+        INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,disc_number,track_number,work,added_at,duration_ms) VALUES
+        (10,1,'/10','I','Player',2,1,1,'Zadok',1,1000), (11,1,'/11','II','Player',2,1,2,'Zadok',1,1000), (12,1,'/12','I','Player',2,2,1,'Suite',1,3000);").unwrap();
+    for track in 10..13 { reader.lib.set_track_composers(track, &["Writer".into()]).unwrap(); }
+    reader.lib.rebuild_composers().unwrap();
+    let index = SourceIndex::new(vec![source(-1, 1), source(-2, 2)], vec![]);
+    let page = reader.compositions_page_filtered("", "", "", "", 0, ("album", "album"), false, &index);
+    let rows: Vec<_> = page["items"].as_array().unwrap().iter().map(|row| (row["name"].as_str().unwrap(), row["duration"].as_u64(), row["recordings"].as_u64(), row["artwork"].as_str())).collect();
+    assert_eq!(rows, [("Local interpretation", None, None, Some("/covers/local.jpg")), ("Suite", Some(500), Some(3), Some("/covers/local.jpg")),
+        ("Source interpretation", None, None, Some("")), ("Suite", Some(2000), Some(3), None),
+        ("Violin Alone", None, None, Some("/covers/violin.jpg")), ("Zadok", Some(2000), Some(1), Some("/covers/violin.jpg")), ("Suite", Some(3000), Some(3), Some("/covers/violin.jpg"))]);
+    let plays = |row: usize| {
+        let row = &page["items"][row];
+        let chosen = Selection { kind: "work".into(), work: row["work"].as_str().unwrap().into(), recording: row["recording"].as_str().unwrap().into(), ..Default::default() };
+        (row["recordingTitle"].as_str().unwrap().to_string(), snapshot(reader.work_parts_using(&chosen, &index).unwrap()).ids)
+    };
+    assert_eq!([plays(1), plays(3), plays(6)], [("Local interpretation".into(), vec![1]), ("Source interpretation".into(), vec![-1, -2]), ("Violin Alone".into(), vec![12])]);
+    let forms = reader.compositions_page_filtered("", "", "", "", 0, ("catalogue", "form"), false, &index);
+    assert_eq!(forms["items"].as_array().unwrap().iter().map(|row| row["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Suite", "Suite", "", "Zadok"]);
+    assert!(forms["items"][1]["recording"].is_null());
+}

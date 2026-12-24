@@ -23,7 +23,7 @@ impl Reader {
     pub(crate) fn instruments_page(&self, only: &str, index: &SourceIndex) -> Result<Value, String> {
         let (genres, classical) = self.classical_using(index);
         self.read_ahead_classical_records(index, &classical);
-        let (found, _) = self.compositions_ordered_using("", "", "", "", 0..usize::MAX, index, false, &genres, &classical, false, &mut Columns::default())?;
+        let (found, _) = self.compositions_ordered_using("", "", "", "", 0..usize::MAX, index, false, &genres, &classical, false, false, &mut Columns::default())?;
         let works: Vec<_> = found.into_iter().filter(|(work, of_genre)| classical.work(&work.composers, *of_genre)).map(|(work, _)| instruments::Work {
             key: work.key, title: work.title, composers: work.composers, instrumentation: work.instrumentation, recordings: work.recordings,
         }).collect();

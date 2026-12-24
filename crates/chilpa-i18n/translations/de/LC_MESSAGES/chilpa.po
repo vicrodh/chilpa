@@ -596,6 +596,9 @@ msgstr ""
 msgid "Album header"
 msgstr "Album-Kopfbereich"
 
+msgid "Album order"
+msgstr "Albumreihenfolge"
+
 msgid "Album page"
 msgstr "Album-Seite"
 
@@ -3821,6 +3824,9 @@ msgstr "Vergisst die bisher gefundenen Songtexte und die Titel, von denen bekann
 
 msgid "Form"
 msgstr "Form"
+
+msgid "Form not known"
+msgstr "Form unbekannt"
 
 msgid "Format"
 msgstr "Format"

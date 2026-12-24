@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 /// Musicological catalogue prefixes mapped to their canonical composers in
 /// `classical-composers.tsv`. Generic prefixes (`op`, `opus`, `woo`, `anh`)
 /// are intentionally omitted.
-const CATALOGUE_COMPOSERS: &[(&str, &[&str])] = &[
+pub(super) const CATALOGUE_COMPOSERS: &[(&str, &[&str])] = &[
     ("bwv", &["Johann Sebastian Bach"]),
     ("wq", &["Carl Philipp Emanuel Bach"]),
     ("h", &["Carl Philipp Emanuel Bach", "Marc-Antoine Charpentier", "Gustav Holst", "Arthur Honegger", "Johann Nepomuk Hummel"]),
@@ -57,34 +57,47 @@ fn starts_with_catalogue_number(prefix_lower: &str, rest: &str) -> bool {
         || (prefix_lower == "hob" && rest.starts_with(['I', 'V', 'X']))
 }
 
-fn catalogue_prefixes(title: &str) -> Vec<String> {
-    let work = crate::work_titles::work_of_part(title).unwrap_or(title);
-    let tokens: Vec<&str> = work.split_whitespace().collect();
+/// A word followed by a number in a title: "Op. 27", "BWV.846", "No. 5".
+pub(super) struct Numbered<'a> {
+    pub prefix: String,
+    /// The word's place, and the number's.
+    pub at: usize,
+    pub last: usize,
+    pub number: &'a str,
+}
+
+pub(super) fn numbered<'a>(tokens: &[&'a str]) -> Vec<Numbered<'a>> {
     let mut found = Vec::new();
-    for (i, raw) in tokens.iter().enumerate() {
+    for (at, raw) in tokens.iter().enumerate() {
         let token = raw.trim_start_matches(['(', '[', '"', '\'']);
         if let Some((head, tail)) = token.split_once('.') {
             if !tail.is_empty() {
-                let lower = head.to_lowercase();
-                if !head.is_empty() && head.chars().all(char::is_alphabetic) && starts_with_catalogue_number(&lower, tail) {
-                    found.push(lower);
+                let prefix = head.to_lowercase();
+                if !head.is_empty() && head.chars().all(char::is_alphabetic) && starts_with_catalogue_number(&prefix, tail) {
+                    found.push(Numbered { prefix, at, last: at, number: tail });
                 }
                 continue;
             }
         }
         if !token.ends_with([',', ':', ';']) {
             let head = token.trim_end_matches('.');
-            let lower = head.to_lowercase();
+            let prefix = head.to_lowercase();
             if !head.is_empty() && head.chars().all(char::is_alphabetic) {
-                if let Some(next) = tokens.get(i + 1) {
-                    if starts_with_catalogue_number(&lower, next) {
-                        found.push(lower);
+                if let Some(next) = tokens.get(at + 1) {
+                    if starts_with_catalogue_number(&prefix, next) {
+                        found.push(Numbered { prefix, at, last: at + 1, number: next });
                     }
                 }
             }
         }
     }
     found
+}
+
+fn catalogue_prefixes(title: &str) -> Vec<String> {
+    let work = crate::work_titles::work_of_part(title).unwrap_or(title);
+    let tokens: Vec<&str> = work.split_whitespace().collect();
+    numbered(&tokens).into_iter().map(|found| found.prefix).collect()
 }
 
 fn surname_key(name: &str) -> String {

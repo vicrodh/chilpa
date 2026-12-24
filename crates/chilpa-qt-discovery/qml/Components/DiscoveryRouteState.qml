@@ -113,6 +113,8 @@ QtObject {
             return
         }
         const next = entry.kind === "genre" && entry.key ? Object.assign({}, decode(entry.key)) : {kind: entry.kind, name: entry.name, work: entry.work || "", composers: entry.composers || []}
+        // Under an album, a work is that album's recording of it.
+        if (entry.kind === "work" && entry.recording) Object.assign(next, {recording: entry.recording, recordingTitle: entry.recordingTitle || "", album: entry.album || 0})
         if (entry.kind === "genre") {
             next.trail = (breadcrumb || []).concat([entry.name]); next.excluded_sources = excludedSources
             if (next.albumScope !== undefined) next.albumScope = false

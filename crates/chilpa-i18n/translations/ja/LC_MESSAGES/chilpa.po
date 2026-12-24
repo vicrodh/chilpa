@@ -594,6 +594,9 @@ msgstr ""
 msgid "Album header"
 msgstr "アルバムヘッダー"
 
+msgid "Album order"
+msgstr "アルバム順"
+
 msgid "Album page"
 msgstr "アルバムページ"
 
@@ -3817,6 +3820,9 @@ msgstr "これまでに見つかった歌詞と、歌詞がないと判明した
 
 msgid "Form"
 msgstr "形式"
+
+msgid "Form not known"
+msgstr "形式不明"
 
 msgid "Format"
 msgstr "フォーマット"

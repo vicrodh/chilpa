@@ -59,7 +59,7 @@ Item {
     function restore() {
         const state = route.loadVisit()
         positions = state.positions || {}; tab = state.tab || 0; route.landing = state.landing ?? state.version === undefined
-        find.text = state.text || ""; find.order = state.order || "name"; find.scope = state.scope || "all"; find.classical = state.classical ?? ["compositions", "instruments", "conductors", "ensembles"].includes(mode)
+        find.text = state.text || ""; find.order = state.order || ""; find.scope = state.scope || "all"; find.classical = state.classical ?? ["compositions", "instruments", "conductors", "ensembles"].includes(mode)
         sourceOverride = state.sourceOverride === true
         find.excludedSources = route.selected.excluded_sources || state.excludedSources || []
         restoredPosition = positions[tab] || state.position || 0; restoring = restoredPosition > 0
@@ -184,7 +184,7 @@ Item {
             available: !!model && !content.retiring && !discoveryPage.waiting && content.item.playable
             filtered: discoveryPage.activeExcludedSources.length > 0 || (showRandomAlbum && find.text.trim() !== "") || content.item?.sheetFiltered === true
             showRandomAlbum: (route.genre && discoveryPage.tab === 1) || (route.label && discoveryPage.tab === 0)
-            scope: JSON.stringify([route.collectionKey, discoveryPage.tab, find.text, find.order])
+            scope: JSON.stringify([route.collectionKey, discoveryPage.tab, find.text, find.sorting])
             label: route.selected.name || route.rootTitle
         }
     }
@@ -199,8 +199,8 @@ Item {
     Component {
         id: genreOverview
         GenreOverview {
-            key: route.collectionKey; filter: find.text; order: find.order; name: route.selected.name || ""; about: discoveryPage.about; loading: discoveryPage.queryPending; scrollbarOverlay: discoveryPage
-            artistsContent: Component { GenreArtistShelf { key: route.collectionKey; filter: find.text; order: find.order
+            key: route.collectionKey; filter: find.text; order: find.sorting; name: route.selected.name || ""; about: discoveryPage.about; loading: discoveryPage.queryPending; scrollbarOverlay: discoveryPage
+            artistsContent: Component { GenreArtistShelf { key: route.collectionKey; filter: find.text; order: find.sorting
                 cards: Component { ArtistUi.ArtistCardGrid { anchors.fill: parent; artists: parent.artists; visible: parent.shown; flow: GridView.FlowTopToBottom; flickableDirection: Flickable.HorizontalFlick } } } }
             customizer: Component { ArtistUi.SectionsCustomizer { objectName: "genreCustomizer"; sizeChoice: false } }
             onActivated: entry => discoveryPage.open(entry)
@@ -246,7 +246,7 @@ Item {
         }
     }
     Component { id: albums; DiscoveryAlbums { key: route.collectionKey; filter: find.text; order: find.sorting.replace("name", "title"); scrollbarOverlay: discoveryPage } }
-    Component { id: artists; DiscoveryArtists { key: route.collectionKey; filter: find.text; order: find.order; cards: Component { ArtistUi.ArtistCardGrid { artists: parent.artists } } } }
+    Component { id: artists; DiscoveryArtists { key: route.collectionKey; filter: find.text; order: find.sorting; cards: Component { ArtistUi.ArtistCardGrid { artists: parent.artists } } } }
     Component { id: tracks; DiscoveryTracks { key: route.collectionKey; autoPlay: discoveryPage.playSelection; showLegacyActions: !route.genre && !route.label; scrollbarOverlay: discoveryPage; onPlayed: discoveryPage.playSelection = false } }
     RepertoireTabs { id: repertoire; page: discoveryPage }
     Component { id: recordingParts; DiscoveryTracks { key: route.collectionKey; recording: true; scrollbarOverlay: discoveryPage } }
