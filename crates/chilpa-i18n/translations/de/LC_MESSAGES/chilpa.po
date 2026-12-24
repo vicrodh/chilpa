@@ -28,6 +28,9 @@ msgstr "Werke und Mitwirkende dieser Veröffentlichung konnten nicht geladen wer
 msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
 msgstr "Diese Alben liegen in verschiedenen Ordnern. Lege ihre CDs in einen gemeinsamen Ordner und scanne erneut, um sie zusammenzufügen."
 
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "Das würde das Album „{}“ in diesem Ordner aufteilen, weil die CD-Nummern nicht zusammenpassen. Wähle alle aus und füge sie zusammen oder ändere den Titel."
+
 msgid "\"{}\" brings nothing today"
 msgstr "„{}“ liefert heute nichts"
 

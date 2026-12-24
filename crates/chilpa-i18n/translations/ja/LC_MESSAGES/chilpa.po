@@ -28,6 +28,9 @@ msgstr "このリリースの作品とクレジットを読み込めませんで
 msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
 msgstr "これらのアルバムは別々のフォルダにあります。ディスクを1つのフォルダにまとめて再スキャンすると結合できます。"
 
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "ディスク番号が合わないため、そのフォルダのアルバム「{}」が分割されます。すべて選択して結合するか、タイトルを変更してください。"
+
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」には今日は何もありません"
 

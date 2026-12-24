@@ -28,6 +28,9 @@ msgstr "Не удалось загрузить произведения и ав�
 msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
 msgstr "Эти альбомы находятся в разных папках. Поместите их диски в одну папку и выполните повторное сканирование, чтобы объединить их."
 
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "Это разделит альбом «{}» в этой папке: номера дисков не согласуются. Выберите все и объедините их или измените название."
+
 msgid "\"{}\" brings nothing today"
 msgstr "«{}» сегодня ничего не приносит"
 

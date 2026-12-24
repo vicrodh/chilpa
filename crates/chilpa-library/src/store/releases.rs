@@ -1,5 +1,7 @@
 //! I rebuild local releases from persisted part evidence, independently of scans.
 
+mod beside;
+pub use beside::DiscSaid;
 mod after_save;
 mod parts;
 mod metadata;

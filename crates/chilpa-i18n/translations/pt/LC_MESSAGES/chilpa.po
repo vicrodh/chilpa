@@ -28,6 +28,9 @@ msgstr "Não foi possível carregar as obras e os créditos desta edição: {}"
 msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
 msgstr "Estes álbuns estão em pastas diferentes. Coloque os discos em uma mesma pasta e escaneie de novo para uni-los."
 
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "Isso separaria o álbum \"{}\" dessa pasta: os números de disco não combinam com estes. Selecione todos e una-os, ou altere o título."
+
 msgid "\"{}\" brings nothing today"
 msgstr "“{}” não traz nada hoje"
 

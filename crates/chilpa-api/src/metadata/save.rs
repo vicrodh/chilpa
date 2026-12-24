@@ -204,6 +204,24 @@ pub(crate) fn plan(draft: &Draft, mode: Mode, options: Options, cover: Option<Wa
                 sidecar.album.put(field.name, if cell.now.is_empty() { Override::Cleared } else { Override::Absent });
                 continue;
             }
+            // Said on each track where the folder has files of other records.
+            // What the folder already says of them all is left as it is.
+            if draft.homes[home].shared {
+                let whole = !sidecar.album.get(field.name).is_absent();
+                let mask = format!("album.{}", field.name);
+                for (i, row) in in_home(home) {
+                    let mut laid = Override::Absent;
+                    if to_the_file(row, true, field.name) {
+                        if cell.now != row.album_file[at] { put(&mut files[i], true, field.name, &cell.now); }
+                    } else {
+                        laid = over(&cell.now, &row.album_file[at]);
+                    }
+                    let track = sidecar.track_mut(&row.key);
+                    if whole && laid.is_absent() { track.file_fields.insert(mask.clone()); } else { track.file_fields.remove(&mask); }
+                    track.album.put(field.name, laid);
+                }
+                continue;
+            }
             // What every file of the home ends up saying is not laid over
             // any of them.
             let mut laid = Override::Absent;
@@ -510,6 +528,7 @@ impl Chilpa {
             .and_then(|library| library.connection().path())
             .map(PathBuf::from)
             .unwrap_or_else(chilpa_library::Library::default_path);
+        let beside = self.metadata_set_beside();
         let editor = &mut self.metadata;
         let Some(draft) = editor.draft.as_ref() else { return false };
 
@@ -535,6 +554,9 @@ impl Chilpa {
         if editor.mode == Mode::Xml {
             let refused = super::view::xml_refused(draft);
             if !refused.is_empty() { return editor.refuse(refused); }
+        }
+        if let Some(name) = &beside {
+            return editor.refuse(chilpa_i18n::t_args("This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title.", &[name]));
         }
         let mut made = plan(draft, editor.mode, Options { id3: editor.id3, secondary_layers: editor.secondary_layers }, editor.waiting.clone(), crate::now_unix());
         for home in made.homes.iter().chain(&made.hosted) {
@@ -740,7 +762,7 @@ mod tests {
         second.container = first.container.clone();
         let home = super::super::draft::HomeState {
             home: Home::of("", Some("/m/disc.iso")), of: first.external_id.clone(),
-            sidecar: None, unreadable: String::new(), xml: Some(PathBuf::from("/m/disc.xml")),
+            sidecar: None, unreadable: String::new(), xml: Some(PathBuf::from("/m/disc.xml")), shared: false,
         };
         let mut draft = Draft::open(&album(), vec![first, second], vec![read(1), read(2)], vec![home]);
         draft.set_album("title", "New album");
@@ -791,6 +813,31 @@ mod tests {
         let set = Draft::open_set(&[(album(), 1), (other, 1)], vec![track(1, 1), track(2, 1)], vec![read(1), read(1)], vec![home(Some(sidecar))]);
         let made = plan(&set, Mode::Sidecar, options(), None, 5);
         assert!(made.homes[0].sidecar.presentation("01.flac", &said).is_none(), "it goes by what it says now");
+    }
+
+    #[test]
+    fn a_folder_with_files_of_another_album_says_the_album_on_each_track() {
+        let mut sidecar = Sidecar::new(0);
+        sidecar.album.label = Override::Value("Of them all".into());
+        let shared = |sidecar| super::super::draft::HomeState { shared: true, ..home(sidecar) };
+        let mut draft = Draft::open(&album(), vec![track(1, 1), track(2, 2)], vec![read(1), read(2)], vec![shared(Some(sidecar))]);
+        draft.set_album("title", "Renamed");
+        draft.set_album("label", "");
+        let made = plan(&draft, Mode::Sidecar, options(), None, 5);
+        let sidecar = &made.homes[0].sidecar;
+        assert!(sidecar.album.title.is_absent(), "it would rename the others");
+        assert_eq!(sidecar.album.label, Override::Value("Of them all".into()), "theirs still");
+        for key in ["01.flac", "02.flac"] {
+            let own = sidecar.effective_album(key);
+            assert_eq!(own.title, Override::Value("Renamed".into()));
+            assert!(!matches!(own.label, Override::Value(_)));
+        }
+        assert!(sidecar.effective_album("another.flac").title.is_absent());
+
+        let mut draft = Draft::open(&album(), vec![track(1, 1)], vec![read(1)], vec![shared(None)]);
+        draft.set_album("title", "Renamed");
+        let made = plan(&draft, Mode::Files, options(), None, 5);
+        assert_eq!(made.files[0].album, Change::Set("Renamed".into()));
     }
 
     #[test]
@@ -890,6 +937,7 @@ mod tests {
             sidecar: None,
             unreadable: String::new(),
             xml: None,
+            shared: false,
         };
         let mut draft = Draft::open(&album(), vec![track(1, 1), second], vec![read(1), read(2)], vec![home(None), other]);
         draft.set_album("title", "Renamed");
@@ -910,6 +958,7 @@ mod tests {
             sidecar: None,
             unreadable: String::new(),
             xml: None,
+            shared: false,
         };
         let mut draft = Draft::open(&album(), vec![track(1, 1), second], vec![read(1), read(2)], vec![home(None), other]);
         draft.set_track(2, "title", "Another");

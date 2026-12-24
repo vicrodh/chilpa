@@ -567,7 +567,7 @@ impl Chilpa {
         &self.metadata.view
     }
 
-    fn metadata_take(&mut self, done: Done) {
+    fn metadata_take(&mut self, mut done: Done) {
         if done.session() != self.metadata.session {
             artwork::discard(&done);
             return;
@@ -579,12 +579,13 @@ impl Chilpa {
             _=>true,
         };
         if !current_account {
-            match &done {Done::Found {..}=>self.metadata.searching=false,Done::Loaded {..}=>self.metadata.loading=false,
+            match &done {Done::Found {..}=>self.metadata.searching=false,Done::Loaded {..}=>{self.metadata.loading=false;self.metadata.completing=false}
                 Done::Candidates {..}=>self.metadata.artwork_searching=false,_=>{}}
             artwork::discard(&done);
             self.metadata.refuse(chilpa_i18n::t("The Discogs account changed. Search again."));
             return;
         }
+        if let Done::Opened { homes, .. } = &mut done { self.metadata_shared_homes(homes); }
         let editor = &mut self.metadata;
         match done {
             Done::Opened { reads, homes, layers, tracks, server, .. } => {

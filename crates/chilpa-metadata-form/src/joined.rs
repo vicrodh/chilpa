@@ -75,26 +75,32 @@ impl Draft {
         // only "Disc 1 of 2" names nothing.
         let named = titles.iter().map(|title| without_disc(title)).find(|title| !title.is_empty());
         *cell = Cell::worked_out(named.unwrap_or_else(|| cell.now.clone()), cell.overridden);
-        if artists.windows(2).any(|pair| pair[0] != pair[1]) {
-            let artist = fields::album("album_artist").unwrap_or(0);
-            self.album[artist].unwritten = true;
-        }
+        // Written even when the records agree: a file may say another artist
+        // than its record does, and the discs are matched by what files say.
+        self.album[fields::album("album_artist").unwrap_or(0)].unwritten = !artists.is_empty();
 
         let number = fields::track("disc_number").unwrap_or(0);
         let mut discs: Vec<(Disc, Option<u32>, String)> = Vec::new();
         let said = |row: &Row| row.cells[number].now.trim().parse::<u32>().ok();
         let records: Vec<usize> = self.rows.iter()
             .map(|row| self.members.iter().position(|member| member.tracks.contains(&row.track.id)).unwrap_or(0)).collect();
-        // The one disc a record's tracks say, when all that say one agree.
-        let only: Vec<Option<u32>> = (0..self.members.len()).map(|record| {
-            let numbers: BTreeSet<u32> = self.rows.iter().zip(&records).filter(|(_, of)| **of == record).filter_map(|(row, _)| said(row)).collect();
-            numbers.first().copied().filter(|_| numbers.len() == 1)
+        // The discs a record's tracks say, in the order of their files.
+        let told: Vec<Vec<_>> = (0..self.members.len()).map(|record| {
+            let mut told: Vec<_> = self.rows.iter().zip(&records).filter(|(_, of)| **of == record)
+                .filter_map(|(row, _)| Some((chilpa_collate::natural_key(&row.track.external_id), said(row)?))).collect();
+            told.sort();
+            told
         }).collect();
+        let beside = |row: &Row, record: usize| {
+            let own = chilpa_collate::natural_key(&row.track.external_id);
+            let told = &told[record];
+            told.iter().rev().find(|(key, _)| *key <= own).or(told.first()).map(|(_, disc)| *disc)
+        };
         let mut of_row: Vec<Disc> = Vec::with_capacity(self.rows.len());
         for (row, record) in self.rows.iter().zip(records) {
             // A track that says no disc is on the one its folder names, or
-            // on the one the rest of its record is.
-            let disc = (record, said(row).or_else(|| disc_number(&row.track.external_id).map(u32::from)).or(only[record]));
+            // on the one of the file before it.
+            let disc = (record, said(row).or_else(|| disc_number(&row.track.external_id).map(u32::from)).or_else(|| beside(row, record)));
             if !discs.iter().any(|(known, _, _)| *known == disc) {
                 let named = disc_number(&row.track.external_id).or_else(|| titles.get(record).and_then(|title| title_disc(title)));
                 discs.push((disc, named.map(u32::from), row.track.external_id.clone()));
@@ -150,7 +156,7 @@ mod tests {
                 let mut read: Read = testing::read(u32::from(place));
                 read.said.disc_number = *number;
                 read.said.disc_total = Some(1);
-                homes.push(HomeState { home: track.home(), of: track.external_id.clone(), sidecar: None, unreadable: String::new(), xml: None });
+                homes.push(HomeState { home: track.home(), of: track.external_id.clone(), sidecar: None, unreadable: String::new(), xml: None, shared: false });
                 tracks.push(track);
                 reads.push(read);
             }
@@ -185,10 +191,30 @@ mod tests {
         let one = |id, number| { let mut read = testing::read(1); read.said.disc_number = number; (image(id, if id < 10 { "a" } else { "b" }, 1), read) };
         let given = [one(1, Some(1)), one(2, None), one(11, None), one(12, None)];
         let (tracks, reads): (Vec<_>, Vec<_>) = given.into_iter().unzip();
-        let home = |track: &EditTrack| HomeState { home: track.home(), of: track.external_id.clone(), sidecar: None, unreadable: String::new(), xml: None };
+        let home = |track: &EditTrack| HomeState { home: track.home(), of: track.external_id.clone(), sidecar: None, unreadable: String::new(), xml: None, shared: false };
         let homes = vec![home(&tracks[0]), home(&tracks[2])];
         let draft = Draft::open_set(&[(album(1, "Box", "W"), 2), (album(2, "Box", "W"), 2)], tracks, reads, homes);
         assert_eq!(discs(&draft), ["1", "1", "2", "2"]);
+    }
+
+    #[test]
+    fn a_track_without_a_number_in_a_record_of_two_discs_is_on_the_one_before_it() {
+        let one = |id, folder: &str, name: &str, number| {
+            let mut read = testing::read(1);
+            read.said.disc_number = number;
+            (EditTrack { external_id: format!("/m/{folder}/{name}.flac"), ..testing::track(id, 1) }, read)
+        };
+        let given = [one(1, "a", "1", Some(1)), one(2, "a", "2", None), one(3, "a", "9", Some(2)), one(4, "a", "10", None), one(11, "b", "1", Some(1))];
+        let (tracks, reads): (Vec<_>, Vec<_>) = given.into_iter().unzip();
+        let home = |track: &EditTrack| HomeState { home: track.home(), of: track.external_id.clone(), sidecar: None, unreadable: String::new(), xml: None, shared: false };
+        let homes = vec![home(&tracks[0]), home(&tracks[4])];
+        let draft = Draft::open_set(&[(album(1, "Box", "W"), 4), (album(2, "Box", "W"), 1)], tracks, reads, homes);
+        assert_eq!(discs(&draft), ["1", "1", "2", "2", "3"]);
+    }
+
+    #[test]
+    fn the_artist_is_written_even_when_the_records_agree() {
+        assert!(joined(&[("a", "Box: Disc 1", "W", None), ("b", "Box: Disc 2", "W", None)]).album_cell("album_artist").dirty());
     }
 
     #[test]

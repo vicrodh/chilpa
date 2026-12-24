@@ -28,6 +28,9 @@ msgstr "De werken en credits van deze uitgave konden niet worden geladen: {}"
 msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
 msgstr "Deze albums staan in verschillende mappen. Zet hun schijven in één map en scan opnieuw om ze samen te voegen."
 
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "Dit zou het album \"{}\" in die map splitsen: de schijfnummers passen niet bij elkaar. Selecteer ze allemaal en voeg ze samen, of wijzig de titel."
+
 msgid "\"{}\" brings nothing today"
 msgstr "‘{}' brengt vandaag niets"
 

@@ -36,6 +36,9 @@ msgstr "無法載入此發行版本的作品與製作人員：{}"
 msgid "These albums are in different folders. Put their discs in one folder and rescan to join them."
 msgstr "這些專輯位於不同的資料夾。請將光碟放在同一個資料夾並重新掃描，即可合併。"
 
+msgid "This would split the album \"{}\" in that folder: its disc numbers do not fit with these. Select them all and join them, or change the title."
+msgstr "這會拆開該資料夾中的專輯「{}」，因為光碟編號不相符。請全部選取並合併，或變更標題。"
+
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」今天沒有帶來任何內容"
 

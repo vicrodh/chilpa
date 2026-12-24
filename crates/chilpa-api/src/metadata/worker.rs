@@ -36,7 +36,7 @@ pub(crate) enum Job {
     Save { session: u64, plan: Plan },
     SaveServer { session: u64, plan: ServerPlan, reach: Reach },
     /// The library reads what a save left in these tracks.
-    Settle { session: u64, library: PathBuf, ids: Vec<i64> },
+    Settle { session: u64, library: PathBuf, ids: Vec<i64>, homes: Vec<(chilpa_library::sidecar::Home, String)> },
     /// What the record's sidecars say of it goes.
     Drop { session: u64, plan: super::drop::DropPlan },
 }
@@ -206,7 +206,7 @@ fn open(session: u64, tracks: Vec<EditTrack>, hosted: Vec<HomeState>, reach: Opt
         if !homes.iter().any(|h| h.home == home) {
             let state = match hosted.iter().find(|h| h.home == home) {
                 Some(state) => state.clone(),
-                None if home.is_hosted() => HomeState { home, of: track.external_id.clone(), sidecar: None, unreadable: String::new(), xml: None },
+                None if home.is_hosted() => HomeState { home, of: track.external_id.clone(), sidecar: None, unreadable: String::new(), xml: None, shared: false },
                 None => {
                     let (sidecar, unreadable) = match load(&home, &track.external_id) {
                         Ok(sidecar) => (sidecar, String::new()),
@@ -214,7 +214,7 @@ fn open(session: u64, tracks: Vec<EditTrack>, hosted: Vec<HomeState>, reach: Opt
                     };
                     let xml = track.container.as_ref().and_then(|container| containers.get(container))
                         .and_then(|(_, xml)| xml.as_ref()).map(|xml| xml.path.clone());
-                    HomeState { home, of: track.external_id.clone(), sidecar, unreadable, xml }
+                    HomeState { home, of: track.external_id.clone(), sidecar, unreadable, xml, shared: false }
                 }
             };
             homes.push(state);
@@ -251,7 +251,7 @@ fn run(job: Job, http: &dyn Http, credential: &discogs::CredentialProvider,accou
         Job::ArtworkFile { session, turn, path } => Done::Cover { session, turn, cover: artwork::from_file(session, &path) },
         Job::Save { session, plan } => save::run(session, plan, finished),
         Job::SaveServer { session, plan, reach } => server::run(session, plan, reach),
-        Job::Settle { session, library, ids } => super::settle::run(session, &library, &ids),
+        Job::Settle { session, library, ids, homes } => super::settle::run(session, &library, &ids, &homes),
         Job::Drop { session, plan } => super::drop::run(session, plan),
     };
     let _ = finished.send(done);

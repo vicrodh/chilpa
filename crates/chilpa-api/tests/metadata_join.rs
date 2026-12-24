@@ -102,7 +102,10 @@ fn two_records_become_the_discs_of_one_and_stay_so() {
     assert!(chilpa.metadata_set_mode("sidecar"));
     assert!(chilpa.metadata_save(), "{}", chilpa.metadata_view().error);
     until(&mut chilpa, "closed");
-    assert_eq!(albums(&mut chilpa).iter().filter(|(_, title)| title == "Set").count(), 2, "two discs one cannot be are apart");
+    // The list shows two records of one name as versions of each other, so
+    // what tells them apart is what each holds.
+    let set = of(&mut chilpa, "Set");
+    assert_eq!(discs(&mut chilpa, set).len(), 1, "two discs one cannot be are apart");
     assert_ne!(chilpa.metadata_view().error, "", "and the editor says so");
 
     // a_join_that_is_refused_does_not_leave_another_record_s_form_open
@@ -131,6 +134,51 @@ fn two_records_become_the_discs_of_one_and_stay_so() {
     assert!(!music.join("Files/one/.chilpa.json").exists() && !music.join("Files/two/.chilpa.json").exists());
     let files = of(&mut chilpa, "Files");
     chilpa.scan(&music);
+    assert_eq!(discs(&mut chilpa, files), joined);
+
+    // a_join_in_a_folder_with_another_album_leaves_that_one_as_it_was
+    for (file, album, title, track) in [("1", "Flat: Disc 1", "Nine", 1), ("2", "Flat: Disc 2", "Ten", 1), ("3", "Neighbour", "Eleven", 1)] {
+        tagged(&music.join(format!("Together/{file}.flac")), album, title, track);
+    }
+    chilpa.scan(&music);
+    let (one, two) = (of(&mut chilpa, "Flat: Disc 1"), of(&mut chilpa, "Flat: Disc 2"));
+    assert!(chilpa.metadata_open_set(&[one, two], 0));
+    until(&mut chilpa, "ready");
+    assert!(chilpa.metadata_set_mode("sidecar"));
+    assert!(chilpa.metadata_save(), "{}", chilpa.metadata_view().error);
+    until(&mut chilpa, "closed");
+    assert_eq!(chilpa.metadata_view().error, "");
+    for _ in 0..2 {
+        let (flat, neighbor) = (of(&mut chilpa, "Flat"), of(&mut chilpa, "Neighbour"));
+        assert_eq!(discs(&mut chilpa, flat), [(1, "Nine".to_string()), (2, "Ten".to_string())]);
+        assert_eq!(discs(&mut chilpa, neighbor).len(), 1);
+        chilpa.scan(&music);
+    }
+
+    // a_join_that_would_run_into_another_set_writes_nothing
+    for (folder, disc) in [("three", 3), ("four", 4)] {
+        tagged(&music.join(format!("Files/{folder}/01.flac")), &format!("Files: Disc {disc}"), folder, 1);
+    }
+    chilpa.scan(&music);
+    let (three, four) = (of(&mut chilpa, "Files: Disc 3"), of(&mut chilpa, "Files: Disc 4"));
+    assert!(chilpa.metadata_open_set(&[three, four], 0));
+    until(&mut chilpa, "ready");
+    assert!(chilpa.metadata_set_mode("sidecar"));
+    assert!(!chilpa.metadata_save());
+    assert!(chilpa.metadata_view().error.contains("Files"), "{}", chilpa.metadata_view().error);
+    let files = of(&mut chilpa, "Files");
+    assert_eq!(discs(&mut chilpa, files), joined, "the set beside is whole");
+    assert!(!music.join("Files/three/.chilpa.json").exists());
+
+    // nor_does_one_disc_saved_on_its_own_take_that_set_apart
+    chilpa.metadata_close();
+    assert!(chilpa.metadata_open(three, 0));
+    until(&mut chilpa, "ready");
+    let only = chilpa.metadata_view().tracks[0].id;
+    assert!(chilpa.metadata_set_album("title", "Files") && chilpa.metadata_set_track(only, "disc_number", "3"));
+    assert!(chilpa.metadata_set_mode("sidecar"));
+    assert!(!chilpa.metadata_save());
+    assert!(chilpa.metadata_view().error.contains("Files"));
     assert_eq!(discs(&mut chilpa, files), joined);
     let _ = std::fs::remove_dir_all(&dir);
 }
