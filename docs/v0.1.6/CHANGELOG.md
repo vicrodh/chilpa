@@ -56,6 +56,7 @@
   - Covers in a folder named Covers, Artwork or Scans beside the album are found.
   - Names sort in natural order everywhere: B2 before B10, and accents with their letter. Artists sort without a leading "The", "A" or "An", or by their sort tag.
   - Setting or clearing the cover of an M4A replaces the old picture instead of leaving it in the file.
+  - An SACD set whose cover sits above its disc folders shows it in the player bar and in Queues while it plays.
   - The metadata editor reads and writes loudness gains and peaks, and Track info and Album info show them.
   - Your own tags can be a column in Library.
   - Files opened from the file manager start playing at once.

@@ -107,6 +107,11 @@ pub(crate) fn face(path: &Path, tags: Option<&chilpa_tags::Tags>, artwork: Optio
         }
         face.live = sounding.entry.live;
     }
+    // Nothing beside the file: a set keeps its cover over its discs' folders,
+    // where the library found it.
+    if face.cover.is_empty() {
+        if let Some(row) = shelved.filter(|row| Path::new(&row.cover).is_absolute()) { face.cover = row.cover.clone(); }
+    }
     face
 }
 
@@ -184,6 +189,19 @@ mod tests {
         let kept = face(Path::new("/music/Record/02.flac"), Some(&tags), Some(Path::new("/covers/embedded.jpg")), Some(&plain), &cards, &catalog());
         assert_eq!(kept.cover, "/covers/embedded.jpg", "any other cover of the row leaves the file's");
         assert_eq!(kept.title, "From the file", "an empty row field leaves the file's");
+    }
+
+    #[test]
+    fn a_disc_in_its_own_folder_shows_the_cover_the_library_found_over_it() {
+        let held = std::env::temp_dir().join("Box").join("cover.jpg").display().to_string();
+        let row = Shelved { cover: held.clone(), ..Default::default() };
+        let cards = Cards::default();
+        let disc = Path::new("sacd:/music/Box/Disc 1/disc.iso#1");
+        assert_eq!(face(disc, None, None, Some(&row), &cards, &catalog()).cover, held);
+        let own = face(disc, None, Some(Path::new("/music/Box/Disc 1/folder.jpg")), Some(&row), &cards, &catalog());
+        assert_eq!(own.cover, "/music/Box/Disc 1/folder.jpg", "a cover beside the disc stays");
+        let address = Shelved { cover: "https://server.example/cover".into(), ..Default::default() };
+        assert_eq!(face(disc, None, None, Some(&address), &cards, &catalog()).cover, "", "only a file is a cover on disk");
     }
 
     #[test]
