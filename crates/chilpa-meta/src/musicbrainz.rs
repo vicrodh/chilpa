@@ -128,11 +128,15 @@ pub fn composers_by_isrc(net: &Net, isrc: &str, works: &mut WorkCache) -> Result
     Ok(names)
 }
 
-/// I keep digits only and share a key between UPC-A and its zero-prefixed EAN.
+/// I keep digits only and share a key across zero-padded UPC/EAN barcode forms (12 to 14 digits).
 pub fn barcode_key(barcode: &str) -> Option<String> {
     let digits: String = barcode.chars().filter(char::is_ascii_digit).collect();
     if !(8..=14).contains(&digits.len()) { return None; }
-    Some(if digits.len() == 13 && digits.starts_with('0') { digits[1..].to_string() } else { digits })
+    let mut trimmed = digits.as_str();
+    while trimmed.len() > 12 && trimmed.starts_with('0') {
+        trimmed = &trimmed[1..];
+    }
+    Some(trimmed.to_string())
 }
 
 pub fn barcode_url(barcode: &str) -> Option<String> {
@@ -495,8 +499,18 @@ mod tests {
     #[test]
     fn barcodes_send_only_digits_and_match_upc_and_ean_in_either_direction() {
         assert_eq!(barcode_url("0 12345-6789012").unwrap(), format!("{API}/release?query=barcode:0123456789012&fmt=json&limit=5"));
+        assert_eq!(barcode_url("00028944586923").unwrap(), format!("{API}/release?query=barcode:00028944586923&fmt=json&limit=5"));
         assert!(barcode_url("none").is_none());
-        for (asked, returned) in [("123456789012", "123456789012"), ("123456789012", "0123456789012"), ("0123456789012", "123456789012")] {
+        for (asked, returned) in [
+            ("123456789012", "123456789012"),
+            ("123456789012", "0123456789012"),
+            ("0123456789012", "123456789012"),
+            ("00123456789012", "123456789012"),
+            ("00123456789012", "0123456789012"),
+            ("00028944586923", "028944586923"),
+            ("04035719008586", "4035719008586"),
+            ("4035719008586", "04035719008586"),
+        ] {
             let answer = serde_json::json!({"releases":[
                 {"id":"00000000-0000-4000-8000-000000000099","barcode":"999999999999"},
                 {"id":ID,"barcode":returned}
@@ -509,7 +523,7 @@ mod tests {
 
     #[test]
     fn an_unmatched_barcode_never_reads_a_release_or_searches_by_name() {
-        for returned in ["999999999999", "00123456789012", "1234567890123", ""] {
+        for returned in ["999999999999", "10123456789012", "000123456789012", "1234567890123", ""] {
             let answer = serde_json::json!({"releases":[{"id":ID,"barcode":returned}]}).to_string();
             let http = Canned::new().json(&answer);
             assert!(genres_by_barcode(&Net::free(&http), "123456789012").unwrap().is_empty());
