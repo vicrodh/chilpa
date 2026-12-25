@@ -499,6 +499,8 @@ mod tests {
     #[test]
     fn barcodes_send_only_digits_and_match_upc_and_ean_in_either_direction() {
         assert_eq!(barcode_url("0 12345-6789012").unwrap(), format!("{API}/release?query=barcode:0123456789012&fmt=json&limit=5"));
+        // MusicBrainz strips leading zeros when indexing and querying the barcode field,
+        // so sending the raw padded digits still returns 12- and 13-digit releases.
         assert_eq!(barcode_url("00028944586923").unwrap(), format!("{API}/release?query=barcode:00028944586923&fmt=json&limit=5"));
         assert!(barcode_url("none").is_none());
         for (asked, returned) in [
