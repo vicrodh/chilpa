@@ -611,3 +611,115 @@ fn under_an_album_a_work_is_that_albums_recording_in_its_own_order() {
     assert_eq!(forms["items"].as_array().unwrap().iter().map(|row| row["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Suite", "Suite", "", "Zadok"]);
     assert!(forms["items"][1]["recording"].is_null());
 }
+
+#[test]
+fn explicit_source_work_tags_with_sections_merge_and_preserve_recording_counts() {
+    let reader = reader();
+    let mahler = "Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\"";
+    let part1 = format!("{mahler}, Erster Teil");
+    let part2 = format!("{mahler}, Zweiter Teil");
+    let make = |track: i64, album: i64, disc: i64, number: i64, work: &str, title: &str| SourceItem {
+        track,
+        album,
+        plugin: "guest".into(),
+        work: work.into(),
+        composers: vec!["Gustav Mahler".into()],
+        genres: vec!["Classical".into()],
+        album_title: "Mahler 8".into(),
+        album_artist: "Orchestra".into(),
+        title: title.into(),
+        artists: vec!["Orchestra".into()],
+        number: Some(number),
+        disc: Some(disc),
+        duration_ms: 1000,
+        saved_album: true,
+        playable: true,
+        ..Default::default()
+    };
+
+    // Case 1: continuous movement numbering across Erster Teil and Zweiter Teil.
+    let index_continuous = SourceIndex::new(
+        vec![
+            make(-1, -80, 1, 1, &part1, "I. Hymnus"),
+            make(-2, -80, 1, 2, &part1, "IV. Allegro"),
+            make(-3, -80, 1, 3, &part2, "V. Adagio"),
+            make(-4, -80, 1, 4, &part2, "XV. Finale"),
+        ],
+        vec![],
+    );
+    let page = reader.compositions_page("Gustav Mahler", "", 0, false, true, &index_continuous);
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["items"][0]["name"], mahler);
+    assert_eq!(page["items"][0]["tracks"], 4);
+    assert_eq!(page["items"][0]["recordings"], 1);
+    let selection = Selection {
+        kind: "work".into(),
+        work: page["items"][0]["work"].as_str().unwrap().into(),
+        composers: vec!["Gustav Mahler".into()],
+        ..Default::default()
+    };
+    let recs = reader.recordings_page_ordered(&selection, "", 0, false, &index_continuous);
+    assert_eq!(recs["total"], 1);
+    assert_eq!(recs["items"][0]["tracks"], 4);
+    assert_eq!(snapshot(reader.work_parts_using(&selection, &index_continuous).unwrap()).ids, [-1, -2, -3, -4]);
+
+    // Case 2: Part 2 restarts at I., still one recording.
+    let index_restarted = SourceIndex::new(
+        vec![
+            make(-11, -81, 1, 1, &part1, "I. Hymnus"),
+            make(-12, -81, 1, 2, &part1, "II. Allegro"),
+            make(-13, -81, 1, 3, &part2, "I. Adagio"),
+            make(-14, -81, 1, 4, &part2, "II. Finale"),
+        ],
+        vec![],
+    );
+    let page = reader.compositions_page("Gustav Mahler", "", 0, false, true, &index_restarted);
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["items"][0]["name"], mahler);
+    assert_eq!(page["items"][0]["tracks"], 4);
+    assert_eq!(page["items"][0]["recordings"], 1);
+    let selection = Selection {
+        kind: "work".into(),
+        work: page["items"][0]["work"].as_str().unwrap().into(),
+        composers: vec!["Gustav Mahler".into()],
+        ..Default::default()
+    };
+    let recs = reader.recordings_page_ordered(&selection, "", 0, false, &index_restarted);
+    assert_eq!(recs["total"], 1);
+    assert_eq!(recs["items"][0]["tracks"], 4);
+    assert_eq!(snapshot(reader.work_parts_using(&selection, &index_restarted).unwrap()).ids, [-11, -12, -13, -14]);
+
+    // Case 3: two complete performances on one album count as two recordings.
+    let index_double = SourceIndex::new(
+        vec![
+            make(-21, -82, 1, 1, &part1, "I. Hymnus"),
+            make(-22, -82, 1, 2, &part2, "I. Adagio"),
+            make(-23, -82, 2, 1, &part1, "I. Hymnus"),
+            make(-24, -82, 2, 2, &part2, "I. Adagio"),
+        ],
+        vec![],
+    );
+    let page = reader.compositions_page("Gustav Mahler", "", 0, false, true, &index_double);
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["items"][0]["recordings"], 2);
+    let selection = Selection {
+        kind: "work".into(),
+        work: page["items"][0]["work"].as_str().unwrap().into(),
+        composers: vec!["Gustav Mahler".into()],
+        ..Default::default()
+    };
+    let recs = reader.recordings_page_ordered(&selection, "", 0, false, &index_double);
+    assert_eq!(recs["total"], 2);
+
+    // Case 4: non-classical explicit work tag stays untouched.
+    let mut pop = source(-31, 1);
+    pop.album = -83;
+    pop.work = "Cocaine, Part 2".into();
+    pop.title = "Cocaine, Part 2".into();
+    pop.composers = vec!["Pop Writer".into()];
+    pop.genres = vec!["Rock".into()];
+    let index_pop = SourceIndex::new(vec![pop], vec![]);
+    let page = reader.compositions_page("Pop Writer", "", 0, false, false, &index_pop);
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["items"][0]["name"], "Cocaine, Part 2");
+}
