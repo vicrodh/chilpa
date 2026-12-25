@@ -1010,7 +1010,7 @@ impl Chilpa {
         self.rows_for_paths(&paths)
     }
 
-    pub(crate) fn rows_for_paths(&mut self, paths: &[String]) -> Vec<TrackRow> {
+    pub fn rows_for_paths(&mut self, paths: &[String]) -> Vec<TrackRow> {
         let known = self.library().and_then(|lib| lib.tracks_by_paths(paths).ok())
             .unwrap_or_else(|| vec![None; paths.len()]);
         // The sources on when the sidebar last listed them: a queue read

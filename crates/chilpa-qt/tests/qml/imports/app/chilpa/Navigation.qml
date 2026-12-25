@@ -21,7 +21,9 @@ QtObject {
     function goKey(screen, key) { if (key) went = [screen, key] }
     function go(target, id) { page = target; selectedId = id }
     function creditStops(credit) { return "" }
-    function openCredit(credit, index) {}
+    function openCredit(credit, index) { went = ["credit", credit, index] }
+    function goOrigin(origin) { went = ["origin", origin] }
+    property string revealPath: ""
     function openArtist(name) { went = ["artist", name] }
     function openSection(id) { section = id; screen = "settings" }
     function back() { backCount++ }

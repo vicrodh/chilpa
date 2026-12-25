@@ -7,6 +7,15 @@ use std::{cell::RefCell, collections::HashSet, rc::Rc};
 const PAGE: usize = 128;
 const PAGES_KEPT: usize = 32;
 
+thread_local! { static LOOKED_UP: RefCell<(String, i64)> = RefCell::default(); }
+
+fn id_of_path(path: &str) -> i64 {
+    LOOKED_UP.with_borrow_mut(|found| {
+        if found.0 != path || found.1 == 0 { *found = (path.to_string(), app::with(|api| api.rows_for_paths(&[path.to_string()]).first().map_or(0, |track| track.id))); }
+        found.1
+    })
+}
+
 pub enum Rows {
     Loaded(Vec<Entry>),
     Snapshot { ids: Rc<chilpa_api::Snapshot>, pages: Rc<RefCell<chilpa_api::PageCache<Option<TrackRow>>>> },
@@ -37,6 +46,17 @@ impl Rows {
         match self {
             Self::Loaded(rows) => rows.iter().position(|entry| matches!(entry, Entry::Track(track) if track.id == id)),
             Self::Snapshot { ids, .. } => ids.ids.iter().position(|listed| *listed == id),
+        }
+    }
+
+    pub fn row_of_path(&self, path: &str) -> Option<usize> {
+        self.row_of_path_with(path, id_of_path)
+    }
+
+    fn row_of_path_with(&self, path: &str, id_of: impl FnOnce(&str) -> i64) -> Option<usize> {
+        match self {
+            Self::Loaded(rows) => rows.iter().position(|entry| matches!(entry, Entry::Track(track) if track.path == path)),
+            Self::Snapshot { .. } => Some(id_of(path)).filter(|id| *id != 0).and_then(|id| self.row_of(id)),
         }
     }
 
@@ -132,6 +152,17 @@ mod tests {
         assert!(matches!(rows.at(127), Some(At::Missing)));
         assert!(matches!(rows.at(128), Some(At::Missing)));
         assert!(matches!(rows.at(126), Some(At::Track(page, 126)) if page[126].as_ref().is_some_and(|row| row.id == -9)));
+    }
+
+    #[test]
+    fn a_snapshot_finds_a_path_by_its_id_without_reading_a_page() {
+        let ids = Rc::new(chilpa_api::Snapshot { ids: (1..10_000).collect(), ..Default::default() });
+        let pages = Rc::new(RefCell::new(chilpa_api::PageCache::default()));
+        let snapshot = Rows::Snapshot { ids, pages };
+        assert_eq!(snapshot.row_of_path_with("far", |_| 9_000), Some(8_999));
+        assert_eq!(snapshot.row_of_path_with("unknown", |_| 0), None);
+        let loaded = Rows::Loaded(vec![Entry::Track(track(3)), Entry::Track(track(4))]);
+        assert_eq!(loaded.row_of_path_with("source:4", |_| panic!("loaded rows hold their paths")), Some(1));
     }
 
     #[test]

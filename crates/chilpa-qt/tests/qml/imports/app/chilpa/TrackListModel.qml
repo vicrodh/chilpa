@@ -75,6 +75,9 @@ ListModel {
     function chosenTrackIdsJson(row) { return "[42,43]" }
     function playLater(row, label) { lastAction = "later"; lastRow = row }
     function playAll(shuffled) { lastAction = shuffled ? "shuffle" : "playAll" }
+    property var paths: []
+    function rowOfPath(path) { return paths.indexOf(path) }
+
     function playingRow() {
         for (let row = 0; row < count; ++row)
             if (get(row).playing) return row

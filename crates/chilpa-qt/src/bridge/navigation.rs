@@ -36,6 +36,7 @@ pub mod qobject {
         #[qproperty(i64, visit)]
         #[qproperty(bool, pending)]
         #[qproperty(i32, pending_revision)]
+        #[qproperty(QString, reveal_path)]
         type Navigation = super::NavigationRust;
 
         /// I enrich tab labels and persist their routes after the acknowledgement frame.
@@ -137,6 +138,7 @@ pub struct NavigationRust {
     visit: i64,
     pending: bool,
     pending_revision: i32,
+    reveal_path: QString,
     labels: Vec<(Route, String, String)>,
     planned: Option<(i32, PlannedRoute)>,
     tabs: Tabs,

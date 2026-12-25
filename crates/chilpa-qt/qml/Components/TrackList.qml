@@ -16,7 +16,8 @@ Item {
     property alias cursorRow: viCursor.row
     activeFocusOnTab: true
 
-    function viAction(action) { viCursor.run(action) }
+    function viAction(action) { reveal.stop(); viCursor.run(action) }
+    Tools.TrackReveal { id: reveal; host: list; view: view; wanted: Navigation.revealPath; onTaken: Navigation.revealPath = "" }
     Tools.ViCursor { id: viCursor; host: list; view: view; menu: actions; ratings: Ratings }
 
     property TrackListModel model

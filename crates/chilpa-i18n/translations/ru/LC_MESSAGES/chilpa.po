@@ -4063,6 +4063,12 @@ msgstr "Перейти к журналам"
 msgid "Go to podcast"
 msgstr "Перейти к подкасту"
 
+msgid "Go to Current Album"
+msgstr "Перейти к текущему альбому"
+
+msgid "Go to Current Artist"
+msgstr "Перейти к текущему исполнителю"
+
 msgid "Go to release"
 msgstr "Перейти к релизу"
 

@@ -96,6 +96,7 @@ pub mod qobject {
         #[qinvokable]
         fn is_track(self: &TrackListModel, row: i32) -> bool;
         #[qinvokable] fn playing_row(self: &TrackListModel) -> i32;
+        #[qinvokable] fn row_of_path(self: &TrackListModel, path: &QString) -> i32;
         #[qinvokable]
         fn selected_any_row(self: &TrackListModel) -> i32;
         #[qinvokable]
@@ -607,6 +608,8 @@ impl qobject::TrackListModel {
         if playing.is_empty() { return -1; }
         self.rust().queue_keys.iter().position(|key| key == &playing).map_or(-1, |row| row as i32)
     }
+
+    pub fn row_of_path(&self, path: &QString) -> i32 { self.rust().rows.row_of_path(&path.to_string()).map_or(-1, |row| row as i32) }
 
     pub fn selected_any_row(&self) -> i32 {
         let this = self.rust();

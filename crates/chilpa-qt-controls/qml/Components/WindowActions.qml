@@ -1,6 +1,7 @@
 import QtQuick
 import app.chilpa
 import app.chilpa.controls
+import app.chilpa.sources
 
 // Menu items, shortcuts and command lines share this action dispatcher.
 QtObject {
@@ -10,6 +11,12 @@ QtObject {
     required property var settings
     // A key changed the volume: whoever draws the player shows the level.
     signal volumeKeyed()
+    property double revealVisit: 0
+    property Timer revealExpiry: Timer { interval: 4000; onTriggered: Navigation.revealPath = "" }
+    property Connections revealGuard: Connections {
+        target: Navigation
+        function onVisitChanged() { if (Navigation.visit !== revealVisit) Navigation.revealPath = "" }
+    }
     readonly property var sidebarTurns: ({ open: "collapsed", collapsed: "closed", closed: "open" })
     function volume(by) {
         if (!Player.volumeLocked) {
@@ -17,6 +24,30 @@ QtObject {
             Player.persistVolume()
             volumeKeyed()
         }
+    }
+
+    function openCurrentArtist() {
+        Sources.refresh()
+        const now = JSON.parse(Sources.snapshot || "{}")
+        if (now.playing_parent) {
+            Sources.command("playing_parent", "", "")
+            Navigation.goKey("source", now.playing_parent)
+            return
+        }
+        const stated = Sources.artistKey(Player.albumId, Player.path)
+        if (!stated && now.onAir) { Navigation.goKey("sourceEntry", now.onAir); return }
+        const route = stated || Sources.trackArtist(Player.path, Player.artist)
+        if (route) Navigation.goKey("source", route)
+        else Navigation.openCredit(Player.artist, 0)
+    }
+
+    function openCurrentSource() {
+        if (Player.origin === "") return
+        Navigation.revealPath = ""
+        Navigation.goOrigin(Player.origin)
+        revealVisit = Navigation.visit
+        Navigation.revealPath = Player.path
+        revealExpiry.restart()
     }
 
     function run(action, args) {
@@ -46,7 +77,8 @@ QtObject {
         case "library.filter": Library.applyQuery(args.argument || ""); Navigation.go("library", 0); break
         case "nav.go":
             if (args.argument === "album") { if (Player.albumId !== 0) Navigation.go("album", Player.albumId) }
-            else if (args.argument === "artist") Navigation.openCredit(Player.artist, -1)
+            else if (args.argument === "artist") openCurrentArtist()
+            else if (args.argument === "source") openCurrentSource()
             else if (args.argument === "settings") Navigation.openSection("")
             else Navigation.go("library", 0)
             break
@@ -63,6 +95,9 @@ QtObject {
         case "playback.seekBack": Player.nudge(-5); break
         case "nav.back": Navigation.back(); break
         case "nav.forward": Navigation.forward(); break
+        case "nav.current.album": if (Player.albumId !== 0) Navigation.go("album", Player.albumId); break
+        case "nav.current.artist": openCurrentArtist(); break
+        case "nav.current.source": openCurrentSource(); break
         case "nav.search":
             if (args.argument !== undefined) Hotkeys.searchCommand(args.argument, args.target || "all")
             else if (JSON.parse(Hotkeys.snapshot || "{}").keymap === "vi") commandBar.show("search ", controls.window.activeFocusItem)

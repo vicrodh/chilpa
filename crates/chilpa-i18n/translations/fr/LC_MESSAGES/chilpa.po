@@ -4059,6 +4059,12 @@ msgstr "Aller aux journaux"
 msgid "Go to podcast"
 msgstr "Aller au podcast"
 
+msgid "Go to Current Album"
+msgstr "Aller à l’album en cours"
+
+msgid "Go to Current Artist"
+msgstr "Aller à l’artiste en cours"
+
 msgid "Go to release"
 msgstr "Aller à la sortie"
 
