@@ -277,3 +277,33 @@ fn a_sources_artist_page_names_the_genres_of_its_releases() {
     app.hold_artist_collection("Band", crate::artist_library::Collection { genres: vec!["Blues".into()], ..Default::default() });
     assert_eq!(genres(&mut app), json!(["Blues"]), "the listener's files say what the source does not");
 }
+
+#[test]
+fn zero_padded_fourteen_digit_barcodes_deduplicate_match_and_drop_stale_cache_keys() {
+    let catalog = Catalog::new();
+    let padded = album(&catalog, "album:padded", "00028944586923", "");
+    let short = album(&catalog, "album:short", "028944586923", "");
+    catalog.genre_source("fixture", true);
+    let pending = { let inner = catalog.lock(); inner.genres.pending(&inner.store, super::super::now()) };
+    assert_eq!(pending.len(), 1);
+
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("genres.json");
+    let now = super::super::now();
+    std::fs::write(&path, serde_json::to_vec(&json!({
+        "00028944586923": {"at": now, "genres": []}
+    })).unwrap()).unwrap();
+    assert!(Cache::read(&path, now).get("00028944586923", now).is_none());
+
+    let http = Fixture::new(vec![
+        json!({"releases":[{"id":"00000000-0000-4000-8000-000000000001","barcode":"028944586923"}]}),
+        json!({"id":"00000000-0000-4000-8000-000000000001","genres":[{"name":"Classical","count":2}]}),
+    ]);
+    catalog.genre_pass(&pending, &http, &path, false);
+    assert_eq!(http.calls.load(Ordering::Relaxed), 2);
+    assert_eq!(catalog.card(padded).unwrap().genre, "Classical");
+    assert_eq!(catalog.card(short).unwrap().genre, "Classical");
+    let reloaded = Cache::read(&path, now);
+    assert_eq!(reloaded.get("00028944586923", now).unwrap(), ["Classical"]);
+    assert_eq!(reloaded.get("028944586923", now).unwrap(), ["Classical"]);
+}
