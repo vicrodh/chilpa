@@ -8,5 +8,5 @@
 mod analyzer;
 mod job;
 
-pub use analyzer::Analyzer;
+pub use analyzer::{Analyzer, Fault};
 pub use job::{Job, Progress};

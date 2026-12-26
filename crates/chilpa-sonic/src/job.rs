@@ -1,13 +1,28 @@
 //! One pass over the tracks the analyzer has not heard, on its own thread.
 
-use crate::analyzer::{listen, Analyzer, CALL};
-use chilpa_library::{store::mood, Library};
-use serde_json::json;
+use crate::analyzer::{listen, Analyzer, Fault, CALL};
+use chilpa_library::store::analysis_runs::AnalysisRun;
+use chilpa_library::store::mood;
+use chilpa_library::{Library, StoredTrack};
+use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+/// Tracks in a row the analyzer may fail before the pass stops. A file that
+/// cannot be read is not one of them.
+const STRIKES: usize = 3;
+/// How long an analyzer that ended is waited for. Its host starts it again
+/// after 1, 2, 5 and then 30 seconds, and it may take 15 to answer.
+const RETURN: Duration = Duration::from_secs(60);
+/// Between two looks at whether it is back.
+const LOOK: Duration = Duration::from_millis(100);
+/// How long closing Chilpa waits for a pass to leave. One in the middle of a
+/// call to the analyzer is left behind, with what it saved saved.
+const LEAVE: Duration = Duration::from_secs(2);
 
 pub enum Progress {
     Skipped,
@@ -29,12 +44,24 @@ pub struct Job {
 /// the file cannot be read.
 type Excerpt = Box<dyn Fn(&Path) -> Option<(Vec<f32>, u32)> + Send>;
 
+/// What came of one track.
+enum Outcome {
+    Saved,
+    Unreadable,
+    /// The analyzer failed, or what it heard could not be kept.
+    Fault(Fault),
+    /// The pass was asked to stop in the middle of it.
+    Left,
+}
+
 /// What the thread works with.
 struct Pass {
     db_path: PathBuf,
     folder: Option<String>,
     analyzer: Box<dyn Analyzer>,
     excerpt: Excerpt,
+    /// How long an analyzer that ended is waited for.
+    patience: Duration,
     sender: Sender<Progress>,
     cancel: Arc<AtomicBool>,
     run_id: Arc<AtomicI64>,
@@ -49,14 +76,19 @@ impl Job {
         analyzer: impl Analyzer + 'static,
         excerpt: impl Fn(&Path) -> Option<(Vec<f32>, u32)> + Send + 'static,
     ) -> Self {
+        Self::start_with(db_path, folder, Box::new(analyzer), Box::new(excerpt), RETURN)
+    }
+
+    fn start_with(db_path: PathBuf, folder: Option<String>, analyzer: Box<dyn Analyzer>, excerpt: Excerpt, patience: Duration) -> Self {
         let (sender, events) = channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let run_id = Arc::new(AtomicI64::new(0));
         let pass = Pass {
             db_path,
             folder,
-            analyzer: Box::new(analyzer),
-            excerpt: Box::new(excerpt),
+            analyzer,
+            excerpt,
+            patience,
             sender,
             cancel: cancel.clone(),
             run_id: run_id.clone(),
@@ -89,7 +121,12 @@ impl Job {
 impl Drop for Job {
     fn drop(&mut self) {
         self.cancel();
-        if let Some(thread) = self.thread.take() {
+        let Some(thread) = self.thread.take() else { return };
+        let limit = Instant::now() + LEAVE;
+        while !thread.is_finished() && Instant::now() < limit {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if thread.is_finished() {
             let _ = thread.join();
         }
     }
@@ -104,14 +141,50 @@ impl Pass {
         self.cancel.load(Ordering::Relaxed)
     }
 
+    /// What the analyzer says of itself. One that ended is waited for while
+    /// its host starts it again, up to `patience`.
+    fn status(&self) -> Result<Value, Fault> {
+        let limit = Instant::now() + self.patience;
+        loop {
+            match self.analyzer.call("analysis.status", json!({}), CALL) {
+                Err(Fault::Gone) if Instant::now() < limit && !self.cancelled() => std::thread::sleep(LOOK),
+                answer => return answer,
+            }
+        }
+    }
+
+    /// The excerpt of one file. A decoder that panics on a broken file counts
+    /// as a file that cannot be read.
+    fn read(&self, path: &Path) -> Option<(Vec<f32>, u32)> {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (self.excerpt)(path))).ok().flatten()
+    }
+
+    /// Has the analyzer hear one track, once, and keeps what it heard.
+    fn hear(&self, library: &Library, run: &AnalysisRun, version: i64, track: &StoredTrack) -> Outcome {
+        let Some((pcm, rate)) = self.read(Path::new(&track.external_id)) else { return Outcome::Unreadable };
+        let heard = match listen(self.analyzer.as_ref(), &pcm, rate, &|| self.cancelled()) {
+            Ok(Some(heard)) => heard,
+            Ok(None) => return Outcome::Left,
+            Err(fault) => return Outcome::Fault(fault),
+        };
+        let saved = run.record(track.id, true, || library.save_mood_features(track.id, version, heard.scores, &heard.embedding));
+        saved.map_or_else(|error| Outcome::Fault(Fault::Said(error.to_string())), |()| Outcome::Saved)
+    }
+
     fn run(&self) -> Result<(), String> {
-        let status = self.analyzer.call("analysis.status", json!({}), CALL)?;
+        let status = match self.status() {
+            Err(_) if self.cancelled() => {
+                self.say(Progress::Cancelled);
+                return Ok(());
+            }
+            answer => answer.map_err(Fault::reason)?,
+        };
         if status["enabled"] != true {
             self.say(Progress::Skipped);
             return Ok(());
         }
         if status["ready"] != true {
-            return Err(chilpa_i18n::t("The Mood models are not ready. Finish the download in Mood models first."));
+            return Err(not_ready());
         }
         let version = status["version"].as_i64().filter(|value| *value > 0).ok_or("The analyzer did not report a model version.")?;
         let library = Library::open(&self.db_path).map_err(said)?;
@@ -120,23 +193,39 @@ impl Pass {
         let mut run = library.begin_analysis_run(mood::ANALYZER, version, self.folder.as_deref(), total).map_err(said)?;
         self.run_id.store(run.id, Ordering::Release);
         self.say(Progress::Counted { total });
-        let (mut analyzed, mut failed) = (0, 0);
+        let (mut analyzed, mut failed, mut strikes) = (0, 0, 0);
+        // Why the pass cannot go on.
+        let mut stopped = None;
         for (index, track) in tracks.into_iter().enumerate() {
-            if self.cancelled() {
+            if self.cancelled() || stopped.is_some() {
                 break;
             }
-            let result = match (self.excerpt)(Path::new(&track.external_id)) {
-                Some((pcm, rate)) => listen(self.analyzer.as_ref(), &pcm, rate).and_then(|heard| {
-                    run.record(track.id, true, || library.save_mood_features(track.id, version, heard.scores, &heard.embedding)).map_err(said)?;
+            let outcome = self.hear(&library, &run, version, &track);
+            match &outcome {
+                Outcome::Left => break,
+                Outcome::Saved => {
                     analyzed += 1;
-                    Ok(())
-                }),
-                None => run.record(track.id, false, || Ok(())).map_err(said).map(|()| failed += 1),
-            };
-            if let Err(error) = result {
-                let _ = run.record(track.id, false, || Ok(()));
-                let _ = run.finish("failed", &error);
-                return Err(error);
+                    strikes = 0;
+                }
+                Outcome::Unreadable | Outcome::Fault(_) => {
+                    failed += 1;
+                    // A track that left the library meanwhile has nowhere to
+                    // be written down, and that is no reason to stop.
+                    if let Err(error) = run.record(track.id, false, || Ok(())) {
+                        eprintln!("chilpa-sonic: the failure of track {} was not kept: {error}", track.id);
+                    }
+                }
+            }
+            if let Outcome::Fault(fault) = outcome {
+                strikes += 1;
+                let gone = matches!(fault, Fault::Gone);
+                let reason = fault.reason();
+                eprintln!("chilpa-sonic: track {} failed, {strikes} in a row: {reason}", track.id);
+                if strikes == STRIKES {
+                    stopped = Some(reason);
+                } else if gone {
+                    stopped = self.back().err();
+                }
             }
             self.say(Progress::Advanced { done: index + 1, total, title: track.title });
         }
@@ -145,17 +234,30 @@ impl Pass {
             self.say(Progress::Cancelled);
             return Ok(());
         }
-        let playlists = match library.rebuild_mood_playlists(version) {
-            Ok(playlists) => playlists,
-            Err(error) => {
-                let _ = run.finish("failed", &error.to_string());
-                return Err(error.to_string());
-            }
-        };
+        let rebuilt = library.rebuild_mood_playlists(version).map_err(said);
+        if let Some(reason) = stopped.or_else(|| rebuilt.as_ref().err().cloned()) {
+            let _ = run.finish("failed", &reason);
+            return Err(reason);
+        }
         run.finish("completed", "").map_err(said)?;
-        self.say(Progress::Done { analyzed, failed, playlists });
+        self.say(Progress::Done { analyzed, failed, playlists: rebuilt.unwrap_or(0) });
         Ok(())
     }
+
+    /// Waits for an analyzer that ended, and says why the pass cannot go on
+    /// when it does not come back or comes back turned off.
+    fn back(&self) -> Result<(), String> {
+        match self.status() {
+            Err(_) if self.cancelled() => Ok(()),
+            Err(fault) => Err(fault.reason()),
+            Ok(status) if status["enabled"] == true && status["ready"] == true => Ok(()),
+            Ok(_) => Err(not_ready()),
+        }
+    }
+}
+
+fn not_ready() -> String {
+    chilpa_i18n::t("The Mood models are not ready. Finish the download in Mood models first.")
 }
 
 fn said(error: impl std::fmt::Display) -> String {
