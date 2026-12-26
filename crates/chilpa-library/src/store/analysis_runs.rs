@@ -26,7 +26,7 @@ impl Library {
         // The analyzer's results are by model and by file, the others by who
         // made them.
         let made = if analyzer == super::sonic::ANALYZER {
-            concat!("sonic_results f JOIN tracks t ON t.id = f.track_id AND f.version = ?2 AND ?1 <> '' AND ", super::sonic::same_file!("f", "t"))
+            concat!("sonic_results f JOIN tracks t ON t.id = f.track_id AND f.version = ?2 AND ?1 <> '' AND ", super::sonic::same_music!("f", "t"))
         } else {
             "audio_features f JOIN tracks t ON t.id = f.track_id AND f.analyzer = ?1 AND f.version >= ?2"
         };

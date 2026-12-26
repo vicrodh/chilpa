@@ -122,13 +122,14 @@ fn a_large_library_answers_in_time_and_without_its_vectors_in_memory() {
     let seeds = timed("like_seeds()", second, || chilpa_sonic::like_seeds(&library).unwrap());
     assert_eq!((seeds.is_empty(), all.len() >= seeds.len()), (false, true));
     let seed = seeds[0];
+    let before = held().1;
     let alike = timed("like() for 50", 2 * second, || chilpa_sonic::like(&library, seed, 50).unwrap().unwrap());
     assert_eq!(alike.len(), 50);
     timed("like() for 500", 2 * second, || chilpa_sonic::like(&library, seed, 500).unwrap().unwrap());
+    assert!(held().1 - before < 30.0, "the vectors are 244 MiB and are read a page at a time");
     timed("reject()", second, || chilpa_sonic::reject(&library, most.key, mood.play[0]).unwrap());
     timed("undo()", second, || chilpa_sonic::undo(&library, most.key, mood.play[0]).unwrap());
     timed("progress()", 2 * second, || chilpa_sonic::progress(&library).unwrap());
-    assert!(held().1 < 200.0, "the vectors alone are 244 MiB");
 }
 
 #[test]

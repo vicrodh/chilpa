@@ -4,7 +4,7 @@
 //! again with a newer version replaces the row instead of leaving two
 //! truths.
 
-use crate::store::sonic::same_file;
+use crate::store::sonic::same_music;
 use crate::store::Library;
 use rusqlite::{params, OptionalExtension};
 use crate::store::{now_unix, row_to_track, StoredTrack};
@@ -51,7 +51,7 @@ const INVENTORY: &str = concat!("WITH eligible AS (
     LEFT JOIN albums a ON a.id = t.album_id
     LEFT JOIN audio_features f ON f.track_id = t.id AND f.analyzer = 'chilpa'
     LEFT JOIN (SELECT r.track_id, max(r.analyzed_at) AS analyzed_at FROM sonic_results r CROSS JOIN tracks h ON h.id = r.track_id
-        WHERE ", same_file!("r", "h"), " GROUP BY r.track_id) m ON m.track_id = t.id
+        WHERE ", same_music!("r", "h"), " GROUP BY r.track_id) m ON m.track_id = t.id
     WHERE t.present = 1 AND t.reachable = 1
 ) ");
 const INVENTORY_MATCH: &str = "(?2 = '' OR instr(lower(title), lower(?2)) > 0

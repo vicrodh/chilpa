@@ -97,34 +97,81 @@ fn a_track_that_failed_once_goes_last_and_twice_never_until_its_file_changes() {
     assert_eq!(pending(&lib, &first()), [1, 2, 3], "another file");
     fail(&first());
     assert_eq!(pending(&lib, &first()), [2, 3, 1], "which failed once so far");
+    fail(&first());
+    lib.db.execute("UPDATE tracks SET duration_ms = 60001 WHERE id = 1", []).unwrap();
+    assert_eq!(pending(&lib, &first()), [1, 2, 3], "another length");
     hear(&lib, 1, &first());
     assert_eq!(lib.db.query_row("SELECT count(*) FROM sonic_failures", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
 }
 
-/// Another file at the same path.
+fn lasts(lib: &Library, track: i64, ms: i64) {
+    lib.db.execute("UPDATE tracks SET duration_ms = ?2 WHERE id = ?1", params![track, ms]).unwrap();
+}
+
+/// The tracks whose result counts, asked every way there is.
+fn used(lib: &Library) -> Vec<i64> {
+    let mut heard = Vec::new();
+    lib.sonic_vectors(&first(), |track, _| heard.push(track)).unwrap();
+    heard.sort_unstable();
+    let scored: Vec<i64> = lib.sonic_scored(&first()).unwrap().iter().map(|s| s.recording.track).collect();
+    let one_by_one: Vec<i64> = lib.sonic_vectors_of(&first(), &[1, 2]).unwrap().into_iter().map(|(track, _)| track).collect();
+    assert_eq!((&scored, &one_by_one), (&heard, &heard));
+    assert_eq!((lib.sonic_count(&first()).unwrap(), lib.analysis_inventory(1, "mood", "", 0).unwrap().mood), (heard.len(), heard.len()));
+    let waiting = pending(lib, &first());
+    assert!((1..=2).all(|track| waiting.contains(&track) != heard.contains(&track)), "analyzed or pending, {heard:?} and {waiting:?}");
+    heard
+}
+
+#[test]
+fn saving_tags_changes_the_size_and_the_result_still_counts() {
+    let lib = by(&["A", "B"]);
+    sized(&lib, 1, 100);
+    let read_before = lib.sonic_waiting(1).unwrap().unwrap();
+    hear(&lib, 1, &first());
+    hear(&lib, 2, &first());
+    sized(&lib, 1, 9_100);
+    lib.db.execute("UPDATE tracks SET title = 'Corrected' WHERE id = 1", []).unwrap();
+    assert_eq!(used(&lib), [1, 2]);
+    // And while it was being heard, or moved to another folder meanwhile.
+    lib.db.execute("DELETE FROM sonic_results WHERE track_id = 1", []).unwrap();
+    lib.db.execute("UPDATE tracks SET external_id = '/music/moved.flac' WHERE id = 1", []).unwrap();
+    assert!(lib.save_sonic_result(&read_before, &first(), [0.5; 6], &towards(1.0, 0.0)).unwrap(), "the same music");
+    assert_eq!(used(&lib), [1, 2]);
+}
+
 #[test]
 fn another_file_at_the_same_path_is_pending_and_its_old_result_is_not_used() {
     let lib = by(&["A", "B"]);
     sized(&lib, 1, 100);
     hear(&lib, 1, &first());
     hear(&lib, 2, &first());
-    let used = || {
-        let mut heard = Vec::new();
-        lib.sonic_vectors(&first(), |track, _| heard.push(track)).unwrap();
-        let scored: Vec<i64> = lib.sonic_scored(&first()).unwrap().iter().map(|s| s.recording.track).collect();
-        assert_eq!(scored, heard);
-        assert_eq!((lib.sonic_count(&first()).unwrap(), lib.analysis_inventory(1, "mood", "", 0).unwrap().mood), (heard.len(), heard.len()));
-        (heard, lib.sonic_vectors_of(&first(), &[1, 2]).unwrap().len())
-    };
-    assert_eq!(used(), (vec![1, 2], 2));
     let read_before = lib.sonic_waiting(1).unwrap().unwrap();
-    sized(&lib, 1, 101);
-    assert_eq!((used(), pending(&lib, &first())), ((vec![2], 1), vec![1]), "another size");
-    sized(&lib, 1, 100);
-    assert_eq!(used().0, [1, 2], "the first file back");
-    lib.db.execute("UPDATE tracks SET duration_ms = 61000 WHERE id = 1", []).unwrap();
-    assert_eq!((used(), pending(&lib, &first())), ((vec![2], 1), vec![1]), "another length");
+    for near in [59_000, 61_000] {
+        lasts(&lib, 1, near);
+        assert_eq!(used(&lib), [1, 2], "within a second it is the same music");
+    }
+    for other in [58_999, 61_001] {
+        lasts(&lib, 1, other);
+        assert_eq!(used(&lib), [2], "another length");
+    }
     assert!(!lib.save_sonic_result(&read_before, &first(), [0.5; 6], &towards(1.0, 0.0)).unwrap(), "heard in the file that is gone");
+}
+
+#[test]
+fn a_file_of_unknown_length_is_told_by_its_size() {
+    let lib = by(&["A", "B"]);
+    sized(&lib, 1, 100);
+    lasts(&lib, 1, 0);
+    let read_before = lib.sonic_waiting(1).unwrap().unwrap();
+    hear(&lib, 1, &first());
+    hear(&lib, 2, &first());
+    assert_eq!(used(&lib), [1, 2]);
+    lasts(&lib, 1, 60_000);
+    assert_eq!(used(&lib), [1, 2], "its length is known now, and the file is the same");
+    lasts(&lib, 1, 0);
+    sized(&lib, 1, 101);
+    assert_eq!(used(&lib), [2]);
+    assert!(!lib.save_sonic_result(&read_before, &first(), [0.5; 6], &towards(1.0, 0.0)).unwrap());
 }
 
 #[test]
@@ -186,14 +233,14 @@ fn counting_and_reading_scores_do_not_pass_through_the_vectors() {
         rows.map(Result::unwrap).filter(|step| step.contains(" r ") || step.ends_with(" r") || step.contains("sonic_results")).collect::<Vec<_>>().join("; ")
     };
     let joined = concat!("FROM sonic_results r INDEXED BY sonic_results_scores CROSS JOIN tracks t ON t.id = r.track_id WHERE r.model = 'a' AND r.version = 1 AND ",
-        playable!("t"), " AND ", same_file!("r", "t"));
+        playable!("t"), " AND ", same_music!("r", "t"));
     for sql in [
         format!("SELECT count(*) {joined}"),
         format!("SELECT {}, r.happy, r.sad, r.relaxed, r.aggressive, r.party, r.danceability {joined} ORDER BY r.track_id", copies::COLUMNS),
         "SELECT model, version FROM sonic_results GROUP BY model, version ORDER BY count(*) DESC, max(analyzed_at) DESC LIMIT 1".into(),
         "SELECT model, version, max(analyzed_at) FROM sonic_results HAVING count(*) > 0".into(),
         concat!("SELECT t.id FROM tracks t WHERE NOT EXISTS (SELECT 1 FROM sonic_results r INDEXED BY sonic_results_scores WHERE r.track_id = t.id AND r.model = 'a' AND r.version = 1 AND ",
-            same_file!("r", "t"), ")").into(),
+            same_music!("r", "t"), ")").into(),
     ] {
         let plan = plan(&sql);
         assert!(plan.contains("COVERING INDEX sonic_results_scores"), "{sql}\n{plan}");

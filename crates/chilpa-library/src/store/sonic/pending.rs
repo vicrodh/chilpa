@@ -1,7 +1,7 @@
 //! What the analyzer has still to hear, and what it could not.
 
 use super::copies::name_key;
-use super::{playable, same_file, Library, Model};
+use super::{playable, same_file, same_music, Library, Model};
 use crate::store::now_unix;
 use rusqlite::{params, OptionalExtension};
 use std::cmp::Reverse;
@@ -23,6 +23,17 @@ pub struct Waiting {
     pub duration_ms: i64,
     /// 0 when the scan did not keep it.
     pub size: i64,
+}
+
+impl Waiting {
+    /// `same_music!` of two reads of a track. Its tags may have been saved or
+    /// its file moved in between.
+    pub(super) fn has_the_music_of(&self, before: &Waiting) -> bool {
+        match (self.duration_ms, before.duration_ms) {
+            (1.., 1..) => (self.duration_ms - before.duration_ms).abs() <= 1000,
+            _ => self.size == before.size || self.size == 0,
+        }
+    }
 }
 
 /// Which tracks a pass is asked for.
@@ -109,7 +120,7 @@ impl Library {
              WHERE t.present = 1 AND (t.reachable = 1 OR NOT ?5)
                AND t.source_id IN (SELECT id FROM sources WHERE kind = 'local')
                AND COALESCE(f.attempts, 0) < ?4
-               AND NOT EXISTS (SELECT 1 FROM sonic_results r INDEXED BY sonic_results_scores WHERE r.track_id = t.id AND r.model = ?1 AND r.version = ?2 AND ", same_file!("r", "t"), ")
+               AND NOT EXISTS (SELECT 1 FROM sonic_results r INDEXED BY sonic_results_scores WHERE r.track_id = t.id AND r.model = ?1 AND r.version = ?2 AND ", same_music!("r", "t"), ")
                AND (?3 IS NULL OR substr(t.external_id, 1, length(?3)) = ?3)"))?;
         let mut waiting = Vec::new();
         let rows = stmt.query_map(params![model.name, model.version, under, ATTEMPTS, reachable], |row| {

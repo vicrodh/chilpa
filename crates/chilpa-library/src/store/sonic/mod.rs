@@ -1,9 +1,9 @@
 //! What an analyzer heard in the local tracks, as it is kept. What is made
 //! of it is `chilpa-sonic`'s.
 //!
-//! A result belongs to a model, its version and the file it was heard in. It
-//! is read only while the track still has that file, by its length and size,
-//! and everything shown comes from one version of one model: `sonic_shown`.
+//! A result belongs to a model, its version and the music it heard. It is
+//! read only while the track still has that music, told by its length, and
+//! everything shown comes from one version of one model: `sonic_shown`.
 
 pub mod copies;
 pub mod moods;
@@ -20,14 +20,32 @@ pub const VECTOR_LENGTH: usize = 1280;
 /// Rows deleted at a time, so nobody waits long for the library.
 const BATCH: usize = 500;
 
-/// SQL: whether the row `$r` was heard in the file the track `$t` has now. A
-/// file whose size is not known is told by its length alone.
-macro_rules! same_file {
+/// SQL: whether the size kept in the row `$r` is the one the file of the
+/// track `$t` has now. One that is not known is taken for the same.
+macro_rules! same_size {
     ($r:literal, $t:literal) => {
-        concat!(
-            "(", $r, ".duration_ms = COALESCE(", $t, ".duration_ms, 0) AND NOT EXISTS (SELECT 1 FROM scanned_files sf WHERE sf.path = ",
-            $t, ".external_id AND sf.size <> ", $r, ".size))"
-        )
+        concat!("NOT EXISTS (SELECT 1 FROM scanned_files sf WHERE sf.path = ", $t, ".external_id AND sf.size <> ", $r, ".size)")
+    };
+}
+pub(crate) use same_size;
+
+/// SQL: whether the result `$r` was heard in the music the track `$t` has
+/// now: they last the same within a second. Saving tags changes the size of a
+/// file and not its music, so the size decides only for a length that is not
+/// known.
+macro_rules! same_music {
+    ($r:literal, $t:literal) => {
+        concat!("(CASE WHEN ", $r, ".duration_ms > 0 AND ", $t, ".duration_ms > 0 THEN abs(", $r, ".duration_ms - ", $t,
+            ".duration_ms) <= 1000 ELSE ", $crate::store::sonic::same_size!($r, $t), " END)")
+    };
+}
+pub(crate) use same_music;
+
+/// SQL: whether the failure `$f` was with the very file the track `$t` has
+/// now. Any change is reason enough to try again.
+macro_rules! same_file {
+    ($f:literal, $t:literal) => {
+        concat!("(", $f, ".duration_ms = ", $t, ".duration_ms AND ", $crate::store::sonic::same_size!($f, $t), ")")
     };
 }
 pub(crate) use same_file;
@@ -88,7 +106,7 @@ impl Library {
     pub fn sonic_count(&self, model: &Model) -> rusqlite::Result<usize> {
         self.db.query_row(
             concat!("SELECT count(*) FROM sonic_results r INDEXED BY sonic_results_scores CROSS JOIN tracks t ON t.id = r.track_id
-                WHERE r.model = ?1 AND r.version = ?2 AND ", playable!("t"), " AND ", same_file!("r", "t")),
+                WHERE r.model = ?1 AND r.version = ?2 AND ", playable!("t"), " AND ", same_music!("r", "t")),
             params![model.name, model.version], |row| row.get::<_, i64>(0)).map(|count| count as usize)
     }
 
@@ -98,7 +116,7 @@ impl Library {
             "SELECT {}, r.happy, r.sad, r.relaxed, r.aggressive, r.party, r.danceability
              FROM sonic_results r INDEXED BY sonic_results_scores CROSS JOIN tracks t ON t.id = r.track_id
              WHERE r.model = ?1 AND r.version = ?2 AND {} AND {} ORDER BY r.track_id",
-            copies::COLUMNS, playable!("t"), same_file!("r", "t")))?;
+            copies::COLUMNS, playable!("t"), same_music!("r", "t")))?;
         let rows = stmt.query_map(params![model.name, model.version], |row| {
             let at = copies::WIDTH;
             Ok(Scored {
@@ -114,7 +132,7 @@ impl Library {
     pub fn sonic_vectors(&self, model: &Model, mut take: impl FnMut(i64, &[f32])) -> rusqlite::Result<()> {
         let mut stmt = self.db.prepare(
             concat!("SELECT r.track_id, r.embedding FROM sonic_results r CROSS JOIN tracks t ON t.id = r.track_id
-                WHERE r.model = ?1 AND r.version = ?2 AND ", playable!("t"), " AND ", same_file!("r", "t")))?;
+                WHERE r.model = ?1 AND r.version = ?2 AND ", playable!("t"), " AND ", same_music!("r", "t")))?;
         let mut rows = stmt.query(params![model.name, model.version])?;
         let mut unit = Vec::with_capacity(VECTOR_LENGTH);
         while let Some(row) = rows.next()? {
@@ -129,7 +147,7 @@ impl Library {
     pub fn sonic_vectors_of(&self, model: &Model, tracks: &[i64]) -> rusqlite::Result<Vec<(i64, Vec<f32>)>> {
         let mut stmt = self.db.prepare(
             concat!("SELECT r.embedding FROM sonic_results r JOIN tracks t ON t.id = r.track_id
-                WHERE r.track_id = ?1 AND r.model = ?2 AND r.version = ?3 AND ", same_file!("r", "t")))?;
+                WHERE r.track_id = ?1 AND r.model = ?2 AND r.version = ?3 AND ", same_music!("r", "t")))?;
         let mut found = Vec::new();
         for track in tracks {
             let bytes: Option<Vec<u8>> = stmt.query_row(params![track, model.name, model.version], |row| row.get(0)).optional()?;
@@ -139,13 +157,13 @@ impl Library {
     }
 
     /// Keeps what a model heard in a track, in the file it was read from.
-    /// `false` when the track is gone or has another file by now: the result
-    /// is of nothing the library holds.
+    /// `false` when the track is gone or has other music by now: the result is
+    /// of nothing the library holds.
     pub fn save_sonic_result(&self, heard: &pending::Waiting, model: &Model, scores: [f32; 6], embedding: &[f32]) -> rusqlite::Result<bool> {
         let packed = vector::pack(embedding)
             .filter(|_| scores.iter().all(|value| (0.0..=1.0).contains(value)))
             .ok_or_else(|| rusqlite::Error::InvalidParameterName("invalid analyzer features".into()))?;
-        if self.sonic_waiting(heard.id)?.is_none_or(|now| now != *heard) {
+        if !self.sonic_waiting(heard.id)?.is_some_and(|now| now.has_the_music_of(heard)) {
             return Ok(false);
         }
         self.db.execute(
