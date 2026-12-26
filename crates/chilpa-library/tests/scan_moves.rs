@@ -1,0 +1,569 @@
+//! A file that arrives at a path another track had, scanned for real.
+//!
+//! Every file here has a length of its own, so what stands at a path is told
+//! from the duration the library holds for it.
+
+use chilpa_library::scan::{self, ContainedTrack, Containers, NoContainers};
+use chilpa_library::store::favorites::FavoriteTarget;
+use chilpa_library::store::ratings::RatingTarget;
+use chilpa_library::{scan_root, Library, PlaylistEntry, ScanReport};
+use rusqlite::params;
+use std::path::{Path, PathBuf};
+
+/// A wave file that lasts `ms`.
+fn wave(path: &Path, ms: u32) {
+    let data = ms * 16;
+    let mut bytes = b"RIFF".to_vec();
+    bytes.extend((36 + data).to_le_bytes());
+    bytes.extend(b"WAVEfmt ");
+    bytes.extend(16u32.to_le_bytes());
+    bytes.extend(1u16.to_le_bytes());
+    bytes.extend(1u16.to_le_bytes());
+    bytes.extend(8_000u32.to_le_bytes());
+    bytes.extend(16_000u32.to_le_bytes());
+    bytes.extend(2u16.to_le_bytes());
+    bytes.extend(16u16.to_le_bytes());
+    bytes.extend(b"data");
+    bytes.extend(data.to_le_bytes());
+    bytes.resize(bytes.len() + data as usize, 0);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, bytes).unwrap();
+}
+
+fn rename(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+    std::fs::rename(from, to).unwrap();
+}
+
+struct Shelf {
+    dir: tempfile::TempDir,
+    lib: Library,
+    playlist: i64,
+    tag: i64,
+}
+
+impl Shelf {
+    fn new() -> Self {
+        let lib = Library::in_memory().unwrap();
+        let source = lib.source_id("local", "default").unwrap();
+        let playlist = lib.create_playlist(source, "Road", "").unwrap();
+        let tag = lib.create_tag("Mine", "mine").unwrap();
+        Self { dir: tempfile::tempdir().unwrap(), lib, playlist, tag }
+    }
+
+    /// The folder every root of a test is under.
+    fn root(&self) -> PathBuf {
+        self.dir.path().join("music")
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.root().join(name)
+    }
+
+    fn scan(&self) -> ScanReport {
+        scan_root(&self.lib, &self.root()).expect("the scan ends well")
+    }
+
+    fn source(&self) -> i64 {
+        self.lib.source_id("local", "default").unwrap()
+    }
+
+    fn track(&self, name: &str) -> Option<i64> {
+        self.lib.track_by_path(self.source(), &self.at(name)).unwrap()
+    }
+
+    /// A file scanned with a history: `plays` plays, as many stars, a
+    /// favourite, tagged and on the playlist. Returns its track.
+    fn cherish(&self, name: &str, plays: u8) -> i64 {
+        let id = self.track(name).expect("it was scanned");
+        for at in 0..plays {
+            self.lib.log_play(Some(id), Some(self.source()), i64::from(at) + 1, 1_000, 1_000, false, None, None, true).unwrap();
+        }
+        self.lib.rate(RatingTarget::Track(id), plays).unwrap();
+        self.lib.set_favorite(FavoriteTarget::Track(id), true).unwrap();
+        self.lib.tag_tracks(self.tag, &[id], true, "hand").unwrap();
+        self.lib.append_to_playlist(self.playlist, &self.lib.playlist_entries_for_tracks(&[id]).unwrap()).unwrap();
+        id
+    }
+
+    /// The track still has everything `cherish` gave it.
+    fn keeps(&self, id: i64, plays: u8, who: &str) {
+        assert_eq!(self.lib.play_count(id).unwrap(), usize::from(plays), "the plays of {who}");
+        assert_eq!(self.lib.ratings().unwrap().tracks.get(&id), Some(&plays), "the rating of {who}");
+        assert!(self.lib.favorites().unwrap().tracks.contains(&id), "{who} is still a favourite");
+        let tagged: bool = self.lib.connection().query_row(
+            "SELECT EXISTS (SELECT 1 FROM track_tags WHERE track_id = ?1 AND tag_id = ?2)", params![id, self.tag], |r| r.get(0)).unwrap();
+        assert!(tagged, "{who} is still tagged");
+        let entries = self.lib.playlist_entries(self.playlist).unwrap();
+        let own: Vec<&PlaylistEntry> = entries.iter().filter(|entry| entry.track_id == Some(id)).collect();
+        assert_eq!(own.len(), 1, "{who} is still on the playlist, once");
+        let address: String = self.lib.connection().query_row("SELECT external_id FROM tracks WHERE id = ?1", [id], |r| r.get(0)).unwrap();
+        assert_eq!(own[0].external_id, address, "and the playlist names {who} where it is");
+    }
+
+    /// Whether it is listed, and how long the library says it lasts.
+    fn heard(&self, id: i64) -> (bool, i64) {
+        self.lib.connection().query_row("SELECT present, duration_ms FROM tracks WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+    }
+
+    /// The scan after it finds everything as it is and writes no record.
+    fn is_settled(&self) {
+        let again = self.scan();
+        assert_eq!((again.read, again.missing, again.unreadable, again.changed), (0, 0, 0, false), "{again:?}");
+        let loose: i64 = self.lib.connection().query_row(
+            "SELECT count(*) FROM scanned_files f JOIN tracks t ON t.id = f.track_id WHERE f.path <> t.external_id OR t.present = 0", [], |r| r.get(0)).unwrap();
+        assert_eq!(loose, 0, "what was scanned and what is listed say the same");
+    }
+}
+
+#[test]
+fn a_file_moved_to_the_path_of_a_deleted_one_keeps_its_history_and_leaves_the_other_its_own() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("A/1.wav"), 100);
+    wave(&shelf.at("B/1.wav"), 200);
+    shelf.scan();
+    let (old, moved) = (shelf.cherish("A/1.wav", 2), shelf.cherish("B/1.wav", 3));
+    std::fs::remove_file(shelf.at("A/1.wav")).unwrap();
+    assert_eq!(shelf.scan().missing, 1);
+
+    rename(&shelf.at("B/1.wav"), &shelf.at("A/1.wav"));
+    let report = shelf.scan();
+
+    assert_eq!((report.read, report.missing), (0, 0), "a file that moved is not read again");
+    assert_eq!(shelf.track("A/1.wav"), Some(moved));
+    assert_eq!(shelf.heard(moved), (true, 200));
+    assert_eq!(shelf.heard(old), (false, 100), "the deleted one is still missing, and still itself");
+    shelf.keeps(moved, 3, "the moved track");
+    shelf.keeps(old, 2, "the deleted track");
+    // The playlist can tell the two apart by where they are.
+    let entry = shelf.lib.playlist_entries_for_tracks(&[moved]).unwrap();
+    assert_eq!(shelf.lib.playlist_membership(shelf.playlist, &entry).unwrap().exact, 1);
+    shelf.is_settled();
+}
+
+#[test]
+fn adding_the_moved_track_to_a_list_that_holds_the_deleted_one_is_not_a_repeat() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("A/1.wav"), 100);
+    wave(&shelf.at("B/1.wav"), 200);
+    shelf.scan();
+    shelf.cherish("A/1.wav", 1);
+    let moved = shelf.track("B/1.wav").unwrap();
+    std::fs::remove_file(shelf.at("A/1.wav")).unwrap();
+    shelf.scan();
+    rename(&shelf.at("B/1.wav"), &shelf.at("A/1.wav"));
+    shelf.scan();
+    let entry = shelf.lib.playlist_entries_for_tracks(&[moved]).unwrap();
+    assert_eq!(shelf.lib.append_to_playlist(shelf.playlist, &entry).unwrap(), 1);
+}
+
+#[test]
+fn a_file_moved_over_another_between_two_scans_is_the_moved_one() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("A/1.wav"), 100);
+    wave(&shelf.at("B/1.wav"), 200);
+    shelf.scan();
+    let (old, moved) = (shelf.cherish("A/1.wav", 2), shelf.cherish("B/1.wav", 3));
+    rename(&shelf.at("B/1.wav"), &shelf.at("A/1.wav"));
+    assert_eq!(shelf.scan().missing, 1, "the one it was moved over is gone");
+    assert_eq!(shelf.track("A/1.wav"), Some(moved));
+    assert_eq!((shelf.heard(moved), shelf.heard(old)), ((true, 200), (false, 100)));
+    shelf.keeps(moved, 3, "the moved track");
+    shelf.keeps(old, 2, "the one it was moved over");
+    shelf.is_settled();
+}
+
+#[test]
+fn a_chain_of_moves_in_one_scan_keeps_every_track() {
+    // Both ways round: the file that frees a path is read before or after
+    // the one that takes it.
+    for names in [["1.wav", "2.wav", "3.wav"], ["3.wav", "2.wav", "1.wav"]] {
+        let shelf = Shelf::new();
+        wave(&shelf.at(names[0]), 100);
+        wave(&shelf.at(names[1]), 200);
+        shelf.scan();
+        let (first, second) = (shelf.cherish(names[0], 1), shelf.cherish(names[1], 2));
+        rename(&shelf.at(names[1]), &shelf.at(names[2]));
+        rename(&shelf.at(names[0]), &shelf.at(names[1]));
+
+        let report = shelf.scan();
+
+        assert_eq!((report.read, report.missing), (0, 0), "{names:?}: {report:?}");
+        assert_eq!((shelf.track(names[0]), shelf.track(names[1]), shelf.track(names[2])), (None, Some(first), Some(second)), "{names:?}");
+        assert_eq!((shelf.heard(first), shelf.heard(second)), ((true, 100), (true, 200)));
+        shelf.keeps(first, 1, "the first track");
+        shelf.keeps(second, 2, "the second track");
+        assert_eq!(shelf.lib.track_count(true).unwrap(), 2, "no row was made");
+        shelf.is_settled();
+    }
+}
+
+#[test]
+fn files_that_swap_names_swap_nothing_else() {
+    let shelf = Shelf::new();
+    for (name, ms) in [("1.wav", 100), ("2.wav", 200), ("3.wav", 300)] {
+        wave(&shelf.at(name), ms);
+    }
+    shelf.scan();
+    let ids = [shelf.cherish("1.wav", 1), shelf.cherish("2.wav", 2), shelf.cherish("3.wav", 3)];
+    let parked = shelf.dir.path().join("parked");
+    // Two of them, then the three in a ring.
+    rename(&shelf.at("1.wav"), &parked);
+    rename(&shelf.at("2.wav"), &shelf.at("1.wav"));
+    rename(&parked, &shelf.at("2.wav"));
+    let report = shelf.scan();
+    assert_eq!((report.read, report.missing), (0, 0), "{report:?}");
+    assert_eq!((shelf.track("1.wav"), shelf.track("2.wav"), shelf.track("3.wav")), (Some(ids[1]), Some(ids[0]), Some(ids[2])));
+    rename(&shelf.at("1.wav"), &parked);
+    rename(&shelf.at("2.wav"), &shelf.at("1.wav"));
+    rename(&shelf.at("3.wav"), &shelf.at("2.wav"));
+    rename(&parked, &shelf.at("3.wav"));
+    let report = shelf.scan();
+    assert_eq!((report.read, report.missing), (0, 0), "{report:?}");
+    assert_eq!((shelf.track("1.wav"), shelf.track("2.wav"), shelf.track("3.wav")), (Some(ids[0]), Some(ids[2]), Some(ids[1])));
+    for (at, id) in ids.into_iter().enumerate() {
+        assert_eq!(shelf.heard(id), (true, 100 * (at as i64 + 1)));
+        shelf.keeps(id, at as u8 + 1, "a track that swapped");
+    }
+    assert_eq!(shelf.lib.track_count(true).unwrap(), 3);
+    shelf.is_settled();
+}
+
+#[test]
+fn a_swap_whose_scan_was_stopped_halfway_is_finished_by_the_next() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("00.wav"), 100);
+    wave(&shelf.at("99.wav"), 200);
+    for n in 10..60 {
+        wave(&shelf.at(&format!("{n}.wav")), 10);
+    }
+    shelf.scan();
+    let (first, last) = (shelf.cherish("00.wav", 1), shelf.cherish("99.wav", 2));
+    let parked = shelf.dir.path().join("parked");
+    rename(&shelf.at("00.wav"), &parked);
+    rename(&shelf.at("99.wav"), &shelf.at("00.wav"));
+    rename(&parked, &shelf.at("99.wav"));
+    let control = scan::ScanControl::default();
+    let stopped = scan::scan_controlled(&shelf.lib, &shelf.root(), None, &|done| if done >= 25 { control.stop() }, &NoContainers, &control, &|| {}).unwrap();
+    assert!(stopped.interrupted);
+    assert_eq!(shelf.track("00.wav"), Some(last), "the first half was done");
+    let report = shelf.scan();
+    assert_eq!((report.read, report.missing), (0, 0), "{report:?}");
+    assert_eq!((shelf.track("00.wav"), shelf.track("99.wav")), (Some(last), Some(first)));
+    shelf.keeps(first, 1, "the first track");
+    shelf.keeps(last, 2, "the last track");
+    shelf.is_settled();
+}
+
+#[test]
+fn a_deleted_file_put_back_where_it_was_is_its_track_again() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("A/1.wav"), 100);
+    wave(&shelf.at("B/1.wav"), 200);
+    shelf.scan();
+    let old = shelf.cherish("A/1.wav", 2);
+    let trash = shelf.dir.path().join("trash.wav");
+    rename(&shelf.at("A/1.wav"), &trash);
+    shelf.scan();
+    rename(&trash, &shelf.at("A/1.wav"));
+    shelf.scan();
+    assert_eq!((shelf.track("A/1.wav"), shelf.heard(old)), (Some(old), (true, 100)));
+    shelf.keeps(old, 2, "the track that came back");
+    shelf.is_settled();
+}
+
+#[test]
+fn a_deleted_file_that_comes_back_after_its_path_was_taken_is_a_new_track() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("A/1.wav"), 100);
+    wave(&shelf.at("B/1.wav"), 200);
+    shelf.scan();
+    let (old, moved) = (shelf.cherish("A/1.wav", 2), shelf.cherish("B/1.wav", 3));
+    let trash = shelf.dir.path().join("trash.wav");
+    rename(&shelf.at("A/1.wav"), &trash);
+    shelf.scan();
+    rename(&shelf.at("B/1.wav"), &shelf.at("A/1.wav"));
+    shelf.scan();
+    rename(&trash, &shelf.at("A/1 again.wav"));
+    shelf.scan();
+    let back = shelf.track("A/1 again.wav").unwrap();
+    assert!(back != old && back != moved);
+    shelf.keeps(old, 2, "the deleted track");
+    shelf.keeps(moved, 3, "the moved track");
+    shelf.is_settled();
+}
+
+#[test]
+fn a_move_onto_a_removed_album_s_track_comes_in_and_the_removed_one_stays_out() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("Band/First/1.wav"), 100);
+    wave(&shelf.at("Band/First/2.wav"), 150);
+    wave(&shelf.at("Band/Second/1.wav"), 200);
+    shelf.scan();
+    let (old, stays, moved) = (shelf.cherish("Band/First/1.wav", 1), shelf.track("Band/First/2.wav").unwrap(), shelf.cherish("Band/Second/1.wav", 3));
+    let album: i64 = shelf.lib.connection().query_row("SELECT album_id FROM tracks WHERE id = ?1", [old], |r| r.get(0)).unwrap();
+    shelf.lib.remove_album(album, 1_000).unwrap();
+    std::fs::remove_file(shelf.at("Band/First/1.wav")).unwrap();
+    shelf.scan();
+    rename(&shelf.at("Band/Second/1.wav"), &shelf.at("Band/First/1.wav"));
+    shelf.scan();
+    assert_eq!(shelf.track("Band/First/1.wav"), Some(moved));
+    assert_eq!((shelf.heard(moved), shelf.heard(old), shelf.heard(stays)), ((true, 200), (false, 100), (false, 150)));
+    shelf.keeps(old, 1, "the removed track");
+    shelf.keeps(moved, 3, "the moved track");
+
+    let gone: i64 = shelf.lib.connection().query_row("SELECT album_id FROM tracks WHERE id = ?1", [old], |r| r.get(0)).unwrap();
+    shelf.lib.restore_album(gone).unwrap();
+    assert!(!shelf.heard(old).0, "brought back, a track whose file is gone is missing and not listed");
+}
+
+#[test]
+fn a_removed_track_that_moves_stays_out_and_is_listed_when_its_album_is_brought_back() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("Band/First/1.wav"), 100);
+    wave(&shelf.at("Band/First/2.wav"), 200);
+    shelf.scan();
+    let (one, two) = (shelf.track("Band/First/1.wav").unwrap(), shelf.track("Band/First/2.wav").unwrap());
+    let album: i64 = shelf.lib.connection().query_row("SELECT album_id FROM tracks WHERE id = ?1", [one], |r| r.get(0)).unwrap();
+    shelf.lib.remove_album(album, 1_000).unwrap();
+    let parked = shelf.dir.path().join("parked");
+    rename(&shelf.at("Band/First/1.wav"), &parked);
+    rename(&shelf.at("Band/First/2.wav"), &shelf.at("Band/First/1.wav"));
+    rename(&parked, &shelf.at("Band/First/2.wav"));
+    shelf.scan();
+    assert_eq!((shelf.track("Band/First/1.wav"), shelf.track("Band/First/2.wav")), (Some(two), Some(one)));
+    assert_eq!((shelf.heard(one).0, shelf.heard(two).0), (false, false));
+    let album: i64 = shelf.lib.connection().query_row("SELECT album_id FROM tracks WHERE id = ?1", [one], |r| r.get(0)).unwrap();
+    shelf.lib.restore_album(album).unwrap();
+    assert_eq!((shelf.heard(one).0, shelf.heard(two).0), (true, true));
+}
+
+#[test]
+fn a_rename_that_differs_only_in_case_onto_a_deleted_track_s_name_is_a_move() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("song.wav"), 100);
+    shelf.scan();
+    let old = shelf.cherish("song.wav", 1);
+    std::fs::remove_file(shelf.at("song.wav")).unwrap();
+    wave(&shelf.at("Song.wav"), 200);
+    shelf.scan();
+    let moved = shelf.cherish("Song.wav", 2);
+    rename(&shelf.at("Song.wav"), &shelf.at("song.wav"));
+    shelf.scan();
+    assert_eq!(shelf.track("song.wav"), Some(moved));
+    shelf.keeps(old, 1, "the deleted track");
+    shelf.keeps(moved, 2, "the renamed track");
+    shelf.is_settled();
+}
+
+/// A sheet that holds the wave of its own name: `album.sheet`, `album.wav`.
+struct Sheets;
+
+impl Containers for Sheets {
+    fn may_hold(&self, path: &Path) -> bool {
+        path.extension().is_some_and(|e| e == "sheet")
+    }
+
+    fn tracks(&self, path: &Path) -> Option<Vec<ContainedTrack>> {
+        Some((1..=2u16).map(|n| ContainedTrack {
+            path: format!("cue:{}#{n}", path.display()),
+            info: chilpa_tags::FileInfo {
+                tags: chilpa_tags::Tags { title: Some(format!("Part {n}")), album: Some("Whole".into()), track_number: Some(n), ..Default::default() },
+                duration: std::time::Duration::from_millis(std::fs::metadata(path).unwrap().len()),
+                sample_rate_hz: Some(8_000), bit_depth: Some(16), channels: Some(1),
+            },
+            codec: None,
+        }).collect())
+    }
+
+    fn claims(&self, path: &Path) -> Option<Vec<PathBuf>> {
+        Some(vec![path.with_extension("wav")])
+    }
+}
+
+#[test]
+fn a_file_moved_to_the_path_a_sheet_s_audio_had_keeps_its_history() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("album.wav"), 100);
+    wave(&shelf.at("other.wav"), 200);
+    shelf.scan();
+    let (whole, other) = (shelf.cherish("album.wav", 1), shelf.cherish("other.wav", 2));
+    let scan = || scan::scan_root_with(&shelf.lib, &shelf.root(), None, &|_| {}, &Sheets).expect("the scan ends well");
+    std::fs::write(shelf.at("album.sheet"), b"sheet").unwrap();
+    scan();
+    assert_eq!(shelf.heard(whole), (false, 100), "the sheet's tracks stand for it");
+
+    // The sheet and its audio go, and another file takes the audio's name:
+    // letting go of the audio lists again whatever track had that path.
+    std::fs::remove_file(shelf.at("album.sheet")).unwrap();
+    rename(&shelf.at("other.wav"), &shelf.at("album.wav"));
+    scan();
+    assert_eq!(shelf.track("album.wav"), Some(other));
+    assert_eq!((shelf.heard(other), shelf.heard(whole)), ((true, 200), (false, 100)));
+    shelf.keeps(whole, 1, "the audio the sheet held");
+    shelf.keeps(other, 2, "the moved track");
+    assert_eq!(shelf.lib.track_count(false).unwrap(), 1);
+}
+
+#[test]
+fn a_container_moved_to_the_path_of_a_deleted_one_is_listed_there() {
+    let shelf = Shelf::new();
+    let scan = || scan::scan_root_with(&shelf.lib, &shelf.root(), None, &|_| {}, &Sheets).expect("the scan ends well");
+    std::fs::create_dir_all(shelf.root()).unwrap();
+    std::fs::write(shelf.at("a.sheet"), b"sheet").unwrap();
+    std::fs::write(shelf.at("b.sheet"), b"longer sheet").unwrap();
+    scan();
+    std::fs::remove_file(shelf.at("a.sheet")).unwrap();
+    scan();
+    rename(&shelf.at("b.sheet"), &shelf.at("a.sheet"));
+    scan();
+    let listed: Vec<String> = shelf.lib.connection().prepare("SELECT external_id FROM tracks WHERE present = 1 ORDER BY 1").unwrap()
+        .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+    assert_eq!(listed, [format!("cue:{}#1", shelf.at("a.sheet").display()), format!("cue:{}#2", shelf.at("a.sheet").display())]);
+}
+
+#[test]
+fn a_move_between_two_roots_one_inside_the_other_keeps_its_history() {
+    // Into the inner folder and out of it, with either root scanned first.
+    for (from, to) in [("B/1.wav", "In/1.wav"), ("In/1.wav", "B/1.wav")] {
+        for scanned_by in [["", "In"], ["In", ""]] {
+            for then in [["", "In"], ["In", ""]] {
+                let case = format!("{from} to {to}, first read {scanned_by:?}, then {then:?}");
+                let shelf = Shelf::new();
+                let scan = |order: [&str; 2]| for root in order {
+                    scan_root(&shelf.lib, &shelf.at(root).components().collect::<PathBuf>()).expect("the scan ends well");
+                };
+                wave(&shelf.at("In/keep.wav"), 50);
+                wave(&shelf.at(from), 200);
+                wave(&shelf.at(to), 100);
+                scan(scanned_by);
+                let (old, moved) = (shelf.cherish(to, 1), shelf.cherish(from, 2));
+                std::fs::remove_file(shelf.at(to)).unwrap();
+                scan(scanned_by);
+                rename(&shelf.at(from), &shelf.at(to));
+                scan(then);
+                assert_eq!(shelf.track(to), Some(moved), "{case}");
+                assert_eq!((shelf.heard(moved), shelf.heard(old)), ((true, 200), (false, 100)), "{case}");
+                shelf.keeps(old, 1, &format!("the deleted track, {case}"));
+                shelf.keeps(moved, 2, &format!("the moved track, {case}"));
+                scan(["", "In"]);
+                assert_eq!((shelf.heard(moved), shelf.heard(old)), ((true, 200), (false, 100)), "{case}, scanned again");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_library_whose_scans_were_failing_is_put_right_by_the_next_one() {
+    // On disk, opened again, as the version that failed left it: the deleted
+    // track holds the path and nothing scanned is remembered of it.
+    let dir = tempfile::tempdir().unwrap();
+    let (db, root) = (dir.path().join("library.db"), dir.path().join("music"));
+    wave(&root.join("A/1.wav"), 100);
+    wave(&root.join("B/1.wav"), 200);
+    let paths = [root.join("A/1.wav"), root.join("B/1.wav")];
+    let moved = {
+        let lib = Library::open(&db).unwrap();
+        scan_root(&lib, &root).unwrap();
+        lib.connection().execute("UPDATE tracks SET present = 0 WHERE external_id = ?1", [paths[0].to_string_lossy()]).unwrap();
+        lib.connection().execute("DELETE FROM scanned_files WHERE path = ?1", [paths[0].to_string_lossy()]).unwrap();
+        let source = lib.source_id("local", "default").unwrap();
+        lib.track_by_path(source, &paths[1]).unwrap().unwrap()
+    };
+    rename(&paths[1], &paths[0]);
+    // A file that sorts after it, which a scan that gave up never reached.
+    wave(&root.join("C/new.wav"), 300);
+    let lib = Library::open(&db).unwrap();
+    let report = scan_root(&lib, &root).expect("the scan ends well");
+    assert_eq!((report.read, report.unchanged, report.unreadable), (1, 1, 0));
+    let source = lib.source_id("local", "default").unwrap();
+    assert_eq!(lib.track_by_path(source, &paths[0]).unwrap(), Some(moved));
+    assert!(lib.track_by_path(source, &root.join("C/new.wav")).unwrap().is_some());
+}
+
+#[test]
+fn a_file_the_library_refuses_does_not_stop_the_scan_and_is_tried_again() {
+    let shelf = Shelf::new();
+    for name in ["1.wav", "2.wav", "3.wav"] {
+        wave(&shelf.at(name), 100);
+    }
+    shelf.lib.connection().execute_batch(
+        "CREATE TRIGGER refuse BEFORE INSERT ON scanned_files WHEN new.path LIKE '%2.wav' BEGIN SELECT RAISE(ABORT, 'refused'); END;").unwrap();
+    let report = shelf.scan();
+    assert_eq!((report.read, report.unreadable), (2, 1), "{report:?}");
+    assert!(shelf.track("1.wav").is_some() && shelf.track("3.wav").is_some());
+    assert_eq!(shelf.track("2.wav"), None, "nothing half written is left of it");
+    shelf.lib.connection().execute_batch("DROP TRIGGER refuse").unwrap();
+    assert_eq!(shelf.scan().read, 1, "the next scan reads it");
+    shelf.is_settled();
+}
+
+#[test]
+fn a_container_the_library_refuses_keeps_what_it_had_and_does_not_stop_the_scan() {
+    let shelf = Shelf::new();
+    let scan = || scan::scan_root_with(&shelf.lib, &shelf.root(), None, &|_| {}, &Sheets).expect("the scan ends well");
+    wave(&shelf.at("album.wav"), 100);
+    std::fs::write(shelf.at("album.sheet"), b"sheet").unwrap();
+    scan();
+    shelf.lib.connection().execute_batch(
+        "CREATE TRIGGER refuse BEFORE INSERT ON scanned_files WHEN new.path LIKE 'cue:%#2' BEGIN SELECT RAISE(ABORT, 'refused'); END;").unwrap();
+    std::fs::write(shelf.at("album.sheet"), b"another sheet").unwrap();
+    wave(&shelf.at("new.wav"), 300);
+    let report = scan();
+    assert_eq!((report.unreadable, report.missing), (1, 0), "{report:?}");
+    let listed: Vec<String> = shelf.lib.connection().prepare("SELECT title FROM tracks WHERE present = 1 AND reachable = 1 ORDER BY 1").unwrap()
+        .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+    assert_eq!(listed, ["Part 1", "Part 2", "new"], "the sheet's tracks as they were, and its audio not beside them");
+}
+
+#[test]
+fn a_database_that_cannot_be_written_still_ends_the_scan() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("1.wav"), 100);
+    shelf.scan();
+    for n in 0..200 {
+        wave(&shelf.at(&format!("more/{n}.wav")), 10);
+    }
+    let pages: i64 = shelf.lib.connection().query_row("PRAGMA page_count", [], |r| r.get(0)).unwrap();
+    let _: i64 = shelf.lib.connection().query_row(&format!("PRAGMA max_page_count = {pages}"), params![], |r| r.get(0)).unwrap();
+    let error = scan_root(&shelf.lib, &shelf.root()).expect_err("a full database is said, not skipped file by file");
+    assert_eq!(error.sqlite_error_code(), Some(rusqlite::ErrorCode::DiskFull), "{error}");
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "a measurement: cargo test -p chilpa-library --test scan_moves -- --ignored --nocapture"]
+fn rescanning_twenty_thousand_unchanged_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("music");
+    for n in 0..20_000 {
+        wave(&root.join(format!("{:03}/{n:05}.wav", n / 100)), 1);
+    }
+    let lib = Library::open(&dir.path().join("library.db")).unwrap();
+    // Listed by hand as a scan would leave it, which reading them would take
+    // two minutes to do; the first rescan puts their records together.
+    let source = lib.source_id("local", "default").unwrap();
+    let db = lib.connection();
+    let tx = db.unchecked_transaction().unwrap();
+    tx.execute("INSERT INTO roots (id, source_id, path) VALUES (1, ?1, ?2)", params![source, root.to_string_lossy()]).unwrap();
+    for n in 0..20_000i64 {
+        let (album, path) = (n / 100 + 1, root.join(format!("{:03}/{n:05}.wav", n / 100)));
+        let meta = std::fs::metadata(&path).unwrap();
+        tx.execute("INSERT OR IGNORE INTO albums (id, title, album_artist, version_key) VALUES (?1, 'Album ' || ?1, 'Artist', 'album ' || ?1)", [album]).unwrap();
+        tx.execute("INSERT INTO tracks (id, source_id, external_id, title, artist, album_id, album_title, added_at, release_evidence_read)
+             VALUES (?1, ?2, ?3, 'Track', 'Artist', ?4, 'Album ' || ?4, 0, 1)", params![n + 1, source, path.to_string_lossy(), album]).unwrap();
+        tx.execute("INSERT INTO scanned_files (root_id, path, mtime, size, inode, track_id, scanned_at) VALUES (1, ?1, ?2, ?3, ?4, ?5, 0)",
+            params![path.to_string_lossy(), meta.modified().unwrap().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos() as i64,
+                meta.len() as i64, std::os::unix::fs::MetadataExt::ino(&meta) as i64, n + 1]).unwrap();
+    }
+    tx.commit().unwrap();
+    scan_root(&lib, &root).unwrap();
+    let mut took: Vec<_> = (0..9).map(|_| {
+        let start = std::time::Instant::now();
+        let report = scan::scan_root_with(&lib, &root, None, &|_| {}, &NoContainers).unwrap();
+        assert_eq!((report.unchanged, report.read), (20_000, 0));
+        start.elapsed()
+    }).collect();
+    took.sort();
+    println!("rescan: median {:?}, fastest {:?}, slowest {:?}", took[4], took[0], took[8]);
+}

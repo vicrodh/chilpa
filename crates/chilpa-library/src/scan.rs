@@ -30,7 +30,8 @@ pub struct ScanReport {
     /// The ones that are gone and were marked missing.
     pub missing: usize,
     /// Audio files found that could not be read: a link that points
-    /// nowhere, a file that vanished between the listing and the read.
+    /// nowhere, a file that vanished between the listing and the read. And
+    /// the ones the library refused to record, left as they were.
     pub unreadable: usize,
     /// Sidecars that are there and cannot be read. Their folders were
     /// scanned as if they had none.
@@ -173,6 +174,8 @@ pub fn scan_root(lib: &Library, root: &Path) -> rusqlite::Result<ScanReport> {
 /// The root a library track `t` was scanned from, as SQL.
 pub(crate) const ROOT_OF: &str = "(SELECT r.path FROM scanned_files sf JOIN roots r ON r.id=sf.root_id WHERE sf.track_id=t.id LIMIT 1)";
 
+mod moved;
+use moved::{inode, mtime, Arrival, Walked};
 mod saved;
 pub use saved::{assemble_saved, settle_saved};
 
@@ -381,7 +384,16 @@ pub fn scan_watched(
                 report.changed |= hide_container(lib, &holder.key)?;
                 BTreeSet::new()
             } else {
-                match found.container(&holder.path, containers, &mut report, &mut readable, &mut unread, &mut homes)? {
+                let read = report.read;
+                let cut = moved::one_file(lib, &holder.path, || found.container(&holder.path, containers, &mut report, &mut readable, &mut unread, &mut homes))?;
+                if cut.is_none() {
+                    // Refused: what it listed before stands, and it is read
+                    // again by the next scan.
+                    report.read = read;
+                    report.unreadable += 1;
+                    unread.back.insert(holder.key.clone());
+                }
+                match cut.unwrap_or(Cut::Unreadable) {
                     Cut::Listed | Cut::Unchanged => said,
                     // It cuts nothing now: its audio scans as it is.
                     Cut::Nothing => BTreeSet::new(),
@@ -422,6 +434,7 @@ pub fn scan_watched(
         watch.committed(handled, written());
     }
     let claimed: HashSet<PathBuf> = claims.walked_paths(owned.iter());
+    let walked = Walked { root, root_id, files: &files, blocked: &blocked };
     let mut tx = lib.write_transaction()?;
     for (examined, file) in files.iter().enumerate() {
         if control.stopped() {
@@ -467,15 +480,7 @@ pub fn scan_watched(
             }
         };
         readable.insert(file.display().to_string());
-        // In nanoseconds, not seconds: two different versions of a file
-        // written within the same second would look identical, and the scan
-        // would skip the change.
-        let mtime = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_nanos() as i64)
-            .unwrap_or(0);
+        let mtime = mtime(&meta);
         let size = meta.len() as i64;
         let path = file.display().to_string();
         let home = Home::of(&path, None);
@@ -488,8 +493,7 @@ pub fn scan_watched(
         let known: Option<(i64, i64, Option<i64>)> = lib
             .db
             .prepare_cached("SELECT mtime, size, track_id FROM scanned_files WHERE path = ?1")
-            .and_then(|mut stmt| stmt.query_row(params![path], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))))
-            .ok();
+            .and_then(|mut stmt| stmt.query_row(params![path], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional())?;
 
         if let Some((m, s, track)) = &known {
             report.changed |= lib.db.prepare_cached(
@@ -513,46 +517,43 @@ pub fn scan_watched(
         // that moved. Every player that keys a track by its path loses the
         // play count, the rating and the analysis the moment somebody
         // reorganises their music, and the whole history is sitting right
-        // there under the old name.
-        //
-        // What identifies it: the same inode, the same size, the same mtime
-        // to the nanosecond, and the old path no longer on disk. Together
-        // that is a file that was renamed. A hardlink shares an inode but
-        // leaves the old path in place, so it does not count -- and it is
-        // not one file anyway.
-        //
-        // What this does NOT cover is a move to another filesystem, which
-        // gives the file a new inode. That takes reading the file, and is a
-        // decision of its own; here it comes out as a new track and the old
-        // one goes missing, which is what would happen today.
-        if known.is_none() {
-            if let Some(moved) = moved_here(lib, root_id, mtime, size, inode(&meta))? {
-                lib.db.execute(
-                    "UPDATE tracks SET external_id = ?2, present = NOT EXISTS (SELECT 1 FROM removed_tracks WHERE track_id = ?1), reachable = 1 WHERE id = ?1",
-                    params![moved.track_id, path],
-                )?;
-                lib.db.execute(
-                    "UPDATE scanned_files SET path = ?2, scanned_at = ?3 WHERE id = ?1",
-                    params![moved.row_id, path, now],
-                )?;
+        // there under the old name. Nor is a path whose file changed always
+        // the same file written again: another one may have been moved over
+        // it, or have swapped names with it.
+        let arrived = known.as_ref().is_none_or(|(m, s, _)| *m != mtime || *s != size);
+        let arrival = Arrival { path: &path, mtime, size, inode: inode(&meta) };
+        let done = moved::one_file(lib, file, || {
+            if arrived {
+                if let Some(moved) = walked.moved_here(lib, &arrival)? {
+                    walked.take_path(lib, source, &moved, &path, now)?;
+                    return Ok(None);
+                }
+            }
+            let (track_id, guessed) = save_file(lib, source, file, root, now, cache, &home, homes.of(lib, &home, &path))?;
+            lib.db.prepare_cached(
+                "INSERT INTO scanned_files (root_id, path, mtime, size, inode, track_id, scanned_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                 ON CONFLICT(path) DO UPDATE SET
+                    mtime = excluded.mtime, size = excluded.size,
+                    track_id = excluded.track_id, scanned_at = excluded.scanned_at",
+            )?.execute(params![root_id, path, mtime, size, arrival.inode, track_id, now])?;
+            Ok(Some((track_id, guessed)))
+        })?;
+        match done {
+            // It moved: neither read nor new.
+            Some(None) => {
                 report.unchanged += 1;
                 report.changed = true;
-                continue;
             }
+            Some(Some((track_id, guessed))) => {
+                if guessed {
+                    from_place.push(track_id);
+                }
+                report.read += 1;
+            }
+            // Refused: listed as it was, and read again by the next scan.
+            None => report.unreadable += 1,
         }
-
-        let (track_id, guessed) = save_file(lib, source, file, root, now, cache, &home, homes.of(lib, &home, &path))?;
-        if guessed {
-            from_place.push(track_id);
-        }
-        lib.db.prepare_cached(
-            "INSERT INTO scanned_files (root_id, path, mtime, size, inode, track_id, scanned_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-             ON CONFLICT(path) DO UPDATE SET
-                mtime = excluded.mtime, size = excluded.size,
-                track_id = excluded.track_id, scanned_at = excluded.scanned_at",
-        )?.execute(params![root_id, path, mtime, size, inode(&meta), track_id, now])?;
-        report.read += 1;
     }
 
     crate::store::composer_identity::settle(&lib.db)?;
@@ -657,12 +658,7 @@ impl Found<'_> {
                 return Ok(Cut::Unreadable);
             }
         };
-        let mtime = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_nanos() as i64)
-            .unwrap_or(0);
+        let mtime = mtime(&meta);
         let size = (meta.len() as i64) ^ (containers.evidence_stamp(file) as i64);
         let container = file.display().to_string();
         let home = Home::of("", Some(&container));
@@ -745,12 +741,6 @@ impl Found<'_> {
         }
         Ok(Cut::Listed)
     }
-}
-
-/// A row of `scanned_files` whose file is not where it was.
-struct Moved {
-    row_id: i64,
-    track_id: i64,
 }
 
 /// Each disc of a record shows its own cover, found as QBZ's scan finds a
@@ -839,39 +829,6 @@ fn whole_date(date: Option<&str>) -> Option<&str> {
 fn evidence_read(lib: &Library, track: Option<i64>) -> bool {
     lib.db.prepare_cached("SELECT release_evidence_read FROM tracks WHERE id = ?1")
         .and_then(|mut stmt| stmt.query_row([track], |r| r.get(0))).unwrap_or(false)
-}
-
-/// The track a file used to be, when what arrived is the same file under
-/// another name.
-///
-/// The three numbers have to match and the old path has to be gone. The
-/// last part is what tells a move apart from a copy and from a hardlink: if
-/// the old name still resolves, there are two files now, not one that
-/// walked.
-fn moved_here(
-    lib: &Library,
-    root_id: i64,
-    mtime: i64,
-    size: i64,
-    inode: Option<i64>,
-) -> rusqlite::Result<Option<Moved>> {
-    // Without an inode there is nothing to match on that is not a guess.
-    let Some(inode) = inode else { return Ok(None) };
-    let mut stmt = lib.db.prepare(
-        "SELECT id, path, track_id FROM scanned_files
-         WHERE root_id = ?1 AND inode = ?2 AND size = ?3 AND mtime = ?4
-           AND track_id IS NOT NULL",
-    )?;
-    let rows = stmt.query_map(params![root_id, inode, size, mtime], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
-    })?;
-    for row in rows {
-        let (row_id, old_path, track_id) = row?;
-        if !Path::new(&old_path).exists() {
-            return Ok(Some(Moved { row_id, track_id }));
-        }
-    }
-    Ok(None)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1252,7 +1209,8 @@ struct Unread {
     /// Not there when read: a link that points nowhere, a file deleted
     /// since the listing, or one being replaced right then.
     vanished: Vec<PathBuf>,
-    /// Vanished and there again before reconciling: left as they were.
+    /// Left as they were: vanished and there again before reconciling, or
+    /// refused by the library.
     back: HashSet<String>,
 }
 
@@ -1296,6 +1254,7 @@ fn mark_missing(lib: &Library, root_id: i64, seen: &HashSet<String>, blocked: &[
     let rows: Vec<(String, Option<i64>, Option<String>)> = stmt
         .query_map(params![root_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
+    let around = moved::root_around(lib, root_id)?;
     let mut missing = 0;
     for (path, track, container) in rows {
         // A set and not a list: every row was compared against every file,
@@ -1319,7 +1278,15 @@ fn mark_missing(lib: &Library, root_id: i64, seen: &HashSet<String>, blocked: &[
         if let Some(id) = track {
             lib.db.execute("UPDATE tracks SET present = 0 WHERE id = ?1 AND present <> 0", params![id])?;
         }
-        lib.db.execute("DELETE FROM scanned_files WHERE path = ?1", params![path])?;
+        // It may have moved out to where only the root around this one looks:
+        // what tells it apart is left for the scan of that one.
+        let left = match &around {
+            Some(outer) if container.is_none() => lib.db.execute("UPDATE scanned_files SET root_id = ?2 WHERE path = ?1 AND inode IS NOT NULL", params![path, outer])?,
+            _ => 0,
+        };
+        if left == 0 {
+            lib.db.execute("DELETE FROM scanned_files WHERE path = ?1", params![path])?;
+        }
         missing += 1;
     }
     Ok(missing)
@@ -1340,17 +1307,6 @@ impl ScanControl {
 pub fn count_controlled(root: &Path, containers: &dyn Containers, control: &ScanControl) -> Option<usize> {
     let count = walk_controlled(root, containers, control, &|_| {}).files.len();
     (!control.stopped()).then_some(count)
-}
-
-#[cfg(target_family = "unix")]
-fn inode(meta: &std::fs::Metadata) -> Option<i64> {
-    use std::os::unix::fs::MetadataExt;
-    Some(meta.ino() as i64)
-}
-
-#[cfg(not(target_family = "unix"))]
-fn inode(_: &std::fs::Metadata) -> Option<i64> {
-    None
 }
 
 fn now_unix() -> i64 {
