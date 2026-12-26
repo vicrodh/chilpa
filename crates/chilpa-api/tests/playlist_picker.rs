@@ -20,7 +20,9 @@ fn search_membership_add_edit_and_reopen_preserve_the_selected_tracks() {
     let mut api = Chilpa::new();
     assert!(api.create_playlist_with("  ", "", None, &[], None).is_none());
     let folder = api.create_playlist_folder("Music", "").unwrap();
-    let playlist = api.create_playlist_with("Evening music", "A description", Some("cover.png"), &["night".into()], Some(folder)).unwrap();
+    let picture = dir.join("cover.png");
+    image::RgbImage::new(2, 2).save(&picture).unwrap();
+    let playlist = api.create_playlist_with("Evening music", "A description", Some(picture.to_str().unwrap()), &["night".into()], Some(folder)).unwrap();
     assert!(api.playlist_targets(&[1], "unmatched").is_empty());
     let targets = api.playlist_targets(&[1], " MUSIC evening ");
     assert_eq!(targets.len(), 1);
@@ -48,13 +50,13 @@ fn search_membership_add_edit_and_reopen_preserve_the_selected_tracks() {
     assert_eq!(api.add_track_ids_again(playlist, &[1]).added, 1, "asked for, a repeat goes in");
     assert_eq!(api.playlist(playlist).unwrap().track_count, 4);
     assert!(api.add_track_ids_to_playlist(playlist, &[4]).added == 1, "local playlists accept mixed sources");
-    assert!(api.update_playlist(playlist, "New name", "New description", Some("new.png"), &["quiet".into()], Some(folder)));
+    assert!(api.update_playlist(playlist, "New name", "New description", &["quiet".into()], Some(folder)));
     drop(api);
     let mut reopened = Chilpa::new();
     let saved = reopened.playlist(playlist).unwrap();
     assert_eq!(saved.name, "New name");
     assert_eq!(saved.description, "New description");
-    assert_eq!(saved.artwork_path, "new.png");
+    assert!(saved.artwork_path != picture.display().to_string() && std::path::Path::new(&saved.artwork_path).is_file(), "a copy of its own, and an edit leaves it");
     assert_eq!(saved.folder_id, Some(folder));
     assert_eq!(saved.tags, ["quiet"]);
     assert_eq!(lib.playlist_entries(playlist).unwrap().iter().map(|entry| entry.track_id.unwrap()).collect::<Vec<_>>(), [1, 2, 3, 1, 4]);

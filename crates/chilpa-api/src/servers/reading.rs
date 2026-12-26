@@ -69,7 +69,7 @@ pub(crate) fn read(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, so
     }
     if listing.whole {
         let listed: Vec<String> = listing.found.iter().map(|p| p.id.clone()).collect();
-        match lib.prune_server_playlists(source, &listed) {
+        match crate::chosen_artwork::with_covers_of(lib, source, || lib.prune_server_playlists(source, &listed)) {
             Ok(gone) => let_go |= gone > 0,
             Err(_) => return failed(chilpa_i18n::t("the library could not be written")),
         }

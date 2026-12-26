@@ -336,7 +336,7 @@ pub(crate) fn take(path: &Path, keys: Option<&Keys>, id: i64, instance: &str, la
         taken += part;
     }
     let chosen = lib.overlay_covers_dir(id);
-    retried("taking the rest of a server out", waits, chilpa_library::is_busy, || lib.remove_source(id)).map_err(|e| refused(&e))?;
+    retried("taking the rest of a server out", waits, chilpa_library::is_busy, || crate::chosen_artwork::with_covers_of(&lib, id, || lib.remove_source(id))).map_err(|e| refused(&e))?;
     for covers in std::iter::once(sync::covers_dir(instance)).chain(chosen) {
         if let Err(e) = std::fs::remove_dir_all(&covers) {
             if e.kind() != std::io::ErrorKind::NotFound {

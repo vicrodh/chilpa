@@ -48,6 +48,10 @@ chilpa-portraits.workspace = true
 chilpa-artist-notes.workspace = true
 chilpa-backdrops.workspace = true
 chilpa-label-logos.workspace = true
+# Covers made out of the covers of a playlist or a record.
+chilpa-cover-maker.workspace = true
+# The pictures the listener chose, as files.
+chilpa-kept-art.workspace = true
 # My servers' protocols (ADR-017).
 chilpa-servers.workspace = true
 chilpa-i18n.workspace = true

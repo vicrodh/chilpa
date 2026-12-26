@@ -1072,6 +1072,16 @@ impl Catalog {
         inner.store.chosen.get(&(card.plugin.clone(), card.identity.clone())).cloned()
     }
 
+    /// The pictures of a record or a list of a plugin that are on disk: its
+    /// own first, one picked for it, then those of its tracks.
+    pub(crate) fn pictures_of(&self, id: i64) -> Vec<String> {
+        let inner = self.lock();
+        let Some(card) = inner.store.cards.get(&id) else { return Vec::new() };
+        let own = Some(card.art.clone()).filter(|art| !art.is_empty()).or_else(|| crate::pictures::kept(&card.image));
+        let tracks = card.tracks.iter().flatten().filter_map(|track| inner.store.tracks.get(track)).map(|track| inner.store.art_of(track));
+        own.into_iter().chain(Some(inner.store.shown_art(card))).chain(tracks).collect()
+    }
+
     /// Identity lookup does not adopt cards or decode an integrated index.
     pub(crate) fn chosen_art_reference(&self, plugin: &str, reference: &str) -> Option<String> {
         self.lock().store.chosen.get(&(plugin.to_string(), reference.to_string())).cloned()

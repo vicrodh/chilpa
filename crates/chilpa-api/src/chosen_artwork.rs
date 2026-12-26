@@ -1,5 +1,5 @@
 //! The covers and pictures the listener chooses: a record's, of the library
-//! or of a plugin, and an artist's.
+//! or of a plugin, an artist's, and a playlist's (`made`).
 //!
 //! The image picked is copied into Chilpa's own folder under a name made of
 //! its bytes, so moving or deleting the one picked changes nothing, and the
@@ -7,11 +7,14 @@
 //! queries, the catalog's cards, the artists' rows and what is playing. What
 //! a scan finds never sees it, so taking it away brings the original back.
 
-use std::hash::{Hash, Hasher};
-use std::path::{Path, PathBuf};
+mod made;
+pub(crate) use made::{let_go, with_covers_of};
+pub use chilpa_cover_maker as cover_maker;
+pub use chilpa_kept_art::{finished as finish_cover, Subject as CoverSubject};
+pub(crate) use chilpa_kept_art::{keep, suggested_name};
+pub use made::{cover_palettes, CoverOf};
 
-/// A cover is a picture; past this it is something else.
-const LARGEST: u64 = 64 * 1024 * 1024;
+use std::path::{Path, PathBuf};
 
 fn folder() -> PathBuf {
     chilpa_dirs::data().join("artwork")
@@ -26,52 +29,6 @@ pub(crate) struct State {
     looked: Option<(i64, i32, Option<String>)>,
     /// The chosen cover put over what the player found, and what it found.
     dressed: Option<(String, String)>,
-}
-
-/// The extension a file of these bytes takes, or `None` when the window
-/// could not draw them.
-fn kind(bytes: &[u8]) -> Option<&'static str> {
-    match image::guess_format(bytes).ok()? {
-        image::ImageFormat::Jpeg => Some("jpg"),
-        image::ImageFormat::Png => Some("png"),
-        image::ImageFormat::WebP => Some("webp"),
-        _ => None,
-    }
-}
-
-/// Copies the image into the folder, named by its bytes. The error is what
-/// the listener reads.
-pub(crate) fn keep(picked: &Path, into: &Path) -> Result<String, String> {
-    let unreadable = || chilpa_i18n::t("The image could not be read");
-    let size = std::fs::metadata(picked).map_err(|_| unreadable())?.len();
-    if size > LARGEST {
-        return Err(chilpa_i18n::t("The image is too large"));
-    }
-    let bytes = std::fs::read(picked).map_err(|_| unreadable())?;
-    let Some(extension) = kind(&bytes) else {
-        return Err(chilpa_i18n::t("That file is not a JPEG, PNG or WebP image"));
-    };
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    bytes.hash(&mut hasher);
-    let path = into.join(format!("{:016x}.{extension}", hasher.finish()));
-    if !path.is_file() {
-        let unwritable = |_| chilpa_i18n::t("The image could not be kept");
-        std::fs::create_dir_all(into).map_err(unwritable)?;
-        let part = path.with_extension("part");
-        if let Err(error) = std::fs::write(&part, &bytes).and_then(|_| std::fs::rename(&part, &path)) {
-            let _ = std::fs::remove_file(&part);
-            return Err(unwritable(error));
-        }
-    }
-    Ok(path.display().to_string())
-}
-
-/// The name "Save as…" suggests: `{title} - Cover` for a record, the name
-/// for an artist, with the extension the bytes really have.
-pub(crate) fn suggested_name(stem: &str, file: &Path) -> String {
-    let extension = std::fs::read(file).ok().and_then(|bytes| kind(&bytes)).unwrap_or("jpg");
-    let stem: String = stem.chars().map(|c| if matches!(c, '/' | '\\' | '\0') { '-' } else { c }).collect();
-    format!("{}.{extension}", stem.trim())
 }
 
 impl crate::Chilpa {
@@ -103,6 +60,7 @@ impl crate::Chilpa {
     /// Gives a record the image picked, or with `None` takes the chosen one
     /// away. Says whether it changed; why not goes to the toast.
     pub fn choose_album_art(&mut self, album_id: i64, picked: Option<&Path>) -> bool {
+        let files = chilpa_kept_art::held();
         let path = match picked.map(|p| keep(p, &folder())).transpose() {
             Ok(path) => path,
             Err(why) => {
@@ -112,11 +70,13 @@ impl crate::Chilpa {
         };
         let before = self.chosen_album_art(album_id);
         let changed = if album_id > 0 {
-            self.library().is_some_and(|lib| lib.set_album_artwork(album_id, path.as_deref()).unwrap_or(false))
+            self.library().map(|lib| lib.set_album_artwork(album_id, path.as_deref()))
         } else {
             let Some((plugin, identity)) = self.catalog.identity_of(album_id) else { return false };
-            self.library().is_some_and(|lib| lib.set_remote_artwork(&plugin, &identity, path.as_deref()).unwrap_or(false))
+            self.library().map(|lib| lib.set_remote_artwork(&plugin, &identity, path.as_deref()))
         };
+        drop(files);
+        let changed = self.chosen(changed);
         if changed {
             self.chosen_art_changed(before);
         }
@@ -128,8 +88,21 @@ impl crate::Chilpa {
         self.library().and_then(|lib| lib.artist_artwork(name).ok().flatten()).unwrap_or_default()
     }
 
+    /// Whether a choice was written. One the library refused is said, never
+    /// taken for the same picture again.
+    fn chosen(&mut self, written: Option<rusqlite::Result<bool>>) -> bool {
+        match written {
+            Some(Ok(changed)) => changed,
+            _ => {
+                self.now.error = chilpa_i18n::t("the library could not be written");
+                false
+            }
+        }
+    }
+
     /// Gives an artist the image picked, or with `None` takes it away.
     pub fn choose_artist_art(&mut self, name: &str, picked: Option<&Path>) -> bool {
+        let files = chilpa_kept_art::held();
         let path = match picked.map(|p| keep(p, &folder())).transpose() {
             Ok(path) => path,
             Err(why) => {
@@ -138,7 +111,9 @@ impl crate::Chilpa {
             }
         };
         let before = self.library().and_then(|lib| lib.artist_artwork(name).ok().flatten());
-        let changed = self.library().is_some_and(|lib| lib.set_artist_artwork(name, path.as_deref()).unwrap_or(false));
+        let changed = self.library().map(|lib| lib.set_artist_artwork(name, path.as_deref()));
+        drop(files);
+        let changed = self.chosen(changed);
         if changed {
             self.invalidate_artist_collections();
             self.chosen_art_changed(before);
@@ -196,12 +171,7 @@ impl crate::Chilpa {
         self.artwork.rev += 1;
         self.mark_library_changed();
         self.load_chosen_remote_art();
-        let Some(before) = before.map(PathBuf::from) else { return };
-        let ours = before.starts_with(folder());
-        let named = self.library().is_none_or(|lib| lib.artwork_in_use(&before.display().to_string()).unwrap_or(true));
-        if ours && !named {
-            let _ = std::fs::remove_file(&before);
-        }
+        if let (Some(before), Some(lib)) = (before, self.library()) { let_go(lib, &before); }
     }
 
     /// The last of a tick, after the player's events: the listen's own
@@ -239,46 +209,5 @@ impl crate::Chilpa {
             }
             _ => {}
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn png() -> Vec<u8> {
-        let mut bytes = Vec::new();
-        image::RgbImage::new(2, 2).write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).unwrap();
-        bytes
-    }
-
-    #[test]
-    fn a_picked_image_is_copied_under_a_name_made_of_its_bytes() {
-        let dir = tempfile::tempdir().unwrap();
-        let picked = dir.path().join("my cover.PNG");
-        std::fs::write(&picked, png()).unwrap();
-        let kept = keep(&picked, &dir.path().join("kept")).unwrap();
-        assert!(kept.ends_with(".png"), "{kept}");
-        assert_eq!(std::fs::read(&kept).unwrap(), png());
-        assert_eq!(keep(&picked, &dir.path().join("kept")).unwrap(), kept, "the same bytes, the same file");
-        std::fs::remove_file(&picked).unwrap();
-        assert!(Path::new(&kept).is_file(), "the copy does not depend on the one picked");
-    }
-
-    #[test]
-    fn what_is_not_an_image_is_refused_with_a_reason() {
-        let dir = tempfile::tempdir().unwrap();
-        let picked = dir.path().join("notes.jpg");
-        std::fs::write(&picked, b"not a picture").unwrap();
-        assert!(keep(&picked, dir.path()).is_err());
-        assert!(keep(&dir.path().join("missing.jpg"), dir.path()).is_err());
-    }
-
-    #[test]
-    fn save_as_suggests_the_real_extension_and_a_name_a_file_can_have() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("cover.jpg");
-        std::fs::write(&file, png()).unwrap();
-        assert_eq!(suggested_name("AC/DC - Cover", &file), "AC-DC - Cover.png");
     }
 }
