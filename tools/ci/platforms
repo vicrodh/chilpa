@@ -51,6 +51,7 @@ ENGINE = [
     "chilpa-plugin-center",
     "chilpa-revisions",
     "chilpa-library",
+    "chilpa-playlist-files",
     "chilpa-core",
     "chilpa-device-sources",
     "chilpa-api",
