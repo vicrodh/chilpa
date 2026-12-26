@@ -219,7 +219,8 @@ fn cleared_value_and_absent_lay_three_different_things() {
 
     // The next sync brings the server's genres and year again, and the
     // overlay clears them again.
-    synced(&lib, source, &[track("1", "One"), track("2", "One")]);
+    synced(&lib, source, &[ServerTrack { explicit: Some(false), ..track("1", "One") }, track("2", "One")]);
+    assert_eq!(row(&lib, "1").5, Some(1), "the advisory laid here stands over the server's");
     assert!(lib.track_genres(one).unwrap().is_empty());
     assert_eq!(record(&lib, "One").3, None);
     assert_eq!(composers(&lib, one), ["Else", "Somebody"]);
