@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa
+import app.chilpa.details
 import app.chilpa.sources
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -110,6 +111,21 @@ TestCase {
         compare(findChild(header, "albumChips").height, Metrics.chipCompact, "one line of small chips")
         mouseClick(tag)
         compare(Navigation.went, ["genres",key])
+        header.cardId = 0
+    }
+    function test_the_people_take_one_line_and_the_rest_open_the_details() {
+        const names = Array.from({length: 24}, (_, i) => ({name: "Example Player " + i, role: "Soloist", target: "artist", key: "Example Player " + i}))
+        header.cardId = -7
+        header.record = {artistInformation:JSON.stringify({artist_html:names.map((who, i) => '<a href="' + i + '">' + who.name + "</a> (Soloist)").join(" · "),artist_links:names}),genreLinks:"{}",versions:"[]",selectedId:-7}
+        const line = findChild(header, "albumArtistLine")
+        waitForRendering(header)
+        compare(line.lineCount, 1)
+        verify(line.hidden > 0 && line.contentWidth <= line.width)
+        for (let x = line.contentWidth - 2; x > 0; x -= 2)
+            if (line.linkAt(x, line.height / 2) === "more") { mouseClick(line, x, line.height / 2); break }
+        verify(Details.open, "the rest are in the panel")
+        compare(Details.front, "details", "whole, whatever has to fold")
+        Details.open = false
         header.cardId = 0
     }
     // A record's description keeps two lines, and "Read more" closes the
