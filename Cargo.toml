@@ -75,6 +75,7 @@ members = [
     "crates/chilpa-qt-graphics",
     "crates/chilpa-qt-repertoire",
     "crates/chilpa-qt-backdrops",
+    "crates/chilpa-qt-cover-maker",
     "crates/chilpa-qt-link",
     "crates/chilpa-qt-query",
     "crates/chilpa-qt-playlists",
@@ -180,6 +181,7 @@ chilpa-qt-themes = { path = "crates/chilpa-qt-themes" }
 chilpa-qt-graphics = { path = "crates/chilpa-qt-graphics" }
 chilpa-qt-repertoire = { path = "crates/chilpa-qt-repertoire" }
 chilpa-qt-backdrops = { path = "crates/chilpa-qt-backdrops" }
+chilpa-qt-cover-maker = { path = "crates/chilpa-qt-cover-maker" }
 chilpa-qt-link = { path = "crates/chilpa-qt-link" }
 chilpa-qt-query = { path = "crates/chilpa-qt-query" }
 chilpa-qt-playlists = { path = "crates/chilpa-qt-playlists" }
@@ -257,6 +259,8 @@ opt-level = "s"
 [profile.release.package.chilpa-qt-repertoire]
 opt-level = "s"
 [profile.release.package.chilpa-qt-backdrops]
+opt-level = "s"
+[profile.release.package.chilpa-qt-cover-maker]
 opt-level = "s"
 [profile.release.package.chilpa-qt-link]
 opt-level = "s"

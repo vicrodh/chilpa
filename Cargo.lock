@@ -1054,6 +1054,7 @@ dependencies = [
  "chilpa-qt-backdrops",
  "chilpa-qt-blacklist",
  "chilpa-qt-controls",
+ "chilpa-qt-cover-maker",
  "chilpa-qt-devices",
  "chilpa-qt-discovery",
  "chilpa-qt-drag",
@@ -1162,6 +1163,20 @@ dependencies = [
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
+ "serde_json",
+]
+
+[[package]]
+name = "chilpa-qt-cover-maker"
+version = "0.1.6"
+dependencies = [
+ "chilpa-api",
+ "chilpa-qt-kit",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "serde",
  "serde_json",
 ]
 

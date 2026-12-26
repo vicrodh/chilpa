@@ -1,0 +1,245 @@
+//! The cover maker as QML reads it. A cover is a recipe, kept as JSON: the
+//! dialog holds one and asks for its scene, for another shuffled out of it,
+//! and to keep it. Whose cover it is and where it is kept are the facade's
+//! (`chilpa_api::Chilpa::cover_subject`, `keep_made_cover`).
+#[cxx_qt::bridge]
+pub mod qobject {
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+
+    #[auto_cxx_name]
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qml_singleton]
+        // What the open dialog works on: `{ title, covers, recipe, palettes,
+        // made }`, or empty while it is read.
+        #[qproperty(QString, document)]
+        // The picture of the record's artist, once one is found.
+        #[qproperty(QString, portrait)]
+        // Moves when a cover is kept or let go.
+        #[qproperty(i32, rev)]
+        type CoverMaker = super::CoverMakerRust;
+
+        /// Asks the window for its one dialog, from wherever it is needed.
+        #[qinvokable]
+        fn request(self: Pin<&mut CoverMaker>, kind: &QString, id: i64);
+        #[qsignal]
+        fn requested(self: Pin<&mut CoverMaker>, kind: QString, id: i64);
+        /// Reads what a cover of that "playlist" or "album" can be made of.
+        #[qinvokable]
+        fn begin(self: Pin<&mut CoverMaker>, kind: &QString, id: i64);
+        /// The dialog closed: nothing of it stays.
+        #[qinvokable]
+        fn finish(self: Pin<&mut CoverMaker>);
+        /// Where each piece of a recipe goes.
+        #[qinvokable]
+        fn scene(self: &CoverMaker, recipe: &QString) -> QString;
+        /// The recipe in each layout its covers are enough for:
+        /// `[{ layout, scene }]`.
+        #[qinvokable]
+        fn looks(self: &CoverMaker, recipe: &QString) -> QString;
+        #[qinvokable]
+        fn shuffled(self: &CoverMaker, recipe: &QString, palettes: &QString) -> QString;
+        /// The recipe with those covers, in a layout they are enough for.
+        #[qinvokable]
+        fn with_covers(self: &CoverMaker, recipe: &QString, covers: &QString) -> QString;
+        /// Where a cover is drawn before it is kept.
+        #[qinvokable]
+        fn draft(self: &CoverMaker) -> QString;
+        /// Keeps the cover drawn at `drawn`; `kept` says how it went.
+        #[qinvokable]
+        fn keep(self: Pin<&mut CoverMaker>, kind: &QString, id: i64, recipe: &QString, drawn: &QString);
+        /// Asks where, and saves the cover drawn there; `saved` when it ends.
+        #[qinvokable]
+        fn save_as(self: Pin<&mut CoverMaker>, drawn: &QString, title: &QString);
+        #[qsignal]
+        fn kept(self: Pin<&mut CoverMaker>, done: bool);
+        #[qsignal]
+        fn saved(self: Pin<&mut CoverMaker>);
+
+        /// Whether it shows a cover made here, which opens again as it was.
+        #[qinvokable]
+        fn editable(self: &CoverMaker, kind: &QString, id: i64, rev: i32) -> bool;
+        /// Whether the playlist shows a picture the listener chose.
+        #[qinvokable]
+        fn playlist_chosen(self: &CoverMaker, id: i64, rev: i32) -> bool;
+        /// Asks for an image and gives it to the playlist.
+        #[qinvokable]
+        fn choose_playlist(self: Pin<&mut CoverMaker>, id: i64);
+        #[qinvokable]
+        fn forget_playlist(self: Pin<&mut CoverMaker>, id: i64);
+        /// Asks where, and copies the picture the playlist shows there.
+        #[qinvokable]
+        fn save_playlist(self: Pin<&mut CoverMaker>, id: i64, title: &QString);
+    }
+
+    impl cxx_qt::Threading for CoverMaker {}
+}
+
+use chilpa_api::cover_maker::{self, Layout, Palette, Recipe};
+use chilpa_api::CoverOf;
+use chilpa_qt_kit::{album_pages::Generation, app, dialogs};
+use cxx_qt::{CxxQtType as _, Threading as _};
+use cxx_qt_lib::QString;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+
+#[derive(Default)]
+pub struct CoverMakerRust {
+    document: QString,
+    portrait: QString,
+    rev: i32,
+    asked: Generation,
+    looking: Option<chilpa_api::PortraitRequest>,
+}
+
+/// What the picker offers: what the window can draw.
+const KINDS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+
+fn of(kind: &QString, id: i64) -> CoverOf {
+    if kind.to_string() == "album" { CoverOf::Album(id) } else { CoverOf::Playlist(id) }
+}
+
+/// A recipe out of the dialog; one that cannot be read is an empty cover.
+fn read(recipe: &QString) -> Recipe {
+    Recipe::read(&recipe.to_string()).unwrap_or_else(|| Recipe::new(Layout::Type, Vec::new(), "", cover_maker::fallback().remove(0)))
+}
+
+fn json(value: &impl serde::Serialize) -> QString { QString::from(&serde_json::to_string(value).unwrap_or_default()) }
+
+impl qobject::CoverMaker {
+    pub fn request(self: Pin<&mut Self>, kind: &QString, id: i64) { self.requested(kind.clone(), id); }
+
+    pub fn begin(mut self: Pin<&mut Self>, kind: &QString, id: i64) {
+        self.as_mut().finish();
+        let subject = app::with(|api| api.cover_subject(of(kind, id)));
+        let ticket = self.rust().asked.next();
+        if !subject.artist.is_empty() {
+            let (thread, ticket) = (self.qt_thread(), ticket.clone());
+            let looking = chilpa_api::request_artist_portrait(&subject.artist, "", false, move |image| {
+                let _ = thread.queue(move |maker| {
+                    if ticket.current() && !image.path.is_empty() { maker.set_portrait(QString::from(&image.path)); }
+                });
+            });
+            self.as_mut().rust_mut().looking = looking;
+        }
+        let thread = self.qt_thread();
+        // The covers are read for their colors here, never on the window's thread.
+        std::thread::spawn(move || {
+            let palettes = chilpa_api::cover_palettes(&subject.covers);
+            let made = subject.recipe.is_some();
+            let recipe = subject.recipe.unwrap_or_else(|| cover_maker::first(&subject.title, &subject.covers, &palettes));
+            let palettes = cover_maker::offered(palettes, &recipe.palette);
+            let document = serde_json::json!({ "title": subject.title, "covers": subject.covers, "recipe": recipe, "palettes": palettes, "made": made });
+            let _ = thread.queue(move |maker| {
+                if ticket.current() { maker.set_document(QString::from(&document.to_string())); }
+            });
+        });
+    }
+
+    pub fn finish(mut self: Pin<&mut Self>) {
+        self.rust().asked.next();
+        self.as_mut().rust_mut().looking = None;
+        self.as_mut().set_portrait(QString::default());
+        self.set_document(QString::default());
+    }
+
+    pub fn scene(&self, recipe: &QString) -> QString { json(&cover_maker::scene(&read(recipe))) }
+
+    pub fn looks(&self, recipe: &QString) -> QString {
+        let recipe = read(recipe);
+        let looks: Vec<_> = Layout::fitting(recipe.covers.len()).into_iter().map(|layout| {
+            serde_json::json!({ "layout": layout, "scene": cover_maker::scene(&Recipe { layout, ..recipe.clone() }) })
+        }).collect();
+        json(&looks)
+    }
+
+    pub fn shuffled(&self, recipe: &QString, palettes: &QString) -> QString {
+        let palettes: Vec<Palette> = serde_json::from_str(&palettes.to_string()).unwrap_or_default();
+        let random = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos() as u64);
+        json(&cover_maker::shuffled(&read(recipe), &palettes, random))
+    }
+
+    pub fn with_covers(&self, recipe: &QString, covers: &QString) -> QString {
+        json(&cover_maker::with_covers(read(recipe), serde_json::from_str(&covers.to_string()).unwrap_or_default()))
+    }
+
+    pub fn draft(&self) -> QString {
+        QString::from(&std::env::temp_dir().join(format!("chilpa-cover-{}.png", std::process::id())).display().to_string())
+    }
+
+    pub fn keep(self: Pin<&mut Self>, kind: &QString, id: i64, recipe: &QString, drawn: &QString) {
+        let (whose, recipe) = (of(kind, id), read(recipe));
+        self.finished(drawn, move |mut maker, done| {
+            let kept = done.is_some_and(|done| {
+                let kept = app::with(|api| api.keep_made_cover(whose, &recipe, &done));
+                let _ = std::fs::remove_file(done);
+                kept
+            });
+            maker.as_mut().moved();
+            maker.kept(kept);
+        });
+    }
+
+    pub fn save_as(self: Pin<&mut Self>, drawn: &QString, title: &QString) {
+        let suggested = format!("{}.jpg", dialogs::file_name(title.to_string().trim()));
+        self.finished(drawn, move |maker, done| {
+            let Some(done) = done else { return maker.saved() };
+            let ask = dialogs::Ask::Save { suggested, filters: Vec::new() };
+            dialogs::ask_answered(maker.qt_thread(), app::t("Save the cover"), ask, move |maker, to| {
+                if let Some(to) = to { app::with(|api| api.save_art(&done, &to)); }
+                let _ = std::fs::remove_file(&done);
+                maker.saved();
+            });
+        });
+    }
+
+    /// Makes the file to keep out of the drawing, off the window's thread,
+    /// and goes on with it there.
+    fn finished(self: Pin<&mut Self>, drawn: &QString, then: impl FnOnce(Pin<&mut Self>, Option<PathBuf>) + Send + 'static) {
+        let (thread, drawn) = (self.qt_thread(), drawn.to_string());
+        std::thread::spawn(move || {
+            let done = chilpa_api::finish_cover(Path::new(&drawn));
+            let _ = std::fs::remove_file(&drawn);
+            let _ = thread.queue(move |maker| then(maker, done));
+        });
+    }
+
+    pub fn editable(&self, kind: &QString, id: i64, _rev: i32) -> bool {
+        app::with(|api| api.cover_editable(of(kind, id)))
+    }
+
+    pub fn playlist_chosen(&self, id: i64, _rev: i32) -> bool {
+        app::with(|api| api.playlist_art_chosen(id))
+    }
+
+    pub fn choose_playlist(self: Pin<&mut Self>, id: i64) {
+        let filters = vec![(app::t("Images"), KINDS.iter().map(|kind| kind.to_string()).collect())];
+        dialogs::ask(self.qt_thread(), app::t("Choose a cover"), dialogs::Ask::File { filters }, move |maker, path| {
+            app::with(|api| api.choose_playlist_art(id, Some(&path)));
+            maker.moved();
+        });
+    }
+
+    pub fn forget_playlist(self: Pin<&mut Self>, id: i64) {
+        app::with(|api| api.choose_playlist_art(id, None));
+        self.moved();
+    }
+
+    pub fn save_playlist(self: Pin<&mut Self>, id: i64, title: &QString) {
+        let Some(from) = app::with(|api| api.playlist_display_covers(id)).into_iter().next().map(PathBuf::from) else { return };
+        let kind = from.extension().and_then(|kind| kind.to_str()).unwrap_or("jpg").to_string();
+        let suggested = format!("{}.{kind}", dialogs::file_name(title.to_string().trim()));
+        dialogs::ask(self.qt_thread(), app::t("Save the cover"), dialogs::Ask::Save { suggested, filters: Vec::new() }, move |_, to| {
+            app::with(|api| api.save_art(&from, &to));
+        });
+    }
+
+    fn moved(self: Pin<&mut Self>) {
+        let rev = self.rev().wrapping_add(1);
+        self.set_rev(rev);
+    }
+}
