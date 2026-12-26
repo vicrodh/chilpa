@@ -63,10 +63,17 @@ pub struct Search<'a> {
     pub stopped: &'a dyn Fn() -> bool,
 }
 
-struct Job {
-    name: String, id: String, alive: Arc<AtomicBool>,
+/// How far a request goes for a picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    /// The services are asked for what is not known yet.
+    Asked,
     /// The listener asked for it: a "none" that is kept is asked again.
-    again: bool,
+    Again,
+}
+
+struct Job {
+    name: String, id: String, alive: Arc<AtomicBool>, reach: Reach,
     done: Box<dyn FnOnce(PortraitImage) + Send>,
 }
 impl Job {
@@ -117,7 +124,7 @@ fn artist(&Search { name, id, http, proxied, stopped }: &Search) -> (Option<Port
 /// The portrait of a job, and whether nobody could say now.
 fn resolve(job: &Job, host: &dyn Host, cache: &cache::Cache) -> (PortraitImage, bool) {
     let key = job.key();
-    let cached = cache.get(&key, !host.allowed()).filter(|info| info.is_some() || !job.again || !host.allowed());
+    let cached = cache.get(&key, !host.allowed()).filter(|info| info.is_some() || job.reach != Reach::Again || !host.allowed());
     let mut busy = false;
     let info = match cached {
         Some(info) => info,
@@ -177,12 +184,12 @@ impl Portraits {
         is_uuid(&info.mbid).then_some(info.mbid)
     }
 
-    /// Asks for the portrait of an artist, and with `again` even when none was
-    /// found before; `None` when the queue is full.
-    pub fn request(&self, name: &str, id: &str, again: bool, done: impl FnOnce(PortraitImage) + Send + 'static) -> Option<PortraitRequest> {
+    /// Asks for the portrait of an artist, as far as `reach` goes; `None` when
+    /// the queue is full.
+    pub fn request(&self, name: &str, id: &str, reach: Reach, done: impl FnOnce(PortraitImage) + Send + 'static) -> Option<PortraitRequest> {
         if name.trim().is_empty() || name.len() > 512 || id.len() > 36 { return None; }
         let alive = Arc::new(AtomicBool::new(true));
-        let job = Job { name:name.trim().into(), id:id.into(), alive:alive.clone(), again, done:Box::new(done) };
+        let job = Job { name:name.trim().into(), id:id.into(), alive:alive.clone(), reach, done:Box::new(done) };
         push(&self.queue, job).then(|| PortraitRequest(alive))
     }
 }
@@ -204,7 +211,7 @@ mod tests {
         let queue = Queue { jobs:Mutex::new(std::collections::VecDeque::new()),ready:Condvar::new() };
         let job = || {
             let alive = Arc::new(AtomicBool::new(true));
-            (Job { name:"Artist".into(),id:String::new(),alive:alive.clone(),again:false,done:Box::new(|_| panic!("no worker in this test")) },PortraitRequest(alive))
+            (Job { name:"Artist".into(),id:String::new(),alive:alive.clone(),reach:Reach::Asked,done:Box::new(|_| panic!("no worker in this test")) },PortraitRequest(alive))
         };
         let mut handles = Vec::new();
         for _ in 0..32 { let (job,handle) = job(); assert!(push(&queue,job)); handles.push(handle); }
@@ -218,8 +225,8 @@ mod tests {
         assert!(!queue.jobs.lock().unwrap()[0].alive.load(Ordering::Acquire));
     }
 
-    fn asked_for(again: bool) -> Job {
-        Job { name: "Artist".into(), id: ID.into(), alive: Arc::new(AtomicBool::new(true)), again, done: Box::new(|_| {}) }
+    fn asked_for(reach: Reach) -> Job {
+        Job { name: "Artist".into(), id: ID.into(), alive: Arc::new(AtomicBool::new(true)), reach, done: Box::new(|_| {}) }
     }
     const ID: &str = "ca891d65-d9b0-4258-89f7-e6ba29d83767";
     /// MusicBrainz knows the artist and no free portrait of them.
@@ -254,7 +261,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let host = Fake { proxied, lists, folder: folder.path().into(), asked: Arc::default() };
         let cache = cache::Cache::new(host.index());
-        let job = asked_for(false);
+        let job = asked_for(Reach::Asked);
         let (image, silent) = resolve(&job, &host, &cache);
         let first = std::mem::take(&mut *host.asked.lock().unwrap());
         resolve(&job, &host, &cache);
@@ -294,10 +301,10 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let host = Fake { proxied: true, lists: true, folder: folder.path().into(), asked: Arc::default() };
         let cache = cache::Cache::new(host.index());
-        cache.put(&asked_for(false).key(), None, false);
-        assert_eq!(resolve(&asked_for(false), &host, &cache).0.path, "");
-        assert_eq!(resolve(&asked_for(true), &host, &cache).0.path, "https://assets.fanart.tv/face.jpg");
-        assert_eq!(resolve(&asked_for(false), &host, &cache).0.path, "https://assets.fanart.tv/face.jpg", "and it is kept");
+        cache.put(&asked_for(Reach::Asked).key(), None, false);
+        assert_eq!(resolve(&asked_for(Reach::Asked), &host, &cache).0.path, "");
+        assert_eq!(resolve(&asked_for(Reach::Again), &host, &cache).0.path, "https://assets.fanart.tv/face.jpg");
+        assert_eq!(resolve(&asked_for(Reach::Asked), &host, &cache).0.path, "https://assets.fanart.tv/face.jpg", "and it is kept");
     }
     #[test]
     fn a_proxy_that_is_off_is_not_asked() {

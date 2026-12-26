@@ -35,6 +35,7 @@ pub mod qobject {
     impl cxx_qt::Initialize for PortraitModel {}
 }
 use cxx_qt::{CxxQtType as _, Threading as _};
+use chilpa_api::PortraitReach;
 use cxx_qt_lib::{QString, QUrl};
 use std::pin::Pin;
 
@@ -52,7 +53,7 @@ impl qobject::PortraitModel {
     pub fn look(mut self: Pin<&mut Self>) {
         self.as_mut().clear();
         self.as_mut().set_search(QString::from("looking"));
-        self.ask(true);
+        self.ask(PortraitReach::Again);
     }
     pub fn settle(self: Pin<&mut Self>) { if self.search().to_string() != "looking" { self.set_search(QString::default()); } }
     fn clear(mut self: Pin<&mut Self>) {
@@ -71,10 +72,11 @@ impl qobject::PortraitModel {
         let _ = self.qt_thread().queue(|mut model| {
             model.as_mut().rust_mut().scheduled = false;
             // A search the listener asked for meanwhile already reads it.
-            if model.search().is_empty() { model.ask(false); }
+            if model.search().is_empty() { model.ask(PortraitReach::Asked); }
         });
     }
-    fn ask(mut self: Pin<&mut Self>, again: bool) {
+    fn ask(mut self: Pin<&mut Self>, reach: PortraitReach) {
+        let again = reach == PortraitReach::Again;
         if !*self.active() || self.name().to_string().trim().is_empty() { self.set_search(QString::default()); return; }
         let ticket = self.rust().generation.next();
         let thread = self.qt_thread();
@@ -96,8 +98,8 @@ impl qobject::PortraitModel {
             });
         };
         let name = self.name().to_string();
-        let request = if *self.label() { chilpa_api::request_label_logo(&name, show) }
-            else { chilpa_api::request_artist_portrait(&name, &self.mbid().to_string(), again, show) };
+        let request = if *self.label() { chilpa_api::request_label_logo(&name, reach, show) }
+            else { chilpa_api::request_artist_portrait(&name, &self.mbid().to_string(), reach, show) };
         if again && request.is_none() { self.as_mut().set_search(QString::from("silent")); }
         self.as_mut().rust_mut().request = request;
     }

@@ -3,7 +3,10 @@
 //!
 //! The queue, its two workers and the answers kept are those of
 //! `chilpa-portraits`; this says where to look and what a logo is drawn on.
+//! What the listener chose instead, or took away, is `chosen`'s.
+mod chosen;
 mod ground;
+pub use chosen::{Choice, Chosen, Refused};
 pub use ground::grounded;
 
 use chilpa_meta::{fanart, label::{self, Who}, portrait::{self, Portrait}, text::is_uuid, Net};

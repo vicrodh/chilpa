@@ -377,6 +377,10 @@ impl Reader {
             let excluded: &[String] = options.excluded_sources.as_deref().unwrap_or(&selected.excluded_sources);
             return self.labels_page_using(&text, &options, excluded, page, (&stamp, &index));
         }
+        if kind == "label" {
+            if selected.kind != "label" { return json!({"error":chilpa_i18n::t("Invalid discovery selection."),"items":[],"total":0}); }
+            return self.label_page_using(&selected, (&stamp, &index));
+        }
         if kind == "composers" {
             let classical = options.classical.then(|| self.classical_using(&index).1);
             let mut names: Vec<_> = self.discovery_names(true).into_iter()

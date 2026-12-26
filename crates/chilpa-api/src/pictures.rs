@@ -195,8 +195,11 @@ pub(crate) fn keep_portrait(address: &str, domains: &[String]) -> Option<String>
 pub(crate) fn keep_logo(address: &str, domains: &[String]) -> Option<String> {
     if !chilpa_core::worker_url_allowed(address, domains) { return None; }
     if let Some(path) = kept_portrait(address) { return Some(path); }
-    let logo = chilpa_label_logos::grounded(&fetch_approved(address, domains)?.0)?;
-    store_in(chilpa_core::artwork_cache().join(PORTRAITS), address, "jpg", &logo)
+    keep_as_logo(address, &chilpa_label_logos::grounded(&fetch_approved(address, domains)?.0)?)
+}
+
+pub(crate) fn keep_as_logo(address: &str, logo: &[u8]) -> Option<String> {
+    store_in(chilpa_core::artwork_cache().join(PORTRAITS), address, "jpg", logo)
 }
 
 /// The picture made smaller, as a JPEG; `None` when it is small enough.

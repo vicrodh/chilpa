@@ -8,6 +8,8 @@ QtObject {
     property var chosenAlbums: ({})
     property var addresses: ({})
     property var artists: ({})
+    property var labels: ({})
+    property var removedLabels: ({})
     property var genres: ({})
     property var genreHeaders: ({})
     property var asked: []
@@ -20,6 +22,11 @@ QtObject {
     function chooseArtist(name) { asked = asked.concat(["choose " + name]) }
     function forgetArtist(name) { asked = asked.concat(["forget " + name]) }
     function saveArtist(name, shown) { asked = asked.concat(["save " + name]) }
+    function label(name, rev) { return labels[name] || "" }
+    function labelRemoved(name, rev) { return removedLabels[name] === true }
+    function chooseLabel(name) { asked = asked.concat(["choose label " + name]) }
+    function removeLabel(name) { asked = asked.concat(["remove label " + name]); labels = ({}); removedLabels = ({[name]: true}); rev++ }
+    function lookForLabel(name) { asked = asked.concat(["look for label " + name]); removedLabels = ({}); rev++ }
     function genre(key, revision) { return genres[key] || "" }
     function chooseGenre(key) { asked = asked.concat(["choose genre " + key]) }
     function forgetGenre(key) { asked = asked.concat(["forget genre " + key]) }

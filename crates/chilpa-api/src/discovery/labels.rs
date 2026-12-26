@@ -5,6 +5,7 @@ use super::*;
 use crate::browse::LabelCounts;
 use crate::library_sources::{SourceIndex, Stamp};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 /// Where each letter starts in a sorted list, as `[(index, letter)]`: the
 /// letters of its rows, one after another. They come from the key the list is
@@ -115,6 +116,24 @@ impl Reader {
         Ok(counted.into())
     }
 
+    /// What the library holds of one label: the records its row in the list
+    /// counts, and the tracks its page lists with how long they last.
+    pub(super) fn label_page_using(&self, selected: &Selection, (stamp, index): (&Stamp, &Arc<SourceIndex>)) -> Value {
+        let excluded = &selected.excluded_sources;
+        let labels = match self.cached_labels(excluded, (stamp, index), || self.count_labels(excluded, index)) {
+            Ok(labels) => labels,
+            Err(error) => return json!({"error": error, "items": [], "total": 0}),
+        };
+        let key = label_key(&selected.name);
+        let albums = labels.iter().find(|(name, _)| label_key(name) == key).map_or(0, |(_, albums)| *albums);
+        let totals = self
+            .discovery_scope_using(selected, "", &Filter::default(), index)
+            .and_then(|filter| self.refresh_using(&filter, TrackOrder::Album, || true, (stamp.clone(), index.clone())))
+            .map(|(_, snapshot)| snapshot.totals)
+            .unwrap_or_default();
+        json!({"items": [], "total": 0, "albums": albums, "tracks": totals.tracks, "length": crate::format::span(totals.duration_ms)})
+    }
+
     /// The spellings one label's row stands for. The library's filter only
     /// ignores the case of ASCII letters, and compares the spaces too.
     pub(super) fn spellings_of_label(&self, name: &str, index: &SourceIndex) -> Vec<String> {
@@ -139,7 +158,6 @@ mod tests {
     use super::*;
     use crate::library_sources::SourceItem;
     use chilpa_library::Library;
-    use std::sync::Arc;
 
     fn page(reader: &Reader, index: &SourceIndex, options: &str, excluded: &[&str]) -> Value {
         let excluded: Vec<String> = excluded.iter().map(|key| key.to_string()).collect();
@@ -223,6 +241,26 @@ mod tests {
             assert_eq!(albums as usize, opened(&reader, &index, name), "{name}: the number is what opening it shows");
         }
         assert_eq!(rows(&listed)[1].1, 3, "every spelling's records");
+    }
+
+    #[test]
+    fn a_label_s_page_says_what_the_list_counts_and_the_tracks_behind_it() {
+        let (reader, index) = reader_with_labels();
+        reader.lib.connection().execute_batch("UPDATE tracks SET duration_ms = 3900000 WHERE id = 1;
+            INSERT INTO tracks(id, source_id, external_id, album_id, title, artist, label, duration_ms, added_at) VALUES (3, 1, '/c.flac', NULL, 'Loose', 'Artist A', 'BLUE NOTE', 60000, 1);").unwrap();
+        let held = |name: &str, excluded: &[&str]| {
+            let selected = Selection { kind: "label".into(), name: name.into(), excluded_sources: excluded.iter().map(|key| key.to_string()).collect(), ..Default::default() };
+            let page = reader.label_page_using(&selected, (&Stamp::default(), &index));
+            assert_eq!((&page["items"], &page["total"]), (&json!([]), &json!(0)));
+            (page["albums"].as_u64().unwrap(), page["tracks"].as_u64().unwrap(), page["length"].as_str().unwrap().to_string())
+        };
+        assert_eq!(held("Blue Note", &[]), (2, 3, "1 h 6 min".into()), "a source's record too");
+        assert_eq!(held("blue note", &["plugin:fixture"]), (1, 2, "1 h 6 min".into()));
+        assert_eq!(held("Nobody", &[]).0, 0);
+        let key = json!({"kind": "label", "name": "ECM Records"}).to_string();
+        let page = reader.discovery_page_options("label", &key, "", "{}", 0);
+        assert_eq!((&page["albums"], &page["tracks"]), (&json!(1), &json!(1)), "{page}");
+        assert!(reader.discovery_page_options("label", "", "", "{}", 0)["error"].is_string(), "which label has to be said");
     }
 
     #[test]

@@ -857,6 +857,8 @@ dependencies = [
  "chilpa-meta",
  "chilpa-portraits",
  "image",
+ "rusqlite",
+ "tempfile",
 ]
 
 [[package]]

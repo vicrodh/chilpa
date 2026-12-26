@@ -27,8 +27,6 @@ Item {
     property bool playSelection: false
     property bool sourceOverride: false
     property string requestedIdentity: ""
-    property string viewMode: (mode === "labels" || mode === "composers") && SettingsModel.kept("ui." + mode + ".view") === "sidebar" ? "sidebar" : "grid"
-    onModeChanged: viewMode = (mode === "labels" || mode === "composers") && SettingsModel.kept("ui." + mode + ".view") === "sidebar" ? "sidebar" : "grid"
 
     readonly property var activeExcludedSources: mode === "labels" ? Library.excludedSources : find.excludedSources
 
@@ -51,7 +49,7 @@ Item {
     readonly property bool waiting: failure === "" && (queryPending || !content.item || content.item.ready === false)
     readonly property Component contentComponent: route.selected.recording ? recordingParts
         : route.repertoire ? repertoire[route.activeMode] : route.overview ? genreOverview
-        : route.listing ? (route.workTableListing ? workTable : (!route.detail && (route.activeMode === "labels" || route.activeMode === "composers") && viewMode === "sidebar") ? sidebarView : navigationList)
+        : route.listing ? (route.workTableListing ? workTable : (!route.detail && (route.activeMode === "labels" || route.activeMode === "composers") && route.viewMode === "sidebar") ? sidebarView : navigationList)
         : route.roleEntity ? albums
         : route.label ? (tab === 1 ? artists : tab === 2 ? tracks : albums)
         : route.composer || route.work ? (tab === 1 ? albums : tracks)
@@ -143,16 +141,21 @@ Item {
             width: parent.width; visible: route.composer; contrasted: wide.ready
             name: route.selected.name || ""; about: discoveryPage.about.composer || null; works: discoveryPage.about.works ?? discoveryPage.about.total ?? 0
         }
+        LabelHeader {
+            id: labelHead
+            width: parent.width; visible: route.label
+            name: route.label ? route.selected.name || "" : ""; key: route.label ? route.collectionKey : ""
+        }
         DiscoveryTools {
             id: find
             width: parent.width
-            title: route.composer ? "" : route.detail ? route.selected.name || route.rootTitle : route.rootTitle
+            title: route.composer || route.label ? "" : route.detail ? route.selected.name || route.rootTitle : route.rootTitle
             mode: route.activeMode; listing: route.listing; work: route.recordingsListing; detail: route.detail; composer: route.composer
             repertoire: route.repertoire; overview: route.overview; recording: !!route.selected.recording; genreKey: route.genre && !route.selected.recording ? discoveryPage.routeKey : ""
-            viewMode: discoveryPage.viewMode
+            viewMode: route.viewMode
             tracks: route.detail && !route.roleEntity && discoveryPage.tab === (route.genre ? 3 : 2)
             sources: discoveryPage.about.sources || []
-            onViewModeChosen: next => { discoveryPage.viewMode = next; discoveryPage.restoredPosition = discoveryPage.positions[discoveryPage.tab] || 0; discoveryPage.restoring = discoveryPage.restoredPosition > 0; SettingsModel.keep("ui." + discoveryPage.mode + ".view", next) }
+            onViewModeChosen: next => { route.showAs(next); discoveryPage.restoredPosition = discoveryPage.positions[discoveryPage.tab] || 0; discoveryPage.restoring = discoveryPage.restoredPosition > 0 }
             onSourcesChosen: excluded => {
                 discoveryPage.sourceOverride = true
                 find.excludedSources = excluded; discoveryPage.playSelection = false; discoveryPage.positions = ({}); discoveryPage.restoring = false
@@ -178,8 +181,9 @@ Item {
             onTabRequested: tab => { route.landing = false; discoveryPage.changeTab(tab) }
         }
         ControlsUi.CollectionPlayback {
+            parent: route.label ? labelHead.actions : heading // a label's stand beside its logo
             visible: (route.genre && (discoveryPage.tab === 1 || discoveryPage.tab === 3)) || (route.label && (discoveryPage.tab === 0 || discoveryPage.tab === 2))
-            availableWidth: heading.width
+            availableWidth: parent.width
             model: visible ? content.item?.collection || null : null
             available: !!model && !content.retiring && !discoveryPage.waiting && content.item.playable
             filtered: discoveryPage.activeExcludedSources.length > 0 || (showRandomAlbum && find.text.trim() !== "") || content.item?.sheetFiltered === true
@@ -219,18 +223,13 @@ Item {
     }
     Component {
         id: sidebarView
-        EntitySidebarBrowser {
-            playerClearance: 0 // the content already ends above the player
-            entityKind: route.activeMode === "labels" ? "label" : "composer"
-            total: results.count; revision: results.revision
+        DiscoverySidebar {
+            kind: route.activeMode; dataSource: results
             letters: discoveryPage.about.letters || []
             excludedSources: discoveryPage.activeExcludedSources
             scrollbarOverlay: discoveryPage
             query: discoveryPage.requestedIdentity; memory: route.memory
             ready: !results.loading && Array.isArray(discoveryPage.about.items)
-            // A composer's count takes loose tracks and every edition, which their records here do not.
-            entryAt: (index, rev) => { const raw = route.decode(results.entry(index, rev)); return { name: raw.name || "", detail: raw.name && raw.kind === "label" ? I18n.trCount("{} album", "{} albums", raw.albums || 0, I18n.rev) : "", portrait: raw.portrait || "", raw: raw } }
-            seekRange: (first, last) => results.seek(first, last)
             onOpenFullPage: raw => discoveryPage.open(raw)
         }
     }

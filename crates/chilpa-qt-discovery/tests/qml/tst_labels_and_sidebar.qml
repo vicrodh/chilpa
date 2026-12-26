@@ -18,6 +18,7 @@ TestCase {
     visible: true
 
     Component { id: screenMaker; DiscoveryScreen { anchors.fill: parent } }
+    Component { id: routeMaker; DiscoveryRouteState {} }
     Component { id: artistSidebarMaker; ArtistSidebarView { width: 960; height: 560 } }
 
     Component { id: entryMaker; DiscoveryEntry { width: Metrics.discoveryEntryWidth } }
@@ -69,7 +70,7 @@ TestCase {
     function test_a_label_shows_its_logo_and_its_glyph_while_there_is_none() {
         for (const [maker, properties] of [[entryMaker, { entry: { kind: "label", name: "Blue Note" } }], [rowMaker, { kind: "label", name: "Blue Note" }]]) {
             const item = createTemporaryObject(maker, this, properties)
-            const found = findChild(item, "labelLogo")
+            const found = findChild(findChild(item, "labelLogo"), "portraitResolver")
             verify(found)
             compare([found.label, found.name, found.active].join(), "true,Blue Note,true")
             tryVerify(() => findChild(item, "artFallback") !== null)
@@ -87,6 +88,15 @@ TestCase {
     function test_only_labels_ask_for_a_logo() {
         verify(!findChild(createTemporaryObject(entryMaker, this, { entry: { kind: "genre", name: "Jazz" } }), "labelLogo"))
         verify(!findChild(createTemporaryObject(rowMaker, this, { kind: "composer", name: "Bach" }), "labelLogo"))
+    }
+
+    function test_a_route_that_changes_its_mode_opens_in_the_view_kept_for_it() {
+        SettingsModel.keep("ui.labels.view", "sidebar")
+        const route = createTemporaryObject(routeMaker, this, { mode: "genres" })
+        for (const [mode, view] of [["labels", "sidebar"], ["composers", "grid"], ["labels", "sidebar"], ["genres", "grid"]]) {
+            route.mode = mode
+            compare(route.viewMode, view, mode)
+        }
     }
 
     function test_labels_page_lists_labels_filters_sources_and_switches_to_sidebar() {

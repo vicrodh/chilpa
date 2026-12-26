@@ -8,6 +8,7 @@ QtObject {
     readonly property int discoveryEntryWidth: 300
     readonly property int discoveryEntryHeight: 88
     readonly property int discoveryLogoWidth: 72
+    readonly property int labelPageLogo: 240
     readonly property int discoveryGenreHeight: 220
     readonly property int discoveryHeroHeight: 300
     readonly property int albumGenresHeight: 600
