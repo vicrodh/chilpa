@@ -50,15 +50,16 @@ impl Chilpa {
     }
 
     pub(crate) fn album_artist_document(&mut self, id: i64, artist: &str, info: &Value, rows: &[crate::TrackRow]) -> Value {
-        self.album_people(id, artist, info, rows).0
+        let inputs = self.role_inputs(id, rows);
+        self.album_people(artist, info, rows, &inputs).0
     }
 
     /// The header's names, and the credits with the roles they were read from.
-    fn album_people(&mut self, id: i64, artist: &str, info: &Value, rows: &[crate::TrackRow]) -> (Value, Value) {
+    /// Nothing is asked of a source: `inputs` are the `role_inputs` it goes by.
+    fn album_people(&mut self, artist: &str, info: &Value, rows: &[crate::TrackRow], (local, genres, composers): &(Vec<(String, String)>, Vec<String>, Vec<String>)) -> (Value, Value) {
         let catalog = self.catalog.clone();
         let mut info = info.clone();
-        let (local, genres, composers) = self.role_inputs(id, rows);
-        crate::album_roles::lay(&mut info, &local, &genres, &composers);
+        crate::album_roles::lay(&mut info, local, genres, composers);
         let document = artist_document(artist, &info, rows, |credit| self.credit_names(credit),
             |path| catalog.track_by_path(path).map(|(track, _)| track.metadata).unwrap_or(Value::Null));
         (document, info["credits"].take())

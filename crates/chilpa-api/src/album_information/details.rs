@@ -45,17 +45,19 @@ impl Reader {
 }
 
 impl Chilpa {
-    /// The details of a source's record as its card has them, for a reader
-    /// to finish; `None` for a playlist, which is a card too. Nothing is
-    /// asked of the source.
+    /// The details of a source's record as its card and its tracks already
+    /// read have them, for a reader to finish; `None` for a playlist, which
+    /// is a card too. Nothing is asked of the source, not even its cover.
     pub fn source_album_details(&mut self, id: i64) -> Option<Value> {
-        let card = self.catalog.card(id).filter(|card| card.kind == crate::source_catalog::store::CardKind::Album)?;
+        let card = self.catalog.cards(&[id]).pop().filter(|card| card.kind == crate::source_catalog::store::CardKind::Album)?;
         let album = crate::source_catalog::view::album_of(&card);
+        let read = card.tracks.as_deref().map(|ids| self.catalog.tracks_by_ids(ids)).unwrap_or_default();
+        let rows: Vec<TrackRow> = read.into_iter().map(|(track, art)| crate::source_catalog::view::row_of(&track, art)).collect();
+        let inputs = (Vec::new(), crate::source_catalog::genres::own_genres(&card.metadata, &card.genre), album_roles::composers_of(&rows));
         let mut info = card.metadata;
         if !info.is_object() { info = json!({}); }
         info["plugin"] = json!(card.plugin);
-        let rows = if chilpa_library::is_various(&album.artist) { self.source_album_rows(id) } else { Vec::new() };
-        let (people, credits) = self.album_people(id, &album.artist, &info, &rows);
+        let (people, credits) = self.album_people(&album.artist, &info, &rows, &inputs);
         Some(Record { id, title: &album.title, artist: &album.artist, links: &people["artist_links"], credits: &credits }
             .carded(&card.plugin, &info, !self.catalog.turned_off(&card.plugin), album_roles::label))
     }
