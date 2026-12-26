@@ -2269,6 +2269,9 @@ msgstr "Tout réduire"
 msgid "Collapse sidebar"
 msgstr "Réduire la barre latérale"
 
+msgid "Collections"
+msgstr ""
+
 msgid "Color"
 msgstr "Couleur"
 

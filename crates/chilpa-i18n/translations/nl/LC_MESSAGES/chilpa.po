@@ -2269,6 +2269,9 @@ msgstr "Alles samenvouwen"
 msgid "Collapse sidebar"
 msgstr "Zijbalk samenvouwen"
 
+msgid "Collections"
+msgstr ""
+
 msgid "Color"
 msgstr "Kleur"
 

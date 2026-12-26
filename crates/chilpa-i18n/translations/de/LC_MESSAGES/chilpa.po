@@ -2269,6 +2269,9 @@ msgstr "Alle einklappen"
 msgid "Collapse sidebar"
 msgstr "Seitenleiste einklappen"
 
+msgid "Collections"
+msgstr ""
+
 msgid "Color"
 msgstr "Farbe"
 

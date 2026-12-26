@@ -2274,6 +2274,9 @@ msgstr "全部收合"
 msgid "Collapse sidebar"
 msgstr "收合側邊欄"
 
+msgid "Collections"
+msgstr ""
+
 msgid "Color"
 msgstr "顏色"
 

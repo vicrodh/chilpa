@@ -2269,6 +2269,9 @@ msgstr "Contraer todo"
 msgid "Collapse sidebar"
 msgstr "Contraer barra lateral"
 
+msgid "Collections"
+msgstr ""
+
 msgid "Color"
 msgstr "Color"
 

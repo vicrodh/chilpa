@@ -2266,6 +2266,9 @@ msgstr "すべて折りたたむ"
 msgid "Collapse sidebar"
 msgstr "サイドバーを折りたたむ"
 
+msgid "Collections"
+msgstr ""
+
 msgid "Color"
 msgstr "カラー"
 

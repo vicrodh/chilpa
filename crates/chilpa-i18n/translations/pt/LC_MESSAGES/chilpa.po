@@ -2269,6 +2269,9 @@ msgstr "Recolher tudo"
 msgid "Collapse sidebar"
 msgstr "Recolher barra lateral"
 
+msgid "Collections"
+msgstr ""
+
 msgid "Color"
 msgstr "Cor"
 

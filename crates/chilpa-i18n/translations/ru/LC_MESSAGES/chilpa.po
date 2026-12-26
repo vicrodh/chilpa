@@ -2272,6 +2272,9 @@ msgstr "Свернуть всё"
 msgid "Collapse sidebar"
 msgstr "Свернуть боковую панель"
 
+msgid "Collections"
+msgstr ""
+
 msgid "Color"
 msgstr "Цвет"
 

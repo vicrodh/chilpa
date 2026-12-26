@@ -8,7 +8,8 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 // ids by comma, a leading "-" on one that is off. Empty means the
 // default: every entry, with the playlists' page off.
 // An entry with `when` is drawn only while `extra[when]` holds: AI Lists,
-// while its plugin runs. Settings lists it either way.
+// while its plugin runs. Settings lists it either way. One that is not
+// `there` is on no list at all.
 QtObject {
     property string layout: Prefs.sidebar
     property var extra: ({})
@@ -19,6 +20,7 @@ QtObject {
         { screen: "albums", glyph: Icons.disc, text: I18n.tr("Albums", I18n.rev) },
         { screen: "tracks", glyph: Icons.music, text: I18n.tr("Tracks", I18n.rev) },
         { screen: "playlistManager", glyph: Icons.playlist, text: I18n.tr("Playlists", I18n.rev), on: false },
+        { screen: "collections", glyph: Icons.stack2, text: I18n.tr("Collections", I18n.rev), there: Prefs.collectionsOn },
         { screen: "labels", glyph: Icons.building, text: I18n.tr("Labels", I18n.rev) },
         { screen: "genres", glyph: SourceGlyphs.genresTree, family: SourceGlyphs.font, text: I18n.tr("Genres", I18n.rev) },
         { screen: "tags", glyph: Icons.tag, text: I18n.tr("Tags", I18n.rev) },
@@ -28,7 +30,7 @@ QtObject {
         { screen: "folders", glyph: Icons.folder, text: I18n.tr("Folders", I18n.rev) },
         { screen: "openMedia", glyph: Icons.folderOpen, text: I18n.tr("Open media", I18n.rev) },
         { screen: "deviceSync", glyph: Icons.deviceMobile, text: I18n.tr("Devices", I18n.rev) }
-    ]
+    ].filter(entry => entry.there !== false)
     // Every entry once, in the layout's order, each with whether it is on.
     readonly property var choices: layout === "" ? all.map(entry => Object.assign({ on: true }, entry))
         : layout.split(",").map(id => ({ id: id.replace(/^-/, ""), on: !id.startsWith("-") }))

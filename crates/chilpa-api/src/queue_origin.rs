@@ -15,7 +15,7 @@ pub struct QueueOrigin {
 
 impl QueueOrigin {
     pub fn route(&self) -> Option<Route> {
-        Some(Route { screen: Screen::from_name(&self.screen)?, id: self.id, key: self.key.clone() })
+        Route::to(&self.screen, self.id, self.key.clone())
     }
 }
 

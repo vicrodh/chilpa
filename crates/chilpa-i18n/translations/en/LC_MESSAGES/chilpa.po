@@ -2269,6 +2269,9 @@ msgstr ""
 msgid "Collapse sidebar"
 msgstr ""
 
+msgid "Collections"
+msgstr ""
+
 msgid "Color"
 msgstr ""
 

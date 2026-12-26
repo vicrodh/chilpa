@@ -9,6 +9,7 @@ pub mod model;
 pub mod refs;
 pub mod run;
 pub mod store;
+mod switch;
 pub mod words;
 #[cfg(test)]
 mod tests;
@@ -17,3 +18,4 @@ pub use model::{Added, Item, ItemRef, Kind, Member, Mixtape, NewItem, Origin};
 pub use refs::{Found, Why};
 pub use run::{Run, Step};
 pub use store::{StoreError, MAX_DESCRIPTION, MAX_NAME};
+pub use switch::{on, ON_BY_DEFAULT};

@@ -95,10 +95,51 @@ fn isolated(name: &str, run: impl FnOnce()) {
         return;
     }
     let profile = tempfile::tempdir().unwrap();
+    child(name, profile.path(), &[("CHILPA_SIDEBAR_TEST", name), ("CHILPA_COLLECTIONS", "0")]);
+}
+
+/// Collections turned on, off for an edit, and on again: one run each over
+/// the same profile.
+#[test]
+fn collections_goes_and_comes_back_where_it_was() {
+    use chilpa_api::navigation::{Route, Screen};
+    const MOVED: &str = "-home,albums,-collections,library,artists,tracks,-playlistManager,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync";
+    let Ok(step) = std::env::var("CHILPA_SIDEBAR_STEP") else {
+        let profile = tempfile::tempdir().unwrap();
+        for (step, on) in [("on", "1"), ("off", "0"), ("on again", "1")] {
+            child("collections_goes_and_comes_back_where_it_was", profile.path(), &[("CHILPA_SIDEBAR_STEP", step), ("CHILPA_COLLECTIONS", on)]);
+        }
+        return;
+    };
+    let mut api = chilpa_api::Chilpa::new();
+    assert_eq!(api.collections_on(), step != "off");
+    let edited = MOVED.replace("tags,slopLists", "slopLists,-tags").replace("-playlistManager", "playlistManager");
+    let route = api.plan_route("collection", 7).unwrap().route;
+    match step.as_str() {
+        "on" => {
+            assert_eq!(row(&mut api).value, DEFAULT.replace("labels", "collections,labels"));
+            assert!(api.adjust("navigation.sidebar", MOVED));
+            assert_eq!(route, Route { screen: Screen::Mixtape, id: 7, key: String::new() });
+            api.remember_preference_checked("ui.tabs", "0\\ncollections\t0\t").unwrap();
+            assert_eq!(api.restored_tabs().unwrap().current(), Route::of(Screen::Mixtapes));
+        }
+        "off" => {
+            assert_eq!(row(&mut api).value, MOVED.replace("-collections,", ""));
+            assert_eq!((route, api.restored_tabs().unwrap().current()), (Route::of(Screen::Home), Route::of(Screen::Home)));
+            assert_eq!(api.route_key(Screen::Home, "of a collection"), "");
+            assert!(!api.adjust("navigation.sidebar", MOVED), "no entry of that name");
+            assert!(api.adjust("navigation.sidebar", &edited.replace("-collections,", "").replace("playlistManager", "-playlistManager")));
+            assert!(api.adjust("navigation.playlistsInSidebar", "false"));
+        }
+        _ => assert_eq!(row(&mut api).value, edited, "in the place and the state it had"),
+    }
+}
+
+fn child(name: &str, profile: &std::path::Path, said: &[(&str, &str)]) {
     let output = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", name, "--nocapture"])
-        .env("CHILPA_SIDEBAR_TEST", name)
-        .envs(chilpa_dirs::profile_environment(profile.path()))
+        .envs(said.iter().copied())
+        .envs(chilpa_dirs::profile_environment(profile))
         .output()
         .unwrap();
     assert!(output.status.success(), "{}\n{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));

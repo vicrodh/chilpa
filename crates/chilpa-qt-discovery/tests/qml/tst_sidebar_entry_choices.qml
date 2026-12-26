@@ -17,6 +17,7 @@ TestCase {
 
     function init() {
         sent = ""
+        Prefs.collectionsOn = false
         choices.value = "home,library,artists,albums,tracks,genres,tags,composers,compositions,folders,openMedia,deviceSync"
         // A new value rebuilds the rows, and the column places them at its next
         // polish. A click before that lands on the last row stacked at the top.
@@ -42,7 +43,27 @@ TestCase {
 
     // Must match ENTRIES in crates/chilpa-api/src/sidebar_entries.rs.
     function test_the_ids_match_the_facade_entries() {
-        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,playlistManager,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync")
+        Prefs.collectionsOn = true
+        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,playlistManager,collections,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync")
+    }
+
+    // Off, Collections is nowhere, not even in a layout that names it; on,
+    // it is an entry like any other.
+    function test_collections_is_an_entry_only_while_it_is_on() {
+        const ids = entries => entries.map(e => e.screen).join(",")
+        const layout = "home,-collections,tags"
+        for (const on of [false, true]) {
+            Prefs.collectionsOn = on
+            compare(destinations.all.some(e => e.screen === "collections"), on)
+            compare(destinations.choices.some(e => e.screen === "collections"), on, "the layout nobody changed")
+            compare(destinations.entries.some(e => e.screen === "collections"), on)
+            choices.value = layout
+            waitForPolish(choices)
+            compare(ids(choices.rows), on ? "home,collections,tags" : "home,tags")
+            compare(findChild(choices, "sidebarEntryToggle-collections") !== null, on)
+        }
+        findChild(choices, "sidebarEntryToggle-collections").toggled(true)
+        compare(sent, "home,collections,tags")
     }
 
     // AI Lists is a choice in Settings, and in the sidebar only while its

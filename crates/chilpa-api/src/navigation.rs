@@ -50,6 +50,10 @@ pub enum Screen {
     SmartPlaylist,
     PlaylistManager,
     PlaylistImport,
+    /// The listener's collections, called mixtapes in the code.
+    Mixtapes,
+    /// One of them.
+    Mixtape,
     /// What a search found, whole; the key is what was typed.
     Search,
     /// The metadata editor, on one record.
@@ -109,6 +113,8 @@ impl Screen {
             Screen::SmartPlaylist => "smartPlaylist",
             Screen::PlaylistManager => "playlistManager",
             Screen::PlaylistImport => "playlistImport",
+            Screen::Mixtapes => "collections",
+            Screen::Mixtape => "collection",
             Screen::Metadata => "metadata",
             Screen::FolderMetadata => "folderMetadata",
             Screen::ListenList => "listenlist",
@@ -125,8 +131,17 @@ impl Screen {
         }
     }
 
+    /// The page a name leads to. While Collections is off its pages lead
+    /// Home, so that a session, an origin or a shortcut kept from when it
+    /// was on still opens something.
     pub fn from_name(name: &str) -> Option<Screen> {
-        [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Labels, Screen::Composers, Screen::Compositions, Screen::Periods, Screen::Instruments, Screen::Conductors, Screen::Ensembles, Screen::Soloists, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::SmartPlaylist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::SlopLists, Screen::Blacklist, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)
+        Screen::named(name, chilpa_mixtapes::on())
+    }
+
+    pub(crate) fn named(name: &str, collections: bool) -> Option<Screen> {
+        let screen = [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Labels, Screen::Composers, Screen::Compositions, Screen::Periods, Screen::Instruments, Screen::Conductors, Screen::Ensembles, Screen::Soloists, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::SmartPlaylist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Mixtapes, Screen::Mixtape, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::SlopLists, Screen::Blacklist, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)?;
+        let off = !collections && matches!(screen, Screen::Mixtapes | Screen::Mixtape);
+        Some(if off { Screen::Home } else { screen })
     }
 }
 
@@ -167,17 +182,27 @@ impl Route {
         Route { screen, id: 0, key: String::new() }
     }
 
+    /// Where a screen's name, an id and a key lead. Home has neither: what
+    /// leads there in the place of another page leaves them behind.
+    pub(crate) fn to(name: &str, id: i64, key: String) -> Option<Route> {
+        Route::named(name, id, key, chilpa_mixtapes::on())
+    }
+
+    fn named(name: &str, id: i64, key: String, collections: bool) -> Option<Route> {
+        let screen = Screen::named(name, collections)?;
+        Some(if screen == Screen::Home { Route::of(screen) } else { Route { screen, id, key } })
+    }
+
     /// One line: screen, id and key, by tabs. A key never holds a tab or a
     /// line break -- it is a name, a path or a section.
     fn line(&self) -> String {
         format!("{}\t{}\t{}", self.screen.name(), self.id, self.key)
     }
 
-    fn from_line(line: &str) -> Option<Route> {
+    fn from_line(line: &str, collections: bool) -> Option<Route> {
         let mut parts = line.splitn(3, '\t');
-        let screen = Screen::from_name(parts.next()?)?;
-        let id = parts.next()?.parse().ok()?;
-        Some(Route { screen, id, key: parts.next().unwrap_or_default().to_string() })
+        let (name, id) = (parts.next()?, parts.next()?.parse().ok()?);
+        Route::named(name, id, parts.next().unwrap_or_default().to_string(), collections)
     }
 }
 
@@ -319,9 +344,13 @@ impl Tabs {
 
     /// Tabs as `save` wrote them; the default when nothing usable is there.
     pub fn restore(saved: &str) -> Tabs {
+        Tabs::restored(saved, chilpa_mixtapes::on())
+    }
+
+    fn restored(saved: &str, collections: bool) -> Tabs {
         let mut lines = saved.lines();
         let active = lines.next().and_then(|l| l.parse::<usize>().ok()).unwrap_or(0);
-        let tabs: Vec<Tab> = lines.filter_map(Route::from_line).zip(1..).map(|(route, visit)| Tab::at(route, visit)).collect();
+        let tabs: Vec<Tab> = lines.filter_map(|line| Route::from_line(line, collections)).zip(1..).map(|(route, visit)| Tab::at(route, visit)).collect();
         if tabs.is_empty() {
             return Tabs::default();
         }
@@ -416,6 +445,9 @@ impl crate::Chilpa {
             Screen::SmartPlaylist => (self.smart_list_name(r.id), "adjustmentsHorizontal"),
             Screen::PlaylistManager => (if self.playlists_entry_shown() { self.t("Playlists") } else { self.t("Playlist manager") }, "playlist"),
             Screen::PlaylistImport => (self.t("Import playlist"), "playlist"),
+            Screen::Mixtapes => (self.t("Collections"), "stack2"),
+            Screen::Mixtape => (self.library().and_then(|lib| chilpa_mixtapes::store::get(lib, r.id).ok().flatten())
+                .map(|mixtape| mixtape.name).unwrap_or_else(|| self.t("Collections")), "stack2"),
             Screen::ListenList => (self.t("Queues"), "listDetails"),
             Screen::Metadata => (self.t("Edit metadata"), "listDetails"),
             Screen::FolderMetadata => (self.t("Folder metadata"), "listDetails"),
@@ -575,6 +607,33 @@ mod tests {
         assert_eq!(back.active(), 1);
         assert_eq!(Tabs::restore("").routes(), [Route::of(Screen::Home)], "nothing kept, Home");
         assert_eq!(Tabs::restore("9\nnowhere\t0\t").routes(), [Route::of(Screen::Home)], "nothing usable, Home");
+    }
+
+    #[test]
+    fn a_place_of_collections_opens_home_while_it_is_off() {
+        // The open tabs as they are kept, the one in front last.
+        let saved = "1\nlibrary\t0\t\ncollection\t7\t\ncollections\t0\t";
+        let (library, home) = (Route::of(Screen::Library), Route::of(Screen::Home));
+        let on = Tabs::restored(saved, true);
+        assert_eq!(on.routes(), [library.clone(), Route { screen: Screen::Mixtape, id: 7, key: String::new() }, Route::of(Screen::Mixtapes)]);
+        assert_eq!(on.save(), saved);
+        let off = Tabs::restored(saved, false);
+        assert_eq!((off.routes(), off.active()), (vec![library, home.clone(), home.clone()], 1), "each keeps its tab");
+        // What a link, a queue's origin or a shortcut asks for.
+        assert_eq!(Route::named("collection", 7, "x".into(), true), Some(Route { screen: Screen::Mixtape, id: 7, key: "x".into() }));
+        assert_eq!(Route::named("collection", 7, "x".into(), false), Some(home), "with no id nor key of the other page");
+        assert_eq!(Route::named("album", 7, String::new(), false), Some(album(7)));
+    }
+
+    #[test]
+    fn a_collection_s_tab_has_its_name() {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.library = Some(chilpa_library::Library::in_memory().unwrap());
+        let id = chilpa_mixtapes::store::create(api.library().unwrap(), "Road trip", &[], 0).unwrap();
+        let mut label = |screen, id| api.tab_label(&Route { screen, id, key: String::new() });
+        assert_eq!(label(Screen::Mixtape, id), ("Road trip".into(), "stack2".into()));
+        assert_eq!(label(Screen::Mixtape, id + 1), ("Collections".into(), "stack2".into()), "one that is gone");
+        assert_eq!(label(Screen::Mixtapes, 0), ("Collections".into(), "stack2".into()));
     }
 
     #[test]
