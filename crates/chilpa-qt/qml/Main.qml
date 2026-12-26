@@ -85,7 +85,7 @@ Window {
     Driving.RightPanelFrame {
         id: right
         z: 2
-        open: !DisplayMode.active && (SettingsModel.queueOpen || SettingsModel.lyricsOpen) && !window.panelAside
+        open: !DisplayMode.active && right.wanted && !window.panelAside
         mediaContent: MediaListeningPanel { document: JSON.parse(Sources.snapshot || "{}"); onClosed: SettingsModel.lyricsOpen = false }
         x: window.width - width - Metrics.spaceWindow
         y: plan.planeTop

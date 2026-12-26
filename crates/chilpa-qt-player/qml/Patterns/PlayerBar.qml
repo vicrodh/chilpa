@@ -6,6 +6,7 @@ import "qrc:/qt/qml/app/chilpa/dsp/qml/Components" as DspUi
 import app.chilpa.kit
 import app.chilpa.ambient
 import app.chilpa.controls
+import app.chilpa.details
 import app.chilpa.mini
 import app.chilpa.immersive
 import app.chilpa.waveform
@@ -23,10 +24,11 @@ import "qrc:/qt/qml/app/chilpa/waveform/qml/Components" as Wave
 Item {
     id: bar
 
-    // The queue and the lyrics are set aside by the screen (the metadata
+    // The panels on the right are set aside by the screen (the metadata
     // editor). Their buttons then bring the panel back as it was, rather than
     // closing what is not showing.
     property bool panelAside: false
+    readonly property int between: width < Metrics.playerTight ? Metrics.gap2 : Metrics.gap4
     readonly property bool displayView: Presentation.DisplayMode.active
     signal showPanel()
     // A volume key was pressed: the level shows for a moment.
@@ -36,6 +38,8 @@ Item {
     function reveal(which) {
         if (which === "queue")
             SettingsModel.queueOpen = true
+        else if (which === "details")
+            Details.open = true
         else
             SettingsModel.lyricsOpen = true
         showPanel()
@@ -109,7 +113,7 @@ Item {
         anchors.left: parent.left
         anchors.leftMargin: Metrics.playerPadLeft
         anchors.verticalCenter: body.verticalCenter
-        spacing: Metrics.gap4
+        spacing: bar.between
 
         IconButton {
             anchors.verticalCenter: parent.verticalCenter
@@ -182,7 +186,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: Metrics.playerPadRight
         anchors.verticalCenter: body.verticalCenter
-        spacing: Metrics.gap4
+        spacing: bar.between
 
         // How the window looks: today the background behind it; the other
         // views of the player join this menu as they come.
@@ -232,6 +236,13 @@ Item {
             onClicked: castPicker.show(this)
         }
         DspUi.DspControl {}
+        IconButton {
+            objectName: "playerDetails"
+            tip: I18n.tr("Details", I18n.rev)
+            glyph: Icons.infoCircle
+            checked: Details.open && !bar.panelAside
+            onClicked: bar.panelAside ? bar.reveal("details") : Details.open = !Details.open
+        }
         IconButton {
             tip: I18n.tr("Lyrics", I18n.rev)
             glyph: Icons.quote

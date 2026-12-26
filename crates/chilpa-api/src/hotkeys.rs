@@ -181,6 +181,7 @@ const ACTIONS: &[Action] = &[
     action("ui.sidebar", i18n::mark("Toggle Sidebar"), INTERFACE, "Shift+S", ""),
     action("ui.queue", i18n::mark("Queue"), INTERFACE, "q", ""),
     action("ui.lyrics", i18n::mark("Lyrics"), INTERFACE, "Shift+L", ""),
+    action("ui.details", i18n::mark("Details"), INTERFACE, "Shift+D", ""),
     reaching(Scope::Both, action("ui.escape", i18n::mark("Close / Dismiss"), INTERFACE, "Escape", "")),
     action("ui.showShortcuts", i18n::mark("Show Shortcuts"), INTERFACE, "?", ""),
     action("ui.openLink", i18n::mark("Open Music Link"), INTERFACE, "Ctrl+l", ""),
