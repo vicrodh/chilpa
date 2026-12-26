@@ -231,6 +231,10 @@ msgstr "20 首 Juan Gabriel 歌曲翻唱的播放清單"
 msgid "A profile already manages this device folder."
 msgstr "已有設定檔管理此裝置資料夾。"
 
+msgid "A queue holds 100,000 tracks. {} was left out."
+msgid_plural "A queue holds 100,000 tracks. {} were left out."
+msgstr[0] "每個佇列最多 100,000 首曲目，有 {} 首未加入。"
+
 msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr "接收端使用網路播放。此處不會顯示其實體 DAC。"
 

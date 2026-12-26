@@ -223,6 +223,10 @@ msgstr "Juan Gabriel の曲のカバーを20曲集めたプレイリスト"
 msgid "A profile already manages this device folder."
 msgstr "すでに別のプロファイルがこのデバイスのフォルダーを管理しています。"
 
+msgid "A queue holds 100,000 tracks. {} was left out."
+msgid_plural "A queue holds 100,000 tracks. {} were left out."
+msgstr[0] "1つのキューに保持できるのは100,000トラックまでです。{}トラックは追加されませんでした。"
+
 msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr "受信機はネットワーク経由で再生します。物理DACの情報にはここからアクセスできません。"
 

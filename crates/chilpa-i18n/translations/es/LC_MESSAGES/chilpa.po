@@ -223,6 +223,11 @@ msgstr "Hazme una playlist de 20 canciones covers de Juan Gabriel"
 msgid "A profile already manages this device folder."
 msgstr "Ya hay un perfil para esta carpeta del dispositivo."
 
+msgid "A queue holds 100,000 tracks. {} was left out."
+msgid_plural "A queue holds 100,000 tracks. {} were left out."
+msgstr[0] "Una cola guarda 100,000 pistas. {} quedó fuera."
+msgstr[1] "Una cola guarda 100,000 pistas. {} quedaron fuera."
+
 msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr "Un receptor reproduce audio por red. Su DAC físico no está expuesto aquí."
 

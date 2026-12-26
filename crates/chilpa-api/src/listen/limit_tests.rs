@@ -44,6 +44,10 @@ fn left_out(count: usize) -> String {
     format!("Queues hold 100,000 tracks in all. {count} {} left out.", if count == 1 { "was" } else { "were" })
 }
 
+fn over_one_queue(count: usize) -> String {
+    left_out(count).replace("Queues hold 100,000 tracks in all.", "A queue holds 100,000 tracks.")
+}
+
 #[test]
 fn a_session_over_the_limit_comes_back_whole() {
     let (mut api, other) = session(60_000, 40_001);
@@ -56,14 +60,13 @@ fn a_session_over_the_limit_comes_back_whole() {
 
 #[test]
 fn what_does_not_fit_is_left_out_and_said() {
-    let routes: [(&str, fn(&mut Chilpa, &[String])); 7] = [
+    let routes: [(&str, fn(&mut Chilpa, &[String])); 6] = [
         ("another queue", |api, paths| api.listen_add(2, paths)),
         ("the queue that plays", |api, paths| api.listen_add(1, paths)),
         ("a new queue", |api, paths| { api.listen_create("New", paths); }),
         ("at the end", |api, paths| { api.enqueue(paths, "", false); }),
         ("next", |api, paths| api.play_next(paths, "", false)),
         ("later", |api, paths| { api.play_later(paths, "Later", "", false); }),
-        ("more of the same", |api, paths| { api.infinite.on = true; api.take_infinite("/nowhere/0.flac".into(), false, paths.to_vec()) }),
     ];
     for (route, add) in routes {
         let (mut api, _) = session(1, 99_998);
@@ -83,37 +86,70 @@ fn replacing_a_queue_does_not_count_what_goes() {
     let (mut api, other) = session(40_000, 60_000);
     api.listen_replace(other, &tracks(0, 60_000));
     assert_eq!((held(&api), api.now.error.as_str()), (ALL, ""));
-    api.start_list(&tracks(100_000, 40_000), false);
-    assert_eq!(held(&api), ALL);
-    assert!(!api.now.error.contains("left out"), "{}", api.now.error);
-    api.start_list(&tracks(200_000, 40_002), false);
-    assert_eq!((held(&api), api.queue[0].as_str()), (ALL, "/nowhere/200000.flac"));
-    assert!(api.now.error.contains(&left_out(2)), "{}", api.now.error);
     api.listen_replace(other, &tracks(0, 60_003));
     assert_eq!((held(&api), api.now.error.as_str()), (ALL, left_out(3).as_str()));
     leave(&mut api);
 }
 
 #[test]
-fn a_list_none_of_which_fits_leaves_every_queue_as_it_was() {
-    let (mut api, other) = session(0, 100_001);
-    let before = api.listen_paths(other);
-    api.start_list(&tracks(0, 2), true);
-    assert_eq!((api.queue.len(), api.now.error.as_str(), api.shuffle), (0, left_out(2).as_str(), false));
-    let next = api.listen_create("", &[]);
-    api.listen.buffers.last_mut().unwrap().paths = vec!["/kept.flac".into()];
-    api.listen_replace(next, &tracks(0, 2));
-    assert_eq!((api.listen.buffers[2].paths.as_slice(), api.listen_paths(other)), (["/kept.flac".to_string()].as_slice(), before));
+fn a_replacement_none_of_which_fits_leaves_the_queue_as_it_was() {
+    let (mut api, _) = session(0, 100_001);
+    api.listen.buffers.push(holding(3, 1));
+    api.listen_replace(3, &tracks(5, 2));
+    assert_eq!((api.listen_paths(3), api.now.error.as_str()), (tracks(0, 1), left_out(2).as_str()));
     leave(&mut api);
 }
 
 #[test]
-fn a_list_started_far_down_keeps_the_track_asked_for() {
-    let (mut api, _) = session(3, 99_990);
-    api.play_from(&tracks(0, 100), 60);
-    assert_eq!(api.queue, tracks(60, 10), "the track asked for and what follows it");
-    api.play_from(&tracks(0, 100), 95);
-    assert_eq!(api.queue, tracks(90, 10), "the end of the list, with the track asked for");
+fn an_album_plays_whole_whatever_the_other_queues_hold() {
+    let folder = tempfile::tempdir().unwrap();
+    let library = chilpa_library::Library::in_memory().unwrap();
+    let source = library.source_id("local", "default").unwrap();
+    let album = library.source_edition(source, "record", "Record", "Band", None).unwrap();
+    let paths: Vec<String> = (1..=3).map(|n| {
+        let path = folder.path().join(format!("{n}.wav"));
+        crate::test_support::wave(&path, 4_410);
+        let path = path.display().to_string();
+        library.connection().execute("INSERT INTO tracks(source_id, external_id, title, artist, album_id, track_number, added_at) VALUES (?1, ?2, ?2, 'Band', ?3, ?4, 0)",
+            rusqlite::params![source, path, album, n]).unwrap();
+        path
+    }).collect();
+    let (mut api, other) = session(1, ALL);
+    api.library = Some(library);
+    assert_eq!(api.play_album(album, "file:capture", false).len(), 3);
+    assert_eq!((&api.queue, api.now.playing, api.now.error.as_str()), (&paths, true, ""));
+    api.stop();
+    api.persist_buffers();
+    leave(&mut api);
+    assert!(api.restore_buffers());
+    assert_eq!((&api.queue, api.listen_paths(other).len()), (&paths, ALL), "and the session comes back whole");
+    leave(&mut api);
+}
+
+#[test]
+fn what_goes_on_by_itself_is_held_only_by_its_own_queue() {
+    let more = |api: &mut Chilpa, from| {
+        api.infinite.on = true;
+        api.take_infinite("/nowhere/0.flac".into(), false, tracks(from, 5));
+    };
+    let (mut api, _) = session(1, ALL);
+    more(&mut api, 500_000);
+    assert_eq!((api.queue.len(), api.now.error.as_str()), (6, ""));
+    let (mut long, _) = session(99_998, 1);
+    more(&mut long, 500_000);
+    assert_eq!((long.queue.len(), long.now.error.as_str()), (ALL, over_one_queue(3).as_str()));
+    leave(&mut long);
+    leave(&mut api);
+}
+
+#[test]
+fn a_list_longer_than_a_queue_keeps_the_track_asked_for() {
+    let (mut api, _) = session(3, 1);
+    let list = tracks(0, 250_000);
+    for (asked, first) in [(60, 0), (99_999, 0), (120_000, 120_000), (249_990, 150_000)] {
+        let start = api.replace_queue_from(list.clone(), Some(asked));
+        assert_eq!((api.queue.len(), &api.queue[0], &api.queue[start]), (ALL, &list[first], &list[asked]));
+    }
     leave(&mut api);
 }
 
@@ -122,10 +158,10 @@ fn what_was_left_out_is_still_said_once_the_queue_plays() {
     let folder = tempfile::tempdir().unwrap();
     let wave = folder.path().join("a.wav");
     crate::test_support::wave(&wave, 4_410);
-    let (mut api, _) = session(1, 99_999);
-    let titles = api.play_tracks(&vec![wave.display().to_string(); 3], "file:capture", false);
-    assert_eq!((titles.len(), api.queue.len(), api.now.playing), (1, 1, true));
-    assert_eq!(api.now.error, left_out(2));
+    let (mut api, _) = session(1, 1);
+    api.replace_queue_from(vec![wave.display().to_string(); ALL + 2], Some(0));
+    api.spawn(0, "file:capture", false);
+    assert_eq!((api.now.playing, api.now.error.as_str()), (true, over_one_queue(2).as_str()));
     api.stop();
     leave(&mut api);
 }

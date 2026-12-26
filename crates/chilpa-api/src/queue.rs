@@ -84,22 +84,19 @@ fn queue_session_path() -> std::path::PathBuf {
 }
 
 impl Chilpa {
-    /// The same, from its first track; whether any of it went in.
-    pub(crate) fn replace_queue(&mut self, queue: Vec<String>) -> bool {
-        self.replace_queue_from(queue, Some(0)).is_some()
+    pub(crate) fn replace_queue(&mut self, queue: Vec<String>) {
+        self.replace_queue_from(queue, Some(0));
     }
 
     /// Puts a list in the place of the queue that plays and answers where it
-    /// starts. A list that does not fit beside the other queues goes in cut
-    /// short, and one started far down keeps the track asked for and what
-    /// follows it. When none of it fits nothing changes, and it is said.
-    pub(crate) fn replace_queue_from(&mut self, mut queue: Vec<String>, start: Option<usize>) -> Option<usize> {
-        let (going, asked) = (self.queue_for_playback(), queue.len());
-        let room = SESSION_TRACKS.saturating_sub(self.held(going.as_slice()));
-        let skipped = start.filter(|&at| at >= room).map_or(0, |at| at.min(asked.saturating_sub(room)));
+    /// starts. What the other queues hold never cuts it nor stops it. Only a
+    /// list longer than a queue goes in cut short, and one started that far
+    /// down keeps the track asked for and what follows it.
+    pub(crate) fn replace_queue_from(&mut self, mut queue: Vec<String>, start: Option<usize>) -> usize {
+        let asked = queue.len();
+        let skipped = start.filter(|&at| at >= SESSION_TRACKS).map_or(0, |at| at.min(asked.saturating_sub(SESSION_TRACKS)));
         queue.rotate_left(skipped);
-        queue.truncate(self.fitting(&queue, going).len());
-        if queue.is_empty() && asked > 0 { return None; }
+        queue.truncate(self.fitting_one(&queue, 0).len());
         self.listen.left_out = if queue.len() < asked { std::mem::take(&mut self.now.error) } else { String::new() };
         let start = start.map(|at| at - skipped);
         // A play waiting for a listing was of the queue that goes.
@@ -122,7 +119,7 @@ impl Chilpa {
         if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.order = order.clone(); }
         self.casting.order = order;
         self.protect_queue_catalog();
-        Some(first)
+        first
     }
 
     /// Says something more beside what is said already.
@@ -423,7 +420,7 @@ impl Chilpa {
         if tracks.is_empty() {
             return Vec::new();
         }
-        if !self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect()) { return Vec::new(); }
+        self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect());
         self.spawn(0, device, bit_perfect);
         self.queue_titles()
     }
@@ -1149,7 +1146,7 @@ impl Chilpa {
         }
         let tracks: Vec<std::path::PathBuf> =
             available.iter().map(|t| std::path::PathBuf::from(&t.path)).collect();
-        if !self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect()) { return Vec::new(); }
+        self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect());
         self.spawn(0, device, bit_perfect);
         available.into_iter().take(self.queue.len()).map(|t| t.title).collect()
     }

@@ -1046,7 +1046,7 @@ impl Chilpa {
         } else {
             drive.to_string()
         };
-        if !self.replace_queue(vec![format!("cdda:{unit}")]) { return false; }
+        self.replace_queue(vec![format!("cdda:{unit}")]);
         self.spawn(0, device, bit_perfect);
         true
     }
@@ -1058,7 +1058,8 @@ impl Chilpa {
             self.now.error = chilpa_i18n::t("that does not look like a stream address");
             return;
         }
-        if self.replace_queue(vec![url]) { self.spawn(0, device, bit_perfect); }
+        self.replace_queue(vec![url.clone()]);
+        self.spawn(0, device, bit_perfect);
     }
 
     /// Chooses the output, remembers it and moves what is playing there at
@@ -1146,7 +1147,7 @@ impl Chilpa {
         // same path and inherits the tap, the repeat and the order.
         // A disc image goes in as its tracks, one entry each.
         let tracks = chilpa_core::track_containers::expand(&[path.to_path_buf()]);
-        if !self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect()) { return; }
+        self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect());
         self.spawn(0, device, bit_perfect);
         self.now.path = self.queue[0].clone();
     }
@@ -1268,7 +1269,7 @@ impl Chilpa {
         }
         // The folder goes into the queue too: otherwise saving it or going
         // back would have nothing to read from.
-        if !self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect()) { return Vec::new(); }
+        self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect());
         self.spawn(0, device, bit_perfect);
         self.queue_titles()
     }

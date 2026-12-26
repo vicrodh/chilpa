@@ -1230,12 +1230,8 @@ impl Chilpa {
     pub(crate) fn start_list(&mut self, paths: &[String], shuffled: bool) -> bool {
         let kept = self.playable(paths);
         if kept.is_empty() { return false; }
-        let was = self.shuffle;
         self.shuffle |= shuffled;
-        let Some(first) = self.replace_queue_from(kept, if shuffled { None } else { Some(0) }) else {
-            self.shuffle = was;
-            return false;
-        };
+        let first = self.replace_queue_from(kept, if shuffled { None } else { Some(0) });
         let (device, exact) = self.chosen_output();
         self.spawn(first, &device, exact);
         true
@@ -1252,7 +1248,8 @@ impl Chilpa {
             return;
         };
         let (device, bit_perfect) = self.chosen_output();
-        if let Some(first) = self.replace_queue_from(kept, Some(start)) { self.spawn(first, &device, bit_perfect); }
+        let start = self.replace_queue_from(kept, Some(start));
+        self.spawn(start, &device, bit_perfect);
     }
 }
 

@@ -1,8 +1,16 @@
 use super::*;
 use std::collections::{HashMap, HashSet};
 
-/// How many tracks the queues hold in all.
+/// How many tracks one queue holds, and how many the queues hold in all
+/// before one only adds to them. Playing goes past the second: a list plays
+/// whatever the other queues hold.
 pub(crate) const SESSION_TRACKS: usize = 100_000;
+
+/// What goes in beside the tracks `held`, and how many stay out.
+fn cut<T>(paths: &[T], held: usize) -> (&[T], usize) {
+    let kept = paths.len().min(SESSION_TRACKS.saturating_sub(held));
+    (&paths[..kept], paths.len() - kept)
+}
 
 impl Buffer {
     fn indices(&self) -> Vec<usize> { self.order.iter().copied().filter(|&i| self.live(i)).collect() }
@@ -96,12 +104,20 @@ impl Chilpa {
     /// How many of those fit, counting every queue but `replacing`, whose
     /// tracks go in the same action; says how many were left out.
     pub(crate) fn fitting<'a, T>(&mut self, paths: &'a [T], replacing: Option<u64>) -> &'a [T] {
-        let room = SESSION_TRACKS.saturating_sub(self.held(replacing.as_slice()));
-        let out = paths.len().saturating_sub(room);
+        let (kept, out) = cut(paths, self.held(replacing.as_slice()));
         if out > 0 {
             self.now.error = chilpa_i18n::tf("Queues hold 100,000 tracks in all. {} was left out.", "Queues hold 100,000 tracks in all. {} were left out.", out as i64, &[&out.to_string()]);
         }
-        &paths[..paths.len() - out]
+        kept
+    }
+
+    /// The same for what plays: only what its own queue holds counts.
+    pub(crate) fn fitting_one<'a, T>(&mut self, paths: &'a [T], held: usize) -> &'a [T] {
+        let (kept, out) = cut(paths, held);
+        if out > 0 {
+            self.now.error = chilpa_i18n::tf("A queue holds 100,000 tracks. {} was left out.", "A queue holds 100,000 tracks. {} were left out.", out as i64, &[&out.to_string()]);
+        }
+        kept
     }
 
     pub fn listen_step(&mut self, by: i32) {

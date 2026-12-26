@@ -300,7 +300,7 @@ impl crate::Chilpa {
         if !wanted {
             return;
         }
-        let fresh = self.fitting(&fresh, None);
+        let fresh = self.fitting_one(&fresh, self.queue.len());
         if fresh.is_empty() {
             eprintln!("chilpa-infinite: nothing more like the end of the queue");
             self.infinite.spent.insert(seed);

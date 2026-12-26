@@ -64,17 +64,11 @@ fn the_queue_of_opened_media_carries_what_its_files_state() {
     api.close_media();
     assert!(api.queue_rows().is_empty());
 
-    // With room for one, its page and its queue both have that one.
-    let kept = api.listen_create("Kept", &(0..99_999).map(|n| format!("/nowhere/{n}.flac")).collect::<Vec<_>>());
+    // What other queues hold takes nothing from it.
+    api.listen_create("Kept", &(0..100_000).map(|n| format!("/nowhere/{n}.flac")).collect::<Vec<_>>());
     api.open_media(open_media::read("folder", folder.to_str().unwrap()).unwrap());
     let state: serde_json::Value = serde_json::from_str(&api.media_json()).unwrap();
     let buffer: u64 = state["buffer"].as_str().unwrap().parse().unwrap();
-    assert_eq!((api.media_rows("").1.len(), api.listen_paths(buffer).len()), (1, 1));
-    assert_eq!(api.now_playing().error, "Queues hold 100,000 tracks in all. 1 was left out.");
-    // With none, nothing opens.
-    api.close_media();
-    api.listen_add(kept, &["/nowhere/last.flac".into()]);
-    api.open_media(open_media::read("folder", folder.to_str().unwrap()).unwrap());
-    assert!(api.media_rows("").1.is_empty());
-    assert_eq!(api.now_playing().error, "Queues hold 100,000 tracks in all. 2 were left out.");
+    assert_eq!((api.media_rows("").1.len(), api.listen_paths(buffer).len()), (2, 2));
+    assert_eq!(api.now_playing().error, "");
 }

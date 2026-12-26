@@ -223,6 +223,11 @@ msgstr ""
 msgid "A profile already manages this device folder."
 msgstr "A profile already manages this device folder."
 
+msgid "A queue holds 100,000 tracks. {} was left out."
+msgid_plural "A queue holds 100,000 tracks. {} were left out."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr ""
 

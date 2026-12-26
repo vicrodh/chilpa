@@ -78,7 +78,7 @@ pub(super) struct Workspace {
     pub(crate) undo: Option<Undo>,
     #[serde(skip)]
     pub saved_at: Option<std::time::Instant>,
-    /// What to say of a list that did not fit whole, once its launch has
+    /// What to say of a list longer than a queue, once its launch has
     /// reset what is shown.
     #[serde(skip)]
     pub left_out: String,
@@ -127,9 +127,9 @@ impl Chilpa {
         self.capture_buffer();
         // The queue that ran out keeps it; the one replacing it heard nothing.
         self.now.ended = false;
-        let going = self.queue_for_playback();
-        if going != Some(self.listen.active) {
-            self.listen.active = going.unwrap_or_else(|| self.listen_create("", &[]));
+        let media = self.media.as_ref().map(|m| m.buffer);
+        if self.listen.active == 0 || Some(self.listen.active) == media {
+            self.listen.active = self.queue_for_playback(media);
             self.listen.selected = self.listen.active;
         }
         self.listen.pending = None;
@@ -139,19 +139,19 @@ impl Chilpa {
             b.epoch = b.epoch.wrapping_add(1); b.order.clear(); b.linear.clear(); b.paths.clear(); b.origins.clear();
         }
     }
-    /// The queue a list that is played takes the place of: the one that
-    /// plays. When nothing does, or what plays is the opened media's queue,
-    /// the queue in view, else the first that is not the media's. A queue is
-    /// made only when the + asks for one, and for playback only when the
-    /// media's is all there is, which is none here.
-    pub(crate) fn queue_for_playback(&self) -> Option<u64> {
-        let media = self.media.as_ref().map(|m| m.buffer);
+    /// Where playback goes when nothing is playing, or when what plays is
+    /// the opened media's queue: the queue in view, else the first that is
+    /// not the media's. A queue is made only when the + asks for one, and
+    /// here only when the media's is all there is.
+    fn queue_for_playback(&mut self, media: Option<u64>) -> u64 {
         let usable = |id: u64| Some(id) != media;
-        if self.listen.active != 0 && usable(self.listen.active) { return Some(self.listen.active); }
         if usable(self.listen.selected) && self.listen.buffers.iter().any(|b| b.id == self.listen.selected) {
-            return Some(self.listen.selected);
+            return self.listen.selected;
         }
-        self.listen.buffers.iter().map(|b| b.id).find(|&id| usable(id))
+        match self.listen.buffers.iter().find(|b| usable(b.id)) {
+            Some(b) => b.id,
+            None => self.listen_create("", &[]),
+        }
     }
     fn install_buffer(&mut self, b: &Buffer) {
         self.listen.active = b.id;
@@ -215,6 +215,13 @@ impl Chilpa {
         self.persist_buffers();
     }
     pub fn listen_create(&mut self, name: &str, paths: &[String]) -> u64 {
+        let mut paths: Vec<String> = paths.iter().filter(|p| !p.is_empty()).cloned().collect();
+        paths.truncate(self.fitting(&paths, None).len());
+        self.make_queue(name, paths)
+    }
+    /// A new queue of these, whatever the others hold: what plays from it is
+    /// not cut for them.
+    pub(crate) fn make_queue(&mut self, name: &str, paths: Vec<String>) -> u64 {
         let id = self.listen.next;
         self.listen.next += 1;
         let mut b = Buffer::empty(id);
@@ -227,8 +234,7 @@ impl Chilpa {
                 number += 1;
             }
         }
-        b.paths = paths.iter().filter(|p| !p.is_empty()).cloned().collect();
-        b.paths.truncate(self.fitting(&b.paths, None).len());
+        b.paths = paths;
         b.origins = vec![self.browse_origin.clone(); b.paths.len()];
         b.order = (0..b.paths.len()).collect();
         b.removed = vec![false; b.paths.len()];

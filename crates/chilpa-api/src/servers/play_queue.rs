@@ -181,7 +181,6 @@ impl crate::Chilpa {
                 let origin = self.browse_origin.take();
                 let first = self.replace_queue_from(kept, Some(start));
                 self.browse_origin = origin;
-                let Some(first) = first else { return };
                 let count = self.queue.len();
                 self.spawn_from(first, &device, false, at, crate::Relaunch::Track);
                 chilpa_i18n::tf("Playing {} track of the queue kept on {}.", "Playing {} tracks of the queue kept on {}.", count as i64, &[&count.to_string(), &label])

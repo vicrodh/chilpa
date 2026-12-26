@@ -1003,7 +1003,8 @@ impl Chilpa {
             let heard = self.library().and_then(|lib| lib.heard(&source, &entry.id).ok().flatten());
             let from = position.or_else(|| heard.filter(|h| !h.played && h.position_ms > 0).map(|h| Duration::from_millis(h.position_ms)));
             let (device, _) = self.chosen_output();
-            if self.replace_queue(vec![path]) { self.spawn_from(0, &device, false, from, crate::Relaunch::Track); }
+            self.replace_queue(vec![path]);
+            self.spawn_from(0, &device, false, from, crate::Relaunch::Track);
             return;
         }
         let name = self.source_name(&source);
@@ -1031,7 +1032,8 @@ impl Chilpa {
         for card in cards { self.sources.heard.entry(card.external_id.clone()).or_insert(card); }
         let paths = entries.iter().map(|entry| entry_of(&source, &entry.id)).collect();
         let (device, bit_perfect) = self.chosen_output();
-        if let Some(first) = self.replace_queue_from(paths, Some(index)) { self.spawn_from(first, &device, bit_perfect, None, crate::Relaunch::Track); }
+        let first = self.replace_queue_from(paths, Some(index));
+        self.spawn_from(first, &device, bit_perfect, None, crate::Relaunch::Track);
     }
 
     /// Adds something with an end to the queue, behind what is there.

@@ -223,6 +223,12 @@ msgstr "Плейлист из 20 каверов на песни Juan Gabriel"
 msgid "A profile already manages this device folder."
 msgstr "Эту папку устройства уже использует другой профиль."
 
+msgid "A queue holds 100,000 tracks. {} was left out."
+msgid_plural "A queue holds 100,000 tracks. {} were left out."
+msgstr[0] "Очередь вмещает 100 000 треков. Не вошёл {}."
+msgstr[1] "Очередь вмещает 100 000 треков. Не вошли {}."
+msgstr[2] "Очередь вмещает 100 000 треков. Не вошли {}."
+
 msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr "Приёмник воспроизводит звук по сети. Его физический ЦАП здесь недоступен."
 
