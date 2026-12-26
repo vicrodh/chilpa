@@ -21,6 +21,8 @@ pub enum Why {
     Gone,
     /// It is there and nothing in it can be played.
     Empty,
+    /// The blacklist hides all of it, which nobody is told.
+    Hidden,
     /// What its source said.
     Failed(String),
     TimedOut,
@@ -35,6 +37,17 @@ pub enum Found {
     /// playlist, whose rules another crate reads.
     Ask(ItemRef),
     Missing(Why),
+}
+
+impl Found {
+    /// What an answer leaves of an item.
+    pub(crate) fn of(answer: Result<Vec<String>, Why>) -> Self {
+        match answer {
+            Ok(paths) if paths.is_empty() => Self::Missing(Why::Empty),
+            Ok(paths) => Self::Tracks(paths),
+            Err(why) => Self::Missing(why),
+        }
+    }
 }
 
 /// The tracks an item means today. A record or a track of this computer is

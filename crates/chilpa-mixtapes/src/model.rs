@@ -64,7 +64,7 @@ impl Origin {
 /// | From a plugin | `Plugin` | `plugin`, the plugin's id | the plugin's own reference |
 /// | Playlist of Chilpa | `Chilpa` | empty | its key in `playlist_sync_keys` |
 /// | Smart playlist | `Chilpa` | empty | its id, as text |
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ItemRef {
     pub kind: Kind,
     pub origin: Origin,

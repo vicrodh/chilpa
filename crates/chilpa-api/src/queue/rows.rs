@@ -10,6 +10,18 @@
 use crate::plays::{Fate, Replaced};
 use crate::Chilpa;
 
+/// What tells the rows, and the queue, from any others.
+#[derive(Default)]
+pub(crate) struct Identity {
+    /// Counts the times the queue's rows were put in the place of others: a
+    /// play is about the rows it was launched on.
+    pub epoch: u64,
+    /// The count the rows had when this queue began. Rows added to it leave
+    /// it the same, and so does what the listener queues once it ran out,
+    /// which starts as new rows.
+    pub line: u64,
+}
+
 impl Chilpa {
     /// Puts other rows in the place of the queue's. The play in front of
     /// the window, if there is one, was launched on the rows that go: it
@@ -17,9 +29,10 @@ impl Chilpa {
     /// launch on the new rows says so.
     pub(crate) fn swap_rows(&mut self, rows: Vec<String>) {
         self.queue = rows;
-        self.rows_epoch = self.rows_epoch.wrapping_add(1);
+        self.rows.epoch = self.rows.epoch.wrapping_add(1);
+        self.rows.line = self.rows.epoch;
         if let Some(play) = self.plays.retire(Fate::Replaced(Replaced::Track)) {
-            chilpa_core::trace_playback("facade", "rows_swapped_under_play", format_args!("play={play} epoch={}", self.rows_epoch));
+            chilpa_core::trace_playback("facade", "rows_swapped_under_play", format_args!("play={play} epoch={}", self.rows.epoch));
             // As for a hand-off: a launch on the new rows most often follows.
             if let Some(player) = &self.player {
                 player.stop_for_handoff();
@@ -32,6 +45,16 @@ impl Chilpa {
     /// play in front of the window goes on.
     pub(crate) fn extend_rows(&mut self, added: impl IntoIterator<Item = String>) {
         self.queue.extend(added);
+    }
+
+    /// Queues something with nothing playing, which puts other rows in the
+    /// place of these. After a queue that ran out they are what it goes on
+    /// with, not another queue; after one that was stopped they are.
+    pub(crate) fn queue_after_end<T>(&mut self, queue: impl FnOnce(&mut Self) -> T) -> T {
+        let line = self.queue_ran_out().then_some(self.rows.line);
+        let done = queue(self);
+        if let Some(line) = line { self.rows.line = line; }
+        done
     }
 
     /// Makes `rows` the queue's when they are the rows that stand with more
@@ -65,9 +88,9 @@ mod tests {
     #[test]
     fn swapping_rows_counts_it_and_takes_the_play_off_the_window() {
         let mut api = playing(1, &["/a", "/b"]);
-        let epoch = api.rows_epoch;
+        let epoch = api.rows.epoch;
         api.swap_rows(vec!["/c".into()]);
-        assert_eq!(api.rows_epoch, epoch + 1);
+        assert_eq!(api.rows.epoch, epoch + 1);
         assert_eq!(api.plays.get(1).map(|play| play.fate), Some(Fate::Replaced(Replaced::Track)));
         assert!(api.plays.current().is_none());
         assert!(!api.now.playing, "nothing plays until a launch says so");
@@ -76,20 +99,38 @@ mod tests {
     #[test]
     fn adding_rows_behind_keeps_the_play_and_the_count() {
         let mut api = playing(2, &["/a", "/b"]);
-        let epoch = api.rows_epoch;
+        let epoch = api.rows.epoch;
         api.extend_rows(["/c".to_string()]);
         api.grow_rows_to(&["/a".into(), "/b".into(), "/c".into(), "/d".into()]);
         assert_eq!(api.queue, ["/a", "/b", "/c", "/d"]);
-        assert_eq!(api.rows_epoch, epoch, "no position changed");
+        assert_eq!(api.rows.epoch, epoch, "no position changed");
         assert_eq!(api.plays.current().map(|play| play.id), Some(2));
         assert!(api.now.playing);
+    }
+
+    #[test]
+    fn what_is_queued_goes_on_with_a_queue_that_ran_out_and_not_with_one_stopped() {
+        let mut api = playing(1, &["/a"]);
+        let line = api.rows.line;
+        api.extend_rows(["/b".to_string()]);
+        assert_eq!(api.rows.line, line, "added while it plays");
+        api.now = crate::NowPlaying { ended: true, index: 1, queue_len: 2, ..Default::default() };
+        api.queue_after_end(|api| api.swap_rows(vec!["/c".into()]));
+        assert_eq!(api.rows.line, line);
+        api.now.path = "/c".into();
+        api.queue_after_end(|api| api.swap_rows(vec!["/d".into()]));
+        assert_ne!(api.rows.line, line, "stopped at its track, it is over");
+        let line = api.rows.line;
+        api.now = Default::default();
+        api.swap_rows(vec!["/e".into()]);
+        assert_ne!(api.rows.line, line, "played, not queued: another queue");
     }
 
     #[test]
     fn a_play_launched_on_rows_that_went_is_not_in_front_of_the_window() {
         let mut api = playing(3, &["/a"]);
         // Its rows change without it being retired, which only this file can do.
-        api.rows_epoch += 1;
+        api.rows.epoch += 1;
         api.apply_player_event(3, chilpa_core::player::PlayerEvent::Progress { frames: 9, played: 9 }, &mut false);
         assert_eq!(api.now.frames, 0, "what it says is about rows that are gone");
     }

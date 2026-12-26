@@ -37,7 +37,7 @@ impl Chilpa {
     fn channel_snapshot_valid(&self, offer: &Offer) -> bool {
         !self.casting.active()
             && !self.casting.disconnecting
-            && offer.epoch == self.rows_epoch
+            && offer.epoch == self.rows.epoch
             && offer.output_key == self.audio_output.channels.output_key
             && self.queue.get(offer.index) == Some(&offer.path)
             && self
@@ -58,7 +58,7 @@ impl Chilpa {
         if state
             .consent
             .as_ref()
-            .is_some_and(|held| held.epoch != self.rows_epoch || held.output_key != key)
+            .is_some_and(|held| held.epoch != self.rows.epoch || held.output_key != key)
         {
             state.consent = None;
         }
@@ -71,7 +71,7 @@ impl Chilpa {
                 .consent
                 .as_ref()
                 .is_some_and(|held| {
-                    held.epoch == self.rows_epoch
+                    held.epoch == self.rows.epoch
                         && held.output_key == super::channel_mode::identity(output)
                 })
     }
@@ -120,7 +120,7 @@ impl Chilpa {
             selection,
             path,
             index,
-            epoch: self.rows_epoch,
+            epoch: self.rows.epoch,
             position,
             requested,
         });
@@ -217,7 +217,7 @@ impl Chilpa {
         };
         self.audio_output.channels.consent = Some(Consent {
             output_key: offer.output_key.clone(),
-            epoch: self.rows_epoch,
+            epoch: self.rows.epoch,
         });
         let why = if self.now.path == offer.path && self.now.index == offer.index {
             Relaunch::Output

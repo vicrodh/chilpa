@@ -81,7 +81,7 @@ mod playlists;
 mod playlist_export;
 pub use playlist_export::{name_is_unusual as playlist_name_is_unusual, Exported as PlaylistExport};
 pub use playlists::PlaylistTarget;
-pub use playlists::smart_list_editor_json;
+pub use playlists::{smart_list_editor_json, Post};
 mod preferences;
 pub use preferences::settle_preferences;
 pub mod saved_queries;
@@ -668,9 +668,8 @@ pub struct Chilpa {
     /// The plays asked of the player and not yet seen end, each with the
     /// listens it opened.
     plays: plays::Plays,
-    /// Counts the times the queue's rows were put in the place of others: a
-    /// play is about the rows it was launched on (`queue/rows.rs`).
-    rows_epoch: u64,
+    /// Which rows, and which queue, stand now.
+    rows: queue::rows::Identity,
     /// A long shuffle still being weighed (`queue/shuffle/later.rs`).
     shuffle_later: Option<queue::shuffle::later::Pending>,
     /// Sends listens to ListenBrainz; started by the window, never by a test.
@@ -853,7 +852,7 @@ impl Chilpa {
             library: None,
             upgrade: library_upgrade::LibraryUpgrade::detect(chilpa_library::Library::default_path()),
             plays: Default::default(),
-            rows_epoch: 0,
+            rows: Default::default(),
             shuffle_later: None,
             scrobbler: None,
             queue: Vec::new(),

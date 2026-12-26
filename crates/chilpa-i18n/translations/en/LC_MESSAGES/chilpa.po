@@ -6417,6 +6417,9 @@ msgstr ""
 msgid "Nothing in these days."
 msgstr ""
 
+msgid "Nothing in this collection can be played now."
+msgstr ""
+
 msgid "Nothing in this period."
 msgstr ""
 
@@ -14143,6 +14146,9 @@ msgid "{} of {} formats come out untouched"
 msgstr ""
 
 msgid "{} of {} found"
+msgstr ""
+
+msgid "{} of {} items could not be opened: {}"
 msgstr ""
 
 msgid "{} of {} tracks match this release"

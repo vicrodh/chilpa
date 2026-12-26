@@ -142,7 +142,7 @@ fn conversion_requires_a_current_choice_and_remembers_only_the_selected_output()
     assert!(!api.answer_channel_offer(&previous, true, true));
     api.play_tracks(&paths, "file:consent-stereo-b", false);
     let previous = token(&mut api);
-    api.rows_epoch += 1;
+    api.rows.epoch += 1;
     assert!(!api.answer_channel_offer(&previous, true, true));
     assert_eq!(api.channel_offer_doc(), "{}");
     api.play_tracks(&paths, "file:consent-stereo-b", false);

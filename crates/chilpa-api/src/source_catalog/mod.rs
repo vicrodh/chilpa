@@ -947,7 +947,9 @@ impl Catalog {
             if missing && deferred.paths_ready.is_none() { self.queue(&mut inner, Job::Tracks(*id), true); }
         }
         if deferred.paths_ready.is_some() { self.request_album_tracks(&mut inner, &deferred.albums); }
-        inner.deferred.retain(|d| d.act != deferred.act || d.albums != deferred.albums);
+        // An action asked for twice is done once. Who asked for the tracks
+        // themselves is answered each time, whoever else asked for the same.
+        inner.deferred.retain(|d| d.paths_ready.is_some() || d.act != deferred.act || d.albums != deferred.albums);
         inner.deferred.push(deferred);
         inner.residency.changed();
         self.wake.notify_one();

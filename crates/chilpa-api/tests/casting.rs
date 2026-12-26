@@ -241,6 +241,36 @@ fn facade_casts_queue_controls_and_remote_originals_without_local_playback() {
     drop(api); drop(renderer); let _ = std::fs::remove_dir_all(dir);
 }
 
+#[cfg(target_os = "linux")]
+#[path = "support/collections.rs"]
+mod collections;
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_collection_goes_on_arriving_while_casting() {
+    collections::isolated("a_collection_goes_on_arriving_while_casting", true, |mut world| {
+        let slow = collections::streamed(chilpa_mixtapes::Kind::Album, "album:slow");
+        let id = world.collection(&[world.track("one", "Ana", 1.0), world.track("two", "Ana", 1.0), slow]);
+        let renderer = Renderer::new();
+        world.api.cast_connect_device(renderer.device.clone());
+        world.use_it(id, &[], "play");
+        wait(&mut world.api, |now| now.playing && now.title == "one" && renderer.state.lock().unwrap().loads == 1);
+        world.api.set_paused(true);
+        wait(&mut world.api, |now| now.paused && renderer.state.lock().unwrap().paused);
+        assert!(world.api.queue_busy());
+        world.tell("go");
+        world.settle();
+        assert_eq!(world.names(), ["one", "two", "track:slow1", "track:slow2"]);
+        assert_eq!((world.api.now_playing().index, renderer.state.lock().unwrap().loads), (0, 1), "what plays is left as it was");
+        world.api.set_paused(false);
+        // A track ends only for a receiver that said it plays.
+        let polls = renderer.state.lock().unwrap().playing_polls;
+        wait(&mut world.api, |now| !now.paused && renderer.state.lock().unwrap().playing_polls > polls);
+        renderer.state.lock().unwrap().finish = true;
+        wait(&mut world.api, |now| now.title == "two" && renderer.state.lock().unwrap().loads == 2);
+    });
+}
+
 #[derive(Default)]
 struct Reports(Mutex<Vec<(u64, Option<&'static str>)>>);
 impl chilpa_core::playback_events::Observer for Reports {

@@ -6427,6 +6427,9 @@ msgstr "Здесь ничего нет."
 msgid "Nothing in these days."
 msgstr "За эти дни ничего нет."
 
+msgid "Nothing in this collection can be played now."
+msgstr ""
+
 msgid "Nothing in this period."
 msgstr "За этот период ничего нет."
 
@@ -14217,6 +14220,9 @@ msgstr "Форматов без изменений: {} из {}"
 
 msgid "{} of {} found"
 msgstr "Найдено {} из {}"
+
+msgid "{} of {} items could not be opened: {}"
+msgstr ""
 
 msgid "{} of {} tracks match this release"
 msgstr "Треков, совпадающих с этим релизом: {} из {}"

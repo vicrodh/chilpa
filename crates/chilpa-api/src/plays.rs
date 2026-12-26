@@ -176,7 +176,7 @@ impl Chilpa {
         self.plays.retire(Fate::Replaced(replaced));
         // The cards in front of the window now are this play's from here on.
         let cards = Cards { search: self.search.playing.clone(), entry: self.sounding_card() };
-        self.plays.push(id, from, self.rows_epoch, cards);
+        self.plays.push(id, from, self.rows.epoch, cards);
         self.launch_counted();
     }
 
@@ -204,7 +204,7 @@ impl Chilpa {
     /// stand: what it says of a position is about the track the window has
     /// there.
     pub(crate) fn play_shown(&self, id: u64) -> bool {
-        self.plays.get(id).is_some_and(|play| play.fate == Fate::Current && play.epoch == self.rows_epoch)
+        self.plays.get(id).is_some_and(|play| play.fate == Fate::Current && play.epoch == self.rows.epoch)
     }
 
     /// How a track of the play `id` is shown and logged: by its file and by

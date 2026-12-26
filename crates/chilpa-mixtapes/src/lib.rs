@@ -6,6 +6,7 @@
 
 mod local;
 pub mod model;
+pub mod play;
 pub mod refs;
 pub mod run;
 pub mod store;
@@ -15,6 +16,7 @@ pub mod words;
 mod tests;
 
 pub use model::{Added, Item, ItemRef, Kind, Member, Mixtape, NewItem, Origin};
+pub use play::{Action, Player, Playing, Sifted, Standing};
 pub use refs::{Found, Why};
 pub use run::{Run, Step};
 pub use store::{StoreError, MAX_DESCRIPTION, MAX_NAME};

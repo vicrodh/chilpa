@@ -293,7 +293,7 @@ impl Chilpa {
             b.order.extend(start..b.paths.len()); b.removed.resize(b.paths.len(), false);
             b.placement.resize(b.paths.len(), QueuePlacement::Original);
             self.store_buffer(b.clone());
-            if id == self.listen.active { self.install_buffer(&b); }
+            if id == self.listen.active { self.queue_after_end(|api| api.install_buffer(&b)); }
         }
         self.persist_buffers();
     }

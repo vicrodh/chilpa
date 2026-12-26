@@ -6415,6 +6415,9 @@ msgstr "這裡什麼都沒有。"
 msgid "Nothing in these days."
 msgstr "這些日子沒有內容。"
 
+msgid "Nothing in this collection can be played now."
+msgstr ""
+
 msgid "Nothing in this period."
 msgstr "此期間無內容。"
 
@@ -14079,6 +14082,9 @@ msgstr "{} / {} 種格式為原始傳輸（未經變更）"
 
 msgid "{} of {} found"
 msgstr "已找到 {} / {}"
+
+msgid "{} of {} items could not be opened: {}"
+msgstr ""
 
 msgid "{} of {} tracks match this release"
 msgstr "{} / {} 首曲目符合此發行版本"

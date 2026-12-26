@@ -6407,6 +6407,9 @@ msgstr "ここには何もありません。"
 msgid "Nothing in these days."
 msgstr "この期間には何もありません。"
 
+msgid "Nothing in this collection can be played now."
+msgstr ""
+
 msgid "Nothing in this period."
 msgstr "この期間には何もありません。"
 
@@ -14071,6 +14074,9 @@ msgstr "{} / {}個のフォーマットがそのまま出力されます"
 
 msgid "{} of {} found"
 msgstr "見つかった数: {} / {}"
+
+msgid "{} of {} items could not be opened: {}"
+msgstr ""
 
 msgid "{} of {} tracks match this release"
 msgstr "{} / {}トラックがこのリリースに一致します"

@@ -9,8 +9,6 @@ use rand::seq::SliceRandom;
 /// An item of a mixtape, with what the library found of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
-    /// The item's id in its mixtape.
-    pub item: i64,
     pub title: String,
     pub found: Found,
 }
@@ -49,15 +47,29 @@ impl Run {
         }).collect()
     }
 
+    /// Whether the item at `at` is still to be answered.
+    pub fn waits(&self, at: usize) -> bool {
+        self.steps.get(at).is_some_and(|step| matches!(step.found, Found::Ask(_)))
+    }
+
+    /// Whether any item is still to be answered.
+    pub fn pending(&self) -> bool { self.steps.iter().any(|step| matches!(step.found, Found::Ask(_))) }
+
     /// Takes the answer for the item at `at`. Only the first counts: one that
     /// comes late or twice, or for what nobody asked, changes nothing.
     pub fn settle(&mut self, at: usize, answer: Result<Vec<String>, Why>) {
         let Some(Step { found: found @ Found::Ask(_), .. }) = self.steps.get_mut(at) else { return };
-        *found = match answer {
-            Ok(paths) if paths.is_empty() => Found::Missing(Why::Empty),
-            Ok(paths) => Found::Tracks(paths),
-            Err(why) => Found::Missing(why),
-        };
+        *found = Found::of(answer);
+    }
+
+    /// The same for every item that is what the one at `at` is: a mixtape may
+    /// keep something twice, and it is asked for once.
+    pub fn settle_alike(&mut self, at: usize, answer: Result<Vec<String>, Why>) {
+        let Some(Step { found: Found::Ask(target), .. }) = self.steps.get(at) else { return };
+        let target = target.clone();
+        for step in &mut self.steps {
+            if matches!(&step.found, Found::Ask(other) if *other == target) { step.found = Found::of(answer.clone()); }
+        }
     }
 
     /// The tracks of the first item that has any, once everything before it
@@ -74,7 +86,7 @@ impl Run {
     /// once, and empty when nothing follows: with it the run is over.
     pub fn rest(&mut self) -> Option<Vec<String>> {
         let head = self.head?;
-        if self.over || self.steps.iter().any(|step| matches!(step.found, Found::Ask(_))) { return None; }
+        if self.over || self.pending() { return None; }
         self.over = true;
         Some(self.steps[head + 1..].iter_mut().flat_map(|step| match &mut step.found {
             Found::Tracks(paths) => std::mem::take(paths),

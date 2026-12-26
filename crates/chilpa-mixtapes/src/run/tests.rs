@@ -9,7 +9,7 @@ fn target(reference: &str) -> ItemRef {
 
 fn paths(names: &[&str]) -> Vec<String> { names.iter().map(|name| name.to_string()).collect() }
 
-fn step(title: &str, found: Found) -> Step { Step { item: 1, title: title.into(), found } }
+fn step(title: &str, found: Found) -> Step { Step { title: title.into(), found } }
 fn here(title: &str, names: &[&str]) -> Step { step(title, Found::Tracks(paths(names))) }
 fn asked(title: &str) -> Step { step(title, Found::Ask(target(title))) }
 fn missing(title: &str, why: Why) -> Step { step(title, Found::Missing(why)) }

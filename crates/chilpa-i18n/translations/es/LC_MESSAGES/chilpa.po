@@ -6417,6 +6417,9 @@ msgstr "Aquí no hay nada."
 msgid "Nothing in these days."
 msgstr "Nada en estos días."
 
+msgid "Nothing in this collection can be played now."
+msgstr ""
+
 msgid "Nothing in this period."
 msgstr "Nada en este periodo."
 
@@ -14144,6 +14147,9 @@ msgstr "{} de {} formatos salen tal cual"
 
 msgid "{} of {} found"
 msgstr "{} de {} encontradas"
+
+msgid "{} of {} items could not be opened: {}"
+msgstr ""
 
 msgid "{} of {} tracks match this release"
 msgstr "{} de {} pistas coinciden con este release"
