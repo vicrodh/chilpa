@@ -824,14 +824,14 @@ msgstr "Inventaire des analyses"
 msgid "Analyze"
 msgstr "Analyser"
 
+msgid "Analyze moods"
+msgstr "Analyser les humeurs"
+
 msgid "Analyze the library"
 msgstr "Analyser la bibliothèque"
 
 msgid "Analyze the new music too?"
 msgstr "Analyser aussi la nouvelle musique ?"
-
-msgid "Analyzes local files and puts the results in Playlists > Mood."
-msgstr "Analyse les fichiers locaux et place les résultats dans Playlists > Humeur."
 
 msgid "Analyzing"
 msgstr "Analyse en cours"
@@ -3978,12 +3978,6 @@ msgstr ""
 msgid "Gate below threshold"
 msgstr ""
 
-msgid "Generate"
-msgstr "Générer"
-
-msgid "Generate Mood playlists"
-msgstr "Générer des playlists Humeur"
-
 msgid "Generate a color theme from your system wallpaper or a custom image"
 msgstr "Génère un thème de couleurs à partir de votre fond d'écran ou d'une image personnalisée"
 
@@ -5142,6 +5136,9 @@ msgstr "Statistiques d'écoute"
 msgid "Listening time"
 msgstr "Temps d'écoute"
 
+msgid "Listens to local files in the background. Tags and infinite play use what it hears."
+msgstr "Écoute les fichiers locaux en arrière-plan. Les tags et la lecture infinie utilisent ce qu'il entend."
+
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "Les listes et la lecture utilisent les étiquettes propres à chaque fichier. Désactivé, Chilpa continue de lire les fichiers annexes déjà écrits."
 
@@ -5622,8 +5619,13 @@ msgstr "Humeur en attente"
 msgid "Mood stored"
 msgstr "Humeur enregistrée"
 
-msgid "Mood: {} tracks analyzed, {} playlists updated"
-msgstr "Humeur : {} pistes analysées, {} playlists mises à jour"
+msgid "Mood was turned off or removed."
+msgstr "Le plugin Humeur a été désactivé ou supprimé."
+
+msgid "Mood: {} track analyzed"
+msgid_plural "Mood: {} tracks analyzed"
+msgstr[0] "Humeur : {} titre analysé"
+msgstr[1] "Humeur : {} titres analysés"
 
 msgid "More"
 msgstr "Plus"
@@ -9211,6 +9213,9 @@ msgstr "Certaines sources n’ont pas répondu"
 msgid "Some tracks come from your sources"
 msgstr "Certaines pistes viennent de vos sources"
 
+msgid "Something broke in the analysis. The log says what."
+msgstr "L'analyse a rencontré une erreur. Le journal dit laquelle."
+
 msgid "Sonata"
 msgstr "Sonate"
 
@@ -9927,6 +9932,9 @@ msgstr "Impossible de lire la bibliothèque : {}"
 
 msgid "The library could not be updated"
 msgstr "La bibliothèque n'a pas pu être mise à jour"
+
+msgid "The library could not be written: {}"
+msgstr "Impossible d'écrire dans la bibliothèque : {}"
 
 msgid "The library entry changed while metadata was being edited."
 msgstr ""

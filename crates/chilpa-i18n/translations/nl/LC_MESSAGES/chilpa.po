@@ -824,14 +824,14 @@ msgstr "Analyse-overzicht"
 msgid "Analyze"
 msgstr "Analyseren"
 
+msgid "Analyze moods"
+msgstr "Stemmingen analyseren"
+
 msgid "Analyze the library"
 msgstr "De bibliotheek analyseren"
 
 msgid "Analyze the new music too?"
 msgstr "Ook de nieuwe muziek analyseren?"
-
-msgid "Analyzes local files and puts the results in Playlists > Mood."
-msgstr "Analyseert lokale bestanden en zet de resultaten in Afspeellijsten > Stemming."
 
 msgid "Analyzing"
 msgstr "Bezig met analyseren"
@@ -3978,12 +3978,6 @@ msgstr ""
 msgid "Gate below threshold"
 msgstr ""
 
-msgid "Generate"
-msgstr "Genereren"
-
-msgid "Generate Mood playlists"
-msgstr "Stemmingsafspeellijsten genereren"
-
 msgid "Generate a color theme from your system wallpaper or a custom image"
 msgstr "Genereer een kleurthema van je systeemachtergrond of een eigen afbeelding"
 
@@ -5142,6 +5136,9 @@ msgstr "Luisterstatistieken"
 msgid "Listening time"
 msgstr "Luistertijd"
 
+msgid "Listens to local files in the background. Tags and infinite play use what it hears."
+msgstr "Luistert op de achtergrond naar lokale bestanden. Tags en oneindig afspelen gebruiken wat het hoort."
+
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "Lijsten en afspelen gebruiken de eigen tags van elk bestand. Uitgeschakeld blijft Chilpa de al geschreven sidecars lezen."
 
@@ -5622,8 +5619,13 @@ msgstr "Stemming in afwachting"
 msgid "Mood stored"
 msgstr "Stemming opgeslagen"
 
-msgid "Mood: {} tracks analyzed, {} playlists updated"
-msgstr "Stemming: {} nummers geanalyseerd, {} afspeellijsten bijgewerkt"
+msgid "Mood was turned off or removed."
+msgstr "De stemmingsplug-in is uitgeschakeld of verwijderd."
+
+msgid "Mood: {} track analyzed"
+msgid_plural "Mood: {} tracks analyzed"
+msgstr[0] "Stemming: {} nummer geanalyseerd"
+msgstr[1] "Stemming: {} nummers geanalyseerd"
 
 msgid "More"
 msgstr "Meer"
@@ -9211,6 +9213,9 @@ msgstr "Sommige bronnen antwoordden niet"
 msgid "Some tracks come from your sources"
 msgstr "Sommige nummers komen uit je bronnen"
 
+msgid "Something broke in the analysis. The log says what."
+msgstr "Er ging iets mis in de analyse. Het logboek zegt wat."
+
 msgid "Sonata"
 msgstr "Sonate"
 
@@ -9927,6 +9932,9 @@ msgstr "De bibliotheek kon niet worden gelezen: {}"
 
 msgid "The library could not be updated"
 msgstr "De bibliotheek kon niet worden bijgewerkt"
+
+msgid "The library could not be written: {}"
+msgstr "Er kon niet naar de bibliotheek worden geschreven: {}"
 
 msgid "The library entry changed while metadata was being edited."
 msgstr ""

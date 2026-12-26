@@ -824,14 +824,14 @@ msgstr "Inventario de análisis"
 msgid "Analyze"
 msgstr "Analizar"
 
+msgid "Analyze moods"
+msgstr "Analizar moods"
+
 msgid "Analyze the library"
 msgstr "Analizar la biblioteca"
 
 msgid "Analyze the new music too?"
 msgstr "¿Analizar también la música nueva?"
-
-msgid "Analyzes local files and puts the results in Playlists > Mood."
-msgstr "Analiza archivos locales y coloca los resultados en Playlists > Mood."
 
 msgid "Analyzing"
 msgstr "Analizando"
@@ -3978,12 +3978,6 @@ msgstr "Umbral de puerta / expansor"
 msgid "Gate below threshold"
 msgstr "Puerta por debajo del umbral"
 
-msgid "Generate"
-msgstr "Generar"
-
-msgid "Generate Mood playlists"
-msgstr "Generar playlists Mood"
-
 msgid "Generate a color theme from your system wallpaper or a custom image"
 msgstr "Genera un tema de colores a partir del fondo de pantalla del sistema o de una imagen personalizada"
 
@@ -5142,6 +5136,9 @@ msgstr "Estadísticas de escucha"
 msgid "Listening time"
 msgstr "Tiempo de escucha"
 
+msgid "Listens to local files in the background. Tags and infinite play use what it hears."
+msgstr "Escucha los archivos locales en segundo plano. Las etiquetas y la reproducción infinita usan lo que oye."
+
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "Las listas y la reproducción usan las etiquetas de cada archivo. Apagado, Chilpa sigue leyendo los sidecars que ya existen."
 
@@ -5622,8 +5619,13 @@ msgstr "Mood pendiente"
 msgid "Mood stored"
 msgstr "Mood guardado"
 
-msgid "Mood: {} tracks analyzed, {} playlists updated"
-msgstr "Mood: {} pistas analizadas, {} listas actualizadas"
+msgid "Mood was turned off or removed."
+msgstr "El plugin Mood se apagó o se quitó."
+
+msgid "Mood: {} track analyzed"
+msgid_plural "Mood: {} tracks analyzed"
+msgstr[0] "Mood: {} pista analizada"
+msgstr[1] "Mood: {} pistas analizadas"
 
 msgid "More"
 msgstr "Más"
@@ -9211,6 +9213,9 @@ msgstr "Algunas fuentes no respondieron"
 msgid "Some tracks come from your sources"
 msgstr "Algunas pistas vienen de tus fuentes"
 
+msgid "Something broke in the analysis. The log says what."
+msgstr "Algo falló en el análisis. El registro dice qué."
+
 msgid "Sonata"
 msgstr "Sonata"
 
@@ -9927,6 +9932,9 @@ msgstr "No se pudo leer la biblioteca: {}"
 
 msgid "The library could not be updated"
 msgstr "No se pudo actualizar la biblioteca"
+
+msgid "The library could not be written: {}"
+msgstr "No se pudo escribir en la biblioteca: {}"
 
 msgid "The library entry changed while metadata was being edited."
 msgstr "La entrada de la biblioteca cambió mientras se editaba la metadata."

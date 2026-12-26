@@ -822,14 +822,14 @@ msgstr "解析一覧"
 msgid "Analyze"
 msgstr "解析"
 
+msgid "Analyze moods"
+msgstr "ムードを解析"
+
 msgid "Analyze the library"
 msgstr "ライブラリを解析"
 
 msgid "Analyze the new music too?"
 msgstr "新しい音楽も解析しますか？"
-
-msgid "Analyzes local files and puts the results in Playlists > Mood."
-msgstr "ローカルファイルを解析し、結果をプレイリスト > ムードに表示します。"
 
 msgid "Analyzing"
 msgstr "解析中"
@@ -3974,12 +3974,6 @@ msgstr ""
 msgid "Gate below threshold"
 msgstr ""
 
-msgid "Generate"
-msgstr "生成"
-
-msgid "Generate Mood playlists"
-msgstr "ムードプレイリストを生成"
-
 msgid "Generate a color theme from your system wallpaper or a custom image"
 msgstr "システムの壁紙またはカスタム画像からカラーテーマを生成します"
 
@@ -5132,6 +5126,9 @@ msgstr "再生統計"
 msgid "Listening time"
 msgstr "再生時間"
 
+msgid "Listens to local files in the background. Tags and infinite play use what it hears."
+msgstr "ローカルファイルをバックグラウンドで解析します。結果はタグと無限再生に使われます。"
+
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "リストと再生には各ファイル自身のタグを使います。オフにすると、Chilpa は書き込み済みのサイドカーを引き続き読み込みます。"
 
@@ -5612,8 +5609,12 @@ msgstr "ムード未処理"
 msgid "Mood stored"
 msgstr "ムード保存済み"
 
-msgid "Mood: {} tracks analyzed, {} playlists updated"
-msgstr "ムード: {}トラックを解析し、{}件のプレイリストを更新しました"
+msgid "Mood was turned off or removed."
+msgstr "ムードプラグインがオフにされたか、削除されました。"
+
+msgid "Mood: {} track analyzed"
+msgid_plural "Mood: {} tracks analyzed"
+msgstr[0] "ムード: {}曲を解析しました"
 
 msgid "More"
 msgstr "その他"
@@ -9193,6 +9194,9 @@ msgstr "一部のソースから応答がありません"
 msgid "Some tracks come from your sources"
 msgstr "一部のトラックはソースのものです"
 
+msgid "Something broke in the analysis. The log says what."
+msgstr "解析中に問題が発生しました。詳細はログにあります。"
+
 msgid "Sonata"
 msgstr "ソナタ"
 
@@ -9906,6 +9910,9 @@ msgstr "ライブラリを読み込めませんでした：{}"
 
 msgid "The library could not be updated"
 msgstr "ライブラリを更新できませんでした"
+
+msgid "The library could not be written: {}"
+msgstr "ライブラリに書き込めませんでした: {}"
 
 msgid "The library entry changed while metadata was being edited."
 msgstr ""

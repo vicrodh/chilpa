@@ -78,11 +78,17 @@ fn a_source_track_takes_a_tag_by_its_identity() {
     assert_eq!(unknown, json!([]), "an id the catalog does not know takes no tag");
 }
 
+/// The analyzer heard this in a track.
+fn hear(api: &mut Chilpa, track: i64, scores: [f32; 6]) {
+    let model = chilpa_library::store::sonic::Model::new("model", 1);
+    let vector = vec![0.5; chilpa_library::store::sonic::VECTOR_LENGTH];
+    assert!(api.library().unwrap().hear_now(track, &model, scores, &vector).unwrap());
+}
+
 #[test]
 fn without_the_analyzer_nothing_of_it_is_offered() {
     let mut api = api();
-    let features = [0.9f32; 6];
-    api.library().unwrap().save_mood_features(7, 1, features, &vec![0.5; chilpa_library::store::mood::VECTOR_LENGTH]).unwrap();
+    hear(&mut api, 7, [0.9; 6]);
     assert_eq!(parsed(api.tags_mood_state_json())["state"], json!("absent"));
     let menu = parsed(api.tags_menu_json("tracks", "[7]"));
     assert!(!menu.to_string().contains("tags:word:"), "no mood word without the plugin: {menu}");
@@ -95,9 +101,8 @@ fn with_the_analyzer_its_words_are_offered_and_taken() {
     super::ANALYZER_RUNNING.with(|running| running.set(true));
     let mut api = api();
     assert_eq!(parsed(api.tags_mood_state_json())["state"], json!("setup"), "running, nothing analyzed yet");
-    let vector = vec![0.5; chilpa_library::store::mood::VECTOR_LENGTH];
-    api.library().unwrap().save_mood_features(7, 1, [0.1, 0.1, 0.95, 0.1, 0.1, 0.1], &vector).unwrap();
-    api.library().unwrap().save_mood_features(8, 1, [0.1; 6], &vector).unwrap();
+    hear(&mut api, 7, [0.1, 0.1, 0.95, 0.1, 0.1, 0.1]);
+    hear(&mut api, 8, [0.1; 6]);
     assert_eq!(parsed(api.tags_mood_state_json()), json!({"state": "ready", "analyzed": 2}));
     let word = entry(&mut api, "tracks", "[7]", &chilpa_i18n::t("Relaxed"));
     assert_eq!(word["act"], json!("tags:word:mood.relaxed"));

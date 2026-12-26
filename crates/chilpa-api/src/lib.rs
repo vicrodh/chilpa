@@ -158,6 +158,7 @@ mod removed_albums;
 mod blacklist;
 mod listen;
 mod mood;
+pub use mood::{Alike, Entry as MoodEntry, Mood, MoodCard, MoodEditor, Standing as MoodProgress, State as MoodState};
 pub mod discs;
 pub mod tray;
 pub mod ambient;
@@ -726,7 +727,7 @@ pub struct Chilpa {
     scan_status: ScanStatus,
     scan_runtime: scan_state::Runtime,
     analysis: Option<chilpa_core::analysis_job::AnalysisJob>,
-    mood_analysis: Option<mood::Job>,
+    moods: mood::Moods,
     analysis_folder: Option<String>,
     analysis_status: AnalysisStatus,
     picture_sweep: Option<portraits::Sweep>,
@@ -880,7 +881,7 @@ impl Chilpa {
             scan_status: ScanStatus::default(),
             scan_runtime: Default::default(),
             analysis: None,
-            mood_analysis: None,
+            moods: Default::default(),
             analysis_folder: None,
             analysis_status: AnalysisStatus::default(),
             picture_sweep: None,
@@ -1389,6 +1390,7 @@ impl Chilpa {
         self.advance_discord();
         self.advance_source_favorites();
         self.advance_plugins();
+        self.advance_moods();
         self.advance_dsp();
         self.advance_audio_output();
         self.advance_output_routing();

@@ -8,10 +8,9 @@ use super::*;
 /// What whoever follows an analysis does after a look at it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AnalysisLook {
-    /// The audio is through since the last look: the player's switches and,
-    /// with `playlists`, the generated lists read again.
+    /// The audio is through since the last look: the player's switches
+    /// are read again.
     pub ended: bool,
-    pub playlists: bool,
     /// When to look again; nothing is left to follow without one. The
     /// pictures of people can take hours and are looked at less often.
     pub again: Option<std::time::Duration>,
@@ -29,10 +28,8 @@ pub struct AnalysisStatus {
     pub analyzed: usize,
     pub without_pulse: usize,
     pub failed: usize,
-    /// The background analyzer changed generated playlists.
-    pub playlists_updated: bool,
-    /// The same, until whoever shows the playlists is told.
-    pub(crate) playlists_unseen: bool,
+    /// The last thing that ended was a Mood pass, and `last` says how.
+    pub mood_done: bool,
     /// Mood analysis is running or supplied the latest analysis result.
     pub mood_requested: bool,
     /// Asked for while a scan runs, for that folder: it starts when the scan
@@ -53,10 +50,9 @@ impl Chilpa {
     /// the audio was running at the last look.
     pub fn look_at_analysis(&mut self, heard: bool) -> AnalysisLook {
         self.analysis_status();
-        let playlists = std::mem::take(&mut self.analysis_status.playlists_unseen);
         let status = &self.analysis_status;
         let wait = std::time::Duration::from_millis(if status.running { 250 } else { 2_000 });
-        AnalysisLook { ended: heard && !status.running, playlists, again: status.going().then_some(wait) }
+        AnalysisLook { ended: heard && !status.running, again: status.going().then_some(wait) }
     }
 
     /// A read-only, paged inventory of local tracks and their stored analyses.
@@ -67,7 +63,7 @@ impl Chilpa {
     pub fn analysis_inventory_for_run(&mut self, filter: &str, search: &str, offset: usize, run: i64) -> serde_json::Value {
         let running = self.analysis_status().running;
         let active: Vec<i64> = self.analysis.as_ref().map(|job| job.run_id()).into_iter()
-            .chain(self.mood_analysis.as_ref().map(|job| job.run_id())).filter(|id| *id > 0).collect();
+            .chain(self.moods.run_id()).filter(|id| *id > 0).collect();
         let Some(lib) = self.library() else {
             return serde_json::json!({"error": "The library could not be opened."});
         };
@@ -84,7 +80,7 @@ impl Chilpa {
                 "active": active,
                 "running":running,
                 "runs": runs.into_iter().map(|run| serde_json::json!({
-                    "id":run.id, "kind":if run.analyzer == chilpa_library::store::mood::ANALYZER { "mood" } else { "standard" },
+                    "id":run.id, "kind":if run.analyzer == chilpa_library::store::sonic::ANALYZER { "mood" } else { "standard" },
                     "version":run.version, "folder":run.folder, "started_at":run.started_at, "finished_at":run.finished_at,
                     "state":if run.state == "running" && !active.contains(&run.id) { "interrupted" } else { &run.state },
                     "total":run.total, "previous":run.previous, "processed":run.processed, "saved":run.saved,
@@ -125,7 +121,7 @@ impl Chilpa {
 
     /// The same, only for what is missing under `folder` when one is given.
     pub(crate) fn start_analysis_under(&mut self, folder: Option<String>) {
-        if self.analysis.is_some() || self.mood_analysis.is_some() {
+        if self.analysis.is_some() || self.moods.running() {
             self.now.error = chilpa_i18n::t("an analysis is already running");
             return;
         }
@@ -139,31 +135,6 @@ impl Chilpa {
         self.picture_sweep = crate::portraits::sweep(folder.clone().filter(|_| !looking));
         self.analysis_folder = folder;
         self.analysis_status = AnalysisStatus { running: true, ..AnalysisStatus::default() };
-    }
-
-    /// Generates Mood playlists from local audio without rerunning tempo analysis.
-    pub fn start_mood_analysis(&mut self) {
-        if self.analysis.is_some() || self.mood_analysis.is_some() {
-            self.now.error = chilpa_i18n::t("an analysis is already running");
-            return;
-        }
-        if !self.natives.is_native(chilpa_library::store::mood::ANALYZER) {
-            self.analysis_status = AnalysisStatus {
-                mood_requested: true,
-                last: chilpa_i18n::t("Install and enable the Mood plugin first."),
-                ..AnalysisStatus::default()
-            };
-            return;
-        }
-        self.mood_analysis = Some(crate::mood::start(
-            chilpa_library::Library::default_path(), None, self.natives.clone(),
-        ));
-        self.analysis_status = AnalysisStatus {
-            running: true,
-            mood_requested: true,
-            last: chilpa_i18n::t("Preparing Mood analysis"),
-            ..AnalysisStatus::default()
-        };
     }
 
     /// Analyzes what `folder` holds once the scan that runs now ends, or at
@@ -184,7 +155,7 @@ impl Chilpa {
         if let Some(j) = &self.analysis {
             j.cancel();
         }
-        if let Some(j) = &self.mood_analysis { j.cancel(); }
+        self.moods.cancel();
     }
 
     /// How the analysis is going.
@@ -226,66 +197,12 @@ impl Chilpa {
         if finished {
             let cancelled = self.analysis.as_ref().is_some_and(|job| job.is_cancelled());
             self.analysis = None;
-            if standard_done && !cancelled && self.natives.is_native(chilpa_library::store::mood::ANALYZER) {
-                self.mood_analysis = Some(crate::mood::start(
-                    chilpa_library::Library::default_path(),
-                    self.analysis_folder.take(),
-                    self.natives.clone(),
-                ));
-                self.analysis_status.running = true;
-                self.analysis_status.mood_requested = true;
-                self.analysis_status.last = chilpa_i18n::t("Preparing Mood analysis");
-            } else {
-                self.analysis_folder = None;
+            let folder = self.analysis_folder.take();
+            if standard_done && !cancelled {
+                self.start_moods_under(folder);
             }
         }
-        let mood_events = self.mood_analysis.as_ref().map(|job| job.poll()).unwrap_or_default();
-        let mut mood_finished = false;
-        for event in mood_events {
-            match event {
-                crate::mood::Progress::Skipped => {
-                    self.analysis_status.running = false;
-                    self.analysis_status.last = chilpa_i18n::t("Mood is off. Enable it in Mood models.");
-                    mood_finished = true;
-                }
-                crate::mood::Progress::Cancelled => {
-                    self.analysis_status.running = false;
-                    self.analysis_status.last = chilpa_i18n::t("Mood analysis cancelled.");
-                    mood_finished = true;
-                }
-                crate::mood::Progress::Counted { total } => {
-                    self.analysis_status.done = 0;
-                    self.analysis_status.total = total;
-                    self.analysis_status.last = chilpa_i18n::t("Analyzing Mood");
-                }
-                crate::mood::Progress::Advanced { done, total, title } => {
-                    self.analysis_status.done = done;
-                    self.analysis_status.total = total;
-                    self.analysis_status.last = format!("Mood · {title}");
-                }
-                crate::mood::Progress::Playlists => {
-                    self.analysis_status.playlists_updated = true;
-                    self.analysis_status.playlists_unseen = true;
-                }
-                crate::mood::Progress::Done { analyzed, failed, playlists } => {
-                    self.analysis_status.running = false;
-                    self.analysis_status.failed += failed;
-                    self.analysis_status.playlists_updated = true;
-                    self.analysis_status.last = chilpa_i18n::t_args("Mood: {} tracks analyzed, {} playlists updated",
-                        &[&analyzed.to_string(), &playlists.to_string()]);
-                    mood_finished = true;
-                }
-                crate::mood::Progress::Failed(error) => {
-                    self.analysis_status.running = false;
-                    self.analysis_status.last = chilpa_i18n::t_args("Mood analysis stopped: {}", &[&error]);
-                    self.now.error = chilpa_i18n::t_args("Mood analysis stopped: {}", &[&error]);
-                    mood_finished = true;
-                }
-            }
-        }
-        if mood_finished {
-            self.mood_analysis = None;
-        }
+        self.advance_moods();
         self.analysis_status.pictures = self.picture_sweep.as_ref().map(|sweep| sweep.progress())
             .filter(|progress| progress.running).map(|progress| (progress.done, progress.total));
         &self.analysis_status
@@ -334,7 +251,7 @@ impl Chilpa {
     pub(crate) fn library_maintenance(&mut self, key: &str) -> Option<String> {
         match key {
             "library.mood.generate" => {
-                if self.mood_analysis.is_some() {
+                if self.moods.running() && self.analysis_status().running {
                     self.cancel_analysis();
                     Some(String::new())
                 } else if self.analysis.is_some() {

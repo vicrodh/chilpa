@@ -13,7 +13,7 @@ mod reader;
 use pack::{pack, Word};
 
 use crate::Chilpa;
-use chilpa_library::store::mood::ANALYZER;
+use chilpa_library::store::sonic::ANALYZER;
 use chilpa_library::store::tags::{SourceItem, Tag, TagRule, GROUPS, MOOD_WORDS};
 use serde_json::{json, Value};
 
@@ -402,7 +402,7 @@ impl Chilpa {
             .into_iter()
             .find(|(id, _)| id == ANALYZER);
         let running = self.natives.is_native(ANALYZER) || analyzer_running_in_tests();
-        let analyzed = self.library().and_then(|lib| lib.mood_analyzed_count().ok()).unwrap_or(0);
+        let analyzed = self.library().and_then(|lib| lib.sonic_shown().ok().flatten().and_then(|model| lib.sonic_count(&model).ok())).unwrap_or(0) as i64;
         let state = match installed {
             None if !running => "absent",
             Some((_, false)) => "off",
@@ -413,20 +413,19 @@ impl Chilpa {
         (state, analyzed)
     }
 
-    /// The mood words the analyzer would give the tracks, by the library's
-    /// own thresholds, that not all of them carry yet.
+    /// The words of the moods the tracks are in, that not all of them carry
+    /// yet.
     pub(crate) fn mood_words_for(&mut self, tracks: &[i64]) -> Vec<String> {
         if tracks.is_empty() {
             return Vec::new();
         }
         let Some(lib) = self.library() else { return Vec::new() };
-        let scores = lib.mood_scores().unwrap_or_default();
+        let moods = chilpa_sonic::moods_of(lib, tracks).unwrap_or_default();
         let members = lib.word_members().unwrap_or_default();
-        let wanted: std::collections::HashSet<i64> = tracks.iter().copied().collect();
-        let mut keys: Vec<String> = chilpa_library::store::tags::mood_suggestions(&scores, &members)
+        let mut keys: Vec<String> = moods
             .into_iter()
-            .filter(|found| wanted.contains(&found.track))
-            .map(|found| found.tag_key)
+            .filter(|(track, key)| !members.get(*key).is_some_and(|tagged| tagged.contains(track)))
+            .map(|(_, key)| key.to_string())
             .collect();
         keys.sort_by_key(|key| MOOD_WORDS.iter().position(|(known, _, _)| known == key));
         keys.dedup();

@@ -830,14 +830,14 @@ msgstr "分析清單"
 msgid "Analyze"
 msgstr "分析"
 
+msgid "Analyze moods"
+msgstr "分析心情"
+
 msgid "Analyze the library"
 msgstr "分析音樂庫"
 
 msgid "Analyze the new music too?"
 msgstr "也要分析新音樂嗎？"
-
-msgid "Analyzes local files and puts the results in Playlists > Mood."
-msgstr "分析本機檔案，並將結果放在「播放清單 > 心情」。"
 
 msgid "Analyzing"
 msgstr "分析中"
@@ -3982,12 +3982,6 @@ msgstr "噪聲門／擴展器臨界值"
 msgid "Gate below threshold"
 msgstr "低於臨界值時啟用噪聲門"
 
-msgid "Generate"
-msgstr "產生"
-
-msgid "Generate Mood playlists"
-msgstr "產生心情播放清單"
-
 msgid "Generate a color theme from your system wallpaper or a custom image"
 msgstr "從您的系統桌布或自訂圖片產生色彩主題"
 
@@ -5140,6 +5134,9 @@ msgstr "聆聽統計"
 msgid "Listening time"
 msgstr "聆聽時間"
 
+msgid "Listens to local files in the background. Tags and infinite play use what it hears."
+msgstr "在背景聆聽本機檔案。標籤與無限播放會使用分析結果。"
+
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "清單與播放使用每個檔案本身的標籤。關閉時，Chilpa 會繼續讀取已寫入的附屬檔案。"
 
@@ -5620,8 +5617,12 @@ msgstr "心情分析待處理"
 msgid "Mood stored"
 msgstr "心情分析已儲存"
 
-msgid "Mood: {} tracks analyzed, {} playlists updated"
-msgstr "心情：已分析 {} 首曲目，已更新 {} 個播放清單"
+msgid "Mood was turned off or removed."
+msgstr "「心情」外掛已停用或移除。"
+
+msgid "Mood: {} track analyzed"
+msgid_plural "Mood: {} tracks analyzed"
+msgstr[0] "心情：已分析 {} 首曲目"
 
 msgid "More"
 msgstr "更多"
@@ -9201,6 +9202,9 @@ msgstr "部分來源沒有回應"
 msgid "Some tracks come from your sources"
 msgstr "部分曲目來自您的來源"
 
+msgid "Something broke in the analysis. The log says what."
+msgstr "分析時發生問題，詳情請見記錄。"
+
 msgid "Sonata"
 msgstr "奏鳴曲"
 
@@ -9914,6 +9918,9 @@ msgstr "無法讀取音樂庫：{}"
 
 msgid "The library could not be updated"
 msgstr "無法更新音樂庫"
+
+msgid "The library could not be written: {}"
+msgstr "無法寫入音樂庫：{}"
 
 msgid "The library entry changed while metadata was being edited."
 msgstr "編輯中繼資料期間，音樂庫項目已發生變更。"

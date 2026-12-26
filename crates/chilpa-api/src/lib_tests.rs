@@ -165,15 +165,3 @@ fn what_does_not_exist_fails_with_a_message_for_the_ui() {
     let track = TrackRef { source: SourceId::local(), external_id: "1".into() };
     assert!(matches!(chilpa.dispatch(Command::Play(track)), Event::Failed { .. }));
 }
-
-#[test]
-fn the_playlists_are_read_again_each_time_an_analysis_makes_them_and_once() {
-    let mut api = Chilpa::new();
-    api.analysis_status = AnalysisStatus { running: true, playlists_updated: true, playlists_unseen: true, ..Default::default() };
-    let look = api.look_at_analysis(true);
-    assert!(look.playlists && !look.ended, "while the analysis goes on");
-    assert!(!api.look_at_analysis(true).playlists);
-    api.analysis_status.running = false;
-    let look = api.look_at_analysis(true);
-    assert!(look.ended && !look.playlists, "nothing was made since");
-}
