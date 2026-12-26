@@ -88,6 +88,9 @@ mod tests {
         std::fs::write(&picked, b"not a picture").unwrap();
         assert!(!api.choose_label_logo("Blue Note", Some(&picked)));
         assert_eq!(api.now.error, chilpa_i18n::t("That file is not a JPEG, PNG or WebP image"));
+        image::RgbImage::new(8193, 1).save_with_format(&picked, image::ImageFormat::Png).unwrap();
+        assert!(!api.choose_label_logo("Blue Note", Some(&picked)));
+        assert_eq!(api.now.error, chilpa_i18n::t("The image is too large"));
         assert_eq!((api.artwork_rev(), PathBuf::from(api.label_logo("Blue Note"))), (before + 1, logo));
 
         assert!(api.choose_label_logo("Blue Note", None));

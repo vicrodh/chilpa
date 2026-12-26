@@ -1,5 +1,6 @@
 //! A logo comes on a transparent ground, and is drawn on any theme.
-use image::{imageops, DynamicImage, ImageReader, Limits, Rgb, RgbImage, RgbaImage};
+use crate::Refused;
+use image::{imageops, DynamicImage, ImageError, ImageReader, Limits, Rgb, RgbImage, RgbaImage};
 use std::io::Cursor;
 
 /// The size kept: what a high-density screen draws of the largest place.
@@ -14,23 +15,24 @@ const DARK: [u8; 3] = [24, 24, 27];
 
 /// The logo as a JPEG, whole and centred on a light ground, or on a dark one
 /// when it is drawn in white; `None` when it is not a picture that can be read.
-pub fn grounded(bytes: &[u8]) -> Option<Vec<u8>> { kept_at(bytes, 1) }
+pub fn grounded(bytes: &[u8]) -> Option<Vec<u8>> { kept_at(bytes, 1).ok() }
 
 /// The same for one the listener chose, which they may view whole: as many
-/// times larger as its own pixels fill.
-pub fn grounded_large(bytes: &[u8]) -> Option<Vec<u8>> { kept_at(bytes, LARGEST) }
+/// times larger as its own pixels fill. They are told why it cannot be.
+pub fn grounded_large(bytes: &[u8]) -> Result<Vec<u8>, Refused> { kept_at(bytes, LARGEST) }
 
-fn kept_at(bytes: &[u8], largest: u32) -> Option<Vec<u8>> {
-    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
+fn kept_at(bytes: &[u8], largest: u32) -> Result<Vec<u8>, Refused> {
+    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|_| Refused::Unreadable)?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(8192);
     limits.max_image_height = Some(8192);
     limits.max_alloc = Some(128 * 1024 * 1024);
     reader.limits(limits);
-    let field = drawn(reader.decode().ok()?, largest)?;
+    let logo = reader.decode().map_err(|error| if matches!(error, ImageError::Limits(_)) { Refused::TooLarge } else { Refused::Unreadable })?;
+    let field = drawn(logo, largest).ok_or(Refused::Unreadable)?;
     let mut jpeg = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90).encode_image(&field).ok()?;
-    Some(jpeg)
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90).encode_image(&field).map_err(|_| Refused::Unreadable)?;
+    Ok(jpeg)
 }
 
 fn drawn(logo: DynamicImage, largest: u32) -> Option<RgbImage> {

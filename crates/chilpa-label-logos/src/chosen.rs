@@ -3,7 +3,7 @@
 //! and what is found by itself never touches them.
 use crate::ground;
 use rusqlite::{params, Connection, OptionalExtension as _};
-use std::{hash::{Hash, Hasher}, io::Read as _, path::{Path, PathBuf}, sync::Mutex, time::Duration};
+use std::{fs::File, hash::{Hash, Hasher}, io::{Read as _, Seek as _, SeekFrom, Write as _}, path::{Path, PathBuf}, sync::Mutex, time::Duration};
 
 /// A logo is a small picture; past this it is something else.
 const LARGEST: u64 = 32 * 1024 * 1024;
@@ -23,17 +23,23 @@ pub enum Refused { Unreadable, TooLarge, NotAPicture, NotKept }
 
 /// The pictures and the small database that says whose each one is, in one
 /// folder. Nothing is created before the first choice.
-pub struct Chosen { folder: PathBuf, db: Mutex<Option<Connection>> }
+pub struct Chosen { folder: PathBuf, store: Mutex<Store> }
+
+/// The database once it is open, and whether its last use failed.
+#[derive(Default)]
+struct Store { db: Option<Connection>, failing: bool }
 
 impl Chosen {
-    pub fn new(folder: PathBuf) -> Self { Self { folder, db: Mutex::new(None) } }
+    pub fn new(folder: PathBuf) -> Self { Self { folder, store: Mutex::default() } }
 
     /// What the listener decided about the label, if anything.
     pub fn get(&self, name: &str) -> Option<Choice> {
-        match self.said(name)? {
-            file if file.is_empty() => Some(Choice::Removed),
-            // One deleted behind Chilpa's back is as none chosen.
-            file => Some(self.folder.join(file)).filter(|path| path.is_file()).map(Choice::Logo),
+        match self.said(name) {
+            // They may have taken it away: none is shown, rather than one they did not want.
+            Err(_) => Some(Choice::Removed),
+            Ok(file) if file.as_deref() == Some("") => Some(Choice::Removed),
+            // One deleted or cut short behind Chilpa's back is as none chosen.
+            Ok(file) => file.map(|file| self.folder.join(file)).filter(|path| whole(path)).map(Choice::Logo),
         }
     }
 
@@ -41,18 +47,14 @@ impl Chosen {
     /// Whether it changed.
     pub fn choose(&self, name: &str, picked: &Path) -> Result<bool, Refused> {
         if key(name).is_empty() { return Ok(false); }
-        let logo = ground::grounded_large(&read(picked)?).ok_or(Refused::Unreadable)?;
+        let logo = ground::grounded_large(&read(picked)?)?;
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         logo.hash(&mut hasher);
         let file = format!("{:016x}.jpg", hasher.finish());
         let path = self.folder.join(&file);
-        if path.is_file() { return self.say(name, Some(&file)); }
-        let part = path.with_extension("part");
-        let written = std::fs::create_dir_all(&self.folder).and_then(|()| std::fs::write(&part, &logo)).and_then(|()| std::fs::rename(&part, &path));
-        if written.is_err() {
-            let _ = std::fs::remove_file(&part);
-            return Err(Refused::NotKept);
-        }
+        // Compared, and not only looked for: a damaged one is written again.
+        if std::fs::read(&path).is_ok_and(|kept| kept == logo) { return self.say(name, Some(&file)); }
+        self.write(&path, &logo).map_err(|_| Refused::NotKept)?;
         // The file is new, so the label shows something else even if its name was already written.
         self.say(name, Some(&file)).map(|_| true).inspect_err(|_| self.drop_unused(&file))
     }
@@ -65,42 +67,74 @@ impl Chosen {
 
     /// Leaves the label as one never decided about: its logo may be looked
     /// for. Whether it changed.
-    pub fn forget(&self, name: &str) -> Result<bool, Refused> {
-        if !self.index().exists() { return Ok(false); }
-        self.say(name, None)
+    pub fn forget(&self, name: &str) -> Result<bool, Refused> { self.say(name, None) }
+
+    /// The picture is on the disk before it has its name, and the name before
+    /// a row says it: a power cut leaves the one before or this one, whole.
+    fn write(&self, path: &Path, logo: &[u8]) -> std::io::Result<()> {
+        std::fs::create_dir_all(&self.folder)?;
+        let part = path.with_extension("part");
+        let synced = File::create(&part).and_then(|mut file| file.write_all(logo).and_then(|()| file.sync_all()));
+        #[cfg(test)]
+        step("picture synced");
+        synced.and_then(|()| std::fs::rename(&part, path)).inspect_err(|_| { let _ = std::fs::remove_file(&part); })?;
+        #[cfg(test)]
+        step("picture named");
+        // Not every system syncs a folder; without it, the worst is a row whose picture is missing.
+        let _ = File::open(&self.folder).and_then(|folder| folder.sync_all());
+        #[cfg(test)]
+        step("folder synced");
+        Ok(())
     }
 
     fn index(&self) -> PathBuf { self.folder.join("logos.db") }
 
     fn with<T>(&self, work: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> rusqlite::Result<T> {
-        let mut db = self.db.lock().unwrap_or_else(|error| error.into_inner());
+        let mut store = self.store.lock().unwrap_or_else(|error| error.into_inner());
+        let done = self.opened(&mut store.db).and_then(work);
+        if let Err(error) = &done {
+            // Every card in sight reads it: told once, until it answers again.
+            if !store.failing {
+                eprintln!("chilpa-label-logos: the logos the listener chose could not be read or written: {error}");
+                #[cfg(test)]
+                step("failure logged");
+            }
+        }
+        store.failing = done.is_err();
+        done
+    }
+
+    fn opened<'a>(&self, db: &'a mut Option<Connection>) -> rusqlite::Result<&'a Connection> {
         if db.is_none() {
             let _ = std::fs::create_dir_all(&self.folder);
             let opened = Connection::open(self.index())?;
             opened.busy_timeout(Duration::from_millis(250))?;
-            opened.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -512;
+            // FULL: a row lasts from the moment it is written, for the picture it replaces is deleted next.
+            opened.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA cache_size = -512;
                 CREATE TABLE IF NOT EXISTS logos(name TEXT PRIMARY KEY, file TEXT NOT NULL) WITHOUT ROWID;")?;
             *db = Some(opened);
         }
-        work(db.as_ref().expect("it was just opened"))
+        Ok(db.as_ref().expect("it was just opened"))
     }
 
     /// The file written for the label, empty when its logo was taken away.
-    fn said(&self, name: &str) -> Option<String> {
+    fn said(&self, name: &str) -> rusqlite::Result<Option<String>> {
         // Nothing is created for who never chose one.
-        if !self.index().exists() { return None; }
-        self.with(|db| db.prepare_cached("SELECT file FROM logos WHERE name = ?1")?.query_row([key(name)], |row| row.get(0)).optional()).ok()?
+        if matches!(self.index().try_exists(), Ok(false)) { return Ok(None); }
+        self.with(|db| db.prepare_cached("SELECT file FROM logos WHERE name = ?1")?.query_row([key(name)], |row| row.get(0)).optional())
     }
 
     /// Writes the label's file, or takes its row away; the picture it had goes
     /// when no label shows it any more. Whether it changed.
     fn say(&self, name: &str, file: Option<&str>) -> Result<bool, Refused> {
-        let before = self.said(name);
+        let before = self.said(name).map_err(|_| Refused::NotKept)?;
         if before.as_deref() == file { return Ok(false); }
         self.with(|db| match file {
             Some(file) => db.execute("INSERT OR REPLACE INTO logos(name, file) VALUES (?1, ?2)", params![key(name), file]),
             None => db.execute("DELETE FROM logos WHERE name = ?1", [key(name)]),
         }).map_err(|_| Refused::NotKept)?;
+        #[cfg(test)]
+        step("row written");
         if let Some(before) = before { self.drop_unused(&before); }
         Ok(true)
     }
@@ -108,16 +142,25 @@ impl Chosen {
     fn drop_unused(&self, file: &str) {
         if file.is_empty() { return; }
         let used = self.with(|db| db.query_row("SELECT EXISTS(SELECT 1 FROM logos WHERE file = ?1)", [file], |row| row.get::<_, bool>(0)));
-        if matches!(used, Ok(false)) { let _ = std::fs::remove_file(self.folder.join(file)); }
+        if !matches!(used, Ok(false)) { return; }
+        let _ = std::fs::remove_file(self.folder.join(file));
+        #[cfg(test)]
+        step("old picture deleted");
     }
 }
 
 /// Two spellings of a label that differ in capitals are one, as in the list.
 fn key(name: &str) -> String { name.trim().to_lowercase() }
 
+/// Whether a kept picture is there to its last byte: a JPEG ends with a mark.
+fn whole(path: &Path) -> bool {
+    let mut end = [0; 2];
+    File::open(path).and_then(|mut file| { file.seek(SeekFrom::End(-2))?; file.read_exact(&mut end) }).is_ok() && end == [0xff, 0xd9]
+}
+
 /// The bytes of a picture of a kind the window draws.
 fn read(picked: &Path) -> Result<Vec<u8>, Refused> {
-    let file = std::fs::File::open(picked).map_err(|_| Refused::Unreadable)?;
+    let file = File::open(picked).map_err(|_| Refused::Unreadable)?;
     let mut bytes = Vec::new();
     file.take(LARGEST + 1).read_to_end(&mut bytes).map_err(|_| Refused::Unreadable)?;
     if bytes.len() as u64 > LARGEST { return Err(Refused::TooLarge); }
@@ -126,6 +169,12 @@ fn read(picked: &Path) -> Result<Vec<u8>, Refused> {
         _ => Err(Refused::NotAPicture),
     }
 }
+
+// What was done, in its order: no test sees what a power cut would leave.
+#[cfg(test)]
+thread_local!(static STEPS: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) });
+#[cfg(test)]
+fn step(done: &'static str) { STEPS.with_borrow_mut(|steps| steps.push(done)); }
 
 #[cfg(test)]
 mod tests {
@@ -209,6 +258,80 @@ mod tests {
         assert_eq!(chosen.choose("One", &large), Err(Refused::TooLarge));
         assert_eq!(chosen.choose("  ", &large), Ok(false), "no label, nothing to keep");
         assert_eq!(chosen.get("One"), before);
+    }
+
+    #[test]
+    fn a_picture_over_the_limits_is_said_to_be_too_large() {
+        let temp = tempfile::tempdir().unwrap();
+        let chosen = Chosen::new(temp.path().join("logos"));
+        for format in [ImageFormat::Png, ImageFormat::Jpeg, ImageFormat::WebP] {
+            let wide = temp.path().join("wide");
+            image::RgbImage::new(8193, 1).save_with_format(&wide, format).unwrap();
+            assert_eq!(chosen.choose("One", &wide), Err(Refused::TooLarge), "{format:?}");
+        }
+        // Within the sides, and more pixels than are read at once.
+        let heavy = temp.path().join("heavy");
+        image::RgbImage::new(16, 16).save_with_format(&heavy, ImageFormat::Jpeg).unwrap();
+        let mut bytes = std::fs::read(&heavy).unwrap();
+        let frame = bytes.windows(2).position(|pair| pair == [0xff, 0xc0]).unwrap();
+        bytes[frame + 5..frame + 9].copy_from_slice(&[0x1f, 0x40, 0x1f, 0x40]);
+        std::fs::write(&heavy, bytes).unwrap();
+        assert_eq!(chosen.choose("One", &heavy), Err(Refused::TooLarge));
+    }
+
+    #[test]
+    fn a_damaged_copy_is_not_shown_and_choosing_the_picture_again_repairs_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("logos");
+        let chosen = Chosen::new(folder.clone());
+        let picked = picture(temp.path(), "picked.png", 60, 20, [200, 0, 0, 255]);
+        chosen.choose("One", &picked).unwrap();
+        chosen.choose("Two", &picked).unwrap();
+        let kept = shown(&chosen, "One");
+        let whole = std::fs::read(&kept).unwrap();
+        for damaged in [&whole[..whole.len() / 2], &[], &vec![0; whole.len()]] {
+            std::fs::write(&kept, damaged).unwrap();
+            assert_eq!(chosen.get("One"), None, "{} bytes", damaged.len());
+            assert_eq!(chosen.choose("One", &picked), Ok(true), "the page has to read it again");
+            assert_eq!(std::fs::read(shown(&chosen, "One")).unwrap(), whole);
+            assert_eq!(shown(&chosen, "Two"), kept, "whoever shares it has it back too");
+            assert_eq!(chosen.choose("One", &picked), Ok(false));
+        }
+        // Damage that its ends do not tell.
+        let mut spoiled = whole.clone();
+        spoiled[whole.len() / 2] ^= 0xff;
+        std::fs::write(&kept, &spoiled).unwrap();
+        assert_eq!(chosen.choose("One", &picked), Ok(true));
+        assert_eq!(std::fs::read(&kept).unwrap(), whole);
+        assert_eq!(pictures(&folder), 1);
+    }
+
+    #[test]
+    fn a_picture_is_on_the_disk_before_its_row_and_the_one_it_replaces_goes_last() {
+        let temp = tempfile::tempdir().unwrap();
+        let chosen = Chosen::new(temp.path().join("logos"));
+        chosen.choose("One", &picture(temp.path(), "red.png", 60, 20, [200, 0, 0, 255])).unwrap();
+        STEPS.take();
+        chosen.choose("One", &picture(temp.path(), "blue.png", 60, 20, [0, 0, 200, 255])).unwrap();
+        assert_eq!(STEPS.take(), ["picture synced", "picture named", "folder synced", "row written", "old picture deleted"]);
+        // FULL: a row is on the disk when it is written, and not only at the next checkpoint.
+        assert_eq!(chosen.with(|db| db.query_row("PRAGMA synchronous", [], |row| row.get::<_, i64>(0))), Ok(2));
+    }
+
+    #[test]
+    fn a_store_that_cannot_be_read_brings_no_logo_back() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("logos");
+        Chosen::new(folder.clone()).remove("Blue Note").unwrap();
+        for entry in std::fs::read_dir(&folder).unwrap() { std::fs::remove_file(entry.unwrap().path()).unwrap(); }
+        std::fs::write(folder.join("logos.db"), b"not a database, and long enough to be read as one".repeat(20)).unwrap();
+        let chosen = Chosen::new(folder);
+        assert_eq!(chosen.get("Blue Note"), Some(Choice::Removed));
+        assert_eq!(chosen.forget("Blue Note"), Err(Refused::NotKept));
+        assert_eq!(chosen.remove("Blue Note"), Err(Refused::NotKept));
+        assert_eq!(chosen.choose("Blue Note", &picture(temp.path(), "red.png", 60, 20, [200, 0, 0, 255])), Err(Refused::NotKept));
+        assert_eq!(chosen.get("Blue Note"), Some(Choice::Removed));
+        assert_eq!(STEPS.take().into_iter().filter(|step| *step == "failure logged").count(), 1, "once, and not for every card");
     }
 
     #[test]
