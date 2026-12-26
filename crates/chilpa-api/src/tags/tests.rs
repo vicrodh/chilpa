@@ -103,6 +103,8 @@ fn with_the_analyzer_its_words_are_offered_and_taken() {
     assert_eq!(parsed(api.tags_mood_state_json())["state"], json!("setup"), "running, nothing analyzed yet");
     hear(&mut api, 7, [0.1, 0.1, 0.95, 0.1, 0.1, 0.1]);
     hear(&mut api, 8, [0.1; 6]);
+    let moods = std::collections::HashMap::from([(7, "mood.relaxed")]);
+    api.library().unwrap().set_sonic_moods(&chilpa_library::store::sonic::Model::new("model", 1), &moods, &[]).unwrap();
     assert_eq!(parsed(api.tags_mood_state_json()), json!({"state": "ready", "analyzed": 2}));
     let word = entry(&mut api, "tracks", "[7]", &chilpa_i18n::t("Relaxed"));
     assert_eq!(word["act"], json!("tags:word:mood.relaxed"));

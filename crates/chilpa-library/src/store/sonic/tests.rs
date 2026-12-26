@@ -113,7 +113,7 @@ fn used(lib: &Library) -> Vec<i64> {
     let mut heard = Vec::new();
     lib.sonic_vectors(&first(), |track, _| heard.push(track)).unwrap();
     heard.sort_unstable();
-    let scored: Vec<i64> = lib.sonic_scored(&first()).unwrap().iter().map(|s| s.recording.track).collect();
+    let scored: Vec<i64> = lib.sonic_scored(&first()).unwrap().iter().map(|s| s.track).collect();
     let one_by_one: Vec<i64> = lib.sonic_vectors_of(&first(), &[1, 2]).unwrap().into_iter().map(|(track, _)| track).collect();
     assert_eq!((&scored, &one_by_one), (&heard, &heard));
     assert_eq!((lib.sonic_count(&first()).unwrap(), lib.analysis_inventory(1, "mood", "", 0).unwrap().mood), (heard.len(), heard.len()));
@@ -203,9 +203,8 @@ fn what_is_shown_is_of_the_model_the_moods_were_made_from() {
 fn moods_worked_out_before_a_rejection_are_not_written() {
     let lib = by(&["A"]);
     hear(&lib, 1, &first());
-    let recording = lib.recordings_of(&[1]).unwrap().remove(0);
     let before = lib.sonic_rejections().unwrap();
-    lib.reject_sonic("mood.sad", &recording, &[1]).unwrap();
+    lib.reject_sonic("mood.sad", 1, &[1]).unwrap();
     assert_eq!(lib.set_sonic_moods(&first(), &HashMap::from([(1, "mood.sad")]), &before).unwrap(), None);
     assert!(lib.sonic_moods().unwrap().is_empty());
 }
@@ -236,7 +235,7 @@ fn counting_and_reading_scores_do_not_pass_through_the_vectors() {
         playable!("t"), " AND ", same_music!("r", "t"));
     for sql in [
         format!("SELECT count(*) {joined}"),
-        format!("SELECT {}, r.happy, r.sad, r.relaxed, r.aggressive, r.party, r.danceability {joined} ORDER BY r.track_id", copies::COLUMNS),
+        format!("SELECT r.track_id, r.happy, r.sad, r.relaxed, r.aggressive, r.party, r.danceability {joined} ORDER BY r.track_id"),
         "SELECT model, version FROM sonic_results GROUP BY model, version ORDER BY count(*) DESC, max(analyzed_at) DESC LIMIT 1".into(),
         "SELECT model, version, max(analyzed_at) FROM sonic_results HAVING count(*) > 0".into(),
         concat!("SELECT t.id FROM tracks t WHERE NOT EXISTS (SELECT 1 FROM sonic_results r INDEXED BY sonic_results_scores WHERE r.track_id = t.id AND r.model = 'a' AND r.version = 1 AND ",

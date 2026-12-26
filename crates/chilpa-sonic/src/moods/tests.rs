@@ -41,6 +41,8 @@ fn before_any_pass_works_them_out_the_moods_come_from_what_was_analyzed() {
     shelf.stand_out(2, 50);
     assert_eq!(shelf.number("SELECT count(*) FROM sonic_moods"), 0);
     assert_eq!(tracks(&shelf, "mood.sad"), sad);
+    assert!(moods_of(&shelf.library, &[sad[0]]).unwrap().is_empty(), "a menu does not wait for that");
+    assert!(settle_first(&shelf.library).unwrap());
     assert_eq!(moods_of(&shelf.library, &[sad[0]]).unwrap(), HashMap::from([(sad[0], "mood.sad")]));
 }
 
@@ -141,27 +143,6 @@ fn a_recording_is_in_a_mood_once_by_its_best_copy_and_with_how_many_there_are() 
     assert_eq!(shown[1], Entry { track: sad[1], copies: 1 });
 }
 
-#[test]
-fn copies_are_told_by_a_real_code_or_by_their_names_and_never_by_length_alone() {
-    let mut shelf = Shelf::new();
-    let mut pair = |set: &str| {
-        let (a, b) = (shelf.track("A"), shelf.track("B"));
-        shelf.set(&format!("UPDATE tracks SET duration_ms = 200000; UPDATE tracks SET {set}"));
-        shelf.set(&format!("UPDATE tracks SET duration_ms = duration_ms + 5000 WHERE id = {b}"));
-        let rows = shelf.library.recordings_of(&[a, b]).unwrap();
-        let mut one = Recordings::default();
-        one.place(&rows[0]);
-        shelf.set("DELETE FROM tracks");
-        one.find(&rows[1]).is_some()
-    };
-    assert!(pair("isrc = 'GBAAA0000001'"), "five seconds apart with one code");
-    assert!(!pair("isrc = 'PMEDIA'"), "a word a store writes on every file");
-    assert!(pair("recording_mbid = '698d6608-3a33-44fd-b475-01500c04678d'"));
-    assert!(!pair("title = 'Same', artist = 'Same'"), "five seconds is too much for names");
-    assert!(!pair("isrc = 'GBAAA0000001', duration_ms = id * 20000"), "one code on two songs");
-    assert!(!pair("title = '', artist = ''"));
-}
-
 /// "Not this one".
 #[test]
 fn what_is_turned_down_stays_out_through_a_new_version_and_a_new_scan_until_undone() {
@@ -226,7 +207,7 @@ fn play_shuffles_and_no_artist_fills_a_stretch() {
     // One with too many for that still plays whole.
     let alone: Vec<(i64, String)> = (0..40).map(|id| (id, "One".into())).collect();
     assert_eq!(order::shuffled(&alone, 1).len(), 40);
-    assert!(order::shuffled(&[], 1).is_empty());
+    assert!(order::shuffled::<String>(&[], 1).is_empty());
 }
 
 #[test]

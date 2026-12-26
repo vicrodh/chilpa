@@ -5,9 +5,9 @@
 //! read only while the track still has that music, told by its length, and
 //! everything shown comes from one version of one model: `sonic_shown`.
 
-pub mod copies;
 pub mod moods;
 pub mod pending;
+pub mod played;
 pub mod vector;
 
 use super::{now_unix, Library};
@@ -72,28 +72,29 @@ impl Model {
 }
 
 /// An analyzed track as the moods are worked out from it, without its vector.
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Scored {
-    pub recording: copies::Recording,
+    pub track: i64,
     /// Happy, sad, relaxed, aggressive, party and danceability.
     pub scores: [f32; 6],
 }
 
 impl Library {
-    /// The model whose results are shown: the one the moods were last made
-    /// from, or the one with the most results before they were.
+    /// The model whose results are shown: the one the moods were last worked
+    /// out from, or the one with the most results before they were.
     pub fn sonic_shown(&self) -> rusqlite::Result<Option<Model>> {
-        let model = |row: &rusqlite::Row<'_>| Ok(Model { name: row.get(0)?, version: row.get(1)? });
-        let made = self.db.query_row(
-            "SELECT m.model, m.version FROM sonic_moods m
-             WHERE EXISTS (SELECT 1 FROM sonic_results r WHERE r.track_id = m.track_id AND r.model = m.model AND r.version = m.version) LIMIT 1",
-            [], model).optional()?;
-        if made.is_some() {
-            return Ok(made);
+        if let Some(model) = self.sonic_shelf()? {
+            return Ok(Some(model));
         }
         self.db.query_row(
             "SELECT model, version FROM sonic_results GROUP BY model, version ORDER BY count(*) DESC, max(analyzed_at) DESC LIMIT 1",
-            [], model).optional()
+            [], |row| Ok(Model { name: row.get(0)?, version: row.get(1)? })).optional()
+    }
+
+    /// The model the moods were worked out from, whatever came of it. `None`
+    /// before they ever were.
+    pub fn sonic_shelf(&self) -> rusqlite::Result<Option<Model>> {
+        self.db.prepare_cached("SELECT model, version FROM sonic_shelf")?.query_row([], |row| Ok(Model { name: row.get(0)?, version: row.get(1)? })).optional()
     }
 
     /// The model that heard a track last.
@@ -112,18 +113,14 @@ impl Library {
 
     /// The scores of those tracks, by track id. The vectors stay on disk.
     pub fn sonic_scored(&self, model: &Model) -> rusqlite::Result<Vec<Scored>> {
-        let mut stmt = self.db.prepare(&format!(
-            "SELECT {}, r.happy, r.sad, r.relaxed, r.aggressive, r.party, r.danceability
+        let mut stmt = self.db.prepare(concat!(
+            "SELECT r.track_id, r.happy, r.sad, r.relaxed, r.aggressive, r.party, r.danceability
              FROM sonic_results r INDEXED BY sonic_results_scores CROSS JOIN tracks t ON t.id = r.track_id
-             WHERE r.model = ?1 AND r.version = ?2 AND {} AND {} ORDER BY r.track_id",
-            copies::COLUMNS, playable!("t"), same_music!("r", "t")))?;
-        let rows = stmt.query_map(params![model.name, model.version], |row| {
-            let at = copies::WIDTH;
-            Ok(Scored {
-                recording: copies::Recording::read(row)?,
-                scores: [row.get(at)?, row.get(at + 1)?, row.get(at + 2)?, row.get(at + 3)?, row.get(at + 4)?, row.get(at + 5)?],
-            })
-        })?;
+             WHERE r.model = ?1 AND r.version = ?2 AND ", playable!("t"), " AND ", same_music!("r", "t"), " ORDER BY r.track_id"))?;
+        let rows = stmt.query_map(params![model.name, model.version], |row| Ok(Scored {
+            track: row.get(0)?,
+            scores: [row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?],
+        }))?;
         rows.collect()
     }
 
@@ -199,6 +196,7 @@ impl Library {
         for table in ["sonic_moods", "sonic_failures", "sonic_results"] {
             self.delete_in_batches(table, "1", [])?;
         }
+        self.db.execute("DELETE FROM sonic_shelf", [])?;
         Ok(())
     }
 

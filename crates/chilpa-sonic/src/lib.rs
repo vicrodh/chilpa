@@ -21,10 +21,9 @@ mod fixtures;
 mod job;
 mod moods;
 mod order;
-mod recordings;
 mod standing;
 
-pub use alike::{like, like_seeds, Alike};
+pub use alike::{like, like_seeds, nearest, Alike, Near, Nearest};
 pub use analyzer::{Analyzer, Fault};
 pub use chilpa_library::store::sonic::pending::Scope;
 pub use job::{Ask, Job, Pace, Progress};

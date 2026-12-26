@@ -1,6 +1,7 @@
 //! The order a mood plays in.
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::hash::Hash;
 
 /// In any `WINDOW` tracks in a row, at most this many by one artist.
 const PER_ARTIST: usize = 4;
@@ -21,18 +22,18 @@ impl Random {
 
 /// `tracks`, each with its artist, shuffled so that no artist fills a stretch.
 /// When one has too many for that, what is left of them goes at the end.
-pub(crate) fn shuffled(tracks: &[(i64, String)], seed: u64) -> Vec<i64> {
+pub(crate) fn shuffled<Artist: Eq + Hash>(tracks: &[(i64, Artist)], seed: u64) -> Vec<i64> {
     let mut random = Random(seed);
     let mut order: Vec<usize> = (0..tracks.len()).collect();
     for at in (1..order.len()).rev() {
         order.swap(at, random.below(at + 1));
     }
     // Each artist's tracks, by their place in the shuffle.
-    let mut numbers: HashMap<&str, usize> = HashMap::new();
+    let mut numbers: HashMap<&Artist, usize> = HashMap::new();
     let mut waiting: Vec<VecDeque<usize>> = Vec::new();
     for (place, at) in order.iter().enumerate() {
         let next = waiting.len();
-        let artist = *numbers.entry(tracks[*at].1.as_str()).or_insert(next);
+        let artist = *numbers.entry(&tracks[*at].1).or_insert(next);
         if artist == next {
             waiting.push(VecDeque::new());
         }

@@ -1,6 +1,5 @@
 //! What the analyzer has still to hear, and what it could not.
 
-use super::copies::name_key;
 use super::{playable, same_file, same_music, Library, Model};
 use crate::store::now_unix;
 use rusqlite::{params, OptionalExtension};
@@ -75,6 +74,11 @@ pub struct Counts {
     pub total: usize,
     /// Tracks of servers, which are not analyzed.
     pub on_servers: usize,
+}
+
+/// An artist as told apart from another's, to take turns.
+fn name_key(name: &str) -> String {
+    name.trim().to_lowercase()
 }
 
 impl Library {
