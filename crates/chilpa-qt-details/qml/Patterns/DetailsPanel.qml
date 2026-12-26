@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import app.chilpa
 import app.chilpa.kit
+import app.chilpa.sources
 import app.chilpa.details
 import "../Components"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -22,9 +23,16 @@ Item {
     readonly property var people: about.people || []
     readonly property bool empty: people.length === 0 && !about.label && !(about.sites || []).length
 
+    // A record can also be open by its source's address, as a blocked one is:
+    // the card the source has for it.
+    readonly property double addressed: {
+        const found = Navigation.screen === "source" ? /^(\S+) native:(album:[^|]+)$/.exec(Navigation.routeKey) : null
+        return found ? Sources.referenceCard(found[1], found[2]) : 0
+    }
+
     AlbumDetails {
         id: record
-        looked: Navigation.screen === "album" ? Details.shown || Navigation.routeId : 0
+        looked: Navigation.screen === "album" ? Details.shown || Navigation.routeId : panel.addressed
         playing: panel.playing
         contentRev: Library.contentRev + I18n.rev
         remoteRev: Library.remoteRev

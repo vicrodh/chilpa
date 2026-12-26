@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import app.chilpa
 import app.chilpa.kit
+import app.chilpa.sources
 import app.chilpa.details
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Patterns"
@@ -28,7 +29,7 @@ TestCase {
             42: { id: 42, title: "Playing", people: [person("Someone", "", "artist")], label: null, sites: [] },
             7: { id: 7, title: "", people: [], label: null, sites: [] }
         }
-        Navigation.screen = "home"; Navigation.routeId = 0; Navigation.went = []
+        Navigation.screen = "home"; Navigation.routeId = 0; Navigation.routeKey = ""; Navigation.went = []
         Details.shown = 0
     }
     function made(playing) {
@@ -48,6 +49,21 @@ TestCase {
         compare(panel.about.title, "Playing", "the edition the page shows, not the one it was asked for")
         Navigation.screen = "artists"; Details.shown = 5
         compare(panel.about.title, "Playing", "another page left its record behind")
+    }
+
+    // A blocked record opens by its source's address and not by its card.
+    function test_a_record_opened_by_its_address_is_the_one_looked_at() {
+        const card = Sources.referenceCard("fixture", "album:4")
+        const known = Object.assign({}, DetailsRecords.records)
+        known[card] = { id: card, title: "By address", people: [], label: null, sites: [] }
+        DetailsRecords.records = known
+        const panel = made(42)
+        Navigation.screen = "source"; Navigation.routeKey = "fixture native:album:4"
+        compare(panel.about.title, "By address")
+        for (const other of ["fixture native:artist:4", "fixture native:album:4|items", "fixture"]) {
+            Navigation.routeKey = other
+            compare(panel.about.title, "Playing", other)
+        }
     }
 
     function test_each_name_opens_its_page_and_one_without_a_page_is_text() {
