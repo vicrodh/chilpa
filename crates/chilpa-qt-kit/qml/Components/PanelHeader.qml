@@ -8,6 +8,8 @@ Item {
 
     property string title
     property string detail
+    // The line between the head and what is under it.
+    property bool ruled: true
     default property alias buttons: tools.data
 
     implicitHeight: Metrics.panelHeader
@@ -45,6 +47,7 @@ Item {
         anchors.bottom: parent.bottom
         width: parent.width
         height: 1
+        visible: head.ruled
         color: Theme.color.strokeHairline
     }
 }

@@ -351,6 +351,9 @@ QtObject {
     // What the wheel moves the volume by.
     readonly property int volumeStep: 5
     readonly property int playerNoVolume: 660
+    // Under this the buttons stand closer together, so the title keeps its
+    // room and none of them has to go.
+    readonly property int playerTight: 820
     readonly property int qualityTooltipWidth: 320
     readonly property int qualityTooltipLabel: 68
     readonly property int shadowElevatedY: 12
@@ -574,6 +577,9 @@ QtObject {
     readonly property int listenWide: 900
     readonly property int queueMin: 250
     readonly property int lyricsMin: 110
+    readonly property int detailsMin: 200
+    // A label's logo in the details: three wide by two high.
+    readonly property int detailsLogo: 48
     // The lyrics' options: the flyout under the panel's header and the
     // field its language is chosen in.
     readonly property int lyricsOptions: 288
