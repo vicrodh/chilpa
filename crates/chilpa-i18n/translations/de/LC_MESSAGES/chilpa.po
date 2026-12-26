@@ -154,6 +154,9 @@ msgstr "Ein gewählter Ordner enthält keine Titel"
 msgid "A click on a record opens"
 msgstr "Ein Klick auf ein Album öffnet"
 
+msgid "A collection needs a name."
+msgstr ""
+
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr ""
 
@@ -9613,11 +9616,17 @@ msgstr "Diese Antwort gehört nicht zu diesem Fenster."
 msgid "That change is not a playlist edit."
 msgstr ""
 
+msgid "That collection is gone."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Diese Datei ist kein JPEG-, PNG- oder WebP-Bild"
 
 msgid "That file is not a tags file."
 msgstr "Diese Datei ist keine Tag-Datei."
+
+msgid "That item is no longer in the collection."
+msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "Diese gespeicherte Abfrage existiert nicht mehr."
@@ -9735,6 +9744,9 @@ msgstr "Die Kopie der Sammlung wurde beim Lesen entfernt."
 
 msgid "The collection could not be read."
 msgstr "Die Sammlung konnte nicht gelesen werden."
+
+msgid "The collection could not be saved: {}"
+msgstr ""
 
 msgid "The collection keeps returning the same pages."
 msgstr "Die Sammlung liefert immer wieder dieselben Seiten."
@@ -10810,6 +10822,9 @@ msgstr ""
 
 msgid "This source cannot accept these tracks right now."
 msgstr "Diese Quelle kann diese Titel gerade nicht annehmen."
+
+msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgstr ""
 
 msgid "This source owns the order."
 msgstr "Diese Quelle bestimmt die Reihenfolge."

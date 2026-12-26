@@ -522,6 +522,7 @@ dependencies = [
  "chilpa-lyrics",
  "chilpa-meta",
  "chilpa-metadata-form",
+ "chilpa-mixtapes",
  "chilpa-models",
  "chilpa-mpris",
  "chilpa-output-routing",
@@ -908,6 +909,15 @@ dependencies = [
  "chilpa-library",
  "chilpa-meta",
  "chilpa-tags",
+]
+
+[[package]]
+name = "chilpa-mixtapes"
+version = "0.1.6"
+dependencies = [
+ "chilpa-i18n",
+ "chilpa-library",
+ "rusqlite",
 ]
 
 [[package]]

@@ -154,6 +154,9 @@ msgstr "Una carpeta elegida no tiene canciones"
 msgid "A click on a record opens"
 msgstr "Un clic en un disco abre"
 
+msgid "A collection needs a name."
+msgstr ""
+
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr "La asignación del dispositivo tiene prioridad sobre su clase y después sobre el valor general. Clasifica los dispositivos; Chilpa no puede identificar los audífonos conectados a un DAC."
 
@@ -9613,11 +9616,17 @@ msgstr "Esa respuesta no corresponde a esta ventana."
 msgid "That change is not a playlist edit."
 msgstr "Ese cambio no es una edición de playlist."
 
+msgid "That collection is gone."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Ese archivo no es una imagen JPEG, PNG o WebP"
 
 msgid "That file is not a tags file."
 msgstr "Ese archivo no es de etiquetas."
+
+msgid "That item is no longer in the collection."
+msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "Esa consulta guardada ya no existe."
@@ -9735,6 +9744,9 @@ msgstr "La copia de la colección se borró mientras se leía."
 
 msgid "The collection could not be read."
 msgstr "No se pudo leer la colección."
+
+msgid "The collection could not be saved: {}"
+msgstr ""
 
 msgid "The collection keeps returning the same pages."
 msgstr "La colección sigue devolviendo las mismas páginas."
@@ -10810,6 +10822,9 @@ msgstr "La metadata adicional de la carpeta supera el límite del editor por lot
 
 msgid "This source cannot accept these tracks right now."
 msgstr "Esta fuente no puede aceptar estas pistas en este momento."
+
+msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgstr ""
 
 msgid "This source owns the order."
 msgstr "Este source controla el orden."

@@ -137,6 +137,7 @@ jobs:
           cargo test --locked -q -p chilpa-core --lib
           python3 scripts/run-api-tests-isolated.py -- cargo test --locked -q -p chilpa-api --lib
           cargo test --locked -q -p chilpa-playlist-files --lib
+          cargo test --locked -q -p chilpa-mixtapes --lib
           cargo test --locked -q -p chilpa-discord --lib
       - name: Build Linux binary
         env:
@@ -262,6 +263,7 @@ jobs:
           cargo test --locked -q -p chilpa-core --lib
           python3 scripts/run-api-tests-isolated.py -- cargo test --locked -q -p chilpa-api --lib
           cargo test --locked -q -p chilpa-playlist-files --lib
+          cargo test --locked -q -p chilpa-mixtapes --lib
           cargo test --locked -q -p chilpa-discord --lib
       - name: Build macOS binary
         env:

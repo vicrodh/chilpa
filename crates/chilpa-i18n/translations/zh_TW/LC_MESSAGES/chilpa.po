@@ -162,6 +162,9 @@ msgstr "此資料夾沒有曲目"
 msgid "A click on a record opens"
 msgstr "點選專輯／項目時開啟"
 
+msgid "A collection needs a name."
+msgstr ""
+
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr "裝置指派的優先順序高於裝置類別，再來才是全域預設值。請明確指定裝置類別；Chilpa 無法自動辨識接在 DAC 上的耳機。"
 
@@ -9600,11 +9603,17 @@ msgstr "該回應不屬於此視窗。"
 msgid "That change is not a playlist edit."
 msgstr "該變更不屬於播放清單編輯。"
 
+msgid "That collection is gone."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "該檔案不是 JPEG、PNG 或 WebP 圖片"
 
 msgid "That file is not a tags file."
 msgstr "該檔案不是標籤檔案。"
+
+msgid "That item is no longer in the collection."
+msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "該儲存的查詢已不存在。"
@@ -9722,6 +9731,9 @@ msgstr "讀取時收藏的副本已被移除。"
 
 msgid "The collection could not be read."
 msgstr "無法讀取收藏。"
+
+msgid "The collection could not be saved: {}"
+msgstr ""
 
 msgid "The collection keeps returning the same pages."
 msgstr "收藏一直傳回相同的頁面。"
@@ -10795,6 +10807,9 @@ msgstr "此附屬檔案超出批次編輯器上限。"
 
 msgid "This source cannot accept these tracks right now."
 msgstr "此來源目前無法接受這些曲目。"
+
+msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgstr ""
 
 msgid "This source owns the order."
 msgstr "此順序由該來源決定。"

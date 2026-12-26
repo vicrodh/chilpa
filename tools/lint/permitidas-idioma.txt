@@ -1355,3 +1355,6 @@ sysconf
 sc
 fanart
 wikipedia
+# A collection of albums, tracks and playlists, by its name in the code.
+mixtape
+mixtapes

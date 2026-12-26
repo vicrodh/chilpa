@@ -154,6 +154,9 @@ msgstr ""
 msgid "A click on a record opens"
 msgstr ""
 
+msgid "A collection needs a name."
+msgstr ""
+
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr ""
 
@@ -9613,10 +9616,16 @@ msgstr ""
 msgid "That change is not a playlist edit."
 msgstr ""
 
+msgid "That collection is gone."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr ""
 
 msgid "That file is not a tags file."
+msgstr ""
+
+msgid "That item is no longer in the collection."
 msgstr ""
 
 msgid "That saved query no longer exists."
@@ -9734,6 +9743,9 @@ msgid "The collection copy was removed while it was being read."
 msgstr ""
 
 msgid "The collection could not be read."
+msgstr ""
+
+msgid "The collection could not be saved: {}"
 msgstr ""
 
 msgid "The collection keeps returning the same pages."
@@ -10810,6 +10822,9 @@ msgstr ""
 
 msgid "This source cannot accept these tracks right now."
 msgstr "This source cannot accept these tracks right now."
+
+msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgstr ""
 
 msgid "This source owns the order."
 msgstr ""

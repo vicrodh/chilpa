@@ -154,6 +154,9 @@ msgstr "選んだフォルダーに曲がありません"
 msgid "A click on a record opens"
 msgstr "アルバムをクリックしたときに開くもの"
 
+msgid "A collection needs a name."
+msgstr ""
+
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr ""
 
@@ -9592,11 +9595,17 @@ msgstr "その応答はこのウィンドウのものではありません。"
 msgid "That change is not a playlist edit."
 msgstr ""
 
+msgid "That collection is gone."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "そのファイルはJPEG、PNG、WebPのいずれの画像でもありません"
 
 msgid "That file is not a tags file."
 msgstr "このファイルはタグのファイルではありません。"
+
+msgid "That item is no longer in the collection."
+msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "この保存済みクエリはもう存在しません。"
@@ -9714,6 +9723,9 @@ msgstr "読み込み中にコレクションのコピーが削除されました
 
 msgid "The collection could not be read."
 msgstr "コレクションを読み込めませんでした。"
+
+msgid "The collection could not be saved: {}"
+msgstr ""
 
 msgid "The collection keeps returning the same pages."
 msgstr "コレクションが同じページを返し続けています。"
@@ -10787,6 +10799,9 @@ msgstr ""
 
 msgid "This source cannot accept these tracks right now."
 msgstr "このソースは現在これらのトラックを受け付けられません。"
+
+msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgstr ""
 
 msgid "This source owns the order."
 msgstr "このソースが順序を管理します。"

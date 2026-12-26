@@ -154,6 +154,9 @@ msgstr "В выбранной папке нет песен"
 msgid "A click on a record opens"
 msgstr "Щелчок по альбому открывает"
 
+msgid "A collection needs a name."
+msgstr ""
+
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr ""
 
@@ -9634,11 +9637,17 @@ msgstr "Этот ответ не относится к этому окну."
 msgid "That change is not a playlist edit."
 msgstr ""
 
+msgid "That collection is gone."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Этот файл не является изображением JPEG, PNG или WebP"
 
 msgid "That file is not a tags file."
 msgstr "Этот файл не является файлом тегов."
+
+msgid "That item is no longer in the collection."
+msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "Этот сохранённый запрос больше не существует."
@@ -9756,6 +9765,9 @@ msgstr "Копия коллекции была удалена во время ч
 
 msgid "The collection could not be read."
 msgstr "Не удалось прочитать коллекцию."
+
+msgid "The collection could not be saved: {}"
+msgstr ""
 
 msgid "The collection keeps returning the same pages."
 msgstr "Коллекция снова и снова возвращает одни и те же страницы."
@@ -10833,6 +10845,9 @@ msgstr ""
 
 msgid "This source cannot accept these tracks right now."
 msgstr "Этот источник сейчас не может принять эти треки."
+
+msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgstr ""
 
 msgid "This source owns the order."
 msgstr "Порядок определяет источник."

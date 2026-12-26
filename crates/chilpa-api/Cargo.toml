@@ -26,6 +26,8 @@ chilpa-genres.workspace = true
 chilpa-smart-lists.workspace = true
 # The playlist files an export writes.
 chilpa-playlist-files.workspace = true
+# Collections: their items and where they are kept.
+chilpa-mixtapes.workspace = true
 # Every list of names counts up: "B2" before "B10".
 chilpa-collate.workspace = true
 chilpa-tags.workspace = true

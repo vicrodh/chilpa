@@ -154,6 +154,9 @@ msgstr "Een gekozen map bevat geen nummers"
 msgid "A click on a record opens"
 msgstr "Een klik op een album opent"
 
+msgid "A collection needs a name."
+msgstr ""
+
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr ""
 
@@ -9613,11 +9616,17 @@ msgstr "Dat antwoord hoort niet bij dit venster."
 msgid "That change is not a playlist edit."
 msgstr ""
 
+msgid "That collection is gone."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Dat bestand is geen JPEG-, PNG- of WebP-afbeelding"
 
 msgid "That file is not a tags file."
 msgstr "Dat bestand is geen tagbestand."
+
+msgid "That item is no longer in the collection."
+msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "Die opgeslagen zoekopdracht bestaat niet meer."
@@ -9735,6 +9744,9 @@ msgstr "De kopie van de collectie werd verwijderd terwijl ze werd gelezen."
 
 msgid "The collection could not be read."
 msgstr "De collectie kon niet worden gelezen."
+
+msgid "The collection could not be saved: {}"
+msgstr ""
 
 msgid "The collection keeps returning the same pages."
 msgstr "De collectie blijft dezelfde pagina’s teruggeven."
@@ -10810,6 +10822,9 @@ msgstr ""
 
 msgid "This source cannot accept these tracks right now."
 msgstr "Deze bron kan deze nummers nu niet accepteren."
+
+msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgstr ""
 
 msgid "This source owns the order."
 msgstr "Deze bron bepaalt de volgorde."

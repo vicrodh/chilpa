@@ -1,0 +1,13 @@
+[package]
+name = "chilpa-mixtapes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The errors a listener reads.
+chilpa-i18n.workspace = true
+# The connection its tables are read and written through.
+chilpa-library.workspace = true
+rusqlite = "0.40"

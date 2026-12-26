@@ -52,6 +52,7 @@ ENGINE = [
     "chilpa-revisions",
     "chilpa-library",
     "chilpa-playlist-files",
+    "chilpa-mixtapes",
     "chilpa-core",
     "chilpa-device-sources",
     "chilpa-api",
