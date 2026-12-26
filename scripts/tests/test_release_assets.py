@@ -65,8 +65,8 @@ class ReleaseAssetsTests(unittest.TestCase):
                 self.assertIn(f"/releases/download/v1.2.3/{path.name})", notes, "every download is linked")
         self.assertIn("/releases/download/v1.2.3/Chilpa-1.2.3-x86_64.flatpak)", notes)
         rows = [line for line in notes.splitlines() if line.startswith("|")]
-        self.assertEqual(rows[0], "| System | Architecture | Download |")
-        self.assertTrue(all(len(row.strip("|").split(" | ")) == 3 for row in rows), "three columns in every row")
+        self.assertEqual(rows[0], "| System | x86_64 | ARM64 |")
+        self.assertTrue(all(row.count(" |") == 3 for row in rows), "three columns in every row")
 
     def test_release_notes_need_the_changelog_they_link_to(self):
         notes = Path(self.directory.name) / "notes" / "docs" / "v1.2.3"
