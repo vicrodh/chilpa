@@ -54,7 +54,6 @@ Item {
         id: records
         kind: "library"
         group: page.group
-        filterContext: String(Library.rev)
         contentRev: Library.rev + Library.contentRev
         columns: result.columns
     }

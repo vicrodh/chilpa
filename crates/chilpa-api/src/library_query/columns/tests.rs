@@ -172,3 +172,15 @@ fn technical_columns_count_known_values_and_keep_other_numeric_conditions() {
     assert_eq!(snapshot.ids,[2]);
     assert_eq!(counts(&facets.bits),[("24",1)]);
 }
+
+#[test]
+fn what_is_typed_over_a_column_lands_in_its_own_place() {
+    let mut f = Filter::default();
+    for (at, name) in ["year", "genre", "label", "composer", "rating", "artist", "album", "bits", "rate", "tag"].into_iter().enumerate() {
+        assert!(search(&mut f, name, name), "{name}");
+        assert_eq!(f.queries[at], name);
+    }
+    let before = f.clone();
+    assert!(!search(&mut f, "nothing", "text"), "a column there is not types nowhere");
+    assert_eq!(f, before);
+}
