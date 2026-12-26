@@ -38,6 +38,7 @@ members = [
     "crates/chilpa-collate",
     "crates/chilpa-library",
     "crates/chilpa-smart-lists",
+    "crates/chilpa-playlist-files",
     "crates/chilpa-stream",
     "crates/chilpa-decode",
     "crates/chilpa-dsd",
@@ -139,6 +140,7 @@ chilpa-genres = { path = "crates/chilpa-genres" }
 chilpa-collate = { path = "crates/chilpa-collate" }
 chilpa-library = { path = "crates/chilpa-library" }
 chilpa-smart-lists = { path = "crates/chilpa-smart-lists" }
+chilpa-playlist-files = { path = "crates/chilpa-playlist-files" }
 # DST, shared by the SACD image reader and the loose DSDIFF reader. Pinned:
 # a decoder that changes changes what reaches the DAC.
 dst-decoder = "=0.1.2"

@@ -525,6 +525,7 @@ dependencies = [
  "chilpa-models",
  "chilpa-mpris",
  "chilpa-output-routing",
+ "chilpa-playlist-files",
  "chilpa-plugin",
  "chilpa-plugin-center",
  "chilpa-portraits",
@@ -955,6 +956,15 @@ dependencies = [
  "chilpa-dirs",
  "chilpa-i18n",
  "pkg-config",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "chilpa-playlist-files"
+version = "0.1.6"
+dependencies = [
+ "chilpa-models",
  "serde_json",
  "tempfile",
 ]
