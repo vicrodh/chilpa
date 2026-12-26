@@ -75,7 +75,8 @@ pub struct ItemRef {
     /// has it is still that one after two are joined or one is split.
     /// `None` once the row is deleted.
     pub track_id: Option<i64>,
-    /// `None` once the row is deleted.
+    /// `None` once the row is deleted, or when it came back from an undo and
+    /// the record under this id could not be told from another.
     pub album_id: Option<i64>,
 }
 

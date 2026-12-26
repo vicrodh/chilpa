@@ -46,11 +46,17 @@ fn local_record(id: i64, anchor: i64, title: &str) -> NewItem {
     record
 }
 
+/// The titles in order, once the positions kept are seen to have no gap.
 fn titles(lib: &Library, id: i64) -> Vec<String> {
-    let items = store::items(lib, id).unwrap();
-    let positions: Vec<i64> = items.iter().map(|item| item.position).collect();
-    assert_eq!(positions, (0..items.len() as i64).collect::<Vec<_>>(), "positions have no gap");
-    items.into_iter().map(|item| item.item.title).collect()
+    let mut stmt = lib.connection().prepare("SELECT position FROM mixtape_items WHERE mixtape_id = ?1 ORDER BY position").unwrap();
+    let kept: Vec<i64> = stmt.query_map([id], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+    assert_eq!(kept, (0..kept.len() as i64).collect::<Vec<_>>(), "positions have no gap");
+    store::items(lib, id).unwrap().into_iter().map(|item| item.item.title).collect()
+}
+
+/// The rows each item is tied to: `(track_id, album_id)`.
+fn rows(lib: &Library, id: i64) -> Vec<(Option<i64>, Option<i64>)> {
+    store::items(lib, id).unwrap().iter().map(|item| (item.item.target.track_id, item.item.target.album_id)).collect()
 }
 
 fn ids(lib: &Library, id: i64) -> Vec<i64> {
@@ -119,6 +125,20 @@ fn adding_closes_a_gap_left_by_someone_else() {
 }
 
 #[test]
+fn positions_read_are_whole_and_undo_follows_them() {
+    let lib = library();
+    let id = five(&lib);
+    lib.connection().execute("DELETE FROM mixtape_items WHERE position IN (0, 2)", []).unwrap();
+    let before = store::items(&lib, id).unwrap();
+    assert_eq!(before.iter().map(|item| item.position).collect::<Vec<_>>(), [0, 1, 2]);
+    let gone = store::remove(&lib, id, &[before[0].id], NOW).unwrap();
+    assert_eq!(gone, before[..1]);
+    store::restore(&lib, id, &gone, NOW).unwrap();
+    assert_eq!(titles(&lib, id), ["b", "d", "e"]);
+    assert_eq!(store::items(&lib, id).unwrap(), before);
+}
+
+#[test]
 fn an_item_is_told_by_where_it_comes_from_too() {
     let lib = library();
     let id = store::create(&lib, "Mine", &[plugin("7")], NOW).unwrap();
@@ -155,13 +175,28 @@ fn a_local_item_that_lost_its_row_is_told_by_its_path_or_anchor() {
     assert_eq!(already(local_track(9, "/m/1.flac")), 1);
     assert_eq!(already(local_track(9, "/m/other.flac")), 0);
     assert_eq!(already(local_record(2, 2, "Second")), 1, "its anchor is in that record now");
-    assert_eq!(already(local_record(2, 9, "Second")), 0);
+    assert_eq!(already(local_record(2, 9, "Second")), 1, "whichever of its tracks it is given with");
 
-    // Two that lost everything are not one.
+    // One that lost everything is not every other without an anchor.
     lib.connection().execute_batch("DELETE FROM tracks; DELETE FROM albums; INSERT INTO albums(id, title) VALUES (3, 'New');").unwrap();
     let mut without_anchor = local_record(3, 1, "New");
     without_anchor.target.track_id = None;
     assert_eq!(already(without_anchor), 0);
+}
+
+#[test]
+fn a_record_regrouped_is_known_by_any_of_its_tracks() {
+    let lib = library();
+    lib.connection().execute_batch(
+        "INSERT INTO tracks(id, source_id, external_id, title, album_id, added_at) SELECT 3, source_id, '/m/3.flac', 'Three', 2, 1 FROM tracks WHERE id = 2;").unwrap();
+    let id = store::create(&lib, "Mine", &[local_record(2, 2, "Second")], NOW).unwrap();
+    lib.connection().execute_batch(
+        "INSERT INTO albums(id, title, album_artist) VALUES (8, 'Retagged', 'Ana');
+         UPDATE tracks SET album_id = 8 WHERE id IN (2, 3); DELETE FROM albums WHERE id = 2;").unwrap();
+    for anchor in [2, 3] {
+        assert_eq!(store::already(&lib, id, &[local_record(8, anchor, "Retagged")]).unwrap(), 1, "anchor {anchor}");
+    }
+    assert_eq!(store::already(&lib, id, &[local_record(1, 1, "First")]).unwrap(), 0);
 }
 
 #[test]
@@ -223,16 +258,57 @@ fn an_item_never_takes_the_record_that_got_its_id() {
     assert_eq!(store::items(&lib, kept).unwrap()[0].item.target.album_id, None);
 }
 
+/// What `restore` ties a record to after `meanwhile` runs while it is out.
+fn undone_after(lib: &Library, record: NewItem, meanwhile: &str) -> (Option<i64>, Option<i64>) {
+    let id = store::create(lib, "Mine", &[record], NOW).unwrap();
+    let gone = store::remove(lib, id, &ids(lib, id), NOW).unwrap();
+    lib.connection().execute_batch(meanwhile).unwrap();
+    store::restore(lib, id, &gone, NOW).unwrap();
+    rows(lib, id)[0]
+}
+
 #[test]
 fn a_record_that_changed_while_it_was_out_keeps_its_id() {
+    let retitled = undone_after(&library(), local_record(1, 1, "First"), "UPDATE albums SET title = 'Retitled' WHERE id = 1;");
+    assert_eq!(retitled, (Some(1), Some(1)), "its anchor is in it");
+}
+
+/// The same, for a record 2 called "Greatest Hits" by Ana.
+fn hits_undone_after(meanwhile: &str) -> (Option<i64>, Option<i64>) {
     let lib = library();
-    let id = store::create(&lib, "Mine", &[local_record(1, 1, "First"), local_record(2, 2, "Second")], NOW).unwrap();
-    let gone = store::remove(&lib, id, &ids(&lib, id), NOW).unwrap();
-    // One has another title; the other lost its anchor to the first.
-    lib.connection().execute_batch("UPDATE albums SET title = 'Retitled' WHERE id = 1; UPDATE tracks SET album_id = 1 WHERE id = 2;").unwrap();
-    store::restore(&lib, id, &gone, NOW).unwrap();
-    let rows: Vec<_> = store::items(&lib, id).unwrap().iter().map(|item| item.item.target.album_id).collect();
-    assert_eq!(rows, [Some(1), Some(2)]);
+    lib.connection().execute_batch("UPDATE albums SET title = 'Greatest Hits' WHERE id = 2;").unwrap();
+    undone_after(&lib, local_record(2, 2, "Greatest Hits"), meanwhile)
+}
+
+#[test]
+fn undo_does_not_take_another_artists_record_of_the_same_title() {
+    assert_eq!(hits_undone_after("DELETE FROM tracks WHERE id = 2; DELETE FROM albums WHERE id = 2;
+        INSERT INTO albums(id, title, album_artist) VALUES (2, 'Greatest Hits', 'Bo');"), (None, None));
+}
+
+#[test]
+fn undo_does_not_take_a_record_its_anchor_is_not_in() {
+    assert_eq!(hits_undone_after("UPDATE tracks SET album_id = 1 WHERE id = 2; DELETE FROM albums WHERE id = 2;
+        INSERT INTO albums(id, title, album_artist) VALUES (2, 'Greatest Hits', 'Bo');"), (None, None));
+}
+
+#[test]
+fn undo_does_not_take_another_edition_of_the_record() {
+    assert_eq!(hits_undone_after("DELETE FROM tracks WHERE id = 2; DELETE FROM albums WHERE id = 2;
+        INSERT INTO albums(id, title, album_artist, year, folder) VALUES (2, 'Greatest Hits', 'Ana', 2020, '/m/remaster');"), (None, None));
+}
+
+#[test]
+fn a_record_joined_into_another_while_it_was_out_keeps_its_anchor() {
+    let joined = undone_after(&library(), local_record(2, 2, "Second"), "UPDATE tracks SET album_id = 1 WHERE id = 2; DELETE FROM albums WHERE id = 2;");
+    assert_eq!(joined, (Some(2), None));
+}
+
+#[test]
+fn a_track_that_changed_record_while_it_was_out_is_still_that_track() {
+    let mut track = local_track(2, "/m/2.flac");
+    track.target.album_id = Some(2);
+    assert_eq!(undone_after(&library(), track, "UPDATE tracks SET album_id = 1 WHERE id = 2;"), (Some(2), None));
 }
 
 #[test]
@@ -254,12 +330,12 @@ fn an_item_moves_and_positions_stay_whole() {
 fn a_reference_that_does_not_last_is_refused() {
     let lib = library();
     let id = store::create(&lib, "Mine", &[], NOW).unwrap();
-    let mut without_rows = local_record(1, 1, "First");
-    (without_rows.target.album_id, without_rows.target.track_id) = (None, None);
+    let mut without_anchor = local_record(1, 1, "First");
+    without_anchor.target.track_id = None;
     let refused = [
         plugin("handle:7"), plugin(""), plugin("-7"),
         item(Kind::Track, Origin::Local, "", "x"), item(Kind::Smart, Origin::Chilpa, "-4", "x"),
-        local_track(-1, "/m/1.flac"), local_record(-1, 1, "x"), local_record(1, -1, "x"), without_rows,
+        local_track(-1, "/m/1.flac"), local_record(-1, 1, "x"), local_record(1, -1, "x"), without_anchor,
     ];
     for bad in refused {
         let batch = [plugin("good"), bad.clone()];

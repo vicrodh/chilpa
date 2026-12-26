@@ -58,8 +58,10 @@ fn read_mixtape(row: &Row<'_>) -> rusqlite::Result<Mixtape> {
     })
 }
 
-const ITEM: &str = "SELECT id, position, added_at, kind, origin, provider, instance, reference, track_id, album_id,
-    title, artist, cover, year, tracks, source_name FROM mixtape_items";
+/// The items of a mixtape, in order. Their positions are counted here: a
+/// source that is removed takes its items out and leaves gaps in the column.
+const ITEMS: &str = "SELECT id, row_number() OVER (ORDER BY position, id) - 1, added_at, kind, origin, provider, instance, reference, track_id, album_id,
+    title, artist, cover, year, tracks, source_name FROM mixtape_items WHERE mixtape_id = ?1 ORDER BY position, id";
 
 /// A name this version does not know, from a newer Chilpa or a damaged file.
 fn unknown(column: usize, name: String) -> rusqlite::Error {
@@ -109,7 +111,9 @@ fn lasts(target: &ItemRef) -> bool {
     if ours(target.track_id) || ours(target.album_id) || ours(target.reference.parse().ok()) || target.reference.starts_with("handle:") {
         return false;
     }
-    if is_local_record(target) { target.album_id.or(target.track_id).is_some() } else { !target.reference.trim().is_empty() }
+    // Without its anchor, a record could not be found again once the library
+    // groups its tracks another way.
+    if is_local_record(target) { target.track_id.is_some() } else { !target.reference.trim().is_empty() }
 }
 
 fn check(items: &[NewItem]) -> Result<(), StoreError> {
@@ -121,76 +125,85 @@ fn is_local_record(target: &ItemRef) -> bool {
     target.origin == Origin::Local && target.kind == Kind::Album
 }
 
-/// The library row that says which item a local one is.
-fn row_of(target: &ItemRef) -> Option<(Kind, i64)> {
-    match (target.origin, target.kind) {
-        (Origin::Local, Kind::Track) => target.track_id,
-        (Origin::Local, Kind::Album) => target.album_id,
-        _ => None,
-    }.map(|id| (target.kind, id))
-}
-
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum Address {
-    Anchor(Option<i64>),
+    Anchor(i64),
     Reference(Kind, Origin, String, String, String),
 }
 
-fn address_of(target: &ItemRef) -> Address {
-    if is_local_record(target) { return Address::Anchor(target.track_id); }
-    Address::Reference(target.kind, target.origin, target.provider.clone(), target.instance.clone(), target.reference.clone())
+/// `None` for a record that lost its anchor.
+fn address_of(target: &ItemRef) -> Option<Address> {
+    if is_local_record(target) { return target.track_id.map(Address::Anchor); }
+    Some(Address::Reference(target.kind, target.origin, target.provider.clone(), target.instance.clone(), target.reference.clone()))
+}
+
+/// The record a track is in now.
+fn record_of(db: &Connection, track: i64) -> rusqlite::Result<Option<i64>> {
+    Ok(db.prepare_cached("SELECT album_id FROM tracks WHERE id = ?1")?.query_row([track], |row| row.get(0)).optional()?.flatten())
 }
 
 /// The items a mixtape has, to tell which of others are there.
 ///
-/// A local item is its row. Its path, or the anchor of a record, only speaks
-/// for it when one of the two compared has lost its row: a new file can take
-/// the path of a track that moved.
-#[derive(Default)]
-struct Known {
+/// A local item is its row, and a record that lost its own is the one its
+/// anchor is in now. A path, or an anchor in no record, only speaks for an
+/// item when one of the two compared has no row: a new file can take the path
+/// of a track that moved.
+struct Known<'a> {
+    db: &'a Connection,
     rows: HashSet<(Kind, i64)>,
     addresses: HashSet<Address>,
     /// The addresses of those without a row.
     lost: HashSet<Address>,
 }
 
-impl Known {
-    fn read(db: &Connection, id: i64) -> rusqlite::Result<Self> {
-        let mut known = Self::default();
-        for item in items_of(db, id)? { known.learn(&item.item.target); }
+impl<'a> Known<'a> {
+    fn read(db: &'a Connection, id: i64) -> rusqlite::Result<Self> {
+        let mut known = Self { db, rows: HashSet::new(), addresses: HashSet::new(), lost: HashSet::new() };
+        for item in items_of(db, id)? { known.learn(&item.item.target)?; }
         Ok(known)
     }
 
-    fn learn(&mut self, target: &ItemRef) {
-        let address = address_of(target);
-        match row_of(target) {
-            Some(row) => { self.rows.insert(row); }
-            None => { self.lost.insert(address.clone()); }
-        }
-        self.addresses.insert(address);
+    /// The library row that says which item a local one is.
+    fn row_of(&self, target: &ItemRef) -> rusqlite::Result<Option<(Kind, i64)>> {
+        let row = match (target.origin, target.kind, target.album_id, target.track_id) {
+            (Origin::Local, Kind::Track, _, track) => track,
+            (Origin::Local, Kind::Album, None, Some(anchor)) => record_of(self.db, anchor)?,
+            (Origin::Local, Kind::Album, album, _) => album,
+            _ => None,
+        };
+        Ok(row.map(|id| (target.kind, id)))
     }
 
-    fn has(&self, target: &ItemRef) -> bool {
-        let address = address_of(target);
-        if address == Address::Anchor(None) { return row_of(target).is_some_and(|row| self.rows.contains(&row)); }
-        match row_of(target) {
-            Some(row) => self.rows.contains(&row) || self.lost.contains(&address),
-            None => self.addresses.contains(&address),
-        }
+    fn learn(&mut self, target: &ItemRef) -> rusqlite::Result<()> {
+        let (row, address) = (self.row_of(target)?, address_of(target));
+        if row.is_none() { self.lost.extend(address.clone()); }
+        self.rows.extend(row);
+        self.addresses.extend(address);
+        Ok(())
+    }
+
+    fn has(&self, target: &ItemRef) -> rusqlite::Result<bool> {
+        let is_in = |addresses: &HashSet<Address>| address_of(target).is_some_and(|address| addresses.contains(&address));
+        Ok(match self.row_of(target)? {
+            Some(row) => self.rows.contains(&row) || is_in(&self.lost),
+            None => is_in(&self.addresses),
+        })
     }
 
     /// Those that are not there yet, each once.
-    fn missing<'a>(&mut self, items: &'a [NewItem]) -> Vec<&'a NewItem> {
-        items.iter().filter(|item| {
-            let new = !self.has(&item.target);
-            if new { self.learn(&item.target); }
-            new
-        }).collect()
+    fn missing<'i>(&mut self, items: &'i [NewItem]) -> rusqlite::Result<Vec<&'i NewItem>> {
+        let mut new = Vec::new();
+        for item in items {
+            if self.has(&item.target)? { continue; }
+            self.learn(&item.target)?;
+            new.push(item);
+        }
+        Ok(new)
     }
 }
 
 fn items_of(db: &Connection, id: i64) -> rusqlite::Result<Vec<Item>> {
-    let mut stmt = db.prepare(&format!("{ITEM} WHERE mixtape_id = ?1 ORDER BY position, id"))?;
+    let mut stmt = db.prepare(ITEMS)?;
     let rows = stmt.query_map([id], read_item)?;
     rows.collect()
 }
@@ -315,7 +328,7 @@ pub fn delete(lib: &Library, id: i64) -> Result<(), StoreError> {
 
 /// How many of these `add` would leave out without `repeats`.
 pub fn already(lib: &Library, id: i64, items: &[NewItem]) -> rusqlite::Result<usize> {
-    Ok(items.len() - Known::read(lib.connection(), id)?.missing(items).len())
+    Ok(items.len() - Known::read(lib.connection(), id)?.missing(items)?.len())
 }
 
 /// Adds them at the end, in the order given. Without `repeats`, one that is
@@ -323,7 +336,7 @@ pub fn already(lib: &Library, id: i64, items: &[NewItem]) -> rusqlite::Result<us
 pub fn add(lib: &Library, id: i64, items: &[NewItem], repeats: bool, now: i64) -> Result<Added, StoreError> {
     check(items)?;
     write(lib, id, |db| {
-        let new: Vec<&NewItem> = if repeats { items.iter().collect() } else { Known::read(db, id)?.missing(items) };
+        let new: Vec<&NewItem> = if repeats { items.iter().collect() } else { Known::read(db, id)?.missing(items)? };
         if !new.is_empty() {
             append(db, id, &new, now)?;
             touch(db, id, now)?;
@@ -339,24 +352,33 @@ pub fn remove(lib: &Library, id: i64, items: &[i64], now: i64) -> Result<Vec<Ite
     write(lib, id, |db| {
         let (gone, stay): (Vec<Item>, Vec<Item>) = items_of(db, id)?.into_iter().partition(|item| chosen.contains(&item.id));
         if gone.is_empty() { return Ok(gone); }
-        for item in &gone { db.execute("DELETE FROM mixtape_items WHERE id = ?1", [item.id])?; }
+        for item in &gone { db.prepare_cached("DELETE FROM mixtape_items WHERE id = ?1")?.execute([item.id])?; }
         arrange(db, &stay.iter().map(|item| item.id).collect::<Vec<_>>())?;
         touch(db, id, now)?;
         Ok(gone)
     })
 }
 
-/// The target with the rows it still has.
+fn exists(db: &Connection, sql: &str, id: Option<i64>) -> rusqlite::Result<bool> {
+    let Some(id) = id else { return Ok(false) };
+    db.prepare_cached(sql)?.exists([id])
+}
+
+/// An item with the rows it still has.
 ///
 /// A track's id is never given out twice, so finding it is enough. A record's
-/// is, so one found under it has to be shown to be the same: it has the
-/// anchor, or the title kept.
+/// is, so the record under it is only the same one if the anchor is in it:
+/// titles and artists are shared by strangers and by editions. When it is
+/// not, which of the two is right cannot be told, and the item keeps neither.
 fn with_live_rows(db: &Connection, item: &NewItem) -> rusqlite::Result<NewItem> {
-    let ItemRef { track_id, album_id, .. } = item.target;
-    let track_id = db.query_row("SELECT id FROM tracks WHERE id = ?1", [track_id], |row| row.get(0)).optional()?;
-    let album_id = db.query_row(
-        "SELECT id FROM albums WHERE id = ?1 AND (title = ?2 OR id = (SELECT album_id FROM tracks WHERE id = ?3))",
-        params![album_id, item.title, track_id], |row| row.get(0)).optional()?;
+    let ItemRef { kind, track_id, album_id, .. } = item.target;
+    let track_id = if exists(db, "SELECT 1 FROM tracks WHERE id = ?1", track_id)? { track_id } else { None };
+    let album_id = if exists(db, "SELECT 1 FROM albums WHERE id = ?1", album_id)? { album_id } else { None };
+    let record = track_id.map(|track| record_of(db, track)).transpose()?.flatten();
+    let (track_id, album_id) = match album_id {
+        Some(_) if album_id != record => (track_id.filter(|_| kind == Kind::Track), None),
+        _ => (track_id, album_id),
+    };
     Ok(NewItem { target: ItemRef { track_id, album_id, ..item.target.clone() }, ..item.clone() })
 }
 
