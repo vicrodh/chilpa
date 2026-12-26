@@ -7,7 +7,7 @@ mod labels;
 pub use backdrops::{request_backdrop, BackdropRequest};
 pub use labels::request_label_logo;
 use chilpa_portraits::{Host, Portraits};
-pub use chilpa_portraits::{Outcome as PortraitOutcome, PortraitImage, PortraitRequest};
+pub use chilpa_portraits::{Outcome as PortraitOutcome, PortraitImage, PortraitRequest, Reach as PortraitReach};
 pub(crate) use chilpa_portraits::Sweep;
 use std::sync::OnceLock;
 
@@ -27,9 +27,9 @@ impl Host for Lent {
 }
 
 /// The portrait of an artist; `done` gets it off the caller's thread.
-/// Dropping the request cancels it. `again` looks even where none was found.
-pub fn request_artist_portrait(name: &str, id: &str, again: bool, done: impl FnOnce(PortraitImage) + Send + 'static) -> Option<PortraitRequest> {
-    portraits().request(name, id, again, done)
+/// Dropping the request cancels it.
+pub fn request_artist_portrait(name: &str, id: &str, reach: PortraitReach, done: impl FnOnce(PortraitImage) + Send + 'static) -> Option<PortraitRequest> {
+    portraits().request(name, id, reach, done)
 }
 
 fn portraits() -> &'static Portraits {

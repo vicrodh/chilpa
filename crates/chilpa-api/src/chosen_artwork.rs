@@ -80,6 +80,9 @@ impl crate::Chilpa {
         self.artwork.rev
     }
 
+    /// Whatever shows a chosen picture reads again.
+    pub(crate) fn artwork_changed(&mut self) { self.artwork.rev += 1; }
+
     pub(crate) fn genre_art_changed(&mut self) {
         self.artwork.rev += 1;
         self.mark_library_changed();

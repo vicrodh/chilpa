@@ -46,6 +46,20 @@ pub mod qobject {
         /// Asks where, and copies the picture the artist's page shows.
         #[qinvokable]
         fn save_artist(self: Pin<&mut Artwork>, name: &QString, shown: &QUrl);
+        /// The logo chosen for a record label, or an empty address.
+        #[qinvokable]
+        fn label(self: &Artwork, name: &QString, rev: i32) -> QUrl;
+        /// Whether the listener took the label's logo away.
+        #[qinvokable]
+        fn label_removed(self: &Artwork, name: &QString, rev: i32) -> bool;
+        #[qinvokable]
+        fn choose_label(self: Pin<&mut Artwork>, name: &QString);
+        /// Takes the logo away, one found by itself too; it does not come back.
+        #[qinvokable]
+        fn remove_label(self: Pin<&mut Artwork>, name: &QString);
+        /// Lets the logo of a label it was taken from be looked for again.
+        #[qinvokable]
+        fn look_for_label(self: Pin<&mut Artwork>, name: &QString);
         /// The image chosen for a genre's strong identity, independent of its tags.
         #[qinvokable]
         fn genre(self: &Artwork, key: &QString, rev: i32) -> QUrl;
@@ -125,6 +139,30 @@ impl qobject::Artwork {
         if let Some((from, suggested)) = app::with(|api| api.artist_art_to_save(&name, &shown)) {
             self.save(app::t("Save the image"), from, suggested);
         }
+    }
+
+    pub fn label(&self, name: &QString, _rev: i32) -> QUrl {
+        let path = app::with(|api| api.label_logo(&name.to_string()));
+        if path.is_empty() { QUrl::default() } else { QUrl::from_local_file(&QString::from(&path)) }
+    }
+
+    pub fn label_removed(&self, name: &QString, _rev: i32) -> bool {
+        app::with(|api| api.label_logo_removed(&name.to_string()))
+    }
+
+    pub fn choose_label(self: Pin<&mut Self>, name: &QString) {
+        let name = name.to_string();
+        self.pick(app::t("Choose an image"), move |api, path| api.choose_label_logo(&name, Some(path)));
+    }
+
+    pub fn remove_label(self: Pin<&mut Self>, name: &QString) {
+        app::with(|api| api.choose_label_logo(&name.to_string(), None));
+        self.follow();
+    }
+
+    pub fn look_for_label(self: Pin<&mut Self>, name: &QString) {
+        app::with(|api| api.restore_label_logo(&name.to_string()));
+        self.follow();
     }
 
     pub fn genre(&self, key: &QString, _rev: i32) -> QUrl {

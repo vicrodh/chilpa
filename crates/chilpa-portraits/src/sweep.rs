@@ -1,7 +1,7 @@
 //! The missing portraits of a whole library, one person at a time on one
 //! thread. What the window asks for goes first; what is known already asks
 //! nobody, so a sweep cut short goes on where it was the next time.
-use super::{resolve, Job, Portraits};
+use super::{resolve, Job, Portraits, Reach};
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex};
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -47,7 +47,7 @@ impl Portraits {
                     std::thread::sleep(Duration::from_millis(200));
                 }
                 if !going.load(Ordering::Acquire) || !lent.0.allowed() { break; }
-                let job = Job { name: name.trim().into(), id: String::new(), alive: going.clone(), again: false, done: Box::new(|_| {}) };
+                let job = Job { name: name.trim().into(), id: String::new(), alive: going.clone(), reach: Reach::Asked, done: Box::new(|_| {}) };
                 let known = lent.1.get(&job.key(), false).is_some();
                 let (image, busy) = resolve(&job, lent.0.as_ref(), &lent.1);
                 if busy && !second { names.push_back((name, true)); }
