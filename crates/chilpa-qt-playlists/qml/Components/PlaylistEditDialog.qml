@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.playlists
+import app.chilpa.cover.maker
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
@@ -12,7 +13,7 @@ Modal {
     property int playlistId: 0
     property string notice: ""
     // A music server's own: its name, and its description where the server
-    // takes one, go to the server; its picture and tags are not its own.
+    // takes one, go to the server; its tags are not its own.
     property bool server: false
     property bool describable: true
     preferredWidth: Math.max(Metrics.modalInsets, Math.min(Metrics.playlistModalWidth, parent.width - Metrics.modalInset))
@@ -28,14 +29,13 @@ Modal {
         form.name = Playlists.name(id, Playlists.rev)
         form.description = Playlists.description(id, Playlists.rev)
         form.tags = Playlists.tags(id, Playlists.rev)
-        form.artwork = Playlists.artwork(id, Playlists.rev)
         notice = ""
         open()
         Qt.callLater(form.focusInput)
     }
     function save() {
         if (!form.valid) return
-        if (Playlists.update(playlistId, form.name, form.description, form.artwork, form.tags, form.folderId)) close()
+        if (Playlists.update(playlistId, form.name, form.description, form.tags, form.folderId)) close()
         else notice = I18n.tr("Could not save the playlist. Please try again.", I18n.rev)
     }
 
@@ -60,7 +60,7 @@ Modal {
                 }
                 IconButton { id: closeButton; glyph: Icons.x; tip: I18n.tr("Close", I18n.rev); onClicked: dialog.close() }
             }
-            PlaylistForm { id: form; objectName: "playlistEditForm"; width: parent.width; localMetadata: !dialog.server; described: dialog.describable; onAccepted: dialog.save() }
+            PlaylistForm { id: form; objectName: "playlistEditForm"; width: parent.width; localMetadata: !dialog.server; described: dialog.describable; coverId: dialog.playlistId; onCoverAsked: CoverMaker.request("playlist", dialog.playlistId); onAccepted: dialog.save() }
             Text {
                 visible: dialog.notice !== ""
                 width: parent.width

@@ -574,6 +574,9 @@ msgstr ""
 msgid "Album contains"
 msgstr "Альбом содержит"
 
+msgid "Album cover, discs and artist"
+msgstr "Обложка альбома, диски и исполнитель"
+
 msgid "Album gain"
 msgstr "Усиление альбома"
 
@@ -1339,6 +1342,9 @@ msgstr "Граница"
 msgid "Both"
 msgstr ""
 
+msgid "Bottom"
+msgstr "Снизу"
+
 msgid "Bring back"
 msgstr "Вернуть"
 
@@ -1533,6 +1539,9 @@ msgstr "Челеста"
 
 msgid "Cello"
 msgstr "Виолончель"
+
+msgid "Center"
+msgstr "По центру"
 
 msgid "Chaconne"
 msgstr "Чакона"
@@ -1855,9 +1864,6 @@ msgstr "Хормейстер"
 msgid "Choirs"
 msgstr "Хоры"
 
-msgid "Choose"
-msgstr "Выбрать"
-
 msgid "Choose DSP on or bypass."
 msgstr "Выберите: DSP включён или обход."
 
@@ -2020,6 +2026,9 @@ msgstr ""
 msgid "Choose fewer offline files for this action."
 msgstr "Выберите меньше офлайн-файлов для этого действия."
 
+msgid "Choose file"
+msgstr "Выбрать файл"
+
 msgid "Choose files from the current metadata selection."
 msgstr ""
 
@@ -2043,9 +2052,6 @@ msgstr "Выбрать изображение…"
 
 msgid "Choose playlist"
 msgstr "Выберите плейлист"
-
-msgid "Choose playlist artwork"
-msgstr "Выберите обложку плейлиста"
 
 msgid "Choose playlist file"
 msgstr "Выберите файл плейлиста"
@@ -2275,11 +2281,20 @@ msgstr "Цвет"
 msgid "Color by group"
 msgstr "Цвет по группам"
 
+msgid "Color finish"
+msgstr "Обработка цвета"
+
 msgid "Color group"
 msgstr ""
 
 msgid "Colors"
 msgstr "Цвета"
+
+msgid "Colors {}"
+msgstr "Цвета {}"
+
+msgid "Colors, from the covers"
+msgstr "Цвета с обложек"
 
 msgid "Columns"
 msgstr "Столбцы"
@@ -2599,14 +2614,26 @@ msgstr "Страна"
 msgid "Counts as a play at"
 msgstr "Засчитывать прослушивание на"
 
+msgid "Cover"
+msgstr "Обложка"
+
 msgid "Cover collage"
 msgstr "Коллаж из обложек"
 
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Covers in this playlist"
+msgstr "Обложки в этом плейлисте"
+
 msgid "Create & Add"
 msgstr "Создать и добавить"
+
+msgid "Create cover"
+msgstr "Создать обложку"
+
+msgid "Create cover…"
+msgstr "Создать обложку…"
 
 msgid "Create graphic EQ"
 msgstr "Создать графический EQ"
@@ -2661,9 +2688,6 @@ msgstr "Своё изображение"
 
 msgid "Custom Python executable"
 msgstr ""
-
-msgid "Custom image"
-msgstr "Своё изображение"
 
 msgid "Customize"
 msgstr "Настроить"
@@ -3214,6 +3238,9 @@ msgstr "Запрос к драйверу; воспроизведение не п
 msgid "Duet"
 msgstr "Дуэт"
 
+msgid "Duotone"
+msgstr "Дуотон"
+
 msgid "Duplicate"
 msgstr "Дубликат"
 
@@ -3276,6 +3303,12 @@ msgstr "Редактировать как текст"
 
 msgid "Edit biography…"
 msgstr "Изменить биографию…"
+
+msgid "Edit cover"
+msgstr "Изменить обложку"
+
+msgid "Edit cover…"
+msgstr "Изменить обложку…"
 
 msgid "Edit folder"
 msgstr "Изменить папку"
@@ -3532,6 +3565,9 @@ msgstr "ОСНОВАНИЕ"
 msgid "FOUNDED IN"
 msgstr "МЕСТО ОСНОВАНИЯ"
 
+msgid "Faded"
+msgstr "Выцветшая"
+
 msgid "Failed"
 msgstr "Ошибка"
 
@@ -3570,6 +3606,9 @@ msgstr "Не удалось изменить видимость исполнит
 
 msgid "Failed to update genre visibility"
 msgstr "Не удалось изменить видимость жанра"
+
+msgid "Fan"
+msgstr "Веер"
 
 msgid "Fantasia"
 msgstr "Фантазия"
@@ -5017,6 +5056,12 @@ msgstr "Последний релиз"
 msgid "Latest run"
 msgstr "Последний запуск"
 
+msgid "Layout"
+msgstr "Макет"
+
+msgid "Lead"
+msgstr "Акцент"
+
 msgid "Least first"
 msgstr "Сначала меньше"
 
@@ -5028,6 +5073,9 @@ msgstr "Исключить тег"
 
 msgid "Leave one empty for an open end. Both ends included."
 msgstr "Оставьте одно поле пустым для открытой границы. Обе границы включены."
+
+msgid "Leave this cover out"
+msgstr "Убрать эту обложку"
 
 msgid "Leave view"
 msgstr "Выйти из режима"
@@ -5449,6 +5497,9 @@ msgstr "Сначала отметьте начало командой :loop a."
 msgid "Mark works and credits"
 msgstr "Отметить произведения и авторов"
 
+msgid "Marker"
+msgstr "Маркер"
+
 msgid "Mass"
 msgstr "Месса"
 
@@ -5586,6 +5637,9 @@ msgstr "Модернизм"
 
 msgid "Mon"
 msgstr "Пн"
+
+msgid "Mono"
+msgstr "Ч/Б"
 
 msgid "Mono dark"
 msgstr "Моно тёмный"
@@ -6841,6 +6895,9 @@ msgstr "Источник"
 msgid "Origin: {}"
 msgstr "Источник: {}"
 
+msgid "Original"
+msgstr "Оригинал"
+
 msgid "Original audio"
 msgstr "Исходное аудио"
 
@@ -7089,6 +7146,9 @@ msgstr "Граф PipeWire работает только на частоте {} H
 
 msgid "PipeWire's own socket, which Chilpa plays through, cannot be reached from here; inside a Flatpak, allow it with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "собственный сокет PipeWire, через который играет Chilpa, отсюда недоступен; внутри Flatpak разрешите его командой: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
+
+msgid "Plain"
+msgstr "Простой"
 
 msgid "Plain seek bar"
 msgstr "Простая полоса перемотки"
@@ -7342,6 +7402,9 @@ msgstr "Позиция"
 msgid "Position in Streaming"
 msgstr "Положение в разделе «Стриминг»"
 
+msgid "Poster"
+msgstr "Плакат"
+
 msgid "Pre-gain"
 msgstr ""
 
@@ -7413,6 +7476,9 @@ msgstr "Предыдущий"
 
 msgid "Previous Track"
 msgstr "Предыдущий трек"
+
+msgid "Previous cover"
+msgstr "Предыдущая обложка"
 
 msgid "Previous month"
 msgstr "Предыдущий месяц"
@@ -8821,6 +8887,9 @@ msgstr "сентября"
 msgid "Serenade"
 msgstr "Серенада"
 
+msgid "Serif"
+msgstr "С засечками"
+
 msgid "Server"
 msgstr "Сервер"
 
@@ -9427,6 +9496,9 @@ msgstr "Адрес потока"
 msgid "Streaming"
 msgstr "Стриминг"
 
+msgid "Strips"
+msgstr "Полосы"
+
 msgid "Strong"
 msgstr "Сильное"
 
@@ -9771,6 +9843,9 @@ msgstr "Не удалось вернуть копию: {}"
 
 msgid "The copy from before the update is at {}."
 msgstr "Копия, сделанная до обновления, находится в {}."
+
+msgid "The cover could not be saved. Please try again."
+msgstr "Не удалось сохранить обложку. Попробуйте ещё раз."
 
 msgid "The current track has no such destination."
 msgstr "У текущего трека нет такого назначения."
@@ -10927,6 +11002,9 @@ msgstr "Название"
 msgid "Title contains"
 msgstr "Название содержит"
 
+msgid "Title only"
+msgstr "Только название"
+
 msgid "To"
 msgstr "По"
 
@@ -10992,6 +11070,9 @@ msgstr ""
 
 msgid "Tools"
 msgstr "Инструменты"
+
+msgid "Top"
+msgstr "Сверху"
 
 msgid "Top album"
 msgstr "Главный альбом"
@@ -11455,6 +11536,9 @@ msgstr "Использовать токен"
 msgid "Use at most 64 DSP filters."
 msgstr ""
 
+msgid "Use cover"
+msgstr "Использовать обложку"
+
 msgid "Use current colors"
 msgstr "Использовать текущие цвета"
 
@@ -11484,6 +11568,9 @@ msgstr "Использовать значок плейлиста или колл
 
 msgid "Use the system language or choose a language."
 msgstr "Использовать язык системы или выбрать язык."
+
+msgid "Use this cover"
+msgstr "Использовать эту обложку"
 
 msgid "Use this output"
 msgstr "Использовать этот выход"
@@ -11629,6 +11716,9 @@ msgstr[2] "Ожидание, пока {} снова станет доступе�
 msgid "Waiting in the offline queue"
 msgstr "Ожидает в очереди офлайн-загрузок"
 
+msgid "Wall"
+msgstr "Стена"
+
 msgid "Wallpaper"
 msgstr "Обои"
 
@@ -11772,6 +11862,9 @@ msgstr "Кто платит"
 
 msgid "Who the records are credited to"
 msgstr "Кому приписаны записи"
+
+msgid "Wide"
+msgstr "Широкий"
 
 msgid "Wikipedia has no article for this artist."
 msgstr "В Википедии нет статьи об этом исполнителе."
@@ -14202,6 +14295,9 @@ msgstr "Треков, совпадающих с этим релизом: {} из
 
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
 msgstr "Треков, сопоставленных по порядку: {} из {}; в релизе у них другая нумерация. Проверьте названия перед применением."
+
+msgid "{} of {} used"
+msgstr "Выбрано {} из {}"
 
 msgid "{} part"
 msgid_plural "{} parts"

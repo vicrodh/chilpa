@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.playlists
+import app.chilpa.cover.maker
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Screens"
 import "../../qml/Patterns"
@@ -33,6 +34,29 @@ TestCase {
         const four = tiles(findChild(several, "playlistHeaderCover"))
         compare(four.length, 4)
         compare(String(four[1].source), "file:///covers/two.jpg")
+    }
+
+    // A right click on the cover, or its button, offers to make one first.
+    function test_its_cover_is_made_or_chosen_from_the_header() {
+        const cover = findChild(screen, "playlistHeaderCover")
+        verify(!findChild(findChild(lone, "playlistHeaderCover"), "playlistCoverButton").visible, "a header that does not offer it shows nothing new")
+        const place = findChild(screen, "playlistCoverMenu")
+        mouseClick(cover, 40, 60, Qt.RightButton)
+        tryVerify(() => place.item !== null && place.item.opened)
+        compare(place.item.entries[0].text, "Create cover…")
+        place.item.chosen(0)
+        compare(CoverMaker.calls[CoverMaker.calls.length - 1], ["request", "playlist", screen.playlistId])
+        place.item.close()
+        tryCompare(place.item, "visible", false)
+        CoverMaker.made = [screen.playlistId]
+        mouseMove(cover, 50, 70)
+        const button = findChild(cover, "playlistCoverButton")
+        tryCompare(button, "visible", true)
+        mouseClick(button)
+        tryCompare(place.item, "opened", true)
+        compare(place.item.entries[0].text, "Edit cover…")
+        place.item.close(); CoverMaker.made = []
+        tryCompare(place.item, "visible", false)
     }
 
     // White over the cover's darkened field; on the dynamic background the

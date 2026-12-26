@@ -5,6 +5,7 @@ import app.chilpa.kit
 import app.chilpa.playlists
 import app.chilpa.devices
 import "qrc:/qt/qml/app/chilpa/offline/qml/Components" as OfflineParts
+import "qrc:/qt/qml/app/chilpa/cover/maker/qml/Patterns" as Covers
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
@@ -102,6 +103,11 @@ Item {
                 const at = hero.mapToItem(page, left, top)
                 playlistActions.show(at.x, at.y)
             }
+            coverEditable: page.playlistId !== 0
+            onArtworkMenu: (left, top) => {
+                const at = hero.mapToItem(page, left, top)
+                coverActions.popupAt(at.x, at.y)
+            }
             onSelectToggle: {
                 page.selectionMode = !page.selectionMode
                 tracks.clearSelection()
@@ -195,6 +201,8 @@ Item {
         extras: page.playlistId !== 0 ? [{separator: true}, {text: I18n.tr("Sync to device…", I18n.rev), act: "sync", extra: true, enabled: page.editable || page.ofServer}] : []
         onExtraChosen: entry => { if (DeviceSync.usePlaylist(page.playlistId)) Navigation.go("deviceSync", 0) }
     }
+
+    Covers.PlaylistCoverActions { id: coverActions; anchors.fill: parent; playlistId: page.playlistId; name: page.playlistName; covers: page.covers }
 
     PlaylistSelectionBar {
         visible: page.selectionMode && tracks.selectedCount > 0
