@@ -1,0 +1,13 @@
+[package]
+name = "chilpa-cover-maker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The colors of the covers a new one is made of.
+image = { version = "0.25", default-features = false }
+# A cover's recipe, kept to edit it again.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
