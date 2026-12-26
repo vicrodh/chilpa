@@ -76,6 +76,7 @@ jobs:
           python3 scripts/run-api-tests-isolated.py -- cargo test --locked -q -p chilpa-api --lib
           cargo test --locked -q -p chilpa-playlist-files --lib
           cargo test --locked -q -p chilpa-mixtapes --lib -- --test-threads=1
+          cargo test --locked -q -p chilpa-sidebar --lib
           cargo test --locked -q -p chilpa-discord --lib
           cargo test --locked -q -p chilpa-plugin-center --lib
           cargo test --locked -q -p chilpa-revisions --lib

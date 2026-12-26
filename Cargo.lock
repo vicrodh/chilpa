@@ -534,6 +534,7 @@ dependencies = [
  "chilpa-revisions",
  "chilpa-secrets",
  "chilpa-servers",
+ "chilpa-sidebar",
  "chilpa-smart-lists",
  "chilpa-stream",
  "chilpa-sync",
@@ -1598,6 +1599,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "chilpa-sidebar"
+version = "0.1.6"
 
 [[package]]
 name = "chilpa-smart-lists"
