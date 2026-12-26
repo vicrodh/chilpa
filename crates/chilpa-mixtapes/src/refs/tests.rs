@@ -355,6 +355,25 @@ fn a_playlist_gives_what_can_be_played_in_its_order() {
 }
 
 #[test]
+fn a_playlist_plays_the_files_outside_the_library_that_are_there() {
+    let (lib, home) = two_records();
+    let folder = tempfile::tempdir().unwrap();
+    let path = |name: &str| folder.path().join(name).display().to_string();
+    for name in ["loose.flac", "disc.iso", "known.flac"] { std::fs::write(path(name), b"").unwrap(); }
+    track(&lib, home, 4, 2, &path("known.flac"), "Ana");
+    let outside = |path: String| PlaylistEntry { track_id: None, source_id: Some(home), external_id: path };
+    let inside = |name: &str| format!("sacd:{}#2", path(name));
+    let mut entries = vec![outside(path("loose.flac")), outside(path("away.flac")), outside(inside("disc.iso")), outside(inside("away.iso"))];
+    entries.extend(lib.playlist_entries_for_tracks(&[4]).unwrap());
+    let mine = lib.create_playlist(home, "Mine", "").unwrap();
+    lib.set_playlist_entries(mine, &entries).unwrap();
+    let id = keep(&lib, of_playlist(&lib, mine).unwrap());
+    assert_eq!(now(&lib, id), Found::Tracks(vec![path("loose.flac"), inside("disc.iso"), path("known.flac")]));
+    run(&lib, "UPDATE tracks SET present = 0 WHERE id = 4;");
+    assert_eq!(now(&lib, id), Found::Tracks(vec![path("loose.flac"), inside("disc.iso")]), "the library says its own are missing");
+}
+
+#[test]
 fn a_plugins_things_and_a_smart_playlist_are_asked_for() {
     let (lib, _) = two_records();
     // A plugin's own source, and one of the kind that has it as its provider.

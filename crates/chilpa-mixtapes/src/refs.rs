@@ -5,8 +5,9 @@ use crate::local::{self, Record};
 use crate::model::{ItemRef, Kind, Member, NewItem, Origin};
 use crate::store::lasts;
 use chilpa_library::Library;
-use chilpa_models::{RemoteEntry, SourceId};
+use chilpa_models::{inside::container_of, RemoteEntry, SourceId};
 use rusqlite::OptionalExtension;
+use std::path::Path;
 
 /// The `provider` of a source that is a plugin.
 const PLUGIN: &str = "plugin";
@@ -36,7 +37,9 @@ pub enum Found {
     Missing(Why),
 }
 
-/// The tracks an item means today, in the order its own page plays them.
+/// The tracks an item means today: a record's in the order its page plays
+/// them, a playlist's in the order it is stored, which is not the sort its
+/// page may keep.
 ///
 /// It takes the item and not only its reference because a record is told
 /// from another by the title and the artist the item kept.
@@ -135,8 +138,9 @@ pub fn playlist_now(lib: &Library, target: &ItemRef) -> rusqlite::Result<Option<
     }
 }
 
-/// What a playlist's page plays: its tracks that can be played, and those of
-/// a plugin that is on, which only the plugin can answer for.
+/// What a playlist's page plays: its tracks that can be played, those of a
+/// plugin that is on, which only the plugin can answer for, and files the
+/// library does not have that are on disk.
 fn playlist_paths(lib: &Library, playlist: i64) -> rusqlite::Result<Vec<String>> {
     let entries = lib.playlist_entries(playlist)?;
     let ids: Vec<i64> = entries.iter().filter_map(|entry| entry.track_id).collect();
@@ -144,9 +148,15 @@ fn playlist_paths(lib: &Library, playlist: i64) -> rusqlite::Result<Vec<String>>
     let off = lib.disabled_sources()?;
     Ok(entries.into_iter().filter_map(|entry| {
         if let Some(path) = entry.track_id.and_then(|id| here.get(&id)) { return Some(path.clone()); }
+        if entry.track_id.is_none() && on_disk(&entry.external_id) { return Some(entry.external_id); }
         let streamed = RemoteEntry::parse(&entry.external_id).is_some_and(|remote| remote.source.provider == PLUGIN);
         (streamed && entry.source_id.is_none_or(|source| !off.contains(&source))).then_some(entry.external_id)
     }).collect())
+}
+
+/// Whether an entry names a file that is there, or a track inside one.
+fn on_disk(entry: &str) -> bool {
+    !RemoteEntry::is_remote(entry) && Path::new(container_of(entry).unwrap_or(entry)).exists()
 }
 
 /// The source something of the library comes from.
