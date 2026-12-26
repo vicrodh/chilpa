@@ -26,9 +26,11 @@ pub(crate) fn root_answers(lib: &Library, root_id: i64, root: &Path) -> rusqlite
     Ok(!root_holds_files(lib, root_id)?)
 }
 
-/// Whether the library holds files scanned under a folder.
+/// Whether the library holds files scanned under a folder. A path a track
+/// moved on from is none (`scan::LEFT`).
 pub(crate) fn root_holds_files(lib: &Library, root_id: i64) -> rusqlite::Result<bool> {
-    lib.db.query_row("SELECT EXISTS (SELECT 1 FROM scanned_files WHERE root_id = ?1)", params![root_id], |r| r.get(0))
+    lib.db.query_row("SELECT EXISTS (SELECT 1 FROM scanned_files WHERE root_id = ?1 AND (track_id IS NOT NULL OR mtime <> ?2))",
+        params![root_id, crate::scan::LEFT], |r| r.get(0))
 }
 
 impl Library {
@@ -166,6 +168,23 @@ mod tests {
         assert!(root_answers(&lib, root, &dir).unwrap());
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(!root_answers(&lib, root, &dir).unwrap(), "gone");
+    }
+
+    #[test]
+    fn a_folder_that_only_a_track_moved_on_from_can_be_emptied() {
+        let lib = Library::in_memory().unwrap();
+        let source = lib.source_id("local", "default").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let root = lib.root_id(source, dir.path()).unwrap();
+        lib.db.execute(
+            "INSERT INTO scanned_files (root_id, path, mtime, size, scanned_at) VALUES (?1, ?2, ?3, ?3, 0)",
+            params![root, dir.path().join("a.flac").display().to_string(), crate::scan::LEFT],
+        ).unwrap();
+        assert!(root_answers(&lib, root, dir.path()).unwrap());
+        let report = crate::scan::scan_root(&lib, dir.path()).unwrap();
+        assert_eq!((report.unreachable, report.missing, report.changed), (false, 0, false));
+        let left: i64 = lib.db.query_row("SELECT count(*) FROM scanned_files", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0);
     }
 
     #[test]
