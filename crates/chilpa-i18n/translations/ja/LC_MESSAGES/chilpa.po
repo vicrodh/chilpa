@@ -3503,7 +3503,7 @@ msgid "External JSON supports peak and shelf EQ bands. Pass-filter gain semantic
 msgstr ""
 
 msgid "External links"
-msgstr ""
+msgstr "外部リンク"
 
 msgid "Extra controls"
 msgstr "追加コントロール"
@@ -5943,7 +5943,7 @@ msgid "No active parametric EQ filters were found."
 msgstr "有効なパラメトリックEQフィルターが見つかりませんでした。"
 
 msgid "No album details to show."
-msgstr ""
+msgstr "表示できるアルバムの詳細はありません。"
 
 msgid "No album has been removed."
 msgstr "外したアルバムはありません。"
