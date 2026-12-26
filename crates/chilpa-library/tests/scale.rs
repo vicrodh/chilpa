@@ -419,5 +419,18 @@ fn a_full_blacklist_leaves_a_hundred_thousand_tracks_as_fast() {
     within("emptying the blacklist", t, Duration::from_millis(100));
 }
 
+/// The order the analyzer hears a hundred thousand tracks in, a third of
+/// them played.
+#[test]
+fn ordering_what_waits_for_the_analyzer_does_not_crawl() {
+    let lib = library_of(10_000);
+    lib.connection().execute_batch(
+        "INSERT INTO track_favorites (track_id, added_at) SELECT id, 1 FROM tracks WHERE id % 11 = 0;",
+    ).unwrap();
+    let (waiting, t) = how_long(|| lib.tracks_pending_mood_under(1, None).unwrap());
+    assert_eq!(waiting.len(), 100_000);
+    within("what waits for the analyzer, 100,000 tracks", t, Duration::from_secs(4));
+}
+
 #[path = "scale/query_fields.rs"]
 mod query_fields;
