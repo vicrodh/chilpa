@@ -49,6 +49,8 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 text: modelData
                 textFormat: Text.PlainText
+                // Drawn as shapes: the screen's own smoothing would leave colored edges in the file.
+                renderType: Text.CurveRendering
                 color: root.scene.ink
                 font.family: CoverFonts.family(root.title.font)
                 font.weight: CoverFonts.weight(root.title.font)

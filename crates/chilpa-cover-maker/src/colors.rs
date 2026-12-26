@@ -6,6 +6,8 @@ use image::RgbImage;
 const OFFERED: usize = 7;
 /// What a title needs over its ground to be read.
 const CONTRAST: f32 = 4.5;
+/// The contrast letters as large as a title need.
+const LARGE: f32 = 3.0;
 /// Hues are counted in as many parts of the circle.
 const HUES: usize = 24;
 const SAMPLE: u32 = 32;
@@ -125,6 +127,17 @@ pub(crate) fn bytes(color: &str) -> Option<[u8; 3]> {
     Some([part(0)?, part(2)?, part(4)?])
 }
 
+/// The color that stands out, taken towards the ground until a large title
+/// can be read over it.
+pub(crate) fn beneath(palette: &Palette) -> String {
+    let (Some(hot), Some(bg), Some(ink)) = (bytes(&palette.hot), bytes(&palette.bg), bytes(&palette.ink)) else { return palette.hot.clone() };
+    let mixed = |step: u8| {
+        let part = f32::from(step) / 10.0;
+        std::array::from_fn(|i| (f32::from(hot[i]) * (1.0 - part) + f32::from(bg[i]) * part).round() as u8)
+    };
+    hex((0..=10).map(mixed).find(|color| contrast(*color, ink) >= LARGE).unwrap_or(bg))
+}
+
 /// How light a color is, to put them in order.
 pub(crate) fn light(color: &str) -> f32 { bytes(color).map_or(0.0, luminance) }
 
@@ -151,6 +164,19 @@ mod tests {
             read(&palettes(&[plain(rgb((hue as f32 / 36.0, 0.8, 0.5)))]));
         }
         read(&palettes(&[plain([200, 30, 30]), plain([20, 60, 200]), plain([240, 210, 40])]));
+    }
+
+    #[test]
+    fn a_title_can_be_read_over_the_circle_of_every_palette() {
+        for hue in 0..36 {
+            let near = (hue as f32 / 36.0 + 0.1) % 1.0;
+            for palette in palettes(&[plain(rgb((hue as f32 / 36.0, 0.8, 0.5))), plain(rgb((near, 0.9, 0.7)))]) {
+                let circle = bytes(&beneath(&palette)).unwrap();
+                assert!(contrast(circle, bytes(&palette.ink).unwrap()) >= LARGE, "{palette:?}");
+            }
+        }
+        let clear = Palette { bg: "#000000".into(), ink: "#ffffff".into(), hot: "#c01020".into() };
+        assert_eq!(beneath(&clear), clear.hot, "one that can be read already stays as it is");
     }
 
     #[test]

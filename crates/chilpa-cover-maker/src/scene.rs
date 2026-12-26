@@ -35,8 +35,8 @@ pub struct Scene {
     pub title: Option<Title>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-pub struct Circle { pub x: f32, pub y: f32, pub side: f32 }
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Circle { pub x: f32, pub y: f32, pub side: f32, pub color: String }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Tile {
@@ -108,7 +108,7 @@ pub fn scene(recipe: &Recipe) -> Scene {
         veil: through("75"),
         clear: through("00"),
         shadow: "#66000000".into(),
-        circle: (recipe.layout == Layout::Type).then_some(Circle { x: spot.0 - 0.38, y: spot.1 - 0.38, side: 0.76 }),
+        circle: (recipe.layout == Layout::Type).then(|| Circle { x: spot.0 - 0.38, y: spot.1 - 0.38, side: 0.76, color: crate::colors::beneath(palette) }),
         tiles: tiles.placed,
         title: set.map(|set| placed(set, recipe, place, tall)),
     }

@@ -107,6 +107,19 @@ TestCase {
         mouseClick(pictures[0])
         compare(studio.recipe.covers, ["/c.png", "/a.png"], "one put back goes last")
     }
+    function test_in_a_short_window_the_buttons_stay_in_sight() {
+        const tall = test.height
+        test.height = 460
+        show()
+        const use = findChild(dialog.contentItem, "coverUse"), body = findChild(dialog.contentItem, "coverBody")
+        tryVerify(() => body.contentHeight > body.height)
+        const spot = use.mapToItem(dialog.contentItem, 0, use.height)
+        verify(spot.y <= dialog.height, spot.y + " of " + dialog.height)
+        verify(dialog.contentItem.contentHeight <= dialog.contentItem.height + 1, "only what is chosen scrolls")
+        dialog.close()
+        tryCompare(dialog, "visible", false)
+        test.height = tall
+    }
     function test_shuffle_and_back_leave_the_title_as_it_is() {
         const studio = show()
         for (let i = 0; i < 25; ++i) mouseClick(findChild(studio, "coverShuffle"))

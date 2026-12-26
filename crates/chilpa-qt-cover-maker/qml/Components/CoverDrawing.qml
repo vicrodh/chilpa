@@ -29,7 +29,7 @@ Item {
         width: circle ? circle.side * root.width : 0
         height: width
         radius: width / 2 // derived: a circle
-        color: root.scene ? root.scene.hot : "transparent"
+        color: circle ? circle.color : "transparent"
     }
     Repeater {
         id: pieces

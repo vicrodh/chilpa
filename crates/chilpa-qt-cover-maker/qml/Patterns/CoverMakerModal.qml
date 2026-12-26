@@ -29,6 +29,7 @@ Modal {
         sourceComponent: CoverStudio {
             objectName: "coverStudio"
             width: parent ? parent.width : 0
+            tallest: dialog.maximumHeight - Metrics.modalInsets
             kind: dialog.kind
             subjectId: dialog.subjectId
             onCloseAsked: dialog.close()

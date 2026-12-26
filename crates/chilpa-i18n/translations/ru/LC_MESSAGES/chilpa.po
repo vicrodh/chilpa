@@ -11003,7 +11003,7 @@ msgid "Title contains"
 msgstr "Название содержит"
 
 msgid "Title only"
-msgstr "Только название"
+msgstr "Только текст"
 
 msgid "To"
 msgstr "По"

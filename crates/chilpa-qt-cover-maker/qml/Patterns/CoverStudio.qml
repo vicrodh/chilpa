@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import app.chilpa.kit
 import app.chilpa.cover.maker
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -13,6 +14,8 @@ Column {
     // "playlist" or "album", and which.
     property string kind: "playlist"
     property real subjectId: 0
+    // What it can take; past it what is chosen scrolls, and never the buttons.
+    property real tallest: Infinity
     readonly property var subject: CoverMaker.document === "" ? null : JSON.parse(CoverMaker.document)
     property var recipe: null
     // The covers Shuffle left behind, the last one last.
@@ -71,6 +74,7 @@ Column {
     }
 
     Item {
+        id: head
         width: parent.width
         height: close.height
         Text {
@@ -83,72 +87,85 @@ Column {
         }
         IconButton { id: close; anchors.right: parent.right; glyph: Icons.x; tip: I18n.tr("Close", I18n.rev); onClicked: root.closeAsked() }
     }
-    Grid {
+    Flickable {
+        id: body
+        objectName: "coverBody"
+        readonly property real taken: head.height + actions.height + root.spacing * 2 + (notice.visible ? notice.height + root.spacing : 0)
         width: parent.width
-        columns: root.side ? 2 : 1
-        columnSpacing: Metrics.gap24
-        rowSpacing: Metrics.gap16
-        enabled: root.recipe !== null && root.task === ""
-        Column {
-            id: left
-            width: root.side ? CoverSizes.preview : parent.width
-            spacing: Metrics.gap14
-            Rectangle {
-                width: Math.min(parent.width, CoverSizes.preview)
-                height: width
-                color: Theme.color.fillField
-                CoverDrawing { objectName: "coverPreview"; anchors.fill: parent; scene: root.scene }
-            }
-            Row {
-                spacing: Metrics.gap8
-                PillButton { objectName: "coverShuffle"; glyph: Icons.arrowsShuffle; text: I18n.tr("Shuffle", I18n.rev); onClicked: root.shuffle() }
-                PillButton { objectName: "coverBack"; glyph: Icons.arrowBackUp; text: I18n.tr("Previous cover", I18n.rev); enabled: root.past.length > 0; onClicked: root.back() }
-            }
+        height: Math.min(choices.implicitHeight, Math.max(CoverSizes.look, root.tallest - taken))
+        contentHeight: choices.implicitHeight
+        interactive: contentHeight > height
+        clip: interactive
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ViewportScrollBar {}
+        Grid {
+            id: choices
+            width: body.width
+            columns: root.side ? 2 : 1
+            columnSpacing: Metrics.gap24
+            rowSpacing: Metrics.gap16
+            enabled: root.recipe !== null && root.task === ""
             Column {
-                width: parent.width
-                spacing: Metrics.gap8
-                PickerLabel { text: I18n.tr("Colors, from the covers", I18n.rev) }
-                PalettePicker { width: parent.width; palettes: root.subject ? root.subject.palettes : []; used: root.recipe ? root.recipe.palette : null; onPicked: palette => root.change({ palette: palette }) }
-            }
-            Column {
-                width: parent.width
-                spacing: Metrics.gap8
-                PickerLabel { text: I18n.tr("Color finish", I18n.rev) }
-                SegmentedControl {
-                    objectName: "coverFinish"
-                    options: [{ text: I18n.tr("Original", I18n.rev) }, { text: I18n.tr("Mono", I18n.rev) }, { text: I18n.tr("Duotone", I18n.rev) }, { text: I18n.tr("Faded", I18n.rev) }]
-                    current: root.recipe ? root.finishes.indexOf(root.recipe.finish) : 0
-                    onActivated: index => root.change({ finish: root.finishes[index] })
+                id: left
+                width: root.side ? CoverSizes.preview : parent.width
+                spacing: Metrics.gap14
+                Rectangle {
+                    width: Math.min(parent.width, CoverSizes.preview)
+                    height: width
+                    color: Theme.color.fillField
+                    CoverDrawing { objectName: "coverPreview"; anchors.fill: parent; scene: root.scene }
                 }
-            }
-        }
-        Column {
-            width: root.side ? parent.width - left.width - parent.columnSpacing : parent.width
-            spacing: Metrics.gap14
-            Column {
-                width: parent.width
-                spacing: Metrics.gap8
-                PickerLabel { text: I18n.tr("Layout", I18n.rev) }
-                LookPicker { width: parent.width; looks: root.looks; layout: root.recipe ? root.recipe.layout : ""; onPicked: layout => root.change({ layout: layout }) }
-            }
-            Column {
-                visible: root.pictures.length > 0
-                width: parent.width
-                spacing: Metrics.gap8
-                Item {
+                Row {
+                    spacing: Metrics.gap8
+                    PillButton { objectName: "coverShuffle"; glyph: Icons.arrowsShuffle; text: I18n.tr("Shuffle", I18n.rev); onClicked: root.shuffle() }
+                    PillButton { objectName: "coverBack"; glyph: Icons.arrowBackUp; text: I18n.tr("Previous cover", I18n.rev); enabled: root.past.length > 0; onClicked: root.back() }
+                }
+                Column {
                     width: parent.width
-                    height: count.implicitHeight
-                    PickerLabel { width: parent.width - count.width - Metrics.gap8; elide: Text.ElideRight; text: root.kind === "album" ? I18n.tr("Album cover, discs and artist", I18n.rev) : I18n.tr("Covers in this playlist", I18n.rev) }
-                    PickerLabel { id: count; anchors.right: parent.right; text: I18n.trArgs("{} of {} used", [String(root.recipe ? root.recipe.covers.length : 0), String(root.pictures.length)], I18n.rev) }
+                    spacing: Metrics.gap8
+                    PickerLabel { text: I18n.tr("Colors, from the covers", I18n.rev) }
+                    PalettePicker { width: parent.width; palettes: root.subject ? root.subject.palettes : []; used: root.recipe ? root.recipe.palette : null; onPicked: palette => root.change({ palette: palette }) }
                 }
-                PicturePicker {
+                Column {
                     width: parent.width
-                    pictures: root.pictures
-                    used: root.recipe ? root.recipe.covers : []
-                    onChanged: used => root.recipe = JSON.parse(CoverMaker.withCovers(root.written, JSON.stringify(used)))
+                    spacing: Metrics.gap8
+                    PickerLabel { text: I18n.tr("Color finish", I18n.rev) }
+                    SegmentedControl {
+                        objectName: "coverFinish"
+                        options: [{ text: I18n.tr("Original", I18n.rev) }, { text: I18n.tr("Mono", I18n.rev) }, { text: I18n.tr("Duotone", I18n.rev) }, { text: I18n.tr("Faded", I18n.rev) }]
+                        current: root.recipe ? root.finishes.indexOf(root.recipe.finish) : 0
+                        onActivated: index => root.change({ finish: root.finishes[index] })
+                    }
                 }
             }
-            TitleEditor { width: parent.width; recipe: root.recipe; onChanged: what => root.change(what) }
+            Column {
+                width: root.side ? parent.width - left.width - parent.columnSpacing : parent.width
+                spacing: Metrics.gap14
+                Column {
+                    width: parent.width
+                    spacing: Metrics.gap8
+                    PickerLabel { text: I18n.tr("Layout", I18n.rev) }
+                    LookPicker { width: parent.width; looks: root.looks; layout: root.recipe ? root.recipe.layout : ""; onPicked: layout => root.change({ layout: layout }) }
+                }
+                Column {
+                    visible: root.pictures.length > 0
+                    width: parent.width
+                    spacing: Metrics.gap8
+                    Item {
+                        width: parent.width
+                        height: count.implicitHeight
+                        PickerLabel { width: parent.width - count.width - Metrics.gap8; elide: Text.ElideRight; text: root.kind === "album" ? I18n.tr("Album cover, discs and artist", I18n.rev) : I18n.tr("Covers in this playlist", I18n.rev) }
+                        PickerLabel { id: count; anchors.right: parent.right; text: I18n.trArgs("{} of {} used", [String(root.recipe ? root.recipe.covers.length : 0), String(root.pictures.length)], I18n.rev) }
+                    }
+                    PicturePicker {
+                        width: parent.width
+                        pictures: root.pictures
+                        used: root.recipe ? root.recipe.covers : []
+                        onChanged: used => root.recipe = JSON.parse(CoverMaker.withCovers(root.written, JSON.stringify(used)))
+                    }
+                }
+                TitleEditor { width: parent.width; recipe: root.recipe; onChanged: what => root.change(what) }
+            }
         }
     }
     Text {
@@ -162,6 +179,7 @@ Column {
         color: Theme.color.statusWarning
     }
     Item {
+        id: actions
         width: parent.width
         height: use.height
         PillButton { objectName: "coverSaveAs"; text: I18n.tr("Save as…", I18n.rev); enabled: root.scene !== null && root.task === ""; onClicked: root.begin("save") }

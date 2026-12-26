@@ -39,7 +39,7 @@ Grid {
             }
             Text {
                 id: word
-                anchors { left: parent.left; right: parent.right; top: face.bottom; topMargin: Metrics.gap4 }
+                anchors { left: parent.left; right: parent.right; top: face.bottom; topMargin: Metrics.gap4; leftMargin: Metrics.gap4; rightMargin: Metrics.gap4 }
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: look.offered ? root.names[look.offered.layout] : ""
