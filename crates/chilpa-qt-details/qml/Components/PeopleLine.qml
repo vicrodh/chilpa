@@ -38,21 +38,41 @@ AlbumArtistLine {
     function fit() {
         const all = people.artist_links || [], whole = people.artist_html || ""
         if (all.length === 0 || size(whole) <= width) { fitted = { html: whole, hidden: 0 }; return }
-        // "Various Artists (" goes before any name or role does.
         const some = all.map((who, index) => ({ who: who, index: index })).filter(name => !name.who.joined)
         const between = some.some(name => name.who.role) ? " \u00b7 " : ", "
-        const first = count => some.slice(0, count).map(name => link(name.index, name.who.name) + (name.who.role ? " (" + TextLinks.plain(name.who.role) + ")" : "")).join(between) + tail(some.length - count)
-        const fits = count => size(first(count)) <= width
-        // Doubled until it is too many, then halved: a record of hundreds
-        // lays out few more names than the line shows.
+        const first = count => some.slice(0, count).map(name => link(name.index, name.who.name) + role(name.who)).join(between)
+        const rest = count => tail(some.length - count)
+        const fits = html => size(html) <= width
+        // What a record of several artists says around its names. It gives way
+        // to all of them, but a line that is cut anyway keeps it.
+        const lead = whole.split("<a ")[0], end = lead ? after(whole, all[all.length - 1]) : ""
+        if (lead) {
+            const bare = most(some.length, count => fits(first(count)))
+            if (bare === some.length) { fitted = { html: first(bare), hidden: 0 }; return }
+            const said = count => lead + first(count) + end + rest(count)
+            const shown = most(bare, count => fits(said(count)))
+            if (shown > 0) { fitted = { html: said(shown), hidden: some.length - shown }; return }
+        }
+        const shown = most(some.length, count => fits(first(count) + rest(count)))
+        fitted = { html: shown > 0 ? first(shown) + rest(shown) : alone(some[0], some.length - 1), hidden: some.length - Math.max(1, shown) }
+    }
+    function role(who) { return who.role ? " (" + TextLinks.plain(who.role) + ")" : "" }
+    // The words that follow the last name and its role.
+    function after(whole, last) {
+        const words = TextLinks.words(whole.slice(whole.lastIndexOf("</a>") + 4)), own = TextLinks.words(role(last))
+        return TextLinks.plain(words.startsWith(own) ? words.slice(own.length) : words)
+    }
+    // The most of `total` that fit. Doubled until it is too many, then halved:
+    // a record of hundreds lays out few more names than the line shows.
+    function most(total, fits) {
         let shown = 0, over = 1
-        while (over <= some.length && fits(over)) { shown = over; over = over === some.length ? over + 1 : Math.min(over * 2, some.length) }
+        while (over <= total && fits(over)) { shown = over; over = over === total ? over + 1 : Math.min(over * 2, total) }
         while (over - shown > 1) {
             const middle = Math.floor((shown + over) / 2)
             if (fits(middle)) shown = middle
             else over = middle
         }
-        fitted = { html: shown > 0 ? first(shown) : alone(some[0], some.length - 1), hidden: some.length - Math.max(1, shown) }
+        return shown
     }
     // Not even the first with its role: its name, as much as there is room for.
     function alone(name, left) {
