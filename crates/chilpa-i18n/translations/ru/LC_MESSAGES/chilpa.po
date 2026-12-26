@@ -7582,6 +7582,12 @@ msgstr "Очередь · {}"
 msgid "Queues"
 msgstr "Очереди"
 
+msgid "Queues hold 100,000 tracks in all. {} was left out."
+msgid_plural "Queues hold 100,000 tracks in all. {} were left out."
+msgstr[0] "Все очереди вместе вмещают 100 000 треков. Не вошёл {}."
+msgstr[1] "Все очереди вместе вмещают 100 000 треков. Не вошли {}."
+msgstr[2] "Все очереди вместе вмещают 100 000 треков. Не вошли {}."
+
 msgid "Quick Connect is off on this server. Go back and sign in with your user and password, or turn Quick Connect on in its dashboard."
 msgstr "На этом сервере Quick Connect выключен. Вернитесь и войдите по пользователю и паролю или включите Quick Connect в его панели."
 

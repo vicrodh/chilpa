@@ -176,13 +176,14 @@ impl crate::Chilpa {
                     return self.say_queue(chilpa_i18n::t_args("{} keeps no queue of yours with tracks of your library.", &[&label]));
                 };
                 let at = (kept[start] == chosen && position_ms > 0).then(|| Duration::from_millis(position_ms));
-                let count = kept.len();
                 let (device, _) = self.chosen_output();
                 // The queue comes from the server, not from the page open.
                 let origin = self.browse_origin.take();
-                self.replace_queue_from(kept, Some(start));
+                let first = self.replace_queue_from(kept, Some(start));
                 self.browse_origin = origin;
-                self.spawn_from(start, &device, false, at, crate::Relaunch::Track);
+                let Some(first) = first else { return };
+                let count = self.queue.len();
+                self.spawn_from(first, &device, false, at, crate::Relaunch::Track);
                 chilpa_i18n::tf("Playing {} track of the queue kept on {}.", "Playing {} tracks of the queue kept on {}.", count as i64, &[&count.to_string(), &label])
             }
             Done::Nothing => chilpa_i18n::t_args("{} keeps no queue of yours with tracks of your library.", &[&label]),

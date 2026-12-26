@@ -7571,6 +7571,11 @@ msgstr "Fila · {}"
 msgid "Queues"
 msgstr "Filas"
 
+msgid "Queues hold 100,000 tracks in all. {} was left out."
+msgid_plural "Queues hold 100,000 tracks in all. {} were left out."
+msgstr[0] "As filas guardam 100.000 faixas no total. {} ficou de fora."
+msgstr[1] "As filas guardam 100.000 faixas no total. {} ficaram de fora."
+
 msgid "Quick Connect is off on this server. Go back and sign in with your user and password, or turn Quick Connect on in its dashboard."
 msgstr "O Quick Connect está desligado neste servidor. Volte e entre com o usuário e a senha, ou ligue o Quick Connect no painel dele."
 

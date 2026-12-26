@@ -7568,6 +7568,10 @@ msgstr "佇列 · {}"
 msgid "Queues"
 msgstr "佇列"
 
+msgid "Queues hold 100,000 tracks in all. {} was left out."
+msgid_plural "Queues hold 100,000 tracks in all. {} were left out."
+msgstr[0] "所有佇列合計最多 100,000 首曲目，有 {} 首未加入。"
+
 msgid "Quick Connect is off on this server. Go back and sign in with your user and password, or turn Quick Connect on in its dashboard."
 msgstr "該伺服器已關閉「快速連線」。請返回並使用使用者名稱與密碼登入，或在其主控台中開啟「快速連線」。"
 

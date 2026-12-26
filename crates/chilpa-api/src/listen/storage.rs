@@ -128,7 +128,6 @@ fn valid(work: &Workspace) -> bool {
     work.version == 1 && !ids.is_empty() && ids.len() == work.buffers.len()
         && ids.contains(&work.selected) && (work.active == 0 || ids.contains(&work.active))
         && ids.iter().all(|&id| id > 0 && id < work.next)
-        && work.buffers.iter().map(|b| b.paths.len()).sum::<usize>() <= 100_000
         && work.buffers.iter().all(|b| {
             let mut order = b.order.clone(); order.sort_unstable();
             order == (0..b.paths.len()).collect::<Vec<_>>()

@@ -7560,6 +7560,10 @@ msgstr "キュー · {}"
 msgid "Queues"
 msgstr "キュー"
 
+msgid "Queues hold 100,000 tracks in all. {} was left out."
+msgid_plural "Queues hold 100,000 tracks in all. {} were left out."
+msgstr[0] "キュー全体で保持できるのは100,000トラックまでです。{}トラックは追加されませんでした。"
+
 msgid "Quick Connect is off on this server. Go back and sign in with your user and password, or turn Quick Connect on in its dashboard."
 msgstr "このサーバーでは Quick Connect がオフです。戻ってユーザーとパスワードでサインインするか、ダッシュボードで Quick Connect をオンにしてください。"
 

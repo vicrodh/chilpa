@@ -1,8 +1,10 @@
 //! Named listening buffers share the one live queue and output.
 mod storage;
 mod view;
-mod operations;
+pub(crate) mod operations;
 mod snapshot;
+#[cfg(test)]
+mod limit_tests;
 #[cfg(test)]
 mod snapshot_tests;
 #[cfg(test)]
@@ -76,6 +78,10 @@ pub(super) struct Workspace {
     pub(crate) undo: Option<Undo>,
     #[serde(skip)]
     pub saved_at: Option<std::time::Instant>,
+    /// What to say of a list that did not fit whole, once its launch has
+    /// reset what is shown.
+    #[serde(skip)]
+    pub left_out: String,
     /// How long each track of a queue lasts, by its index, as its rows were
     /// last listed whole: what the Queues screen's footer adds up.
     #[serde(skip)]
@@ -91,7 +97,7 @@ pub(crate) struct Undo {
 impl Default for Workspace {
     fn default() -> Self {
         Self { version: 1, buffers: vec![Buffer::empty(1)], active: 1, selected: 1,
-            next: 2, pending: None, undo: None, saved_at: None, lengths: None }
+            next: 2, pending: None, undo: None, saved_at: None, left_out: String::new(), lengths: None }
     }
 }
 
@@ -121,9 +127,9 @@ impl Chilpa {
         self.capture_buffer();
         // The queue that ran out keeps it; the one replacing it heard nothing.
         self.now.ended = false;
-        let media = self.media.as_ref().map(|m| m.buffer);
-        if self.listen.active == 0 || Some(self.listen.active) == media {
-            self.listen.active = self.queue_for_playback(media);
+        let going = self.queue_for_playback();
+        if going != Some(self.listen.active) {
+            self.listen.active = going.unwrap_or_else(|| self.listen_create("", &[]));
             self.listen.selected = self.listen.active;
         }
         self.listen.pending = None;
@@ -133,19 +139,19 @@ impl Chilpa {
             b.epoch = b.epoch.wrapping_add(1); b.order.clear(); b.linear.clear(); b.paths.clear(); b.origins.clear();
         }
     }
-    /// Where playback goes when nothing is playing, or when what plays is
-    /// the opened media's queue: the queue in view, else the first that is
-    /// not the media's. A queue is made only when the + asks for one, and
-    /// here only when the media's is all there is.
-    fn queue_for_playback(&mut self, media: Option<u64>) -> u64 {
+    /// The queue a list that is played takes the place of: the one that
+    /// plays. When nothing does, or what plays is the opened media's queue,
+    /// the queue in view, else the first that is not the media's. A queue is
+    /// made only when the + asks for one, and for playback only when the
+    /// media's is all there is, which is none here.
+    pub(crate) fn queue_for_playback(&self) -> Option<u64> {
+        let media = self.media.as_ref().map(|m| m.buffer);
         let usable = |id: u64| Some(id) != media;
+        if self.listen.active != 0 && usable(self.listen.active) { return Some(self.listen.active); }
         if usable(self.listen.selected) && self.listen.buffers.iter().any(|b| b.id == self.listen.selected) {
-            return self.listen.selected;
+            return Some(self.listen.selected);
         }
-        match self.listen.buffers.iter().find(|b| usable(b.id)) {
-            Some(b) => b.id,
-            None => self.listen_create("", &[]),
-        }
+        self.listen.buffers.iter().map(|b| b.id).find(|&id| usable(id))
     }
     fn install_buffer(&mut self, b: &Buffer) {
         self.listen.active = b.id;
@@ -222,6 +228,7 @@ impl Chilpa {
             }
         }
         b.paths = paths.iter().filter(|p| !p.is_empty()).cloned().collect();
+        b.paths.truncate(self.fitting(&b.paths, None).len());
         b.origins = vec![self.browse_origin.clone(); b.paths.len()];
         b.order = (0..b.paths.len()).collect();
         b.removed = vec![false; b.paths.len()];
@@ -256,6 +263,10 @@ impl Chilpa {
     }
     pub fn listen_replace(&mut self, id: u64, paths: &[String]) {
         self.capture_buffer();
+        let kept = self.fitting(paths, Some(id));
+        if kept.is_empty() && !paths.is_empty() { return; }
+        let error = if kept.len() < paths.len() { self.now.error.clone() } else { String::new() };
+        let paths = kept;
         if self.listen.pending.is_some_and(|p| p.0 == id) { self.listen.pending = None; }
         let Some(mut b) = self.buffer_snapshot(id) else { return };
         let at = self.listen.buffers.iter().position(|item| item.id == id).unwrap();
@@ -264,7 +275,7 @@ impl Chilpa {
         b.order = (0..paths.len()).collect(); b.linear.clear(); b.groups.clear(); b.placement = vec![QueuePlacement::Original; paths.len()];
         b.cursor = 0; b.seconds = 0.0; b.stop_after = None; b.mix = false; b.ran_out = false;
         if self.listen.active == id {
-            self.stop(); self.listen.active = 0; self.swap_rows(Vec::new()); self.queue_origins.clear(); self.now = NowPlaying::default();
+            self.stop(); self.listen.active = 0; self.swap_rows(Vec::new()); self.queue_origins.clear(); self.now = NowPlaying { error, ..Default::default() };
         }
         self.store_buffer(b); self.persist_buffers();
     }
@@ -286,12 +297,15 @@ impl Chilpa {
     pub fn listen_add(&mut self, id: u64, paths: &[String]) {
         if id == self.listen.active && self.now.playing { self.enqueue_here(paths); }
         else if let Some(mut b) = self.buffer_snapshot(id) {
+            let kept = self.fitting(paths, None);
+            let error = if kept.len() < paths.len() { self.now.error.clone() } else { String::new() };
+            let paths = kept;
             let start = b.paths.len(); b.origins.resize(start, None); b.paths.extend_from_slice(paths);
             b.origins.resize(b.paths.len(), self.browse_origin.clone());
             b.order.extend(start..b.paths.len()); b.removed.resize(b.paths.len(), false);
             b.placement.resize(b.paths.len(), QueuePlacement::Original);
             self.store_buffer(b.clone());
-            if id == self.listen.active { self.install_buffer(&b); }
+            if id == self.listen.active { self.install_buffer(&b); self.now.error = error; }
         }
         self.persist_buffers();
     }

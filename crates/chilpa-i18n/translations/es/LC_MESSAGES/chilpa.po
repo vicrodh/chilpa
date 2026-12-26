@@ -7571,6 +7571,11 @@ msgstr "Cola · {}"
 msgid "Queues"
 msgstr "Colas"
 
+msgid "Queues hold 100,000 tracks in all. {} was left out."
+msgid_plural "Queues hold 100,000 tracks in all. {} were left out."
+msgstr[0] "Las colas guardan 100,000 pistas en total. {} quedó fuera."
+msgstr[1] "Las colas guardan 100,000 pistas en total. {} quedaron fuera."
+
 msgid "Quick Connect is off on this server. Go back and sign in with your user and password, or turn Quick Connect on in its dashboard."
 msgstr "Quick Connect está apagado en este servidor. Regresa e inicia sesión con tu usuario y contraseña, o activa Quick Connect en su panel."
 

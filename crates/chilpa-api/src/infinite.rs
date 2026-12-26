@@ -286,7 +286,7 @@ impl crate::Chilpa {
     /// Puts what came back at the end of the queue, with no page as its
     /// origin, never starting playback by itself; a seed that brought
     /// nothing new is spent. A mix whose track left the queue is let go.
-    fn take_infinite(&mut self, seed: String, mix: bool, found: Vec<String>) {
+    pub(crate) fn take_infinite(&mut self, seed: String, mix: bool, found: Vec<String>) {
         // What cannot play now (an unmounted folder, a server that does not
         // answer) stays out, as `enqueue` keeps it out, without its error.
         let refused = self.library().and_then(|lib| lib.unplayable_entries(&found).ok()).unwrap_or_default();
@@ -300,6 +300,7 @@ impl crate::Chilpa {
         if !wanted {
             return;
         }
+        let fresh = self.fitting(&fresh, None);
         if fresh.is_empty() {
             eprintln!("chilpa-infinite: nothing more like the end of the queue");
             self.infinite.spent.insert(seed);

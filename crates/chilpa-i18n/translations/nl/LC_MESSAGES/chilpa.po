@@ -7571,6 +7571,11 @@ msgstr "Wachtrij · {}"
 msgid "Queues"
 msgstr "Wachtrijen"
 
+msgid "Queues hold 100,000 tracks in all. {} was left out."
+msgid_plural "Queues hold 100,000 tracks in all. {} were left out."
+msgstr[0] "Wachtrijen bevatten samen 100.000 nummers. {} is weggelaten."
+msgstr[1] "Wachtrijen bevatten samen 100.000 nummers. {} zijn weggelaten."
+
 msgid "Quick Connect is off on this server. Go back and sign in with your user and password, or turn Quick Connect on in its dashboard."
 msgstr "Quick Connect staat uit op deze server. Ga terug en meld je aan met gebruiker en wachtwoord, of zet Quick Connect aan in het dashboard."
 

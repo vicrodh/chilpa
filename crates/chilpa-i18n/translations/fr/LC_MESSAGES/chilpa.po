@@ -7571,6 +7571,11 @@ msgstr "File d'attente · {}"
 msgid "Queues"
 msgstr "Files d'attente"
 
+msgid "Queues hold 100,000 tracks in all. {} was left out."
+msgid_plural "Queues hold 100,000 tracks in all. {} were left out."
+msgstr[0] "Les files d'attente contiennent 100 000 pistes en tout. {} a été laissée de côté."
+msgstr[1] "Les files d'attente contiennent 100 000 pistes en tout. {} ont été laissées de côté."
+
 msgid "Quick Connect is off on this server. Go back and sign in with your user and password, or turn Quick Connect on in its dashboard."
 msgstr "Quick Connect est désactivé sur ce serveur. Revenez en arrière et connectez-vous avec votre utilisateur et votre mot de passe, ou activez Quick Connect dans son tableau de bord."
 

@@ -7571,6 +7571,11 @@ msgstr "Warteschlange · {}"
 msgid "Queues"
 msgstr "Warteschlangen"
 
+msgid "Queues hold 100,000 tracks in all. {} was left out."
+msgid_plural "Queues hold 100,000 tracks in all. {} were left out."
+msgstr[0] "Die Warteschlangen fassen zusammen 100.000 Titel. {} wurde ausgelassen."
+msgstr[1] "Die Warteschlangen fassen zusammen 100.000 Titel. {} wurden ausgelassen."
+
 msgid "Quick Connect is off on this server. Go back and sign in with your user and password, or turn Quick Connect on in its dashboard."
 msgstr "Quick Connect ist auf diesem Server aus. Geh zurück und melde dich mit Benutzer und Passwort an, oder schalte Quick Connect in seinem Dashboard ein."
 

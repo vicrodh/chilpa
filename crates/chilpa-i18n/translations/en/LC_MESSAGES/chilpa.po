@@ -7571,6 +7571,11 @@ msgstr ""
 msgid "Queues"
 msgstr ""
 
+msgid "Queues hold 100,000 tracks in all. {} was left out."
+msgid_plural "Queues hold 100,000 tracks in all. {} were left out."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Quick Connect is off on this server. Go back and sign in with your user and password, or turn Quick Connect on in its dashboard."
 msgstr ""
 

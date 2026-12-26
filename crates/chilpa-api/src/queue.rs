@@ -16,6 +16,7 @@ pub(crate) const COMMANDS: &[crate::commands::Command] = &[
 ];
 
 use super::*;
+use crate::listen::operations::SESSION_TRACKS;
 
 pub(crate) mod back_button;
 pub(crate) mod ended;
@@ -83,11 +84,24 @@ fn queue_session_path() -> std::path::PathBuf {
 }
 
 impl Chilpa {
-    pub(crate) fn replace_queue(&mut self, queue: Vec<String>) {
-        self.replace_queue_from(queue, Some(0));
+    /// The same, from its first track; whether any of it went in.
+    pub(crate) fn replace_queue(&mut self, queue: Vec<String>) -> bool {
+        self.replace_queue_from(queue, Some(0)).is_some()
     }
 
-    pub(crate) fn replace_queue_from(&mut self, queue: Vec<String>, start: Option<usize>) -> usize {
+    /// Puts a list in the place of the queue that plays and answers where it
+    /// starts. A list that does not fit beside the other queues goes in cut
+    /// short, and one started far down keeps the track asked for and what
+    /// follows it. When none of it fits nothing changes, and it is said.
+    pub(crate) fn replace_queue_from(&mut self, mut queue: Vec<String>, start: Option<usize>) -> Option<usize> {
+        let (going, asked) = (self.queue_for_playback(), queue.len());
+        let room = SESSION_TRACKS.saturating_sub(self.held(going.as_slice()));
+        let skipped = start.filter(|&at| at >= room).map_or(0, |at| at.min(asked.saturating_sub(room)));
+        queue.rotate_left(skipped);
+        queue.truncate(self.fitting(&queue, going).len());
+        if queue.is_empty() && asked > 0 { return None; }
+        self.listen.left_out = if queue.len() < asked { std::mem::take(&mut self.now.error) } else { String::new() };
+        let start = start.map(|at| at - skipped);
         // A play waiting for a listing was of the queue that goes.
         self.routing.new_intent();
         self.before_queue_replace();
@@ -108,7 +122,14 @@ impl Chilpa {
         if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.order = order.clone(); }
         self.casting.order = order;
         self.protect_queue_catalog();
-        first
+        Some(first)
+    }
+
+    /// Says something more beside what is said already.
+    fn say_too(&mut self, more: &str) {
+        if more.is_empty() { return; }
+        if !self.now.error.is_empty() { self.now.error.push(' '); }
+        self.now.error.push_str(more);
     }
 
     /// Queue persistence is on unless explicitly disabled in Settings.
@@ -242,6 +263,13 @@ impl Chilpa {
         start_at: Option<std::time::Duration>,
         why: Relaunch,
     ) {
+        self.launch_from(from, device, start_at, why);
+        // The launch reset what is shown.
+        let left_out = std::mem::take(&mut self.listen.left_out);
+        self.say_too(&left_out);
+    }
+
+    fn launch_from(&mut self, from: usize, device: &str, start_at: Option<std::time::Duration>, why: Relaunch) {
         self.plugin_update_activity(true);
         // A failure stands until a play starts or stops.
         self.routing.play_cleared();
@@ -395,9 +423,9 @@ impl Chilpa {
         if tracks.is_empty() {
             return Vec::new();
         }
-        self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect());
+        if !self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect()) { return Vec::new(); }
         self.spawn(0, device, bit_perfect);
-        tracks.iter().map(|p| title_of(p)).collect()
+        self.queue_titles()
     }
 
     /// What of those can be played now. A track whose folder is not mounted
@@ -626,12 +654,14 @@ impl Chilpa {
             return Vec::new();
         }
         if !self.now.playing { return self.play_tracks(paths, device, bit_perfect); }
-        self.insert_queued(&tracks, QueuePlacement::Original);
+        let tracks = self.fitting(&tracks, None);
+        self.insert_queued(tracks, QueuePlacement::Original);
         tracks.iter().map(|p| title_of(p)).collect()
     }
 
     // Every output and a restored paused queue use the same insertion order.
     pub(crate) fn insert_queued(&mut self, tracks: &[std::path::PathBuf], placement: QueuePlacement) {
+        if tracks.is_empty() { return; }
         let first = self.queue.len();
         let mut order = self.full_queue_order();
         self.queue_origins.resize(first, None);
@@ -687,7 +717,7 @@ impl Chilpa {
         if tracks.is_empty() {
             return;
         }
-        if self.now.playing { self.insert_queued(&tracks, QueuePlacement::Next); }
+        if self.now.playing { let tracks = self.fitting(&tracks, None); self.insert_queued(tracks, QueuePlacement::Next); }
         else { self.play_tracks(paths, device, bit_perfect); }
     }
 
@@ -703,7 +733,9 @@ impl Chilpa {
         }
         let first = if self.now.playing {
             let first = self.queue.len();
-            self.insert_queued(&tracks, QueuePlacement::Later);
+            let tracks = self.fitting(&tracks, None);
+            if tracks.is_empty() { return None; }
+            self.insert_queued(tracks, QueuePlacement::Later);
             first
         } else {
             if self.play_tracks(paths, device, bit_perfect).is_empty() { return None; }
@@ -1072,7 +1104,7 @@ impl Chilpa {
         let paths: Vec<String> = list.tracks.iter().map(|p| p.display().to_string()).collect();
         let error = std::mem::take(&mut self.now.error);
         let titles = self.play_tracks(&paths, device, bit_perfect);
-        self.now.error = error;
+        self.say_too(&error);
         titles
     }
 
@@ -1117,9 +1149,9 @@ impl Chilpa {
         }
         let tracks: Vec<std::path::PathBuf> =
             available.iter().map(|t| std::path::PathBuf::from(&t.path)).collect();
-        self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect());
+        if !self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect()) { return Vec::new(); }
         self.spawn(0, device, bit_perfect);
-        available.into_iter().map(|t| t.title).collect()
+        available.into_iter().take(self.queue.len()).map(|t| t.title).collect()
     }
 }
 
