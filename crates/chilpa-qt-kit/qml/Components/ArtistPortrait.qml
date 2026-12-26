@@ -8,6 +8,12 @@ ArtTile {
     property string name: ""
     property string mbid: ""
     property url chosen
+    // The name is a record label's, and the picture its logo.
+    property bool label: false
+    // Only a picture found before is shown; the web waits until it is asked for.
+    property bool keptOnly: false
+    // The listener took the picture away: none is shown until they ask for one.
+    property bool removed: false
     property bool activeImages: visible
     readonly property string credit: photo.credit
     readonly property string creditPage: photo.page
@@ -21,7 +27,8 @@ ArtTile {
         id: photo
         objectName: "portraitResolver"
         name: portrait.name; mbid: portrait.mbid
-        active: portrait.activeImages && portrait.chosen.toString() === ""
+        label: portrait.label; keptOnly: portrait.keptOnly
+        active: portrait.activeImages && portrait.chosen.toString() === "" && !portrait.removed
     }
     HoverHandler {
         onHoveredChanged: hovered && portrait.credit !== "" ? TipState.show(portrait.credit + "\n" + portrait.creditPage, portrait) : TipState.hide(portrait)

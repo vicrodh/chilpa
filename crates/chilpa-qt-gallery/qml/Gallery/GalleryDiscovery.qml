@@ -148,7 +148,8 @@ TitledFlow {
                   {kind:"work",name:"Overture",composers:["Composer","Second composer"],recordings:2,tracks:2,duration:450000,sources:["Local","Source"]}]
     }
     ComposerHeader { width:Metrics.settingsMaxWidth; name:"Composer"; about:({years:"1685–1750",period:"Baroque"}); works:12; activeImages:false }
-    ComposerPictureMenu { width:Metrics.discoveryEntryWidth; height:Metrics.rowRich }
+    EntityPictureMenu { width:Metrics.discoveryEntryWidth; height:Metrics.rowRich }
+    LabelHeader { width:Metrics.settingsMaxWidth; name:"Blue Note"; activeImages:false }
     DiscoveryRouteState { mode: "compositions" }
     DiscoveryFreshness { mode: "labels" }
     WorkContextMenu {}
@@ -183,6 +184,7 @@ TitledFlow {
     ViewModeSwitch { viewMode: "sidebar" }
     EntitySidebarRow { width: Metrics.scenePanelRailWidth; heading: "B"; name: "Blue Note"; detail: "4 albums"; kind: "label"; selected: true; activeImages: false }
     EntitySidebarBrowser { width: Metrics.settingsMaxWidth; height: Metrics.queueMin; entityKind: "label"; total: 1; letters: [[0, "B"]]; entryAt: () => ({ name: "Blue Note", detail: "4 albums" }) }
+    DiscoverySidebar { width: Metrics.settingsMaxWidth; height: Metrics.queueMin }
     EntityDetail { width: Metrics.settingsMaxWidth; height: Metrics.queueMin; name: "Blue Note" }
     ArtistSidebarView { width: Metrics.settingsMaxWidth; height: Metrics.queueMin }
 }

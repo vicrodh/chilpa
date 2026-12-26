@@ -53,7 +53,7 @@ Item {
             pictureMenu.popupAt(header.name, portrait.ready ? portrait.source : "", at.x, at.y, portrait)
         }
     }
-    ComposerPictureMenu { id: pictureMenu; anchors.fill: parent }
+    EntityPictureMenu { id: pictureMenu; anchors.fill: parent }
     Column {
         id: body
         anchors.left: portrait.right; anchors.leftMargin: Metrics.blockGap; anchors.right: parent.right

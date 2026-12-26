@@ -48,4 +48,17 @@ TestCase {
         compare(resolver.active, true)
         compare(portrait.source.toString(), "")
     }
+    function test_a_picture_taken_away_is_not_looked_for_until_it_is_let_back() {
+        const portrait = createTemporaryObject(maker, this, {name:"Blue Note",label:true,keptOnly:true})
+        const resolver = findChild(portrait, "portraitResolver")
+        compare([resolver.label, resolver.keptOnly, resolver.active].join(), "true,true,true")
+        resolver.source = "file:///found.jpg"
+        portrait.removed = true
+        compare(resolver.active, false)
+        compare(portrait.source.toString(), "")
+        portrait.removed = false
+        compare(resolver.active, true)
+        portrait.look()
+        compare(resolver.looks, 1)
+    }
 }

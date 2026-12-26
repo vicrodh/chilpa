@@ -14,6 +14,13 @@ QtObject {
     property var excludedSources: []
     property var about: ({})
 
+    // Labels and Composers open in the view last chosen for each.
+    readonly property bool hasViews: mode === "labels" || mode === "composers"
+    property string viewMode: keptView()
+    onModeChanged: viewMode = keptView()
+    function keptView() { return hasViews && SettingsModel.kept("ui." + mode + ".view") === "sidebar" ? "sidebar" : "grid" }
+    function showAs(next) { viewMode = next; SettingsModel.keep("ui." + mode + ".view", next) }
+
     function decode(key) { try { return JSON.parse(key || "{}") || {} } catch (_) { return {} } }
     readonly property var selected: decode(routeKey)
     readonly property bool detail: !!selected.kind

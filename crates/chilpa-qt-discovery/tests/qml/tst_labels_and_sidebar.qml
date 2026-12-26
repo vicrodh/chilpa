@@ -69,7 +69,7 @@ TestCase {
     function test_a_label_shows_its_logo_and_its_glyph_while_there_is_none() {
         for (const [maker, properties] of [[entryMaker, { entry: { kind: "label", name: "Blue Note" } }], [rowMaker, { kind: "label", name: "Blue Note" }]]) {
             const item = createTemporaryObject(maker, this, properties)
-            const found = findChild(item, "labelLogo")
+            const found = findChild(findChild(item, "labelLogo"), "portraitResolver")
             verify(found)
             compare([found.label, found.name, found.active].join(), "true,Blue Note,true")
             tryVerify(() => findChild(item, "artFallback") !== null)

@@ -92,6 +92,6 @@ Item {
             }
         }
     }
-    ComposerPictureMenu { id: pictureMenu; anchors.fill: parent }
+    EntityPictureMenu { id: pictureMenu; anchors.fill: parent }
     GenreBlockMenu { id: genreMenu; anchors.fill: parent }
 }
