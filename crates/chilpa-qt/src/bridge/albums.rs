@@ -42,8 +42,8 @@ pub mod qobject {
         #[qproperty(bool, ready)]
         #[qproperty(QString, error)]
         #[qproperty(i32, rev)]
-        /// Bound to `Library.contentRev`: the library changed. A grid of
-        /// kind "library" binds it to `Library.rev`: the filter moved.
+        /// Bound to the library's revisions: read again. Whether that is
+        /// another list or this one changed, `browse::grid_context` says.
         #[qproperty(i32, content_rev)]
         /// Static Home keeps its rows until the next explicit snapshot revision.
         #[qproperty(bool, stable_items)]
@@ -196,7 +196,7 @@ pub struct AlbumGridRust {
 type Identity = (String, String, String, String, String, QString);
 
 impl AlbumGridRust {
-    fn identity(&self) -> Identity { (self.kind.to_string(), self.key.to_string(), self.order.to_string(), self.group.to_string(), self.filter.to_string(), self.filter_context.clone()) }
+    fn identity(&self) -> Identity { (self.kind.to_string(), self.key.to_string(), self.order.to_string(), self.group.to_string(), self.filter.to_string(), crate::browse::grid_context(&self.kind, &self.filter_context)) }
     fn get<R>(&self, index: i32, f: impl FnOnce(&Album) -> R) -> Option<R> {
         self.list.with(usize::try_from(index).ok()?, f)
     }
@@ -478,9 +478,14 @@ impl qobject::AlbumGridModel {
             self.as_mut().rust_mut().list.finish(offset);
             self.as_mut().rust_mut().rows = rows;
             if refused { unsafe { self.as_mut().end_reset_model() } } else { for row in plan.published() { let at = self.index(row as i32, 0, &parent); self.as_mut().data_changed(&at, &at, &QVector::<i32>::default()); } }
-        } else if same && rows == self.rust().rows && matches!(self.rust().list, Albums::Snapshot { .. }) {
-            if !rows.is_empty() {
-                let (first, last) = (self.index(0, 0, &QModelIndex::default()), self.index(rows.len() as i32 - 1, 0, &QModelIndex::default()));
+        } else if same && rows.is_empty() == self.rust().rows.is_empty() && matches!(self.rust().list, Albums::Snapshot { .. }) {
+            let (parent, old, new) = (QModelIndex::default(), self.rust().rows.len() as i32, rows.len() as i32);
+            // SAFETY: the list grows or shrinks at its end, and each edit brackets the swap.
+            unsafe { if new > old { self.as_mut().begin_insert_rows(&parent, old, new - 1) } else if new < old { self.as_mut().begin_remove_rows(&parent, new, old - 1) } };
+            self.as_mut().rust_mut().rows = rows;
+            unsafe { if new > old { self.as_mut().end_insert_rows() } else if new < old { self.as_mut().end_remove_rows() } };
+            if new > 0 {
+                let (first, last) = (self.index(0, 0, &parent), self.index(old.min(new) - 1, 0, &parent));
                 self.as_mut().data_changed(&first, &last, &QVector::<i32>::default());
             }
         } else {

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Check provider navigation, delayed shelves and covers in a disposable profile."""
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,6 +11,8 @@ import struct
 import zlib
 import threading
 import time
+
+import soundless
 
 root = Path(__file__).resolve().parent / "fixtures"
 requests = 0
@@ -40,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix="chilpa-source-smoke-") as directory:
         (profile / name).mkdir(parents=True)
     (profile / "runtime").chmod(0o700)
     (profile / "config/chilpa").mkdir()
-    (profile / "config/chilpa/settings.conf").write_text("audio.device = file:capture\nintegrations.musicbrainz.enabled = false\nintegrations.lastfm.enabled = false\nlanguage = en\n")
+    (profile / "config/chilpa/settings.conf").write_text("output = file:capture\nintegrations.musicbrainz.enabled = false\nintegrations.lastfm.enabled = false\nlanguage = en\n")
     approvals = {}
     for plugin in ("app.test.navigation", "app.test.second"):
         folder = profile / "data/chilpa/plugins" / plugin
@@ -61,8 +62,8 @@ with tempfile.TemporaryDirectory(prefix="chilpa-source-smoke-") as directory:
                "album-revision.qml" if "--album-revision" in sys.argv[3:] else
                "artist-source-links.qml" if "--artist-links" in sys.argv[3:] else "source-navigation.qml")
     smoke.write_text((root / fixture).read_text().replace('property string captureFolder: ""', 'property string captureFolder: ' + json.dumps(str(output))))
-    env = dict(os.environ, XDG_CONFIG_HOME=str(profile / "config"), XDG_DATA_HOME=str(profile / "data"), XDG_CACHE_HOME=str(profile / "cache"), XDG_RUNTIME_DIR=str(profile / "runtime"), QT_QPA_PLATFORM="offscreen", CHILPA_RENDERER="software", CHILPA_QML_SMOKE=str(smoke), CHILPA_SECOND_INSTANCE="1")
-    result = subprocess.run(["timeout", "--signal=TERM", "--kill-after=2s", "40s", "dbus-run-session", "--", sys.argv[1]], env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    env = soundless.environment(profile, QT_QPA_PLATFORM="offscreen", CHILPA_RENDERER="software", CHILPA_QML_SMOKE=str(smoke), CHILPA_SECOND_INSTANCE="1")
+    result = subprocess.run(["timeout", "--signal=TERM", "--kill-after=2s", "40s", *soundless.command(sys.argv[1])], env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     (output / "source-navigation.log").write_text(result.stdout)
     errors = ("SMOKE FAIL", "ReferenceError:", "TypeError:", "binding loop", "QQmlApplicationEngine failed", "is not a type", "Type ",
               "Object or context destroyed during incubation", "Cannot create delegate", "items in the process of being created")

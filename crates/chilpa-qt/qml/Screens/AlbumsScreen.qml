@@ -35,7 +35,7 @@ Item {
         order: page.source ? sourceControls.sort : Library.albumOrder
         group: page.source ? sourceControls.grouped : page.group
         filter: find.typed
-        filterContext: page.source ? "" : JSON.stringify([Array.from(Library.excludedSources), Array.from(Library.qualities), Array.from(Library.formats)])
+        filterContext: page.source ? "" : JSON.stringify([Array.from(Library.excludedSources), Array.from(Library.qualities), Array.from(Library.formats), Library.groupVersions, Library.groupSources])
         contentRev: Library.contentRev + Library.rev + Library.remoteRev + Library.remoteArtRev
         columns: grid.columns
     }

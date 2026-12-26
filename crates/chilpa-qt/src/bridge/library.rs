@@ -111,8 +111,6 @@ pub struct LibraryRust {
 
 const ORDER_KEY: &str = "ui.library.order";
 
-const ORDER: [&str; 10] = ["year", "genre", "label", "composer", "rating", "artist", "album", "bits", "rate", "tag"];
-
 fn strings(items: impl IntoIterator<Item = String>) -> QStringList { chilpa_qt_kit::format::strings(items.into_iter()) }
 
 impl qobject::Library {
@@ -159,12 +157,8 @@ impl qobject::Library {
     }
 
     pub fn search_column(mut self: Pin<&mut Self>, column: &QString, query: &QString) {
-        let Some(at) = ORDER.iter().position(|c| *c == column.to_string()) else { return };
-        let queries = browse::write(|s| {
-            s.filter.queries[at] = query.to_string();
-            s.filter.queries.clone()
-        });
-        self.as_mut().set_queries(strings(queries));
+        if !browse::write(|s| chilpa_api::library_query::columns::search(&mut s.filter, &column.to_string(), &query.to_string())) { return; }
+        self.as_mut().set_queries(strings(browse::read(|s| s.filter.queries.clone())));
         self.refresh();
     }
 
@@ -182,7 +176,7 @@ impl qobject::Library {
     pub fn clear(mut self: Pin<&mut Self>) {
         browse::write(|s| s.filter = Filter::default());
         self.as_mut().set_albumless(false);
-        self.as_mut().set_queries(strings(vec![String::new(); ORDER.len()]));
+        self.as_mut().set_queries(strings(Filter::default().queries));
         self.as_mut().publish_extra();
         self.query_changed();
     }
@@ -244,18 +238,19 @@ impl qobject::Library {
         self.rust().requested.store(generation, std::sync::atomic::Ordering::Relaxed);
         let requested = self.rust().requested.clone();
         self.as_mut().set_busy(true);
+        let grouped = (*self.group_versions(), *self.group_sources());
         let (filter, order) = browse::read(|s| (s.filter.clone(), s.order));
         let thread = self.qt_thread();
         worker::submit(move |reader| {
             // The first reading is never given up: the startup cover waits for it.
             let Some((facets, snapshot, counts)) = reader.refresh_library(&filter, order, || generation == 1 || requested.load(std::sync::atomic::Ordering::Relaxed) == generation) else { return };
-            let _ = thread.queue(move |library| library.arrive(generation, facets, snapshot, counts));
+            let _ = thread.queue(move |library| library.arrive(generation, facets, snapshot, counts, browse::Asked { filter, order, grouped }));
         });
     }
 
     /// An older request's answer is dropped, unless nothing was shown yet:
     /// at startup new requests come faster than one is answered.
-    fn arrive(mut self: Pin<&mut Self>, generation: u64, facets: Facets, snapshot: Snapshot, counts: LibraryCounts) {
+    fn arrive(mut self: Pin<&mut Self>, generation: u64, facets: Facets, snapshot: Snapshot, counts: LibraryCounts, asked: browse::Asked) {
         let latest = generation == self.rust().generation;
         if !latest && *self.rev() != 0 {
             return;
@@ -264,7 +259,7 @@ impl qobject::Library {
         self.as_mut().set_summary(QString::from(total));
         self.as_mut().set_showing(QString::from(showing));
         self.as_mut().set_count_details(QString::from(details));
-        let facets = browse::publish(facets, snapshot, self.rust().content_rev);
+        let facets = browse::publish(facets, snapshot, asked, self.rust().content_rev);
         let Some(facets) = facets else { self.set_busy(!latest); return; };
         self.as_mut().set_source_keys(strings(facets.sources.iter().map(|entry| entry.key.clone())));
         self.as_mut().set_source_labels(strings(facets.sources.iter().map(|entry| entry.label.clone())));

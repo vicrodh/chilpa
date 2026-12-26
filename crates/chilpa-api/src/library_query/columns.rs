@@ -55,6 +55,14 @@ fn strip_field(node: Node, field: chilpa_library::store::query::Field, keep_excl
     }
 }
 
+/// Types over a column's header: each has its place in `Filter::queries`.
+pub fn search(filter: &mut Filter, name: &str, query: &str) -> bool {
+    const ORDER: [&str; 10] = ["year", "genre", "label", "composer", "rating", "artist", "album", "bits", "rate", "tag"];
+    let Some(at) = ORDER.iter().position(|column| *column == name) else { return false };
+    filter.queries[at] = query.to_string();
+    true
+}
+
 fn edit(filter: &mut Filter, action: serde_json::Value) {
     let text = filter.query.as_ref().map(ToString::to_string).unwrap_or_default();
     let edited = refine::refine_edit(&text, &action.to_string());
