@@ -17,6 +17,32 @@ pub struct AnalysisLook {
     pub again: Option<std::time::Duration>,
 }
 
+/// How the background analysis is going.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct AnalysisStatus {
+    pub running: bool,
+    pub done: usize,
+    pub total: usize,
+    /// The last track looked at, so progress is visible.
+    pub last: String,
+    /// How many ended up analysed, without a pulse, and unreadable.
+    pub analyzed: usize,
+    pub without_pulse: usize,
+    pub failed: usize,
+    /// The background analyzer changed generated playlists.
+    pub playlists_updated: bool,
+    /// The same, until whoever shows the playlists is told.
+    pub(crate) playlists_unseen: bool,
+    /// Mood analysis is running or supplied the latest analysis result.
+    pub mood_requested: bool,
+    /// Asked for while a scan runs, for that folder: it starts when the scan
+    /// ends.
+    pub waiting: Option<String>,
+    /// How many people were looked at for a picture, of how many, while the
+    /// search that goes with an analysis runs. It can outlive the analysis.
+    pub pictures: Option<(usize, usize)>,
+}
+
 impl AnalysisStatus {
     /// Whether anything of it runs or waits: the audio or the pictures.
     pub fn going(&self) -> bool { self.running || self.waiting.is_some() || self.pictures.is_some() }
@@ -26,9 +52,11 @@ impl Chilpa {
     /// Looks at the analysis for whoever follows it; `heard` says whether
     /// the audio was running at the last look.
     pub fn look_at_analysis(&mut self, heard: bool) -> AnalysisLook {
-        let status = self.analysis_status();
+        self.analysis_status();
+        let playlists = std::mem::take(&mut self.analysis_status.playlists_unseen);
+        let status = &self.analysis_status;
         let wait = std::time::Duration::from_millis(if status.running { 250 } else { 2_000 });
-        AnalysisLook { ended: heard && !status.running, playlists: status.playlists_updated, again: status.going().then_some(wait) }
+        AnalysisLook { ended: heard && !status.running, playlists, again: status.going().then_some(wait) }
     }
 
     /// A read-only, paged inventory of local tracks and their stored analyses.
@@ -234,6 +262,10 @@ impl Chilpa {
                     self.analysis_status.done = done;
                     self.analysis_status.total = total;
                     self.analysis_status.last = format!("Mood · {title}");
+                }
+                crate::mood::Progress::Playlists => {
+                    self.analysis_status.playlists_updated = true;
+                    self.analysis_status.playlists_unseen = true;
                 }
                 crate::mood::Progress::Done { analyzed, failed, playlists } => {
                     self.analysis_status.running = false;

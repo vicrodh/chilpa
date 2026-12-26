@@ -82,6 +82,20 @@ fn library(folder: &Path, tracks: i64) -> PathBuf {
     path
 }
 
+/// The same with the first track played, so a list grows out of it.
+fn played(folder: &Path, tracks: i64) -> PathBuf {
+    let path = library(folder, tracks);
+    Library::open(&path).unwrap().connection().execute("INSERT INTO track_rollup (track_id, plays) VALUES (1, 5)", []).unwrap();
+    path
+}
+
+/// The names of the generated lists that hold something.
+fn lists(path: &Path) -> Vec<String> {
+    let mut lists = Library::open(path).unwrap().playlists().unwrap();
+    lists.retain(|list| list.external_id.starts_with(ANALYZER) && list.track_count > 0);
+    lists.into_iter().map(|list| list.name).collect()
+}
+
 fn sound(_: &Path) -> Option<(Vec<f32>, u32)> {
     Some((vec![0.1; 800], 8_000))
 }
@@ -203,4 +217,70 @@ fn dropping_a_pass_does_not_wait_for_an_analyzer_that_does_not_answer() {
     let start = Instant::now();
     drop(job);
     assert!(start.elapsed() < Duration::from_secs(4), "{:?}", start.elapsed());
+}
+
+#[test]
+fn the_lists_are_made_every_fifty_tracks_heard_and_not_only_at_the_end() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = played(folder.path(), 60);
+    let (reached, waiting) = channel();
+    let (go, gate) = channel::<()>();
+    let analyzer = fake(move |at| {
+        if at == 50 {
+            let _ = reached.send(());
+            let _ = gate.recv_timeout(Duration::from_secs(20));
+        }
+        Answer::Hears(0.5)
+    });
+    let job = Job::start(path.clone(), None, analyzer, sound);
+    waiting.recv_timeout(Duration::from_secs(20)).unwrap();
+    assert!(job.poll().iter().any(|event| matches!(event, Progress::Playlists)), "said while the pass goes on");
+    assert!(lists(&path).contains(&"Like Track 1".to_string()), "and there to be played");
+    go.send(()).unwrap();
+    assert!(matches!(heard(&job).last(), Some(Progress::Done { analyzed: 60, .. })));
+}
+
+#[test]
+fn cancelling_leaves_the_lists_of_what_was_heard() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = played(folder.path(), 40);
+    let (reached, waiting) = channel();
+    let (go, gate) = channel::<()>();
+    let analyzer = fake(move |at| {
+        if at == 9 {
+            let _ = reached.send(());
+            let _ = gate.recv_timeout(Duration::from_secs(20));
+        }
+        Answer::Hears(0.5)
+    });
+    let job = Job::start(path.clone(), None, analyzer, sound);
+    waiting.recv_timeout(Duration::from_secs(20)).unwrap();
+    job.cancel();
+    go.send(()).unwrap();
+    let events = heard(&job);
+    assert!(matches!(events.last(), Some(Progress::Cancelled)));
+    assert!(events.iter().any(|event| matches!(event, Progress::Playlists)));
+    assert_eq!((analyzed(&path), last_run(&path).2.as_str()), (10, "cancelled"));
+    assert!(lists(&path).contains(&"Like Track 1".to_string()));
+}
+
+#[test]
+fn a_pass_stopped_by_failures_leaves_the_lists_of_what_was_heard() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = played(folder.path(), 40);
+    let job = Job::start(path.clone(), None, fake(|at| if at < 10 { Answer::Hears(0.5) } else { Answer::Fails }), sound);
+    let events = heard(&job);
+    assert!(matches!(events.last(), Some(Progress::Failed(_))));
+    assert!(events.iter().any(|event| matches!(event, Progress::Playlists)));
+    assert!(lists(&path).contains(&"Like Track 1".to_string()));
+}
+
+#[test]
+fn the_lists_are_made_by_tracks_or_by_time_and_never_take_over_the_pass() {
+    let start = Instant::now();
+    let after = |heard, took, seconds| Rebuilds { heard, ended: start, took: Duration::from_millis(took) }.due(start + Duration::from_secs(seconds));
+    assert!(!after(49, 0, 59) && after(50, 0, 0) && after(1, 0, 60));
+    assert!(!after(0, 0, 600), "nothing new was heard");
+    assert!(!after(50, 2_000, 39) && after(50, 2_000, 40), "two seconds of making are made up for with forty");
+    assert!(!after(1, 5_000, 99) && after(1, 5_000, 100));
 }

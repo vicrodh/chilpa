@@ -5,6 +5,7 @@
 //! not here, this API is widened first.
 pub use chilpa_core::queue_playback::Repeat;
 pub use chilpa_library::{store::catalog_facts::CatalogFacts, AlbumSort, Stats};
+pub use library::AnalysisStatus;
 pub use plugins::{NativeCaller, PluginInfo};
 pub use search::{Hit, KEYSTROKE_DEBOUNCE, SOURCE_COOLDOWN};
 mod ab_loop;
@@ -629,30 +630,6 @@ enum QueuePlacement {
     Original,
     Next,
     Later,
-}
-
-/// How the background analysis is going.
-#[derive(Clone, PartialEq, Debug, Default)]
-pub struct AnalysisStatus {
-    pub running: bool,
-    pub done: usize,
-    pub total: usize,
-    /// The last track looked at, so progress is visible.
-    pub last: String,
-    /// How many ended up analysed, without a pulse, and unreadable.
-    pub analyzed: usize,
-    pub without_pulse: usize,
-    pub failed: usize,
-    /// The background analyzer changed generated playlists.
-    pub playlists_updated: bool,
-    /// Mood analysis is running or supplied the latest analysis result.
-    pub mood_requested: bool,
-    /// Asked for while a scan runs, for that folder: it starts when the scan
-    /// ends.
-    pub waiting: Option<String>,
-    /// How many people were looked at for a picture, of how many, while the
-    /// search that goes with an analysis runs. It can outlive the analysis.
-    pub pictures: Option<(usize, usize)>,
 }
 
 /// The Chilpa instance a frontend talks to.

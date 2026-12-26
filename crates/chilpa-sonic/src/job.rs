@@ -15,6 +15,13 @@ use std::time::{Duration, Instant};
 /// Tracks in a row the analyzer may fail before the pass stops. A file that
 /// cannot be read is not one of them.
 const STRIKES: usize = 3;
+/// The lists are made again after this many tracks heard, or this long,
+/// whichever comes first.
+const HEARD: usize = 50;
+const MINUTE: Duration = Duration::from_secs(60);
+/// And never before this many times what the last making took, so it stays
+/// under a twentieth of the pass however large the library is.
+const SPACING: u32 = 20;
 /// How long an analyzer that ended is waited for. Its host starts it again
 /// after 1, 2, 5 and then 30 seconds, and it may take 15 to answer.
 const RETURN: Duration = Duration::from_secs(60);
@@ -29,6 +36,8 @@ pub enum Progress {
     Cancelled,
     Counted { total: usize },
     Advanced { done: usize, total: usize, title: String },
+    /// The lists were made again from what is analyzed so far.
+    Playlists,
     Done { analyzed: usize, failed: usize, playlists: usize },
     Failed(String),
 }
@@ -36,6 +45,8 @@ pub enum Progress {
 pub struct Job {
     events: Receiver<Progress>,
     cancel: Arc<AtomicBool>,
+    /// Nobody waits for this pass any more: Chilpa is closing.
+    abandoned: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     run_id: Arc<AtomicI64>,
 }
@@ -64,7 +75,23 @@ struct Pass {
     patience: Duration,
     sender: Sender<Progress>,
     cancel: Arc<AtomicBool>,
+    abandoned: Arc<AtomicBool>,
     run_id: Arc<AtomicI64>,
+}
+
+/// When the lists are made again during a pass.
+struct Rebuilds {
+    /// Tracks heard since they were.
+    heard: usize,
+    ended: Instant,
+    took: Duration,
+}
+
+impl Rebuilds {
+    fn due(&self, now: Instant) -> bool {
+        let waited = now.saturating_duration_since(self.ended);
+        self.heard > 0 && (self.heard >= HEARD || waited >= MINUTE) && waited >= self.took * SPACING
+    }
 }
 
 impl Job {
@@ -82,6 +109,7 @@ impl Job {
     fn start_with(db_path: PathBuf, folder: Option<String>, analyzer: Box<dyn Analyzer>, excerpt: Excerpt, patience: Duration) -> Self {
         let (sender, events) = channel();
         let cancel = Arc::new(AtomicBool::new(false));
+        let abandoned = Arc::new(AtomicBool::new(false));
         let run_id = Arc::new(AtomicI64::new(0));
         let pass = Pass {
             db_path,
@@ -91,6 +119,7 @@ impl Job {
             patience,
             sender,
             cancel: cancel.clone(),
+            abandoned: abandoned.clone(),
             run_id: run_id.clone(),
         };
         let thread = std::thread::Builder::new()
@@ -101,7 +130,7 @@ impl Job {
                 }
             })
             .expect("the mood analysis thread starts");
-        Self { events, cancel, thread: Some(thread), run_id }
+        Self { events, cancel, abandoned, thread: Some(thread), run_id }
     }
 
     pub fn poll(&self) -> Vec<Progress> {
@@ -120,6 +149,7 @@ impl Job {
 
 impl Drop for Job {
     fn drop(&mut self) {
+        self.abandoned.store(true, Ordering::Relaxed);
         self.cancel();
         let Some(thread) = self.thread.take() else { return };
         let limit = Instant::now() + LEAVE;
@@ -171,6 +201,18 @@ impl Pass {
         saved.map_or_else(|error| Outcome::Fault(Fault::Said(error.to_string())), |()| Outcome::Saved)
     }
 
+    /// Makes the lists again, and says so.
+    fn rebuild(&self, library: &Library, version: i64, rebuilds: &mut Rebuilds) -> Result<usize, String> {
+        let start = Instant::now();
+        let made = library.rebuild_mood_playlists(version).map_err(said);
+        let ended = Instant::now();
+        *rebuilds = Rebuilds { heard: 0, ended, took: ended - start };
+        if made.as_ref().is_ok_and(|lists| *lists > 0) {
+            self.say(Progress::Playlists);
+        }
+        made
+    }
+
     fn run(&self) -> Result<(), String> {
         let status = match self.status() {
             Err(_) if self.cancelled() => {
@@ -194,6 +236,7 @@ impl Pass {
         self.run_id.store(run.id, Ordering::Release);
         self.say(Progress::Counted { total });
         let (mut analyzed, mut failed, mut strikes) = (0, 0, 0);
+        let mut rebuilds = Rebuilds { heard: 0, ended: Instant::now(), took: Duration::ZERO };
         // Why the pass cannot go on.
         let mut stopped = None;
         for (index, track) in tracks.into_iter().enumerate() {
@@ -205,6 +248,7 @@ impl Pass {
                 Outcome::Left => break,
                 Outcome::Saved => {
                     analyzed += 1;
+                    rebuilds.heard += 1;
                     strikes = 0;
                 }
                 Outcome::Unreadable | Outcome::Fault(_) => {
@@ -228,13 +272,23 @@ impl Pass {
                 }
             }
             self.say(Progress::Advanced { done: index + 1, total, title: track.title });
+            if stopped.is_none() && !self.cancelled() && rebuilds.due(Instant::now()) {
+                if let Err(error) = self.rebuild(&library, version, &mut rebuilds) {
+                    eprintln!("chilpa-sonic: the lists were not made this time: {error}");
+                }
+            }
         }
         if self.cancelled() {
+            if rebuilds.heard > 0 && !self.abandoned.load(Ordering::Relaxed) {
+                if let Err(error) = self.rebuild(&library, version, &mut rebuilds) {
+                    eprintln!("chilpa-sonic: the lists were not made after cancelling: {error}");
+                }
+            }
             run.finish("cancelled", "").map_err(said)?;
             self.say(Progress::Cancelled);
             return Ok(());
         }
-        let rebuilt = library.rebuild_mood_playlists(version).map_err(said);
+        let rebuilt = self.rebuild(&library, version, &mut rebuilds);
         if let Some(reason) = stopped.or_else(|| rebuilt.as_ref().err().cloned()) {
             let _ = run.finish("failed", &reason);
             return Err(reason);

@@ -395,8 +395,8 @@ impl qobject::SettingsPage {
                 let queued = thread.queue(move |page| {
                     let look = app::with(|api| api.look_at_analysis(heard));
                     if page.section().to_string() == "library" { page.reload(); }
+                    if look.playlists { registry::playlists(|mut playlists| playlists.as_mut().changed()); }
                     if look.ended {
-                        if look.playlists { registry::playlists(|mut playlists| playlists.as_mut().changed()); }
                         registry::player(|player| player.read_switches());
                     }
                     let _ = tell.send(look.again);
