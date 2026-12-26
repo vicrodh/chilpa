@@ -2,13 +2,12 @@
 """Play from the unified library and check that its page keeps its place.
 
 Usage: scripts/check-library-place.py PATH_TO_CHILPA_QT [LOG]
-The profile is disposable, with a session bus of its own. What plays goes to a
-file, and the sound devices are out of the application's reach: a setting it
-does not read would fall back to a real one. The source's streams open late, as one on a slow line does.
+The profile is disposable. What plays goes to a file, and the machine's sound
+is out of the application's reach (`soundless`). The source's streams open
+late, as one on a slow line does.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import os
 from pathlib import Path
 import shutil
 import struct
@@ -17,6 +16,8 @@ import sys
 import tempfile
 import threading
 import time
+
+import soundless
 
 PLUGIN = "app.test.place"
 OPENS_AFTER = 5.0
@@ -85,24 +86,32 @@ with tempfile.TemporaryDirectory(prefix="chilpa-library-place-") as directory:
     (plugins / PLUGIN / "plugin").chmod(0o755)
     (plugins / "approvals.json").write_text(json.dumps({PLUGIN: dict(approval, auth=None)}))
     (plugins / ".integration" / f"{PLUGIN}.json").write_text(json.dumps(dict(integrate_albums=True, integrate_tracks=True)))
-    # They sort after the source's, so the place looked at is the same card.
+    def record(folder, artist, album):
+        place = profile / "music" / folder / album
+        place.mkdir(parents=True)
+        (place / "01.wav").write_bytes(wave(44100, 1, INAM="Song", IART=artist, IPRD=album))
+
+    # These sort after the source's, so the place looked at is the same card.
     for folder in ("first", "second"):
         for at in range(20):
-            record = profile / "music" / folder / f"{at:02d}"
-            record.mkdir(parents=True)
-            (record / "01.wav").write_bytes(wave(44100, 1, INAM=f"Song {at}", IART=f"Zone {folder} {at:02d}", IPRD=f"Zone {folder} {at:02d}"))
+            record(folder, f"Zone {folder} {at:02d}", f"Zone {folder} {at:02d}")
+    # These sort among the source's: over the place looked at, and inside it.
+    # Not a whole number of rows, so every card after them changes column.
+    for after, count in ((10, 11), (132, 12)):
+        for at in range(count):
+            record("middle", f"Remote {after:03d} x{at:02d}", f"Between {after:03d} {at:02d}")
+    # Two editions under one card, until one is kept apart.
+    record("middle", "Remote 010 x00", "Between 010 00 (Remastered)")
     smoke = profile / "library-place.qml"
     smoke.write_text((root / "library-place.qml").read_text().replace('property string music: ""', "property string music: " + json.dumps(str(profile / "music"))))
-    outside = ("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "PULSE_SERVER", "PIPEWIRE_REMOTE")
-    environment = {key: value for key, value in os.environ.items() if not key.startswith("CHILPA_") and key not in outside}
-    environment.update(XDG_CONFIG_HOME=str(profile / "config"), XDG_DATA_HOME=str(profile / "data"), XDG_CACHE_HOME=str(profile / "cache"),
-                       XDG_RUNTIME_DIR=str(profile / "runtime"), QT_QPA_PLATFORM="offscreen", CHILPA_RENDERER="software",
-                       CHILPA_QML_SMOKE=str(smoke), CHILPA_SECOND_INSTANCE="1", CHILPA_CAPTURE_REALTIME="1")
-    result = subprocess.run(["timeout", "--signal=TERM", "--kill-after=2s", "110s", "bwrap", "--dev-bind", "/", "/", "--tmpfs", "/dev/snd", "--die-with-parent", "dbus-run-session", "--", str(Path(sys.argv[1]).resolve(strict=True))],
+    environment = soundless.environment(profile, QT_QPA_PLATFORM="offscreen", CHILPA_RENDERER="software", CHILPA_QML_SMOKE=str(smoke),
+                                        CHILPA_SECOND_INSTANCE="1", CHILPA_CAPTURE_REALTIME="1")
+    result = subprocess.run(["timeout", "--signal=TERM", "--kill-after=2s", "250s", *soundless.command(str(Path(sys.argv[1]).resolve(strict=True)))],
                             env=environment, cwd=profile, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 if len(sys.argv) > 2:
     Path(sys.argv[2]).write_text(result.stdout)
 print("\n".join(line for line in result.stdout.splitlines() if "SMOKE" in line or "Error:" in line))
 errors = ("SMOKE FAIL", "ReferenceError:", "TypeError:", "QQmlApplicationEngine failed", "is not a type", "route_fell_back")
 if result.returncode or any(error in result.stdout for error in errors) or "SMOKE library place completed failures=0" not in result.stdout:
+    print(f"FAILED: the application ended with {result.returncode}")
     sys.exit(1)

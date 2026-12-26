@@ -42,8 +42,8 @@ pub mod qobject {
         #[qproperty(bool, ready)]
         #[qproperty(QString, error)]
         #[qproperty(i32, rev)]
-        /// Bound to `Library.contentRev`: the library changed. A grid of
-        /// kind "library" binds it to `Library.rev`: the filter moved.
+        /// Bound to the library's revisions: read again. Whether that is
+        /// another list or this one changed, `browse::grid_context` says.
         #[qproperty(i32, content_rev)]
         /// Static Home keeps its rows until the next explicit snapshot revision.
         #[qproperty(bool, stable_items)]

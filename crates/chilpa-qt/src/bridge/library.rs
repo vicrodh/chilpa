@@ -238,18 +238,19 @@ impl qobject::Library {
         self.rust().requested.store(generation, std::sync::atomic::Ordering::Relaxed);
         let requested = self.rust().requested.clone();
         self.as_mut().set_busy(true);
+        let grouped = (*self.group_versions(), *self.group_sources());
         let (filter, order) = browse::read(|s| (s.filter.clone(), s.order));
         let thread = self.qt_thread();
         worker::submit(move |reader| {
             // The first reading is never given up: the startup cover waits for it.
             let Some((facets, snapshot, counts)) = reader.refresh_library(&filter, order, || generation == 1 || requested.load(std::sync::atomic::Ordering::Relaxed) == generation) else { return };
-            let _ = thread.queue(move |library| library.arrive(generation, facets, snapshot, counts, (filter, order)));
+            let _ = thread.queue(move |library| library.arrive(generation, facets, snapshot, counts, browse::Asked { filter, order, grouped }));
         });
     }
 
     /// An older request's answer is dropped, unless nothing was shown yet:
     /// at startup new requests come faster than one is answered.
-    fn arrive(mut self: Pin<&mut Self>, generation: u64, facets: Facets, snapshot: Snapshot, counts: LibraryCounts, asked: (Filter, TrackOrder)) {
+    fn arrive(mut self: Pin<&mut Self>, generation: u64, facets: Facets, snapshot: Snapshot, counts: LibraryCounts, asked: browse::Asked) {
         let latest = generation == self.rust().generation;
         if !latest && *self.rev() != 0 {
             return;
