@@ -1,6 +1,7 @@
 //! One pass over the tracks the analyzer has not heard, on its own thread.
 
 use crate::analyzer::{listen, Analyzer, Fault, CALL};
+use crate::moods;
 use chilpa_library::store::analysis_runs::AnalysisRun;
 use chilpa_library::store::mood;
 use chilpa_library::{Library, StoredTrack};
@@ -36,7 +37,8 @@ pub enum Progress {
     Cancelled,
     Counted { total: usize },
     Advanced { done: usize, total: usize, title: String },
-    /// The lists were made again from what is analyzed so far.
+    /// The lists were made again from what is analyzed so far, and are not
+    /// what they were.
     Playlists,
     Done { analyzed: usize, failed: usize, playlists: usize },
     Failed(String),
@@ -204,13 +206,14 @@ impl Pass {
     /// Makes the lists again, and says so.
     fn rebuild(&self, library: &Library, version: i64, rebuilds: &mut Rebuilds) -> Result<usize, String> {
         let start = Instant::now();
-        let made = library.rebuild_mood_playlists(version).map_err(said);
+        let made = moods::rebuild(library, version);
         let ended = Instant::now();
         *rebuilds = Rebuilds { heard: 0, ended, took: ended - start };
-        if made.as_ref().is_ok_and(|lists| *lists > 0) {
+        let made = made?;
+        if made.changed {
             self.say(Progress::Playlists);
         }
-        made
+        Ok(made.lists)
     }
 
     fn run(&self) -> Result<(), String> {

@@ -13,7 +13,8 @@ chilpa-i18n.workspace = true
 # The audio crosses to the analyzer as base64 inside JSON.
 base64 = "0.22"
 serde_json = "1"
+# The library's errors.
+rusqlite = "0.40"
 
 [dev-dependencies]
-rusqlite = "0.40"
 tempfile = "3"

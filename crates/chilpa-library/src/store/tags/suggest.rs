@@ -7,7 +7,7 @@
 //! come back.
 
 use super::{marks, TAGGED};
-use crate::store::mood::{ANALYZER, VECTOR_LENGTH};
+use crate::store::mood::{decode, dot, normalized, ANALYZER, VECTOR_LENGTH};
 use crate::store::query::Node;
 use crate::store::{now_unix, Library};
 use rusqlite::{params, params_from_iter};
@@ -71,23 +71,6 @@ pub fn mood_suggestions(scores: &[(i64, [f32; 6])], already: &HashMap<String, Ha
     out
 }
 
-fn decode(bytes: &[u8]) -> Option<Vec<f32>> {
-    (bytes.len() == VECTOR_LENGTH * 4).then(|| bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect())
-}
-
-fn normalized(mut vector: Vec<f32>) -> Option<Vec<f32>> {
-    let norm = vector.iter().map(|v| v * v).sum::<f32>().sqrt();
-    if !norm.is_finite() || norm <= f32::EPSILON {
-        return None;
-    }
-    vector.iter_mut().for_each(|v| *v /= norm);
-    Some(vector)
-}
-
-fn dot(a: &[f32], b: &[f32]) -> f32 {
-    a.iter().zip(b).map(|(x, y)| x * y).sum()
-}
-
 /// A tag's centre and how close its own tracks sit to it.
 struct Centre {
     tag: i64,
@@ -118,7 +101,7 @@ impl Ord for Ordered {
 
 impl Library {
     /// Every analyzed track that is in the library, with its six scores in
-    /// the order `mood_tracks` uses.
+    /// the order `mood_scored` uses.
     pub fn mood_scores(&self) -> rusqlite::Result<Vec<(i64, [f32; 6])>> {
         let mut stmt = self.db.prepare(
             "SELECT f.track_id, f.mood_happy, f.mood_sad, f.mood_relaxed, f.mood_aggressive, f.mood_party, f.danceability

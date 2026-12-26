@@ -7,6 +7,8 @@
 
 mod analyzer;
 mod job;
+mod moods;
 
 pub use analyzer::{Analyzer, Fault};
 pub use job::{Job, Progress};
+pub use moods::{rebuild, Rebuilt};

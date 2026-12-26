@@ -1,5 +1,5 @@
-//! Local features supplied by an analyzer plugin, and the playlists built
-//! from those features when the user runs Mood generation.
+//! Local features supplied by an analyzer plugin, and the playlists made
+//! from them, as they are kept. What goes in each is `chilpa-sonic`'s.
 
 use super::{now_unix, row_to_track, Library, PlaylistEntry, StoredTrack};
 use rusqlite::{params, OptionalExtension};
@@ -8,19 +8,41 @@ use std::collections::{HashMap, HashSet};
 
 pub const ANALYZER: &str = "app.chilpa.mood";
 pub const VECTOR_LENGTH: usize = 1280;
-const TRACKS_PER_LIST: usize = 25;
-const TRACKS_PER_ARTIST: usize = 4;
+/// Vectors read at a time.
+const PAGE: usize = 1_000;
 
+/// An analyzed track as the lists are made from it, without its vector.
 #[derive(Clone, Debug)]
-pub struct MoodTrack {
+pub struct ScoredTrack {
     pub id: i64,
     pub source_id: i64,
     pub external_id: String,
     pub title: String,
     pub artist: String,
+    pub duration_ms: i64,
+    pub isrc: Option<String>,
+    pub recording_mbid: Option<String>,
+    /// Bits a second of one channel, 0 when the file has no fixed depth: the
+    /// more, the better the copy.
+    pub quality: i64,
     pub plays: i64,
+    /// Happy, sad, relaxed, aggressive, party and danceability.
     pub scores: [f32; 6],
-    pub embedding: Vec<f32>,
+}
+
+impl ScoredTrack {
+    /// Its artist as told apart from another's.
+    pub fn artist_key(&self) -> String {
+        artist_key(&self.artist)
+    }
+}
+
+/// A list made from the analysis. `key` tells it from the others for good.
+#[derive(Clone, Debug)]
+pub struct GeneratedList {
+    pub key: &'static str,
+    pub name: String,
+    pub entries: Vec<PlaylistEntry>,
 }
 
 impl Library {
@@ -101,8 +123,7 @@ impl Library {
             || !scores.iter().all(|value| value.is_finite() && (0.0..=1.0).contains(value)) {
             return Err(rusqlite::Error::InvalidParameterName("invalid analyzer features".into()));
         }
-        let mut bytes = Vec::with_capacity(VECTOR_LENGTH * 4);
-        for value in embedding { bytes.extend_from_slice(&value.to_le_bytes()); }
+        let bytes: Vec<u8> = embedding.iter().flat_map(|value| value.to_le_bytes()).collect();
         self.db.execute(
             "INSERT INTO mood_features
               (track_id, analyzer, version, mood_happy, mood_sad, mood_relaxed,
@@ -120,63 +141,109 @@ impl Library {
         Ok(())
     }
 
-    pub fn mood_tracks(&self, version: i64) -> rusqlite::Result<Vec<MoodTrack>> {
+    /// What the analyzer heard in each local track that can play, analyzed
+    /// with `version` or later. The vectors stay on disk.
+    pub fn mood_scored(&self, version: i64) -> rusqlite::Result<Vec<ScoredTrack>> {
         let mut stmt = self.db.prepare(
-            "SELECT t.id, t.source_id, t.external_id, t.title, t.artist,
-                    COALESCE(r.plays, 0), f.mood_happy, f.mood_sad, f.mood_relaxed,
-                    f.mood_aggressive, f.mood_party, f.danceability, f.embedding
+            "SELECT t.id, t.source_id, t.external_id, t.title, t.artist, t.duration_ms, t.isrc, t.recording_mbid,
+                    COALESCE(t.bit_depth, 0) * COALESCE(t.sample_rate_hz, 0), COALESCE(r.plays, 0),
+                    f.mood_happy, f.mood_sad, f.mood_relaxed, f.mood_aggressive, f.mood_party, f.danceability
              FROM mood_features f JOIN tracks t ON t.id = f.track_id
              LEFT JOIN track_rollup r ON r.track_id = t.id
              WHERE f.analyzer = ?1 AND f.version >= ?2 AND t.present = 1 AND t.reachable = 1
-               AND t.source_id IN (SELECT id FROM sources WHERE kind = 'local')",
+               AND t.source_id IN (SELECT id FROM sources WHERE kind = 'local')
+             ORDER BY t.id",
         )?;
         let rows = stmt.query_map(params![ANALYZER, version], |row| {
-            let bytes: Vec<u8> = row.get(12)?;
-            if bytes.len() != VECTOR_LENGTH * 4 {
-                return Err(rusqlite::Error::InvalidColumnType(12, "embedding".into(), rusqlite::types::Type::Blob));
-            }
-            let embedding = bytes.chunks_exact(4).map(|part| f32::from_le_bytes(part.try_into().unwrap())).collect();
-            Ok(MoodTrack { id: row.get(0)?, source_id: row.get(1)?, external_id: row.get(2)?,
-                title: row.get(3)?, artist: row.get(4)?, plays: row.get(5)?,
-                scores: [row.get(6)?, row.get(7)?, row.get(8)?, row.get(9)?, row.get(10)?, row.get(11)?],
-                embedding })
+            Ok(ScoredTrack {
+                id: row.get(0)?, source_id: row.get(1)?, external_id: row.get(2)?, title: row.get(3)?, artist: row.get(4)?,
+                duration_ms: row.get(5)?, isrc: row.get(6)?, recording_mbid: row.get(7)?, quality: row.get(8)?, plays: row.get(9)?,
+                scores: [row.get(10)?, row.get(11)?, row.get(12)?, row.get(13)?, row.get(14)?, row.get(15)?],
+            })
         })?;
         rows.collect()
     }
 
-    /// Rebuild generated lists without changing their IDs or any hand-made list.
-    pub fn rebuild_mood_playlists(&self, version: i64) -> rusqlite::Result<usize> {
-        let tracks = self.mood_tracks(version)?;
-        if tracks.is_empty() { return Ok(0); }
-        let folder = match self.db.query_row(
-            "SELECT id FROM playlist_folders WHERE name = 'Mood' ORDER BY id LIMIT 1", [], |row| row.get::<_, i64>(0)).optional()? {
-            Some(id) => id,
-            None => self.create_playlist_folder("Mood", "accent")?,
-        };
+    /// How close every track analyzed with `version` or later sits to each
+    /// of `seeds`, from -1 to 1, by track id. One pass over the vectors, a
+    /// page at a time; only the numbers are kept.
+    pub fn mood_closeness(&self, version: i64, seeds: &[i64]) -> rusqlite::Result<Vec<HashMap<i64, f32>>> {
+        let mut near = vec![HashMap::new(); seeds.len()];
+        let mut centers = Vec::with_capacity(seeds.len());
+        for seed in seeds {
+            let bytes: Option<Vec<u8>> = self.db.query_row(
+                "SELECT embedding FROM mood_features WHERE analyzer = ?1 AND version >= ?2 AND track_id = ?3",
+                params![ANALYZER, version, seed], |row| row.get(0),
+            ).optional()?;
+            centers.push(bytes.as_deref().and_then(decode).and_then(normalized));
+        }
+        if centers.iter().all(Option::is_none) {
+            return Ok(near);
+        }
+        let mut stmt = self.db.prepare(
+            "SELECT track_id, embedding FROM mood_features
+             WHERE analyzer = ?1 AND version >= ?2 AND track_id > ?3 ORDER BY track_id LIMIT ?4",
+        )?;
+        let mut after = 0;
+        loop {
+            let page = stmt.query_map(params![ANALYZER, version, after, PAGE as i64], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, Vec<u8>>(1)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            let Some((last, _)) = page.last() else { return Ok(near) };
+            after = *last;
+            for (track, bytes) in page {
+                let Some(vector) = decode(&bytes).and_then(normalized) else { continue };
+                for (centre, near) in centers.iter().zip(&mut near) {
+                    if let Some(centre) = centre {
+                        near.insert(track, dot(&vector, centre));
+                    }
+                }
+            }
+        }
+    }
+
+    /// Keeps the lists made from the analysis, each under the id it has, and
+    /// says whether any is not what it was. One that comes empty empties the
+    /// list it had and makes none. What is not in `lists` is not touched, nor
+    /// is where the listener put a list that is already there.
+    pub fn save_generated_lists(&self, lists: &[GeneratedList]) -> rusqlite::Result<bool> {
+        let tx = self.own_transaction()?;
         let source = self.source_id("local", "default")?;
-        let mut lists: Vec<(&str, String, Vec<&MoodTrack>)> = vec![
-            ("calm", "Calm".into(), ranked(&tracks, |track| track.scores[2])),
-            ("melancholy", "Melancholy".into(), ranked(&tracks, |track| track.scores[1])),
-            ("happy", "Happy".into(), ranked(&tracks, |track| track.scores[0])),
-            ("party", "Party".into(), ranked(&tracks, |track| (track.scores[4] + track.scores[5]) * 0.5)),
-            ("aggressive", "Aggressive".into(), ranked(&tracks, |track| track.scores[3])),
-        ];
-        let mut seeds: Vec<&MoodTrack> = tracks.iter().filter(|track| track.plays > 0).collect();
-        seeds.sort_by(|a, b| b.plays.cmp(&a.plays).then(a.id.cmp(&b.id)));
-        for (position, seed) in seeds.into_iter().take(2).enumerate() {
-            lists.push((if position == 0 { "like-1" } else { "like-2" },
-                        format!("Like {}", seed.title), similar(&tracks, seed)));
+        let mut changed = false;
+        for list in lists {
+            let kept = format!("{ANALYZER}:{}", list.key);
+            let there: Option<(i64, String)> = tx.query_row("SELECT id, name FROM playlists WHERE source_id = ?1 AND external_id = ?2",
+                params![source, kept], |row| Ok((row.get(0)?, row.get(1)?))).optional()?;
+            let id = match there {
+                None if list.entries.is_empty() => continue,
+                Some((id, name)) if name == list.name && self.holds(id, &list.entries)? => continue,
+                Some((id, _)) => id,
+                None => {
+                    let id = self.create_playlist(source, &list.name, &kept)?;
+                    self.move_playlist_to_folder(id, Some(self.mood_folder()?))?;
+                    tx.execute("UPDATE playlists SET description = ?2 WHERE id = ?1", params![id, "Generated from local audio by the Mood plugin."])?;
+                    id
+                }
+            };
+            self.rename_playlist(id, &list.name)?;
+            self.set_playlist_entries(id, &list.entries)?;
+            changed = true;
         }
-        for (key, name, selected) in &lists {
-            let id = self.create_playlist(source, name, &format!("{ANALYZER}:{key}"))?;
-            self.move_playlist_to_folder(id, Some(folder))?;
-            self.db.execute("UPDATE playlists SET description = ?2 WHERE id = ?1",
-                params![id, "Generated from local audio by the Mood plugin."])?;
-            let entries = selected.iter().map(|track| PlaylistEntry { track_id: Some(track.id),
-                source_id: Some(track.source_id), external_id: track.external_id.clone() }).collect::<Vec<_>>();
-            self.set_playlist_entries(id, &entries)?;
+        tx.finish()?;
+        Ok(changed)
+    }
+
+    /// Whether the playlist holds these tracks, in this order.
+    fn holds(&self, playlist: i64, entries: &[PlaylistEntry]) -> rusqlite::Result<bool> {
+        let mut stmt = self.db.prepare("SELECT track_id FROM playlist_tracks WHERE playlist_id = ?1 ORDER BY position")?;
+        let held: Vec<Option<i64>> = stmt.query_map([playlist], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(held.iter().eq(entries.iter().map(|entry| &entry.track_id)))
+    }
+
+    fn mood_folder(&self) -> rusqlite::Result<i64> {
+        match self.db.query_row("SELECT id FROM playlist_folders WHERE name = 'Mood' ORDER BY id LIMIT 1", [], |row| row.get(0)).optional()? {
+            Some(id) => Ok(id),
+            None => self.create_playlist_folder("Mood", "accent"),
         }
-        Ok(lists.len())
     }
 }
 
@@ -185,38 +252,22 @@ fn artist_key(name: &str) -> String {
     name.trim().to_lowercase()
 }
 
-fn capped<'a>(ordered: impl IntoIterator<Item = &'a MoodTrack>) -> Vec<&'a MoodTrack> {
-    let mut counts: HashMap<String, usize> = HashMap::new();
-    let mut selected = Vec::new();
-    for track in ordered {
-        let count = counts.entry(track.artist.to_lowercase()).or_default();
-        if *count >= TRACKS_PER_ARTIST { continue; }
-        *count += 1;
-        selected.push(track);
-        if selected.len() == TRACKS_PER_LIST { break; }
+/// A stored vector, or `None` when it is not one of ours.
+pub(crate) fn decode(bytes: &[u8]) -> Option<Vec<f32>> {
+    (bytes.len() == VECTOR_LENGTH * 4).then(|| bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect())
+}
+
+pub(crate) fn normalized(mut vector: Vec<f32>) -> Option<Vec<f32>> {
+    let norm = dot(&vector, &vector).sqrt();
+    if !norm.is_finite() || norm <= f32::EPSILON {
+        return None;
     }
-    selected
+    vector.iter_mut().for_each(|v| *v /= norm);
+    Some(vector)
 }
 
-fn ranked(tracks: &[MoodTrack], score: impl Fn(&MoodTrack) -> f32) -> Vec<&MoodTrack> {
-    let mut ordered = tracks.iter().collect::<Vec<_>>();
-    ordered.sort_by(|a, b| score(b).total_cmp(&score(a)).then(a.id.cmp(&b.id)));
-    capped(ordered)
-}
-
-fn similar<'a>(tracks: &'a [MoodTrack], seed: &'a MoodTrack) -> Vec<&'a MoodTrack> {
-    let norm = |values: &[f32]| values.iter().map(|value| value * value).sum::<f32>().sqrt();
-    let seed_norm = norm(&seed.embedding);
-    let mut ordered = tracks.iter().filter(|track| track.id != seed.id).collect::<Vec<_>>();
-    ordered.sort_by(|a, b| {
-        let cosine = |track: &MoodTrack| {
-            let denominator = norm(&track.embedding) * seed_norm;
-            if denominator <= f32::EPSILON { return -1.0; }
-            track.embedding.iter().zip(&seed.embedding).map(|(x, y)| x * y).sum::<f32>() / denominator
-        };
-        cosine(b).total_cmp(&cosine(a)).then(a.id.cmp(&b.id))
-    });
-    capped(std::iter::once(seed).chain(ordered))
+pub(crate) fn dot(a: &[f32], b: &[f32]) -> f32 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
 #[cfg(test)]
@@ -294,35 +345,41 @@ mod tests {
     }
 
     #[test]
-    fn generated_playlists_keep_ids_and_do_not_replace_manual_lists() {
+    fn generated_lists_keep_their_ids_and_leave_the_others_alone() {
         let lib = library();
         let local = lib.source_id("local", "default").unwrap();
-        let manual = lib.create_playlist(local, "My Mood", "").unwrap();
-        for id in 1..=7 {
-            let mut vector = vec![0.0; VECTOR_LENGTH];
-            vector[id as usize] = 1.0;
-            lib.save_mood_features(id, 1, [id as f32 / 10.0; 6], &vector).unwrap();
-        }
-        assert_eq!(lib.rebuild_mood_playlists(1).unwrap(), 7);
-        // I exercise a changed recency order without depending on a clock boundary.
-        lib.db.execute("UPDATE playlists SET updated_at = id WHERE external_id LIKE ?1",
-            params![format!("{ANALYZER}:%")]).unwrap();
-        let first = lib.playlists().unwrap();
-        let generated = first.iter().filter(|item| item.external_id.starts_with(ANALYZER)).collect::<Vec<_>>();
-        assert_eq!(generated.len(), 7);
-        assert!(generated.iter().all(|item| item.folder_id.is_some()));
-        let calm = generated.iter().find(|item| item.name == "Calm").unwrap();
-        let mut stmt = lib.db.prepare("SELECT t.artist FROM playlist_tracks p JOIN tracks t ON t.id = p.track_id
-                                      WHERE p.playlist_id = ?1 ORDER BY p.position").unwrap();
-        let artists = stmt.query_map(params![calm.id], |row| row.get::<_, String>(0)).unwrap()
-            .collect::<rusqlite::Result<Vec<_>>>().unwrap();
-        assert_eq!(artists.iter().filter(|artist| *artist == "First").count(), 4);
-        let identities = generated.iter().map(|item| (item.external_id.clone(), item.id))
-            .collect::<std::collections::BTreeMap<_, _>>();
-        lib.rebuild_mood_playlists(1).unwrap();
-        let second = lib.playlists().unwrap();
-        assert_eq!(second.iter().filter(|item| item.external_id.starts_with(ANALYZER))
-                   .map(|item| (item.external_id.clone(), item.id)).collect::<std::collections::BTreeMap<_, _>>(), identities);
-        assert!(second.iter().any(|item| item.id == manual && item.name == "My Mood"));
+        let entries = |ids: &[i64]| ids.iter().map(|id| PlaylistEntry { track_id: Some(*id), source_id: Some(local), external_id: format!("/music/{id}.flac") }).collect::<Vec<_>>();
+        let list = |key, name: &str, ids: &[i64]| GeneratedList { key, name: name.into(), entries: entries(ids) };
+        let manual = lib.create_playlist(local, "Calm", "").unwrap();
+        lib.set_playlist_entries(manual, &entries(&[7])).unwrap();
+        assert!(lib.save_generated_lists(&[list("calm", "Calm", &[1, 2]), list("happy", "Happy", &[3]), list("party", "Party", &[])]).unwrap());
+        let shown = |lib: &Library| {
+            let mut all: Vec<_> = lib.playlists().unwrap().into_iter().map(|p| (p.id, p.name, p.track_count, p.folder_id.is_some())).collect();
+            all.sort();
+            all
+        };
+        let first = shown(&lib);
+        let (calm, happy) = (manual + 1, manual + 2);
+        assert_eq!(first, [(manual, "Calm".into(), 1, false), (calm, "Calm".into(), 2, true), (happy, "Happy".into(), 1, true)],
+            "a mood with nothing makes no list");
+        assert!(!lib.save_generated_lists(&[list("calm", "Calm", &[1, 2]), list("happy", "Happy", &[3])]).unwrap(), "nothing changed");
+        lib.move_playlist_to_folder(calm, None).unwrap();
+        assert!(lib.save_generated_lists(&[list("calm", "Calm", &[2, 1]), list("happy", "Happy", &[])]).unwrap());
+        assert_eq!(shown(&lib), [(manual, "Calm".into(), 1, false), (calm, "Calm".into(), 2, false), (happy, "Happy".into(), 0, true)],
+            "one with nothing left is emptied under its id, and one the listener moved stays there");
+    }
+
+    #[test]
+    fn closeness_is_read_from_vectors_of_the_same_version_only() {
+        let lib = library();
+        let vector = |x: f32, y: f32| { let mut v = vec![0.0; VECTOR_LENGTH]; v[0] = x; v[1] = y; v };
+        lib.save_mood_features(1, 2, [0.5; 6], &vector(2.0, 0.0)).unwrap();
+        lib.save_mood_features(2, 2, [0.5; 6], &vector(3.0, 3.0)).unwrap();
+        lib.save_mood_features(3, 1, [0.5; 6], &vector(1.0, 0.0)).unwrap();
+        lib.save_mood_features(4, 2, [0.5; 6], &vector(0.0, 0.0)).unwrap();
+        let near = lib.mood_closeness(2, &[1, 6]).unwrap();
+        assert!((near[0][&1] - 1.0).abs() < 1e-5 && (near[0][&2] - 0.5f32.sqrt()).abs() < 1e-5);
+        assert_eq!((near[0].len(), near[1].len()), (2, 0), "another version, an empty vector and a seed without one");
+        assert_eq!(lib.mood_scored(2).unwrap().iter().map(|track| track.id).collect::<Vec<_>>(), [1, 2, 4]);
     }
 }
