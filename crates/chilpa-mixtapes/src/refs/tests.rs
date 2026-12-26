@@ -91,22 +91,24 @@ fn listed(name: &str, entries: &[String]) -> ServerPlaylist {
 fn something_of_the_library_is_kept_with_what_a_row_draws() {
     let (lib, home) = two_records();
     run(&lib, "UPDATE albums SET year = 1987, artwork_path = '/c.jpg' WHERE id = 1; UPDATE tracks SET track_number = 9 WHERE id = 1;");
-    let local = |kind, reference: &str, track_id, ids: &[i64]| ItemRef {
-        kind, origin: Origin::Local, provider: String::new(), instance: String::new(), reference: reference.into(), track_id,
-        members: ids.iter().map(|id| Member { id: *id, duration_ms: id * 1_000 }).collect() };
+    let local = |kind, reference: &str, ids: &[i64]| ItemRef {
+        kind, origin: Origin::Local, provider: String::new(), instance: String::new(), reference: reference.into(),
+        members: ids.iter().map(|id| Member { id: *id, duration_ms: id * 1_000, size: 0 }).collect() };
     let song = of_track(&lib, 1).unwrap().unwrap();
-    assert_eq!(song, NewItem { target: local(Kind::Track, "/m/First/1.flac", Some(1), &[1]), title: "Song 1".into(), artist: "Ana".into(),
+    assert_eq!(song, NewItem { target: local(Kind::Track, "/m/First/1.flac", &[1]), title: "Song 1".into(), artist: "Ana".into(),
         cover: "/c.jpg".into(), year: Some(1987), tracks: None, source_name: String::new() });
     let disc = of_album(&lib, 1).unwrap().unwrap();
-    assert_eq!(disc, NewItem { target: local(Kind::Album, "", None, &[2, 1]), title: "First".into(), artist: "Ana".into(),
+    assert_eq!(disc, NewItem { target: local(Kind::Album, "", &[2, 1]), title: "First".into(), artist: "Ana".into(),
         cover: "/c.jpg".into(), year: Some(1987), tracks: Some(2), source_name: String::new() }, "its tracks are in the order of its page");
+    run(&lib, "UPDATE tracks SET reachable = 0 WHERE id = 2;");
+    assert_eq!(of_album(&lib, 1).unwrap().unwrap(), disc, "a drive that is not mounted has its tracks still");
     run(&lib, "UPDATE tracks SET present = 0 WHERE id = 2;");
-    assert_eq!(of_album(&lib, 1).unwrap().unwrap().target, disc.target, "a track that is missing is still one of its own");
+    assert_eq!(of_album(&lib, 1).unwrap().unwrap(), NewItem { target: local(Kind::Album, "", &[1]), tracks: Some(1), ..disc }, "a track that is missing is left out");
 
     let (_, away) = with_server(&lib);
     let disc = of_album(&lib, away).unwrap().unwrap();
     let served = |kind, reference: &str| ItemRef {
-        kind, origin: Origin::Server, provider: "server".into(), instance: "one:8080".into(), reference: reference.into(), track_id: None, members: Vec::new() };
+        kind, origin: Origin::Server, provider: "server".into(), instance: "one:8080".into(), reference: reference.into(), members: Vec::new() };
     assert_eq!((&disc.target, disc.tracks, disc.source_name.as_str()), (&served(Kind::Album, "al 1"), Some(2), "Home"));
     assert_eq!(of_track(&lib, id_of(&lib, &on_server("tr/1"))).unwrap().unwrap().target, served(Kind::Track, "tr/1"), "its id on the server");
 
@@ -138,27 +140,33 @@ fn what_has_no_lasting_reference_is_not_kept() {
     assert_eq!(of_album(&lib, imported).unwrap(), None);
     run(&lib, "UPDATE tracks SET present = 0 WHERE album_id = 2;");
     assert_eq!(of_album(&lib, 2).unwrap(), None, "a record with nothing in it");
+    assert_eq!(of_track(&lib, 3).unwrap(), None, "a file that is missing");
 }
 
 #[test]
-fn a_track_is_followed_by_its_row_and_then_by_its_path() {
+fn a_file_that_nothing_proves_is_not_kept() {
+    let (lib, _) = two_records();
+    // Neither a length nor a size: no scan recorded these files.
+    run(&lib, "UPDATE tracks SET duration_ms = 0 WHERE id IN (2, 3);");
+    assert_eq!([of_album(&lib, 2).unwrap(), of_track(&lib, 3).unwrap()], [None, None]);
+    let part = of_album(&lib, 1).unwrap().unwrap();
+    assert_eq!((part.target.members.as_slice(), part.tracks), (&[Member { id: 1, duration_ms: 1_000, size: 0 }][..], Some(1)));
+}
+
+#[test]
+fn a_track_is_followed_where_its_file_goes() {
     let (lib, home) = two_records();
     let id = keep(&lib, of_track(&lib, 1).unwrap());
     assert_eq!(now(&lib, id), tracks(["/m/First/1.flac"]));
-    // The file moved, and another took its path.
+    // The file moved, and another with the same names took its path.
     run(&lib, "UPDATE tracks SET external_id = '/m/Moved.flac' WHERE id = 1;");
-    track(&lib, home, 4, 2, "/m/First/1.flac", "Bea");
+    track(&lib, home, 4, 2, "/m/First/1.flac", "Ana");
+    run(&lib, "UPDATE tracks SET title = 'Song 1' WHERE id = 4;");
     assert_eq!(now(&lib, id), tracks(["/m/Moved.flac"]));
     run(&lib, "UPDATE tracks SET present = 0 WHERE id = 1;");
     assert_eq!(now(&lib, id), Found::Missing(Why::Empty));
-
-    // Without its row, the path answers only for a track with both names.
     run(&lib, "DELETE FROM tracks WHERE id = 1;");
-    assert_eq!(now(&lib, id), Found::Missing(Why::Gone), "another song took its path");
-    run(&lib, "UPDATE tracks SET title = 'Song 1' WHERE id = 4;");
-    assert_eq!(now(&lib, id), Found::Missing(Why::Gone), "of another artist");
-    run(&lib, "UPDATE tracks SET artist = 'Ana' WHERE id = 4;");
-    assert_eq!(now(&lib, id), tracks(["/m/First/1.flac"]));
+    assert_eq!(now(&lib, id), Found::Missing(Why::Gone), "its old path says nothing");
 }
 
 #[test]
@@ -193,7 +201,7 @@ fn a_split_album_is_one_item_still() {
     track(&lib, home, 3, 1, "/m/Ana/Live/3.flac", "Ana");
     let id = keep(&lib, of_album(&lib, 1).unwrap());
     assert_eq!(lib.credit_unnamed_albums().unwrap(), 2);
-    assert_eq!(now(&lib, id), tracks(["/m/Ana/Live/1.flac", "/m/Bea/Live/2.flac", "/m/Ana/Live/3.flac"]), "neither part has its artist: all of it");
+    assert_eq!(now(&lib, id), tracks(["/m/Ana/Live/1.flac", "/m/Bea/Live/2.flac", "/m/Ana/Live/3.flac"]));
     assert_eq!(record(&lib, id), lib.connection().query_row("SELECT album_id FROM tracks WHERE id = 1", [], |row| row.get(0)).unwrap(), "the larger part");
 }
 
@@ -210,8 +218,8 @@ fn a_reused_album_id_never_plays_another_record() {
 /// The assembly keeps a record's row for one of its parts and gives the other
 /// a new one, whichever has the title.
 #[test]
-fn a_record_split_in_two_is_the_part_with_its_title() {
-    for (row_kept, other, live) in [("Live", "Rarities", "/m/A/2.flac"), ("Rarities", "Live", "/m/B/1.flac")] {
+fn a_record_split_in_two_is_both_parts() {
+    for (row_kept, other) in [("Live", "Rarities"), ("Rarities", "Live")] {
         let (lib, home) = library();
         album(&lib, 1, "Live", "Ana");
         track(&lib, home, 1, 1, "/m/B/1.flac", "Ana");
@@ -221,36 +229,8 @@ fn a_record_split_in_two_is_the_part_with_its_title() {
         lib.assemble_local_releases().unwrap();
         let title: String = lib.connection().query_row("SELECT title FROM albums WHERE id = 1", [], |row| row.get(0)).unwrap();
         assert_eq!(title, row_kept);
-        assert_eq!(now(&lib, id), tracks([live]));
+        assert_eq!(now(&lib, id), tracks(["/m/B/1.flac", "/m/A/2.flac"]));
     }
-}
-
-/// Lengths prove nothing when they are not known, and then only the names do.
-#[test]
-fn a_length_that_is_not_known_proves_nothing() {
-    let (lib, _) = two_records();
-    run(&lib, "UPDATE tracks SET duration_ms = 0;");
-    let (disc, song) = (keep(&lib, of_album(&lib, 1).unwrap()), keep(&lib, of_track(&lib, 3).unwrap()));
-    assert_eq!((now(&lib, disc), now(&lib, song)), (tracks(["/m/First/1.flac", "/m/First/2.flac"]), tracks(["/m/Second/3.flac"])));
-    run(&lib, "UPDATE albums SET title = 'Renamed' WHERE id = 1; UPDATE tracks SET title = 'Renamed' WHERE id = 3;");
-    assert_eq!((now(&lib, disc), record(&lib, disc), now(&lib, song)), (Found::Missing(Why::Gone), None, Found::Missing(Why::Gone)));
-}
-
-/// Two rows with its title and artist: the one that plays, then the one with
-/// more of its tracks, then the first.
-#[test]
-fn of_two_rows_with_its_names_the_one_that_plays_is_it() {
-    let (lib, home) = library();
-    run(&lib, "INSERT INTO albums(id, title, album_artist, folder) VALUES (1, 'Live', 'Ana', '/m/A'), (2, 'Live', 'Ana', '/m/B');");
-    for id in 1..=4 { track(&lib, home, id, 1, &format!("/m/{id}.flac"), "Ana"); }
-    let id = keep(&lib, of_album(&lib, 1).unwrap());
-    let split = |second: &str| run(&lib, &format!("UPDATE tracks SET present = 1, album_id = CASE WHEN id IN ({second}) THEN 2 ELSE 1 END;"));
-    split("3, 4");
-    assert_eq!(record(&lib, id), Some(1));
-    split("2, 3, 4");
-    assert_eq!(record(&lib, id), Some(2));
-    run(&lib, "UPDATE tracks SET present = 0 WHERE album_id = 2;");
-    assert_eq!((record(&lib, id), now(&lib, id)), (Some(1), tracks(["/m/1.flac"])));
 }
 
 #[test]
@@ -383,7 +363,7 @@ fn a_plugins_things_and_a_smart_playlist_are_asked_for() {
         let list = lib.sync_source_playlist(source, "playlist:9", "Theirs", "", None).unwrap();
         let item = of_playlist(&lib, list).unwrap().unwrap();
         let target = ItemRef { kind: Kind::Playlist, origin: Origin::Plugin, provider: "plugin".into(), instance: "app.radio".into(),
-            reference: "playlist:9".into(), track_id: None, members: Vec::new() };
+            reference: "playlist:9".into(), members: Vec::new() };
         assert_eq!((&item.target, item.source_name.as_str()), (&target, "Radio"));
         assert_eq!(find(&lib, &item).unwrap(), Found::Ask(target.clone()));
         assert_eq!(playlist_now(&lib, &target).unwrap(), Some(list));
@@ -396,7 +376,7 @@ fn a_plugins_things_and_a_smart_playlist_are_asked_for() {
     assert_eq!((song.target.origin, song.target.instance.as_str(), song.target.reference.as_str()), (Origin::Plugin, "app.radio", "track:5"));
     assert_eq!(find(&lib, &song).unwrap(), Found::Ask(song.target.clone()));
 
-    let rules = NewItem { target: ItemRef { kind: Kind::Smart, origin: Origin::Chilpa, provider: String::new(), instance: String::new(), reference: "4".into(), track_id: None, members: Vec::new() }, ..song };
+    let rules = NewItem { target: ItemRef { kind: Kind::Smart, origin: Origin::Chilpa, provider: String::new(), instance: String::new(), reference: "4".into(), members: Vec::new() }, ..song };
     assert_eq!(find(&lib, &rules).unwrap(), Found::Ask(rules.target.clone()));
 }
 

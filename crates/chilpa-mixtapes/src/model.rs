@@ -58,8 +58,8 @@ impl Origin {
 ///
 /// | Item | origin | provider, instance | reference |
 /// | --- | --- | --- | --- |
-/// | Local track | `Local` | empty | its path, with its row and `members` |
-/// | Local record | `Local` | empty | empty: its `members` |
+/// | Local track | `Local` | empty | its path; found by its `members` |
+/// | Local record | `Local` | empty | empty; found by its `members` |
 /// | From a server | `Server` | those of `sources` | its id on the server |
 /// | From a plugin | `Plugin` | `plugin`, the plugin's id | the plugin's own reference |
 /// | Playlist of Chilpa | `Chilpa` | empty | its key in `playlist_sync_keys` |
@@ -71,26 +71,26 @@ pub struct ItemRef {
     pub provider: String,
     pub instance: String,
     pub reference: String,
-    /// The row of a local track; `None` once it is deleted.
-    pub track_id: Option<i64>,
-    /// The tracks a local record had when it was kept, missing ones included,
-    /// in the order its page plays them; for a local track, itself.
+    /// The tracks a local record had when it was added, in the order its page
+    /// plays them; for a local track, itself. Empty for everything else.
     pub members: Vec<Member>,
 }
 
-impl ItemRef {
-    /// The one kind of item with no reference of its own.
-    pub(crate) fn is_local_record(&self) -> bool {
-        self.origin == Origin::Local && self.kind == Kind::Album
-    }
-}
-
-/// A track of this computer as it was when its item was kept.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// A track of this computer as it was when its item was added: the row it
+/// has in the library, and what tells its file from another at that path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Member {
     pub id: i64,
     /// 0 when it is not known.
     pub duration_ms: i64,
+    /// What the scan recorded as its file's size, only for a track whose
+    /// length is not known; otherwise 0.
+    pub size: i64,
+}
+
+impl Member {
+    /// Whether it can tell its file from another one.
+    pub(crate) fn is_proof(&self) -> bool { self.duration_ms > 0 || self.size != 0 }
 }
 
 /// An item with what a row draws while its source does not answer.

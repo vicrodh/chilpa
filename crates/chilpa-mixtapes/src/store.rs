@@ -1,11 +1,11 @@
 //! The mixtapes a listener keeps, in the library's own database.
 
-use crate::local::{self, Record};
-use crate::model::{Added, Item, ItemRef, Kind, Mixtape, NewItem, Origin};
+use crate::local;
+use crate::model::{Added, Item, ItemRef, Kind, Member, Mixtape, NewItem, Origin};
 use chilpa_library::Library;
 use rusqlite::types::Type;
 use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 
 /// The longest name and description, in characters.
@@ -61,7 +61,7 @@ fn read_mixtape(row: &Row<'_>) -> rusqlite::Result<Mixtape> {
 
 /// The items of a mixtape, in order. Their positions are counted here: a
 /// source that is removed takes its items out and leaves gaps in the column.
-const ITEMS: &str = "SELECT id, row_number() OVER (ORDER BY position, id) - 1, added_at, kind, origin, provider, instance, reference, track_id, members,
+const ITEMS: &str = "SELECT id, row_number() OVER (ORDER BY position, id) - 1, added_at, kind, origin, provider, instance, reference, members,
     title, artist, cover, year, tracks, source_name FROM mixtape_items WHERE mixtape_id = ?1 ORDER BY position, id";
 
 /// A name this version does not know, from a newer Chilpa or a damaged file.
@@ -77,17 +77,16 @@ fn read_item(row: &Row<'_>) -> rusqlite::Result<Item> {
         provider: row.get(5)?,
         instance: row.get(6)?,
         reference: row.get(7)?,
-        track_id: row.get(8)?,
-        members: local::read(&row.get::<_, String>(9)?).map_err(|error| rusqlite::Error::FromSqlConversionFailure(9, Type::Text, error.into()))?,
+        members: local::read(row.get_ref(8)?),
     };
     let item = NewItem {
         target,
-        title: row.get(10)?,
-        artist: row.get(11)?,
-        cover: row.get(12)?,
-        year: row.get(13)?,
-        tracks: row.get(14)?,
-        source_name: row.get(15)?,
+        title: row.get(9)?,
+        artist: row.get(10)?,
+        cover: row.get(11)?,
+        year: row.get(12)?,
+        tracks: row.get(13)?,
+        source_name: row.get(14)?,
     };
     Ok(Item { id: row.get(0)?, position: row.get(1)?, added_at: row.get(2)?, item })
 }
@@ -107,92 +106,37 @@ fn found(changed: usize) -> Result<(), StoreError> {
 
 /// Whether what an item names can still be found another day. Ids below zero
 /// and `handle:` references are this run's own names for what a source showed.
+/// Something of this computer is found by its tracks, each with its proof.
 pub(crate) fn lasts(target: &ItemRef) -> bool {
-    let ours = |id: Option<i64>| id.is_some_and(|id| id < 0);
-    if ours(target.track_id) || target.members.iter().any(|member| member.id < 0) || ours(target.reference.parse().ok()) || target.reference.starts_with("handle:") {
-        return false;
+    if target.origin == Origin::Local {
+        return !target.members.is_empty() && target.members.iter().all(|member| member.id > 0 && member.is_proof());
     }
-    if target.is_local_record() { !target.members.is_empty() } else { !target.reference.trim().is_empty() }
+    let ours = target.reference.starts_with("handle:") || target.reference.parse::<i64>().is_ok_and(|id| id < 0);
+    !ours && !target.reference.trim().is_empty()
 }
 
 fn check(items: &[NewItem]) -> Result<(), StoreError> {
     if items.iter().all(|item| lasts(&item.target)) { Ok(()) } else { Err(StoreError::NoLastingReference) }
 }
 
-#[derive(Clone, PartialEq, Eq, Hash)]
+/// What makes two items the same one.
+#[derive(PartialEq, Eq, Hash)]
 enum Address {
-    /// The tracks of a local record, by id.
-    Members(Vec<i64>),
+    /// Something of this computer: the same tracks with the same proofs, in
+    /// any order. Another file at the path of one of them is another track.
+    Tracks(Kind, BTreeSet<Member>),
     Reference(Kind, Origin, String, String, String),
 }
 
 fn address_of(target: &ItemRef) -> Address {
-    if target.is_local_record() {
-        let mut ids: Vec<i64> = target.members.iter().map(|member| member.id).collect();
-        ids.sort_unstable();
-        return Address::Members(ids);
-    }
+    if target.origin == Origin::Local { return Address::Tracks(target.kind, target.members.iter().copied().collect()); }
     Address::Reference(target.kind, target.origin, target.provider.clone(), target.instance.clone(), target.reference.clone())
 }
 
-/// The items a mixtape has, to tell which of others are there.
-///
-/// Two local records are the same when they are the same row today, or were
-/// kept with the same tracks. A local track is its row, and its path only
-/// speaks for it when one of the two compared has none: a new file can take
-/// the path of a track that moved.
-struct Known<'a> {
-    lib: &'a Library,
-    rows: HashSet<(Kind, i64)>,
-    addresses: HashSet<Address>,
-    /// The addresses of those without a row.
-    lost: HashSet<Address>,
-}
-
-impl<'a> Known<'a> {
-    fn read(lib: &'a Library, id: i64) -> rusqlite::Result<Self> {
-        let mut known = Self { lib, rows: HashSet::new(), addresses: HashSet::new(), lost: HashSet::new() };
-        for item in items_of(lib.connection(), id)? { known.learn(&item.item)?; }
-        Ok(known)
-    }
-
-    /// The library row that says which item a local one is.
-    fn row_of(&self, item: &NewItem) -> rusqlite::Result<Option<(Kind, i64)>> {
-        let row = match (item.target.origin, item.target.kind) {
-            (Origin::Local, Kind::Track) => item.target.track_id,
-            (Origin::Local, Kind::Album) => Record::read(self.lib, item)?.row,
-            _ => None,
-        };
-        Ok(row.map(|id| (item.target.kind, id)))
-    }
-
-    fn learn(&mut self, item: &NewItem) -> rusqlite::Result<()> {
-        let (row, address) = (self.row_of(item)?, address_of(&item.target));
-        if row.is_none() { self.lost.insert(address.clone()); }
-        self.rows.extend(row);
-        self.addresses.insert(address);
-        Ok(())
-    }
-
-    fn has(&self, item: &NewItem) -> rusqlite::Result<bool> {
-        let (row, address) = (self.row_of(item)?, address_of(&item.target));
-        Ok(match row {
-            Some(row) if !item.target.is_local_record() => self.rows.contains(&row) || self.lost.contains(&address),
-            Some(row) => self.rows.contains(&row) || self.addresses.contains(&address),
-            None => self.addresses.contains(&address),
-        })
-    }
-
-    /// Those that are not there yet, each once.
-    fn missing<'i>(&mut self, items: &'i [NewItem]) -> rusqlite::Result<Vec<&'i NewItem>> {
-        let mut new = Vec::new();
-        for item in items {
-            if self.has(item)? { continue; }
-            self.learn(item)?;
-            new.push(item);
-        }
-        Ok(new)
-    }
+/// Those of `items` that the mixtape does not have yet, each once.
+fn not_there<'i>(db: &Connection, id: i64, items: &'i [NewItem]) -> rusqlite::Result<Vec<&'i NewItem>> {
+    let mut there: HashSet<Address> = items_of(db, id)?.iter().map(|item| address_of(&item.item.target)).collect();
+    Ok(items.iter().filter(|item| there.insert(address_of(&item.target))).collect())
 }
 
 fn items_of(db: &Connection, id: i64) -> rusqlite::Result<Vec<Item>> {
@@ -234,11 +178,11 @@ fn touch(db: &Connection, id: i64, now: i64) -> rusqlite::Result<()> {
 fn insert(db: &Connection, mixtape: i64, id: Option<i64>, position: i64, item: &NewItem, added_at: i64) -> rusqlite::Result<()> {
     let NewItem { target, title, artist, cover, year, tracks, source_name } = item;
     db.prepare_cached(
-        "INSERT INTO mixtape_items (id, mixtape_id, position, kind, origin, provider, instance, reference, track_id, members,
+        "INSERT INTO mixtape_items (id, mixtape_id, position, kind, origin, provider, instance, reference, members,
             title, artist, cover, year, tracks, source_name, added_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)")?
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)")?
         .execute(params![id, mixtape, position, target.kind.name(), target.origin.name(), target.provider, target.instance, target.reference,
-            target.track_id, local::written(&target.members), title, artist, cover, year, tracks, source_name, added_at])
+            local::written(&target.members), title, artist, cover, year, tracks, source_name, added_at])
         .map(drop)
 }
 
@@ -321,7 +265,7 @@ pub fn delete(lib: &Library, id: i64) -> Result<(), StoreError> {
 
 /// How many of these `add` would leave out without `repeats`.
 pub fn already(lib: &Library, id: i64, items: &[NewItem]) -> rusqlite::Result<usize> {
-    Ok(items.len() - Known::read(lib, id)?.missing(items)?.len())
+    Ok(items.len() - not_there(lib.connection(), id, items)?.len())
 }
 
 /// Adds them at the end, in the order given. Without `repeats`, one that is
@@ -329,7 +273,7 @@ pub fn already(lib: &Library, id: i64, items: &[NewItem]) -> rusqlite::Result<us
 pub fn add(lib: &Library, id: i64, items: &[NewItem], repeats: bool, now: i64) -> Result<Added, StoreError> {
     check(items)?;
     write(lib, id, |db| {
-        let new: Vec<&NewItem> = if repeats { items.iter().collect() } else { Known::read(lib, id)?.missing(items)? };
+        let new: Vec<&NewItem> = if repeats { items.iter().collect() } else { not_there(db, id, items)? };
         if !new.is_empty() {
             append(db, id, &new, now)?;
             touch(db, id, now)?;
@@ -352,16 +296,6 @@ pub fn remove(lib: &Library, id: i64, items: &[i64], now: i64) -> Result<Vec<Ite
     })
 }
 
-/// An item without the row of its track if that was deleted: the library
-/// would refuse it. Its path still speaks for it.
-fn with_live_row(db: &Connection, item: &NewItem) -> rusqlite::Result<NewItem> {
-    let mut item = item.clone();
-    if let Some(id) = item.target.track_id {
-        if !db.prepare_cached("SELECT 1 FROM tracks WHERE id = ?1")?.exists([id])? { item.target.track_id = None; }
-    }
-    Ok(item)
-}
-
 /// Puts back what `remove` took out, each where it was and as the item it
 /// was. One that is there already is left alone.
 pub fn restore(lib: &Library, id: i64, items: &[Item], now: i64) -> Result<(), StoreError> {
@@ -373,7 +307,7 @@ pub fn restore(lib: &Library, id: i64, items: &[Item], now: i64) -> Result<(), S
         let before = ids.len();
         for item in back {
             if !there.insert(item.id) { continue; }
-            insert(db, id, Some(item.id), item.position, &with_live_row(db, &item.item)?, item.added_at)?;
+            insert(db, id, Some(item.id), item.position, &item.item, item.added_at)?;
             ids.insert((item.position.max(0) as usize).min(ids.len()), item.id);
         }
         if ids.len() == before { return Ok(()); }

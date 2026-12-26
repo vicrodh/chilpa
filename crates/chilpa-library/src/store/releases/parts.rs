@@ -4,8 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use crate::album_folder::disc_folder;
 
-/// How the assembly compares two titles, or two artists.
-pub fn folded(text: &str) -> String { text.trim().to_lowercase() }
+pub(super) fn folded(text: &str) -> String { text.trim().to_lowercase() }
 
 pub(crate) fn location(path: &str) -> String {
     if let Some(file) = chilpa_models::inside::container_of(path) {

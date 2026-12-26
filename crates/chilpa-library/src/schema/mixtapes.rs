@@ -2,18 +2,17 @@
 //! `collection` already names other things there.
 //!
 //! One is an ordered list of albums, tracks and playlists from any source.
-//! An item keeps the reference that lasts (a path, an id on a server, a
-//! plugin's own) and a copy of what a row draws, so one whose source is off
-//! still says what it is.
+//! An item keeps what finds it another day (an id on a server, a plugin's own
+//! reference, the tracks themselves for music of this computer) and a copy of
+//! what a row draws, so one whose source is off still says what it is.
 //!
-//! `members` is what a local record or track was when it was added: a JSON
-//! array of `[track id, length in ms]`. A record keeps no row of `albums`,
-//! which hands them to other records, and a row of `tracks` is that of a path,
-//! whatever file is there: the length tells whether it is still the same one.
-//! It is no foreign key: a member that is gone is one that is not found.
-//!
-//! `track_id` is a local track's own row, null once it is deleted. Its index
-//! is for the deletes, which otherwise read every item once per row deleted.
+//! `members` holds the tracks a local record had when it was added, or the one a
+//! local track is: a JSON array of `[track id, length in ms, file size]`. An
+//! item keeps no row of `albums`, which the library hands to other records,
+//! and a row of `tracks` is that of a path, whatever file is there: the length
+//! tells whether it is still the same one. The size does so for a file whose
+//! length is not known, and is 0 for the rest. No local track is ever deleted,
+//! and no id is given out twice.
 //!
 //! Nothing is seeded, and no existing table is touched.
 pub(super) const MIGRATION_V73: &str = r#"
@@ -38,7 +37,6 @@ CREATE TABLE IF NOT EXISTS mixtape_items (
     provider TEXT NOT NULL DEFAULT '',
     instance TEXT NOT NULL DEFAULT '',
     reference TEXT NOT NULL DEFAULT '',
-    track_id INTEGER REFERENCES tracks(id) ON DELETE SET NULL,
     members TEXT NOT NULL DEFAULT '',
     title TEXT NOT NULL,
     artist TEXT NOT NULL DEFAULT '',
@@ -49,7 +47,6 @@ CREATE TABLE IF NOT EXISTS mixtape_items (
     added_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS mixtape_items_order ON mixtape_items(mixtape_id, position);
-CREATE INDEX IF NOT EXISTS mixtape_items_track ON mixtape_items(track_id) WHERE track_id IS NOT NULL;
 "#;
 
 #[cfg(test)]
@@ -142,27 +139,5 @@ mod tests {
         assert_eq!(count(&db, "SELECT count(*) FROM mixtape_items"), 0, "its items go with it");
         let second = add();
         assert!(second.0 > first.0 && second.1 > first.1, "{first:?} then {second:?}");
-    }
-
-    #[test]
-    fn a_deleted_track_leaves_its_item_without_a_row() {
-        let db = new_library();
-        db.execute_batch(
-            "INSERT INTO sources(id, provider, instance) VALUES (1, 'local', 'default');
-             INSERT INTO tracks(id, source_id, external_id, title, added_at) VALUES (5, 1, '/m/1.flac', 'One', 1);
-             INSERT INTO mixtapes(id, name, created_at, updated_at) VALUES (1, 'x', 1, 1);
-             INSERT INTO mixtape_items(mixtape_id, position, kind, origin, track_id, members, title, added_at)
-                VALUES (1, 0, 'track', 'local', 5, '[[5,1000]]', 'Kept', 1);
-             DELETE FROM tracks;",
-        ).unwrap();
-        assert_eq!(count(&db, "SELECT count(*) FROM mixtape_items WHERE title = 'Kept' AND track_id IS NULL AND members = '[[5,1000]]'"), 1);
-    }
-
-    #[test]
-    fn deleting_tracks_of_a_library_looks_items_up_by_index() {
-        let db = new_library();
-        // The statement `ON DELETE SET NULL` runs for each row deleted.
-        let plan: String = db.query_row("EXPLAIN QUERY PLAN UPDATE mixtape_items SET track_id = NULL WHERE track_id = ?1", [1], |row| row.get(3)).unwrap();
-        assert!(plan.contains("mixtape_items_track"), "{plan}");
     }
 }

@@ -335,12 +335,12 @@ fn a_library_with_a_server_mixed_in() -> (Library, i64, i64) {
         lib.db.query_row("SELECT provider, instance FROM sources WHERE id = ?1", [server], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     lib.db.execute_batch(&format!(
         "INSERT INTO mixtapes(id, name, created_at, updated_at) VALUES (1, 'Mixed', 0, 0), (2, 'Theirs', 0, 0), (3, 'Mine', 0, 0);
-         INSERT INTO mixtape_items(mixtape_id, position, kind, origin, provider, instance, reference, track_id, title, added_at) VALUES
-            (1, 0, 'track', 'server', '{provider}', '{instance}', '1', {one}, 'Theirs', 0),
-            (1, 1, 'track', 'local', '', '', '/m/a.flac', {mine}, 'Mine', 0),
-            (1, 2, 'album', 'plugin', '{provider}', '{instance}', '1', NULL, 'Another', 0),
-            (2, 0, 'playlist', 'server', '{provider}', '{instance}', 'pl', NULL, 'Theirs', 0),
-            (3, 0, 'album', 'server', '{provider}', 'elsewhere', '1', NULL, 'Another server', 0);")).unwrap();
+         INSERT INTO mixtape_items(mixtape_id, position, kind, origin, provider, instance, reference, members, title, added_at) VALUES
+            (1, 0, 'track', 'server', '{provider}', '{instance}', '1', '', 'Theirs', 0),
+            (1, 1, 'track', 'local', '', '', '/m/a.flac', '[[{mine},1000,0]]', 'Mine', 0),
+            (1, 2, 'album', 'plugin', '{provider}', '{instance}', '1', '', 'Another', 0),
+            (2, 0, 'playlist', 'server', '{provider}', '{instance}', 'pl', '', 'Theirs', 0),
+            (3, 0, 'album', 'server', '{provider}', 'elsewhere', '1', '', 'Another server', 0);")).unwrap();
     (lib, server, playlist)
 }
 

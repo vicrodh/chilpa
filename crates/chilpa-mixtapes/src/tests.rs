@@ -1,6 +1,7 @@
 //! The store against a library with two records of one track each.
 
 use crate::model::*;
+use crate::refs::{self, Found, Why};
 use crate::store::{self, StoreError, MAX_NAME};
 use crate::words;
 use chilpa_library::Library;
@@ -25,7 +26,7 @@ fn item(kind: Kind, origin: Origin, reference: &str, title: &str) -> NewItem {
         Origin::Local | Origin::Chilpa => ("", ""),
     };
     NewItem {
-        target: ItemRef { kind, origin, provider: provider.into(), instance: instance.into(), reference: reference.into(), track_id: None, members: Vec::new() },
+        target: ItemRef { kind, origin, provider: provider.into(), instance: instance.into(), reference: reference.into(), members: Vec::new() },
         title: title.into(), artist: String::new(), cover: String::new(), year: None, tracks: None, source_name: String::new(),
     }
 }
@@ -35,16 +36,24 @@ fn plugin(reference: &str) -> NewItem { item(Kind::Album, Origin::Plugin, refere
 
 fn local_track(id: i64, path: &str) -> NewItem {
     let mut track = item(Kind::Track, Origin::Local, path, "One");
-    track.target.track_id = Some(id);
-    track.target.members = vec![Member { id, duration_ms: 1_000 }];
+    track.target.members = vec![lasting(id, 1_000)];
     track
+}
+
+/// A track whose length is known.
+fn lasting(id: i64, duration_ms: i64) -> Member { Member { id, duration_ms, size: 0 } }
+
+/// Makes the library refuse an item with this title, as a full disk would.
+fn refuse(lib: &Library, title: &str) {
+    lib.connection().execute_batch(&format!(
+        "CREATE TRIGGER refused BEFORE INSERT ON mixtape_items WHEN NEW.title = '{title}' BEGIN SELECT RAISE(ABORT, 'no room'); END;")).unwrap();
 }
 
 /// A record of Ana's, kept with these tracks.
 fn local_record(title: &str, ids: &[i64]) -> NewItem {
     let mut record = item(Kind::Album, Origin::Local, "", title);
     record.artist = "Ana".into();
-    record.target.members = ids.iter().map(|id| Member { id: *id, duration_ms: 1_000 }).collect();
+    record.target.members = ids.iter().map(|id| lasting(*id, 1_000)).collect();
     record
 }
 
@@ -68,11 +77,13 @@ fn five(lib: &Library) -> i64 {
 fn everything_given_is_read_back() {
     let lib = library();
     let given = NewItem {
-        target: ItemRef { kind: Kind::Playlist, origin: Origin::Server, provider: "server".into(), instance: "one:8080".into(), reference: "pl-7".into(), track_id: None, members: Vec::new() },
+        target: ItemRef { kind: Kind::Playlist, origin: Origin::Server, provider: "server".into(), instance: "one:8080".into(), reference: "pl-7".into(), members: Vec::new() },
         title: "Title".into(), artist: "Artist".into(), cover: "/c.jpg".into(), year: Some(1999), tracks: Some(12), source_name: "Home".into(),
     };
     let mut given = vec![given, plugin("record"), local_track(1, "/m/1.flac"), local_record("First", &[2, 1])];
-    given.push(item(Kind::Track, Origin::Local, "/m/1.flac", "Track"));
+    // The size of a track inside another file can be below zero.
+    given.push(item(Kind::Album, Origin::Local, "", "Unknown length"));
+    given[4].target.members = vec![Member { id: 1, duration_ms: 0, size: -77 }, lasting(2, 1_000)];
     given.push(item(Kind::Smart, Origin::Chilpa, "4", "Rules"));
     let id = store::create(&lib, "  Mine  ", &given, NOW).unwrap();
     let kept = store::items(&lib, id).unwrap();
@@ -151,35 +162,26 @@ fn an_item_is_told_by_where_it_comes_from_too() {
 }
 
 #[test]
-fn a_local_track_is_told_by_its_row_and_without_one_by_its_path() {
+fn music_of_this_computer_is_told_by_its_tracks_and_what_proves_them() {
     let lib = library();
-    let id = store::create(&lib, "Mine", &[local_track(1, "/m/1.flac")], NOW).unwrap();
+    let id = store::create(&lib, "Mine", &[local_record("First", &[1, 2]), local_track(1, "/m/1.flac")], NOW).unwrap();
     let already = |item: NewItem| store::already(&lib, id, &[item]).unwrap();
-    assert_eq!(already(local_track(1, "/moved/1.flac")), 1, "a track that moved is the same");
-    assert_eq!(already(local_track(2, "/m/1.flac")), 0, "another track at the old path is not");
-    lib.connection().execute_batch(
-        "DELETE FROM tracks WHERE id = 1;
-         INSERT INTO tracks(id, source_id, external_id, title, added_at) SELECT 9, source_id, '/m/1.flac', 'One', 1 FROM tracks WHERE id = 2;").unwrap();
-    assert_eq!(already(local_track(9, "/m/1.flac")), 1);
-    assert_eq!(already(local_track(9, "/m/other.flac")), 0);
-}
+    let with = |mut item: NewItem, members: &[Member]| { item.target.members = members.to_vec(); item };
+    let (record, song) = (local_record("First", &[1, 2]), local_track(1, "/m/1.flac"));
 
-#[test]
-fn a_local_record_is_told_by_its_row_today_or_by_its_tracks() {
-    let lib = library();
-    lib.connection().execute_batch(
-        "INSERT INTO tracks(id, source_id, external_id, title, album_id, duration_ms, added_at) SELECT 3, source_id, '/m/3.flac', 'Three', 2, 1000, 1 FROM tracks WHERE id = 2;").unwrap();
-    let id = store::create(&lib, "Mine", &[local_record("Second", &[2])], NOW).unwrap();
-    let already = |item: NewItem| store::already(&lib, id, &[item]).unwrap();
-    assert_eq!(already(local_record("Second", &[2, 3])), 1, "a track was added to it since");
-    assert_eq!(already(local_record("First", &[1])), 0);
-    lib.connection().execute_batch("UPDATE albums SET title = 'Retagged' WHERE id = 2;").unwrap();
-    assert_eq!(already(local_record("Retagged", &[2])), 1, "the same tracks under another title");
-    assert_eq!(already(local_record("Retagged", &[3])), 0);
+    assert_eq!(already(local_record("First", &[2, 1])), 1, "in another order");
+    assert_eq!(already(local_record("Retagged", &[1, 2])), 1, "under another title");
+    assert_eq!(already(local_track(1, "/moved/1.flac")), 1, "at another path");
 
-    lib.connection().execute_batch("DELETE FROM tracks; DELETE FROM albums;").unwrap();
-    assert_eq!(already(local_record("Second", &[2])), 1);
-    assert_eq!(already(local_record("Second", &[4])), 0, "two that are gone are not each other");
+    assert_eq!(already(with(record.clone(), &[lasting(1, 1_000), lasting(2, 2_000)])), 0, "another file at the path of one of them");
+    assert_eq!(already(with(song.clone(), &[lasting(1, 2_000)])), 0);
+    assert_eq!(already(with(song, &[Member { id: 1, duration_ms: 0, size: 5 }])), 0);
+    assert_eq!(already(local_record("First", &[1])), 0, "a part of it");
+    assert_eq!(already(local_record("First", &[1, 2, 3])), 0);
+    assert_eq!(already(local_track(2, "/m/1.flac")), 0, "another track, whatever path it gives");
+
+    let single = store::create(&lib, "Single", &[local_record("One", &[1])], NOW).unwrap();
+    assert_eq!(store::already(&lib, single, &[local_track(1, "/m/1.flac")]).unwrap(), 0, "a record of one track is not the track");
 }
 
 #[test]
@@ -210,21 +212,6 @@ fn what_comes_back_to_a_shorter_mixtape_goes_last() {
 }
 
 #[test]
-fn an_item_comes_back_without_the_row_deleted_meanwhile() {
-    let lib = library();
-    let id = store::create(&lib, "Mine", &[local_track(1, "/m/1.flac"), local_record("First", &[1]), local_track(2, "/m/2.flac")], NOW).unwrap();
-    let before = store::items(&lib, id).unwrap();
-    let gone = store::remove(&lib, id, &ids(&lib, id), NOW).unwrap();
-    lib.connection().execute_batch("DELETE FROM tracks WHERE id = 1; DELETE FROM albums WHERE id = 1;").unwrap();
-    store::restore(&lib, id, &gone, NOW).unwrap();
-
-    let after = store::items(&lib, id).unwrap();
-    let mut without = before[0].clone();
-    without.item.target.track_id = None;
-    assert_eq!(after, [without, before[1].clone(), before[2].clone()], "all but the row of the track that is gone");
-}
-
-#[test]
 fn an_item_moves_and_positions_stay_whole() {
     let lib = library();
     let id = five(&lib);
@@ -239,6 +226,12 @@ fn an_item_moves_and_positions_stay_whole() {
     assert!(matches!(store::move_item(&lib, id, 999, 0, NOW), Err(StoreError::ItemGone)));
 }
 
+/// Its last track with neither a length nor a size.
+fn without_proof(mut item: NewItem) -> NewItem {
+    item.target.members.last_mut().unwrap().duration_ms = 0;
+    item
+}
+
 #[test]
 fn a_reference_that_does_not_last_is_refused() {
     let lib = library();
@@ -247,6 +240,7 @@ fn a_reference_that_does_not_last_is_refused() {
         plugin("handle:7"), plugin(""), plugin("-7"),
         item(Kind::Track, Origin::Local, "", "x"), item(Kind::Smart, Origin::Chilpa, "-4", "x"),
         local_track(-1, "/m/1.flac"), local_record("x", &[1, -1]), local_record("x", &[]),
+        without_proof(local_track(1, "/m/1.flac")), without_proof(local_record("x", &[2, 1])),
     ];
     for bad in refused {
         let batch = [plugin("good"), bad.clone()];
@@ -283,8 +277,8 @@ fn a_failed_write_is_an_error_not_a_duplicate() {
 fn a_batch_that_fails_halfway_leaves_nothing() {
     let lib = library();
     let id = five(&lib);
-    // The library has no track 77, so its foreign key refuses the second.
-    let batch = [plugin("f"), local_track(77, "/m/77.flac")];
+    refuse(&lib, "g");
+    let batch = [plugin("f"), plugin("g")];
     assert!(matches!(store::add(&lib, id, &batch, false, NOW + 1), Err(StoreError::Library(_))));
     assert!(matches!(store::create(&lib, "Another", &batch, NOW), Err(StoreError::Library(_))));
     assert_eq!(titles(&lib, id), ["a", "b", "c", "d", "e"]);
@@ -352,9 +346,6 @@ fn they_are_listed_in_the_listeners_order() {
 fn a_name_this_version_does_not_know_is_an_error() {
     let lib = library();
     let id = five(&lib);
-    lib.connection().execute_batch("UPDATE mixtape_items SET members = 'later' WHERE position = 1;").unwrap();
-    assert!(store::items(&lib, id).is_err(), "members that cannot be read are not none");
-    lib.connection().execute_batch("UPDATE mixtape_items SET members = '' WHERE position = 1;").unwrap();
     for column in ["kind", "origin"] {
         lib.connection().execute_batch(&format!(
             "PRAGMA ignore_check_constraints = ON;
@@ -370,7 +361,32 @@ fn a_name_this_version_does_not_know_is_an_error() {
 #[test]
 fn an_error_says_what_failed() {
     let lib = library();
-    let error = store::add(&lib, five(&lib), &[local_track(77, "/m/77.flac")], false, NOW).unwrap_err();
-    assert!(words::store_error(&error).contains("FOREIGN KEY"), "{}", words::store_error(&error));
+    refuse(&lib, "g");
+    let error = store::add(&lib, five(&lib), &[plugin("g")], false, NOW).unwrap_err();
+    assert!(words::store_error(&error).contains("no room"), "{}", words::store_error(&error));
     assert_ne!(words::store_error(&StoreError::Gone), words::store_error(&StoreError::ItemGone));
+}
+
+/// One item whose tracks cannot be read harms no other.
+#[test]
+fn an_item_whose_tracks_cannot_be_read_is_gone_and_the_others_are_not() {
+    for broken in ["''", "'[]'", "'[1,2]'", "'{'", "'[[1,null,0]]'", "x'5b5d'"] {
+        let lib = library();
+        let given = [refs::of_track(&lib, 1), refs::of_album(&lib, 2), refs::of_track(&lib, 2)].map(|item| item.unwrap().unwrap());
+        let id = store::create(&lib, "Mine", &given, NOW).unwrap();
+        lib.connection().execute_batch(&format!("UPDATE mixtape_items SET members = {broken} WHERE position = 1;")).unwrap();
+        let found = || store::items(&lib, id).unwrap().iter().map(|item| refs::find(&lib, &item.item).unwrap()).collect::<Vec<_>>();
+        let [one, two] = ["/m/1.flac", "/m/2.flac"].map(|path| Found::Tracks(vec![path.into()]));
+        let gone = Found::Missing(Why::Gone);
+        assert_eq!(found(), [one.clone(), gone.clone(), two.clone()], "{broken}");
+        assert_eq!(titles(&lib, id), ["One", "Second", "Two"], "{broken}");
+
+        let all = ids(&lib, id);
+        store::move_item(&lib, id, all[2], 0, NOW).unwrap();
+        assert_eq!(found(), [two.clone(), one.clone(), gone.clone()], "{broken}");
+        let out = store::remove(&lib, id, &[all[1]], NOW).unwrap();
+        assert_eq!(found(), [two.clone(), one.clone()], "{broken}");
+        store::restore(&lib, id, &out, NOW).unwrap();
+        assert_eq!(found(), [two, one, gone], "{broken}");
+    }
 }
