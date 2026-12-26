@@ -28,8 +28,10 @@ Rectangle {
     property string value
     property real menuWidthLimit: Metrics.menuMaxWidth
     property bool rich: false
-    // The option the keyboard is on while a rich menu is open.
-    property int highlight: -1
+    // The option the keyboard is on while a rich menu is open: the choice and
+    // not its place, which moves when the options are read again.
+    property var highlighted
+    readonly property int highlight: highlighted === undefined ? -1 : values.indexOf(highlighted)
 
     signal picked(string value)
 
@@ -45,7 +47,7 @@ Rectangle {
         return -1
     }
     function show() {
-        field.highlight = field.current
+        field.highlighted = field.value
         menu.need().open()
     }
 
@@ -107,24 +109,23 @@ Rectangle {
     // Tab reaches it, Space or Enter opens it, and Up and Down step through
     // the options without opening it, as QBZ's select.
     activeFocusOnTab: enabled
+    // A rich menu, open, takes its choice from Enter or Space as any other.
+    Keys.forwardTo: field.rich && menu.opened ? [menu.item.contentItem] : []
     Keys.onPressed: (event) => {
         if (!field.enabled)
             return
         const step = event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0
         const take = event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter
-        // A held key acts once; what it repeats, as after a choice made with
-        // it, is not for the window's play and pause either.
+        // A held key acts once, and what it repeats is not for the window's
+        // play and pause either.
         if (event.isAutoRepeat) {
             if (step === 0 && !take)
                 return
         } else if (field.rich && menu.opened) {
             const next = step !== 0 ? field.nextEnabled(field.highlight, step) : -1
             if (next >= 0)
-                field.highlight = next
-            else if (take && field.highlight >= 0 && field.enabledOptions[field.highlight] !== false) {
-                menu.item.close()
-                field.picked(field.values[field.highlight])
-            } else if (event.key === Qt.Key_Escape)
+                field.highlighted = field.values[next]
+            else if (event.key === Qt.Key_Escape)
                 menu.item.close()
             else if (step === 0)
                 return
@@ -170,6 +171,7 @@ Rectangle {
             x: field.width - width
             entries: field.options.map((text, i) => ({
                 text: text,
+                value: field.values[i],
                 explicitContent: field.explicitOptions[i] === true,
                 aiGenerated: field.aiOptions[i] === true,
                 enabled: field.enabledOptions[i] !== false,

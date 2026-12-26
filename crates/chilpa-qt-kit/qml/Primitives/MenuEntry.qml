@@ -17,6 +17,7 @@ Item {
 
     signal clicked()
     readonly property bool hovered: hover.hovered
+    readonly property alias pointer: hover.point
 
     readonly property bool separator: entry.separator === true
     readonly property bool note: entry.note === true

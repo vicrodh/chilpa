@@ -47,9 +47,8 @@ Controls.Popup {
         if (row.entry.keepOpen !== true) close()
         chosen(row.original)
     }
-    // Who opens it with the keyboard shows where the keys start; a menu that
-    // leaves the keyboard with its opener is marked by it.
-    function markChecked() { if (focus) keys.land(shown.findIndex(row => row.entry.checked)) }
+    // Who opens it with the keyboard shows where the keys start.
+    function markChecked() { if (focus) keys.land(keys.checked()) }
     // Its lines and full size at once. Opening does it; who places the menu by
     // its size before opening it asks first.
     function build() {
@@ -65,6 +64,7 @@ Controls.Popup {
         keys.start()
         if (searchable) Qt.callLater(() => search.focusInput())
     }
+    onAboutToHide: keys.forget()
     padding: Metrics.gap4
     margins: Metrics.gap10
     // What the built lines ask for, as they are set: the estimate above, made
@@ -85,10 +85,13 @@ Controls.Popup {
         }
     }
     contentItem: Column {
+        id: content
+        Keys.onPressed: event => keys.pressed(event)
+        Keys.onReleased: event => keys.released(event)
         readonly property real contentHeight: list.contentHeight
         property alias contentY: list.contentY
         spacing: Metrics.gap4
-        MenuKeys { id: keys; menu: menu; list: list }
+        MenuKeys { id: keys; menu: menu; list: list; footer: footer.item; typing: search.editing }
         Text {
             visible: menu.title !== ""
             width: parent.width
@@ -106,9 +109,9 @@ Controls.Popup {
             visible: menu.searchable
             width: parent.width
             placeholder: Theme.searchLabel
-            onTextChanged: list.currentIndex = 0
-            onStepped: by => { list.currentIndex = Math.max(0, Math.min(list.count - 1, list.currentIndex + by)); list.positionViewAtIndex(list.currentIndex, ListView.Contain) }
-            onAccepted: menu.choose(list.currentIndex, 0)
+            keysFirst: [content]
+            onTextChanged: keys.on = null
+            onAccepted: keys.take()
             onEscaped: menu.close()
         }
         ListView {
@@ -128,8 +131,9 @@ Controls.Popup {
                 required property int index
                 required property var modelData
                 width: list.width
-                entry: Object.assign({}, modelData.entry, {focused: index === (menu.searchable ? list.currentIndex : keys.at) || modelData.entry.focused === true})
-                onHoveredChanged: if (hovered) { menu.hotRow = this; list.currentIndex = index; menu.entryHovered(modelData.original, mapToItem(menu.contentItem, 0, 0).y) }
+                entry: Object.assign({}, modelData.entry, {focused: index === keys.at || modelData.entry.focused === true})
+                onHoveredChanged: if (hovered) { menu.hotRow = this; list.currentIndex = index; if (menu.searchable) keys.point(index, pointer.scenePosition); menu.entryHovered(modelData.original, mapToItem(menu.contentItem, 0, 0).y) }
+                onPointerChanged: if (hovered) keys.pointed = pointer.scenePosition
                 onClicked: menu.choose(index, menu.y + mapToItem(menu.contentItem, 0, 0).y)
             }
         }
