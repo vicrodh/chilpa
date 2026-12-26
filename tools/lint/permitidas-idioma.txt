@@ -1355,3 +1355,5 @@ sysconf
 sc
 fanart
 wikipedia
+# A picture format.
+gif

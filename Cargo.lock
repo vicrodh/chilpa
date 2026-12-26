@@ -917,6 +917,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-motion-covers"
+version = "0.1.6"
+
+[[package]]
 name = "chilpa-mpris"
 version = "0.1.6"
 dependencies = [
