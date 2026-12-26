@@ -13951,6 +13951,10 @@ msgid "{} item"
 msgid_plural "{} items"
 msgstr[0] ""
 
+msgid "{} item leaves your collections."
+msgid_plural "{} items leave your collections."
+msgstr[0] "{}個のアイテムがコレクションから取り除かれます。"
+
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "ビットパーフェクト再生を有効にするには{}項目の対応が必要です。"

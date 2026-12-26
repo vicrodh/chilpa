@@ -14014,6 +14014,11 @@ msgid_plural "{} items"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} item leaves your collections."
+msgid_plural "{} items leave your collections."
+msgstr[0] "{} item sai das suas coleções."
+msgstr[1] "{} itens saem das suas coleções."
+
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "{} item precisa de atenção antes que a reprodução bit-perfect funcione."

@@ -14077,6 +14077,12 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
+msgid "{} item leaves your collections."
+msgid_plural "{} items leave your collections."
+msgstr[0] "{} элемент удаляется из ваших коллекций."
+msgstr[1] "{} элемента удаляются из ваших коллекций."
+msgstr[2] "{} элементов удаляются из ваших коллекций."
+
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "{} элемент требует внимания, прежде чем заработает bit-perfect."

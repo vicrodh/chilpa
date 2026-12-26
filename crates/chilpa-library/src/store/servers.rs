@@ -167,6 +167,8 @@ pub struct Removal {
     /// Its tracks in my playlists, and in how many of them.
     pub playlist_entries: usize,
     pub playlists_touched: usize,
+    /// What the listener's collections hold of it.
+    pub collection_items: usize,
 }
 
 const TRACKS_OF: &str = "SELECT id FROM tracks WHERE source_id = ?1";
@@ -756,13 +758,15 @@ impl Library {
             playlists: count("SELECT count(*) FROM playlists WHERE source_id = ?1")?,
             playlist_entries: count(&format!("SELECT count(*) FROM ({ENTRIES_IN_OTHERS})"))?,
             playlists_touched: count(&format!("SELECT count(DISTINCT playlist_id) FROM ({ENTRIES_IN_OTHERS})"))?,
+            collection_items: count(&format!("SELECT count(*) FROM mixtape_items WHERE {COLLECTED_FROM}"))?,
         })
     }
 
     /// Takes a source and everything that came from it out of the library:
     /// tracks, records, genres, analysis, ratings, favorites, history, its
-    /// playlists, its tracks in mine, its covers and its settings. One
-    /// transaction; the totals are counted again at the end.
+    /// playlists, its tracks in mine, what my collections hold of it, its
+    /// covers and its settings. One transaction; the totals are counted
+    /// again at the end.
     ///
     /// What was already sent elsewhere -- a scrobble -- is not retracted,
     /// and nothing is ever asked of the server itself.
@@ -855,6 +859,14 @@ impl Library {
             let rows = stmt.query_map(params![source_id], |r| r.get(0))?;
             rows.collect::<rusqlite::Result<_>>()?
         };
+        // A plugin may be installed again, so what was chosen of it stays.
+        if !preserve_playlists {
+            tx.execute(
+                &format!("UPDATE mixtapes SET updated_at = ?2 WHERE id IN (SELECT mixtape_id FROM mixtape_items WHERE {COLLECTED_FROM})"),
+                params![source_id, now_unix()],
+            )?;
+            tx.execute(&format!("DELETE FROM mixtape_items WHERE {COLLECTED_FROM}"), params![source_id])?;
+        }
         tx.execute("DELETE FROM playlists WHERE source_id = ?1", params![source_id])?;
         tx.execute(&format!("DELETE FROM play_events WHERE source_id = ?1 OR track_id IN ({tracks_of})"), params![source_id])?;
         let genres: Vec<i64> = {
@@ -918,6 +930,11 @@ const ENTRIES_IN_OTHERS: &str = "SELECT pt.playlist_id FROM playlist_tracks pt
      JOIN playlists p ON p.id = pt.playlist_id
      WHERE p.source_id <> ?1
        AND (pt.source_id = ?1 OR pt.track_id IN (SELECT id FROM tracks WHERE source_id = ?1))";
+
+/// The items of my collections that are a server's. They name it by provider
+/// and instance, not by its row, so this is asked while the row is there.
+const COLLECTED_FROM: &str = "origin = 'server'
+     AND (provider, instance) = (SELECT provider, instance FROM sources WHERE id = ?1)";
 
 #[cfg(test)]
 mod tests;

@@ -329,6 +329,18 @@ fn a_library_with_a_server_mixed_in() -> (Library, i64, i64) {
     lib.log_play(Some(mine), Some(local), 200, 1000, 1000, false, None, None, false).unwrap();
     // A listen logged before its track was cached names only the server.
     lib.log_play(None, Some(server), 300, 180_000, 180_000, false, None, None, false).unwrap();
+    // Two collections with something of the server's, one of them with my
+    // file and with a plugin whose names are the server's.
+    let (provider, instance): (String, String) =
+        lib.db.query_row("SELECT provider, instance FROM sources WHERE id = ?1", [server], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    lib.db.execute_batch(&format!(
+        "INSERT INTO mixtapes(id, name, created_at, updated_at) VALUES (1, 'Mixed', 0, 0), (2, 'Theirs', 0, 0), (3, 'Mine', 0, 0);
+         INSERT INTO mixtape_items(mixtape_id, position, kind, origin, provider, instance, reference, track_id, title, added_at) VALUES
+            (1, 0, 'track', 'server', '{provider}', '{instance}', '1', {one}, 'Theirs', 0),
+            (1, 1, 'track', 'local', '', '', '/m/a.flac', {mine}, 'Mine', 0),
+            (1, 2, 'album', 'plugin', '{provider}', '{instance}', '1', NULL, 'Another', 0),
+            (2, 0, 'playlist', 'server', '{provider}', '{instance}', 'pl', NULL, 'Theirs', 0),
+            (3, 0, 'album', 'server', '{provider}', 'elsewhere', '1', NULL, 'Another server', 0);")).unwrap();
     (lib, server, playlist)
 }
 
@@ -343,6 +355,7 @@ fn removing_a_server_says_first_what_it_takes() {
         playlists: 0,
         playlist_entries: 2,
         playlists_touched: 1,
+        collection_items: 2,
     });
 }
 
@@ -387,6 +400,17 @@ fn removing_a_server_leaves_no_row_that_points_at_it_and_keeps_what_is_mine() {
             }
         }
     }
+
+    let kept: Vec<(i64, String)> = {
+        let mut stmt = lib.db.prepare("SELECT mixtape_id, title FROM mixtape_items ORDER BY mixtape_id, position").unwrap();
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+    };
+    assert_eq!(kept, [(1, "Mine".into()), (1, "Another".into()), (3, "Another server".into())], "only what was the server's leaves a collection");
+    let touched: Vec<bool> = {
+        let mut stmt = lib.db.prepare("SELECT updated_at > 0 FROM mixtapes ORDER BY id").unwrap();
+        stmt.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    assert_eq!(touched, [true, true, false], "a collection that lost something says it changed");
 
     // What is mine stays, and my playlist closes up around what left.
     assert_eq!(lib.track_count(true).unwrap(), 1);

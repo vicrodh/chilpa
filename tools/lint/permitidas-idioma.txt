@@ -1072,6 +1072,7 @@ hardlinked
 nlink
 offscreen
 retag
+retagged
 
 # Qt WebEngine settings property names.
 javascript

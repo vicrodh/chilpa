@@ -5,10 +5,12 @@
 //! This crate has no Qt dependency and does not know about `Chilpa`.
 
 pub mod model;
+pub mod refs;
 pub mod store;
 pub mod words;
 #[cfg(test)]
 mod tests;
 
 pub use model::{Added, Item, ItemRef, Kind, Mixtape, NewItem, Origin};
+pub use refs::{Found, Why};
 pub use store::{StoreError, MAX_DESCRIPTION, MAX_NAME};

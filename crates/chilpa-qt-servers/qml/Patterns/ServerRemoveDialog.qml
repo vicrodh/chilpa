@@ -61,6 +61,8 @@ Modal {
             parts.push(I18n.trArgs("Its {} leave too.", [counted(I18n.trN("{} playlist", "{} playlists", f.playlists || 0, I18n.rev), f.playlists)], I18n.rev))
         if ((f.entries || 0) > 0)
             parts.push(I18n.trArgs("{} of its tracks leave {} of your playlists.", [Number(f.entries).toLocaleString(Qt.locale(), 'f', 0), Number(f.touched || 0).toLocaleString(Qt.locale(), 'f', 0)], I18n.rev))
+        if ((f.collected || 0) > 0)
+            parts.push(counted(I18n.trN("{} item leaves your collections.", "{} items leave your collections.", f.collected, I18n.rev), f.collected))
         parts.push(I18n.tr("Your music files on the server are not touched.", I18n.rev))
         return parts.join(" ")
     }

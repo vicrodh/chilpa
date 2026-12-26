@@ -13959,6 +13959,10 @@ msgid "{} item"
 msgid_plural "{} items"
 msgstr[0] "{} 個項目"
 
+msgid "{} item leaves your collections."
+msgid_plural "{} items leave your collections."
+msgstr[0] "{} 個項目將從您的收藏中移除。"
+
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "在位元完美播放生效前，有 {} 個項目需要注意。"

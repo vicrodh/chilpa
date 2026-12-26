@@ -129,8 +129,9 @@ ALLOWED = {
     # handed the lines and asks the models only which entries are files here.
     "chilpa-playlist-files": {"chilpa-models"},
     # Collections: ordered lists of albums, tracks and playlists from any source,
-    # and their store. No Qt, and it does not know the facade.
-    "chilpa-mixtapes": {"chilpa-library"},
+    # and their store. No Qt, and it does not know the facade. It asks the models
+    # only how the address of a track elsewhere is written.
+    "chilpa-mixtapes": {"chilpa-library", "chilpa-models"},
     "chilpa-stream": set(),
     "chilpa-decode": {"chilpa-audio", "chilpa-stream"},
     "chilpa-dsd": {"chilpa-audio"},

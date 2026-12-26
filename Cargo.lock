@@ -917,6 +917,7 @@ version = "0.1.6"
 dependencies = [
  "chilpa-i18n",
  "chilpa-library",
+ "chilpa-models",
  "rusqlite",
 ]
 

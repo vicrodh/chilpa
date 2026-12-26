@@ -266,17 +266,23 @@ fn a_disabled_server_s_playlists_are_hidden_and_kept() {
 
 #[test]
 fn removing_the_server_says_its_playlists_leave_with_it() {
-    let (mut api, _, _, _, _) = with_a_server_playlist();
+    let (mut api, id, _, _, _) = with_a_server_playlist();
     let server = api.servers()[0].id;
     let said = api.server_removal(server);
     let facts: serde_json::Value = serde_json::from_str(&said).unwrap_or_else(|e| panic!("{said}: {e}"));
     assert_eq!(facts["name"], "Living room", "{said}");
     assert_eq!(facts["playlists"], 1, "its playlist leaves with it: {said}");
     assert_eq!((facts["tracks"].as_u64(), facts["albums"].as_u64()), (Some(1), Some(1)), "{said}");
-    for kept in ["plays", "entries", "touched"] {
+    for kept in ["plays", "entries", "touched", "collected"] {
         assert_eq!(facts[kept], 0, "{kept}: {said}");
     }
     assert!(facts.get("ratings").is_none(), "the stars go unsaid: {said}");
+
+    let lib = api.library().unwrap();
+    let list = chilpa_mixtapes::refs::of_playlist(lib, id).unwrap().unwrap();
+    chilpa_mixtapes::store::create(lib, "Mine", &[list.clone(), list], 0).unwrap();
+    let facts: serde_json::Value = serde_json::from_str(&api.server_removal(server)).unwrap();
+    assert_eq!(facts["collected"], 2, "and what a collection holds of it: {facts}");
 }
 
 #[test]

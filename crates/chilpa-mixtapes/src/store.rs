@@ -106,7 +106,7 @@ fn found(changed: usize) -> Result<(), StoreError> {
 
 /// Whether what an item names can still be found another day. Ids below zero
 /// and `handle:` references are this run's own names for what a source showed.
-fn lasts(target: &ItemRef) -> bool {
+pub(crate) fn lasts(target: &ItemRef) -> bool {
     let ours = |id: Option<i64>| id.is_some_and(|id| id < 0);
     if ours(target.track_id) || ours(target.album_id) || ours(target.reference.parse().ok()) || target.reference.starts_with("handle:") {
         return false;
