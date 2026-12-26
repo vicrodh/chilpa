@@ -7,6 +7,7 @@
 mod local;
 pub mod model;
 pub mod refs;
+pub mod run;
 pub mod store;
 pub mod words;
 #[cfg(test)]
@@ -14,4 +15,5 @@ mod tests;
 
 pub use model::{Added, Item, ItemRef, Kind, Member, Mixtape, NewItem, Origin};
 pub use refs::{Found, Why};
+pub use run::{Run, Step};
 pub use store::{StoreError, MAX_DESCRIPTION, MAX_NAME};
