@@ -256,6 +256,40 @@ fn a_swap_whose_scan_was_stopped_halfway_is_finished_by_the_next() {
 }
 
 #[test]
+fn a_file_saved_by_a_rename_is_the_same_track_when_it_moves_afterwards() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("B/1.wav"), 200);
+    shelf.scan();
+    let edited = shelf.cherish("B/1.wav", 2);
+    // As a tag editor does: a new file put in the place of the old one.
+    wave(&shelf.dir.path().join("new.wav"), 250);
+    rename(&shelf.dir.path().join("new.wav"), &shelf.at("B/1.wav"));
+    assert_eq!(shelf.scan().read, 1);
+    assert_eq!((shelf.track("B/1.wav"), shelf.heard(edited)), (Some(edited), (true, 250)));
+
+    rename(&shelf.at("B/1.wav"), &shelf.at("A/1.wav"));
+    shelf.scan();
+    assert_eq!(shelf.track("A/1.wav"), Some(edited));
+    shelf.keeps(edited, 2, "the edited track");
+    assert_eq!(shelf.lib.track_count(true).unwrap(), 1, "no row was made");
+    shelf.is_settled();
+}
+
+#[test]
+fn an_inode_an_earlier_version_left_behind_is_put_right_by_a_scan_that_reads_nothing() {
+    let shelf = Shelf::new();
+    wave(&shelf.at("B/1.wav"), 200);
+    shelf.scan();
+    let edited = shelf.cherish("B/1.wav", 2);
+    shelf.lib.connection().execute("UPDATE scanned_files SET inode = inode + 1", []).unwrap();
+    shelf.is_settled();
+    rename(&shelf.at("B/1.wav"), &shelf.at("A/1.wav"));
+    shelf.scan();
+    assert_eq!(shelf.track("A/1.wav"), Some(edited));
+    shelf.keeps(edited, 2, "the edited track");
+}
+
+#[test]
 fn a_deleted_file_put_back_where_it_was_is_its_track_again() {
     let shelf = Shelf::new();
     wave(&shelf.at("A/1.wav"), 100);
@@ -566,4 +600,8 @@ fn rescanning_twenty_thousand_unchanged_files() {
     }).collect();
     took.sort();
     println!("rescan: median {:?}, fastest {:?}, slowest {:?}", took[4], took[0], took[8]);
+    lib.connection().execute("UPDATE scanned_files SET inode = -id", []).unwrap();
+    let start = std::time::Instant::now();
+    scan_root(&lib, &root).unwrap();
+    println!("rescan with every inode changed: {:?}", start.elapsed());
 }

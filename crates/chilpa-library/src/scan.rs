@@ -263,6 +263,12 @@ pub fn scan_controlled(
 /// after a full batch; `ScanWatch::committed` says when they have.
 const FIRST_BATCH: usize = 25;
 
+/// How many unchanged files a scan writes the new inode of. An editor that
+/// saves a new file over the old one leaves a few, and they are put right at
+/// once; a volume that numbers its files anew each time it is mounted would
+/// have every one of them written in every scan, for nothing.
+const RENUMBERED_PER_SCAN: usize = 2_000;
+
 /// Walks the root and scans what it finds, telling `watch` as it goes.
 /// When `control` stops it, nothing more is read and the scan reports
 /// itself interrupted.
@@ -435,6 +441,7 @@ pub fn scan_watched(
     }
     let claimed: HashSet<PathBuf> = claims.walked_paths(owned.iter());
     let walked = Walked { root, root_id, files: &files, blocked: &blocked };
+    let mut renumbered = 0;
     let mut tx = lib.write_transaction()?;
     for (examined, file) in files.iter().enumerate() {
         if control.stopped() {
@@ -490,12 +497,13 @@ pub fn scan_watched(
         // statement on `tracks` compiles its triggers as it is prepared,
         // which was 0.45 ms of the 1.4 ms an insert took, and the same
         // again for a no-op update on a rescan.
-        let known: Option<(i64, i64, Option<i64>)> = lib
+        let known: Option<(i64, i64, Option<i64>, Option<i64>)> = lib
             .db
-            .prepare_cached("SELECT mtime, size, track_id FROM scanned_files WHERE path = ?1")
-            .and_then(|mut stmt| stmt.query_row(params![path], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional())?;
+            .prepare_cached("SELECT mtime, size, track_id, inode FROM scanned_files WHERE path = ?1")
+            .and_then(|mut stmt| stmt.query_row(params![path], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional())?;
 
-        if let Some((m, s, track)) = &known {
+        let inode = inode(&meta);
+        if let Some((m, s, track, was)) = &known {
             report.changed |= lib.db.prepare_cached(
                 // A track taken out of the library stays out when its file is found.
                 "UPDATE tracks SET present = 1, reachable = 1 WHERE id = ?1 AND (present <> 1 OR reachable <> 1)
@@ -507,7 +515,14 @@ pub fn scan_watched(
             // folders can name one now; a loose file at the root cannot.
             let settled = has_album(lib, *track) || crate::from_path::from_path(file, Some(root)).album.is_none();
             if *m == mtime && *s == size && track.is_some() && !stale && evidence_read(lib, *track) && settled {
-                // Same as last time: neither read nor rewritten.
+                // Same as last time: neither read nor rewritten. Only what
+                // it will be told by when it moves is kept true, and no
+                // screen shows that.
+                if *was != inode && renumbered < RENUMBERED_PER_SCAN {
+                    lib.db.prepare_cached("UPDATE scanned_files SET inode = ?2 WHERE path = ?1")?.execute(params![path, inode])?;
+                    renumbered += 1;
+                    aside.set(aside.get() + 1);
+                }
                 report.unchanged += 1;
                 continue;
             }
@@ -520,8 +535,8 @@ pub fn scan_watched(
         // there under the old name. Nor is a path whose file changed always
         // the same file written again: another one may have been moved over
         // it, or have swapped names with it.
-        let arrived = known.as_ref().is_none_or(|(m, s, _)| *m != mtime || *s != size);
-        let arrival = Arrival { path: &path, mtime, size, inode: inode(&meta) };
+        let arrived = known.as_ref().is_none_or(|(m, s, ..)| *m != mtime || *s != size);
+        let arrival = Arrival { path: &path, mtime, size, inode };
         let done = moved::one_file(lib, file, || {
             if arrived {
                 if let Some(moved) = walked.moved_here(lib, &arrival)? {
@@ -534,9 +549,9 @@ pub fn scan_watched(
                 "INSERT INTO scanned_files (root_id, path, mtime, size, inode, track_id, scanned_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
                  ON CONFLICT(path) DO UPDATE SET
-                    mtime = excluded.mtime, size = excluded.size,
+                    mtime = excluded.mtime, size = excluded.size, inode = excluded.inode,
                     track_id = excluded.track_id, scanned_at = excluded.scanned_at",
-            )?.execute(params![root_id, path, mtime, size, arrival.inode, track_id, now])?;
+            )?.execute(params![root_id, path, mtime, size, inode, track_id, now])?;
             Ok(Some((track_id, guessed)))
         })?;
         match done {
@@ -580,7 +595,7 @@ pub fn scan_watched(
     // missing, never deleted.
     let sidecars = lib.db.total_changes();
     report.sidecars_unreadable = homes.record(lib, now)?;
-    aside.set(lib.db.total_changes() - sidecars);
+    aside.set(aside.get() + lib.db.total_changes() - sidecars);
     let before_reconcile = lib.db.total_changes();
     unread.settle();
     report.missing = mark_missing(lib, root_id, &readable, &blocked, &unread)?;
