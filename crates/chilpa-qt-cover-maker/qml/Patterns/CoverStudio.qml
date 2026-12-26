@@ -31,6 +31,8 @@ Column {
     readonly property bool made: subject !== null && subject.made
     // What the drawing under way is for: "keep", "save", or nothing.
     property string task: ""
+    // The drawing asked for: an answer about another one is not for this dialog.
+    property string draft: ""
     readonly property bool side: width >= CoverSizes.dialog * 0.75
     readonly property var finishes: ["original", "mono", "duotone", "faded"]
     signal closeAsked()
@@ -52,7 +54,8 @@ Column {
     function begin(what) {
         if (task !== "" || !scene) return
         task = what
-        paper.draw(scene, CoverMaker.draft())
+        draft = CoverMaker.draft()
+        paper.draw(scene, draft)
     }
 
     CoverExport {
@@ -65,12 +68,13 @@ Column {
     }
     Connections {
         target: CoverMaker
-        function onKept(done) {
+        function onKept(drawn, done) {
+            if (drawn !== root.draft) return
             root.task = ""
             notice.visible = !done
             if (done) root.kept()
         }
-        function onSaved() { root.task = "" }
+        function onSaved(drawn) { if (drawn === root.draft) root.task = "" }
     }
 
     Item {

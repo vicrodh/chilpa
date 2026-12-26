@@ -25,15 +25,16 @@ pub fn made_here(lib: &Library, path: &str) -> bool { lib.cover_recipe(path).ok(
 /// chosen. A cover made here is never offered: it would be one inside another.
 pub fn subject(lib: &Library, title: String, artist: String, found: Vec<String>, shown: Option<&str>) -> Subject {
     let mut covers: Vec<String> = Vec::new();
-    for path in found {
+    for path in &found {
         if covers.len() == OFFERED { break; }
-        if !path.is_empty() && !covers.contains(&path) && Path::new(&path).is_file() && !made_here(lib, &path) { covers.push(path); }
+        if !path.is_empty() && !covers.contains(path) && Path::new(path).is_file() && !made_here(lib, path) { covers.push(path.clone()); }
     }
     let recipe = shown.and_then(|path| lib.cover_recipe(path).ok().flatten()).and_then(|recipe| Recipe::read(&recipe));
-    // A record's artist is found on the web, after this: the picture stays
-    // among the covers of a recipe that uses it.
-    if let (false, Some(recipe)) = (artist.is_empty(), &recipe) {
-        let more: Vec<String> = recipe.covers.iter().filter(|path| !covers.contains(path) && Path::new(path).is_file()).cloned().collect();
+    // What a recipe uses stays among them: a cover of the playlist past the
+    // ones offered, or a record's artist, who is found on the web after this.
+    if let Some(recipe) = &recipe {
+        let theirs = |path: &String| !artist.is_empty() || found.contains(path);
+        let more: Vec<String> = recipe.covers.iter().filter(|path| !covers.contains(path) && theirs(path) && Path::new(path).is_file()).cloned().collect();
         covers.extend(more);
     }
     let recipe = recipe.map(|recipe| reopened(recipe, &covers));
@@ -90,6 +91,17 @@ mod tests {
         assert_eq!((record.covers, record.recipe), (vec![own.clone(), portrait], Some(recipe)));
         let list = subject(&lib, "List".into(), String::new(), vec![own.clone()], Some("/made.jpg"));
         assert_eq!((list.recipe.unwrap().covers, list.covers), (vec![own.clone()], vec![own]));
+    }
+
+    #[test]
+    fn a_cover_past_the_ones_offered_stays_in_the_recipe_that_uses_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::in_memory().unwrap();
+        let found: Vec<String> = (0..OFFERED + 5).map(|n| picture(dir.path(), &format!("{n}.png"))).collect();
+        let last = found.last().unwrap().clone();
+        lib.keep_cover_recipe("/made.jpg", &first("Long", &[last.clone()], &fallback()).written()).unwrap();
+        let subject = subject(&lib, "Long".into(), String::new(), found, Some("/made.jpg"));
+        assert_eq!((subject.recipe.unwrap().covers, subject.covers.len()), (vec![last], OFFERED + 1));
     }
 
     #[test]

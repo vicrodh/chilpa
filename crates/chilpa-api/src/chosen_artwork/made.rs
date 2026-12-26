@@ -4,12 +4,14 @@
 //! picked for it.
 
 use super::{folder, keep};
-use chilpa_kept_art::{made_here, Subject, OFFERED};
+use chilpa_kept_art::{made_here, Subject};
 use chilpa_library::Library;
 use std::path::Path;
 
 /// The side of a cover as it is read for its colors.
 const SAMPLE: u32 = 128;
+/// The covers of a playlist looked among for the ones a recipe uses.
+const READ: usize = 1000;
 
 /// Whose cover it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,7 +49,11 @@ impl crate::Chilpa {
     /// Gives a playlist the image picked, or with `None` takes the chosen
     /// one away. Says whether it changed; why not goes to the toast.
     pub fn choose_playlist_art(&mut self, id: i64, picked: Option<&Path>) -> bool {
-        if id < 0 { return self.choose_album_art(id, picked); }
+        if id < 0 {
+            let changed = self.choose_album_art(id, picked);
+            if changed { self.mark_playlists_changed(); }
+            return changed;
+        }
         let before = self.chosen_playlist_art(id);
         let held = chilpa_kept_art::held();
         let path = match picked.map(|p| keep(p, &folder())).transpose() {
@@ -64,11 +70,8 @@ impl crate::Chilpa {
             Ok(chosen || own)
         });
         drop(held);
-        let changed = self.chosen(changed);
-        if changed {
-            self.mark_playlists_changed();
-            self.chosen_art_changed(before);
-        }
+        let changed = self.settled(changed, before, path);
+        if changed { self.mark_playlists_changed(); }
         changed
     }
 
@@ -78,7 +81,7 @@ impl crate::Chilpa {
         let (title, artist, found) = match of {
             CoverOf::Playlist(id) if id > 0 => {
                 let title = self.playlist(id).map(|playlist| playlist.name).unwrap_or_default();
-                (title, String::new(), self.library().and_then(|lib| lib.playlist_covers(id, OFFERED * 2).ok()).unwrap_or_default())
+                (title, String::new(), self.library().and_then(|lib| lib.playlist_covers(id, READ).ok()).unwrap_or_default())
             }
             CoverOf::Playlist(id) | CoverOf::Album(id) => {
                 let (title, artist) = self.album(id).map(|album| (album.title, album.artist)).unwrap_or_default();
@@ -133,6 +136,7 @@ mod tests {
         api.library = Some(Library::in_memory().unwrap());
         let (id, _) = api.catalog.seed_playlist_card("native", "mix", false, &[]);
         assert!(api.choose_playlist_art(id, Some(&drawn)));
+        assert!(api.server_playlist_covers_changed(), "its page reads its cover again");
         assert!(api.playlist_art_chosen(id) && api.album_art_chosen(id));
         assert_eq!(api.cover_subject(CoverOf::Playlist(id)).title, "Mix");
         assert!(api.choose_playlist_art(id, None) && !api.playlist_art_chosen(id));

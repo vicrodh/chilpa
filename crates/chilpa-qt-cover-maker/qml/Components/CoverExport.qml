@@ -25,6 +25,8 @@ Item {
         if (ok) root.drawn(where)
         else root.failed()
     }
+    // A window that draws nothing, as a minimized one, never answers.
+    Timer { interval: 15000; running: root.busy; onTriggered: root.done(false) }
     Loader {
         id: sheet
         active: root.busy && root.scene !== null
@@ -36,7 +38,8 @@ Item {
             property bool taken: false
             onReadyChanged: {
                 if (!ready || taken) return
-                taken = grabToImage(result => root.done(result.saveToFile(root.path)), Qt.size(width, height))
+                const where = root.path
+                taken = grabToImage(result => { if (root.path === where) root.done(result.saveToFile(where)) }, Qt.size(width, height))
                 if (!taken) Qt.callLater(root.done, false)
             }
         }

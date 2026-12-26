@@ -46,19 +46,20 @@ pub mod qobject {
         /// The recipe with those covers, in a layout they are enough for.
         #[qinvokable]
         fn with_covers(self: &CoverMaker, recipe: &QString, covers: &QString) -> QString;
-        /// Where a cover is drawn before it is kept.
+        /// Where a cover is drawn before it is kept: another file each time,
+        /// and the name `kept` and `saved` answer by.
         #[qinvokable]
         fn draft(self: &CoverMaker) -> QString;
-        /// Keeps the cover drawn at `drawn`; `kept` says how it went.
+        /// Keeps the cover drawn at `drawn`; `kept` says how that one went.
         #[qinvokable]
         fn keep(self: Pin<&mut CoverMaker>, kind: &QString, id: i64, recipe: &QString, drawn: &QString);
         /// Asks where, and saves the cover drawn there; `saved` when it ends.
         #[qinvokable]
         fn save_as(self: Pin<&mut CoverMaker>, drawn: &QString, title: &QString);
         #[qsignal]
-        fn kept(self: Pin<&mut CoverMaker>, done: bool);
+        fn kept(self: Pin<&mut CoverMaker>, drawn: QString, done: bool);
         #[qsignal]
-        fn saved(self: Pin<&mut CoverMaker>);
+        fn saved(self: Pin<&mut CoverMaker>, drawn: QString);
 
         /// Whether it shows a cover made here, which opens again as it was.
         #[qinvokable]
@@ -86,6 +87,7 @@ use cxx_qt::{CxxQtType as _, Threading as _};
 use cxx_qt_lib::QString;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Default)]
 pub struct CoverMakerRust {
@@ -168,11 +170,13 @@ impl qobject::CoverMaker {
     }
 
     pub fn draft(&self) -> QString {
-        QString::from(&std::env::temp_dir().join(format!("chilpa-cover-{}.png", std::process::id())).display().to_string())
+        static DRAWN: AtomicU64 = AtomicU64::new(0);
+        let name = format!("chilpa-cover-{}-{}.png", std::process::id(), DRAWN.fetch_add(1, Ordering::Relaxed));
+        QString::from(&std::env::temp_dir().join(name).display().to_string())
     }
 
     pub fn keep(self: Pin<&mut Self>, kind: &QString, id: i64, recipe: &QString, drawn: &QString) {
-        let (whose, recipe) = (of(kind, id), read(recipe));
+        let (whose, recipe, draft) = (of(kind, id), read(recipe), drawn.clone());
         self.finished(drawn, move |mut maker, done| {
             let kept = done.is_some_and(|done| {
                 let kept = app::with(|api| api.keep_made_cover(whose, &recipe, &done));
@@ -180,19 +184,20 @@ impl qobject::CoverMaker {
                 kept
             });
             maker.as_mut().moved();
-            maker.kept(kept);
+            maker.kept(draft, kept);
         });
     }
 
     pub fn save_as(self: Pin<&mut Self>, drawn: &QString, title: &QString) {
         let suggested = format!("{}.jpg", dialogs::file_name(title.to_string().trim()));
+        let draft = drawn.clone();
         self.finished(drawn, move |maker, done| {
-            let Some(done) = done else { return maker.saved() };
+            let Some(done) = done else { return maker.saved(draft) };
             let ask = dialogs::Ask::Save { suggested, filters: Vec::new() };
             dialogs::ask_answered(maker.qt_thread(), app::t("Save the cover"), ask, move |maker, to| {
                 if let Some(to) = to { app::with(|api| api.save_art(&done, &to)); }
                 let _ = std::fs::remove_file(&done);
-                maker.saved();
+                maker.saved(draft);
             });
         });
     }

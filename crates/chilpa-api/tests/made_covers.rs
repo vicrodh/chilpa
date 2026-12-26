@@ -146,3 +146,13 @@ fn a_drawing_that_is_not_there_changes_nothing() {
     assert_eq!(done.extension().unwrap(), "jpg");
     assert_eq!(image::open(done).unwrap().width(), 4);
 }
+
+#[test]
+fn a_cover_for_a_playlist_that_is_gone_leaves_no_file() {
+    let mut f = Fixture::new();
+    let drawn = f.picture("drawn.png", 9);
+    let recipe = first("Gone", &[], &fallback());
+    assert!(!f.api.keep_made_cover(CoverOf::Playlist(9_999), &recipe, &drawn));
+    let kept = f.dir.path().join("DATA/chilpa/artwork");
+    assert_eq!(std::fs::read_dir(kept).map_or(0, |files| files.count()), 0);
+}

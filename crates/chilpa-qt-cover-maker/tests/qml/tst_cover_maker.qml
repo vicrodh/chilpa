@@ -158,9 +158,11 @@ TestCase {
         tryCompare(studio, "task", "", 5000)
         compare(findChild(studio, "coverNotice").visible, true, "a drawing that could not be written is said")
         studio.task = "keep"
-        CoverMaker.kept(false)
+        CoverMaker.kept("/another.png", true)
+        compare(kept.count, 0, "what became of another drawing is not its own")
+        CoverMaker.kept(CoverMaker.draft(), false)
         compare([dialog.visible, use.enabled], [true, true])
-        CoverMaker.kept(true)
+        CoverMaker.kept(CoverMaker.draft(), true)
         compare(kept.count, 1)
         tryCompare(dialog, "visible", false)
     }

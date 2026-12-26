@@ -72,13 +72,23 @@ impl crate::Chilpa {
         let changed = if album_id > 0 {
             self.library().map(|lib| lib.set_album_artwork(album_id, path.as_deref()))
         } else {
-            let Some((plugin, identity)) = self.catalog.identity_of(album_id) else { return false };
-            self.library().map(|lib| lib.set_remote_artwork(&plugin, &identity, path.as_deref()))
+            match self.catalog.identity_of(album_id) {
+                Some((plugin, identity)) => self.library().map(|lib| lib.set_remote_artwork(&plugin, &identity, path.as_deref())),
+                None => Some(Ok(false)),
+            }
         };
         drop(files);
-        let changed = self.chosen(changed);
+        self.settled(changed, before, path)
+    }
+
+    /// What follows a choice: whatever shows it reads again, or the copy of
+    /// one that was not written goes.
+    fn settled(&mut self, written: Option<rusqlite::Result<bool>>, before: Option<String>, path: Option<String>) -> bool {
+        let changed = self.chosen(written);
         if changed {
             self.chosen_art_changed(before);
+        } else if let (Some(path), Some(lib)) = (path, self.library()) {
+            let_go(lib, &path);
         }
         changed
     }
@@ -113,11 +123,8 @@ impl crate::Chilpa {
         let before = self.library().and_then(|lib| lib.artist_artwork(name).ok().flatten());
         let changed = self.library().map(|lib| lib.set_artist_artwork(name, path.as_deref()));
         drop(files);
-        let changed = self.chosen(changed);
-        if changed {
-            self.invalidate_artist_collections();
-            self.chosen_art_changed(before);
-        }
+        let changed = self.settled(changed, before, path);
+        if changed { self.invalidate_artist_collections(); }
         changed
     }
 

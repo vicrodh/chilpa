@@ -14,8 +14,8 @@ QtObject {
     // The playlists whose cover was chosen, and those made here.
     property var chosen: []
     property var made: []
-    signal kept(bool done)
-    signal saved()
+    signal kept(string drawn, bool done)
+    signal saved(string drawn)
     signal requested(string kind, real id)
     function request(kind, id) { calls = calls.concat([["request", kind, id]]); requested(kind, id) }
 

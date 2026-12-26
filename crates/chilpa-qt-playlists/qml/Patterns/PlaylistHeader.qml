@@ -65,7 +65,9 @@ Item {
         IconButton {
             id: coverButton; objectName: "playlistCoverButton"
             anchors { right: parent.right; top: parent.top; margins: Metrics.gap8 }
-            visible: header.coverEditable && (coverHover.hovered || activeFocus)
+            // Unseen and not hidden: Tab has to reach it.
+            visible: header.coverEditable
+            opacity: coverHover.hovered || activeFocus ? 1 : 0
             round: true; tone: "overlay"; glyph: Icons.pencil; tip: I18n.tr("Cover", I18n.rev)
             onClicked: { const at = coverButton.mapToItem(header, 0, coverButton.height + Metrics.gap4); header.artworkMenu(at.x, at.y) }
         }
