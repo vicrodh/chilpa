@@ -1,3 +1,4 @@
+use super::sonic::Model;
 use super::plugin_reads::{plugin_query, MatchItem};
 use super::Library;
 use rusqlite::params;
@@ -127,7 +128,7 @@ fn only_present_reachable_tracks_of_enabled_library_sources_are_available() {
 }
 
 fn vector(direction: usize, noise: f32) -> Vec<f32> {
-    (0..crate::store::mood::VECTOR_LENGTH).map(|i| if i == direction { 1.0 } else { noise * ((i % 7) as f32 - 3.0) / 3.0 }).collect()
+    (0..crate::store::sonic::VECTOR_LENGTH).map(|i| if i == direction { 1.0 } else { noise * ((i % 7) as f32 - 3.0) / 3.0 }).collect()
 }
 
 /// Twelve rock tracks pointing one way, eight jazz tracks another.
@@ -142,7 +143,7 @@ fn analyzed() -> Library {
         db.execute("INSERT INTO track_genres(track_id, genre_id) VALUES (?1, ?2)", params![id, if id <= 12 { 1 } else { 2 }]).unwrap();
         let direction = if id <= 12 { 0 } else { 5 };
         let noise = if id <= 12 { 0.01 * id as f32 } else { 0.02 };
-        lib.save_mood_features(id, 1, [0.1; 6], &vector(direction, noise)).unwrap();
+        assert!(lib.hear_now(id, &Model::new("a", 1), [0.1; 6], &vector(direction, noise)).unwrap());
     }
     lib
 }
@@ -155,12 +156,16 @@ fn fewer_than_five_analyzed_seeds_give_no_answer() {
 }
 
 #[test]
-fn a_caller_that_asks_for_less_goes_on_from_one_seed() {
+fn seeds_and_neighbours_are_of_one_version_of_the_model() {
     let lib = analyzed();
-    let (seeds, found) = lib.similar_to_at_least(1, &[1], None, &HashSet::new(), 3).unwrap().unwrap();
-    assert_eq!((seeds, found), (1, vec![(2, 1), (3, 1), (4, 1)]));
-    assert!(lib.similar_to_at_least(1, &[900], None, &HashSet::new(), 3).unwrap().is_none(), "nothing is known of the seed");
-    assert!(lib.similar_to_at_least(0, &[], None, &HashSet::new(), 3).unwrap().is_none());
+    // The next version has heard three of them, and says they are jazz.
+    for id in [1, 2, 7] {
+        assert!(lib.hear_now(id, &Model::new("a", 2), [0.1; 6], &vector(5, 0.0)).unwrap());
+    }
+    let (seeds, found) = lib.similar_to(&[13, 14, 15, 16, 17], None, &HashSet::new(), 20).unwrap().unwrap();
+    assert_eq!((seeds, found.len()), (5, 15), "each track once");
+    let ids: Vec<i64> = found.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids[..3], [18, 19, 20], "the first version's jazz, and not what the second calls so");
 }
 
 #[test]

@@ -4,6 +4,7 @@
 //! again with a newer version replaces the row instead of leaving two
 //! truths.
 
+use crate::store::sonic::same_file;
 use crate::store::Library;
 use rusqlite::{params, OptionalExtension};
 use crate::store::{now_unix, row_to_track, StoredTrack};
@@ -41,7 +42,7 @@ pub struct AnalysisInventory {
     pub tracks: Vec<AnalysisInventoryTrack>,
 }
 
-const INVENTORY: &str = "WITH eligible AS (
+const INVENTORY: &str = concat!("WITH eligible AS (
     SELECT t.id, t.title, t.artist, COALESCE(a.title, '') AS album,
            COALESCE(f.version >= ?1, 0) AS standard,
            (m.track_id IS NOT NULL) AS mood,
@@ -49,9 +50,10 @@ const INVENTORY: &str = "WITH eligible AS (
     FROM tracks t JOIN sources s ON s.id = t.source_id AND s.kind = 'local'
     LEFT JOIN albums a ON a.id = t.album_id
     LEFT JOIN audio_features f ON f.track_id = t.id AND f.analyzer = 'chilpa'
-    LEFT JOIN mood_features m ON m.track_id = t.id AND m.analyzer = 'app.chilpa.mood'
+    LEFT JOIN (SELECT r.track_id, max(r.analyzed_at) AS analyzed_at FROM sonic_results r CROSS JOIN tracks h ON h.id = r.track_id
+        WHERE ", same_file!("r", "h"), " GROUP BY r.track_id) m ON m.track_id = t.id
     WHERE t.present = 1 AND t.reachable = 1
-) ";
+) ");
 const INVENTORY_MATCH: &str = "(?2 = '' OR instr(lower(title), lower(?2)) > 0
     OR instr(lower(artist), lower(?2)) > 0 OR instr(lower(album), lower(?2)) > 0)
     AND (?3 = 'all' OR (?3 = 'standard' AND standard = 1)
@@ -308,7 +310,10 @@ mod tests {
         let lib = sample_library();
         lib.save_features(1, "chilpa", 1, None, None, None, None).unwrap();
         lib.save_features(2, "chilpa", 2, Some(120.0), None, None, None).unwrap();
-        lib.save_mood_features(3, 1, [0.5; 6], &[0.0; crate::store::mood::VECTOR_LENGTH]).unwrap();
+        let heard = [0.0; crate::store::sonic::VECTOR_LENGTH];
+        for version in [1, 2] {
+            assert!(lib.hear_now(3, &crate::store::sonic::Model::new("a", version), [0.5; 6], &heard).unwrap(), "two models at once are one row");
+        }
 
         let all = lib.analysis_inventory(2, "all", "", 0).unwrap();
         assert_eq!((all.total, all.standard, all.mood, all.matched), (3, 1, 1, 3));

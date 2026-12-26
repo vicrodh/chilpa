@@ -1,6 +1,6 @@
 use super::*;
 use crate::store::Library;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 fn library() -> Library {
     Library::in_memory().unwrap()
@@ -275,26 +275,8 @@ fn a_list_may_hold_source_tracks() {
     assert_eq!((external, provider.as_str()), (entry, "local"), "kept as a queue entry, the way a playlist keeps one");
 }
 
-#[test]
-fn mood_words_go_to_the_top_of_each_score_only() {
-    let mut scores = Vec::new();
-    for id in 0..100 {
-        let x = id as f32 / 100.0;
-        scores.push((id, [x, 0.1, x, 0.1, 0.1, 0.1]));
-    }
-    let found = mood_suggestions(&scores, &HashMap::new());
-    let relaxed: Vec<i64> = found.iter().filter(|s| s.tag_key == "mood.relaxed").map(|s| s.track).collect();
-    assert_eq!(relaxed.len(), 16, "from the 85th percentile up");
-    assert!(relaxed.iter().all(|id| *id >= 84));
-    assert!(!found.iter().any(|s| s.tag_key == "mood.sad"), "nothing passes the floor");
-    let mut already = HashMap::new();
-    already.insert("mood.relaxed".to_string(), HashSet::from([99]));
-    let again = mood_suggestions(&scores, &already);
-    assert!(!again.iter().any(|s| s.tag_key == "mood.relaxed" && s.track == 99), "a track that has the word is not offered it");
-}
-
 fn vector(direction: usize, noise: f32) -> Vec<f32> {
-    (0..crate::store::mood::VECTOR_LENGTH).map(|i| if i == direction { 1.0 } else { noise * ((i % 7) as f32 - 3.0) / 3.0 }).collect()
+    (0..crate::store::sonic::VECTOR_LENGTH).map(|i| if i == direction { 1.0 } else { noise * ((i % 7) as f32 - 3.0) / 3.0 }).collect()
 }
 
 #[test]
@@ -303,17 +285,17 @@ fn tracks_that_sound_like_a_tag_are_offered_it() {
     for id in 1..=20 {
         track(&lib, id, None, "A", 1000);
         let direction = if id <= 12 { 0 } else { 5 };
-        lib.save_mood_features(id, 1, [0.1; 6], &vector(direction, 0.01 * (id % 3) as f32)).unwrap();
+        assert!(lib.hear_now(id, &crate::store::sonic::Model::new("a", 1), [0.1; 6], &vector(direction, 0.01 * (id % 3) as f32)).unwrap());
     }
     let night = lib.create_tag("Night", "mine").unwrap();
     lib.tag_tracks(night, &[1, 2, 3, 4, 5, 6], true, "hand").unwrap();
-    let found = lib.similar_suggestions(&[night], 4).unwrap();
+    let found = lib.similar_suggestions(&[night]).unwrap();
     let offered: Vec<i64> = found.iter().map(|s| s.track).collect();
     assert!(!offered.is_empty());
     assert!(offered.iter().all(|id| (7..=12).contains(id)), "only the ones pointing the same way, not tagged yet: {offered:?}");
     let few = lib.create_tag("Few", "mine").unwrap();
     lib.tag_tracks(few, &[13, 14], true, "hand").unwrap();
-    assert!(lib.similar_suggestions(&[few], 4).unwrap().is_empty(), "two tracks teach nothing");
+    assert!(lib.similar_suggestions(&[few]).unwrap().is_empty(), "two tracks teach nothing");
 }
 
 #[test]

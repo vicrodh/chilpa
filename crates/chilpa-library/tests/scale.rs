@@ -427,7 +427,7 @@ fn ordering_what_waits_for_the_analyzer_does_not_crawl() {
     lib.connection().execute_batch(
         "INSERT INTO track_favorites (track_id, added_at) SELECT id, 1 FROM tracks WHERE id % 11 = 0;",
     ).unwrap();
-    let (waiting, t) = how_long(|| lib.tracks_pending_mood_under(1, None).unwrap());
+    let (waiting, t) = how_long(|| lib.sonic_pending(&chilpa_library::store::sonic::Model::new("a", 1), &Default::default()).unwrap());
     assert_eq!(waiting.len(), 100_000);
     within("what waits for the analyzer, 100,000 tracks", t, Duration::from_secs(4));
 }

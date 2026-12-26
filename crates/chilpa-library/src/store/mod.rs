@@ -71,7 +71,7 @@ pub mod features;
 pub mod catalog_facts;
 pub mod shuffle_facts;
 pub mod analysis_runs;
-pub mod mood;
+pub mod sonic;
 mod genres;
 mod integrations;
 pub mod find;

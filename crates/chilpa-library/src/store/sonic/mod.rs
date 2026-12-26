@@ -1,0 +1,195 @@
+//! What an analyzer heard in the local tracks, as it is kept. What is made
+//! of it is `chilpa-sonic`'s.
+//!
+//! A result belongs to a model, its version and the file it was heard in. It
+//! is read only while the track still has that file, by its length and size,
+//! and everything shown comes from one version of one model: `sonic_shown`.
+
+pub mod copies;
+pub mod moods;
+pub mod pending;
+pub mod vector;
+
+use super::{now_unix, Library};
+use rusqlite::{params, OptionalExtension};
+
+/// The analyzer plugin. It also names the model of one that does not name its
+/// own.
+pub const ANALYZER: &str = "app.chilpa.mood";
+pub const VECTOR_LENGTH: usize = 1280;
+/// Rows deleted at a time, so nobody waits long for the library.
+const BATCH: usize = 500;
+
+/// SQL: whether the row `$r` was heard in the file the track `$t` has now. A
+/// file whose size is not known is told by its length alone.
+macro_rules! same_file {
+    ($r:literal, $t:literal) => {
+        concat!(
+            "(", $r, ".duration_ms = COALESCE(", $t, ".duration_ms, 0) AND NOT EXISTS (SELECT 1 FROM scanned_files sf WHERE sf.path = ",
+            $t, ".external_id AND sf.size <> ", $r, ".size))"
+        )
+    };
+}
+pub(crate) use same_file;
+
+/// SQL: whether the track `$t` is a file on this computer that can play now.
+macro_rules! playable {
+    ($t:literal) => {
+        concat!("(", $t, ".present = 1 AND ", $t, ".reachable = 1 AND ", $t, ".source_id IN (SELECT id FROM sources WHERE kind = 'local'))")
+    };
+}
+pub(crate) use playable;
+
+/// One version of one model. Two of them are never mixed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Model {
+    pub name: String,
+    pub version: i64,
+}
+
+impl Model {
+    pub fn new(name: impl Into<String>, version: i64) -> Self {
+        Self { name: name.into(), version }
+    }
+}
+
+/// An analyzed track as the moods are worked out from it, without its vector.
+#[derive(Clone, Debug)]
+pub struct Scored {
+    pub recording: copies::Recording,
+    /// Happy, sad, relaxed, aggressive, party and danceability.
+    pub scores: [f32; 6],
+}
+
+impl Library {
+    /// The model whose results are shown: the one the moods were last made
+    /// from, or the one with the most results before they were.
+    pub fn sonic_shown(&self) -> rusqlite::Result<Option<Model>> {
+        let model = |row: &rusqlite::Row<'_>| Ok(Model { name: row.get(0)?, version: row.get(1)? });
+        let made = self.db.query_row(
+            "SELECT m.model, m.version FROM sonic_moods m
+             WHERE EXISTS (SELECT 1 FROM sonic_results r WHERE r.track_id = m.track_id AND r.model = m.model AND r.version = m.version) LIMIT 1",
+            [], model).optional()?;
+        if made.is_some() {
+            return Ok(made);
+        }
+        self.db.query_row(
+            "SELECT model, version FROM sonic_results GROUP BY model, version ORDER BY count(*) DESC, max(analyzed_at) DESC LIMIT 1",
+            [], model).optional()
+    }
+
+    /// The model that heard a track last.
+    pub fn sonic_latest(&self) -> rusqlite::Result<Option<Model>> {
+        self.db.query_row("SELECT model, version, max(analyzed_at) FROM sonic_results HAVING count(*) > 0", [],
+            |row| Ok(Model { name: row.get(0)?, version: row.get(1)? })).optional()
+    }
+
+    /// How many tracks that can play have a result of that model.
+    pub fn sonic_count(&self, model: &Model) -> rusqlite::Result<usize> {
+        self.db.query_row(
+            concat!("SELECT count(*) FROM sonic_results r INDEXED BY sonic_results_scores CROSS JOIN tracks t ON t.id = r.track_id
+                WHERE r.model = ?1 AND r.version = ?2 AND ", playable!("t"), " AND ", same_file!("r", "t")),
+            params![model.name, model.version], |row| row.get::<_, i64>(0)).map(|count| count as usize)
+    }
+
+    /// The scores of those tracks, by track id. The vectors stay on disk.
+    pub fn sonic_scored(&self, model: &Model) -> rusqlite::Result<Vec<Scored>> {
+        let mut stmt = self.db.prepare(&format!(
+            "SELECT {}, r.happy, r.sad, r.relaxed, r.aggressive, r.party, r.danceability
+             FROM sonic_results r INDEXED BY sonic_results_scores CROSS JOIN tracks t ON t.id = r.track_id
+             WHERE r.model = ?1 AND r.version = ?2 AND {} AND {} ORDER BY r.track_id",
+            copies::COLUMNS, playable!("t"), same_file!("r", "t")))?;
+        let rows = stmt.query_map(params![model.name, model.version], |row| {
+            let at = copies::WIDTH;
+            Ok(Scored {
+                recording: copies::Recording::read(row)?,
+                scores: [row.get(at)?, row.get(at + 1)?, row.get(at + 2)?, row.get(at + 3)?, row.get(at + 4)?, row.get(at + 5)?],
+            })
+        })?;
+        rows.collect()
+    }
+
+    /// Hands every vector of that model to `take`, one at a time and of
+    /// length one, with the track it was heard in. Only tracks that can play.
+    pub fn sonic_vectors(&self, model: &Model, mut take: impl FnMut(i64, &[f32])) -> rusqlite::Result<()> {
+        let mut stmt = self.db.prepare(
+            concat!("SELECT r.track_id, r.embedding FROM sonic_results r CROSS JOIN tracks t ON t.id = r.track_id
+                WHERE r.model = ?1 AND r.version = ?2 AND ", playable!("t"), " AND ", same_file!("r", "t")))?;
+        let mut rows = stmt.query(params![model.name, model.version])?;
+        let mut unit = Vec::with_capacity(VECTOR_LENGTH);
+        while let Some(row) = rows.next()? {
+            if vector::unit_into(row.get_ref(1)?.as_blob()?, &mut unit) {
+                take(row.get(0)?, &unit);
+            }
+        }
+        Ok(())
+    }
+
+    /// The vectors of these tracks, for the ones that have one.
+    pub fn sonic_vectors_of(&self, model: &Model, tracks: &[i64]) -> rusqlite::Result<Vec<(i64, Vec<f32>)>> {
+        let mut stmt = self.db.prepare(
+            concat!("SELECT r.embedding FROM sonic_results r JOIN tracks t ON t.id = r.track_id
+                WHERE r.track_id = ?1 AND r.model = ?2 AND r.version = ?3 AND ", same_file!("r", "t")))?;
+        let mut found = Vec::new();
+        for track in tracks {
+            let bytes: Option<Vec<u8>> = stmt.query_row(params![track, model.name, model.version], |row| row.get(0)).optional()?;
+            found.extend(bytes.as_deref().and_then(vector::unit).map(|unit| (*track, unit)));
+        }
+        Ok(found)
+    }
+
+    /// Keeps what a model heard in a track, in the file it was read from.
+    /// `false` when the track is gone or has another file by now: the result
+    /// is of nothing the library holds.
+    pub fn save_sonic_result(&self, heard: &pending::Waiting, model: &Model, scores: [f32; 6], embedding: &[f32]) -> rusqlite::Result<bool> {
+        let packed = vector::pack(embedding)
+            .filter(|_| scores.iter().all(|value| (0.0..=1.0).contains(value)))
+            .ok_or_else(|| rusqlite::Error::InvalidParameterName("invalid analyzer features".into()))?;
+        if self.sonic_waiting(heard.id)?.is_none_or(|now| now != *heard) {
+            return Ok(false);
+        }
+        self.db.execute(
+            "INSERT OR REPLACE INTO sonic_results (track_id, model, version, duration_ms, size, happy, sad, relaxed,
+                 aggressive, party, danceability, analyzed_at, embedding)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            params![heard.id, model.name, model.version, heard.duration_ms, heard.size, scores[0], scores[1], scores[2],
+                scores[3], scores[4], scores[5], now_unix(), packed])?;
+        self.db.execute("DELETE FROM sonic_failures WHERE track_id = ?1 AND model = ?2 AND version = ?3", params![heard.id, model.name, model.version])?;
+        Ok(true)
+    }
+
+    /// The same for a track with the file it has now, for the tests.
+    #[doc(hidden)]
+    pub fn hear_now(&self, track: i64, model: &Model, scores: [f32; 6], embedding: &[f32]) -> rusqlite::Result<bool> {
+        match self.sonic_waiting(track)? {
+            Some(waiting) => self.save_sonic_result(&waiting, model, scores, embedding),
+            None => Ok(false),
+        }
+    }
+
+    /// Lets go of every model but this one, a few rows at a time.
+    pub fn drop_other_sonic_models(&self, model: &Model) -> rusqlite::Result<()> {
+        for table in ["sonic_results", "sonic_failures"] {
+            self.delete_in_batches(table, "model <> ?1 OR version <> ?2", params![model.name, model.version])?;
+        }
+        Ok(())
+    }
+
+    /// Forgets the results, the failures and the moods. What the listener
+    /// turned down is theirs and stays.
+    pub fn forget_sonic(&self) -> rusqlite::Result<()> {
+        for table in ["sonic_moods", "sonic_failures", "sonic_results"] {
+            self.delete_in_batches(table, "1", [])?;
+        }
+        Ok(())
+    }
+
+    fn delete_in_batches(&self, table: &str, which: &str, args: impl rusqlite::Params + Clone) -> rusqlite::Result<()> {
+        let delete = format!("DELETE FROM {table} WHERE track_id IN (SELECT track_id FROM {table} WHERE {which} LIMIT {BATCH}) AND ({which})");
+        while self.db.execute(&delete, args.clone())? > 0 {}
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;
