@@ -28,7 +28,6 @@ Item {
     // editor). Their buttons then bring the panel back as it was, rather than
     // closing what is not showing.
     property bool panelAside: false
-    readonly property int between: width < Metrics.playerTight ? Metrics.gap2 : Metrics.gap4
     readonly property bool displayView: Presentation.DisplayMode.active
     signal showPanel()
     // A volume key was pressed: the level shows for a moment.
@@ -113,7 +112,7 @@ Item {
         anchors.left: parent.left
         anchors.leftMargin: Metrics.playerPadLeft
         anchors.verticalCenter: body.verticalCenter
-        spacing: bar.between
+        spacing: Metrics.gap4
 
         IconButton {
             anchors.verticalCenter: parent.verticalCenter
@@ -186,7 +185,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: Metrics.playerPadRight
         anchors.verticalCenter: body.verticalCenter
-        spacing: bar.between
+        spacing: Metrics.gap4
 
         // How the window looks: today the background behind it; the other
         // views of the player join this menu as they come.
@@ -237,9 +236,14 @@ Item {
         }
         DspUi.DspControl {}
         IconButton {
+            id: detailsButton
             objectName: "playerDetails"
+            // By the other controls, not by the card as it is: the card gives
+            // this button its room, so asking it would turn it off and on.
+            readonly property real others: actions.children.reduce((sum, item) => sum + (item !== detailsButton && item.visible ? item.width + actions.spacing : 0), 0)
+            visible: bar.width - transport.x - transport.width - lcd.beside * 2 - others - width - actions.anchors.rightMargin >= Metrics.playerCardMin // derived: a gap on each side of the card
             tip: I18n.tr("Details", I18n.rev)
-            glyph: Icons.infoCircle
+            glyph: Icons.user
             checked: Details.open && !bar.panelAside
             onClicked: bar.panelAside ? bar.reveal("details") : Details.open = !Details.open
         }
@@ -268,10 +272,11 @@ Item {
     PlayerLcd {
         id: lcd
         tall: bar.tall
+        readonly property int beside: bar.docked ? Metrics.modalInset : Metrics.gap10
         anchors.left: transport.right
-        anchors.leftMargin: bar.docked ? Metrics.modalInset : Metrics.gap10
+        anchors.leftMargin: beside
         anchors.right: actions.left
-        anchors.rightMargin: bar.docked ? Metrics.modalInset : Metrics.gap10
+        anchors.rightMargin: beside
         anchors.verticalCenter: body.verticalCenter
         showTimes: bar.width >= Metrics.playerNoTimes
     }

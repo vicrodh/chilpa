@@ -351,9 +351,9 @@ QtObject {
     // What the wheel moves the volume by.
     readonly property int volumeStep: 5
     readonly property int playerNoVolume: 660
-    // Under this the buttons stand closer together, so the title keeps its
-    // room and none of them has to go.
-    readonly property int playerTight: 820
+    // What the song's card keeps beside the button for the details; with
+    // less than this the bar goes without that button.
+    readonly property int playerCardMin: 240
     readonly property int qualityTooltipWidth: 320
     readonly property int qualityTooltipLabel: 68
     readonly property int shadowElevatedY: 12
