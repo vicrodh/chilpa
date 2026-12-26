@@ -9654,8 +9654,20 @@ msgstr "A ISO permanece intacta. Os metadados compatíveis vão para o XML; os o
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "A ISO permanece intacta; campos sem lugar no XML e a capa usam um arquivo auxiliar."
 
+msgid "The Mood models are not downloaded. Download them in Mood models first."
+msgstr "Os modelos de humor não foram baixados. Baixe-os antes em Modelos de humor."
+
 msgid "The Mood models are not ready. Finish the download in Mood models first."
 msgstr "Os modelos de humor não estão prontos. Termine antes o download em Modelos de humor."
+
+msgid "The Mood models are still downloading. Analyze again when they are ready."
+msgstr "Os modelos de humor ainda estão sendo baixados. Analise de novo quando estiverem prontos."
+
+msgid "The Mood models could not be downloaded: {}"
+msgstr "Não foi possível baixar os modelos de humor: {}"
+
+msgid "The Mood plugin keeps changing its model. Analyze again later."
+msgstr "O plugin de humor não para de trocar de modelo. Analise de novo mais tarde."
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "O protocolo PulseAudio mistura todos os programas e reamostra o resultado para uma única taxa, então uma faixa nunca chega ao dispositivo como saiu do arquivo. Não há nenhuma configuração aqui que mude isso. É a opção que funciona em qualquer lugar; para amostras que chegam sem alteração, escolha a própria placa ou o PipeWire."

@@ -16,16 +16,36 @@ pub enum Fault {
     Gone,
     /// It was turned off or removed, and nothing will start it again.
     Off,
+    /// It runs and cannot work now.
+    Unready(Readiness),
+    /// It runs and did not take the track, for no fault of the track.
+    Refused(String),
+    /// It could not work with this track's audio.
+    Audio(String),
     /// It runs, and this is what it said, or that it said nothing in time.
     Said(String),
 }
 
 impl Fault {
+    /// What an analyzer said when it answered with an error, by the reason it
+    /// gives beside the message. One that gives none said the message.
+    pub fn told(reason: Option<&str>, message: String) -> Self {
+        match reason {
+            Some("disabled") => Fault::Off,
+            Some("missing") => Fault::Unready(Readiness::Missing { error: None }),
+            Some("downloading") => Fault::Unready(Readiness::Downloading(None)),
+            Some("busy" | "unknown_stream" | "aborted") => Fault::Refused(message),
+            Some("audio") => Fault::Audio(message),
+            _ => Fault::Said(message),
+        }
+    }
+
     pub(crate) fn reason(self) -> String {
         match self {
             Fault::Gone => chilpa_i18n::t("the plugin is not running"),
             Fault::Off => chilpa_i18n::t("Mood was turned off or removed."),
-            Fault::Said(reason) => reason,
+            Fault::Unready(readiness) => readiness.reason(),
+            Fault::Refused(reason) | Fault::Audio(reason) | Fault::Said(reason) => reason,
         }
     }
 }
@@ -52,11 +72,74 @@ pub(crate) struct Heard {
     pub(crate) embedding: Vec<f32>,
 }
 
+/// Whether an analyzer can work, and what it is missing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Readiness {
+    Ready,
+    /// The listener turned it off.
+    Off,
+    /// Its models are not on this computer. `error` is how getting them
+    /// failed, in its own words.
+    Missing { error: Option<String> },
+    Downloading(Option<Download>),
+    /// It only says its models are not ready, as one from before it told the
+    /// two apart does.
+    NotReady,
+}
+
+/// How far the download of the models is: the file it is on, by its place
+/// from 1, and the bytes of all of them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Download {
+    pub file: String,
+    pub index: u64,
+    pub done: u64,
+    pub total: u64,
+}
+
+impl Readiness {
+    fn read(answer: &Value) -> Self {
+        match answer["state"].as_str() {
+            Some("ready") => Readiness::Ready,
+            Some("disabled") => Readiness::Off,
+            Some("missing") => Readiness::Missing { error: answer["error"].as_str().filter(|error| !error.trim().is_empty()).map(str::to_owned) },
+            Some("downloading") => {
+                let at = &answer["progress"];
+                let number = |key: &str| at[key].as_u64().unwrap_or(0);
+                Readiness::Downloading(at["file"].as_str().map(|file| Download { file: file.into(), index: number("index"), done: number("done"), total: number("total") }))
+            }
+            _ if answer["enabled"] != true => Readiness::Off,
+            _ if answer["ready"] == true => Readiness::Ready,
+            _ => Readiness::NotReady,
+        }
+    }
+
+    pub(crate) fn is_ready(&self) -> bool {
+        *self == Readiness::Ready
+    }
+
+    /// Why nothing can be heard with it like this, for the listener.
+    pub(crate) fn reason(&self) -> String {
+        match self {
+            Readiness::Ready => String::new(),
+            Readiness::Off => Fault::Off.reason(),
+            Readiness::Missing { error: None } => chilpa_i18n::t("The Mood models are not downloaded. Download them in Mood models first."),
+            Readiness::Missing { error: Some(error) } => chilpa_i18n::t_args("The Mood models could not be downloaded: {}", &[error]),
+            Readiness::Downloading(_) => chilpa_i18n::t("The Mood models are still downloading. Analyze again when they are ready."),
+            Readiness::NotReady => chilpa_i18n::t("The Mood models are not ready. Finish the download in Mood models first."),
+        }
+    }
+}
+
+/// Whether an analyzer can work now. It waits for the answer, so it is asked
+/// on a thread that may.
+pub fn readiness(analyzer: &dyn Analyzer) -> Result<Readiness, Fault> {
+    analyzer.call("analysis.status", json!({}), CALL).map(|answer| Readiness::read(&answer))
+}
+
 /// What an analyzer says of itself.
 pub(crate) struct Status {
-    pub(crate) enabled: bool,
-    /// Whether its models are there.
-    pub(crate) ready: bool,
+    pub(crate) readiness: Readiness,
     pub(crate) name: Option<String>,
     pub(crate) version: Option<i64>,
     /// Tracks it takes at a time.
@@ -66,8 +149,7 @@ pub(crate) struct Status {
 impl Status {
     pub(crate) fn read(answer: &Value) -> Self {
         Self {
-            enabled: answer["enabled"] == true,
-            ready: answer["ready"] == true,
+            readiness: Readiness::read(answer),
             name: name(answer),
             version: version(answer),
             concurrency: answer["concurrency"].as_u64().map_or(1, |tracks| tracks.clamp(1, 64) as usize),

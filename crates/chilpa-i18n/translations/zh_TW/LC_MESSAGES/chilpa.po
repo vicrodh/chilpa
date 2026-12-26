@@ -9640,8 +9640,20 @@ msgstr "ISO 保持不變。支援的中繼資料會寫入 XML；其他欄位與�
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "ISO 保持不變；在 XML 中無位置的欄位與封面圖會使用附屬檔案。"
 
+msgid "The Mood models are not downloaded. Download them in Mood models first."
+msgstr "尚未下載心情模型。請先在「心情模型」中下載。"
+
 msgid "The Mood models are not ready. Finish the download in Mood models first."
 msgstr "心情模型尚未就緒。請先在「心情模型」中完成下載。"
+
+msgid "The Mood models are still downloading. Analyze again when they are ready."
+msgstr "心情模型仍在下載中。就緒後請再分析一次。"
+
+msgid "The Mood models could not be downloaded: {}"
+msgstr "無法下載心情模型：{}"
+
+msgid "The Mood plugin keeps changing its model. Analyze again later."
+msgstr "「心情」外掛一直在更換模型。請稍後再分析。"
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "PulseAudio 協定會將所有程式的音訊混合在一起，並將結果重新取樣為單一取樣率，因此曲目無法以原始檔案狀態到達裝置。這裡沒有任何設定可以改變這一點。這是在所有地方都能運作的預設方式；若要傳送未經變更的取樣，請直接選擇音效卡本身或 PipeWire。"

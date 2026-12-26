@@ -9654,7 +9654,19 @@ msgstr ""
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr ""
 
+msgid "The Mood models are not downloaded. Download them in Mood models first."
+msgstr ""
+
 msgid "The Mood models are not ready. Finish the download in Mood models first."
+msgstr ""
+
+msgid "The Mood models are still downloading. Analyze again when they are ready."
+msgstr ""
+
+msgid "The Mood models could not be downloaded: {}"
+msgstr ""
+
+msgid "The Mood plugin keeps changing its model. Analyze again later."
 msgstr ""
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."

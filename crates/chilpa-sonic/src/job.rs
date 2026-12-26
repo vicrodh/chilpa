@@ -5,15 +5,17 @@
 //! with the library are three things, and only the first is held against a
 //! track: see `Pass::judge`.
 
-use crate::analyzer::{listen, Analyzer, Fault, Heard, Status, CALL};
+mod line;
+
+use crate::analyzer::{listen, Analyzer, Fault, Heard, Readiness, Status, CALL};
 use crate::moods;
 use chilpa_library::store::analysis_runs::AnalysisRun;
 use chilpa_library::store::sonic::pending::{Failure, Scope, Waiting};
 use chilpa_library::store::sonic::{Model, ANALYZER};
 use chilpa_library::Library;
+use line::{Handed, Line};
 use serde_json::json;
 use std::any::Any;
-use std::collections::{HashSet, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -25,6 +27,13 @@ use std::time::{Duration, Instant};
 /// Failures of the analyzer in a row before the pass stops. A file that
 /// cannot be read is not one of them.
 const STRIKES: usize = 3;
+/// And changes of its model before it stops as well: one that goes back and
+/// forth would have the pass start over for ever.
+const TURNS: usize = 3;
+/// Before an analyzer that had no room for a track is asked again. It doubles
+/// each time in a row, up to the second.
+const REST: Duration = Duration::from_millis(100);
+const LONGEST_REST: Duration = Duration::from_secs(5);
 /// The moods are worked out again after this many tracks heard, or this long,
 /// whichever comes first.
 const HEARD: usize = 50;
@@ -154,16 +163,14 @@ impl Rounds {
 struct Going<'a> {
     library: &'a Library,
     run: AnalysisRun<'a>,
+    scope: &'a Scope,
     model: Model,
-    /// Models the analyzer changed from during this pass.
-    left: Vec<Model>,
-    queue: VecDeque<i64>,
-    /// Tracks the helpers have.
-    flying: HashSet<i64>,
-    /// Tracks the analyzer ended on, until the last of the others is back.
-    fallen: Vec<Waiting>,
-    /// Tracks to be heard with no other beside them.
-    alone: usize,
+    line: Line,
+    /// Changes of model.
+    turns: usize,
+    /// Since when the analyzer refuses every track, and how long it is left
+    /// alone the next time.
+    refused: Option<(Instant, Duration)>,
     done: usize,
     total: usize,
     analyzed: usize,
@@ -271,7 +278,7 @@ impl Pass {
     /// when it does not come back or comes back unable to work.
     fn back(&self) -> Result<Status, Stop> {
         let status = self.answers()?;
-        if status.enabled && status.ready { Ok(status) } else { Err(Stop::Because(unable(&status))) }
+        if status.readiness.is_ready() { Ok(status) } else { Err(Stop::Because(status.readiness.reason())) }
     }
 
     fn run(&self) -> Progress {
@@ -299,12 +306,12 @@ impl Pass {
             None
         };
         let status = match self.answers() {
-            Ok(status) if status.enabled && status.ready => status,
+            Ok(status) if status.readiness.is_ready() => status,
             Err(Stop::Cancelled) => return Progress::Cancelled,
             // Nobody asked for this pass, so nobody is told it cannot be.
             _ if self.ask.resume => return Progress::NothingToResume,
-            Ok(status) if !status.enabled => return Progress::Skipped,
-            Ok(status) => return Progress::Failed(unable(&status)),
+            Ok(status) if status.readiness == Readiness::Off => return Progress::Skipped,
+            Ok(status) => return Progress::Failed(status.readiness.reason()),
             Err(Stop::Because(reason) | Stop::Library(reason)) => return Progress::Failed(reason),
         };
         let Some(model) = status.model() else {
@@ -320,14 +327,13 @@ impl Pass {
 
     /// Hears everything there is to hear.
     fn go(&self, library: &Library, scope: &Scope, model: Model, helpers: usize) -> rusqlite::Result<Progress> {
-        let queue: VecDeque<i64> = keep(|| library.sonic_pending(&model, scope))?.into();
-        let total = queue.len();
+        let line = Line::new(keep(|| library.sonic_pending(&model, scope))?);
+        let total = line.len();
         let run = keep(|| library.begin_analysis_run(ANALYZER, model.version, scope.folder.as_deref(), total))?;
         self.run_id.store(run.id, Ordering::Release);
         self.say(Progress::Counted { total });
         let mut going = Going {
-            library, run, model, queue, total,
-            left: Vec::new(), flying: HashSet::new(), fallen: Vec::new(), alone: 0,
+            library, run, scope, model, line, total, turns: 0, refused: None,
             done: 0, analyzed: 0, failed: 0, strikes: 0,
             rounds: Rounds { heard: 0, ended: Instant::now(), took: Duration::ZERO },
         };
@@ -351,7 +357,7 @@ impl Pass {
                     }
                 });
             }
-            self.conduct(&mut going, scope, helpers, &give, &brought)
+            self.conduct(&mut going, helpers, &give, &brought)
         });
         Ok(self.end(going, stop))
     }
@@ -359,20 +365,20 @@ impl Pass {
     /// Hands tracks out and takes them back until there are none. Once
     /// something stops it, what the helpers have still comes back and is
     /// kept.
-    fn conduct(&self, going: &mut Going, scope: &Scope, helpers: usize, give: &Sender<Waiting>, brought: &Receiver<(Waiting, Outcome)>) -> Option<Stop> {
+    fn conduct(&self, going: &mut Going, helpers: usize, give: &Sender<Waiting>, brought: &Receiver<(Waiting, Outcome)>) -> Option<Stop> {
         let mut stop: Option<Stop> = None;
         loop {
-            while stop.is_none() && going.fallen.is_empty() && going.flying.len() < if going.alone > 0 { 1 } else { helpers } {
+            while stop.is_none() {
                 if self.cancelled() {
                     stop = Some(Stop::Cancelled);
                     break;
                 }
-                let Some(track) = going.queue.pop_front() else { break };
+                let Some(track) = going.line.next(helpers) else { break };
                 match keep(|| going.library.sonic_waiting(track)) {
                     Ok(Some(track)) => {
-                        going.flying.insert(track.id);
+                        going.line.give(track.id, &going.model);
                         if give.send(track).is_err() {
-                            stop = Some(Stop::Because(internal()));
+                            return Some(Stop::Because(internal()));
                         }
                     }
                     // It left the library since it was counted.
@@ -380,14 +386,16 @@ impl Pass {
                     Err(error) => stop = Some(unwritten(&error)),
                 }
             }
-            if going.flying.is_empty() {
+            if !going.line.is_out() {
                 return stop;
             }
             let Ok((track, outcome)) = brought.recv() else { return Some(Stop::Because(internal())) };
-            going.flying.remove(&track.id);
             let title = track.title.clone();
             let before = going.done;
-            let judged = self.judge(going, scope, track, outcome).and_then(|()| self.fallen(going, scope));
+            let judged = match going.line.back(track) {
+                Some(handed) => self.judge(going, handed, outcome).and_then(|()| self.fallen(going)),
+                None => Err(Stop::Because(internal())),
+            };
             if going.done > before {
                 self.say(Progress::Advanced { done: going.done, total: going.total, title });
             }
@@ -414,52 +422,69 @@ impl Pass {
     }
 
     /// Decides what came of a track, and whose fault it was.
-    fn judge(&self, going: &mut Going, scope: &Scope, track: Waiting, outcome: Outcome) -> Result<(), Stop> {
+    fn judge(&self, going: &mut Going, handed: Handed, outcome: Outcome) -> Result<(), Stop> {
         match outcome {
-            Outcome::Heard(heard) => self.heard(going, scope, &track, heard),
+            Outcome::Heard(heard) => self.heard(going, handed, heard),
             Outcome::Left => Err(Stop::Cancelled),
             Outcome::Broke => Err(Stop::Because(internal())),
             Outcome::Unreadable => {
-                going.done += 1;
                 // With its folder gone it is not the file that is wrong.
-                if std::fs::metadata(&track.file).is_err() {
+                if std::fs::metadata(&handed.track.file).is_err() {
+                    going.done += 1;
                     return Ok(());
                 }
-                self.failed(going, &track, Failure::Unreadable, "")
+                self.failed(going, &handed, Failure::Unreadable, "")
             }
             Outcome::Fault(Fault::Gone) => {
-                going.fallen.push(track);
+                going.line.fell(handed);
                 Ok(())
             }
-            Outcome::Fault(Fault::Off) => Err(Stop::Because(Fault::Off.reason())),
+            Outcome::Fault(fault @ (Fault::Off | Fault::Unready(_))) => Err(Stop::Because(fault.reason())),
+            Outcome::Fault(Fault::Refused(reason)) => self.refused(going, handed, reason),
+            Outcome::Fault(Fault::Audio(reason)) => self.failed(going, &handed, Failure::Answered, &reason),
             Outcome::Fault(Fault::Said(reason)) => {
                 match self.status() {
                     Err(Fault::Off) => return Err(Stop::Because(Fault::Off.reason())),
-                    Ok(status) if !status.enabled || !status.ready => return Err(Stop::Because(unable(&status))),
+                    Ok(status) if !status.readiness.is_ready() => return Err(Stop::Because(status.readiness.reason())),
+                    // Who knows which of the two it was that failed.
+                    Ok(status) if status.model().is_some_and(|now| now != handed.model) => return self.unsure(going, handed, status.model()),
                     _ => {}
                 }
-                going.done += 1;
-                self.failed(going, &track, Failure::Answered, &reason)?;
-                self.strike(going, reason)
+                let counts = handed.model == going.model;
+                self.failed(going, &handed, Failure::Answered, &reason)?;
+                if counts { self.strike(going, reason) } else { Ok(()) }
             }
         }
     }
 
     /// Keeps what was heard under the model that heard it, and goes on with
-    /// that one when it is not the one the pass was for.
-    fn heard(&self, going: &mut Going, scope: &Scope, track: &Waiting, heard: Heard) -> Result<(), Stop> {
-        let named = |version| Model::new(heard.name.clone().unwrap_or_else(|| going.model.name.clone()), version);
+    /// that one when it is not the one the pass is for.
+    fn heard(&self, going: &mut Going, handed: Handed, heard: Heard) -> Result<(), Stop> {
+        going.strikes = 0;
+        going.refused = None;
         let model = match heard.version {
-            Some(version) => named(version),
-            // One that does not say: it is what the analyzer is now, if that
-            // is still what the pass is for. If not, who knows which of the
-            // two heard this.
-            None => match self.status().ok().and_then(|status| status.model()) {
-                Some(now) if now != going.model => return self.turn_to(going, scope, now),
-                _ => named(going.model.version),
-            },
+            Some(version) => Model::new(heard.name.unwrap_or_else(|| handed.model.name.clone()), version),
+            // One that does not say heard it as the model it was handed to, if
+            // that is still what the analyzer is.
+            None => {
+                let now = match self.status() {
+                    Err(Fault::Gone) => self.back()?.model(),
+                    status => status.ok().and_then(|status| status.model()),
+                };
+                if now.as_ref().is_some_and(|now| *now != handed.model) {
+                    return self.unsure(going, handed, now);
+                }
+                handed.model.clone()
+            }
         };
-        let library = going.library;
+        let (library, track) = (going.library, &handed.track);
+        // Handed out before the pass was for another: it is worth keeping,
+        // for the model before is still shown, and the new one hears it too.
+        if model != going.model && model == handed.model {
+            keep(|| library.save_sonic_result(track, &model, heard.scores, &heard.embedding)).map_err(|error| unwritten(&error))?;
+            going.line.again(track.id);
+            return Ok(());
+        }
         let saved = keep(|| {
             going.run.record(track.id, true, || match library.save_sonic_result(track, &model, heard.scores, &heard.embedding)? {
                 true => Ok(()),
@@ -467,36 +492,44 @@ impl Pass {
             })
         });
         going.done += 1;
+        going.line.cleared(track.id);
         match saved {
             Ok(()) => {
                 going.analyzed += 1;
                 going.rounds.heard += 1;
-                going.strikes = 0;
             }
             // Its file changed or it left the library while it was heard.
             Err(rusqlite::Error::QueryReturnedNoRows) => {}
             Err(error) => return Err(unwritten(&error)),
         }
-        // One that was already on its way when the model changed is no change
-        // back.
-        if model != going.model && !going.left.contains(&model) {
-            return self.turn_to(going, scope, model);
+        if model == going.model { Ok(()) } else { self.turn_to(going, model) }
+    }
+
+    /// What came of this one may be of the model it was handed to or of
+    /// another, so it is worth nothing. The analyzer is `now`.
+    fn unsure(&self, going: &mut Going, handed: Handed, now: Option<Model>) -> Result<(), Stop> {
+        going.line.again(handed.track.id);
+        match now {
+            Some(now) if now != going.model => self.turn_to(going, now),
+            _ => Ok(()),
         }
-        Ok(())
     }
 
     /// The analyzer has another model now: what that one has not heard is
     /// what is left.
-    fn turn_to(&self, going: &mut Going, scope: &Scope, model: Model) -> Result<(), Stop> {
-        let library = going.library;
-        let queue: Vec<i64> = keep(|| library.sonic_pending(&model, scope)).map_err(|error| unwritten(&error))?;
+    fn turn_to(&self, going: &mut Going, model: Model) -> Result<(), Stop> {
+        going.turns += 1;
+        if going.turns >= TURNS {
+            return Err(Stop::Because(chilpa_i18n::t("The Mood plugin keeps changing its model. Analyze again later.")));
+        }
+        let (library, scope) = (going.library, going.scope);
+        going.line.turn(keep(|| library.sonic_pending(&model, scope)).map_err(|error| unwritten(&error))?);
+        (going.done, going.total) = (0, going.line.len());
         // The history has one model per run.
         keep(|| going.run.finish("interrupted", "")).map_err(|error| unwritten(&error))?;
-        going.run = keep(|| library.begin_analysis_run(ANALYZER, model.version, scope.folder.as_deref(), queue.len())).map_err(|error| unwritten(&error))?;
+        going.run = keep(|| library.begin_analysis_run(ANALYZER, model.version, scope.folder.as_deref(), going.total)).map_err(|error| unwritten(&error))?;
         self.run_id.store(going.run.id, Ordering::Release);
-        going.left.push(std::mem::replace(&mut going.model, model));
-        going.queue = queue.into_iter().filter(|track| !going.flying.contains(track)).collect();
-        (going.done, going.total) = (0, going.queue.len() + going.flying.len());
+        going.model = model;
         self.say(Progress::Counted { total: going.total });
         Ok(())
     }
@@ -504,52 +537,70 @@ impl Pass {
     /// What to do with the tracks the analyzer ended on, once every helper is
     /// back. One is the culprit. Of several any may be, so they are heard
     /// again one by one and none is blamed yet.
-    fn fallen(&self, going: &mut Going, scope: &Scope) -> Result<(), Stop> {
-        if going.fallen.is_empty() {
-            going.alone = going.alone.saturating_sub(1);
-            return Ok(());
-        }
-        if !going.flying.is_empty() {
-            return Ok(());
-        }
-        let fallen = std::mem::take(&mut going.fallen);
-        going.alone = going.alone.saturating_sub(1);
-        if let [track] = fallen.as_slice() {
-            going.done += 1;
-            self.failed(going, track, Failure::Crashed, "")?;
-        } else {
-            going.alone = fallen.len();
-            fallen.iter().rev().for_each(|track| going.queue.push_front(track.id));
+    fn fallen(&self, going: &mut Going) -> Result<(), Stop> {
+        let fallen = going.line.take_fallen();
+        match fallen.as_slice() {
+            [] => return Ok(()),
+            [one] => self.failed(going, one, Failure::Crashed, "")?,
+            several => several.iter().rev().for_each(|one| going.line.suspect(one.track.id)),
         }
         self.strike(going, Fault::Gone.reason())?;
-        if going.queue.is_empty() {
+        if going.line.is_empty() {
             return Ok(());
         }
         // The plugin may have come back as another version.
         match self.back()?.model() {
-            Some(model) if model != going.model => self.turn_to(going, scope, model),
+            Some(model) if model != going.model => self.turn_to(going, model),
             _ => Ok(()),
         }
     }
 
-    /// Writes a failure down against a track.
-    fn failed(&self, going: &mut Going, track: &Waiting, failure: Failure, reason: &str) -> Result<(), Stop> {
-        let library = going.library;
+    /// Writes a failure down against a track, for the model it was handed to.
+    /// If the pass is for another by now, that one has still to hear it.
+    fn failed(&self, going: &mut Going, handed: &Handed, failure: Failure, reason: &str) -> Result<(), Stop> {
+        let (library, track) = (going.library, &handed.track);
+        going.refused = None;
         // It may have left the library meanwhile, and has nowhere to be
         // written down then.
         if keep(|| library.sonic_waiting(track.id)).map_err(|error| unwritten(&error))?.is_none() {
+            going.done += 1;
             return Ok(());
         }
-        going.failed += 1;
         eprintln!("chilpa-sonic: track {} failed ({failure:?}): {reason}", track.id);
-        keep(|| going.run.record(track.id, false, || library.save_sonic_failure(track, &going.model, failure, reason))).map_err(|error| unwritten(&error))
+        let write = || library.save_sonic_failure(track, &handed.model, failure, reason);
+        if handed.model != going.model {
+            if failure == Failure::Crashed { going.line.suspect(track.id) } else { going.line.again(track.id) }
+            return keep(write).map_err(|error| unwritten(&error));
+        }
+        going.done += 1;
+        going.failed += 1;
+        keep(|| going.run.record(track.id, false, write)).map_err(|error| unwritten(&error))
+    }
+
+    /// The analyzer did not take the track, which has nothing to do with it:
+    /// it goes back in the line. One that takes none for longer than one that
+    /// ended is waited for stops the pass.
+    fn refused(&self, going: &mut Going, handed: Handed, reason: String) -> Result<(), Stop> {
+        going.line.again(handed.track.id);
+        let (since, rest) = *going.refused.get_or_insert((Instant::now(), REST));
+        // It forgets what was left open in it after a minute, so it is given
+        // longer than that.
+        if since.elapsed() >= self.patience * 3 / 2 {
+            return Err(Stop::Because(reason));
+        }
+        going.refused = Some((since, (rest * 2).min(LONGEST_REST)));
+        let limit = Instant::now() + rest;
+        while !self.cancelled() && Instant::now() < limit {
+            std::thread::sleep(LOOK.min(rest));
+        }
+        Ok(())
     }
 
     /// One more failure of the analyzer in a row. The third stops the pass,
     /// unless there is nothing left it would be stopped from.
     fn strike(&self, going: &mut Going, reason: String) -> Result<(), Stop> {
         going.strikes += 1;
-        if going.strikes >= STRIKES && !(going.queue.is_empty() && going.flying.is_empty()) {
+        if going.strikes >= STRIKES && !going.line.is_empty() {
             return Err(Stop::Because(reason));
         }
         Ok(())
@@ -558,7 +609,7 @@ impl Pass {
     /// Works the moods out again, and says so when they changed.
     fn round(&self, going: &mut Going) {
         let start = Instant::now();
-        let settled = moods::settle(going.library, &going.model, self.ask.scope.only_played);
+        let settled = moods::settle(going.library, &going.model, going.scope.only_played);
         let ended = Instant::now();
         going.rounds = Rounds { heard: 0, ended, took: ended - start };
         match settled {
@@ -606,15 +657,6 @@ fn unusable(error: &rusqlite::Error) -> String {
     chilpa_i18n::t_args("The library could not be written: {}", &[&error.to_string()])
 }
 
-/// Why an analyzer that answers cannot work.
-fn unable(status: &Status) -> String {
-    if status.enabled {
-        chilpa_i18n::t("The Mood models are not ready. Finish the download in Mood models first.")
-    } else {
-        Fault::Off.reason()
-    }
-}
-
 fn internal() -> String {
     chilpa_i18n::t("Something broke in the analysis. The log says what.")
 }
@@ -627,5 +669,9 @@ fn broke(panic: &(dyn Any + Send)) -> String {
     internal()
 }
 
+#[cfg(test)]
+mod line_tests;
+#[cfg(test)]
+mod refusal_tests;
 #[cfg(test)]
 mod tests;

@@ -25,9 +25,18 @@ impl chilpa_sonic::Analyzer for Plugin {
     fn call(&self, method: &str, params: Value, timeout: Duration) -> Result<Value, Fault> {
         self.0.call_raw(ANALYZER, method, params, timeout).map_err(|error| match error {
             NativeError::Closed if self.0.collection_generation(ANALYZER) == 0 => Fault::Off,
-            NativeError::Closed => Fault::Gone,
-            other => Fault::Said(other.to_string()),
+            error => fault(error),
         })
+    }
+}
+
+/// What went wrong with a call, by the reason the plugin gives beside its
+/// message when it gives one.
+fn fault(error: NativeError) -> Fault {
+    match error {
+        NativeError::Closed => Fault::Gone,
+        NativeError::Rpc { message, data, .. } => Fault::told(data.as_ref().and_then(|data| data["reason"].as_str()), message),
+        other => Fault::Said(other.to_string()),
     }
 }
 

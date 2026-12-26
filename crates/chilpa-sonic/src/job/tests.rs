@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::HashSet;
 use crate::{moods, progress, State};
 use base64::Engine as _;
 use chilpa_library::store::sonic::VECTOR_LENGTH;
@@ -9,7 +10,7 @@ use std::sync::mpsc::RecvTimeoutError;
 
 /// How the analyzer answers for one track.
 #[derive(Clone, Copy)]
-enum Answer {
+pub(super) enum Answer {
     Hears,
     Fails,
     /// It ends, and is not there for that many calls.
@@ -23,7 +24,7 @@ enum Answer {
 
 /// Answers as a plugin does. `finish` decides how each track goes, by its id
 /// and by its place from 0 among those that got that far.
-struct Fake {
+pub(super) struct Fake {
     finish: Box<dyn Fn(i64, usize) -> Answer + Send + Sync>,
     version: AtomicI64,
     /// The version it comes back with after it ends.
@@ -32,14 +33,14 @@ struct Fake {
     says: bool,
     concurrency: usize,
     asked: AtomicUsize,
-    away: Mutex<usize>,
+    pub(super) away: Mutex<usize>,
     off: AtomicBool,
     order: Arc<Mutex<Vec<i64>>>,
     /// Tracks on their way through it now, and the most there were.
     inside: Arc<(AtomicUsize, AtomicUsize)>,
 }
 
-fn fake(finish: impl Fn(i64, usize) -> Answer + Send + Sync + 'static) -> Fake {
+pub(super) fn fake(finish: impl Fn(i64, usize) -> Answer + Send + Sync + 'static) -> Fake {
     Fake {
         finish: Box::new(finish), version: AtomicI64::new(1), next: None, says: true, concurrency: 1, asked: AtomicUsize::new(0),
         away: Mutex::new(0), off: AtomicBool::new(false), order: Arc::default(), inside: Arc::default(),
@@ -103,7 +104,7 @@ impl Analyzer for Fake {
 
 /// What it hears in a track: the score grows with the id, and the vector's
 /// second number is the version.
-fn features(track: i64, version: Option<i64>) -> Value {
+pub(super) fn features(track: i64, version: Option<i64>) -> Value {
     let level = track as f64 / 1_000.0;
     let mut vector = vec![0.0; VECTOR_LENGTH];
     (vector[0], vector[1]) = (1.0, version.unwrap_or(0) as f64);
@@ -116,7 +117,7 @@ fn features(track: i64, version: Option<i64>) -> Value {
 }
 
 /// A library of `tracks` files on disk, each by an artist of its own.
-fn library(folder: &Path, tracks: i64) -> PathBuf {
+pub(super) fn library(folder: &Path, tracks: i64) -> PathBuf {
     let path = folder.join("library.db");
     std::fs::create_dir(folder.join("m")).unwrap();
     let library = Library::open(&path).unwrap();
@@ -139,16 +140,16 @@ fn id_of(file: &Path) -> i64 {
     file.file_stem().unwrap().to_str().unwrap().parse().unwrap()
 }
 
-fn sound(file: &Path) -> Option<(Vec<f32>, u32)> {
+pub(super) fn sound(file: &Path) -> Option<(Vec<f32>, u32)> {
     Some((vec![0.1; 800], 8_000 + id_of(file) as u32))
 }
 
-fn start(path: &Path, analyzer: Fake) -> Job {
+pub(super) fn start(path: &Path, analyzer: Fake) -> Job {
     Job::start(path.to_path_buf(), Ask::default(), analyzer, sound)
 }
 
 /// Everything the job said until it ended.
-fn heard(job: &Job) -> Vec<Progress> {
+pub(super) fn heard(job: &Job) -> Vec<Progress> {
     let mut events = Vec::new();
     loop {
         match job.events.recv_timeout(Duration::from_secs(60)) {
@@ -160,7 +161,7 @@ fn heard(job: &Job) -> Vec<Progress> {
 }
 
 /// The last thing it said, in one word and with its reason or its counts.
-fn ending(job: &Job) -> String {
+pub(super) fn ending(job: &Job) -> String {
     match heard(job).pop() {
         Some(Progress::Done { analyzed, failed }) => format!("done {analyzed} {failed}"),
         Some(Progress::Failed(reason)) => format!("failed {reason}"),
@@ -171,19 +172,19 @@ fn ending(job: &Job) -> String {
     }
 }
 
-fn numbers(path: &Path, sql: &str) -> Vec<i64> {
+pub(super) fn numbers(path: &Path, sql: &str) -> Vec<i64> {
     let library = Library::open(path).unwrap();
     let mut stmt = library.connection().prepare(sql).unwrap();
     let rows = stmt.query_map([], |row| row.get(0)).unwrap();
     rows.map(Result::unwrap).collect()
 }
 
-fn analyzed(path: &Path) -> Vec<i64> {
+pub(super) fn analyzed(path: &Path) -> Vec<i64> {
     numbers(path, "SELECT track_id FROM sonic_results ORDER BY track_id")
 }
 
 /// How many the last pass saved and failed, how it ended and why.
-fn last_run(path: &Path) -> (usize, usize, String, String) {
+pub(super) fn last_run(path: &Path) -> (usize, usize, String, String) {
     let run = Library::open(path).unwrap().analysis_runs().unwrap().remove(0);
     (run.saved, run.failed, run.state, run.error)
 }
@@ -293,10 +294,10 @@ fn a_change_of_version_between_two_tracks_leaves_no_result_under_the_wrong_one()
 
 /// The results whose vector was heard by another version than the one they
 /// are kept under. The fake writes its version in the vector when it says it.
-fn wrong(path: &Path, says: bool) -> Vec<i64> {
+pub(super) fn wrong(path: &Path, says: bool) -> Vec<i64> {
     let library = Library::open(path).unwrap();
     let mut wrong = Vec::new();
-    for version in [1, 2] {
+    for version in [1, 2, 3] {
         let model = Model::new(ANALYZER, version);
         library.sonic_vectors(&model, |track, vector| {
             if says && ((vector[1] / vector[0]).round() as i64) != version {
@@ -608,7 +609,7 @@ fn dropping_a_pass_does_not_wait_for_an_analyzer_that_does_not_answer() {
 }
 
 /// An analyzer that stops at a track until it is let go.
-fn gated(at_track: usize) -> (Fake, Receiver<()>, Sender<()>) {
+pub(super) fn gated(at_track: usize) -> (Fake, Receiver<()>, Sender<()>) {
     let (reached, waiting) = channel();
     let (go, gate) = channel::<()>();
     let (reached, gate) = (Mutex::new(reached), Mutex::new(gate));

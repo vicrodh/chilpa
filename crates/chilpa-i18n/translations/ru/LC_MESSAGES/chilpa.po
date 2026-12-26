@@ -9676,8 +9676,20 @@ msgstr "ISO остаётся нетронутым. Поддерживаемые 
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "ISO остаётся нетронутым; поля, для которых в XML нет места, и обложка сохраняются во вспомогательном файле."
 
+msgid "The Mood models are not downloaded. Download them in Mood models first."
+msgstr "Модели настроения не загружены. Сначала загрузите их в разделе «Модели настроения»."
+
 msgid "The Mood models are not ready. Finish the download in Mood models first."
 msgstr "Модели настроения не готовы. Сначала завершите загрузку в разделе «Модели настроения»."
+
+msgid "The Mood models are still downloading. Analyze again when they are ready."
+msgstr "Модели настроения ещё загружаются. Запустите анализ снова, когда они будут готовы."
+
+msgid "The Mood models could not be downloaded: {}"
+msgstr "Не удалось загрузить модели настроения: {}"
+
+msgid "The Mood plugin keeps changing its model. Analyze again later."
+msgstr "Плагин настроения постоянно меняет модель. Запустите анализ позже."
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "Протокол PulseAudio смешивает все программы вместе и ресемплирует результат до одной частоты, поэтому трек никогда не попадает на устройство в том виде, в каком он был в файле. Изменить это здесь нельзя. Этот вариант работает везде; чтобы сэмплы приходили без изменений, выберите саму карту или PipeWire."
