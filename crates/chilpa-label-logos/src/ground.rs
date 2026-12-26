@@ -7,31 +7,42 @@ const WIDE: u32 = 480;
 const HIGH: u32 = 320;
 /// The empty edge on each side.
 const EDGE: u32 = 32;
+/// How many times that size a logo seen whole is kept at.
+const LARGEST: u32 = 3;
 const LIGHT: [u8; 3] = [255, 255, 255];
 const DARK: [u8; 3] = [24, 24, 27];
 
 /// The logo as a JPEG, whole and centred on a light ground, or on a dark one
 /// when it is drawn in white; `None` when it is not a picture that can be read.
-pub fn grounded(bytes: &[u8]) -> Option<Vec<u8>> {
+pub fn grounded(bytes: &[u8]) -> Option<Vec<u8>> { kept_at(bytes, 1) }
+
+/// The same for one the listener chose, which they may view whole: as many
+/// times larger as its own pixels fill.
+pub fn grounded_large(bytes: &[u8]) -> Option<Vec<u8>> { kept_at(bytes, LARGEST) }
+
+fn kept_at(bytes: &[u8], largest: u32) -> Option<Vec<u8>> {
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(8192);
     limits.max_image_height = Some(8192);
     limits.max_alloc = Some(128 * 1024 * 1024);
     reader.limits(limits);
-    let field = drawn(reader.decode().ok()?)?;
+    let field = drawn(reader.decode().ok()?, largest)?;
     let mut jpeg = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90).encode_image(&field).ok()?;
     Some(jpeg)
 }
 
-fn drawn(logo: DynamicImage) -> Option<RgbImage> {
+fn drawn(logo: DynamicImage, largest: u32) -> Option<RgbImage> {
     // Small first: what follows reads every pixel.
-    let logo = if logo.width() > WIDE * 2 || logo.height() > WIDE * 2 { logo.thumbnail(WIDE * 2, WIDE * 2) } else { logo };
+    let most = WIDE * 2 * largest;
+    let logo = if logo.width() > most || logo.height() > most { logo.thumbnail(most, most) } else { logo };
     let logo = logo.into_rgba8();
     let ground = ground_of(&logo);
     let logo = trimmed(&logo)?;
-    let ratio = (f64::from(WIDE - 2 * EDGE) / f64::from(logo.width())).min(f64::from(HIGH - 2 * EDGE) / f64::from(logo.height()));
+    let fit = (f64::from(WIDE - 2 * EDGE) / f64::from(logo.width())).min(f64::from(HIGH - 2 * EDGE) / f64::from(logo.height()));
+    let times = ((1.0 / fit).ceil() as u32).clamp(1, largest);
+    let (wide, high, ratio) = (WIDE * times, HIGH * times, fit * f64::from(times));
     let side = |length: u32| (f64::from(length) * ratio).round().max(1.0) as u32;
     // Over the ground before it is resized: a clear pixel's own color must
     // not bleed into the edges.
@@ -41,8 +52,8 @@ fn drawn(logo: DynamicImage) -> Option<RgbImage> {
         Rgb(std::array::from_fn(|c| ((u32::from(pixel[c]) * over + u32::from(ground[c]) * (255 - over)) / 255) as u8))
     });
     let fitted = imageops::resize(&flat, side(logo.width()), side(logo.height()), imageops::FilterType::Lanczos3);
-    let mut field = RgbImage::from_pixel(WIDE, HIGH, Rgb(ground));
-    imageops::overlay(&mut field, &fitted, i64::from((WIDE - fitted.width()) / 2), i64::from((HIGH - fitted.height()) / 2));
+    let mut field = RgbImage::from_pixel(wide, high, Rgb(ground));
+    imageops::overlay(&mut field, &fitted, i64::from((wide - fitted.width()) / 2), i64::from((high - fitted.height()) / 2));
     Some(field)
 }
 
@@ -101,12 +112,12 @@ mod tests {
     #[test]
     fn letters_that_reach_the_corners_stay_in_sight() {
         let letter = RgbaImage::from_fn(90, 90, |x, y| Rgba(if !(30..60).contains(&x) || (40..50).contains(&y) { [0, 0, 0, 255] } else { [0; 4] }));
-        assert!(close(drawn(DynamicImage::ImageRgba8(letter)).unwrap().get_pixel(2, 2), LIGHT));
+        assert!(close(drawn(DynamicImage::ImageRgba8(letter), 1).unwrap().get_pixel(2, 2), LIGHT));
     }
 
     #[test]
     fn white_letters_beside_a_color_stay_in_sight_and_a_dark_box_keeps_its_holes() {
-        let ground = |ink: &dyn Fn(u32) -> [u8; 4]| *drawn(DynamicImage::ImageRgba8(RgbaImage::from_fn(90, 60, |x, _| Rgba(ink(x))))).unwrap().get_pixel(2, 2);
+        let ground = |ink: &dyn Fn(u32) -> [u8; 4]| *drawn(DynamicImage::ImageRgba8(RgbaImage::from_fn(90, 60, |x, _| Rgba(ink(x)))), 1).unwrap().get_pixel(2, 2);
         assert!(close(&ground(&|x| if x < 40 { [200, 0, 0, 255] } else if x < 50 { [0; 4] } else { [255; 4] }), DARK));
         assert!(close(&ground(&|x| if (40..50).contains(&x) { [0; 4] } else { [0, 0, 0, 255] }), LIGHT));
         assert!(close(&ground(&|x| if x < 40 { [0, 0, 0, 255] } else if x < 50 { [0; 4] } else { [255; 4] }), LIGHT));
@@ -115,7 +126,7 @@ mod tests {
     #[test]
     fn an_opaque_logo_goes_on_in_its_own_color_and_an_empty_one_is_none() {
         assert!(close(kept([255, 255, 255, 255], [0, 60, 160, 255]).get_pixel(2, 2), [0, 60, 160]));
-        assert!(drawn(DynamicImage::ImageRgba8(RgbaImage::new(40, 40))).is_none());
+        assert!(drawn(DynamicImage::ImageRgba8(RgbaImage::new(40, 40)), 1).is_none());
         assert!(grounded(b"<svg/>").is_none());
     }
 }
