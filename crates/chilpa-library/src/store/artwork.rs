@@ -29,7 +29,7 @@ impl Library {
         let mut paths = HashSet::new();
         let mut stmt = self.db.prepare(
             "SELECT artwork_path FROM albums UNION SELECT release_artwork FROM tracks
-             UNION SELECT artwork_path FROM playlists UNION SELECT path FROM album_artwork
+             UNION SELECT artwork_path FROM playlists UNION SELECT path FROM playlist_artwork UNION SELECT path FROM album_artwork
              UNION SELECT path FROM artist_artwork UNION SELECT path FROM remote_artwork
              UNION SELECT artwork_path FROM play_context",
         )?;
@@ -136,7 +136,9 @@ impl Library {
         self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM album_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM artist_artwork WHERE path = ?1)
-                 OR EXISTS(SELECT 1 FROM remote_artwork WHERE path = ?1)",
+                 OR EXISTS(SELECT 1 FROM remote_artwork WHERE path = ?1)
+                 OR EXISTS(SELECT 1 FROM playlist_artwork WHERE path = ?1)
+                 OR EXISTS(SELECT 1 FROM playlists WHERE artwork_path = ?1)",
             params![path],
             |r| r.get(0),
         )

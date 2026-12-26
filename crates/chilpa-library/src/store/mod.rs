@@ -78,6 +78,7 @@ pub mod find;
 pub mod fingerprints;
 pub mod importing;
 pub mod playlists;
+mod made_covers;
 pub mod plugin_reads;
 #[cfg(test)]
 mod plugin_reads_tests;
