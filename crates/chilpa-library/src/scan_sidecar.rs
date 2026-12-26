@@ -23,6 +23,8 @@ pub(crate) struct Seen {
     /// says nothing about what it holds. Nothing is written down about it,
     /// so the next scan asks again.
     failed: bool,
+    /// A file it was read for was not recorded (`Homes::unfinished`).
+    unfinished: bool,
     /// Every name the home's sidecar may go by.
     names: Vec<PathBuf>,
     /// The one in force, with its date in nanoseconds and its size.
@@ -65,7 +67,7 @@ fn look(lib: &Library, home: &Home, external_id: &str) -> Seen {
     };
     // A sidecar that could not be read this time does not send its files to
     // be read again without it: what the library has from them stays.
-    Seen { sidecar, stale: stale && !failed, unreadable, failed, names, file }
+    Seen { sidecar, stale: stale && !failed, unreadable, failed, unfinished: false, names, file }
 }
 
 impl Seen {
@@ -103,7 +105,7 @@ impl Seen {
     }
 
     fn record(&self, lib: &Library, now: i64) -> rusqlite::Result<()> {
-        if self.failed {
+        if self.failed || self.unfinished {
             return Ok(());
         }
         for name in &self.names {
@@ -147,6 +149,15 @@ impl Homes {
 
     pub(crate) fn of(&mut self, lib: &Library, home: &Home, external_id: &str) -> &Seen {
         self.seen.entry(home.clone()).or_insert_with(|| look(lib, home, external_id))
+    }
+
+    /// A file of the home was not recorded with what its sidecar says. The
+    /// sidecar is not written down as seen, or nothing would send the file to
+    /// be read again.
+    pub(crate) fn unfinished(&mut self, home: &Home) {
+        if let Some(seen) = self.seen.get_mut(home) {
+            seen.unfinished = true;
+        }
     }
 
     /// Writes down what was seen, and forgets the sidecars that are gone.
