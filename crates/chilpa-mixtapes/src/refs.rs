@@ -1,7 +1,8 @@
 //! What an item is in the library today, and how something of the library is
 //! kept as an item.
 
-use crate::model::{ItemRef, Kind, NewItem, Origin};
+use crate::local::{self, Record};
+use crate::model::{ItemRef, Kind, Member, NewItem, Origin};
 use crate::store::lasts;
 use chilpa_library::Library;
 use chilpa_models::{RemoteEntry, SourceId};
@@ -37,11 +38,12 @@ pub enum Found {
 
 /// The tracks an item means today, in the order its own page plays them.
 ///
-/// It takes the item and not only its reference because a record that was
-/// split is told from its other part by the title the item kept.
+/// It takes the item and not only its reference because a record is told
+/// from another by the title and the artist the item kept.
 pub fn find(lib: &Library, item: &NewItem) -> rusqlite::Result<Found> {
     let target = &item.target;
     if target.origin == Origin::Plugin || target.kind == Kind::Smart { return Ok(Found::Ask(target.clone())); }
+    if target.is_local_record() { return Record::read(lib, item)?.find(lib); }
     if is_off(lib, target)? { return Ok(Found::Missing(Why::Off)); }
     let paths = match target.kind {
         Kind::Track => track_now(lib, item)?.map(|id| Ok(lib.playable_track_paths(&[id])?.into_values().collect())),
@@ -75,14 +77,7 @@ fn first_id(lib: &Library, sql: &str, params: impl rusqlite::Params) -> rusqlite
 fn track_now(lib: &Library, item: &NewItem) -> rusqlite::Result<Option<i64>> {
     let target = &item.target;
     match target.origin {
-        // A file that moved keeps its row, and another can take its path. So
-        // the path speaks only for an item without a row, and only for a
-        // track with its name.
-        Origin::Local => match target.track_id {
-            Some(id) => first_id(lib, "SELECT id FROM tracks WHERE id = ?1", [id]),
-            None => first_id(lib, "SELECT t.id FROM tracks t JOIN sources s ON s.id = t.source_id
-                WHERE s.kind = 'local' AND t.external_id = ?1 AND t.title = ?2", [&target.reference, &item.title]),
-        },
+        Origin::Local => local::track_now(lib, item),
         Origin::Server => {
             let entry = RemoteEntry::new(SourceId::new(target.provider.clone(), target.instance.clone()), target.reference.clone());
             Ok(lib.track_by_entry(&entry.to_entry())?.map(|(id, _)| id))
@@ -94,20 +89,16 @@ fn track_now(lib: &Library, item: &NewItem) -> rusqlite::Result<Option<i64>> {
 /// The library's row for that record today, to open it. `None` for a
 /// plugin's, whose records are not in the library.
 ///
-/// A record can be in two rows: what was one, split or edited in part. Both
-/// are parts of what was added, and the one with the title it was added with
-/// is it. Records are never looked for by title: strangers share them.
+/// A record of this computer is told as `local` says. One of a server can be
+/// in two rows, edited in part: both are parts of what was added, and the one
+/// with the title it was added with is it.
 pub fn album_now(lib: &Library, item: &NewItem) -> rusqlite::Result<Option<i64>> {
     let target = &item.target;
-    let db = lib.connection();
+    if target.is_local_record() { return Ok(Record::read(lib, item)?.page()); }
     let read = |row: &rusqlite::Row<'_>| Ok((row.get(0)?, row.get(1)?));
     let mut rows: Vec<(i64, String)> = match (target.kind, target.origin) {
-        // Its own row first, then the one its anchor is in.
-        (Kind::Album, Origin::Local) => db.prepare_cached(
-            "SELECT id, title FROM albums WHERE id = ?1 OR id = (SELECT album_id FROM tracks WHERE id = ?2) ORDER BY id IS NOT ?1")?
-            .query_map((target.album_id, target.track_id), read)?.collect::<rusqlite::Result<_>>()?,
         (Kind::Album, Origin::Server) => match server_of(lib, target)? {
-            Some(source) => db.prepare_cached("SELECT id, title FROM albums WHERE version_key = ?1 ORDER BY id")?
+            Some(source) => lib.connection().prepare_cached("SELECT id, title FROM albums WHERE version_key = ?1 ORDER BY id")?
                 .query_map([format!("{source}:{}", target.reference)], read)?.collect::<rusqlite::Result<_>>()?,
             None => Vec::new(),
         },
@@ -123,9 +114,8 @@ pub fn album_now(lib: &Library, item: &NewItem) -> rusqlite::Result<Option<i64>>
     Ok(rows.iter().find(|(_, title)| *title == item.title).or(rows.first()).map(|(id, _)| *id))
 }
 
-/// Whether a record still has tracks: some that play, or some whose drive or
-/// server is away. One that is only away is still that record, and its item
-/// dims instead of following the anchor into another.
+/// Whether a record still has tracks: some that play, or some whose server is
+/// away. One that is only away is still that record.
 fn holds_tracks(lib: &Library, album: i64) -> rusqlite::Result<bool> {
     Ok(lib.playable_album_paths(&[album])?.contains_key(&album) || !lib.unreachable_sources_of(album)?.is_empty())
 }
@@ -170,24 +160,24 @@ struct Owner {
 
 impl Owner {
     /// `None` when the reference would not find it another day.
-    fn target(&self, kind: Kind, reference: String, rows: (Option<i64>, Option<i64>)) -> Option<ItemRef> {
+    fn target(&self, kind: Kind, reference: String, (track_id, members): (Option<i64>, Vec<Member>)) -> Option<ItemRef> {
         let (origin, provider, instance) = match self.kind.as_str() {
             "local" => (Origin::Local, "", ""),
             "server" => (Origin::Server, self.provider.as_str(), self.instance.as_str()),
             _ if self.provider == PLUGIN => (Origin::Plugin, PLUGIN, self.instance.as_str()),
             _ => (Origin::Plugin, PLUGIN, self.provider.as_str()),
         };
-        // Only a local item is its row: the others are found by reference.
-        let (track_id, album_id) = if origin == Origin::Local { rows } else { (None, None) };
-        let target = ItemRef { kind, origin, provider: provider.into(), instance: instance.into(), reference, track_id, album_id };
+        // Only a local item is its tracks: the others are found by reference.
+        let (track_id, members) = if origin == Origin::Local { (track_id, members) } else { (None, Vec::new()) };
+        let target = ItemRef { kind, origin, provider: provider.into(), instance: instance.into(), reference, track_id, members };
         lasts(&target).then_some(target)
     }
 }
 
-/// The owner of a track, with the track's id and year.
+/// The owner of a track, with the track's length and year.
 fn track_owner(lib: &Library, which: &str, id: i64) -> rusqlite::Result<Option<(Owner, i64, Option<i32>)>> {
     lib.connection().query_row(
-        &format!("SELECT s.id, s.provider, s.instance, s.kind, s.label, t.id, coalesce(t.release_year, a.year)
+        &format!("SELECT s.id, s.provider, s.instance, s.kind, s.label, t.duration_ms, coalesce(t.release_year, a.year)
             FROM tracks t JOIN sources s ON s.id = t.source_id LEFT JOIN albums a ON a.id = t.album_id WHERE {which}"),
         [id],
         |r| Ok((Owner { id: r.get(0)?, provider: r.get(1)?, instance: r.get(2)?, kind: r.get(3)?, label: r.get(4)? }, r.get(5)?, r.get(6)?)),
@@ -196,7 +186,7 @@ fn track_owner(lib: &Library, which: &str, id: i64) -> rusqlite::Result<Option<(
 
 /// How a track of the library is kept. `None` if nothing finds it another day.
 pub fn of_track(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
-    let Some((owner, _, year)) = track_owner(lib, "t.id = ?1", id)? else { return Ok(None) };
+    let Some((owner, duration_ms, year)) = track_owner(lib, "t.id = ?1", id)? else { return Ok(None) };
     let Some(track) = lib.tracks_by_ids(&[id])?.pop() else { return Ok(None) };
     let reference = match RemoteEntry::parse(&track.external_id) {
         Some(remote) if owner.kind != "local" => remote.external_id,
@@ -204,7 +194,7 @@ pub fn of_track(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
         None if owner.kind == "server" => return Ok(None),
         _ => track.external_id,
     };
-    Ok(owner.target(Kind::Track, reference, (Some(id), None)).map(|target| NewItem {
+    Ok(owner.target(Kind::Track, reference, (Some(id), vec![Member { id, duration_ms }])).map(|target| NewItem {
         target,
         title: track.title,
         artist: track.artist,
@@ -215,12 +205,9 @@ pub fn of_track(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
     }))
 }
 
-/// How a record of the library is kept. Its anchor is its first track, in
-/// the order its page plays them.
+/// How a record of the library is kept. `None` for one with nothing in it.
 pub fn of_album(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
-    const FIRST: &str = "t.album_id = ?1 AND t.present = 1
-        ORDER BY coalesce(t.release_disc, t.disc_number), t.track_number, t.title_key, t.id LIMIT 1";
-    let Some((owner, anchor, _)) = track_owner(lib, FIRST, id)? else { return Ok(None) };
+    let Some((owner, ..)) = track_owner(lib, "t.album_id = ?1 AND t.present = 1 LIMIT 1", id)? else { return Ok(None) };
     let Some((album, _)) = lib.albums_by_ids(&[id])?.pop() else { return Ok(None) };
     let reference = if owner.kind == "local" { String::new() } else {
         let key: String = lib.connection().query_row("SELECT version_key FROM albums WHERE id = ?1", [id], |row| row.get(0))?;
@@ -232,7 +219,7 @@ pub fn of_album(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
             None => return Ok(None),
         }
     };
-    Ok(owner.target(Kind::Album, reference, (Some(anchor), Some(id))).map(|target| NewItem {
+    Ok(owner.target(Kind::Album, reference, (None, local::members_of(lib, id)?)).map(|target| NewItem {
         target,
         title: album.title,
         artist: album.album_artist,
@@ -250,10 +237,10 @@ pub fn of_playlist(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> 
     let Some(kind) = lib.source_kind(list.source_id)? else { return Ok(None) };
     let target = if kind == "local" {
         lib.playlist_sync_key(id)?.map(|reference| ItemRef {
-            kind: Kind::Playlist, origin: Origin::Chilpa, provider: String::new(), instance: String::new(), reference, track_id: None, album_id: None })
+            kind: Kind::Playlist, origin: Origin::Chilpa, provider: String::new(), instance: String::new(), reference, track_id: None, members: Vec::new() })
     } else {
         let owner = Owner { id: list.source_id, provider: list.provider, instance: list.instance, kind, label: String::new() };
-        owner.target(Kind::Playlist, list.external_id, (None, None))
+        owner.target(Kind::Playlist, list.external_id, (None, Vec::new()))
     };
     let Some(target) = target else { return Ok(None) };
     let cover = match list.artwork_path.filter(|path| !path.is_empty()) {
@@ -271,5 +258,7 @@ pub fn of_playlist(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> 
     }))
 }
 
+#[cfg(test)]
+mod changed_tests;
 #[cfg(test)]
 mod tests;

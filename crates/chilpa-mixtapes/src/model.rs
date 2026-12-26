@@ -58,8 +58,8 @@ impl Origin {
 ///
 /// | Item | origin | provider, instance | reference |
 /// | --- | --- | --- | --- |
-/// | Local track | `Local` | empty | its path |
-/// | Local record | `Local` | empty | empty: `album_id` and an anchor track |
+/// | Local track | `Local` | empty | its path, with its row and `members` |
+/// | Local record | `Local` | empty | empty: its `members` |
 /// | From a server | `Server` | those of `sources` | its id on the server |
 /// | From a plugin | `Plugin` | `plugin`, the plugin's id | the plugin's own reference |
 /// | Playlist of Chilpa | `Chilpa` | empty | its key in `playlist_sync_keys` |
@@ -71,13 +71,26 @@ pub struct ItemRef {
     pub provider: String,
     pub instance: String,
     pub reference: String,
-    /// The track, or the anchor track of a local record: whichever record
-    /// has it is still that one after two are joined or one is split.
-    /// `None` once the row is deleted.
+    /// The row of a local track; `None` once it is deleted.
     pub track_id: Option<i64>,
-    /// `None` once the row is deleted, or when it came back from an undo and
-    /// the record under this id could not be told from another.
-    pub album_id: Option<i64>,
+    /// The tracks a local record had when it was kept, missing ones included,
+    /// in the order its page plays them; for a local track, itself.
+    pub members: Vec<Member>,
+}
+
+impl ItemRef {
+    /// The one kind of item with no reference of its own.
+    pub(crate) fn is_local_record(&self) -> bool {
+        self.origin == Origin::Local && self.kind == Kind::Album
+    }
+}
+
+/// A track of this computer as it was when its item was kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Member {
+    pub id: i64,
+    /// 0 when it is not known.
+    pub duration_ms: i64,
 }
 
 /// An item with what a row draws while its source does not answer.

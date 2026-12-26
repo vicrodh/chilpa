@@ -919,6 +919,8 @@ dependencies = [
  "chilpa-library",
  "chilpa-models",
  "rusqlite",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

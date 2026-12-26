@@ -10,6 +10,7 @@ mod presentation;
 mod migration;
 pub use after_save::Pending;
 pub(crate) use parts::location;
+pub use parts::folded;
 use super::Library;
 use parts::Track;
 use rusqlite::params;
