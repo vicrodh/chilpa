@@ -12,6 +12,8 @@ Rectangle {
     property string shortcut
     readonly property alias editing: input.activeFocus
     property bool backdrop: false
+    // Who hears the keys before the field does: the list it searches.
+    property list<Item> keysFirst
     readonly property color muted: backdrop ? Theme.color.backdropTextMuted : Theme.color.textTertiary
 
     signal accepted()
@@ -60,6 +62,7 @@ Rectangle {
         // keyboard back, as QBZ's search boxes, and says so.
         activeFocusOnTab: root.enabled
         onAccepted: root.accepted()
+        Keys.forwardTo: root.keysFirst
         Keys.onUpPressed: root.stepped(-1)
         Keys.onDownPressed: root.stepped(1)
         Keys.onEscapePressed: {

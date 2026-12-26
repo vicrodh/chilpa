@@ -161,7 +161,8 @@ TitledFlow {
             MenuEntry { width: parent.width; entry: ({ separator: true }) }
             MenuEntry { width: parent.width; entry: ({ text: "USB DAC", detail: "hw:1,0", checked: true, mark: "BP" }) }
         }
-        Menu { entries: [{ text: "A menu, closed" }] }
+        Menu { id: closedMenu; entries: [{ text: "A menu, closed" }] }
+        MenuKeys { menu: closedMenu; activeFocusOnTab: false; list: ListView {} }
         MenuFooter { width: Metrics.menuWidth; entries: [{text:"Output details…",glyph:Icons.chevronRight}] }
     }
 

@@ -81,8 +81,10 @@ Rectangle {
     // Tab reaches it, and Space or Enter presses it, as QBZ's buttons.
     activeFocusOnTab: enabled
     Keys.onPressed: (event) => {
-        if (root.enabled && !event.isAutoRepeat && (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
-            root.clicked()
+        if (root.enabled && (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+            // Held, it presses once and keeps what it repeats.
+            if (!event.isAutoRepeat)
+                root.clicked()
             event.accepted = true
         }
     }
