@@ -371,6 +371,7 @@ fn track(meta: &Value) -> Option<Track> {
         gain: Default::default(),
         folder: Vec::new(),
         credits: Default::default(),
+        explicit: None,
     })
 }
 

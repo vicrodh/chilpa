@@ -322,6 +322,7 @@ fn track(item: &Value) -> Option<Track> {
             roles: people_with_role(item, &["conductor"]).into_iter().map(|name| ("conductor".to_string(), name)).collect(),
             ..Default::default()
         },
+        explicit: None,
     })
 }
 

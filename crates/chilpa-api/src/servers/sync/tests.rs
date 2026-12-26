@@ -140,6 +140,27 @@ fn a_server_s_catalogue_lands_in_the_library_under_the_entries_the_queue_carries
 }
 
 #[test]
+fn what_a_server_calls_explicit_is_in_the_library_after_the_next_sync() {
+    let lab = subsonic();
+    let marks = || -> (i64, i64) {
+        lab.lib.connection().query_row("SELECT count(*) FILTER (WHERE explicit = 1), count(explicit) FROM tracks", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+    };
+    run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert_eq!(marks(), (0, 0), "the saved answers say nothing");
+
+    // The same catalogue, with one song of its first record marked.
+    let mut record: serde_json::Value = serde_json::from_slice(&std::fs::read(format!(
+        "{}/../chilpa-servers/tests/answers/navidrome/subsonic-album-0.json", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap();
+    record["subsonic-response"]["album"]["song"][0]["explicitStatus"] = "explicit".into();
+    let net = census(Saved::default().file("navidrome/subsonic-scan.json").file("navidrome/subsonic-albums.json")
+        .body(&record.to_string())
+        .file("navidrome/subsonic-album-1.json").file("navidrome/subsonic-album-2.json").file("navidrome/subsonic-album-3.json"));
+    let event = run(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert_eq!(event, Event::Finished { source: lab.source, gone: 0 });
+    assert_eq!(marks(), (1, 1));
+}
+
+#[test]
 fn a_record_the_server_no_longer_has_leaves_and_a_sync_that_is_cut_takes_nothing() {
     let lab = subsonic();
     run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);

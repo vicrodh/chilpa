@@ -318,6 +318,7 @@ fn track(
                 .flat_map(|role| artists_with_role(node, &[role]).into_iter().map(move |name| (role.to_string(), name))).collect(),
             ..Default::default()
         },
+        explicit: None,
     };
     let stamp = fingerprint(&format!(
         "{}\u{1f}{:?}\u{1f}{}",

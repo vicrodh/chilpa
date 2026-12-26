@@ -1130,3 +1130,14 @@ fn a_song_names_its_composers_its_work_and_its_movement() {
     let older = track(&serde_json::json!({"id": "1", "title": "Allegro"}), &serde_json::json!({})).unwrap();
     assert_eq!(older.credits, crate::model::Credits::default());
 }
+
+#[test]
+fn a_song_says_whether_it_is_explicit_and_an_empty_word_says_nothing() {
+    // OpenSubsonic's `explicitStatus`: "explicit", "clean" or "".
+    let said = |song: serde_json::Value| track(&song, &serde_json::json!({"id": "al", "explicitStatus": "explicit"})).unwrap().explicit;
+    assert_eq!(said(serde_json::json!({"id": "1", "explicitStatus": "explicit"})), Some(true));
+    assert_eq!(said(serde_json::json!({"id": "1", "explicitStatus": "clean"})), Some(false));
+    assert_eq!(said(serde_json::json!({"id": "1", "explicitStatus": ""})), None, "its record's word is not the song's");
+    assert_eq!(said(serde_json::json!({"id": "1"})), None, "a server without the field");
+    assert_eq!(said(serde_json::json!({"id": "1", "explicitStatus": "other"})), None);
+}

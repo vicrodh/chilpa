@@ -634,3 +634,21 @@ fn a_server_s_composers_and_works_reach_the_library_and_a_second_sync_writes_not
     synced(&lib, server, &[first]);
     assert_eq!(one("SELECT (SELECT count(*) FROM track_works) + (SELECT count(*) FROM track_credits) + (SELECT count(*) FROM track_composers)"), 0);
 }
+
+#[test]
+fn a_server_s_explicit_mark_reaches_its_track_and_its_record_and_follows_the_server() {
+    let lib = Library::in_memory().unwrap();
+    let server = lib.add_server(&new_server("aaaa", "server-id-1")).unwrap();
+    let stored = || lib.db.query_row("SELECT id, album_id, explicit FROM tracks WHERE external_id = 'one'", [], |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<bool>>(2)?))
+    }).unwrap();
+    // A track kept from before the mark was read has none.
+    synced(&lib, server, &[track("one", "record")]);
+    let (id, album, explicit) = stored();
+    assert_eq!(explicit, None);
+    for said in [Some(true), Some(false), None] {
+        synced(&lib, server, &[ServerTrack { explicit: said, ..track("one", "record") }]);
+        assert_eq!(stored(), (id, album, said));
+        assert_eq!(lib.album(album).unwrap().unwrap().0.explicit, said);
+    }
+}

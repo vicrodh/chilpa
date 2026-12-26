@@ -783,7 +783,18 @@ fn track(song: &Value, album: &Value) -> Option<Track> {
             roles: contributors(song),
             ..work_of(song)
         },
+        explicit: advisory(song),
     })
+}
+
+/// OpenSubsonic's `explicitStatus`: "explicit", "clean", or an empty string
+/// for a song whose tags say nothing.
+fn advisory(song: &Value) -> Option<bool> {
+    match string(song, "explicitStatus")?.as_str() {
+        "explicit" => Some(true),
+        "clean" => Some(false),
+        _ => None,
+    }
 }
 
 /// OpenSubsonic's `works` and `movements`. The library files a track under
