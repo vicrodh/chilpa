@@ -57,6 +57,10 @@ The linker has to find `libopus`. `OPUS_LIB_DIR` names its folder when it is els
 
 [`.github/workflows/release-linux.yml`](.github/workflows/release-linux.yml) lists the packages used for published builds. [packaging/linux/README.md](packaging/linux/README.md) describes how the AppImage and the tarball are made.
 
+## Online services
+
+A build made from source has no service key, so `api.chilpa.app` and `lyrics.chilpa.app` refuse it: online lyrics, Last.fm and other features do not work in it. [FORKS.md](FORKS.md) lists them and what to do.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.

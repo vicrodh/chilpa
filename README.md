@@ -207,6 +207,10 @@ The plugins, how they run and how to write one: [docs/plugins.md](docs/plugins.m
 - [Roadmap](docs/roadmap.md)
 - [Sponsorship](docs/sponsorship.md)
 
+## Forks
+
+Chilpa is MIT and forks are welcome. Please run your own online services instead of `api.chilpa.app` and `lyrics.chilpa.app`, which answer only official builds, and keep your tests and CI away from them: [FORKS.md](FORKS.md).
+
 ## License
 
 MIT; see [LICENSE](LICENSE). Third-party notices are in `licenses/`, and the

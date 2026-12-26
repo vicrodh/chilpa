@@ -19,7 +19,7 @@ Some optional features use online services. They run in the background and never
 | `lyrics.chilpa.app` | Reporting wrong lyrics, only when you press it | Track, provider, and a fingerprint of the lyrics | none |
 | `chilpa.app` | Genre images, checked against a digest shipped with Chilpa | File name | Offline mode |
 
-Official builds sign requests to `api.chilpa.app` and `lyrics.chilpa.app`. The signature covers the time, method, host, and path using the same key in every copy of Chilpa. It carries no user, account, or installation ID. Like any web server, these two see your IP address.
+Official builds sign requests to `api.chilpa.app` and `lyrics.chilpa.app`, and both refuse any other build ([forks](../FORKS.md)). The signature covers the time, method, host, and path using the same key in every copy of Chilpa. It carries no user, account, or installation ID. Like any web server, these two see your IP address.
 
 ## Metadata and artwork
 
