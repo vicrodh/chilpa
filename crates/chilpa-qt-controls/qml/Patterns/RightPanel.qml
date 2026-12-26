@@ -21,6 +21,9 @@ Rectangle {
     readonly property var source: JSON.parse(Sources.snapshot || "{}")
     readonly property bool spoken: !!source.playing_entry && ["radio", "podcasts"].indexOf(source.medium) >= 0
 
+    // The lyrics' place is a station's or an episode's while one plays.
+    readonly property string words: !spoken ? I18n.tr("Lyrics", I18n.rev) : source.playing_entry.live ? I18n.tr("On air", I18n.rev) : I18n.tr("Episode notes", I18n.rev)
+
     function close(name) {
         if (name === "queue") SettingsModel.queueOpen = false
         else if (name === "lyrics") SettingsModel.lyricsOpen = false
@@ -97,7 +100,7 @@ Rectangle {
             visible: plan.at[modelData].folded
             y: plan.at[modelData].y
             width: card.width
-            title: modelData === "queue" ? I18n.tr("Queue", I18n.rev) : modelData === "lyrics" ? I18n.tr("Lyrics", I18n.rev) : I18n.tr("Details", I18n.rev)
+            title: modelData === "queue" ? I18n.tr("Queue", I18n.rev) : modelData === "lyrics" ? card.words : I18n.tr("Details", I18n.rev)
             onClicked: Details.front = modelData
             onClosed: card.close(modelData)
         }

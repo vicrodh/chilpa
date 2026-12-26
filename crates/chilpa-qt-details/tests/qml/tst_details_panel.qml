@@ -92,6 +92,14 @@ TestCase {
         compare(DetailsRecords.sites, ["MusicBrainz"])
     }
 
+    function test_each_site_is_a_button_with_its_name() {
+        const panel = made(5)
+        rows(panel)
+        const found = findChild(panel, "detailsSite").parent.children.filter(item => item.objectName === "detailsSite")
+        compare(found.map(site => site.Accessible.name), ["MusicBrainz", "Discogs", "Last.fm"])
+        for (const site of found) compare(site.Accessible.role, Accessible.Button)
+    }
+
     function test_portraits_and_the_logo_start_where_the_titles_do() {
         const panel = made(5), list = rows(panel)
         const left = item => item.mapToItem(panel, 0, 0).x

@@ -73,6 +73,8 @@ Column {
                 objectName: "detailsSite"
                 round: true
                 tip: modelData.name
+                Accessible.name: modelData.name
+                Accessible.role: Accessible.Button
                 onClicked: addresses.visited(modelData.name)
                 SourceIcon {
                     anchors.centerIn: parent; width: Metrics.iconMd; height: width

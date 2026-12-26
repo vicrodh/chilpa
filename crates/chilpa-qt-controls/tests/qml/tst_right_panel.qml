@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.details
 import app.chilpa.kit
+import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Components"
 import "../../qml/Patterns"
@@ -54,6 +55,20 @@ TestCase {
         mouseClick(findChild(title, "foldedClose"))
         compare(Details.open, false, "a folded panel closes from its title")
         compare(boxes(), [[0, 360], [360, 360], null])
+    }
+
+    // A station or an episode takes the place of the lyrics, under its title.
+    function test_folded_what_a_station_says_keeps_its_title() {
+        opened("queue lyrics details"); card.height = 720; Details.front = "details"
+        const title = part("folded_lyrics")
+        verify(title.visible)
+        compare(title.title, "Lyrics")
+        for (const [medium, live, said] of [["radio", true, "On air"], ["podcasts", false, "Episode notes"], ["podcasts", true, "On air"]]) {
+            Sources.show({ medium: medium, playing_entry: { key: "x", title: "X", live: live } })
+            compare(title.title, said)
+        }
+        Sources.show({ medium: "", playing_entry: null })
+        compare(title.title, "Lyrics")
     }
 
     function test_closed_or_folded_nothing_reads_the_record() {

@@ -5,7 +5,8 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 // the right card. Alone each has it all; two and three split it by shares,
 // never under a panel's minimum. When the height cannot hold them, the last
 // one folds to its title, then the one before it: the details first, unless
-// a title was pressed, which keeps its panel whole and folds another.
+// a title was pressed, which keeps its panel whole and folds another. The
+// queue and the lyrics alone never fold: the lyrics take what is left.
 QtObject {
     id: plan
 
@@ -60,6 +61,7 @@ QtObject {
         return space >= (some.length < 3 ? sum : Math.max(sum, Math.max(...sizes) * some.length)) // derived: a third for the largest
     }
     function kept(open) {
+        if (!details) return open
         const whole = open.filter(name => name === front).concat(open.filter(name => name !== front))
         while (whole.length > 1 && !fits(whole, room(open, whole))) whole.pop()
         return open.filter(name => whole.includes(name))

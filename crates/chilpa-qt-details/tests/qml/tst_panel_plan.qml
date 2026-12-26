@@ -25,7 +25,8 @@ TestCase {
     function folded() { return names.filter(name => plan.at[name].folded).join(" ") }
 
     // What holds at any height: the panels follow each other from the top to
-    // the very end, a folded one is its title and an open one has its minimum.
+    // the very end, a folded one is its title and an open one has its minimum,
+    // which only the lyrics lose, beside the queue alone.
     function whole(said) {
         let y = 0
         const open = names.filter(name => plan[name])
@@ -36,7 +37,7 @@ TestCase {
             if (!plan[name]) { compare(at.height, 0, said + ": " + name + " is closed"); continue }
             compare(at.y, y, said + ": " + name + " starts where the one above ends")
             if (at.folded) compare(at.height, Metrics.panelHeader, said + ": " + name + " is its title")
-            else if (kept.length > 1) verify(at.height >= least[name], said + ": " + name + " has " + at.height)
+            else if (kept.length > 1 && (plan.details || name === "queue")) verify(at.height >= least[name], said + ": " + name + " has " + at.height)
             y += at.height
         }
         if (open.length) compare(y, plan.height, said + ": they fill the card")
@@ -93,11 +94,24 @@ TestCase {
     }
 
     function test_two_fold_only_when_their_minimums_do_not_fit() {
-        for (const [which, room] of [["queue lyrics", 360], ["queue details", 450], ["lyrics details", 310]]) {
+        for (const [which, room] of [["queue details", 450], ["lyrics details", 310]]) {
             opened(which)
             plan.height = room; compare(folded(), "", which)
             plan.height = room - 1; compare(folded(), which.split(" ")[1], which)
         }
+    }
+
+    // Without the details nothing folds, in a small card either: the queue
+    // keeps its minimum and the lyrics take what is left.
+    function test_the_pair_alone_never_folds() {
+        opened("queue lyrics")
+        for (const front of ["", "queue", "lyrics", "details"]) for (const share of [0, 1, 600, 999])
+            for (let height = 200; height <= 1000; height += 3) {
+                plan.front = front; plan.pair = share; plan.height = height
+                const queue = Math.max(Metrics.queueMin, Math.min(height * (share > 0 ? share / 1000 : 0.5), height - Metrics.lyricsMin))
+                compare(folded(), "", "at " + height)
+                verify(Math.abs(plan.at.queue.height - queue) <= 0.5 && plan.at.lyrics.y === plan.at.queue.height && plan.at.lyrics.height === height - plan.at.queue.height, "at " + height + " / " + share + ": " + heights())
+            }
     }
 
     // Who never opens the details keeps the split they had.
