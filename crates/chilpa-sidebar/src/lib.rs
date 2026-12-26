@@ -75,6 +75,11 @@ impl Sidebar {
         self.entries.iter().filter(|entry| !self.is_absent(entry)).map(|entry| entry.id)
     }
 
+    /// The other pages of the entries there are.
+    pub fn pages(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.entries.iter().filter(|entry| !self.is_absent(entry)).flat_map(|entry| entry.pages).copied()
+    }
+
     /// Whether the page of this name is there. Every page is, but an absent
     /// entry's own and the others of its feature.
     pub fn has(&self, page: &str) -> bool {

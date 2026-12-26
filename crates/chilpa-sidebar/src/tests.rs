@@ -71,6 +71,7 @@ fn a_page_is_there_while_the_entry_it_hangs_from_is() {
         let absent: Vec<_> = pages.into_iter().filter(|page| !small(present).has(page)).collect();
         assert_eq!(absent, gone, "with {present:?}");
     }
+    assert_eq!((small(&["x", "y"]).pages().collect::<Vec<_>>(), small(&["y"]).pages().count()), (vec!["x page", "x other"], 0));
     for page in ["collections", "collection"] {
         assert_eq!((on().has(page), off().has(page)), (true, false), "{page}");
     }

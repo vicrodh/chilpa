@@ -101,8 +101,9 @@ mod tests {
 
     #[test]
     fn every_entry_is_a_screen_the_navigation_knows() {
-        for id in Sidebar::whole().ids() {
-            assert_eq!(Screen::named(id, &Sidebar::whole()).map(Screen::name), Some(id), "{id} is not a navigation screen");
+        let whole = Sidebar::whole();
+        for id in whole.ids().chain(whole.pages()) {
+            assert_eq!(Screen::named(id, &whole).map(Screen::name), Some(id), "{id} is not a navigation screen");
         }
     }
 
