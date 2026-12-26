@@ -9,6 +9,9 @@
 //! A row of `sonic_results` is mostly its vector, so counting and reading
 //! scores go by `sonic_results_scores`, which holds every other column.
 //!
+//! What was asked for and did not end is told from the history of passes, and
+//! kept in `sonic_passes` from here on.
+//!
 //! The playlists the analysis used to write become the listener's: they lose
 //! the `external_id` it knew them by, and keep everything else.
 use crate::store::sonic::vector;
@@ -55,22 +58,44 @@ CREATE TABLE sonic_moods (
     version  INTEGER NOT NULL
 );
 
--- By recording and not by track: it outlives the track, its copies and the
--- model.
+-- What the listener took out of a mood: the track, and what is known of its
+-- recording, which outlives the track, its copies and the model.
 CREATE TABLE sonic_rejections (
     id             INTEGER PRIMARY KEY,
     mood           TEXT NOT NULL,
+    track_id       INTEGER REFERENCES tracks(id) ON DELETE SET NULL,
     isrc           TEXT,
     recording_mbid TEXT,
     artist         TEXT NOT NULL,
     title          TEXT NOT NULL,
     duration_ms    INTEGER NOT NULL,
+    size           INTEGER NOT NULL,
     rejected_at    INTEGER NOT NULL
 );
+CREATE INDEX sonic_rejections_track ON sonic_rejections(track_id);
+
+-- One row once the moods were worked out, whatever came of it.
+CREATE TABLE sonic_shelf (
+    one     INTEGER PRIMARY KEY CHECK (one = 1),
+    model   TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    made_at INTEGER NOT NULL
+);
+
+-- What was asked for and has not ended. `analysis_runs` is what happened.
+CREATE TABLE sonic_passes (
+    folder      TEXT PRIMARY KEY, -- '' is the whole library
+    only_played INTEGER NOT NULL,
+    paused      INTEGER NOT NULL DEFAULT 0,
+    asked_at    INTEGER NOT NULL
+);
+
+CREATE INDEX tracks_isrc_plain ON tracks(upper(replace(replace(isrc, '-', ''), ' ', ''))) WHERE isrc IS NOT NULL;
 "#;
 
-/// Moves what the analyzer heard, and lets the generated playlists go. A
-/// vector that is not one is left out, and its track is heard again.
+/// Moves what the analyzer heard, tells what is still asked for, and lets the
+/// generated playlists go. A vector that is not one is left out, and its
+/// track is heard again.
 pub(super) fn move_results(db: &Connection) -> rusqlite::Result<()> {
     {
         let mut read = db.prepare(
@@ -96,6 +121,14 @@ pub(super) fn move_results(db: &Connection) -> rusqlite::Result<()> {
             write.raw_execute()?;
         }
     }
+    // How the last pass over each folder ended says whether it is still wanted.
+    db.execute(
+        "INSERT INTO sonic_passes (folder, only_played, paused, asked_at)
+         SELECT COALESCE(r.folder, ''), 0, r.state = 'cancelled', r.started_at FROM analysis_runs r
+         WHERE r.state <> 'completed' AND r.id IN (
+             SELECT max(id) FROM analysis_runs WHERE analyzer = 'app.chilpa.mood' GROUP BY COALESCE(folder, ''))",
+        [],
+    )?;
     db.execute("UPDATE playlists SET external_id = NULL WHERE external_id LIKE 'app.chilpa.mood:%'", [])?;
     db.execute_batch("DROP TABLE mood_features")
 }
@@ -187,10 +220,35 @@ mod tests {
         let db = Connection::open_in_memory().unwrap();
         older(&db);
         migrate(&db).unwrap();
-        for table in ["sonic_results", "sonic_failures", "sonic_moods", "sonic_rejections"] {
+        for table in ["sonic_results", "sonic_failures", "sonic_moods", "sonic_rejections", "sonic_shelf", "sonic_passes"] {
             assert_eq!(count(&db, &format!("SELECT count(*) FROM {table}")), 0);
         }
         assert_eq!(count(&db, "SELECT count(*) FROM sqlite_master WHERE name = 'mood_features'"), 0);
+    }
+
+    /// Each folder keeps how its last pass ended, and other analyzers have no
+    /// say in it.
+    #[test]
+    fn the_passes_that_did_not_end_are_still_asked_for() {
+        let db = Connection::open_in_memory().unwrap();
+        older(&db);
+        let mut run = db.prepare("INSERT INTO analysis_runs(analyzer, version, folder, started_at, state, total, previous) VALUES (?1, 1, ?2, ?3, ?4, 9, 0)").unwrap();
+        for (at, (analyzer, folder, state)) in [
+            ("app.chilpa.mood", None, "cancelled"), ("app.chilpa.mood", Some("/m/done"), "failed"), ("app.chilpa.mood", Some("/m/done"), "completed"),
+            ("app.chilpa.mood", Some("/m/stopped"), "cancelled"), ("app.chilpa.mood", Some("/m/failed"), "failed"),
+            ("app.chilpa.mood", Some("/m/closed"), "interrupted"), ("app.chilpa.mood", None, "running"), ("chilpa", Some("/m/other"), "running"),
+            ("chilpa", None, "completed"),
+        ].into_iter().enumerate() {
+            run.execute(params![analyzer, folder, at as i64 + 100, state]).unwrap();
+        }
+        drop(run);
+        migrate(&db).unwrap();
+        let passes: Vec<(String, bool, bool, i64)> = db.prepare("SELECT folder, only_played, paused, asked_at FROM sonic_passes ORDER BY folder").unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(passes, [
+            (String::new(), false, false, 106), ("/m/closed".into(), false, false, 105),
+            ("/m/failed".into(), false, false, 104), ("/m/stopped".into(), false, true, 103),
+        ]);
     }
 
     #[test]

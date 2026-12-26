@@ -84,8 +84,10 @@ impl Library {
     pub fn reject_sonic(&self, mood: &str, recording: &Recording, copies: &[i64]) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
         tx.execute(
-            "INSERT INTO sonic_rejections (mood, isrc, recording_mbid, artist, title, duration_ms, rejected_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![mood, recording.isrc, recording.mbid, recording.artist, recording.title, recording.duration_ms, now_unix()])?;
+            "INSERT INTO sonic_rejections (mood, isrc, recording_mbid, artist, title, duration_ms, rejected_at, track_id, size)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+                 COALESCE((SELECT sf.size FROM tracks t JOIN scanned_files sf ON sf.path = t.external_id WHERE t.id = ?8), 0))",
+            params![mood, recording.isrc, recording.mbid, recording.artist, recording.title, recording.duration_ms, now_unix(), recording.track])?;
         for copy in copies {
             tx.execute("DELETE FROM sonic_moods WHERE track_id = ?1 AND mood = ?2", params![copy, mood])?;
         }
