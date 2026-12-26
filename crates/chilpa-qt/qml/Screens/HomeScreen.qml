@@ -29,7 +29,7 @@ ListView {
     readonly property string preference: "ui.home.sections"
     property var kept: []
     function restore() { try { kept = JSON.parse(SettingsModel.kept(preference) || "[]") } catch (_) { kept = [] } }
-    Component.onCompleted: restore()
+    Component.onCompleted: { restore(); seeLibrary() }
     readonly property var available: [
         // One name each, here and in Customize, saying what the shelf holds
         // and, for the library's own, where from.
@@ -45,6 +45,15 @@ ListView {
     // The kept choice over what there is today: a shelf that went is left
     // out, and a new one comes last, shown.
     readonly property var sections: SectionChoices.order(available, kept)
+    // Nothing to play from anywhere: no folder, no source's shelf and, once
+    // the library was read, no source in it. A server's music needs no folder.
+    readonly property bool nothingToPlay: remote.ready && remote.sections.length === 0
+        && LibraryFolders.count === 0 && libraryRead && Library.sourceKeys.length === 0
+    // Kept once seen: reading an empty library leaves its revision at 0, and
+    // a later reading is busy again.
+    property bool libraryRead: false
+    function seeLibrary() { if (!Library.busy || Library.rev > 0) libraryRead = true }
+    Connections { target: Library; function onBusyChanged() { page.seeLibrary() } function onRevChanged() { page.seeLibrary() } }
     // I update rows by id so a late source shelf does not remount the Home
     // shelves already on screen. Replacing a JS array model discarded them.
     KeyedModel {
@@ -169,14 +178,16 @@ ListView {
             }
 
             Text {
-                visible: remote.ready && LibraryFolders.count === 0 && remote.sections.length === 0
+                objectName: "homeEmpty"
+                visible: page.nothingToPlay
                 topPadding: Metrics.section
                 text: I18n.tr("Nothing here yet: add a folder to the library and its records show up here.", I18n.rev)
                 font.pointSize: Type.body
                 color: Theme.color.textSecondary
             }
             PillButton {
-                visible: remote.ready && LibraryFolders.count === 0 && remote.sections.length === 0
+                objectName: "homeAddFolder"
+                visible: page.nothingToPlay
                 kind: "primary"
                 glyph: Icons.folderPlus
                 text: I18n.tr("Add a folder", I18n.rev)
