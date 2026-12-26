@@ -1,10 +1,10 @@
 //! Named listening buffers share the one live queue and output.
 mod storage;
 mod view;
-pub(crate) mod operations;
+mod operations;
 mod snapshot;
 #[cfg(test)]
-mod limit_tests;
+mod large_session_tests;
 #[cfg(test)]
 mod snapshot_tests;
 #[cfg(test)]
@@ -78,10 +78,6 @@ pub(super) struct Workspace {
     pub(crate) undo: Option<Undo>,
     #[serde(skip)]
     pub saved_at: Option<std::time::Instant>,
-    /// What to say of a list longer than a queue, once its launch has
-    /// reset what is shown.
-    #[serde(skip)]
-    pub left_out: String,
     /// How long each track of a queue lasts, by its index, as its rows were
     /// last listed whole: what the Queues screen's footer adds up.
     #[serde(skip)]
@@ -97,7 +93,7 @@ pub(crate) struct Undo {
 impl Default for Workspace {
     fn default() -> Self {
         Self { version: 1, buffers: vec![Buffer::empty(1)], active: 1, selected: 1,
-            next: 2, pending: None, undo: None, saved_at: None, left_out: String::new(), lengths: None }
+            next: 2, pending: None, undo: None, saved_at: None, lengths: None }
     }
 }
 
@@ -215,13 +211,6 @@ impl Chilpa {
         self.persist_buffers();
     }
     pub fn listen_create(&mut self, name: &str, paths: &[String]) -> u64 {
-        let mut paths: Vec<String> = paths.iter().filter(|p| !p.is_empty()).cloned().collect();
-        paths.truncate(self.fitting(&paths, None).len());
-        self.make_queue(name, paths)
-    }
-    /// A new queue of these, whatever the others hold: what plays from it is
-    /// not cut for them.
-    pub(crate) fn make_queue(&mut self, name: &str, paths: Vec<String>) -> u64 {
         let id = self.listen.next;
         self.listen.next += 1;
         let mut b = Buffer::empty(id);
@@ -234,7 +223,7 @@ impl Chilpa {
                 number += 1;
             }
         }
-        b.paths = paths;
+        b.paths = paths.iter().filter(|p| !p.is_empty()).cloned().collect();
         b.origins = vec![self.browse_origin.clone(); b.paths.len()];
         b.order = (0..b.paths.len()).collect();
         b.removed = vec![false; b.paths.len()];
@@ -269,10 +258,6 @@ impl Chilpa {
     }
     pub fn listen_replace(&mut self, id: u64, paths: &[String]) {
         self.capture_buffer();
-        let kept = self.fitting(paths, Some(id));
-        if kept.is_empty() && !paths.is_empty() { return; }
-        let error = if kept.len() < paths.len() { self.now.error.clone() } else { String::new() };
-        let paths = kept;
         if self.listen.pending.is_some_and(|p| p.0 == id) { self.listen.pending = None; }
         let Some(mut b) = self.buffer_snapshot(id) else { return };
         let at = self.listen.buffers.iter().position(|item| item.id == id).unwrap();
@@ -281,7 +266,7 @@ impl Chilpa {
         b.order = (0..paths.len()).collect(); b.linear.clear(); b.groups.clear(); b.placement = vec![QueuePlacement::Original; paths.len()];
         b.cursor = 0; b.seconds = 0.0; b.stop_after = None; b.mix = false; b.ran_out = false;
         if self.listen.active == id {
-            self.stop(); self.listen.active = 0; self.swap_rows(Vec::new()); self.queue_origins.clear(); self.now = NowPlaying { error, ..Default::default() };
+            self.stop(); self.listen.active = 0; self.swap_rows(Vec::new()); self.queue_origins.clear(); self.now = NowPlaying::default();
         }
         self.store_buffer(b); self.persist_buffers();
     }
@@ -303,15 +288,12 @@ impl Chilpa {
     pub fn listen_add(&mut self, id: u64, paths: &[String]) {
         if id == self.listen.active && self.now.playing { self.enqueue_here(paths); }
         else if let Some(mut b) = self.buffer_snapshot(id) {
-            let kept = self.fitting(paths, None);
-            let error = if kept.len() < paths.len() { self.now.error.clone() } else { String::new() };
-            let paths = kept;
             let start = b.paths.len(); b.origins.resize(start, None); b.paths.extend_from_slice(paths);
             b.origins.resize(b.paths.len(), self.browse_origin.clone());
             b.order.extend(start..b.paths.len()); b.removed.resize(b.paths.len(), false);
             b.placement.resize(b.paths.len(), QueuePlacement::Original);
             self.store_buffer(b.clone());
-            if id == self.listen.active { self.install_buffer(&b); self.now.error = error; }
+            if id == self.listen.active { self.install_buffer(&b); }
         }
         self.persist_buffers();
     }

@@ -1271,7 +1271,7 @@ impl Chilpa {
         // back would have nothing to read from.
         self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect());
         self.spawn(0, device, bit_perfect);
-        self.queue_titles()
+        tracks.iter().map(|p| title_of(p)).collect()
     }
 
     /// Pauses or resumes what is playing.

@@ -1,17 +1,6 @@
 use super::*;
 use std::collections::{HashMap, HashSet};
 
-/// How many tracks one queue holds, and how many the queues hold in all
-/// before one only adds to them. Playing goes past the second: a list plays
-/// whatever the other queues hold.
-pub(crate) const SESSION_TRACKS: usize = 100_000;
-
-/// What goes in beside the tracks `held`, and how many stay out.
-fn cut<T>(paths: &[T], held: usize) -> (&[T], usize) {
-    let kept = paths.len().min(SESSION_TRACKS.saturating_sub(held));
-    (&paths[..kept], paths.len() - kept)
-}
-
 impl Buffer {
     fn indices(&self) -> Vec<usize> { self.order.iter().copied().filter(|&i| self.live(i)).collect() }
 
@@ -94,32 +83,6 @@ mod tests {
 }
 
 impl Chilpa {
-    /// The tracks of every queue but those `gone`. The one that plays counts
-    /// as it is now: its buffer is only brought up to date when it is left.
-    pub(crate) fn held(&self, gone: &[u64]) -> usize {
-        self.listen.buffers.iter().filter(|b| !gone.contains(&b.id))
-            .map(|b| if b.id == self.listen.active { self.queue.len() } else { b.paths.len() }).sum()
-    }
-
-    /// How many of those fit, counting every queue but `replacing`, whose
-    /// tracks go in the same action; says how many were left out.
-    pub(crate) fn fitting<'a, T>(&mut self, paths: &'a [T], replacing: Option<u64>) -> &'a [T] {
-        let (kept, out) = cut(paths, self.held(replacing.as_slice()));
-        if out > 0 {
-            self.now.error = chilpa_i18n::tf("Queues hold 100,000 tracks in all. {} was left out.", "Queues hold 100,000 tracks in all. {} were left out.", out as i64, &[&out.to_string()]);
-        }
-        kept
-    }
-
-    /// The same for what plays: only what its own queue holds counts.
-    pub(crate) fn fitting_one<'a, T>(&mut self, paths: &'a [T], held: usize) -> &'a [T] {
-        let (kept, out) = cut(paths, held);
-        if out > 0 {
-            self.now.error = chilpa_i18n::tf("A queue holds 100,000 tracks. {} was left out.", "A queue holds 100,000 tracks. {} were left out.", out as i64, &[&out.to_string()]);
-        }
-        kept
-    }
-
     pub fn listen_step(&mut self, by: i32) {
         let at = self.listen.buffers.iter().position(|b| b.id == self.listen.selected).unwrap_or(0);
         let next = (at as i64 + i64::from(by)).rem_euclid(self.listen.buffers.len() as i64) as usize;
@@ -183,11 +146,7 @@ impl Chilpa {
 
     pub(super) fn can_split(&self, source: &Buffer, index: usize) -> bool {
         if self.listen.pending.is_some() || self.media.as_ref().is_some_and(|m| m.buffer == source.id) { return false; }
-        let indices = source.indices();
-        let Some(at) = indices.iter().position(|&i| i == index).filter(|&at| at > 0) else { return false; };
-        let extra = if source.id != self.listen.active { 0 }
-            else if indices[..at].contains(&source.cursor) { indices.len() - at } else { at };
-        self.held(&[]) + extra <= SESSION_TRACKS
+        source.indices().iter().position(|&i| i == index).is_some_and(|at| at > 0)
     }
 
     pub fn listen_merge(&mut self, ids: &[u64], name: &str, keep: bool) -> Result<u64, String> {
@@ -217,7 +176,6 @@ impl Chilpa {
         // Removed occurrences still occupy decoder indices and the persisted permutation.
         order.extend((0..original_len).filter(|&i| !merged.live(i)));
         merged.order = order;
-        if self.held(if keep { &[] } else { ids }) + merged.paths.len() > SESSION_TRACKS { return Err(chilpa_i18n::t("The queues exceed the session limit of 100,000 tracks.")); }
         merged.name = if name.trim().is_empty() { chilpa_i18n::t("Combined queue") } else { name.trim().into() };
         merged.renamed = true;
         self.remember_queue_edit(if keep { &[] } else { ids }, if active.is_some() { Vec::new() } else { vec![id] });

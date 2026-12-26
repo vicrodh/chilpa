@@ -1248,7 +1248,7 @@ impl Chilpa {
             return;
         };
         let (device, bit_perfect) = self.chosen_output();
-        let start = self.replace_queue_from(kept, Some(start));
+        self.replace_queue_from(kept, Some(start));
         self.spawn(start, &device, bit_perfect);
     }
 }

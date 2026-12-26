@@ -108,15 +108,12 @@ pub fn read(kind: &str, path: &str) -> Result<OpenedMedia, String> {
 }
 
 impl Chilpa {
-    pub fn open_media(&mut self, mut media: OpenedMedia) {
+    pub fn open_media(&mut self, media: OpenedMedia) {
         self.close_media();
-        // Its page lists what its queue holds, so both are cut alike.
-        let kept = self.fitting_one(&media.tracks, 0).len();
-        media.tracks.truncate(kept); media.about.truncate(kept);
         let paths = media.tracks.iter().map(|t| t.path.clone()).collect::<Vec<_>>();
         let title = media.title.clone();
         self.media = Some(Session { buffer: self.listen.next, media });
-        self.make_queue(&title, paths);
+        self.listen_create(&title, &paths);
     }
 
     /// Opens temporary media and starts playing it from its first track.

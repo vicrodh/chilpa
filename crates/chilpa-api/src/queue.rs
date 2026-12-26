@@ -16,7 +16,6 @@ pub(crate) const COMMANDS: &[crate::commands::Command] = &[
 ];
 
 use super::*;
-use crate::listen::operations::SESSION_TRACKS;
 
 pub(crate) mod back_button;
 pub(crate) mod ended;
@@ -88,17 +87,7 @@ impl Chilpa {
         self.replace_queue_from(queue, Some(0));
     }
 
-    /// Puts a list in the place of the queue that plays and answers where it
-    /// starts. What the other queues hold never cuts it nor stops it. Only a
-    /// list longer than a queue goes in cut short, and one started that far
-    /// down keeps the track asked for and what follows it.
-    pub(crate) fn replace_queue_from(&mut self, mut queue: Vec<String>, start: Option<usize>) -> usize {
-        let asked = queue.len();
-        let skipped = start.filter(|&at| at >= SESSION_TRACKS).map_or(0, |at| at.min(asked.saturating_sub(SESSION_TRACKS)));
-        queue.rotate_left(skipped);
-        queue.truncate(self.fitting_one(&queue, 0).len());
-        self.listen.left_out = if queue.len() < asked { std::mem::take(&mut self.now.error) } else { String::new() };
-        let start = start.map(|at| at - skipped);
+    pub(crate) fn replace_queue_from(&mut self, queue: Vec<String>, start: Option<usize>) -> usize {
         // A play waiting for a listing was of the queue that goes.
         self.routing.new_intent();
         self.before_queue_replace();
@@ -120,13 +109,6 @@ impl Chilpa {
         self.casting.order = order;
         self.protect_queue_catalog();
         first
-    }
-
-    /// Says something more beside what is said already.
-    fn say_too(&mut self, more: &str) {
-        if more.is_empty() { return; }
-        if !self.now.error.is_empty() { self.now.error.push(' '); }
-        self.now.error.push_str(more);
     }
 
     /// Queue persistence is on unless explicitly disabled in Settings.
@@ -154,7 +136,7 @@ impl Chilpa {
         }
         let Ok(bytes) = std::fs::read(queue_session_path()) else { return };
         let Ok(saved) = serde_json::from_slice::<SavedQueue>(&bytes) else { return };
-        if saved.entries.is_empty() || saved.entries.len() > 100_000 {
+        if saved.entries.is_empty() {
             return;
         }
         self.swap_rows(saved.entries.iter().map(|entry| entry.path.clone()).collect());
@@ -260,13 +242,6 @@ impl Chilpa {
         start_at: Option<std::time::Duration>,
         why: Relaunch,
     ) {
-        self.launch_from(from, device, start_at, why);
-        // The launch reset what is shown.
-        let left_out = std::mem::take(&mut self.listen.left_out);
-        self.say_too(&left_out);
-    }
-
-    fn launch_from(&mut self, from: usize, device: &str, start_at: Option<std::time::Duration>, why: Relaunch) {
         self.plugin_update_activity(true);
         // A failure stands until a play starts or stops.
         self.routing.play_cleared();
@@ -422,7 +397,7 @@ impl Chilpa {
         }
         self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect());
         self.spawn(0, device, bit_perfect);
-        self.queue_titles()
+        tracks.iter().map(|p| title_of(p)).collect()
     }
 
     /// What of those can be played now. A track whose folder is not mounted
@@ -651,14 +626,12 @@ impl Chilpa {
             return Vec::new();
         }
         if !self.now.playing { return self.play_tracks(paths, device, bit_perfect); }
-        let tracks = self.fitting(&tracks, None);
-        self.insert_queued(tracks, QueuePlacement::Original);
+        self.insert_queued(&tracks, QueuePlacement::Original);
         tracks.iter().map(|p| title_of(p)).collect()
     }
 
     // Every output and a restored paused queue use the same insertion order.
     pub(crate) fn insert_queued(&mut self, tracks: &[std::path::PathBuf], placement: QueuePlacement) {
-        if tracks.is_empty() { return; }
         let first = self.queue.len();
         let mut order = self.full_queue_order();
         self.queue_origins.resize(first, None);
@@ -714,7 +687,7 @@ impl Chilpa {
         if tracks.is_empty() {
             return;
         }
-        if self.now.playing { let tracks = self.fitting(&tracks, None); self.insert_queued(tracks, QueuePlacement::Next); }
+        if self.now.playing { self.insert_queued(&tracks, QueuePlacement::Next); }
         else { self.play_tracks(paths, device, bit_perfect); }
     }
 
@@ -730,9 +703,7 @@ impl Chilpa {
         }
         let first = if self.now.playing {
             let first = self.queue.len();
-            let tracks = self.fitting(&tracks, None);
-            if tracks.is_empty() { return None; }
-            self.insert_queued(tracks, QueuePlacement::Later);
+            self.insert_queued(&tracks, QueuePlacement::Later);
             first
         } else {
             if self.play_tracks(paths, device, bit_perfect).is_empty() { return None; }
@@ -1101,7 +1072,7 @@ impl Chilpa {
         let paths: Vec<String> = list.tracks.iter().map(|p| p.display().to_string()).collect();
         let error = std::mem::take(&mut self.now.error);
         let titles = self.play_tracks(&paths, device, bit_perfect);
-        self.say_too(&error);
+        self.now.error = error;
         titles
     }
 
@@ -1148,7 +1119,7 @@ impl Chilpa {
             available.iter().map(|t| std::path::PathBuf::from(&t.path)).collect();
         self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect());
         self.spawn(0, device, bit_perfect);
-        available.into_iter().take(self.queue.len()).map(|t| t.title).collect()
+        available.into_iter().map(|t| t.title).collect()
     }
 }
 
