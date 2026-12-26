@@ -7,6 +7,7 @@ fn a_plugin_nobody_knows_any_more_is_off_and_not_on_its_way_back() {
     let plugin = Plugin(Arc::default());
     let answer = plugin.call("analysis.status", serde_json::json!({}), Duration::from_secs(1));
     assert!(matches!(answer, Err(Fault::Off)));
+    assert_eq!(Chilpa::new().mood_models().readiness(), Ok(Readiness::Off));
 }
 
 #[test]

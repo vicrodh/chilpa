@@ -158,7 +158,7 @@ mod removed_albums;
 mod blacklist;
 mod listen;
 mod mood;
-pub use mood::{Alike, Entry as MoodEntry, Mood, MoodCard, MoodEditor, Standing as MoodProgress, State as MoodState};
+pub use mood::{Alike, Download as MoodDownload, Entry as MoodEntry, Mood, MoodCard, MoodEditor, MoodModels, Pace as MoodPace, Readiness as MoodReadiness, Standing as MoodProgress, State as MoodState};
 pub mod discs;
 pub mod tray;
 pub mod ambient;

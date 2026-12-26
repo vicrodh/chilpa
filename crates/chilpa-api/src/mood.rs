@@ -152,10 +152,29 @@ impl Chilpa {
         self.moods.revision.load(Ordering::Relaxed)
     }
 
+    /// Whether Mood can work, to be asked on a thread that may wait.
+    pub fn mood_models(&self) -> MoodModels {
+        MoodModels(Plugin(self.natives.clone()))
+    }
+
     /// What the listener changes of the moods, to be done on a thread that
     /// may wait.
     pub fn mood_editor(&self) -> MoodEditor {
         MoodEditor { path: Library::default_path(), revision: self.moods.revision.clone(), hearing: self.moods.desk.is_open() }
+    }
+}
+
+/// The models Mood hears with.
+pub struct MoodModels(Plugin);
+
+impl MoodModels {
+    /// Whether they are there, missing or on their way, and how far. Without
+    /// the plugin it is off.
+    pub fn readiness(&self) -> Result<Readiness, String> {
+        match chilpa_sonic::readiness(&self.0) {
+            Err(Fault::Off) => Ok(Readiness::Off),
+            answer => answer.map_err(Fault::reason),
+        }
     }
 }
 

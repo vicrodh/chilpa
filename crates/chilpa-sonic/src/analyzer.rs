@@ -40,7 +40,8 @@ impl Fault {
         }
     }
 
-    pub(crate) fn reason(self) -> String {
+    /// What a listener reads of it.
+    pub fn reason(self) -> String {
         match self {
             Fault::Gone => chilpa_i18n::t("the plugin is not running"),
             Fault::Off => chilpa_i18n::t("Mood was turned off or removed."),
