@@ -16,14 +16,16 @@ struct Entry {
     id: &'static str,
     /// It is there only while its feature is on.
     optional: bool,
+    /// The other pages of that feature: they are there while it is.
+    pages: &'static [&'static str],
 }
 
 const fn always(id: &'static str) -> Entry {
-    Entry { id, optional: false }
+    Entry { id, optional: false, pages: &[] }
 }
 
-const fn optional(id: &'static str) -> Entry {
-    Entry { id, optional: true }
+const fn optional(id: &'static str, pages: &'static [&'static str]) -> Entry {
+    Entry { id, optional: true, pages }
 }
 
 /// Every destination, in the order a new profile shows them.
@@ -35,7 +37,7 @@ const ENTRIES: &[Entry] = &[
     always("albums"),
     always("tracks"),
     always(PLAYLISTS),
-    optional("collections"),
+    optional("collections", &["collection"]),
     always("labels"),
     always("genres"),
     always("tags"),
@@ -71,6 +73,12 @@ impl Sidebar {
     /// The ids there are, in the order a new profile shows them.
     pub fn ids(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.entries.iter().filter(|entry| !self.is_absent(entry)).map(|entry| entry.id)
+    }
+
+    /// Whether the page of this name is there. Every page is, but an absent
+    /// entry's own and the others of its feature.
+    pub fn has(&self, page: &str) -> bool {
+        !self.entries.iter().any(|entry| self.is_absent(entry) && (entry.id == page || entry.pages.contains(&page)))
     }
 
     fn is_absent(&self, entry: &Entry) -> bool {

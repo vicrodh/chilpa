@@ -63,6 +63,19 @@ fn with_home_hidden_and_no_tabs_kept_chilpa_opens_on_the_first_entry_shown() {
 }
 
 #[test]
+fn a_saved_layout_whose_first_entry_is_absent_opens_home() {
+    isolated("a_saved_layout_whose_first_entry_is_absent_opens_home", || {
+        use chilpa_api::navigation::{Route, Screen};
+        let mut api = chilpa_api::Chilpa::new();
+        api.remember_preference("navigation.restoreTabs", "false");
+        api.remember_preference("navigation.sidebar", "-home,collections,library");
+        assert!(api.restored_tabs().is_none(), "Home, not the entry after it");
+        api.remember_preference("navigation.sidebar", "-home,library,collections");
+        assert_eq!(api.restored_tabs().unwrap().current(), Route::of(Screen::Library));
+    });
+}
+
+#[test]
 fn playlists_leave_the_sidebar_and_their_page_takes_the_name() {
     isolated("playlists_leave_the_sidebar_and_their_page_takes_the_name", || {
         const KEY: &str = "navigation.playlistsInSidebar";

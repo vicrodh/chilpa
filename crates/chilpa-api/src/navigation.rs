@@ -12,6 +12,8 @@ pub(crate) const COMMANDS: &[crate::commands::Command] = &[
     crate::commands::command("qa", "nav.quit", ""),
 ];
 
+use chilpa_sidebar::Sidebar;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Home,
@@ -131,17 +133,16 @@ impl Screen {
         }
     }
 
-    /// The page a name leads to. While Collections is off its pages lead
+    /// The page a name leads to. While a feature is off its pages lead
     /// Home, so that a session, an origin or a shortcut kept from when it
     /// was on still opens something.
     pub fn from_name(name: &str) -> Option<Screen> {
-        Screen::named(name, chilpa_mixtapes::on())
+        Screen::named(name, &crate::sidebar_entries::current())
     }
 
-    pub(crate) fn named(name: &str, collections: bool) -> Option<Screen> {
+    pub(crate) fn named(name: &str, sidebar: &Sidebar) -> Option<Screen> {
         let screen = [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Labels, Screen::Composers, Screen::Compositions, Screen::Periods, Screen::Instruments, Screen::Conductors, Screen::Ensembles, Screen::Soloists, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::SmartPlaylist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Mixtapes, Screen::Mixtape, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::SlopLists, Screen::Blacklist, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)?;
-        let off = !collections && matches!(screen, Screen::Mixtapes | Screen::Mixtape);
-        Some(if off { Screen::Home } else { screen })
+        Some(if sidebar.has(name) { screen } else { Screen::Home })
     }
 }
 
@@ -185,11 +186,11 @@ impl Route {
     /// Where a screen's name, an id and a key lead. Home has neither: what
     /// leads there in the place of another page leaves them behind.
     pub(crate) fn to(name: &str, id: i64, key: String) -> Option<Route> {
-        Route::named(name, id, key, chilpa_mixtapes::on())
+        Route::named(name, id, key, &crate::sidebar_entries::current())
     }
 
-    fn named(name: &str, id: i64, key: String, collections: bool) -> Option<Route> {
-        let screen = Screen::named(name, collections)?;
+    fn named(name: &str, id: i64, key: String, sidebar: &Sidebar) -> Option<Route> {
+        let screen = Screen::named(name, sidebar)?;
         Some(if screen == Screen::Home { Route::of(screen) } else { Route { screen, id, key } })
     }
 
@@ -199,10 +200,10 @@ impl Route {
         format!("{}\t{}\t{}", self.screen.name(), self.id, self.key)
     }
 
-    fn from_line(line: &str, collections: bool) -> Option<Route> {
+    fn from_line(line: &str, sidebar: &Sidebar) -> Option<Route> {
         let mut parts = line.splitn(3, '\t');
         let (name, id) = (parts.next()?, parts.next()?.parse().ok()?);
-        Route::named(name, id, parts.next().unwrap_or_default().to_string(), collections)
+        Route::named(name, id, parts.next().unwrap_or_default().to_string(), sidebar)
     }
 }
 
@@ -344,13 +345,13 @@ impl Tabs {
 
     /// Tabs as `save` wrote them; the default when nothing usable is there.
     pub fn restore(saved: &str) -> Tabs {
-        Tabs::restored(saved, chilpa_mixtapes::on())
+        Tabs::restored(saved, &crate::sidebar_entries::current())
     }
 
-    fn restored(saved: &str, collections: bool) -> Tabs {
+    fn restored(saved: &str, sidebar: &Sidebar) -> Tabs {
         let mut lines = saved.lines();
         let active = lines.next().and_then(|l| l.parse::<usize>().ok()).unwrap_or(0);
-        let tabs: Vec<Tab> = lines.filter_map(|line| Route::from_line(line, collections)).zip(1..).map(|(route, visit)| Tab::at(route, visit)).collect();
+        let tabs: Vec<Tab> = lines.filter_map(|line| Route::from_line(line, sidebar)).zip(1..).map(|(route, visit)| Tab::at(route, visit)).collect();
         if tabs.is_empty() {
             return Tabs::default();
         }
@@ -614,15 +615,16 @@ mod tests {
         // The open tabs as they are kept, the one in front last.
         let saved = "1\nlibrary\t0\t\ncollection\t7\t\ncollections\t0\t";
         let (library, home) = (Route::of(Screen::Library), Route::of(Screen::Home));
-        let on = Tabs::restored(saved, true);
+        let (with, without) = (Sidebar::whole(), Sidebar::with([]));
+        let on = Tabs::restored(saved, &with);
         assert_eq!(on.routes(), [library.clone(), Route { screen: Screen::Mixtape, id: 7, key: String::new() }, Route::of(Screen::Mixtapes)]);
         assert_eq!(on.save(), saved);
-        let off = Tabs::restored(saved, false);
+        let off = Tabs::restored(saved, &without);
         assert_eq!((off.routes(), off.active()), (vec![library, home.clone(), home.clone()], 1), "each keeps its tab");
         // What a link, a queue's origin or a shortcut asks for.
-        assert_eq!(Route::named("collection", 7, "x".into(), true), Some(Route { screen: Screen::Mixtape, id: 7, key: "x".into() }));
-        assert_eq!(Route::named("collection", 7, "x".into(), false), Some(home), "with no id nor key of the other page");
-        assert_eq!(Route::named("album", 7, String::new(), false), Some(album(7)));
+        assert_eq!(Route::named("collection", 7, "x".into(), &with), Some(Route { screen: Screen::Mixtape, id: 7, key: "x".into() }));
+        assert_eq!(Route::named("collection", 7, "x".into(), &without), Some(home), "with no id nor key of the other page");
+        assert_eq!(Route::named("album", 7, String::new(), &without), Some(album(7)));
     }
 
     #[test]

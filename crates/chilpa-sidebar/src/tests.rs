@@ -10,7 +10,7 @@ fn on() -> Sidebar {
 
 /// A sidebar of its own, with two entries that can be absent.
 fn small(present: &[&'static str]) -> Sidebar {
-    const LIST: &[Entry] = &[always("a"), optional("x"), always("b"), always("c"), optional("y")];
+    const LIST: &[Entry] = &[always("a"), optional("x", &["x page", "x other"]), always("b"), always("c"), optional("y", &[])];
     Sidebar { entries: LIST, present: present.to_vec() }
 }
 
@@ -62,6 +62,18 @@ fn a_sidebar_has_the_optional_entries_it_is_told_of() {
     }
     assert!(!small(&["x"]).is_whole("a,x,b,c,y"), "one that is not there is not taken");
     assert!(!small(&["x"]).is_whole("a,b,c"), "one that is there is not forgotten");
+}
+
+#[test]
+fn a_page_is_there_while_the_entry_it_hangs_from_is() {
+    let pages = ["a", "b", "x", "x page", "x other", "y", "of no entry"];
+    for (present, gone) in [(&[][..], &["x", "x page", "x other", "y"][..]), (&["x"], &["y"]), (&["y"], &["x", "x page", "x other"]), (&["x", "y"], &[])] {
+        let absent: Vec<_> = pages.into_iter().filter(|page| !small(present).has(page)).collect();
+        assert_eq!(absent, gone, "with {present:?}");
+    }
+    for page in ["collections", "collection"] {
+        assert_eq!((on().has(page), off().has(page)), (true, false), "{page}");
+    }
 }
 
 #[test]

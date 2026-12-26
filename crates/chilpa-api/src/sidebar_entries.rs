@@ -18,8 +18,8 @@ pub(crate) const PLAYLISTS: &str = "navigation.playlistsInSidebar";
 const LEGACY_DEVICES: &str = "navigation.devices";
 
 /// The sidebar as it is in this run: an entry that can be absent is there
-/// while its feature is on.
-fn current() -> Sidebar {
+/// while its feature is on. The navigation asks it which pages there are.
+pub(crate) fn current() -> Sidebar {
     let optional = [(Screen::Mixtapes, chilpa_mixtapes::on())];
     Sidebar::with(optional.into_iter().filter(|(_, on)| *on).map(|(screen, _)| screen.name()))
 }
@@ -38,13 +38,13 @@ fn kept(sidebar: &Sidebar) -> Layout {
 }
 
 /// Where Chilpa opens when no tabs are brought back: the first entry shown,
-/// or Home when that is Collections and it is off.
+/// or Home when that one is absent.
 pub(crate) fn first_shown() -> Screen {
-    opens_on(&kept(&Sidebar::whole()), chilpa_mixtapes::on())
+    opens_on(&kept(&Sidebar::whole()), &current())
 }
 
-fn opens_on(layout: &[(&str, bool)], collections: bool) -> Screen {
-    layout.iter().find(|(_, shown)| *shown).and_then(|(id, _)| Screen::named(id, collections)).unwrap_or(Screen::Home)
+fn opens_on(layout: &[(&str, bool)], sidebar: &Sidebar) -> Screen {
+    layout.iter().find(|(_, shown)| *shown).and_then(|(id, _)| Screen::named(id, sidebar)).unwrap_or(Screen::Home)
 }
 
 impl Chilpa {
@@ -102,15 +102,16 @@ mod tests {
     #[test]
     fn every_entry_is_a_screen_the_navigation_knows() {
         for id in Sidebar::whole().ids() {
-            assert_eq!(Screen::named(id, true).map(Screen::name), Some(id), "{id} is not a navigation screen");
+            assert_eq!(Screen::named(id, &Sidebar::whole()).map(Screen::name), Some(id), "{id} is not a navigation screen");
         }
     }
 
     #[test]
     fn a_start_on_collections_opens_home_while_it_is_off() {
-        let layout = Sidebar::whole().normalized("-home,collections,library");
-        assert_eq!((opens_on(&layout, true), opens_on(&layout, false)), (Screen::Mixtapes, Screen::Home));
-        let layout = Sidebar::whole().normalized("-home,library,collections");
-        assert_eq!((opens_on(&layout, true), opens_on(&layout, false)), (Screen::Library, Screen::Library));
+        let (on, off) = (Sidebar::whole(), Sidebar::with([]));
+        let layout = on.normalized("-home,collections,library");
+        assert_eq!((opens_on(&layout, &on), opens_on(&layout, &off)), (Screen::Mixtapes, Screen::Home));
+        let layout = on.normalized("-home,library,collections");
+        assert_eq!((opens_on(&layout, &on), opens_on(&layout, &off)), (Screen::Library, Screen::Library));
     }
 }
