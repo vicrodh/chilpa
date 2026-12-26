@@ -517,6 +517,7 @@ dependencies = [
  "chilpa-discord",
  "chilpa-genres",
  "chilpa-i18n",
+ "chilpa-infinite",
  "chilpa-label-logos",
  "chilpa-library",
  "chilpa-lyrics",
@@ -839,6 +840,17 @@ dependencies = [
 [[package]]
 name = "chilpa-i18n"
 version = "0.1.6"
+
+[[package]]
+name = "chilpa-infinite"
+version = "0.1.6"
+dependencies = [
+ "chilpa-library",
+ "chilpa-models",
+ "chilpa-servers",
+ "chilpa-sonic",
+ "rusqlite",
+]
 
 [[package]]
 name = "chilpa-jack"

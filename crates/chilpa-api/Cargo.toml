@@ -49,6 +49,8 @@ chilpa-artist-notes.workspace = true
 chilpa-backdrops.workspace = true
 chilpa-label-logos.workspace = true
 chilpa-sonic.workspace = true
+# What comes in when the queue runs out.
+chilpa-infinite.workspace = true
 # My servers' protocols (ADR-017).
 chilpa-servers.workspace = true
 chilpa-i18n.workspace = true

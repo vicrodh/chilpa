@@ -25,6 +25,7 @@ members = [
     "crates/chilpa-backdrops",
     "crates/chilpa-label-logos",
     "crates/chilpa-sonic",
+    "crates/chilpa-infinite",
     "crates/chilpa-portraits",
     "crates/chilpa-artist-notes",
     "crates/chilpa-metadata-form",
@@ -128,6 +129,7 @@ chilpa-artist-notes = { path = "crates/chilpa-artist-notes" }
 chilpa-backdrops = { path = "crates/chilpa-backdrops" }
 chilpa-label-logos = { path = "crates/chilpa-label-logos" }
 chilpa-sonic = { path = "crates/chilpa-sonic" }
+chilpa-infinite = { path = "crates/chilpa-infinite" }
 chilpa-metadata-form = { path = "crates/chilpa-metadata-form" }
 chilpa-discord = { path = "crates/chilpa-discord" }
 chilpa-bluos = { path = "crates/chilpa-bluos" }
