@@ -188,3 +188,14 @@ fn a_scope_keeps_the_neighbours_inside_it() {
     assert_eq!(found.len(), 4);
     assert!(found.iter().all(|(id, _)| (13..=20).contains(id)), "closer rock tracks stay out: {found:?}");
 }
+
+#[test]
+fn a_recording_comes_once_and_not_as_a_copy_of_what_was_given_or_excluded() {
+    let lib = analyzed();
+    lib.connection().execute_batch("UPDATE tracks SET title = 'Track 1' WHERE id = 7; UPDATE tracks SET title = 'Track 6' WHERE id = 8;
+        UPDATE tracks SET title = 'Track 9' WHERE id = 10").unwrap();
+    let (_, found) = lib.similar_to(&[1, 2, 3, 4, 5], None, &HashSet::from([6]), 4).unwrap().unwrap();
+    let ids: Vec<i64> = found.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids[..3], [9, 11, 12], "7 is the seed 1, 8 the excluded 6 and 10 is 9 again: {ids:?}");
+    assert_eq!(ids.len(), 4, "and what is left out takes no place");
+}

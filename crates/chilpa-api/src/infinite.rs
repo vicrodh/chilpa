@@ -10,7 +10,7 @@
 //! switch is on and the queue is near its end, or for a mix; the
 //! window's thread only looks at two numbers until then (ADR-018).
 
-use chilpa_infinite::{more, seed_at, Seed};
+use chilpa_infinite::{more, seed_at, Coming, Seed};
 use chilpa_library::Library;
 use chilpa_models::RemoteEntry;
 use chilpa_servers::{Credential, Server};
@@ -30,7 +30,7 @@ pub(crate) struct Infinite {
     looked: Option<(usize, usize)>,
     /// The seed being asked about, whether it is a mix asked from a menu,
     /// and where its tracks come back.
-    job: Option<(String, bool, Receiver<Vec<String>>)>,
+    job: Option<(String, bool, Receiver<Vec<Coming>>)>,
     /// Seeds that brought nothing.
     spent: HashSet<String>,
 }
@@ -142,16 +142,23 @@ impl crate::Chilpa {
     /// Puts what came back at the end of the queue, with no page as its
     /// origin, never starting playback by itself; a seed that brought
     /// nothing new is spent. A mix whose track left the queue is let go.
-    fn take_infinite(&mut self, seed: String, mix: bool, found: Vec<String>) {
+    fn take_infinite(&mut self, seed: String, mix: bool, found: Vec<Coming>) {
+        let entries: Vec<String> = found.iter().map(|coming| coming.entry.clone()).collect();
         // What cannot play now (an unmounted folder, a server that does not
         // answer) stays out, as `enqueue` keeps it out, without its error.
-        let refused = self.library().and_then(|lib| lib.unplayable_entries(&found).ok()).unwrap_or_default();
+        let refused = self.library().and_then(|lib| lib.unplayable_entries(&entries).ok()).unwrap_or_default();
         // What the blacklist hides stays out too, as `playable` keeps it out
         // of every other queue: the list may have changed while the thread
         // was asking.
-        let hidden = self.blacklisted_entries(&found);
+        let hidden = self.blacklisted_entries(&entries);
+        // The queue may have changed as well: neither it nor another copy of
+        // it comes in twice.
         let queued: HashSet<&String> = self.queue.iter().collect();
-        let fresh: Vec<String> = found.into_iter().filter(|p| !queued.contains(p) && !refused.contains(p) && !hidden.contains(p)).collect();
+        let fresh: Vec<String> = found
+            .into_iter()
+            .filter(|coming| !coming.copies.iter().any(|copy| queued.contains(copy)) && !refused.contains(&coming.entry) && !hidden.contains(&coming.entry))
+            .map(|coming| coming.entry)
+            .collect();
         let wanted = if mix { queued.contains(&seed) } else { self.infinite.on && !self.queue.is_empty() };
         if !wanted {
             return;

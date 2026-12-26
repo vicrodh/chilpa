@@ -5,7 +5,7 @@
 //! comes in for a track on this computer, each filling what the one before
 //! left of the batch:
 //!
-//! 1. the library's tracks that sound like it (`chilpa_sonic::like`);
+//! 1. the library's tracks that sound like it (`chilpa_sonic::nearest`);
 //! 2. the songs Last.fm holds alike, found in the library by title and
 //!    artist (`Library::match_tracks`);
 //! 3. the rest of what is analyzed, the closest first: with Last.fm off
@@ -16,17 +16,22 @@
 //! analysis, and the first of them that brings tracks of that same server is
 //! what comes in; only when none does are the others' tracks taken.
 //!
-//! Nothing already queued comes in again, nor another copy of it, nor what
-//! the blacklist hides, nor what played lately while something else can. A
-//! seed that brought nothing is not asked about again.
+//! What comes in is told by its recording, wherever it was found: nothing of
+//! which any copy is queued or already coming comes in again, nor what played
+//! lately in any copy while something else can. Of each the best copy that
+//! can play comes, from where the seed is when there is one, and never one the
+//! blacklist hides. In one batch a song comes once, however long its versions
+//! are. A seed that brought nothing is not asked about again.
 //!
 //! No Qt, no facade and no network of its own here. The library is read, and
 //! whoever calls lends the network and Last.fm.
 
 use chilpa_library::store::plugin_reads::MatchItem;
+use chilpa_library::store::recordings::{song, Recording};
 use chilpa_library::Library;
 use chilpa_models::RemoteEntry;
 use chilpa_servers::{Credential, Net, Server};
+use chilpa_sonic::{nearest, Near};
 use std::collections::{HashMap, HashSet};
 
 /// Tracks left after the playing one that call for more.
@@ -55,106 +60,149 @@ pub struct Seed {
     pub hiding: bool,
 }
 
+/// A track that comes in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Coming {
+    pub entry: String,
+    /// The entries of every copy of it, its own among them: with any of them
+    /// in the queue by the time it gets there, it stays out.
+    pub copies: Vec<String>,
+}
+
 /// Where a queue entry comes from: this computer, one server, one source.
 fn origin(path: &str) -> String {
     RemoteEntry::parse(path).map_or_else(|| "local".into(), |entry| format!("{}/{}", entry.source.provider, entry.source.instance))
 }
 
-/// A track that can come in: its id in the library and its queue entry.
-type Found = (i64, String);
 /// Asks Last.fm for songs alike: artist and title in, artist and title out,
 /// `None` when it could not be asked.
 type Like<'a> = dyn Fn(&str, &str) -> Option<Vec<(String, String)>> + 'a;
 
-/// Up to `BATCH` queue entries to follow `seed`, by the rules at the top.
-pub fn more(seed: &Seed, net: &dyn Net, lib: &Library, like: &Like) -> Vec<String> {
-    let recent: HashSet<String> = lib.recently_played(RECENT).unwrap_or_default().into_iter().map(|t| t.track.external_id).collect();
-    if origin(&seed.path) == "local" {
-        return more_here(seed, lib, like, &recent);
-    }
-    let mine = origin(&seed.path);
-    let mut seen: HashSet<String> = seed.queued.clone();
-    seen.insert(seed.path.clone());
-    let (mut own_lately, mut others): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-    let (server, lastfm, analysis) = (|| from_server(seed, net, lib), || from_lastfm(seed, lib, like), || {
-        let (near, rest) = from_analysis(seed, lib, &recent);
-        near.into_iter().chain(rest).collect()
-    });
-    let finders: [&dyn Fn() -> Vec<Found>; 3] = [&server, &lastfm, &analysis];
-    for find in finders {
-        let found: Vec<String> = find().into_iter().map(|(_, path)| path).filter(|p| seen.insert(p.clone())).collect();
-        let (own, rest): (Vec<String>, Vec<String>) = found.into_iter().partition(|p| origin(p) == mine);
-        let (fresh, lately): (Vec<String>, Vec<String>) = own.into_iter().partition(|p| !recent.contains(p));
-        if !fresh.is_empty() {
-            return fresh.into_iter().take(BATCH).collect();
+/// Up to `BATCH` to follow `seed`, by the rules at the top.
+pub fn more(seed: &Seed, net: &dyn Net, lib: &Library, like: &Like) -> Vec<Coming> {
+    let mut batch = Batch::new(seed, lib);
+    let mut alike = std::iter::once_with(|| sounding_alike(seed, lib)).flatten().peekable();
+    if batch.mine == "local" {
+        while !batch.is_full() {
+            let Some(found) = alike.next_if(|found| found.near) else { break };
+            batch.take(&found.recording, true);
         }
-        own_lately.extend(lately);
-        others.extend(rest);
-    }
-    // The seed's own origin, even played lately, before another one.
-    if !own_lately.is_empty() {
-        return own_lately.into_iter().take(BATCH).collect();
-    }
-    let (fresh, lately): (Vec<String>, Vec<String>) = others.into_iter().partition(|p| !recent.contains(p));
-    if fresh.is_empty() { lately } else { fresh }.into_iter().take(BATCH).collect()
-}
-
-/// The same for a track on this computer: what sounds like it, filled up with
-/// Last.fm's and then with the rest of the analysis.
-fn more_here(seed: &Seed, lib: &Library, like: &Like, recent: &HashSet<String>) -> Vec<String> {
-    let (near, rest) = from_analysis(seed, lib, recent);
-    let mut songs = HashSet::from([(key(&seed.artist), key(&seed.title))]);
-    let mut seen: HashSet<String> = seed.queued.clone();
-    seen.insert(seed.path.clone());
-    let (mut own, mut own_lately, mut others): (Vec<String>, Vec<String>, Vec<String>) = Default::default();
-    let mut take = |found: Vec<Found>| {
-        let names = names(lib, &found);
-        for (id, path) in found {
-            let another = names.get(&id).is_some_and(|name| !songs.insert(name.clone()));
-            if another || !seen.insert(path.clone()) {
-                continue;
-            }
-            match (origin(&path) == "local", recent.contains(&path)) {
-                (true, false) => own.push(path),
-                (true, true) => own_lately.push(path),
-                (false, _) => others.push(path),
-            }
+        if !batch.is_full() {
+            batch.take_tracks(&from_lastfm(seed, lib, like));
         }
-        own.len() < BATCH
-    };
-    let _ = take(near) && take(from_lastfm(seed, lib, like)) && take(rest);
-    let (fresh, lately): (Vec<String>, Vec<String>) = others.into_iter().partition(|p| !recent.contains(p));
-    let mut found = [own, own_lately, fresh, lately].into_iter().find(|found| !found.is_empty()).unwrap_or_default();
-    found.truncate(BATCH);
-    found
-}
-
-fn key(name: &str) -> String {
-    name.trim().to_lowercase()
-}
-
-/// The artist and the title of each, to tell one song from another.
-fn names(lib: &Library, found: &[Found]) -> HashMap<i64, (String, String)> {
-    let ids: Vec<i64> = found.iter().map(|(id, _)| *id).collect();
-    lib.rows_by_id(&ids).unwrap_or_default().into_iter().map(|row| (row.id, (key(&row.artist), key(&row.title)))).collect()
-}
-
-/// The library's playable entries of these ids, in their order. While the
-/// blacklist hides something, what it hides is left out.
-fn playable(lib: &Library, ids: &[i64], hiding: bool) -> Vec<Found> {
-    let paths = lib.playable_track_paths(ids).unwrap_or_default();
-    let hidden = if hiding {
-        lib.blacklist_hidden_tracks(ids).unwrap_or_default()
+        while !batch.is_full() {
+            let Some(found) = alike.next() else { break };
+            batch.take(&found.recording, true);
+        }
     } else {
-        HashSet::new()
-    };
-    ids.iter()
-        .filter(|&id| !hidden.contains(id))
-        .filter_map(|id| Some((*id, paths.get(id)?.clone())))
-        .collect()
+        batch.take_tracks(&from_server(seed, net, lib));
+        if batch.own.is_empty() {
+            batch.take_tracks(&from_lastfm(seed, lib, like));
+        }
+        if batch.own.is_empty() {
+            while !batch.is_full() {
+            let Some(found) = alike.next() else { break };
+                batch.take(&found.recording, true);
+            }
+        }
+    }
+    batch.chosen()
 }
 
-fn from_server(seed: &Seed, net: &dyn Net, lib: &Library) -> Vec<Found> {
+/// What is coming in, with each recording judged once, whoever brings it.
+struct Batch<'a> {
+    seed: &'a Seed,
+    lib: &'a Library,
+    /// Where the seed comes from.
+    mine: String,
+    /// The entries of everything queued or coming.
+    there: HashSet<String>,
+    recent: HashSet<String>,
+    songs: HashSet<u64>,
+    /// How many of each artist the analysis brought, apart for what played
+    /// lately, so that takes nobody's turn from what did not.
+    by_artist: HashMap<(bool, u64), usize>,
+    own: Vec<Coming>,
+    own_lately: Vec<Coming>,
+    others: Vec<Coming>,
+    others_lately: Vec<Coming>,
+}
+
+impl<'a> Batch<'a> {
+    fn new(seed: &'a Seed, lib: &'a Library) -> Self {
+        let mut there = seed.queued.clone();
+        there.insert(seed.path.clone());
+        Self {
+            seed, lib, mine: origin(&seed.path), there,
+            recent: lib.recently_played(RECENT).unwrap_or_default().into_iter().map(|t| t.track.external_id).collect(),
+            songs: song(&seed.artist, &seed.title).into_iter().collect(), by_artist: HashMap::new(),
+            own: Vec::new(), own_lately: Vec::new(), others: Vec::new(), others_lately: Vec::new(),
+        }
+    }
+
+    fn is_full(&self) -> bool {
+        self.own.len() >= BATCH
+    }
+
+    /// The recordings of these tracks, in their order.
+    fn take_tracks(&mut self, tracks: &[i64]) {
+        for track in tracks {
+            match self.lib.recording_of(*track) {
+                Ok(Some(recording)) => self.take(&recording, false),
+                Ok(None) => {}
+                Err(error) => unread(&error),
+            }
+        }
+    }
+
+    /// `few` keeps its artist to `PER_ARTIST`.
+    fn take(&mut self, recording: &Recording, few: bool) {
+        if let Err(error) = self.judge(recording, few) {
+            unread(&error);
+        }
+    }
+
+    fn judge(&mut self, recording: &Recording, few: bool) -> chilpa_sonic::Result<()> {
+        let ids: Vec<i64> = recording.copies.iter().map(|copy| copy.track).collect();
+        let entries = self.lib.track_paths(&ids)?;
+        if entries.values().any(|entry| self.there.contains(entry)) {
+            return Ok(());
+        }
+        let playable = self.lib.playable_track_paths(&ids)?;
+        let hidden = if self.seed.hiding { self.lib.blacklist_hidden_tracks(&ids)? } else { HashSet::new() };
+        let mut open = recording.copies.iter().filter(|copy| playable.contains_key(&copy.track) && !hidden.contains(&copy.track));
+        let mine = open.clone().find(|copy| origin(&playable[&copy.track]) == self.mine);
+        let Some(best) = mine.or_else(|| open.next()) else { return Ok(()) };
+        let lately = entries.values().any(|entry| self.recent.contains(entry));
+        let by = self.by_artist.entry((lately, best.artist)).or_default();
+        if (few && *by >= PER_ARTIST) || best.song.is_some_and(|song| !self.songs.insert(song)) {
+            return Ok(());
+        }
+        *by += usize::from(few);
+        self.there.extend(entries.values().cloned());
+        let coming = Coming { entry: playable[&best.track].clone(), copies: ids.iter().filter_map(|id| entries.get(id).cloned()).collect() };
+        match (mine.is_some(), lately) {
+            (true, false) => self.own.push(coming),
+            (true, true) => self.own_lately.push(coming),
+            (false, false) => self.others.push(coming),
+            (false, true) => self.others_lately.push(coming),
+        }
+        Ok(())
+    }
+
+    /// The seed's own origin, even played lately, before another one.
+    fn chosen(self) -> Vec<Coming> {
+        let mut found = [self.own, self.own_lately, self.others, self.others_lately].into_iter().find(|found| !found.is_empty()).unwrap_or_default();
+        found.truncate(BATCH);
+        found
+    }
+}
+
+fn unread(error: &impl std::fmt::Display) {
+    eprintln!("chilpa-infinite: the library could not be read: {error}");
+}
+
+fn from_server(seed: &Seed, net: &dyn Net, lib: &Library) -> Vec<i64> {
     let Some((server, key, id)) = &seed.server else { return Vec::new() };
     let Some(entry) = RemoteEntry::parse(&seed.path) else { return Vec::new() };
     let ids = match chilpa_servers::mix::similar(net, server, key, id, BATCH * 2) {
@@ -164,52 +212,28 @@ fn from_server(seed: &Seed, net: &dyn Net, lib: &Library) -> Vec<Found> {
             return Vec::new();
         }
     };
-    let tracks: Vec<i64> = ids
-        .into_iter()
+    ids.into_iter()
         .filter_map(|id| lib.track_by_entry(&RemoteEntry::new(entry.source.clone(), id).to_entry()).ok().flatten().map(|(track, _)| track))
-        .collect();
-    playable(lib, &tracks, seed.hiding)
+        .collect()
 }
 
-fn from_lastfm(seed: &Seed, lib: &Library, like: &Like) -> Vec<Found> {
+fn from_lastfm(seed: &Seed, lib: &Library, like: &Like) -> Vec<i64> {
     if seed.title.trim().is_empty() || seed.artist.trim().is_empty() {
         return Vec::new();
     }
     let Some(songs) = like(&seed.artist, &seed.title) else { return Vec::new() };
     let items: Vec<MatchItem> = songs.iter().map(|(artist, title)| MatchItem { title, artist, album: "", isrc: "" }).collect();
     let rows = lib.match_tracks(&items, 1).unwrap_or_default();
-    let ids: Vec<i64> = rows.into_iter().filter_map(|found| found.into_iter().next()).map(|row| row.id).collect();
-    playable(lib, &ids, seed.hiding)
+    rows.into_iter().filter_map(|found| found.into_iter().next()).map(|row| row.id).collect()
 }
 
-/// What the analysis brings: what sounds like the seed, and apart what is
-/// only the closest of the rest. Both the closest first.
-fn from_analysis(seed: &Seed, lib: &Library, recent: &HashSet<String>) -> (Vec<Found>, Vec<Found>) {
-    let Some(id) = library_id(lib, &seed.path) else { return Default::default() };
-    let alike = match chilpa_sonic::like(lib, id, NEAR) {
-        Ok(alike) => alike.unwrap_or_default(),
-        Err(error) => {
-            eprintln!("chilpa-infinite: the analysis could not be read: {error}");
-            return Default::default();
-        }
-    };
-    let ids: Vec<i64> = alike.iter().map(|alike| alike.track).collect();
-    let near: HashSet<i64> = alike.iter().filter(|alike| alike.near).map(|alike| alike.track).collect();
-    let found = playable(lib, &ids, seed.hiding);
-    let names = names(lib, &found);
-    // What played lately comes last, so it takes no artist's turn from what
-    // did not.
-    let (fresh, lately): (Vec<_>, Vec<_>) =
-        found.into_iter().filter(|(_, path)| !seed.queued.contains(path)).partition(|(_, path)| !recent.contains(path));
-    let mut taken: HashMap<&str, usize> = HashMap::new();
-    let mut kept: Vec<Found> = fresh.into_iter().chain(lately).filter(|(id, _)| {
-        let Some((artist, _)) = names.get(id) else { return false };
-        let by = taken.entry(artist).or_default();
-        *by += 1;
-        *by <= PER_ARTIST
-    }).collect();
-    let rest = kept.extract_if(.., |(id, _)| !near.contains(id)).collect();
-    (kept, rest)
+/// What the analysis brings, the closest first, as far as it is looked at.
+fn sounding_alike<'a>(seed: &Seed, lib: &'a Library) -> impl Iterator<Item = Near> + use<'a> {
+    let found = library_id(lib, &seed.path).and_then(|id| nearest(lib, id).unwrap_or_else(|error| {
+        unread(&error);
+        None
+    }));
+    found.into_iter().flatten().take(NEAR).map_while(|found| found.map_err(|error| unread(&error)).ok())
 }
 
 /// The position of the seed when fewer than `LOW` tracks are left after
@@ -233,5 +257,7 @@ fn library_id(lib: &Library, path: &str) -> Option<i64> {
     lib.track_by_path(local, std::path::Path::new(path)).ok().flatten()
 }
 
+#[cfg(test)]
+mod copies_tests;
 #[cfg(test)]
 mod tests;

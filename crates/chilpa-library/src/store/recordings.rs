@@ -115,7 +115,7 @@ fn number(parts: &[&str]) -> u128 {
 /// The ISRC written plainly, when it is one: two letters of a country, three
 /// characters of who registered it and seven digits. "PMEDIA" on every file
 /// of a store is not.
-fn isrc_of(text: &str) -> Option<String> {
+pub(crate) fn isrc_of(text: &str) -> Option<String> {
     let plain: String = text.chars().filter(|c| !matches!(c, '-' | ' ')).map(|c| c.to_ascii_uppercase()).collect();
     let bytes = plain.as_bytes();
     (bytes.len() == 12 && bytes[..2].iter().all(u8::is_ascii_alphabetic) && bytes[2..5].iter().all(u8::is_ascii_alphanumeric) && bytes[5..].iter().all(u8::is_ascii_digit))

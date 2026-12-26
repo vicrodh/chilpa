@@ -11,6 +11,11 @@ fn library() -> Library {
     lib
 }
 
+/// One that comes in, its own entry first and then those of its other copies.
+fn coming(copies: &[&str]) -> Coming {
+    Coming { entry: copies[0].into(), copies: copies.iter().map(|copy| (*copy).into()).collect() }
+}
+
 /// The blacklist blocks `artist` in the library's tables, as a refresh of
 /// the list leaves them.
 fn blocking(lib: &Library, artist: &str) {
@@ -45,8 +50,19 @@ fn infinite_play_and_a_mix_never_queue_what_the_blacklist_hides() {
         api.queue = vec!["/m/brave.flac".into()];
         api.infinite.on = !mix;
         // What the thread found before the list changed.
-        let found = vec!["/m/lemon.flac".to_string(), "/m/kataomoi.flac".to_string()];
+        let found = vec![coming(&["/m/lemon.flac"]), coming(&["/m/kataomoi.flac"])];
         api.take_infinite("/m/brave.flac".into(), mix, found);
         assert_eq!(api.queue, ["/m/brave.flac", "/m/kataomoi.flac"], "mix: {mix}");
     }
+}
+
+/// Finding 2: the listener queued another copy while the thread was looking.
+#[test]
+fn what_was_queued_in_another_copy_meanwhile_does_not_come_in() {
+    let mut api = crate::Chilpa::new();
+    api.library = Some(library());
+    api.infinite.on = true;
+    api.queue = vec!["/m/brave.flac".into(), "/m/lemon.mp3".into()];
+    api.take_infinite("/m/brave.flac".into(), false, vec![coming(&["/m/lemon.flac", "/m/lemon.mp3"]), coming(&["/m/kataomoi.flac"])]);
+    assert_eq!(api.queue, ["/m/brave.flac", "/m/lemon.mp3", "/m/kataomoi.flac"]);
 }

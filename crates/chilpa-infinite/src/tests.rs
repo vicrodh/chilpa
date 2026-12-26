@@ -5,8 +5,8 @@ use std::sync::Mutex;
 
 /// Answers each request with the next saved reply, and keeps the address.
 #[derive(Default)]
-struct Saved {
-    replies: Mutex<Vec<Vec<u8>>>,
+pub(super) struct Saved {
+    pub(super) replies: Mutex<Vec<Vec<u8>>>,
     asked: Mutex<Vec<String>>,
 }
 
@@ -23,9 +23,14 @@ impl Net for Saved {
 
 const SERVER: &str = "remote:subsonic/home/";
 
+/// The entries that come in.
+pub(super) fn entries(seed: &Seed, net: &dyn Net, lib: &Library, like: &Like) -> Vec<String> {
+    more(seed, net, lib, like).into_iter().map(|coming| coming.entry).collect()
+}
+
 /// On disk: two by Aimer, one by Kenshi Yonezu, one by Miles. On a
 /// server: the seed and two more of its songs.
-fn library() -> Library {
+pub(super) fn library() -> Library {
     let lib = Library::in_memory().unwrap();
     let local = lib.source_id("local", "default").unwrap();
     let server = lib.source_id("subsonic", "home").unwrap();
@@ -47,13 +52,13 @@ fn library() -> Library {
     lib
 }
 
-fn played_lately(lib: &Library, ids: &[i64]) {
+pub(super) fn played_lately(lib: &Library, ids: &[i64]) {
     for (at, id) in ids.iter().enumerate() {
         lib.connection().execute("INSERT INTO track_rollup(track_id, plays, last_played, last_touched) VALUES (?1, 1, ?2, ?2)", params![id, at as i64 + 1]).unwrap();
     }
 }
 
-fn seed(path: &str, title: &str, artist: &str, server: bool) -> Seed {
+pub(super) fn seed(path: &str, title: &str, artist: &str, server: bool) -> Seed {
     let client = Client { version: "0.1.6".into(), platform: "Linux".into(), device: "desk".into(), id: "c0ffee".into() };
     let server = server.then(|| {
         let at = chilpa_servers::subsonic::server("http://nd.lan:4533", client, Vec::new(), Vec::new());
@@ -62,7 +67,7 @@ fn seed(path: &str, title: &str, artist: &str, server: bool) -> Seed {
     Seed { path: path.into(), title: title.into(), artist: artist.into(), server, queued: HashSet::from([path.to_string()]), hiding: false }
 }
 
-fn nothing_alike(_: &str, _: &str) -> Option<Vec<(String, String)>> {
+pub(super) fn nothing_alike(_: &str, _: &str) -> Option<Vec<(String, String)>> {
     Some(Vec::new())
 }
 
@@ -75,7 +80,7 @@ fn a_server_track_is_followed_by_what_its_server_holds_alike() {
     let lib = library();
     let net = Saved::default();
     net.replies.lock().unwrap().push(br#"{"subsonic-response":{"status":"ok","version":"1.16.1","similarSongs":{"song":[{"id":"s3"},{"id":"gone"},{"id":"s2"}]}}}"#.to_vec());
-    let found = more(&seed("remote:subsonic/home/seed", "Seed", "Band", true), &net, &lib, &aimer_alike);
+    let found = entries(&seed("remote:subsonic/home/seed", "Seed", "Band", true), &net, &lib, &aimer_alike);
     assert_eq!(found, ["remote:subsonic/home/s3", "remote:subsonic/home/s2"], "in the server's order, only what the library has");
     assert_eq!(net.asked.lock().unwrap().len(), 1, "the server answered: nothing else is asked");
 }
@@ -85,38 +90,38 @@ fn a_server_that_gives_nothing_lets_the_other_origins_in() {
     let lib = library();
     let net = Saved::default();
     net.replies.lock().unwrap().push(br#"{"subsonic-response":{"status":"ok","version":"1.16.1","similarSongs":{}}}"#.to_vec());
-    let found = more(&seed("remote:subsonic/home/seed", "Brave Shine", "Aimer", true), &net, &lib, &aimer_alike);
+    let found = entries(&seed("remote:subsonic/home/seed", "Brave Shine", "Aimer", true), &net, &lib, &aimer_alike);
     assert_eq!(found, ["/m/kataomoi.flac", "/m/lemon.flac"], "Last.fm's, found on this computer");
 }
 
 #[test]
 fn a_local_track_is_followed_by_the_scrobbler_s_songs_found_in_the_library() {
     let lib = library();
-    let found = more(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &aimer_alike);
+    let found = entries(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &aimer_alike);
     assert_eq!(found, ["/m/kataomoi.flac", "/m/lemon.flac"]);
     let mut queued = seed("/m/brave.flac", "Brave Shine", "Aimer", false);
     queued.queued.insert("/m/kataomoi.flac".into());
-    assert_eq!(more(&queued, &Saved::default(), &lib, &aimer_alike), ["/m/lemon.flac"], "nothing queued comes in again");
+    assert_eq!(entries(&queued, &Saved::default(), &lib, &aimer_alike), ["/m/lemon.flac"], "nothing queued comes in again");
 }
 
 #[test]
 fn what_played_lately_waits_while_something_else_can_come_in() {
     let lib = library();
     played_lately(&lib, &[2]);
-    let found = more(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &aimer_alike);
+    let found = entries(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &aimer_alike);
     assert_eq!(found, ["/m/lemon.flac"]);
     played_lately(&lib, &[3]);
-    let found = more(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &aimer_alike);
+    let found = entries(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &aimer_alike);
     assert_eq!(found, ["/m/kataomoi.flac", "/m/lemon.flac"], "all of it played lately: it still goes on");
 }
 
 #[test]
 fn a_seed_nothing_is_known_alike_brings_nothing() {
     let lib = library();
-    let found = more(&seed("/m/so-what.flac", "So What", "Miles Davis", false), &Saved::default(), &lib, &nothing_alike);
+    let found = entries(&seed("/m/so-what.flac", "So What", "Miles Davis", false), &Saved::default(), &lib, &nothing_alike);
     assert!(found.is_empty(), "{found:?}");
     let offline = |_: &str, _: &str| None;
-    assert!(more(&seed("/m/so-what.flac", "So What", "Miles Davis", false), &Saved::default(), &lib, &offline).is_empty());
+    assert!(entries(&seed("/m/so-what.flac", "So What", "Miles Davis", false), &Saved::default(), &lib, &offline).is_empty());
 }
 
 #[test]
@@ -159,10 +164,10 @@ fn what_the_blacklist_hides_never_comes_in() {
     blocking(&lib, "Kenshi Yonezu");
     let mut hiding = seed("/m/brave.flac", "Brave Shine", "Aimer", false);
     hiding.hiding = true;
-    assert_eq!(more(&hiding, &Saved::default(), &lib, &aimer_alike), ["/m/kataomoi.flac"]);
+    assert_eq!(entries(&hiding, &Saved::default(), &lib, &aimer_alike), ["/m/kataomoi.flac"]);
     let shown = seed("/m/brave.flac", "Brave Shine", "Aimer", false);
     assert_eq!(
-        more(&shown, &Saved::default(), &lib, &aimer_alike),
+        entries(&shown, &Saved::default(), &lib, &aimer_alike),
         ["/m/kataomoi.flac", "/m/lemon.flac"],
         "a list that hides nothing leaves everything in"
     );
@@ -178,14 +183,14 @@ fn a_finder_whose_tracks_the_blacklist_hides_leaves_the_next_its_turn() {
     let mut hiding = seed("remote:subsonic/home/seed", "Brave Shine", "Aimer", true);
     hiding.hiding = true;
     assert_eq!(
-        more(&hiding, &net, &lib, &aimer_alike),
+        entries(&hiding, &net, &lib, &aimer_alike),
         ["/m/kataomoi.flac", "/m/lemon.flac"],
         "the server's songs are hidden: the scrobbler's come in"
     );
 }
 
 /// The analyzer heard these; the lower the number, the closer to 0.
-fn analyzed(lib: &Library, heard: &[(i64, f32)]) {
+pub(super) fn analyzed(lib: &Library, heard: &[(i64, f32)]) {
     let model = chilpa_library::store::sonic::Model::new("model", 1);
     for (id, away) in heard {
         let mut vector = vec![0.0; chilpa_library::store::sonic::VECTOR_LENGTH];
@@ -195,7 +200,7 @@ fn analyzed(lib: &Library, heard: &[(i64, f32)]) {
 }
 
 /// `count` tracks on this computer from id 100, each by its own artist.
-fn songs(lib: &Library, count: i64) {
+pub(super) fn songs(lib: &Library, count: i64) {
     let local = lib.source_id("local", "default").unwrap();
     for at in 0..count {
         lib.connection().execute(
@@ -212,9 +217,9 @@ fn the_only_other_analyzed_track_is_no_match_for_what_the_scrobbler_knows() {
     analyzed(&lib, &[(1, 0.0), (4, 0.1)]);
     let from = seed("/m/brave.flac", "Brave Shine", "Aimer", false);
     let known = |_: &str, _: &str| Some((0..25).map(|at| (format!("Artist {at}"), format!("Song {at}"))).collect());
-    let found = more(&from, &Saved::default(), &lib, &known);
+    let found = entries(&from, &Saved::default(), &lib, &known);
     assert_eq!(found, (0..25).map(|at| format!("/m/song-{at}.flac")).collect::<Vec<_>>());
-    assert_eq!(more(&from, &Saved::default(), &lib, &|_, _| None), ["/m/so-what.flac"], "with Last.fm off there is still something");
+    assert_eq!(entries(&from, &Saved::default(), &lib, &|_, _| None), ["/m/so-what.flac"], "with Last.fm off there is still something");
 }
 
 #[test]
@@ -227,7 +232,7 @@ fn what_sounds_alike_comes_first_then_the_scrobbler_s_and_then_the_rest() {
     analyzed(&lib, &heard);
     let from = seed("/m/brave.flac", "Brave Shine", "Aimer", false);
     let known = |_: &str, _: &str| Some(vec![("Artist 40".into(), "Song 40".into()), ("Artist 1".into(), "Song 1".into()), ("Kenshi Yonezu".into(), "Lemon".into())]);
-    let found = more(&from, &Saved::default(), &lib, &known);
+    let found = entries(&from, &Saved::default(), &lib, &known);
     let expected: Vec<String> = ["song-0", "song-1", "song-2", "song-40", "lemon"].iter().map(|name| (*name).to_string())
         .chain((3..23).map(|at| format!("song-{at}"))).map(|name| format!("/m/{name}.flac")).collect();
     assert_eq!(found, expected);
@@ -240,7 +245,7 @@ fn a_batch_of_what_sounds_alike_asks_nothing_of_the_network() {
     let mut heard: Vec<(i64, f32)> = (0..520).map(|at| (100 + at, 0.001 * (at + 1) as f32)).collect();
     heard.push((1, 0.0));
     analyzed(&lib, &heard);
-    let found = more(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &|_, _| panic!("Last.fm was asked"));
+    let found = entries(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &|_, _| panic!("Last.fm was asked"));
     assert_eq!(found, (0..25).map(|at| format!("/m/song-{at}.flac")).collect::<Vec<_>>());
 }
 
@@ -248,7 +253,7 @@ fn a_batch_of_what_sounds_alike_asks_nothing_of_the_network() {
 fn a_local_track_the_analyzer_has_not_heard_goes_to_the_scrobbler() {
     let lib = library();
     analyzed(&lib, &[(2, 0.9), (3, 0.1), (4, 0.4)]);
-    let found = more(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &aimer_alike);
+    let found = entries(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &aimer_alike);
     assert_eq!(found, ["/m/kataomoi.flac", "/m/lemon.flac"]);
 }
 
@@ -263,8 +268,8 @@ fn a_server_track_asks_its_server_and_the_scrobbler_before_the_analysis() {
     analyzed(&lib, &[(20, 0.0), (4, 0.1)]);
     let net = Saved::default();
     net.replies.lock().unwrap().push(br#"{"subsonic-response":{"status":"ok","version":"1.16.1","similarSongs":{"song":[{"id":"s2"}]}}}"#.to_vec());
-    assert_eq!(more(&seed("remote:subsonic/home/seed", "Seed", "Band", true), &net, &lib, &aimer_alike), ["remote:subsonic/home/s2"]);
-    let found = more(&seed("remote:subsonic/home/seed", "Seed", "Band", true), &Saved::default(), &lib, &aimer_alike);
+    assert_eq!(entries(&seed("remote:subsonic/home/seed", "Seed", "Band", true), &net, &lib, &aimer_alike), ["remote:subsonic/home/s2"]);
+    let found = entries(&seed("remote:subsonic/home/seed", "Seed", "Band", true), &Saved::default(), &lib, &aimer_alike);
     assert_eq!(found, ["/m/kataomoi.flac", "/m/lemon.flac", "/m/so-what.flac"], "none is of its server: Last.fm's, then the analysis'");
 }
 
@@ -278,7 +283,7 @@ fn the_analysis_brings_four_tracks_of_an_artist_and_never_the_same_song() {
     let mut from = seed("/m/brave.flac", "Brave Shine", "Aimer", false);
     from.queued.insert("/m/song-1.flac".into());
     played_lately(&lib, &[102]);
-    let found = more(&from, &Saved::default(), &lib, &nothing_alike);
+    let found = entries(&from, &Saved::default(), &lib, &nothing_alike);
     assert_eq!(found, ["/m/song-3.flac", "/m/song-4.flac", "/m/song-5.flac", "/m/song-6.flac", "/m/lemon.flac"],
         "what is queued or played lately takes no turn, and the seed's other copy stays out");
 }
@@ -293,7 +298,7 @@ fn a_batch_on_a_real_library() {
     for row in lib.rows_by_id(&seeds).unwrap() {
         let path = lib.playable_track_paths(&[row.id]).unwrap().remove(&row.id).unwrap();
         let start = std::time::Instant::now();
-        let found = more(&seed(&path, &row.title, &row.artist, false), &Saved::default(), &lib, &|_, _| None);
+        let found = entries(&seed(&path, &row.title, &row.artist, false), &Saved::default(), &lib, &|_, _| None);
         println!("{} tracks in {:.1} ms", found.len(), start.elapsed().as_secs_f64() * 1000.0);
         assert_eq!(found.len(), BATCH);
     }

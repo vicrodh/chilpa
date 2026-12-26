@@ -4,15 +4,15 @@
 //! scores turned into Chilpa's mood words, tracks that sound like the ones
 //! the listener gave a tag, and another copy of a recording that carries a
 //! tag. Only the ones turned down are kept (`tag_dismissed`), so they do not
-//! come back.
+//! come back. What a copy is, `store::recordings` says.
 
 use super::{marks, TAGGED};
+use crate::store::recordings::{isrc_of, Copy};
 use crate::store::sonic::vector::{centre, dot};
 use crate::store::query::Node;
 use crate::store::{now_unix, Library};
 use rusqlite::{params, params_from_iter};
-use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 /// Chilpa's mood words: the key kept in `tags.word_key`, the name in
 /// English (shown translated) and the score it reads. `mood.party` reads
@@ -51,26 +51,8 @@ struct Centre {
     vector: Vec<f32>,
     members: HashSet<i64>,
     threshold: f32,
-    best: BinaryHeap<Reverse<(Ordered, i64)>>,
-}
-
-#[derive(Clone, Copy)]
-struct Ordered(f32);
-impl PartialEq for Ordered {
-    fn eq(&self, other: &Self) -> bool {
-        self.cmp(other).is_eq()
-    }
-}
-impl Eq for Ordered {}
-impl PartialOrd for Ordered {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-impl Ord for Ordered {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.0.total_cmp(&other.0)
-    }
+    /// How close each track above the threshold is.
+    near: Vec<(f32, i64)>,
 }
 
 impl Library {
@@ -96,9 +78,10 @@ impl Library {
         Ok(out)
     }
 
-    /// Up to `PER_TAG` analyzed tracks per tag that sound like the ones
-    /// carrying it. One pass over the vectors, whatever the number of tags:
-    /// the memory in flight is one vector plus a `PER_TAG` heap per tag.
+    /// Up to `PER_TAG` recordings per tag that sound like the tracks carrying
+    /// it, each by the copy that sounds the closest, and none of which a copy
+    /// carries it already. One pass over the vectors, whatever the number of
+    /// tags, with one of them in memory at a time.
     pub fn similar_suggestions(&self, tags: &[i64]) -> rusqlite::Result<Vec<Suggestion>> {
         let Some(model) = self.sonic_shown()? else { return Ok(Vec::new()) };
         let members = self.tag_members(tags)?;
@@ -114,7 +97,7 @@ impl Library {
             let closeness: Vec<f32> = vectors.iter().map(|(_, v)| dot(v, &centre)).collect();
             let mean = closeness.iter().sum::<f32>() / closeness.len() as f32;
             let spread = (closeness.iter().map(|c| (c - mean).powi(2)).sum::<f32>() / closeness.len() as f32).sqrt();
-            centers.push(Centre { tag: *tag, vector: centre, members: own.clone(), threshold: mean - spread, best: BinaryHeap::new() });
+            centers.push(Centre { tag: *tag, vector: centre, members: own.clone(), threshold: mean - spread, near: Vec::new() });
         }
         if centers.is_empty() {
             return Ok(Vec::new());
@@ -122,26 +105,44 @@ impl Library {
         self.sonic_vectors(&model, |track, vector| {
             for centre in centers.iter_mut().filter(|centre| !centre.members.contains(&track)) {
                 let score = dot(vector, &centre.vector);
-                if score < centre.threshold {
-                    continue;
-                }
-                centre.best.push(Reverse((Ordered(score), track)));
-                if centre.best.len() > PER_TAG {
-                    centre.best.pop();
+                if score >= centre.threshold {
+                    centre.near.push((score, track));
                 }
             }
         })?;
         let mut out = Vec::new();
         for centre in centers {
-            let mut found: Vec<(f32, i64)> = centre.best.into_iter().map(|Reverse((Ordered(score), track))| (score, track)).collect();
-            found.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            let found = self.one_of_each(centre.near, centre.members, PER_TAG)?;
             out.extend(found.into_iter().map(|(score, track)| Suggestion { tag_key: format!("tag:{}", centre.tag), reason: "similar", track, score }));
         }
         Ok(out)
     }
 
+    /// The closest `limit` of these, one of each recording, and none of a
+    /// recording that `taken` holds a copy of.
+    fn one_of_each(&self, mut near: Vec<(f32, i64)>, mut taken: HashSet<i64>, limit: usize) -> rusqlite::Result<Vec<(f32, i64)>> {
+        near.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        let mut out = Vec::new();
+        for (score, track) in near {
+            if out.len() == limit {
+                break;
+            }
+            if taken.contains(&track) {
+                continue;
+            }
+            let copies = self.recording_of(track)?.map(|recording| recording.copies).unwrap_or_default();
+            if !copies.iter().any(|copy| taken.contains(&copy.track)) {
+                out.push((score, track));
+            }
+            taken.extend(copies.iter().map(|copy| copy.track));
+        }
+        Ok(out)
+    }
+
     /// Up to `limit` library tracks that sound like `seeds`, closest first,
-    /// each with the seed it sits nearest to, all heard by one model. `None`
+    /// one of each recording and none of what a seed or an excluded one is a
+    /// copy of. Each comes with the seed it sits nearest to, and all were
+    /// heard by one model. `None`
     /// when fewer than `MIN_MEMBERS` seeds are analyzed: a centre of so few
     /// says nothing. Only tracks a plugin may be given come back
     /// (`library_ids`), inside `within` when there is one.
@@ -153,43 +154,53 @@ impl Library {
         }
         let Some(centre) = centre(known.iter().map(|(_, vector)| vector.as_slice())) else { return Ok(None) };
         let inside: HashSet<i64> = self.library_ids(within)?.into_iter().collect();
-        let own: HashSet<i64> = known.iter().map(|(id, _)| *id).collect();
+        let taken: HashSet<i64> = seeds.iter().chain(exclude).copied().collect();
         let mut near: Vec<(f32, i64)> = Vec::new();
         self.sonic_vectors(&model, |track, vector| {
-            if !own.contains(&track) && !exclude.contains(&track) && inside.contains(&track) {
+            if !taken.contains(&track) && inside.contains(&track) {
                 near.push((dot(vector, &centre), track));
             }
         })?;
-        near.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        near.truncate(limit.max(1));
-        let found: Vec<i64> = near.into_iter().map(|(_, track)| track).collect();
+        let found: Vec<i64> = self.one_of_each(near, taken, limit.max(1))?.into_iter().map(|(_, track)| track).collect();
         let nearest = |vector: &[f32]| known.iter().max_by(|a, b| dot(&a.1, vector).total_cmp(&dot(&b.1, vector))).map_or(0, |(id, _)| *id);
         let found = self.sonic_vectors_of(&model, &found)?.into_iter().map(|(track, vector)| (track, nearest(&vector))).collect();
         Ok(Some((known.len(), found)))
     }
 
-    /// Another copy of a recording that carries a tag, by ISRC or recording
-    /// MBID, that does not carry it yet. Source items count when their ISRC
-    /// was kept.
+    /// The other copies in the library of what carries a tag, when they do
+    /// not carry it yet. Of a source item only its ISRC may be known, not how
+    /// long it lasts, so it counts when a single recording here has that code.
     pub fn recording_suggestions(&self) -> rusqlite::Result<Vec<Suggestion>> {
-        let mut stmt = self.db.prepare(&format!(
-            "WITH tagged(track_id, tag_id) AS ({TAGGED})
-             SELECT DISTINCT x.tag_id, o.id FROM tagged x
-             JOIN tracks s ON s.id = x.track_id
-             JOIN tracks o ON o.id <> s.id AND o.present = 1
-                  AND ((s.isrc IS NOT NULL AND o.isrc = s.isrc)
-                    OR (s.recording_mbid IS NOT NULL AND o.recording_mbid = s.recording_mbid))
-             WHERE NOT EXISTS (SELECT 1 FROM tagged y WHERE y.tag_id = x.tag_id AND y.track_id = o.id)
-             UNION
-             SELECT DISTINCT st.tag_id, o.id FROM source_tags st
-             JOIN tracks o ON o.isrc = st.isrc AND o.present = 1
-             WHERE st.isrc IS NOT NULL
-               AND NOT EXISTS (SELECT 1 FROM tagged y WHERE y.tag_id = st.tag_id AND y.track_id = o.id)"
-        ))?;
-        let rows = stmt.query_map([], |r| {
-            Ok(Suggestion { tag_key: format!("tag:{}", r.get::<_, i64>(0)?), reason: "recording", track: r.get(1)?, score: 1.0 })
-        })?;
-        rows.collect()
+        let mut stmt = self.db.prepare(&format!("SELECT tag_id, track_id FROM ({TAGGED})"))?;
+        let tagged: HashSet<(i64, i64)> = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        let mut stmt = self.db.prepare("SELECT DISTINCT tag_id, isrc FROM source_tags WHERE isrc IS NOT NULL")?;
+        let items: Vec<(i64, String)> = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        if tagged.is_empty() && items.is_empty() {
+            return Ok(Vec::new());
+        }
+        let recordings = self.recordings()?;
+        let mut wanted: HashSet<(i64, i64)> = HashSet::new();
+        let mut want = |tag: i64, copies: &[Copy]| wanted.extend(copies.iter().map(|copy| (tag, copy.track)).filter(|of| !tagged.contains(of)));
+        for (tag, track) in &tagged {
+            want(*tag, recordings.copies(recordings.of(*track)));
+        }
+        let mut coded = self.db.prepare("SELECT id FROM tracks WHERE isrc IS NOT NULL AND upper(replace(replace(isrc, '-', ''), ' ', '')) = ?1")?;
+        for (tag, isrc) in &items {
+            let Some(isrc) = isrc_of(isrc) else { continue };
+            let coded: HashSet<_> = coded.query_map([isrc], |r| r.get(0))?.map(|id| id.map(|id| recordings.of(id))).collect::<rusqlite::Result<_>>()?;
+            if let [one] = coded.into_iter().collect::<Vec<_>>()[..] {
+                want(*tag, recordings.copies(one));
+            }
+        }
+        let mut present = self.db.prepare("SELECT 1 FROM tracks WHERE id = ?1 AND present = 1")?;
+        let mut out = Vec::new();
+        for (tag, track) in wanted {
+            if present.exists([track])? {
+                out.push(Suggestion { tag_key: format!("tag:{tag}"), reason: "recording", track, score: 1.0 });
+            }
+        }
+        out.sort_unstable_by(|a, b| a.tag_key.cmp(&b.tag_key).then(a.track.cmp(&b.track)));
+        Ok(out)
     }
 
     /// The suggestions the listener turned down, as (tag key, target).

@@ -345,3 +345,43 @@ fn tags_go_to_a_file_and_back() {
     assert_eq!(to.tag_lists().unwrap().len(), 1);
     assert!(to.import_tags(&serde_json::json!({"tags": []})).is_err(), "not a tags file");
 }
+
+/// 2 and N4: another copy of what carries the tag is not a find, and of the
+/// copies of one recording one is enough.
+#[test]
+fn what_sounds_like_a_tag_is_offered_once_whatever_its_copies() {
+    let lib = library();
+    for id in 1..=20 {
+        track(&lib, id, None, "A", 1000);
+        assert!(lib.hear_now(id, &crate::store::sonic::Model::new("a", 1), [0.1; 6], &vector(if id <= 12 { 0 } else { 5 }, 0.01 * (id % 3) as f32)).unwrap());
+    }
+    lib.db.execute_batch("UPDATE tracks SET title = 'T1' WHERE id = 7; UPDATE tracks SET title = 'T9' WHERE id IN (10, 11)").unwrap();
+    let night = lib.create_tag("Night", "mine").unwrap();
+    lib.tag_tracks(night, &[1, 2, 3, 4, 5, 6], true, "hand").unwrap();
+    let mut offered: Vec<i64> = lib.similar_suggestions(&[night]).unwrap().iter().map(|s| s.track).collect();
+    offered.sort_unstable();
+    assert_eq!(offered.len(), 3, "one of 9, 10 and 11, and not 7: {offered:?}");
+    assert!(offered.contains(&8) && offered.contains(&12), "{offered:?}");
+}
+
+/// 2: one code on two songs, or none that is one, joins nothing.
+#[test]
+fn a_code_alone_does_not_make_another_copy() {
+    let lib = library();
+    for (id, ms) in [(10, 100_000), (11, 101_000), (12, 300_000), (13, 50_000), (14, 51_000)] {
+        track(&lib, id, None, "A", ms);
+    }
+    lib.db.execute_batch("UPDATE tracks SET isrc = 'USAAA0000001' WHERE id IN (10, 11, 12); UPDATE tracks SET isrc = 'PMEDIA' WHERE id IN (13, 14)").unwrap();
+    let offered = || lib.recording_suggestions().unwrap().into_iter().map(|s| (s.tag_key, s.track)).collect::<Vec<_>>();
+    let night = lib.create_tag("Night", "mine").unwrap();
+    lib.tag_tracks(night, &[10, 13], true, "hand").unwrap();
+    assert_eq!(offered(), [(format!("tag:{night}"), 11)]);
+    lib.tag_tracks(night, &[10, 13], false, "hand").unwrap();
+    let item = |identity: &'static str, isrc: &'static str| SourceItem { source: "p", kind: "track", identity, isrc: Some(isrc) };
+    lib.tag_source_items(night, &[item("s", "USAAA0000001"), item("t", "PMEDIA")], true, "hand").unwrap();
+    assert_eq!(offered(), [], "it may be any of the two songs");
+    lib.db.execute("UPDATE tracks SET isrc = NULL WHERE id = 12", []).unwrap();
+    assert_eq!(offered(), [(format!("tag:{night}"), 10), (format!("tag:{night}"), 11)]);
+    lib.db.execute("UPDATE tracks SET isrc = 'us-aaa-00-00001' WHERE id = 11", []).unwrap();
+    assert_eq!(offered().len(), 2, "however it is written");
+}
