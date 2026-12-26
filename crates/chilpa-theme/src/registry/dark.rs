@@ -200,6 +200,40 @@ pub(super) fn catppuccin_macchiato() -> ThemeColors {
     s.build(bg_is_light(s.bg_primary))
 }
 
+/// Gruvbox Dark: warm retro charcoal surfaces (`#282828` to `#504945`), cream
+/// foregrounds (`#ebdbb2` down to `#7c6f64`), bright orange accent (`#fe8019`)
+/// with golden hover (`#fabd2f`) and deeper pressed (`#d65d0e`) states, and
+/// Gruvbox red, yellow and green status hues.
+pub(super) fn gruvbox_dark() -> ThemeColors {
+    let s = StdSpec {
+        bg_primary: Rgba::rgb(0x28, 0x28, 0x28),
+        bg_secondary: Rgba::rgb(0x32, 0x30, 0x2f),
+        bg_tertiary: Rgba::rgb(0x3c, 0x38, 0x36),
+        bg_hover: Rgba::rgb(0x50, 0x49, 0x45),
+        text_primary: Rgba::rgb(0xeb, 0xdb, 0xb2),
+        text_secondary: Rgba::rgb(0xd5, 0xc4, 0xa1),
+        text_muted: Rgba::rgb(0xa8, 0x99, 0x84),
+        text_disabled: Rgba::rgb(0x7c, 0x6f, 0x64),
+        accent: Rgba::rgb(0xfe, 0x80, 0x19),
+        accent_hover: Rgba::rgb(0xfa, 0xbd, 0x2f),
+        accent_pressed: Rgba::rgb(0xd6, 0x5d, 0x0e),
+        accent_text: Rgba::rgb(0x1d, 0x20, 0x21),
+        danger: Rgba::rgb(0xfb, 0x49, 0x34),
+        warning: Rgba::rgb(0xfa, 0xbd, 0x2f),
+        border_subtle: Rgba::rgb(0x50, 0x49, 0x45),
+        border_strong: Rgba::rgb(0x66, 0x5c, 0x54),
+        ..Default::default()
+    };
+    let success = Rgba::rgb(0xb8, 0xbb, 0x26);
+    ThemeColors {
+        success,
+        success_bg: with_alpha(success, StdSpec::TINT_BG),
+        success_border: with_alpha(success, StdSpec::TINT_BORDER),
+        success_hover: with_alpha(success, StdSpec::TINT_HOVER),
+        ..s.build(bg_is_light(s.bg_primary))
+    }
+}
+
 /// breeze-dark — OMITS the danger/warning families AND the alpha scale →
 /// inherits them from `:root` Dark. We materialize the inherited danger/warning
 /// hues (red `#ef4444`, amber `#fbbf24`) explicitly.
