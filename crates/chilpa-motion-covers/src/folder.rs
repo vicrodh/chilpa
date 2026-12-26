@@ -1,12 +1,11 @@
 //! The moving covers a record's folder has.
-use crate::{probe, Kind, Motion};
+use crate::{probe_within, Allowance, Kind, Motion};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 /// Names a moving cover goes by, the likeliest first.
 const NAMES: [&str; 5] = ["cover", "folder", "front", "album", "motion"];
 const FRAMES: [&str; 2] = ["webp", "gif"];
-/// Entries of a folder looked at.
-const MAX_ENTRIES: usize = 4_096;
 
 /// What was found: one kept as frames, and one played as video. A folder may
 /// have both, and each place that shows a cover takes the one it can afford.
@@ -18,9 +17,11 @@ pub struct Beside {
 
 /// The moving covers directly in `folder`. A still `cover.webp` is not one.
 pub fn beside(folder: &Path) -> Beside {
+    let mut allowance = Allowance::new();
+    let until = allowance.until;
     let Ok(entries) = std::fs::read_dir(folder) else { return Beside::default() };
     let mut named: Vec<(usize, usize, PathBuf)> = entries
-        .take(MAX_ENTRIES)
+        .take_while(|_| Instant::now() < until)
         .flatten()
         .filter_map(|entry| {
             let path = entry.path();
@@ -33,8 +34,15 @@ pub fn beside(folder: &Path) -> Beside {
         .collect();
     named.sort();
     let mut found = Beside::default();
-    for (_, _, path) in named {
-        let Some(motion) = probe(&path) else { continue };
+    for (_, format, path) in named {
+        let filled = if format == FRAMES.len() { found.video.is_some() } else { found.frames.is_some() };
+        if filled {
+            continue;
+        }
+        if allowance.spent() {
+            break;
+        }
+        let Some(motion) = probe_within(&path, &mut allowance) else { continue };
         let place = if motion.kind == Kind::Mp4 { &mut found.video } else { &mut found.frames };
         place.get_or_insert((path, motion));
     }
