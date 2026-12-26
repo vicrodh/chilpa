@@ -22,8 +22,6 @@ QtObject {
     property var creditDocuments: ({})
     function creditDocument(id, path, rev) { return JSON.stringify(creditDocuments[path] || creditDocuments[id] || {}) }
     function artistKey(id, path) { return "" }
-    property var trackArtists: ({})
-    function trackArtist(path, credit) { return trackArtists[path] || "" }
     function artistLink(id, name) { return JSON.stringify(AlbumActions.artistDestination.key ? AlbumActions.artistDestination : {target:"artist",key:name}) }
     function trackArt(id, rev) { return "" }
     function cardHeader(id, rev) { return card(id, rev) }

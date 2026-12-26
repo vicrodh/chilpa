@@ -68,7 +68,6 @@ TitledFlow {
         function positionAt(row, mode) {}
         ViCursor { ratings: Ratings; id: sampleCursor; host: cursorSample; view: sampleRows; menu: null }
         TrackListViewport { id: sampleViewport; model: cursorSample.model; view: sampleRows }
-        TrackReveal { host: cursorSample; view: sampleRows }
         Column {
             id: sampleRows
             property int count: 3

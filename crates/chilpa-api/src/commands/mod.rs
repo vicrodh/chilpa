@@ -251,7 +251,7 @@ impl Chilpa {
             }
         }
         if line.name == "go"
-            && ((arg == "album" && self.now.album_id == 0)
+            && ((arg == "album" && self.now.album_id == 0 && self.playing_media_parent().is_none())
                 || (arg == "artist" && self.now.artist.is_empty())
                 || (arg == "source" && self.playing_origin().is_none()))
         {
