@@ -1,0 +1,4 @@
+module app.chilpa.details
+singleton Details 1.0 Details.qml
+AlbumDetails 1.0 AlbumDetails.qml
+singleton DetailsRecords 1.0 DetailsRecords.qml

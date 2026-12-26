@@ -1,7 +1,9 @@
 import QtQuick
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/TextLinks.js" as TextLinks
 import app.chilpa
+import app.chilpa.details
 import app.chilpa.kit
+import "qrc:/qt/qml/app/chilpa/details/qml/Components"
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -94,10 +96,11 @@ Column {
                 explicitContent: header.info.kind === "album" && (header.record ? header.record.explicitContent === true : header.info.explicit === true)
                 font.pointSize: Type.display; font.weight: Type.bold; color: header.contrasted ? Theme.color.backdropText : Theme.color.textPrimary
             }
-            AlbumArtistLine {
-                width: parent.width; visible: header.cardId !== 0; albumId: header.cardId; contrasted: header.contrasted; color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary
-                document: header.record && header.record.artistInformation !== undefined ? JSON.parse(header.record.artistInformation || "{}")
-                    : albumId ? JSON.parse(AlbumActions.artistInformation(albumId, Library.contentRev + Library.remoteRev) || "{}") : ({})
+            PeopleLine {
+                width: parent.width; visible: header.cardId !== 0; contrasted: header.contrasted; color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary
+                people: header.record && header.record.artistInformation !== undefined ? JSON.parse(header.record.artistInformation || "{}")
+                    : header.cardId ? JSON.parse(AlbumActions.artistInformation(header.cardId, Library.contentRev + Library.remoteRev) || "{}") : ({})
+                onMore: Details.show()
             }
             Text {
                 visible: header.cardId === 0 && !!header.info.artist; text: header.info.artist || ""; textFormat: Text.PlainText

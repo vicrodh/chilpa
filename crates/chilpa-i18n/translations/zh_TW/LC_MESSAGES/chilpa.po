@@ -3510,6 +3510,9 @@ msgstr "匯出…"
 msgid "External JSON supports peak and shelf EQ bands. Pass-filter gain semantics are not transferable."
 msgstr "外部 JSON 支援峰值（Peak）與高架（Shelf）EQ 頻段。通帶／高通／低通濾波器的增益語意無法轉換。"
 
+msgid "External links"
+msgstr "外部連結"
+
 msgid "Extra controls"
 msgstr "額外控制項"
 
@@ -5946,6 +5949,9 @@ msgstr "此來源無可用的首頁模組。"
 
 msgid "No active parametric EQ filters were found."
 msgstr "未找到啟用的參數化 EQ 濾波器。"
+
+msgid "No album details to show."
+msgstr "沒有可顯示的專輯詳細資訊。"
 
 msgid "No album has been removed."
 msgstr "尚未移除任何專輯。"

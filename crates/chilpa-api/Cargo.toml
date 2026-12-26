@@ -41,6 +41,7 @@ chilpa-metadata-form.workspace = true
 chilpa-discord.workspace = true
 # The classical side of a library, by period and by instrument.
 chilpa-repertoire.workspace = true
+chilpa-album-details.workspace = true
 # The portrait of an artist and the picture behind a person's page; this
 # crate lends them the network.
 chilpa-portraits.workspace = true

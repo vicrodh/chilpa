@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa
+import app.chilpa.details
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Screens"
@@ -41,6 +42,25 @@ TestCase {
         screen.albumId = 42
         compare(field.text, "")
         tryCompare(rows, "key", "")
+    }
+    // The details follow the edition or copy the page shows, only while they
+    // are open and the page is the one on screen.
+    function test_the_details_are_told_what_the_page_shows() {
+        const detail = findChild(screen, "albumChips").parent.parent.detail
+        const kept = detail.selectedId
+        detail.selectedId = 11
+        compare(Details.shown, 0, "closed, nothing is told")
+        Details.open = true
+        compare(Details.shown, 11)
+        detail.selectedId = 12
+        compare(Details.shown, 12)
+        screen.visible = false
+        detail.selectedId = 13
+        compare(Details.shown, 12, "a page behind another says nothing")
+        screen.visible = true
+        compare(Details.shown, 13)
+        Details.open = false; Details.shown = 0
+        detail.selectedId = kept
     }
     // The search sits at the right end of the header's buttons, and the
     // record's tags among the header's chips.

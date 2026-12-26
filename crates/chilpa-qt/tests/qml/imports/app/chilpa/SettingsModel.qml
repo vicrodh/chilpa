@@ -17,6 +17,7 @@ QtObject {
     property bool lyricsOpen: false
     property bool lyricsTranslation: false
     property bool queueOpen: false
+    property int queueShare: 0
     property bool extraControls: false
     property string albumHeader: "off"
     property string density: "compact"

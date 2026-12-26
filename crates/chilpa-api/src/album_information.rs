@@ -1,4 +1,5 @@
 //! Read-only album information shared by local records and source catalogs.
+mod details;
 mod technical;
 use crate::Chilpa;
 use serde_json::{json, Value};
@@ -49,12 +50,19 @@ impl Chilpa {
     }
 
     pub(crate) fn album_artist_document(&mut self, id: i64, artist: &str, info: &Value, rows: &[crate::TrackRow]) -> Value {
+        let inputs = self.role_inputs(id, rows);
+        self.album_people(artist, info, rows, &inputs).0
+    }
+
+    /// The header's names, and the credits with the roles they were read from.
+    /// Nothing is asked of a source: `inputs` are the `role_inputs` it goes by.
+    fn album_people(&mut self, artist: &str, info: &Value, rows: &[crate::TrackRow], (local, genres, composers): &(Vec<(String, String)>, Vec<String>, Vec<String>)) -> (Value, Value) {
         let catalog = self.catalog.clone();
         let mut info = info.clone();
-        let (local, genres, composers) = self.role_inputs(id, rows);
-        crate::album_roles::lay(&mut info, &local, &genres, &composers);
-        artist_document(artist, &info, rows, |credit| self.credit_names(credit),
-            |path| catalog.track_by_path(path).map(|(track, _)| track.metadata).unwrap_or(Value::Null))
+        crate::album_roles::lay(&mut info, local, genres, composers);
+        let document = artist_document(artist, &info, rows, |credit| self.credit_names(credit),
+            |path| catalog.track_by_path(path).map(|(track, _)| track.metadata).unwrap_or(Value::Null));
+        (document, info["credits"].take())
     }
 
     /// What a list of records shows beside a record's title, as
@@ -125,7 +133,7 @@ impl Chilpa {
             if let Some(copyright) = track["copyright"].as_str() { full.push(copyright.into()); }
         }
         info["copy_credits"] = json!(full.join("\n"));
-        info["external_links"] = external_links(&detail.album.artist, &detail.album.title);
+        info["external_links"] = json!(chilpa_album_details::sites(&detail.album.artist, &detail.album.title));
         info["copy_actions"] = json!([{"text":chilpa_i18n::t("Copy album and artist")},{"text":chilpa_i18n::t("Copy full information")}]);
         info["link_actions"] = json!([{"text":chilpa_i18n::t("Open in browser")},{"text":chilpa_i18n::t("Copy URL to clipboard")}]);
         info.to_string()
@@ -183,6 +191,7 @@ pub(crate) fn artist_document(artist: &str, info: &Value, rows: &[crate::TrackRo
                 if let Some(name) = track["artist"].as_str() { add_artist(&mut artists, person(name, "", info)); }
             }
         }
+        chilpa_album_details::mark_joined(&mut artists, &info["credits"], credit_names);
         let links = linked_names(&artists);
         let html = json!(if chilpa_library::is_various(artist) && !artists.is_empty() { format!("{} ({links})", escape(artist)) } else if artists.is_empty() { escape(artist) } else { links });
         json!({"artist_html":html,"artist_links":artists})
@@ -257,16 +266,6 @@ pub(crate) fn participants(value: &Value, info: &Value) -> Vec<Value> {
         Some(participant)
     }).collect()
 }
-fn external_links(artist: &str, title: &str) -> Value {
-    let query = format!("{artist} {title}");
-    let mut brainz = url::Url::parse("https://musicbrainz.org/search").unwrap();
-    brainz.query_pairs_mut().append_pair("query", &query).append_pair("type", "release").append_pair("method", "indexed");
-    let mut discogs = url::Url::parse("https://www.discogs.com/search/").unwrap();
-    discogs.query_pairs_mut().append_pair("q", &query).append_pair("type", "release");
-    let mut last = url::Url::parse("https://www.last.fm/music/").unwrap();
-    last.path_segments_mut().unwrap().pop_if_empty().push(artist).push(title);
-    json!([{"name":"MusicBrainz","url":brainz.as_str()},{"name":"Discogs","url":discogs.as_str()},{"name":"Last.fm","url":last.as_str()}])
-}
 
 #[cfg(test)]
 mod tests {
@@ -289,13 +288,6 @@ mod tests {
         assert_eq!(artists.len(), 1);
         assert_eq!(linked_names(&artists), "<a href=\"0\">Player &amp; &lt;Band&gt;</a>");
         assert_eq!(artists[0]["target"], "artist");
-    }
-    #[test]
-    fn external_urls_preserve_reserved_characters_in_names() {
-        let links = external_links("AC/DC", "A & B?#");
-        let brainz = url::Url::parse(links[0]["url"].as_str().unwrap()).unwrap();
-        assert_eq!(brainz.query_pairs().find(|(key,_)| key == "query").unwrap().1, "AC/DC A & B?#");
-        assert_eq!(links[2]["url"], "https://www.last.fm/music/AC%2FDC/A%20&%20B%3F%23");
     }
     #[test]
     fn source_information_does_not_require_native_page_capabilities() {

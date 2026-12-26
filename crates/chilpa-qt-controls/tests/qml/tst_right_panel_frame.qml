@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa
+import app.chilpa.details
 import "../../qml/Patterns"
 
 TestCase {
@@ -14,7 +15,7 @@ TestCase {
         id: frame
         x: parent.width - width
         height: parent.height
-        open: SettingsModel.queueOpen || SettingsModel.lyricsOpen
+        open: wanted
     }
 
     Component {
@@ -53,6 +54,7 @@ TestCase {
 
     function cleanup() {
         SettingsModel.queueOpen = false
+        Details.open = false
         tryCompare(frame, "width", 0)
     }
 
@@ -64,6 +66,19 @@ TestCase {
         compare(panel.width, frame.settled)
         tryCompare(frame, "width", 0)
         compare(panel.visible, false)
+    }
+
+    function test_the_details_open_the_panel_alone_and_stay_painted_while_it_closes() {
+        const panel = findChild(frame, "rightPanelContent")
+        Details.open = true
+        SettingsModel.queueOpen = false
+        verify(frame.wanted && panel.detailsShown && !panel.queueShown)
+        compare(DetailsRecords.readers, 1)
+        Details.open = false
+        tryVerify(() => frame.moving && frame.width > 0 && frame.width < frame.settled)
+        verify(panel.detailsShown)
+        tryCompare(frame, "width", 0)
+        compare(DetailsRecords.readers, 0, "closed, nothing follows the page")
     }
 
     function test_grip_follows_the_pointer_without_reflowing_the_panel() {

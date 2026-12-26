@@ -1,6 +1,8 @@
 import QtQuick
 import app.chilpa
+import app.chilpa.details
 import app.chilpa.kit
+import "qrc:/qt/qml/app/chilpa/details/qml/Components"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
@@ -83,10 +85,11 @@ Item {
             font.letterSpacing: Type.displayTracking
             color: hero.contrasted ? Theme.color.backdropText : Theme.color.textPrimary
         }
-        AlbumArtistLine {
-            width: parent.width; albumId: hero.detail.selectedId; contrasted: hero.contrasted
-            document: JSON.parse(hero.detail.artistInformation || "{}")
+        PeopleLine {
+            width: parent.width; contrasted: hero.contrasted
+            people: JSON.parse(hero.detail.artistInformation || "{}")
             color: hero.contrasted ? Theme.color.backdropText : Theme.color.textPrimary
+            onMore: Details.show()
         }
         // Songs and length, then the quality after its icon, then the discs.
         Flow {

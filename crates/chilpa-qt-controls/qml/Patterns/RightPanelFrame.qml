@@ -1,5 +1,6 @@
 import QtQuick
 import app.chilpa
+import app.chilpa.details
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
@@ -15,6 +16,9 @@ Item {
     // the way QBZ's panels do; a drag of its grip follows the pointer
     // without the slide.
     property bool open: false
+    // Whether one of its panels is.
+    readonly property bool wanted: any()
+    function any() { return SettingsModel.queueOpen || SettingsModel.lyricsOpen || Details.open }
     property Component mediaContent
     visible: width > 0
     property bool dragging: false
@@ -32,10 +36,13 @@ Item {
 
     property bool queueShown: false
     property bool lyricsShown: false
+    property bool detailsShown: false
     function updateSections() {
-        if (!open || (!SettingsModel.queueOpen && !SettingsModel.lyricsOpen)) return
+        // Asked and not read from `wanted`, which may still be to follow.
+        if (!open || !any()) return
         queueShown = SettingsModel.queueOpen
         lyricsShown = SettingsModel.lyricsOpen
+        detailsShown = Details.open
         panel.need()
     }
     onOpenChanged: updateSections()
@@ -45,6 +52,7 @@ Item {
         function onQueueOpenChanged() { frame.updateSections() }
         function onLyricsOpenChanged() { frame.updateSections() }
     }
+    Connections { target: Details; function onOpenChanged() { frame.updateSections() } }
 
     Shadow {
         visible: !frame.moving
@@ -67,7 +75,7 @@ Item {
             color: panel.item ? panel.item.color : "transparent"
         }
 
-        // Built the first time the queue or the lyrics open.
+        // Built the first time one of them opens.
         Deferred {
             id: panel
             width: frame.settled
@@ -76,6 +84,7 @@ Item {
                 objectName: "rightPanelContent"
                 queueShown: frame.queueShown
                 lyricsShown: frame.lyricsShown
+                detailsShown: frame.detailsShown
                 mediaContent: frame.mediaContent
             }
         }

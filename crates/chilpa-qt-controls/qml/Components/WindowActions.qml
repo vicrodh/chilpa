@@ -1,6 +1,7 @@
 import QtQuick
 import app.chilpa
 import app.chilpa.controls
+import app.chilpa.details
 
 // Menu items, shortcuts and command lines share this action dispatcher.
 QtObject {
@@ -83,6 +84,7 @@ QtObject {
             else SettingsModel.queueOpen = args.argument !== undefined ? true : !SettingsModel.queueOpen
             break
         case "ui.lyrics": SettingsModel.lyricsOpen = !SettingsModel.lyricsOpen; break
+        case "ui.details": Details.open = !Details.open; break
         case "ui.escape": if (SettingsModel.queueOpen) SettingsModel.queueOpen = false; break
         case "ui.showShortcuts": sheet.need().open(); break
         case "ui.openLink": Hotkeys.linkAsked(); break

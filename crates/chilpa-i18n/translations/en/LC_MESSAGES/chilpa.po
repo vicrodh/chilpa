@@ -3505,6 +3505,9 @@ msgstr "Export…"
 msgid "External JSON supports peak and shelf EQ bands. Pass-filter gain semantics are not transferable."
 msgstr ""
 
+msgid "External links"
+msgstr ""
+
 msgid "Extra controls"
 msgstr ""
 
@@ -5947,6 +5950,9 @@ msgid "No Home modules are available for this source."
 msgstr ""
 
 msgid "No active parametric EQ filters were found."
+msgstr ""
+
+msgid "No album details to show."
 msgstr ""
 
 msgid "No album has been removed."

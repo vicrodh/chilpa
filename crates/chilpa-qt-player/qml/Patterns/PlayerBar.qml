@@ -6,6 +6,7 @@ import "qrc:/qt/qml/app/chilpa/dsp/qml/Components" as DspUi
 import app.chilpa.kit
 import app.chilpa.ambient
 import app.chilpa.controls
+import app.chilpa.details
 import app.chilpa.mini
 import app.chilpa.immersive
 import app.chilpa.waveform
@@ -23,7 +24,7 @@ import "qrc:/qt/qml/app/chilpa/waveform/qml/Components" as Wave
 Item {
     id: bar
 
-    // The queue and the lyrics are set aside by the screen (the metadata
+    // The panels on the right are set aside by the screen (the metadata
     // editor). Their buttons then bring the panel back as it was, rather than
     // closing what is not showing.
     property bool panelAside: false
@@ -36,6 +37,8 @@ Item {
     function reveal(which) {
         if (which === "queue")
             SettingsModel.queueOpen = true
+        else if (which === "details")
+            Details.open = true
         else
             SettingsModel.lyricsOpen = true
         showPanel()
@@ -233,6 +236,18 @@ Item {
         }
         DspUi.DspControl {}
         IconButton {
+            id: detailsButton
+            objectName: "playerDetails"
+            // By the other controls, not by the card as it is: the card gives
+            // this button its room, so asking it would turn it off and on.
+            readonly property real others: actions.children.reduce((sum, item) => sum + (item !== detailsButton && item.visible ? item.width + actions.spacing : 0), 0)
+            visible: bar.width - transport.x - transport.width - lcd.beside * 2 - others - width - actions.anchors.rightMargin >= Metrics.playerCardMin // derived: a gap on each side of the card
+            tip: I18n.tr("Details", I18n.rev)
+            glyph: Icons.user
+            checked: Details.open && !bar.panelAside
+            onClicked: bar.panelAside ? bar.reveal("details") : Details.open = !Details.open
+        }
+        IconButton {
             tip: I18n.tr("Lyrics", I18n.rev)
             glyph: Icons.quote
             checked: SettingsModel.lyricsOpen && !bar.panelAside
@@ -257,10 +272,11 @@ Item {
     PlayerLcd {
         id: lcd
         tall: bar.tall
+        readonly property int beside: bar.docked ? Metrics.modalInset : Metrics.gap10
         anchors.left: transport.right
-        anchors.leftMargin: bar.docked ? Metrics.modalInset : Metrics.gap10
+        anchors.leftMargin: beside
         anchors.right: actions.left
-        anchors.rightMargin: bar.docked ? Metrics.modalInset : Metrics.gap10
+        anchors.rightMargin: beside
         anchors.verticalCenter: body.verticalCenter
         showTimes: bar.width >= Metrics.playerNoTimes
     }

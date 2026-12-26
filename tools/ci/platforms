@@ -33,6 +33,7 @@ ENGINE = [
     "chilpa-auth",
     "chilpa-meta",
     "chilpa-repertoire",
+    "chilpa-album-details",
     "chilpa-backdrops",
     "chilpa-portraits",
     "chilpa-label-logos",

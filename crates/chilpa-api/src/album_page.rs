@@ -32,13 +32,7 @@ impl Reader {
             let heading = crate::album_versions::heading(&detail, &crate::format::span(detail.duration_ms),
                 self.lib.album_release_date(id).ok().flatten(), chilpa_i18n::t("Album").to_uppercase(), String::new());
             let (artist_information, genre_links) = if credits {
-                let mut info = serde_json::json!({"track_credits": rows.iter().map(|row| serde_json::json!({"artist":row.artist})).collect::<Vec<_>>()});
-                let (roles, genres, composers) = crate::album_roles::local_inputs(&self.lib, id);
-                crate::album_roles::lay(&mut info, &roles, &genres, &composers);
-                let artists = crate::album_information::artist_document(&detail.album.artist, &info, &rows,
-                    |credit| self.lib.credit_names(credit).unwrap_or_else(|_| vec![credit.to_string()]),
-                    |path| self.catalog.as_ref().and_then(|catalog| catalog.track_by_path(path)).map(|(track, _)| track.metadata).unwrap_or(serde_json::Value::Null));
-                (artists.to_string(), self.album_genre_links(id).to_string())
+                (self.album_people(id, &detail.album.artist, &rows).0.to_string(), self.album_genre_links(id).to_string())
             } else { Default::default() };
             let versions = crate::album_versions::version_labels(self.lib.version_catalog().ok()?.choices(id));
             let discs = if crate::discs::several(&rows) { self.lib.album_discs(id).ok()? } else { Vec::new() };

@@ -3,6 +3,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.artwork
+import app.chilpa.details
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
@@ -60,6 +61,8 @@ Item {
         contentRev: Library.contentRev + I18n.rev
         remoteRev: Library.remoteRev + Library.remoteArtRev
     }
+    // The details panel follows the edition or copy this page shows.
+    Binding { target: Details; property: "shown"; when: Details.open && page.visible; value: detail.selectedId; restoreMode: Binding.RestoreNone }
     TrackListModel {
         id: tracks
         objectName: "albumTracks"
