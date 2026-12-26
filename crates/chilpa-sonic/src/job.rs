@@ -76,8 +76,8 @@ impl Pace {
 pub struct Ask {
     pub scope: Scope,
     pub pace: Pace,
-    /// Goes on with the last pass if Chilpa was closed on it or it could not
-    /// go on, with the folder it was for, and does nothing otherwise: one the
+    /// Goes on with the first that was asked for and did not end, whatever
+    /// the scope here says, and does nothing when there is none. One the
     /// listener stopped waits for them.
     pub resume: bool,
 }
@@ -100,8 +100,9 @@ pub enum Progress {
 pub struct Job {
     events: Receiver<Progress>,
     cancel: Arc<AtomicBool>,
-    /// Nobody waits for this pass any more: Chilpa is closing.
-    abandoned: Arc<AtomicBool>,
+    /// It leaves to go on another time: something else goes first, or Chilpa
+    /// is closing.
+    interrupted: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     run_id: Arc<AtomicI64>,
 }
@@ -139,7 +140,7 @@ struct Pass {
     patience: Duration,
     sender: Sender<Progress>,
     cancel: Arc<AtomicBool>,
-    abandoned: Arc<AtomicBool>,
+    interrupted: Arc<AtomicBool>,
     run_id: Arc<AtomicI64>,
 }
 
@@ -193,7 +194,7 @@ impl Job {
     fn start_with(db_path: PathBuf, ask: Ask, analyzer: Box<dyn Analyzer>, excerpt: Excerpt, patience: Duration) -> Self {
         let (sender, events) = channel();
         let cancel = Arc::new(AtomicBool::new(false));
-        let abandoned = Arc::new(AtomicBool::new(false));
+        let interrupted = Arc::new(AtomicBool::new(false));
         let run_id = Arc::new(AtomicI64::new(0));
         let pass = Pass {
             db_path,
@@ -203,7 +204,7 @@ impl Job {
             patience,
             sender,
             cancel: cancel.clone(),
-            abandoned: abandoned.clone(),
+            interrupted: interrupted.clone(),
             run_id: run_id.clone(),
         };
         let thread = std::thread::Builder::new()
@@ -213,7 +214,7 @@ impl Job {
                 pass.say(ended);
             })
             .expect("the mood analysis thread starts");
-        Self { events, cancel, abandoned, thread: Some(thread), run_id }
+        Self { events, cancel, interrupted, thread: Some(thread), run_id }
     }
 
     pub fn poll(&self) -> Vec<Progress> {
@@ -225,6 +226,12 @@ impl Job {
         self.cancel.store(true, Ordering::Relaxed);
     }
 
+    /// Stops it the same, to go on by itself another time.
+    pub fn interrupt(&self) {
+        self.interrupted.store(true, Ordering::Relaxed);
+        self.cancel();
+    }
+
     /// The pass in the analysis history, 0 until it begins.
     pub fn run_id(&self) -> i64 {
         self.run_id.load(Ordering::Acquire)
@@ -233,8 +240,7 @@ impl Job {
 
 impl Drop for Job {
     fn drop(&mut self) {
-        self.abandoned.store(true, Ordering::Relaxed);
-        self.cancel();
+        self.interrupt();
         let Some(thread) = self.thread.take() else { return };
         let limit = Instant::now() + LEAVE;
         while !thread.is_finished() && Instant::now() < limit {
@@ -282,33 +288,51 @@ impl Pass {
     }
 
     fn run(&self) -> Progress {
-        let mut scope = self.ask.scope.clone();
-        let opened = if self.ask.resume {
-            // Looked at before the analyzer is asked anything, for most times
-            // there is nothing to go on with.
-            let library = match Library::open(&self.db_path) {
-                Ok(library) => library,
-                Err(error) => return Progress::Failed(error.to_string()),
-            };
-            match library.last_analysis_run(ANALYZER) {
-                Ok(Some((state, folder, _))) if matches!(state.as_str(), "running" | "interrupted" | "failed") => scope.folder = folder,
-                _ => {
-                    match moods::settle_first(&library) {
-                        Ok(true) => self.say(Progress::Moods),
-                        Ok(false) => {}
-                        Err(error) => eprintln!("chilpa-sonic: the first moods were not worked out: {error}"),
-                    }
-                    return Progress::NothingToResume;
-                }
-            }
-            Some(library)
-        } else {
-            None
+        let library = match Library::open(&self.db_path) {
+            Ok(library) => library,
+            Err(error) => return Progress::Failed(error.to_string()),
         };
+        let asked = if self.ask.resume {
+            self.left(&library)
+        } else {
+            // Before anything else, so that it is still wanted if Chilpa is
+            // closed or the analyzer cannot work.
+            keep(|| library.ask_sonic_pass(&self.ask.scope)).map(|()| Some(self.ask.scope.clone()))
+        };
+        let scope = match asked {
+            Ok(Some(scope)) => scope,
+            Ok(None) => return Progress::NothingToResume,
+            Err(error) => return Progress::Failed(unusable(&error)),
+        };
+        let said = self.prepare(&library, &scope);
+        let noted = match &said {
+            Progress::Cancelled if !self.interrupted.load(Ordering::Relaxed) => keep(|| library.pause_sonic_pass(&scope)),
+            Progress::Done { .. } => keep(|| library.end_sonic_pass(&scope)),
+            _ => Ok(()),
+        };
+        if let Err(error) = noted {
+            eprintln!("chilpa-sonic: how the pass ended was not written: {error}");
+        }
+        said
+    }
+
+    /// What was asked for and did not end, for a pass that goes on. The moods
+    /// a library has none of yet are worked out first: that needs no
+    /// analyzer.
+    fn left(&self, library: &Library) -> rusqlite::Result<Option<Scope>> {
+        match moods::settle_first(library) {
+            Ok(true) => self.say(Progress::Moods),
+            Ok(false) => {}
+            Err(error) => eprintln!("chilpa-sonic: the first moods were not worked out: {error}"),
+        }
+        Ok(library.sonic_passes()?.into_iter().find(|asked| !asked.paused).map(|asked| asked.scope))
+    }
+
+    fn prepare(&self, library: &Library, scope: &Scope) -> Progress {
         let status = match self.answers() {
             Ok(status) if status.readiness.is_ready() => status,
             Err(Stop::Cancelled) => return Progress::Cancelled,
-            // Nobody asked for this pass, so nobody is told it cannot be.
+            // Nobody asked for this pass now, so nobody is told it cannot be.
             _ if self.ask.resume => return Progress::NothingToResume,
             Ok(status) if status.readiness == Readiness::Off => return Progress::Skipped,
             Ok(status) => return Progress::Failed(status.readiness.reason()),
@@ -317,11 +341,7 @@ impl Pass {
         let Some(model) = status.model() else {
             return Progress::Failed("The analyzer did not report a model version.".into());
         };
-        let library = match opened.map_or_else(|| Library::open(&self.db_path), Ok) {
-            Ok(library) => library,
-            Err(error) => return Progress::Failed(error.to_string()),
-        };
-        self.go(&library, &scope, model, self.ask.pace.tracks().min(status.concurrency))
+        self.go(library, scope, model, self.ask.pace.tracks().min(status.concurrency))
             .unwrap_or_else(|error| Progress::Failed(unusable(&error)))
     }
 
@@ -620,13 +640,13 @@ impl Pass {
     }
 
     fn end(&self, mut going: Going, stop: Option<Stop>) -> Progress {
-        let abandoned = self.abandoned.load(Ordering::Relaxed);
-        if !abandoned && !matches!(stop, Some(Stop::Library(_))) {
+        let interrupted = self.interrupted.load(Ordering::Relaxed);
+        if !interrupted && !matches!(stop, Some(Stop::Library(_))) {
             self.round(&mut going);
         }
         let (state, reason, said) = match stop {
             None => ("completed", String::new(), Progress::Done { analyzed: going.analyzed, failed: going.failed }),
-            Some(Stop::Cancelled) if abandoned => ("interrupted", String::new(), Progress::Cancelled),
+            Some(Stop::Cancelled) if interrupted => ("interrupted", String::new(), Progress::Cancelled),
             Some(Stop::Cancelled) => ("cancelled", String::new(), Progress::Cancelled),
             Some(Stop::Because(reason) | Stop::Library(reason)) => ("failed", reason.clone(), Progress::Failed(reason)),
         };
@@ -672,6 +692,8 @@ fn broke(panic: &(dyn Any + Send)) -> String {
 #[cfg(test)]
 mod line_tests;
 #[cfg(test)]
+mod pass_tests;
+#[cfg(test)]
 mod refusal_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

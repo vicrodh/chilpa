@@ -32,9 +32,9 @@ pub struct AnalysisStatus {
     pub mood_done: bool,
     /// Mood analysis is running or supplied the latest analysis result.
     pub mood_requested: bool,
-    /// Asked for while a scan runs, for that folder: it starts when the scan
-    /// ends.
-    pub waiting: Option<String>,
+    /// Folders to be analyzed when what goes first ends: a scan, or the
+    /// analysis of another one.
+    pub waiting: Vec<String>,
     /// How many people were looked at for a picture, of how many, while the
     /// search that goes with an analysis runs. It can outlive the analysis.
     pub pictures: Option<(usize, usize)>,
@@ -42,7 +42,7 @@ pub struct AnalysisStatus {
 
 impl AnalysisStatus {
     /// Whether anything of it runs or waits: the audio or the pictures.
-    pub fn going(&self) -> bool { self.running || self.waiting.is_some() || self.pictures.is_some() }
+    pub fn going(&self) -> bool { self.running || !self.waiting.is_empty() || self.pictures.is_some() }
 }
 
 impl Chilpa {
@@ -52,7 +52,8 @@ impl Chilpa {
         self.analysis_status();
         let status = &self.analysis_status;
         let wait = std::time::Duration::from_millis(if status.running { 250 } else { 2_000 });
-        AnalysisLook { ended: heard && !status.running, again: status.going().then_some(wait) }
+        let going = status.going() || self.moods.desk.doing() != chilpa_sonic::Doing::Nothing;
+        AnalysisLook { ended: heard && !status.running, again: going.then_some(wait) }
     }
 
     /// A read-only, paged inventory of local tracks and their stored analyses.
@@ -63,7 +64,7 @@ impl Chilpa {
     pub fn analysis_inventory_for_run(&mut self, filter: &str, search: &str, offset: usize, run: i64) -> serde_json::Value {
         let running = self.analysis_status().running;
         let active: Vec<i64> = self.analysis.as_ref().map(|job| job.run_id()).into_iter()
-            .chain(self.moods.run_id()).filter(|id| *id > 0).collect();
+            .chain(self.moods.desk.run_id()).filter(|id| *id > 0).collect();
         let Some(lib) = self.library() else {
             return serde_json::json!({"error": "The library could not be opened."});
         };
@@ -121,10 +122,17 @@ impl Chilpa {
 
     /// The same, only for what is missing under `folder` when one is given.
     pub(crate) fn start_analysis_under(&mut self, folder: Option<String>) {
-        if self.analysis.is_some() || self.moods.running() {
+        if self.analysis.is_some() || self.moods.busy() {
             self.now.error = chilpa_i18n::t("an analysis is already running");
             return;
         }
+        self.start_tempo(folder);
+    }
+
+    /// Starts it when nothing of its kind runs. The Mood pass that runs makes
+    /// way, to go on after it.
+    fn start_tempo(&mut self, folder: Option<String>) {
+        self.moods.desk.make_way();
         self.analysis = Some(chilpa_core::analysis_job::AnalysisJob::start_under(
             chilpa_library::Library::default_path(),
             folder.clone(),
@@ -134,28 +142,41 @@ impl Chilpa {
         let looking = self.picture_sweep.as_ref().is_some_and(|sweep| sweep.progress().running);
         self.picture_sweep = crate::portraits::sweep(folder.clone().filter(|_| !looking));
         self.analysis_folder = folder;
-        self.analysis_status = AnalysisStatus { running: true, ..AnalysisStatus::default() };
+        self.analysis_status = AnalysisStatus { running: true, waiting: self.moods.desk.folders().to_vec(), ..AnalysisStatus::default() };
     }
 
-    /// Analyzes what `folder` holds once the scan that runs now ends, or at
-    /// once when none runs: a folder just added is read first, and nothing
-    /// else of the library is analyzed with it.
+    /// Analyzes what `folder` holds, and nothing else of the library with it,
+    /// before anything else: once the scan that runs ends, which reads it
+    /// first, or the analysis of a folder that came before.
     pub fn analyze_after_scan(&mut self, folder: &str) {
-        if self.scan.is_some() && self.analysis.is_none() {
-            self.analysis_status.waiting = Some(folder.to_owned());
-        } else {
-            self.start_analysis_under(Some(folder.to_owned()));
-        }
+        self.moods.desk.add_folder(folder);
+        self.advance_folders();
     }
 
-    /// Asks the analysis to stop, or not to start after the scan.
-    pub fn cancel_analysis(&mut self) {
-        self.analysis_status.waiting = None;
-        self.picture_sweep = None;
-        if let Some(j) = &self.analysis {
-            j.cancel();
+    /// Starts the analysis of the next folder that waits, when it can.
+    pub(crate) fn advance_folders(&mut self) {
+        let free = self.scan.is_none() && self.analysis.is_none();
+        if let Some(folder) = self.moods.desk.next_folder(free) {
+            self.start_tempo(Some(folder));
         }
-        self.moods.cancel();
+        self.analysis_status.waiting = self.moods.desk.folders().to_vec();
+    }
+
+    /// Lets go of the folders that wait: what was to come first did not end.
+    pub(crate) fn drop_waiting_folders(&mut self) {
+        self.moods.desk.drop_folders();
+        self.analysis_status.waiting.clear();
+    }
+
+    /// Asks the analysis to stop, or not to start after the scan. With the
+    /// tempo analyzed, the Mood pass that made way for it goes on.
+    pub fn cancel_analysis(&mut self) {
+        self.drop_waiting_folders();
+        self.picture_sweep = None;
+        match &self.analysis {
+            Some(job) => job.cancel(),
+            None => self.moods.desk.cancel(),
+        }
     }
 
     /// How the analysis is going.
@@ -199,9 +220,10 @@ impl Chilpa {
             self.analysis = None;
             let folder = self.analysis_folder.take();
             if standard_done && !cancelled {
-                self.start_moods_under(folder);
+                self.follow_with_moods(folder);
             }
         }
+        self.advance_folders();
         self.advance_moods();
         self.analysis_status.pictures = self.picture_sweep.as_ref().map(|sweep| sweep.progress())
             .filter(|progress| progress.running).map(|progress| (progress.done, progress.total));
@@ -251,7 +273,7 @@ impl Chilpa {
     pub(crate) fn library_maintenance(&mut self, key: &str) -> Option<String> {
         match key {
             "library.mood.generate" => {
-                if self.moods.running() && self.analysis_status().running {
+                if self.analysis.is_none() && self.moods.busy() {
                     self.cancel_analysis();
                     Some(String::new())
                 } else if self.analysis.is_some() {

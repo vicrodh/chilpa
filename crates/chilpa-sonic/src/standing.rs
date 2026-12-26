@@ -4,19 +4,19 @@ use crate::Result;
 use chilpa_library::store::sonic::ANALYZER;
 use chilpa_library::Library;
 
-/// What became of the last pass.
+/// How what was asked for stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
-    /// There was none.
+    /// Nothing ever was.
     Never,
     Running,
     /// The listener stopped it: it waits for them.
     Paused,
-    /// Chilpa was closed on it: it goes on by itself the next time.
+    /// It was left in the middle: it goes on by itself.
     Interrupted,
     /// It could not go on, and `reason` says why.
     Stopped,
-    /// It went through everything it was asked for.
+    /// It went through everything.
     Finished,
 }
 
@@ -34,18 +34,17 @@ pub struct Standing {
 
 pub fn progress(library: &Library) -> Result<Standing> {
     let counts = library.sonic_counts(library.sonic_latest()?.as_ref())?;
-    let (state, reason) = match library.last_analysis_run(ANALYZER)? {
-        None => (State::Never, String::new()),
-        Some((state, _, reason)) => (
-            match state.as_str() {
-                "running" => State::Running,
-                "cancelled" => State::Paused,
-                "interrupted" => State::Interrupted,
-                "failed" => State::Stopped,
-                _ => State::Finished,
-            },
-            reason,
-        ),
+    let asked = library.sonic_passes()?;
+    let (last, why) = library.last_analysis_run(ANALYZER)?.map_or_else(Default::default, |(state, _, why)| (state, why));
+    // A pass that ended says nothing of another that did not.
+    let goes_on = asked.iter().any(|asked| !asked.paused);
+    let (state, reason) = match last.as_str() {
+        "running" if goes_on => (State::Running, String::new()),
+        "failed" if goes_on => (State::Stopped, why),
+        _ if goes_on => (State::Interrupted, String::new()),
+        _ if !asked.is_empty() => (State::Paused, String::new()),
+        "" => (State::Never, String::new()),
+        _ => (State::Finished, String::new()),
     };
     Ok(Standing { state, reason, done: counts.done, given_up: counts.given_up, total: counts.total, on_servers: counts.on_servers })
 }

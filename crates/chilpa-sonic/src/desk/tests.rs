@@ -1,0 +1,151 @@
+use super::*;
+use crate::job::tests::{analyzed, fake, gated, library, sound, Answer, Fake};
+use crate::{progress, State};
+use chilpa_library::Library;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+const NOTHING: Doing = Doing::Nothing;
+
+fn under(folder: &Path) -> Scope {
+    Scope { folder: Some(folder.to_str().unwrap().into()), only_played: false }
+}
+
+fn start(path: &Path, analyzer: Fake) -> impl FnOnce(Ask) -> Job {
+    let path = path.to_path_buf();
+    move |ask| Job::start(path, ask, analyzer, sound)
+}
+
+fn hears() -> Fake {
+    fake(|_, _| Answer::Hears)
+}
+
+/// Nobody comes back from there.
+fn away() -> Fake {
+    let away = hears();
+    *away.away.lock().unwrap() = usize::MAX;
+    away
+}
+
+/// Follows it, free, until it has nothing to do or `until` says so. Gives how
+/// each pass ended.
+fn follow(desk: &mut Desk, path: &Path, until: impl Fn(&Desk) -> bool) -> Vec<String> {
+    let limit = Instant::now() + Duration::from_secs(30);
+    let mut ended = Vec::new();
+    while desk.doing() != NOTHING || desk.is_open() {
+        if until(desk) {
+            break;
+        }
+        assert!(Instant::now() < limit, "it never ended: {:?}", desk.doing());
+        for event in desk.advance(true, start(path, hears())) {
+            match event {
+                Progress::Done { analyzed, .. } => ended.push(format!("done {analyzed}")),
+                Progress::Cancelled => ended.push("cancelled".into()),
+                Progress::Failed(reason) => ended.push(format!("failed {reason}")),
+                _ => {}
+            }
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    ended
+}
+
+fn standing(path: &Path) -> State {
+    progress(&Library::open(path).unwrap()).unwrap().state
+}
+
+/// A library of nine, a pass over it stopped at the fourth track, and what
+/// lets that one go.
+fn hearing() -> (tempfile::TempDir, PathBuf, Desk, std::sync::mpsc::Sender<()>) {
+    let folder = tempfile::tempdir().unwrap();
+    let path = library(folder.path(), 9);
+    let (analyzer, waiting, go) = gated(3);
+    let mut desk = Desk::default();
+    assert!(desk.ask(Scope::default()));
+    assert_eq!(desk.doing(), Doing::Preparing { asked: true });
+    desk.advance(true, start(&path, analyzer));
+    waiting.recv_timeout(Duration::from_secs(20)).unwrap();
+    desk.advance(true, |_| unreachable!());
+    assert_eq!(desk.doing(), Doing::Hearing);
+    (folder, path, desk, go)
+}
+
+/// Finding 4.
+#[test]
+fn a_folder_just_added_goes_first_and_the_library_goes_on_after_it() {
+    let (folder, path, mut desk, go) = hearing();
+    assert!(!desk.ask(Scope::default()), "one is going already");
+    let added = folder.path().join("m");
+    desk.add_folder(added.to_str().unwrap());
+    assert_eq!(desk.next_folder(false), None, "a scan or another tempo analysis runs");
+    assert_eq!(desk.doing(), Doing::Hearing, "and nothing is interrupted for that");
+    assert_eq!(desk.next_folder(true).as_deref(), added.to_str());
+    assert_eq!(desk.doing(), Doing::Preparing { asked: false });
+    go.send(()).unwrap();
+    // Its tempo is analyzed meanwhile.
+    let limit = Instant::now() + Duration::from_secs(20);
+    while desk.is_open() {
+        assert!(Instant::now() < limit);
+        let said = desk.advance(false, |_| unreachable!("the tempo analysis runs"));
+        assert!(said.iter().all(|event| matches!(event, Progress::Moods)), "nobody stopped it");
+    }
+    assert_eq!(standing(&path), State::Interrupted, "it is not paused");
+    // One file of the library is not in that folder.
+    std::fs::write(folder.path().join("9.flac"), b"").unwrap();
+    Library::open(&path).unwrap().connection().execute("UPDATE tracks SET external_id = ?1 WHERE id = 9", [folder.path().join("9.flac").to_str().unwrap()]).unwrap();
+    desk.follow(under(&added));
+    assert_eq!(desk.doing(), Doing::Preparing { asked: true });
+    let ended = follow(&mut desk, &path, |_| false);
+    assert_eq!(ended, ["done 4", "done 1"], "the folder, and then the rest of the library");
+    assert_eq!((analyzed(&path).len(), standing(&path)), (9, State::Finished));
+}
+
+#[test]
+fn every_folder_added_is_analyzed_once_in_the_order_they_came() {
+    let mut desk = Desk::default();
+    ["/a", "/b", "/a"].iter().for_each(|folder| desk.add_folder(folder));
+    assert_eq!(desk.folders(), ["/a", "/b"]);
+    assert_eq!([desk.next_folder(true), desk.next_folder(true), desk.next_folder(true)], [Some("/a".into()), Some("/b".into()), None]);
+}
+
+#[test]
+fn one_that_goes_on_by_itself_gives_way_to_what_the_listener_asks() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = library(folder.path(), 5);
+    let library = Library::open(&path).unwrap();
+    library.ask_sonic_pass(&under(&folder.path().join("m"))).unwrap();
+    let mut desk = Desk::default();
+    desk.go_on();
+    desk.advance(true, start(&path, away()));
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(desk.doing(), Doing::Preparing { asked: false });
+    assert!(desk.ask(Scope { folder: None, only_played: true }));
+    assert_eq!(desk.doing(), Doing::Preparing { asked: true });
+    assert_eq!(follow(&mut desk, &path, |_| false), ["done 0", "done 5"], "what was asked, and then what was left");
+    assert!(library.sonic_passes().unwrap().is_empty());
+}
+
+#[test]
+fn what_the_listener_stops_waits_for_them_even_before_its_turn() {
+    // While it hears.
+    let (_folder, path, mut desk, go) = hearing();
+    desk.cancel();
+    go.send(()).unwrap();
+    assert_eq!(follow(&mut desk, &path, |_| false), ["cancelled"]);
+    assert_eq!((standing(&path), desk.doing()), (State::Paused, NOTHING));
+    // Before the one that makes way for it has left.
+    let folder = tempfile::tempdir().unwrap();
+    let path = library(folder.path(), 5);
+    let library = Library::open(&path).unwrap();
+    let mut desk = Desk::default();
+    library.ask_sonic_pass(&under(folder.path())).unwrap();
+    desk.go_on();
+    desk.advance(true, start(&path, away()));
+    assert!(desk.ask(Scope::default()));
+    desk.cancel();
+    assert_eq!(desk.doing(), NOTHING);
+    follow(&mut desk, &path, |_| false);
+    let left: Vec<(bool, bool)> = library.sonic_passes().unwrap().iter().map(|asked| (asked.scope == Scope::default(), asked.paused)).collect();
+    assert!(left.contains(&(true, true)), "it was asked for, and waits: {left:?}");
+    assert!(analyzed(&path).is_empty());
+}

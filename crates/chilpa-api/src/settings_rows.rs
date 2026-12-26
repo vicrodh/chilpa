@@ -528,7 +528,7 @@ impl Chilpa {
             "library.analysis" => {
                 let status = self.analysis_status().clone();
                 row.action = if status.going() { chilpa_i18n::t("Cancel") } else { chilpa_i18n::t("Analyze") };
-                if status.waiting.is_some() {
+                if !status.running && !status.waiting.is_empty() {
                     row.description = chilpa_i18n::t("Starts when the scan is done");
                 } else if status.running {
                     if status.total == 0 {

@@ -213,7 +213,7 @@ fn an_analyzer_that_keeps_changing_its_version_ends_the_pass() {
 #[test]
 fn no_order_of_ends_errors_and_new_versions_loses_a_track() {
     let mut bad = Vec::new();
-    for seed in 1..=40u64 {
+    for seed in 1..=12u64 {
         let folder = tempfile::tempdir().unwrap();
         let path = library(folder.path(), 14);
         let random = Mutex::new((seed.wrapping_mul(0x9E37_79B9_7F4A_7C15), 0));

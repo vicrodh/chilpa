@@ -6,6 +6,7 @@
 //! everything shown comes from one version of one model: `sonic_shown`.
 
 pub mod moods;
+pub mod passes;
 pub mod pending;
 pub mod played;
 pub mod vector;

@@ -3,17 +3,18 @@
 
 use crate::natives::Natives;
 use crate::{Chilpa, Reader};
+use chilpa_library::store::sonic::pending::Scope;
 use chilpa_library::store::sonic::ANALYZER;
 use chilpa_library::Library;
 use chilpa_plugin::native::NativeError;
-use chilpa_sonic::{Ask, Fault, Job, Progress};
+use chilpa_sonic::{Desk, Doing, Fault, Job, Progress};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-pub use chilpa_sonic::{Alike, Entry, Mood, MoodCard, Standing, State};
+pub use chilpa_sonic::{Alike, Download, Entry, Mood, MoodCard, Pace, Readiness, Standing, State};
 
 struct Plugin(Arc<Natives>);
 
@@ -43,35 +44,21 @@ fn fault(error: NativeError) -> Fault {
 /// The passes over the library, and how many times what they show changed.
 #[derive(Default)]
 pub(crate) struct Moods {
-    job: Option<Job>,
+    pub(crate) desk: Desk,
     revision: Arc<AtomicU64>,
 }
 
 impl Moods {
-    pub(crate) fn running(&self) -> bool {
-        self.job.is_some()
-    }
-
-    /// The pass in the analysis history.
-    pub(crate) fn run_id(&self) -> Option<i64> {
-        self.job.as_ref().map(Job::run_id)
-    }
-
-    pub(crate) fn cancel(&self) {
-        if let Some(job) = &self.job {
-            job.cancel();
-        }
-    }
-
-    fn start(&mut self, ask: Ask, natives: &Arc<Natives>) {
-        self.job = Some(Job::start(Library::default_path(), ask, Plugin(natives.clone()), chilpa_core::analysis_job::mono_excerpt));
+    /// Whether there is one the listener would have to stop first.
+    pub(crate) fn busy(&self) -> bool {
+        matches!(self.desk.doing(), Doing::Hearing | Doing::Preparing { asked: true })
     }
 }
 
 impl Chilpa {
     /// Has Mood hear the local tracks it has not, without the tempo analysis.
     pub fn start_mood_analysis(&mut self) {
-        if self.analysis.is_some() || self.moods.running() {
+        if self.analysis.is_some() || self.moods.busy() {
             self.now.error = chilpa_i18n::t("an analysis is already running");
             return;
         }
@@ -84,38 +71,37 @@ impl Chilpa {
             return;
         }
         self.analysis_status = Default::default();
-        self.start_moods_under(None);
+        self.moods.desk.ask(Scope::default());
+        self.advance_moods();
     }
 
-    /// The same under one folder, after the tempo analysis of it. `false`
-    /// without the plugin.
-    pub(crate) fn start_moods_under(&mut self, folder: Option<String>) -> bool {
-        if !self.natives.is_native(ANALYZER) {
-            return false;
+    /// The same under one folder, or whole, after the tempo analysis of it.
+    pub(crate) fn follow_with_moods(&mut self, folder: Option<String>) {
+        if self.natives.is_native(ANALYZER) {
+            self.moods.desk.follow(Scope { folder, ..Scope::default() });
         }
-        let mut ask = Ask::default();
-        ask.scope.folder = folder;
-        self.moods.start(ask, &self.natives);
-        self.analysis_status.running = true;
-        self.analysis_status.mood_requested = true;
-        self.analysis_status.last = chilpa_i18n::t("Preparing Mood analysis");
-        true
     }
 
-    /// Goes on with a pass Chilpa was closed on, once the plugins are up.
-    /// Nothing is said of it until there is something to go on with.
+    /// Goes on with what was left in the middle, once the plugins are up or
+    /// known not to be. Nothing is said of it until there is something to go
+    /// on with.
     pub(crate) fn resume_moods(&mut self) {
-        if self.analysis.is_none() && !self.moods.running() && self.natives.is_native(ANALYZER) {
-            self.moods.start(Ask { resume: true, ..Ask::default() }, &self.natives);
-        }
+        self.moods.desk.go_on();
     }
 
-    /// Takes in what the pass said since the last look.
+    /// How much of the computer Mood takes, from the next pass on.
+    pub fn set_mood_pace(&mut self, pace: Pace) {
+        self.moods.desk.set_pace(pace);
+    }
+
+    /// Takes in what the pass said since the last look, and starts the next.
     pub(crate) fn advance_moods(&mut self) {
-        let Some(job) = &self.moods.job else { return };
+        let natives = &self.natives;
+        let said = self.moods.desk.advance(self.analysis.is_none(), |ask| {
+            Job::start(Library::default_path(), ask, Plugin(natives.clone()), chilpa_core::analysis_job::mono_excerpt)
+        });
         let status = &mut self.analysis_status;
-        let mut over = false;
-        for event in job.poll() {
+        for event in said {
             let said = match event {
                 Progress::Counted { total } => {
                     (status.running, status.mood_requested) = (true, true);
@@ -130,26 +116,15 @@ impl Chilpa {
                     self.moods.revision.fetch_add(1, Ordering::Relaxed);
                     continue;
                 }
-                Progress::NothingToResume => {
-                    over = true;
-                    continue;
-                }
-                Progress::Skipped => {
-                    over = true;
-                    chilpa_i18n::t("Mood is off. Enable it in Mood models.")
-                }
-                Progress::Cancelled => {
-                    over = true;
-                    chilpa_i18n::t("Mood analysis cancelled.")
-                }
+                Progress::NothingToResume => continue,
+                Progress::Skipped => chilpa_i18n::t("Mood is off. Enable it in Mood models."),
+                Progress::Cancelled => chilpa_i18n::t("Mood analysis cancelled."),
                 Progress::Done { analyzed, failed } => {
-                    over = true;
                     status.failed += failed;
                     status.mood_done = true;
                     chilpa_i18n::tf("Mood: {} track analyzed", "Mood: {} tracks analyzed", analyzed as i64, &[&analyzed.to_string()])
                 }
                 Progress::Failed(reason) => {
-                    over = true;
                     let said = chilpa_i18n::t_args("Mood analysis stopped: {}", &[&reason]);
                     self.now.error = said.clone();
                     said
@@ -157,9 +132,17 @@ impl Chilpa {
             };
             status.last = said;
         }
-        if over {
-            status.running = false;
-            self.moods.job = None;
+        if self.analysis.is_some() {
+            return;
+        }
+        match self.moods.desk.doing() {
+            Doing::Hearing => status.running = true,
+            Doing::Preparing { asked: true } => {
+                (status.running, status.mood_requested, status.mood_done) = (true, true, false);
+                (status.done, status.total) = (0, 0);
+                status.last = chilpa_i18n::t("Preparing Mood analysis");
+            }
+            Doing::Preparing { asked: false } | Doing::Nothing => status.running = false,
         }
     }
 
@@ -172,7 +155,7 @@ impl Chilpa {
     /// What the listener changes of the moods, to be done on a thread that
     /// may wait.
     pub fn mood_editor(&self) -> MoodEditor {
-        MoodEditor { path: Library::default_path(), revision: self.moods.revision.clone(), hearing: self.moods.running() }
+        MoodEditor { path: Library::default_path(), revision: self.moods.revision.clone(), hearing: self.moods.desk.is_open() }
     }
 }
 
@@ -248,3 +231,5 @@ impl Reader {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod line_tests;

@@ -1390,7 +1390,7 @@ impl Chilpa {
         self.advance_discord();
         self.advance_source_favorites();
         self.advance_plugins();
-        self.advance_moods();
+        self.analysis_status();
         self.advance_dsp();
         self.advance_audio_output();
         self.advance_output_routing();

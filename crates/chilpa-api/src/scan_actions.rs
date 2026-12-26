@@ -122,7 +122,7 @@ impl Chilpa {
     }
 
     pub(crate) fn interrupt_scan_on_shutdown(&mut self) {
-        self.analysis_status.waiting = None;
+        self.drop_waiting_folders();
         if self.scan.is_some() { self.scan_status(); }
         if let Some(job) = &self.scan { job.stop(); }
     }
@@ -185,7 +185,7 @@ impl Chilpa {
                     self.scan = None;
                     if let Err(error) = self.clear_scan_intent() { self.scan_error(error); }
                     if changed { self.mark_library_changed(); }
-                    if let Some(folder) = self.analysis_status.waiting.take() { self.start_analysis_under(Some(folder)); }
+                    self.advance_folders();
                 }
                 ScanProgress::Interrupted(report) => {
                     let changed = report.changed || report.read > 0;
@@ -194,13 +194,13 @@ impl Chilpa {
                     self.scan_status.phase = ScanPhase::Interrupted;
                     self.scan_status.can_resume = !self.scan_runtime.intent.is_empty();
                     self.scan = None;
-                    self.analysis_status.waiting = None;
+                    self.drop_waiting_folders();
                     if changed { self.mark_library_changed(); }
                 }
                 ScanProgress::Failed(error) => {
                     self.scan_status.running = false;
                     self.scan = None;
-                    self.analysis_status.waiting = None;
+                    self.drop_waiting_folders();
                     self.scan_error(chilpa_i18n::t_args("the scan failed: {}", &[&error]));
                     self.mark_library_changed();
                 }
