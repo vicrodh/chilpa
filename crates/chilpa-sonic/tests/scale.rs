@@ -8,6 +8,15 @@
 //! `CHILPA_SCALE_LIBRARY` names a copy of a library to measure, which is
 //! written to, or where to leave the made one. `CHILPA_SCALE_OLDER` names a
 //! copy of one of an older version, to time what moving it takes.
+//!
+//! What an answer holds is told from what it asks of the allocator, for the
+//! process keeps what it freed. SQLite asks for its own apart, and has a cap.
+//! To see what the process keeps, run it with the limits Chilpa sets for
+//! itself (`chilpa_api::heap_arenas`):
+//!
+//! ```text
+//! MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=1048576 MALLOC_TRIM_THRESHOLD_=2097152
+//! ```
 
 use chilpa_library::store::sonic::pending::Scope;
 use chilpa_library::store::sonic::{Model, VECTOR_LENGTH};
@@ -15,28 +24,56 @@ use chilpa_library::Library;
 use chilpa_sonic::{Analyzer, Ask, Fault, Job, Progress};
 use rusqlite::params;
 use serde_json::{json, Value};
+use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 const TRACKS: i64 = 100_000;
+const MIB: usize = 1024 * 1024;
 
-/// The most memory this process has held since it was last asked, and what
-/// it holds now that is its own and not pages of the library's file, in MiB.
-fn held() -> (f64, f64) {
-    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-    let read = |name: &str| status.lines().find_map(|line| line.strip_prefix(name)?.trim().strip_suffix(" kB")?.parse::<f64>().ok()).unwrap_or(0.0) / 1024.0;
-    let _ = std::fs::write("/proc/self/clear_refs", "5");
-    (read("VmHWM:"), read("RssAnon:"))
+/// Counts what is asked for and not given back, and the most it has been.
+struct Counting;
+
+static HELD: AtomicUsize = AtomicUsize::new(0);
+static MOST: AtomicUsize = AtomicUsize::new(0);
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
+// SAFETY: it asks the system's for everything and only counts beside it.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        MOST.fetch_max(HELD.fetch_add(layout.size(), Ordering::Relaxed) + layout.size(), Ordering::Relaxed);
+        System.alloc(layout)
+    }
+
+    unsafe fn dealloc(&self, at: *mut u8, layout: Layout) {
+        HELD.fetch_sub(layout.size(), Ordering::Relaxed);
+        System.dealloc(at, layout);
+    }
 }
 
-fn timed<T>(what: &str, most: Duration, work: impl FnOnce() -> T) -> T {
-    held();
+/// What the process has that is its own and not pages of the library's file.
+fn own() -> usize {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    status.lines().find_map(|line| line.strip_prefix("RssAnon:")?.trim().strip_suffix(" kB")?.parse::<usize>().ok()).unwrap_or(0) / 1024
+}
+
+/// Does it in less than `most` and without holding `room` MiB more than there
+/// was at any moment.
+fn timed<T>(what: &str, most: Duration, room: usize, work: impl FnOnce() -> T) -> T {
+    let before = HELD.load(Ordering::Relaxed);
+    MOST.store(before, Ordering::Relaxed);
     let start = Instant::now();
     let made = work();
     let took = start.elapsed();
-    let (peak, own) = held();
-    println!("{what}: {:.1} ms, peak {peak:.0} MiB, own {own:.0} MiB", took.as_secs_f64() * 1000.0);
+    let peak = MOST.load(Ordering::Relaxed) - before;
+    let kept = HELD.load(Ordering::Relaxed).saturating_sub(before);
+    println!("{what}: {:.1} ms, {:.1} MiB at most and {:.1} kept; the process has {} MiB of its own",
+        took.as_secs_f64() * 1000.0, peak as f64 / MIB as f64, kept as f64 / MIB as f64, own());
     assert!(took < most, "{what} took {took:?}");
+    assert!(peak < room * MIB, "{what} held {} MiB", peak / MIB);
     made
 }
 
@@ -97,15 +134,17 @@ fn a_large_library_answers_in_time_and_without_its_vectors_in_memory() {
         made(&path);
     }
     let second = Duration::from_secs(1);
-    let library = Library::open(&path).unwrap();
+    // It looks over every record and every name, whoever opens it to write.
+    let library = timed("opening the library", 20 * second, 120, || Library::open(&path).unwrap());
     println!("{} tracks analyzed", library.sonic_count(&library.sonic_shown().unwrap().unwrap()).unwrap());
     let model = library.sonic_shown().unwrap().unwrap();
-    timed("pending, nothing left", 4 * second, || library.sonic_pending(&model, &Scope::default()).unwrap());
-    let all = timed("pending, all of it", 4 * second, || library.sonic_pending(&Model::new("another", 1), &Scope::default()).unwrap());
-    timed("moods() before a pass worked them out", 5 * second, || chilpa_sonic::moods(&library).unwrap());
-    // Of a folder with no music, a pass is only its moods.
+    timed("pending, nothing left", 4 * second, 30, || library.sonic_pending(&model, &Scope::default()).unwrap());
+    let all = timed("pending, all of it", 4 * second, 30, || library.sonic_pending(&Model::new("another", 1), &Scope::default()).unwrap());
+    timed("moods() before a pass worked them out", 5 * second, 60, || chilpa_sonic::moods(&library).unwrap());
+    // Of a folder with no music, a pass is only its moods. It opens the
+    // library as well, which holds more than they do.
     let nothing = Ask { scope: Scope { folder: Some("/nothing/here".into()), only_played: false }, ..Ask::default() };
-    timed("a pass with nothing left, with the moods worked out twice", 20 * second, || {
+    timed("a pass with nothing left, with the moods worked out twice", 20 * second, 120, || {
         let job = Job::start(path.clone(), nothing, Idle(model.clone()), |_| None);
         loop {
             match job.poll().pop() {
@@ -115,21 +154,20 @@ fn a_large_library_answers_in_time_and_without_its_vectors_in_memory() {
             }
         }
     });
-    let cards = timed("moods()", 5 * second, || chilpa_sonic::moods(&library).unwrap());
+    let cards = timed("moods()", 5 * second, 60, || chilpa_sonic::moods(&library).unwrap());
     let most = cards.iter().max_by_key(|card| card.tracks).unwrap();
-    let mood = timed(&format!("mood() of {} tracks", most.tracks), 5 * second, || chilpa_sonic::mood(&library, most.key, 1).unwrap());
+    let mood = timed(&format!("mood() of {} tracks", most.tracks), Duration::from_millis(700), 60, || chilpa_sonic::mood(&library, most.key, 1).unwrap());
     assert_eq!(mood.play.len(), most.tracks);
-    let seeds = timed("like_seeds()", second, || chilpa_sonic::like_seeds(&library).unwrap());
+    let seeds = timed("like_seeds()", second, 30, || chilpa_sonic::like_seeds(&library).unwrap());
     assert_eq!((seeds.is_empty(), all.len() >= seeds.len()), (false, true));
     let seed = seeds[0];
-    let before = held().1;
-    let alike = timed("like() for 50", 2 * second, || chilpa_sonic::like(&library, seed, 50).unwrap().unwrap());
+    // The vectors of the 100,000 take 244 MiB, and are read a page at a time.
+    let alike = timed("like() for 50", 2 * second, 30, || chilpa_sonic::like(&library, seed, 50).unwrap().unwrap());
     assert_eq!(alike.len(), 50);
-    timed("like() for 500", 2 * second, || chilpa_sonic::like(&library, seed, 500).unwrap().unwrap());
-    assert!(held().1 - before < 30.0, "the vectors are 244 MiB and are read a page at a time");
-    timed("reject()", second, || chilpa_sonic::reject(&library, most.key, mood.play[0]).unwrap());
-    timed("undo()", second, || chilpa_sonic::undo(&library, most.key, mood.play[0]).unwrap());
-    timed("progress()", 2 * second, || chilpa_sonic::progress(&library).unwrap());
+    timed("like() for 500", 2 * second, 30, || chilpa_sonic::like(&library, seed, 500).unwrap().unwrap());
+    timed("reject()", second, 30, || chilpa_sonic::reject(&library, most.key, mood.play[0]).unwrap());
+    timed("undo()", second, 30, || chilpa_sonic::undo(&library, most.key, mood.play[0]).unwrap());
+    timed("progress()", 2 * second, 30, || chilpa_sonic::progress(&library).unwrap());
 }
 
 #[test]
@@ -138,8 +176,40 @@ fn an_older_library_moves_in_time() {
     use chilpa_library::schema::upgrade;
     let path = std::path::PathBuf::from(std::env::var_os("CHILPA_SCALE_OLDER").unwrap());
     let start = Instant::now();
-    timed("moving the library to this version", Duration::from_secs(120), || {
+    // It ends by opening the library, which holds the most: see below.
+    timed("moving the library to this version", Duration::from_secs(120), 120, || {
         upgrade::run(&path, &mut |at| println!("  {:?} from {:.1} s", at.phase, start.elapsed().as_secs_f64()), &upgrade::Stop::default()).unwrap();
     });
     assert!(Library::open(&path).unwrap().sonic_shown().unwrap().is_some());
+}
+
+/// What the index on the plain code adds to a scan.
+#[test]
+#[ignore = "sets up 100,000 tracks twice; run in release"]
+fn keeping_the_codes_plain_costs_a_scan_little() {
+    let writes = |index: bool| {
+        let folder = tempfile::tempdir().unwrap();
+        let library = Library::open(&folder.path().join("library.db")).unwrap();
+        let local = library.source_id("local", "default").unwrap();
+        let db = library.connection();
+        if !index {
+            db.execute_batch("DROP INDEX tracks_isrc_plain").unwrap();
+        }
+        let start = Instant::now();
+        // As a scan does, some at a time.
+        for batch in 0..TRACKS / 500 {
+            db.execute_batch("BEGIN").unwrap();
+            let mut track = db.prepare_cached("INSERT INTO tracks (source_id, external_id, title, title_key, artist, isrc, duration_ms, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1)").unwrap();
+            for id in batch * 500..(batch + 1) * 500 {
+                let title = format!("Song {id}");
+                track.execute(params![local, format!("/m/{id}.flac"), title, chilpa_library::title_key(&title), format!("Artist {}", id % 5_000),
+                    format!("USAAA{:07}", id * 7_919 % 10_000_000), 60_000 + id]).unwrap();
+            }
+            db.execute_batch("COMMIT").unwrap();
+        }
+        start.elapsed()
+    };
+    let (without, with) = (writes(false), writes(true));
+    println!("100,000 tracks written in {without:.1?} without the index and {with:.1?} with it");
+    assert!(with < without * 2, "{without:?} and {with:?}");
 }

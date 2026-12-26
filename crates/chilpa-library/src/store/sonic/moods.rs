@@ -5,7 +5,7 @@ use super::{same_music, Library, Model};
 use crate::store::recordings::Marks;
 use crate::store::now_unix;
 use rusqlite::{params, OptionalExtension};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A recording taken out of a mood: the one that holds `track`, and any that
 /// `marks` tell a copy of what that was.
@@ -48,25 +48,32 @@ impl Library {
         if !self.sonic_rejections()?.iter().map(|now| now.id).eq(rejections.iter().map(|then| then.id)) {
             return Ok(None);
         }
-        let mut there: HashMap<i64, (String, Model)> = HashMap::new();
-        for row in tx.prepare("SELECT track_id, mood, model, version FROM sonic_moods")?
-            .query_map([], |row| Ok((row.get::<_, i64>(0)?, (row.get(1)?, Model { name: row.get(2)?, version: row.get(3)? }))))? {
-            let (track, kept) = row?;
-            there.insert(track, kept);
+        // What is not what it was, told row by row: the largest libraries have
+        // one for each of a hundred thousand tracks.
+        let (mut same, mut gone) = (HashSet::new(), Vec::new());
+        let mut kept = tx.prepare("SELECT track_id, mood, model = ?1 AND version = ?2 FROM sonic_moods")?;
+        let mut rows = kept.query(params![model.name, model.version])?;
+        while let Some(row) = rows.next()? {
+            let track: i64 = row.get(0)?;
+            match moods.get(&track) {
+                None => gone.push(track),
+                Some(mood) if *mood == row.get_ref(1)?.as_str()? && row.get(2)? => {
+                    same.insert(track);
+                }
+                Some(_) => {}
+            }
         }
-        let mut changed = false;
+        drop(rows);
+        drop(kept);
+        let changed = !gone.is_empty() || same.len() < moods.len();
         {
             let mut drop = tx.prepare("DELETE FROM sonic_moods WHERE track_id = ?1")?;
-            for track in there.keys().filter(|track| !moods.contains_key(track)) {
+            for track in &gone {
                 drop.execute([track])?;
-                changed = true;
             }
             let mut put = tx.prepare("INSERT OR REPLACE INTO sonic_moods (track_id, mood, model, version) VALUES (?1, ?2, ?3, ?4)")?;
-            for (track, mood) in moods {
-                if there.get(track).is_none_or(|(was, of)| was != mood || of != model) {
-                    put.execute(params![track, mood, model.name, model.version])?;
-                    changed = true;
-                }
+            for (track, mood) in moods.iter().filter(|(track, _)| !same.contains(track)) {
+                put.execute(params![track, mood, model.name, model.version])?;
             }
         }
         if self.sonic_shelf()?.as_ref() != Some(model) {
