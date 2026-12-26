@@ -206,3 +206,65 @@ fn infinite_play_and_a_mix_never_queue_what_the_blacklist_hides() {
         assert_eq!(api.queue, ["/m/brave.flac", "/m/kataomoi.flac"], "mix: {mix}");
     }
 }
+
+/// The analyzer heard these; the lower the number, the closer to 0.
+fn analyzed(lib: &Library, heard: &[(i64, f32)]) {
+    for (id, away) in heard {
+        let mut vector = vec![0.0; chilpa_library::store::mood::VECTOR_LENGTH];
+        (vector[0], vector[1]) = (1.0, *away);
+        lib.save_mood_features(*id, 1, [0.5; 6], &vector).unwrap();
+    }
+}
+
+#[test]
+fn one_analyzed_local_track_is_enough_and_nothing_else_is_asked() {
+    let lib = library();
+    analyzed(&lib, &[(1, 0.0), (2, 0.9), (3, 0.1), (4, 0.4)]);
+    let asked = std::cell::Cell::new(false);
+    let like = |_: &str, _: &str| {
+        asked.set(true);
+        None
+    };
+    let found = more(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &like);
+    assert_eq!(found, ["/m/lemon.flac", "/m/so-what.flac", "/m/kataomoi.flac"], "closest first, with Last.fm off");
+    assert!(!asked.get(), "the analysis answered before Last.fm was asked");
+}
+
+#[test]
+fn a_local_track_the_analyzer_has_not_heard_goes_to_the_scrobbler() {
+    let lib = library();
+    analyzed(&lib, &[(2, 0.9), (3, 0.1), (4, 0.4)]);
+    let found = more(&seed("/m/brave.flac", "Brave Shine", "Aimer", false), &Saved::default(), &lib, &aimer_alike);
+    assert_eq!(found, ["/m/kataomoi.flac", "/m/lemon.flac"]);
+}
+
+#[test]
+fn a_server_track_asks_its_server_and_the_scrobbler_before_the_analysis() {
+    let lib = library();
+    analyzed(&lib, &[(10, 0.0), (4, 0.1)]);
+    let net = Saved::default();
+    net.replies.lock().unwrap().push(br#"{"subsonic-response":{"status":"ok","version":"1.16.1","similarSongs":{"song":[{"id":"s2"}]}}}"#.to_vec());
+    assert_eq!(more(&seed("remote:subsonic/home/seed", "Seed", "Band", true), &net, &lib, &aimer_alike), ["remote:subsonic/home/s2"]);
+    let found = more(&seed("remote:subsonic/home/seed", "Seed", "Band", true), &Saved::default(), &lib, &aimer_alike);
+    assert_eq!(found, ["/m/kataomoi.flac", "/m/lemon.flac", "/m/so-what.flac"], "none is of its server: Last.fm's, then the analysis'");
+}
+
+#[test]
+fn the_analysis_brings_four_tracks_of_an_artist_and_never_the_same_song() {
+    let lib = library();
+    let local = lib.source_id("local", "default").unwrap();
+    for at in 0..8 {
+        lib.connection().execute(
+            "INSERT INTO tracks(id, source_id, external_id, title, artist, duration_ms, added_at) VALUES (?1, ?2, ?3, ?4, 'AIMER ', 1000, 1)",
+            params![100 + at, local, format!("/m/more-{at}.flac"), if at == 0 { "Brave Shine".into() } else { format!("More {at}") }],
+        ).unwrap();
+    }
+    let near: Vec<(i64, f32)> = (0..8).map(|at| (100 + at, 0.01 * at as f32)).chain([(1, 0.0), (3, 0.5)]).collect();
+    analyzed(&lib, &near);
+    let mut from = seed("/m/brave.flac", "Brave Shine", "Aimer", false);
+    from.queued.insert("/m/more-1.flac".into());
+    played_lately(&lib, &[102]);
+    let found = more(&from, &Saved::default(), &lib, &nothing_alike);
+    assert_eq!(found, ["/m/more-3.flac", "/m/more-4.flac", "/m/more-5.flac", "/m/more-6.flac", "/m/lemon.flac"],
+        "what is queued or played lately takes no turn, and the seed's other copy stays out");
+}

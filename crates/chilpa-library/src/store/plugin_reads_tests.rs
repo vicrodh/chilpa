@@ -155,6 +155,15 @@ fn fewer_than_five_analyzed_seeds_give_no_answer() {
 }
 
 #[test]
+fn a_caller_that_asks_for_less_goes_on_from_one_seed() {
+    let lib = analyzed();
+    let (seeds, found) = lib.similar_to_at_least(1, &[1], None, &HashSet::new(), 3).unwrap().unwrap();
+    assert_eq!((seeds, found), (1, vec![(2, 1), (3, 1), (4, 1)]));
+    assert!(lib.similar_to_at_least(1, &[900], None, &HashSet::new(), 3).unwrap().is_none(), "nothing is known of the seed");
+    assert!(lib.similar_to_at_least(0, &[], None, &HashSet::new(), 3).unwrap().is_none());
+}
+
+#[test]
 fn the_closest_tracks_come_first_and_excluded_ones_never_come() {
     let lib = analyzed();
     let (seeds, found) = lib.similar_to(&[1, 2, 3, 4, 5], None, &HashSet::from([6]), 10).unwrap().unwrap();

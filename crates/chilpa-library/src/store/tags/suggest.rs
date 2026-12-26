@@ -228,9 +228,15 @@ impl Library {
     /// each with the seed it sits nearest to. `None` when fewer than
     /// `MIN_MEMBERS` seeds are analyzed: a centre of so few says nothing.
     /// Only tracks a plugin may be given come back (`library_ids`), inside
-    /// `within` when there is one. One pass over the vectors, a page at a
-    /// time, with a heap of `limit`.
+    /// `within` when there is one.
     pub fn similar_to(&self, seeds: &[i64], within: Option<&Node>, exclude: &HashSet<i64>, limit: usize) -> rusqlite::Result<Option<(usize, Vec<(i64, i64)>)>> {
+        self.similar_to_at_least(MIN_MEMBERS, seeds, within, exclude, limit)
+    }
+
+    /// The same from `fewest` analyzed seeds: one is enough to go on from a
+    /// track. One pass over the vectors, a page at a time, with a heap of
+    /// `limit`.
+    pub fn similar_to_at_least(&self, fewest: usize, seeds: &[i64], within: Option<&Node>, exclude: &HashSet<i64>, limit: usize) -> rusqlite::Result<Option<(usize, Vec<(i64, i64)>)>> {
         let mut known: Vec<(i64, Vec<f32>)> = Vec::new();
         for chunk in seeds.chunks(500) {
             let mut stmt = self.db.prepare(&format!(
@@ -245,7 +251,7 @@ impl Library {
                 }
             }
         }
-        if known.len() < MIN_MEMBERS {
+        if known.len() < fewest.max(1) {
             return Ok(None);
         }
         let mut sum = vec![0.0f32; VECTOR_LENGTH];

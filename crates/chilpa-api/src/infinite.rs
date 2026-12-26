@@ -8,7 +8,10 @@
 //! 2. the songs Last.fm holds alike, found in the library by title and
 //!    artist (`Library::match_tracks`);
 //! 3. the library's tracks whose analysis sounds closest to it
-//!    (`Library::similar_to`).
+//!    (`Library::similar_to_at_least`), four of an artist at most.
+//!
+//! For a track on this computer the analysis is asked before Last.fm: it
+//! heard that very file, and it needs no network. The seed alone is enough.
 //!
 //! The first of them that brings tracks of the seed's own origin (this
 //! computer, that server) is what comes in; only when none does are the
@@ -27,7 +30,7 @@ use chilpa_library::store::plugin_reads::MatchItem;
 use chilpa_library::Library;
 use chilpa_models::RemoteEntry;
 use chilpa_servers::{Credential, Net, Server};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 /// Where the switch is kept.
@@ -40,6 +43,11 @@ pub(crate) const BATCH: usize = 25;
 const RECENT: usize = 200;
 /// Songs asked of Last.fm for one seed.
 const ASKED: usize = 50;
+/// The closest tracks looked at in the analysis: more than come in, for one
+/// artist can fill the first of them.
+const NEAR: usize = 500;
+/// The most by one artist among what the analysis brings.
+const PER_ARTIST: usize = 4;
 
 #[derive(Default)]
 pub(crate) struct Infinite {
@@ -94,7 +102,8 @@ pub(crate) fn more(seed: &Seed, net: &dyn Net, lib: &Library, like: &dyn Fn(&str
     let mut seen: HashSet<String> = seed.queued.clone();
     seen.insert(seed.path.clone());
     let (mut own_lately, mut others): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-    let finders: [&dyn Fn() -> Vec<String>; 3] = [&|| from_server(seed, net, lib), &|| from_lastfm(seed, lib, like), &|| from_analysis(seed, lib)];
+    let (server, lastfm, analysis) = (|| from_server(seed, net, lib), || from_lastfm(seed, lib, like), || from_analysis(seed, lib, &recent));
+    let finders: [&dyn Fn() -> Vec<String>; 3] = if mine == "local" { [&analysis, &lastfm, &server] } else { [&server, &lastfm, &analysis] };
     for find in finders {
         let found: Vec<String> = find().into_iter().filter(|p| seen.insert(p.clone())).collect();
         let (own, rest): (Vec<String>, Vec<String>) = found.into_iter().partition(|p| origin(p) == mine);
@@ -116,6 +125,11 @@ pub(crate) fn more(seed: &Seed, net: &dyn Net, lib: &Library, like: &dyn Fn(&str
 /// The library's playable entries of these ids, in their order. While the
 /// blacklist hides something, what it hides is left out.
 fn playable(lib: &Library, ids: &[i64], hiding: bool) -> Vec<String> {
+    playable_by_id(lib, ids, hiding).into_iter().map(|(_, path)| path).collect()
+}
+
+/// The same, each with its id.
+fn playable_by_id(lib: &Library, ids: &[i64], hiding: bool) -> Vec<(i64, String)> {
     let paths = lib.playable_track_paths(ids).unwrap_or_default();
     let hidden = if hiding {
         lib.blacklist_hidden_tracks(ids).unwrap_or_default()
@@ -124,7 +138,7 @@ fn playable(lib: &Library, ids: &[i64], hiding: bool) -> Vec<String> {
     };
     ids.iter()
         .filter(|&id| !hidden.contains(id))
-        .filter_map(|id| paths.get(id).cloned())
+        .filter_map(|id| Some((*id, paths.get(id)?.clone())))
         .collect()
 }
 
@@ -156,12 +170,33 @@ fn from_lastfm(seed: &Seed, lib: &Library, like: &dyn Fn(&str, &str) -> Option<V
     playable(lib, &ids, seed.hiding)
 }
 
-fn from_analysis(seed: &Seed, lib: &Library) -> Vec<String> {
+fn from_analysis(seed: &Seed, lib: &Library, recent: &HashSet<String>) -> Vec<String> {
     let Some(id) = library_id(lib, &seed.path) else { return Vec::new() };
-    match lib.similar_to(&[id], None, &HashSet::from([id]), BATCH * 2) {
-        Ok(Some((_, found))) => playable(lib, &found.into_iter().map(|(id, _)| id).collect::<Vec<_>>(), seed.hiding),
-        _ => Vec::new(),
+    let Ok(Some((_, found))) = lib.similar_to_at_least(1, &[id], None, &HashSet::from([id]), NEAR) else { return Vec::new() };
+    let near: Vec<i64> = found.into_iter().map(|(id, _)| id).collect();
+    let key = |name: &str| name.trim().to_lowercase();
+    let names: HashMap<i64, (String, String)> =
+        lib.rows_by_id(&near).unwrap_or_default().into_iter().map(|row| (row.id, (key(&row.artist), key(&row.title)))).collect();
+    // What played lately comes last, so it takes no artist's turn from what
+    // did not.
+    let (fresh, lately): (Vec<_>, Vec<_>) = playable_by_id(lib, &near, seed.hiding)
+        .into_iter()
+        .filter(|(_, path)| !seed.queued.contains(path))
+        .partition(|(_, path)| !recent.contains(path));
+    // Another copy of a song sounds closest of all, and is the same song.
+    let mut songs = HashSet::from([(key(&seed.artist), key(&seed.title))]);
+    let mut taken: HashMap<String, usize> = HashMap::new();
+    let mut entries = Vec::new();
+    for (id, path) in fresh.into_iter().chain(lately) {
+        let Some((artist, title)) = names.get(&id) else { continue };
+        let by = taken.entry(artist.clone()).or_default();
+        if *by < PER_ARTIST && songs.insert((artist.clone(), title.clone())) {
+            *by += 1;
+            entries.push(path);
+        }
     }
+    entries.truncate(BATCH * 2);
+    entries
 }
 
 /// The position of the seed when fewer than `LOW` tracks are left after
