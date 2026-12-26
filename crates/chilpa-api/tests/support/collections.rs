@@ -102,6 +102,26 @@ impl World {
         chilpa_mixtapes::refs::of_track(&lib, lib.connection().last_insert_rowid()).unwrap().unwrap()
     }
 
+    /// A record of the library with these files in it.
+    pub fn record(&self, title: &str, names: &[&str]) -> i64 {
+        for name in names { self.track(name, "Ana", 0.1); }
+        // Last: a record without tracks goes when the library is opened.
+        let lib = self.library();
+        lib.connection().execute("INSERT INTO albums(title, album_artist, year) VALUES (?1, 'Ana', 1999)", [title]).unwrap();
+        let record = lib.connection().last_insert_rowid();
+        for name in names {
+            lib.connection().execute("UPDATE tracks SET album_id = ?1 WHERE external_id = ?2", (record, self.path(name))).unwrap();
+        }
+        record
+    }
+
+    /// A picture of so many pixels a side.
+    pub fn image(&self, name: &str, side: u32) -> PathBuf {
+        let path = self.root.join(name);
+        image::RgbImage::new(side, side).save(&path).unwrap();
+        path
+    }
+
     pub fn path(&self, name: &str) -> String { self.root.join(format!("{name}.wav")).display().to_string() }
 
     /// Keeps a collection of these.

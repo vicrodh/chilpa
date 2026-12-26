@@ -265,3 +265,20 @@ fn nothing_happens_while_it_is_off() {
         assert_eq!((world.names().len(), world.plays(id)), (0, 0));
     });
 }
+
+#[test]
+fn a_cover_a_collection_shows_outlives_the_choice_for_its_record() {
+    isolated("a_cover_a_collection_shows_outlives_the_choice_for_its_record", true, |mut world| {
+        let (own, item) = (world.record("One", &["one"]), world.record("Two", &["two"]));
+        let (first, second) = (world.image("first.png", 1), world.image("second.png", 2));
+        assert!(world.api.choose_album_art(own, Some(&first)) && world.api.choose_album_art(item, Some(&second)));
+        let shown = |world: &mut World, record| std::path::PathBuf::from(world.api.album(record).unwrap().artwork_path);
+        let (first, second) = (shown(&mut world, own), shown(&mut world, item));
+        let lib = world.library();
+        let id = world.collection(&[chilpa_mixtapes::refs::of_album(&lib, item).unwrap().unwrap()]);
+        chilpa_mixtapes::store::set_cover(&lib, id, &first.display().to_string(), 0).unwrap();
+        assert!(world.api.choose_album_art(own, None) && world.api.choose_album_art(item, None));
+        assert!(first.is_file(), "its own cover");
+        assert!(second.is_file(), "the one an item was kept with");
+    });
+}
