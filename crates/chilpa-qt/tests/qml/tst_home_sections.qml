@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa
+import app.chilpa.folders
 import app.chilpa.sources
 import "../../qml/Screens"
 
@@ -23,8 +24,48 @@ TestCase {
         const customizer = findChild(home, "homeCustomizer")
         if (customizer && customizer.opened) customizer.close()
         Sources.show({homeLibraries: []})
+        LibraryFolders.count = 1
+        Library.sourceKeys = []
+        Library.busy = false
         home.keep([])
         wait(40)
+    }
+
+    Component { id: another; HomeScreen { width: 1200; height: 800 } }
+
+    function test_nothing_is_offered_before_the_library_was_read() {
+        LibraryFolders.count = 0
+        Library.busy = true
+        const early = createTemporaryObject(another, home.parent)
+        tryCompare(early, "presented", true)
+        wait(100)
+        const offer = findChild(early.headerItem, "homeAddFolder")
+        verify(!offer.visible, "the first reading is still under way")
+        Library.sourceKeys = ["server:lab"]
+        Library.busy = false
+        wait(40)
+        verify(!offer.visible, "it found a server's music")
+        Library.sourceKeys = []
+        tryVerify(() => offer.visible)
+    }
+
+    // The offer is for a library with nothing in it: a server's music
+    // needs no folder.
+    function test_a_folder_is_offered_only_while_no_source_has_music() {
+        const offer = findChild(home.headerItem, "homeAddFolder")
+        const empty = findChild(home.headerItem, "homeEmpty")
+        verify(offer !== null && empty !== null)
+        LibraryFolders.count = 0
+        tryVerify(() => offer.visible && empty.visible, 1000, "an empty library offers a folder, though reading it leaves its revision at 0")
+        Library.busy = true
+        verify(offer.visible, "reading it again does not take the offer away")
+        Library.busy = false
+        Library.sourceKeys = ["server:lab"]
+        tryVerify(() => !offer.visible && !empty.visible, 1000, "a server with music takes the offer away")
+        Library.sourceKeys = []
+        tryVerify(() => offer.visible, 1000, "and it returns once the server is gone")
+        LibraryFolders.count = 1
+        tryVerify(() => !offer.visible && !empty.visible, 1000, "a folder already added is not asked for")
     }
 
     function test_the_library_shelves_come_first_in_their_own_order() {
