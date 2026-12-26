@@ -4,7 +4,10 @@
 use super::tests::{keep, library, now, record, run, tracks};
 use super::*;
 use crate::store;
+use rusqlite::functions::FunctionFlags;
 use rusqlite::params;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Once;
 
 /// A record in the library: its title, artist, folder and tracks.
 type Shelved<'a> = (&'a str, &'a str, &'a str, &'a [i64]);
@@ -237,6 +240,62 @@ fn a_record_deleted_while_it_was_out_is_not_the_one_that_took_its_row() {
     assert_eq!((now(&lib, id), record(&lib, id)), (Found::Missing(Why::Gone), None));
 }
 
+/// A reader of the library at `path` that is overtaken in its next read:
+/// `change` is written by another connection while the statement that reads
+/// `table` runs, so the statements after it are the first to see it.
+fn overtaken(path: &Path, table: &str, change: &'static str) -> Library {
+    let reader = Library::open_read_only(path).unwrap();
+    let (path, once) = (path.to_path_buf(), Once::new());
+    reader.connection().create_scalar_function("overtaken", 0, FunctionFlags::SQLITE_UTF8, move |_| {
+        once.call_once(|| run(&Library::open(&path).unwrap(), change));
+        Ok(true)
+    }).unwrap();
+    run(&reader, &format!("CREATE TEMP VIEW {table} AS SELECT * FROM main.{table} WHERE overtaken();"));
+    reader
+}
+
+/// A title of before with the tracks of after would keep one record under the
+/// name of another, for good.
+#[test]
+fn what_is_kept_is_all_of_one_moment() {
+    type Read = fn(&Library, i64) -> rusqlite::Result<Option<NewItem>>;
+    let cases: [(Read, &str, &str); 2] = [
+        (of_album, "album_rollup", "BEGIN; UPDATE tracks SET album_id = 3 - album_id;
+            UPDATE albums SET title = CASE id WHEN 1 THEN 'Alpha' ELSE 'Live' END; COMMIT;"),
+        (of_track, "albums", "UPDATE tracks SET title = 'Stranger', duration_ms = 99999, release_year = 1999 WHERE id = 1;"),
+    ];
+    for (read, table, change) in cases {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("library.db");
+        let lib = Library::open(&path).unwrap();
+        fill(&lib, &[LIVE, ALPHA]);
+        let before = read(&lib, 1).unwrap().unwrap();
+        let reader = overtaken(&path, table, change);
+        assert_eq!(read(&reader, 1).unwrap().unwrap(), before, "{table}");
+        let after = read(&reader, 1).unwrap().unwrap();
+        assert!(after.title != before.title && after.target.members != before.target.members, "{table}: it did change, and the next read sees it");
+    }
+}
+
+#[test]
+fn what_is_kept_can_be_read_inside_a_transaction() {
+    let lib = shelf(&[LIVE]);
+    let tx = lib.connection().unchecked_transaction().unwrap();
+    run(&lib, "UPDATE albums SET title = 'Renamed'; UPDATE tracks SET title = 'Renamed';");
+    assert_eq!([of_album(&lib, 1), of_track(&lib, 1)].map(|item| item.unwrap().unwrap().title), ["Renamed"; 2], "it sees what the caller wrote");
+    assert!(!lib.connection().is_autocommit(), "the transaction is still the caller's to end");
+    tx.rollback().unwrap();
+    assert_eq!(of_album(&lib, 1).unwrap().unwrap().title, "Live");
+}
+
+/// Lowers a flag when it goes, by a panic too: whoever waits for the flag
+/// would wait for ever.
+struct Lowers<'f>(&'f AtomicBool);
+
+impl Drop for Lowers<'_> {
+    fn drop(&mut self) { self.0.store(false, Ordering::Relaxed); }
+}
+
 /// The path and what proves it are read at once: a writer that replaces the
 /// file between two reads would have the stranger play.
 #[test]
@@ -246,10 +305,11 @@ fn a_track_replaced_without_pause_never_plays_the_other_file() {
     let lib = Library::open(&path).unwrap();
     fill(&lib, &[LIVE, ALPHA]);
     let item = of_album(&lib, 1).unwrap().unwrap();
-    let writing = std::sync::atomic::AtomicBool::new(true);
+    let writing = AtomicBool::new(true);
     let (mut whole, mut without) = (0, 0);
     std::thread::scope(|scope| {
         scope.spawn(|| {
+            let _done = Lowers(&writing);
             let writer = Library::open(&path).unwrap();
             for turn in 0..300 {
                 let (path, length, title, artist) = if turn % 2 == 0 { ("/m/A/stranger.flac", 99_999, "Alpha", "Bea") } else { ("/m/Z/1.flac", 60_001, "Live", "Ana") };
@@ -257,10 +317,9 @@ fn a_track_replaced_without_pause_never_plays_the_other_file() {
                     params![path, length, title, artist]).unwrap();
                 writer.assemble_local_releases().unwrap();
             }
-            writing.store(false, std::sync::atomic::Ordering::Relaxed);
         });
         let reader = Library::open_read_only(&path).unwrap();
-        while writing.load(std::sync::atomic::Ordering::Relaxed) {
+        while writing.load(Ordering::Relaxed) {
             match find(&reader, &item).unwrap() {
                 found if found == tracks(["/m/Z/1.flac", "/m/Z/2.flac", "/m/Z/3.flac"]) => whole += 1,
                 found if found == tracks(["/m/Z/2.flac", "/m/Z/3.flac"]) => without += 1,

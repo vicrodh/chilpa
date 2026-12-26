@@ -78,6 +78,10 @@ pub struct ItemRef {
 
 /// A track of this computer as it was when its item was added: the row it
 /// has in the library, and what tells its file from another at that path.
+///
+/// The length of a track cut by a CUE sheet comes from the sheet; only the
+/// last one ends where the audio does. So it does not prove such a track: with
+/// other audio under the same sheet, it still passes for the one added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Member {
     pub id: i64,

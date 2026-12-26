@@ -6,7 +6,7 @@ use crate::model::{ItemRef, Kind, Member, NewItem, Origin};
 use crate::store::lasts;
 use chilpa_library::Library;
 use chilpa_models::{inside::container_of, RemoteEntry, SourceId};
-use rusqlite::OptionalExtension;
+use rusqlite::{OptionalExtension, Transaction};
 use std::path::Path;
 
 /// The `provider` of a source that is a plugin.
@@ -183,6 +183,13 @@ impl Owner {
     }
 }
 
+/// Holds what is read while it lives to one moment of the library, whatever
+/// is written meanwhile. SQLite has no transaction inside another, so inside
+/// the caller's it is theirs that does.
+fn snapshot(lib: &Library) -> rusqlite::Result<Option<Transaction<'_>>> {
+    if lib.connection().is_autocommit() { lib.connection().unchecked_transaction().map(Some) } else { Ok(None) }
+}
+
 /// The owner of a track, with the track's year.
 fn track_owner(lib: &Library, which: &str, id: i64) -> rusqlite::Result<Option<(Owner, Option<i32>)>> {
     lib.connection().query_row(
@@ -196,6 +203,7 @@ fn track_owner(lib: &Library, which: &str, id: i64) -> rusqlite::Result<Option<(
 /// How a track of the library is kept. `None` if nothing finds it another day,
 /// or if it is a file that is missing.
 pub fn of_track(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
+    let _snapshot = snapshot(lib)?;
     let Some((owner, year)) = track_owner(lib, "t.id = ?1", id)? else { return Ok(None) };
     let Some(track) = lib.tracks_by_ids(&[id])?.pop() else { return Ok(None) };
     let reference = match RemoteEntry::parse(&track.external_id) {
@@ -219,6 +227,7 @@ pub fn of_track(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
 /// How a record of the library is kept: one of this computer, as the tracks
 /// it has now. `None` for one with nothing in it.
 pub fn of_album(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
+    let _snapshot = snapshot(lib)?;
     let Some((owner, _)) = track_owner(lib, "t.album_id = ?1 AND t.present = 1 LIMIT 1", id)? else { return Ok(None) };
     let Some((album, _)) = lib.albums_by_ids(&[id])?.pop() else { return Ok(None) };
     let (reference, members) = if owner.kind == "local" { (String::new(), local::members_of_record(lib, id)?) } else {
