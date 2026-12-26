@@ -87,6 +87,9 @@ fn unread() {
     assert_eq!(asked(), 1, "the page asks, and the source writes it down");
     assert_ne!(api.source_entity_revision(id), before, "an open panel is told");
     assert_eq!(names(&mut api, id), ["Ann", "Bea"], "it shows what the tracks added");
+    let header: Value = serde_json::from_str(&api.album_artist_information(id)).unwrap();
+    let counted = |joined: bool| header["artist_links"].as_array().unwrap().iter().filter(|who| (who["joined"] == true) == joined).map(|who| who["name"].as_str().unwrap()).collect::<Vec<_>>();
+    assert_eq!((counted(false), counted(true)), (vec!["Ann", "Bea"], vec!["Ann, Bea"]), "the header counts those the panel has");
     let saved = PathBuf::from(std::env::var("XDG_CACHE_HOME").unwrap()).join("chilpa/source-catalog.json");
     until("the disk was not written", || std::fs::read_to_string(&saved).ok().filter(|text| text.contains("track:2")));
 }

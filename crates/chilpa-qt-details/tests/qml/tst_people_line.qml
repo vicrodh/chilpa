@@ -16,6 +16,7 @@ TestCase {
     PeopleLine { id: line; x: 10; y: 10; width: 1000; onMore: ++asked }
     // The same font without a width of its own.
     PeopleLine { id: single; visible: false; width: 1000 }
+    Text { id: ruler; visible: false; textFormat: Text.RichText; font: line.font }
     property int asked: 0
 
     // As the facade writes it.
@@ -31,7 +32,7 @@ TestCase {
         ru: [["Александр Примеров", "Дирижёр"], ["Государственный симфонический оркестр", "Оркестр"], ["Академический хор", "Хормейстер"], ["Анна Примерова", "Солист"], ["Иван Образцов", "Композитор"]],
         ja: [["例山 太郎", "指揮者"], ["例市フィルハーモニー管弦楽団", "オーケストラ"], ["例市合唱団", "合唱指揮者"], ["見本 花子", "ソリスト"], ["作例 次郎", "作曲家"]]
     })
-    function init() { asked = 0; Navigation.went = []; line.width = 1000; line.people = {} }
+    function init() { asked = 0; Navigation.went = []; line.font.pointSize = Qt.binding(() => Type.body); line.width = 1000; line.people = {} }
     function plain(text) { return text.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ") }
 
     function test_it_is_one_line_at_any_width_in_any_language_and_size() {
@@ -51,7 +52,6 @@ TestCase {
                     if (line.hidden) verify(plain(line.text).endsWith("+" + line.hidden), said + ": " + plain(line.text))
                 }
             }
-        line.font.pointSize = Qt.binding(() => Type.body)
     }
 
     function test_all_of_them_are_the_line_it_was() {
@@ -77,21 +77,69 @@ TestCase {
         compare(asked, 1)
     }
 
-    function test_a_record_of_several_keeps_what_goes_before_its_names() {
-        line.width = 320
-        line.people = people(Array.from({ length: 30 }, (_, i) => ["Singer & Band " + i, ""]), true)
-        const said = plain(line.text)
-        verify(said.startsWith("Various Artists (Singer &amp; Band 0"), said)
-        verify(/\)\s+\+\d+$/.test(said), said)
-    }
-
-    // Narrow, "Various Artists (" goes before a role does.
-    function test_a_narrow_line_drops_what_goes_before_the_names_and_keeps_the_role() {
-        line.people = people([["Ann Reed", "Conductor"], ["The Example Philharmonic", "Orchestra"], ["Example Choir", "Choir"]], true)
+    // "Various Artists (" goes before any name or role does.
+    function test_a_narrow_line_drops_what_goes_before_the_names_and_keeps_them() {
+        const roles = [["Ann Reed", "Conductor"], ["The Example Philharmonic", "Orchestra"], ["Example Choir", "Choir"]]
+        line.people = people(roles, true)
         line.width = 210
         compare(plain(line.text).replace(/\s+/g, " "), "Ann Reed (Conductor) +2")
         line.width = 330
-        verify(plain(line.text).startsWith("Various Artists (Ann Reed (Conductor))"), plain(line.text))
+        verify(plain(line.text).startsWith("Ann Reed (Conductor)"), plain(line.text))
+        for (const list of [[["Ann Reed", ""]], [["Ann Reed", ""], ["Bea Stone", ""]], [["Ann Reed", "Conductor"]], roles]) {
+            const whole = people(list, true)
+            ruler.text = whole.artist_html
+            line.width = ruler.implicitWidth; line.people = whole
+            compare(line.document.artist_html, whole.artist_html, "with room for all of it nothing goes")
+            line.width = ruler.implicitWidth - 2
+            compare(plain(line.text), plain(people(list).artist_html), "at " + line.width)
+            compare(line.hidden, 0)
+        }
+    }
+
+    // What the panel leaves out is not counted either.
+    function test_a_joined_credit_is_not_one_more_of_the_rest() {
+        const all = people([["Ann Reed & Bea Stone", ""], ["Ann Reed", ""], ["Bea Stone", ""], ["Cy Park", ""]])
+        all.artist_links[0].joined = true
+        line.width = 1000; line.people = all
+        compare(line.document.artist_html, all.artist_html, "with room for it the line is the one it was")
+        ruler.text = people([["Ann Reed", ""], ["Bea Stone", ""], ["Cy Park", ""]]).artist_html
+        line.width = ruler.implicitWidth
+        compare(plain(line.text), "Ann Reed, Bea Stone, Cy Park")
+        compare(line.hidden, 0)
+        line.width = 110
+        compare(plain(line.text).replace(/\s+/g, " "), "Ann Reed +2")
+        const at = (() => { for (let x = 0; x < line.width; x += 2) if (line.linkAt(x, line.height / 2) === "1") return x + 2; fail("no name") })()
+        mouseClick(line, at, line.height / 2)
+        compare(Navigation.went, ["artist", "Ann Reed"], "the name keeps its own page")
+    }
+
+    // Short names make many runs of text, and each is laid out on its own.
+    function test_many_short_names_never_run_past_the_end() {
+        const sets = {
+            names: Array.from({ length: 40 }, (_, i) => ["Li " + i, ""]),
+            roles: Array.from({ length: 40 }, () => ["Al", "Oud"]),
+            "right to left": [["דוגמה ראשונה", "Conductor"], ["مثال ثان", "Orchestra"], ["Third", "Choir"], ["עוד שם", ""]],
+            mixed: Array.from({ length: 12 }, (_, i) => ["مثال " + i, ""])
+        }
+        for (const which in sets) for (const various of [false, true]) for (const scale of [1, 1.5]) {
+            line.font.pointSize = Type.body * scale
+            line.people = people(sets[which], various)
+            for (let width = 60; width <= 1100; width += 1) {
+                line.width = width
+                if (line.contentWidth > width || line.lineCount !== 1) fail([which, various, "x" + scale, "at", width, "is", line.contentWidth].join(" "))
+            }
+        }
+    }
+
+    function test_a_larger_letter_is_measured_again() {
+        line.width = 500
+        line.people = people(Array.from({ length: 6 }, (_, i) => ["Person " + i, "Soloist"]))
+        const before = line.hidden
+        line.font.pointSize = Type.body * 1.5
+        verify(line.hidden > before)
+        verify(line.contentWidth <= line.width)
+        line.font.pointSize = Qt.binding(() => Type.body)
+        compare(line.hidden, before)
     }
 
     function test_one_long_name_ends_in_an_ellipsis() {

@@ -191,6 +191,7 @@ pub(crate) fn artist_document(artist: &str, info: &Value, rows: &[crate::TrackRo
                 if let Some(name) = track["artist"].as_str() { add_artist(&mut artists, person(name, "", info)); }
             }
         }
+        chilpa_album_details::mark_joined(&mut artists, &info["credits"], credit_names);
         let links = linked_names(&artists);
         let html = json!(if chilpa_library::is_various(artist) && !artists.is_empty() { format!("{} ({links})", escape(artist)) } else if artists.is_empty() { escape(artist) } else { links });
         json!({"artist_html":html,"artist_links":artists})

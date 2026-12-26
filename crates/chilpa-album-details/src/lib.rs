@@ -40,8 +40,8 @@ pub struct Record<'a> {
     pub id: i64,
     pub title: &'a str,
     pub artist: &'a str,
-    /// The header's names, each `{"name", "target", "key"}`, and the
-    /// credits that say what each did.
+    /// The header's names, each `{"name", "target", "key"}` with those
+    /// `mark_joined` marked, and the credits that say what each did.
     pub links: &'a Value,
     pub credits: &'a Value,
 }
@@ -84,19 +84,23 @@ pub fn finish(library: &Library, found: &mut Value, held: impl FnOnce(i64) -> bo
 }
 
 /// The header also names a joined credit ("Ann, Bea") whole. Beside each of
-/// its people it is nobody else, so it is left out here.
-fn apart(library: &Library, found: &mut Value) {
-    let Some(people) = found["people"].as_array_mut() else { return };
-    let named = |who: &Value| who["name"].as_str().unwrap_or_default().to_lowercase();
-    let all: HashSet<String> = people.iter().map(named).collect();
-    people.retain(|who| {
-        let parts = library.credit_names(who["name"].as_str().unwrap_or_default()).unwrap_or_default();
-        who["roles"] != "" || parts.len() < 2 || !parts.iter().all(|part| part.to_lowercase() != named(who) && all.contains(&part.to_lowercase()))
-    });
+/// its people, and without a role of its own, it is nobody else: it is
+/// marked `joined` in the header's names, so the details leave it out and the
+/// header does not count it among those it has no room for. `parts` are the
+/// people a credit names.
+pub fn mark_joined(links: &mut [Value], credits: &Value, mut parts: impl FnMut(&str) -> Vec<String>) {
+    let named = |link: &Value| link["name"].as_str().unwrap_or_default().trim().to_lowercase();
+    let credits = credits.as_array().map(Vec::as_slice).unwrap_or_default();
+    let all: HashSet<String> = links.iter().map(named).collect();
+    for link in links {
+        let (name, whole) = (link["name"].as_str().unwrap_or_default(), named(link));
+        let parts = parts(name);
+        let named_apart = parts.len() > 1 && parts.iter().all(|part| part.to_lowercase() != whole && all.contains(&part.to_lowercase()));
+        if named_apart && roles(name, credits).is_empty() { link["joined"] = json!(true); }
+    }
 }
 
 fn dress(library: &Library, found: &mut Value) {
-    apart(library, found);
     let pictures = library.artist_pictures().unwrap_or_default();
     for person in found["people"].as_array_mut().into_iter().flatten() {
         if let Some(path) = person["name"].as_str().and_then(|name| pictures.of(name)) { person["portrait"] = json!(path); }
@@ -106,7 +110,7 @@ fn dress(library: &Library, found: &mut Value) {
 /// The people of a record in the order of `links`, each `{"name", "target",
 /// "key"}`. Someone without a page keeps an empty `target`.
 fn people(links: &[Value], credits: &[Value], word: impl Fn(&str) -> String) -> Vec<Value> {
-    links.iter().filter_map(|link| {
+    links.iter().filter(|link| link["joined"] != true).filter_map(|link| {
         let name = link["name"].as_str().map(str::trim).filter(|name| !name.is_empty())?;
         let (target, key) = (link["target"].as_str().unwrap_or(""), link["key"].as_str().unwrap_or(""));
         let (target, key) = if key.is_empty() { ("", "") } else { (target, key) };
@@ -200,13 +204,18 @@ mod tests {
 
     #[test]
     fn a_joined_credit_goes_when_each_of_its_people_is_named() {
-        let library = Library::in_memory().unwrap();
-        library.state_credit("Ann, Bea", &["Ann".into(), "Bea".into()]).unwrap();
-        library.state_credit("Ann & Cy", &["Ann".into(), "Cy".into()]).unwrap();
-        let links = json!([someone("Ann"), someone("Bea"), someone("Ann, Bea"), someone("Ann & Cy")]);
-        let found = Record { id: 1, title: "Songs", artist: "Ann", links: &links, credits: &Value::Null }.stored(&library, str::to_string);
-        let names: Vec<_> = found["people"].as_array().unwrap().iter().map(|who| who["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["Ann", "Bea", "Ann & Cy"], "Cy would go unnamed without theirs");
+        let parts = |name: &str| name.split([',', '&']).map(|part| part.trim().to_string()).collect::<Vec<_>>();
+        let marked = |credits: Value| {
+            let mut links = [someone("Ann"), someone("bea"), someone("Ann, Bea"), someone("Ann & Cy")];
+            mark_joined(&mut links, &credits, parts);
+            let found = Record { id: 1, title: "Songs", artist: "Ann", links: &json!(links), credits: &credits }.carded("fixture", &Value::Null, true, str::to_string);
+            let left = |list: &[Value], joined: bool| list.iter().filter(|who| joined || who["joined"] != true).map(|who| who["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+            assert_eq!(left(found["people"].as_array().unwrap(), true), left(&links, false), "the details and the header leave out the same ones");
+            left(&links, false)
+        };
+        assert_eq!(marked(Value::Null), ["Ann", "bea", "Ann & Cy"], "Cy would go unnamed without theirs");
+        assert_eq!(marked(json!([{"name": "Ann, Bea", "roles": ["main-artist"]}])), ["Ann", "bea", "Ann & Cy"], "whose record it is is no role");
+        assert_eq!(marked(json!([{"name": "Ann, Bea", "role": "choir"}])), ["Ann", "bea", "Ann, Bea", "Ann & Cy"], "together they did something else");
     }
 
     #[test]
