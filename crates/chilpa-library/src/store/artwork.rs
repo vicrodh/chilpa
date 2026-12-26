@@ -130,15 +130,19 @@ impl Library {
             .optional()
     }
 
-    /// Whether any choice still names that file, so the facade knows when
-    /// the file can go.
+    /// Whether anything still names that file, so the facade knows when the
+    /// file can go: a choice, or a row that took the chosen cover of a
+    /// plugin's record as its own.
     pub fn artwork_in_use(&self, path: &str) -> rusqlite::Result<bool> {
         self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM album_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM artist_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM remote_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM playlist_artwork WHERE path = ?1)
-                 OR EXISTS(SELECT 1 FROM playlists WHERE artwork_path = ?1)",
+                 OR EXISTS(SELECT 1 FROM playlists WHERE artwork_path = ?1)
+                 OR EXISTS(SELECT 1 FROM albums WHERE artwork_path = ?1)
+                 OR EXISTS(SELECT 1 FROM play_context WHERE artwork_path = ?1)
+                 OR EXISTS(SELECT 1 FROM tracks WHERE release_artwork = ?1)",
             params![path],
             |r| r.get(0),
         )
@@ -177,6 +181,15 @@ mod tests {
         assert!(lib.set_album_artwork(id, None).unwrap());
         assert_eq!(cover(&lib, id), original);
         assert!(!lib.artwork_in_use("/chosen.png").unwrap());
+    }
+
+    #[test]
+    fn a_file_a_row_took_as_its_own_is_still_in_use() {
+        let lib = fixtures::sample_library();
+        lib.db.execute("UPDATE albums SET artwork_path = '/album.png' WHERE id = 1", []).unwrap();
+        lib.db.execute("UPDATE tracks SET release_artwork = '/track.png' WHERE id = (SELECT min(id) FROM tracks)", []).unwrap();
+        assert!(lib.artwork_in_use("/album.png").unwrap() && lib.artwork_in_use("/track.png").unwrap());
+        assert!(!lib.artwork_in_use("/other.png").unwrap());
     }
 
     #[test]
