@@ -471,6 +471,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-album-details"
+version = "0.1.6"
+dependencies = [
+ "chilpa-library",
+ "rusqlite",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "chilpa-alsa"
 version = "0.1.6"
 dependencies = [
@@ -501,6 +511,7 @@ dependencies = [
  "async-channel",
  "avif-parse",
  "base64 0.22.1",
+ "chilpa-album-details",
  "chilpa-appkit",
  "chilpa-artist-notes",
  "chilpa-audio",
