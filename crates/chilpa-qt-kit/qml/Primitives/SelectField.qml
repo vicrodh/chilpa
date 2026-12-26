@@ -108,11 +108,16 @@ Rectangle {
     // the options without opening it, as QBZ's select.
     activeFocusOnTab: enabled
     Keys.onPressed: (event) => {
-        if (!field.enabled || event.isAutoRepeat)
+        if (!field.enabled)
             return
         const step = event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0
         const take = event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter
-        if (field.rich && menu.opened) {
+        // A held key acts once; what it repeats, as after a choice made with
+        // it, is not for the window's play and pause either.
+        if (event.isAutoRepeat) {
+            if (step === 0 && !take)
+                return
+        } else if (field.rich && menu.opened) {
             const next = step !== 0 ? field.nextEnabled(field.highlight, step) : -1
             if (next >= 0)
                 field.highlight = next
@@ -123,9 +128,10 @@ Rectangle {
                 menu.item.close()
             else if (step === 0)
                 return
-        } else if (take)
+        } else if (take) {
             menu.opened ? menu.item.close() : field.show()
-        else if (step !== 0 && field.values.length > 0) {
+            menu.item.markChecked()
+        } else if (step !== 0 && field.values.length > 0) {
             const next = field.nextEnabled(field.current, step)
             if (next >= 0)
                 field.picked(field.values[next])

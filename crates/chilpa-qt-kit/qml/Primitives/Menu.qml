@@ -47,6 +47,9 @@ Controls.Popup {
         if (row.entry.keepOpen !== true) close()
         chosen(row.original)
     }
+    // Who opens it with the keyboard shows where the keys start; a menu that
+    // leaves the keyboard with its opener is marked by it.
+    function markChecked() { if (focus) keys.land(shown.findIndex(row => row.entry.checked)) }
     // Its lines and full size at once. Opening does it; who places the menu by
     // its size before opening it asks first.
     function build() {
@@ -59,6 +62,7 @@ Controls.Popup {
         TipState.hide(TipState.target)
         search.text = ""
         list.currentIndex = Math.max(0, shown.findIndex(row => row.entry.checked))
+        keys.start()
         if (searchable) Qt.callLater(() => search.focusInput())
     }
     padding: Metrics.gap4
@@ -84,6 +88,7 @@ Controls.Popup {
         readonly property real contentHeight: list.contentHeight
         property alias contentY: list.contentY
         spacing: Metrics.gap4
+        MenuKeys { id: keys; menu: menu; list: list }
         Text {
             visible: menu.title !== ""
             width: parent.width
@@ -123,7 +128,7 @@ Controls.Popup {
                 required property int index
                 required property var modelData
                 width: list.width
-                entry: Object.assign({}, modelData.entry, {focused: menu.searchable ? index === list.currentIndex : modelData.entry.focused === true})
+                entry: Object.assign({}, modelData.entry, {focused: index === (menu.searchable ? list.currentIndex : keys.at) || modelData.entry.focused === true})
                 onHoveredChanged: if (hovered) { menu.hotRow = this; list.currentIndex = index; menu.entryHovered(modelData.original, mapToItem(menu.contentItem, 0, 0).y) }
                 onClicked: menu.choose(index, menu.y + mapToItem(menu.contentItem, 0, 0).y)
             }
