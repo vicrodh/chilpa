@@ -3,7 +3,6 @@ QtObject {
     property string name: ""
     property string mbid: ""
     property bool label: false
-    property bool keptOnly: false
     property bool active: false
     property string source: ""
     property string credit: ""

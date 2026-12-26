@@ -35,8 +35,6 @@ Item {
         radius: Metrics.radiusCard
         name: header.name
         activeImages: header.activeImages
-        // The list asked for it; opening a page asks nobody.
-        keptOnly: true
     }
     HoverHandler { parent: logo; cursorShape: logo.ready ? Qt.PointingHandCursor : Qt.ArrowCursor }
     TapHandler { parent: logo; onTapped: if (logo.ready) logoMenu.view(logo.source) }

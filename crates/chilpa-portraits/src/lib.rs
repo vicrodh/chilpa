@@ -66,8 +66,6 @@ pub struct Search<'a> {
 /// How far a request goes for a picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
-    /// Only what is on disk already; nobody is asked.
-    Kept,
     /// The services are asked for what is not known yet.
     Asked,
     /// The listener asked for it: a "none" that is kept is asked again.
@@ -126,12 +124,11 @@ fn artist(&Search { name, id, http, proxied, stopped }: &Search) -> (Option<Port
 /// The portrait of a job, and whether nobody could say now.
 fn resolve(job: &Job, host: &dyn Host, cache: &cache::Cache) -> (PortraitImage, bool) {
     let key = job.key();
-    let may_ask = host.allowed() && job.reach != Reach::Kept;
-    let cached = cache.get(&key, !may_ask).filter(|info| info.is_some() || job.reach != Reach::Again || !may_ask);
+    let cached = cache.get(&key, !host.allowed()).filter(|info| info.is_some() || job.reach != Reach::Again || !host.allowed());
     let mut busy = false;
     let info = match cached {
         Some(info) => info,
-        None if may_ask => {
+        None if host.allowed() => {
             let http = Network { alive: job.alive.clone(), host, http: host.http() };
             let (info, answer) = host.find(&Search { name: &job.name, id: &job.id, http: &http, proxied: host.proxied(), stopped: &|| !job.wanted() });
             if !job.wanted() || !host.allowed() { return (PortraitImage::default(), true); }
@@ -144,7 +141,7 @@ fn resolve(job: &Job, host: &dyn Host, cache: &cache::Cache) -> (PortraitImage, 
     let Some(info) = info else { return (PortraitImage::default(), busy); };
     if !job.wanted() { return (PortraitImage::default(), true); }
     let path = host.kept(&info.image).or_else(|| {
-        (may_ask && host.allowed()).then(|| host.keep(&info.image,
+        host.allowed().then(|| host.keep(&info.image,
             &["upload.wikimedia.org".into(),"thumb.wikimedia.org".into(),fanart::DOMAIN.into()])).flatten()
     }).unwrap_or_default();
     let silent = path.is_empty();
@@ -308,20 +305,6 @@ mod tests {
         assert_eq!(resolve(&asked_for(Reach::Asked), &host, &cache).0.path, "");
         assert_eq!(resolve(&asked_for(Reach::Again), &host, &cache).0.path, "https://assets.fanart.tv/face.jpg");
         assert_eq!(resolve(&asked_for(Reach::Asked), &host, &cache).0.path, "https://assets.fanart.tv/face.jpg", "and it is kept");
-    }
-    #[test]
-    fn a_request_for_what_is_kept_asks_nobody_and_leaves_nothing_said() {
-        let folder = tempfile::tempdir().unwrap();
-        let host = Fake { proxied: true, lists: true, folder: folder.path().into(), asked: Arc::default() };
-        let cache = cache::Cache::new(host.index());
-        assert_eq!(resolve(&asked_for(Reach::Kept), &host, &cache).0.path, "");
-        assert!(host.asked.lock().unwrap().is_empty());
-        assert!(cache.get(&asked_for(Reach::Kept).key(), true).is_none(), "nobody said there is none");
-        // Known, but its picture is not on disk: it is not downloaded either.
-        cache.put(&asked_for(Reach::Kept).key(), Some(&Portrait { image: "https://assets.fanart.tv/face.jpg".into(), ..Default::default() }), false);
-        assert_eq!(resolve(&asked_for(Reach::Kept), &host, &cache).0.path, "");
-        assert!(host.asked.lock().unwrap().is_empty());
-        assert_eq!(resolve(&asked_for(Reach::Asked), &host, &cache).0.path, "https://assets.fanart.tv/face.jpg");
     }
     #[test]
     fn a_proxy_that_is_off_is_not_asked() {

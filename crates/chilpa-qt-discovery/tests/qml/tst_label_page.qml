@@ -109,11 +109,19 @@ TestCase {
         verify(!findChild(genre, "labelHeader").visible)
     }
 
-    function test_opening_the_page_looks_at_what_is_kept_and_the_list_still_asks() {
-        const resolver = findChild(findChild(open("Blue Note"), "labelPageLogo"), "portraitResolver")
-        compare([resolver.label, resolver.name, resolver.active, resolver.keptOnly].join(), "true,Blue Note,true,true")
+    // All that a place says to whoever looks for its logo.
+    function asks(place) {
+        const resolver = resolverIn(place)
+        const said = {}
+        for (const key in resolver) if (key !== "objectName" && typeof resolver[key] !== "function") said[key] = resolver[key]
+        return JSON.stringify(said)
+    }
+    function test_the_page_looks_a_missing_logo_up_exactly_as_a_label_card_does() {
+        const page = asks(open("Blue Note"))
+        const said = JSON.parse(page)
+        compare([said.label, said.name, said.active].join(), "true,Blue Note,true")
         for (const [maker, properties] of [[entryMaker, { entry: { kind: "label", name: "Blue Note" } }], [rowMaker, { kind: "label", name: "Blue Note" }]])
-            compare(findChild(createTemporaryObject(maker, this, properties), "portraitResolver").keptOnly, false)
+            compare(page, asks(createTemporaryObject(maker, this, properties)))
     }
 
     function test_a_logo_arrives_in_the_place_of_the_glyph() {
@@ -173,29 +181,34 @@ TestCase {
         const places = [open("Blue Note"), createTemporaryObject(entryMaker, this, { entry: { kind: "label", name: "Blue Note" } }),
             createTemporaryObject(rowMaker, this, { kind: "label", name: "Blue Note" })]
         const other = createTemporaryObject(rowMaker, this, { kind: "label", name: "ECM" })
-        const logoIn = place => findChild(place, "portraitResolver").parent
-        for (const place of places) findChild(place, "portraitResolver").source = "file:///found.jpg"
+        for (const place of [...places, other]) {
+            resolverIn(place).source = "file:///found.jpg"
+            verify(shows(place, "file:///found.jpg"))
+        }
         Artwork.labels = ({ "Blue Note": test.picture })
         Artwork.rev++
         for (const place of places) {
-            const resolver = findChild(place, "portraitResolver")
+            const resolver = resolverIn(place)
             compare(resolver.active, false)
             resolver.source = "file:///found-later.jpg"
             verify(shows(place, test.picture))
         }
-        compare(findChild(other, "portraitResolver").active, true)
+        compare(resolverIn(other).active, true)
         verify(!shows(other, test.picture))
         Artwork.removeLabel("Blue Note")
         for (const place of places) {
-            compare(findChild(place, "portraitResolver").active, false)
+            compare(resolverIn(place).active, false)
             verify(!shows(place, test.picture))
         }
     }
-    function shows(item, source) {
-        if (item.keptOnly !== undefined && item.source.toString() === source.toString()) return true
-        for (const child of [...(item.children || []), ...(item.contentItem ? [item.contentItem] : [])]) if (shows(child, source)) return true
-        return false
+    function logoIn(place) {
+        const logo = findChild(place, "labelPageLogo") || findChild(place, "labelLogo")
+        verify(logo, "the place has a logo")
+        return logo
     }
+    // The page holds the portrait of a composer too: the logo's own resolver.
+    function resolverIn(place) { return findChild(logoIn(place), "portraitResolver") }
+    function shows(place, source) { return logoIn(place).source.toString() === source.toString() }
 
     function test_a_long_name_and_a_narrow_page_keep_the_logo_and_the_buttons() {
         const header = createTemporaryObject(headerMaker, this, { name: test.longName, width: 420 })

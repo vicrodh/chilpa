@@ -14,8 +14,6 @@ pub mod qobject {
         #[qproperty(QString, mbid)]
         /// The name is a record label's, and the picture its logo.
         #[qproperty(bool, label)]
-        /// Only a picture found before is shown: the web waits for `look`.
-        #[qproperty(bool, kept_only)]
         #[qproperty(bool, active)]
         #[qproperty(QString, source)]
         #[qproperty(QString, credit)]
@@ -43,7 +41,7 @@ use std::pin::Pin;
 
 #[derive(Default)]
 pub struct PortraitRust {
-    name:QString, mbid:QString, label:bool, kept_only:bool, active:bool, source:QString, credit:QString, page:QString, search:QString,
+    name:QString, mbid:QString, label:bool, active:bool, source:QString, credit:QString, page:QString, search:QString,
     scheduled:bool, request:Option<chilpa_api::PortraitRequest>,
     generation:crate::album_pages::Generation,
 }
@@ -74,7 +72,7 @@ impl qobject::PortraitModel {
         let _ = self.qt_thread().queue(|mut model| {
             model.as_mut().rust_mut().scheduled = false;
             // A search the listener asked for meanwhile already reads it.
-            if model.search().is_empty() { let reach = if *model.kept_only() { PortraitReach::Kept } else { PortraitReach::Asked }; model.ask(reach); }
+            if model.search().is_empty() { model.ask(PortraitReach::Asked); }
         });
     }
     fn ask(mut self: Pin<&mut Self>, reach: PortraitReach) {
@@ -111,7 +109,6 @@ impl cxx_qt::Initialize for qobject::PortraitModel {
         self.as_mut().on_name_changed(|model| model.schedule()).release();
         self.as_mut().on_mbid_changed(|model| model.schedule()).release();
         self.as_mut().on_label_changed(|model| model.schedule()).release();
-        self.as_mut().on_kept_only_changed(|model| model.schedule()).release();
         self.as_mut().on_active_changed(|model| model.schedule()).release();
         self.schedule();
     }

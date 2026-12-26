@@ -10,8 +10,6 @@ ArtTile {
     property url chosen
     // The name is a record label's, and the picture its logo.
     property bool label: false
-    // Only a picture found before is shown; the web waits until it is asked for.
-    property bool keptOnly: false
     // The listener took the picture away: none is shown until they ask for one.
     property bool removed: false
     property bool activeImages: visible
@@ -27,7 +25,7 @@ ArtTile {
         id: photo
         objectName: "portraitResolver"
         name: portrait.name; mbid: portrait.mbid
-        label: portrait.label; keptOnly: portrait.keptOnly
+        label: portrait.label
         active: portrait.activeImages && portrait.chosen.toString() === "" && !portrait.removed
     }
     HoverHandler {
