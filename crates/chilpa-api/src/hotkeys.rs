@@ -197,6 +197,9 @@ const ACTIONS: &[Action] = &[
     reaching(Scope::Immersive, action("focus.seekBack", i18n::mark("Seek Back 5 s"), IMMERSIVE, "ArrowLeft", "")),
     reaching(Scope::Immersive, action("focus.seekForwardLong", i18n::mark("Seek Forward 10 s"), IMMERSIVE, "Shift+ArrowRight", "")),
     reaching(Scope::Immersive, action("focus.seekBackLong", i18n::mark("Seek Back 10 s"), IMMERSIVE, "Shift+ArrowLeft", "")),
+    action("nav.current.album", i18n::mark("Go to Current Album"), NAVIGATION, "Ctrl+Shift+A", ""),
+    action("nav.current.artist", i18n::mark("Go to Current Artist"), NAVIGATION, "Ctrl+Shift+D", ""),
+    action("nav.current.source", i18n::mark("Go to source"), NAVIGATION, "Ctrl+Shift+S", ""),
 ];
 
 /// The actions a key still reaches while a text field has the keyboard,

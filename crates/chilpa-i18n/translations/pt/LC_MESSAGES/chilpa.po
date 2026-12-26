@@ -4059,6 +4059,12 @@ msgstr "Ir para os registros"
 msgid "Go to podcast"
 msgstr "Ir para o podcast"
 
+msgid "Go to Current Album"
+msgstr "Ir para o álbum atual"
+
+msgid "Go to Current Artist"
+msgstr "Ir para o artista atual"
+
 msgid "Go to release"
 msgstr "Ir para o lançamento"
 

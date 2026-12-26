@@ -4063,6 +4063,12 @@ msgstr "前往記錄"
 msgid "Go to podcast"
 msgstr "前往 Podcast"
 
+msgid "Go to Current Album"
+msgstr "前往目前專輯"
+
+msgid "Go to Current Artist"
+msgstr "前往目前演出者"
+
 msgid "Go to release"
 msgstr "前往發行版本"
 

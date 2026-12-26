@@ -67,7 +67,7 @@ fn validate(line: &parser::Line) -> Result<(), String> {
         }
         "sleep" => arg == "off" || arg.parse::<u32>().is_ok_and(|n| n > 0 && n <= 10080),
         "loop" => ["a", "b", "off"].contains(&arg),
-        "go" => ["album", "artist", "settings", "library"].contains(&arg),
+        "go" => ["album", "artist", "source", "settings", "library"].contains(&arg),
         "set" => arg
             .split_once(char::is_whitespace)
             .is_some_and(|(key, value)| !key.is_empty() && !value.trim().is_empty()),
@@ -107,6 +107,7 @@ impl Chilpa {
             "loop off",
             "go album",
             "go artist",
+            "go source",
             "go settings",
             "go library",
             "set keymap vi",
@@ -250,8 +251,9 @@ impl Chilpa {
             }
         }
         if line.name == "go"
-            && ((arg == "album" && self.now.album_id == 0)
-                || (arg == "artist" && self.now.artist.is_empty()))
+            && ((arg == "album" && self.now.album_id == 0 && self.playing_media_parent().is_none())
+                || (arg == "artist" && self.now.artist.is_empty())
+                || (arg == "source" && self.playing_origin().is_none()))
         {
             return Err(chilpa_i18n::t("The current track has no such destination."));
         }
@@ -306,6 +308,15 @@ mod tests {
         ] {
             assert!(validate(&parser::parse(input).unwrap()).is_ok(), "{input}");
         }
+    }
+    #[test]
+    fn go_source_needs_a_place_playback_started_from() {
+        let mut app = Chilpa::new();
+        app.now = crate::NowPlaying::default();
+        app.queue_origins.clear();
+        assert!(app.prepare_command(":go source").is_err(), "nothing was started from a list");
+        app.queue_origins = vec![Some(crate::queue_origin::QueueOrigin { screen: "playlist".into(), id: 1, ..Default::default() })];
+        assert_eq!(app.prepare_command(":go source").unwrap()["argument"], "source");
     }
     #[test]
     fn a_query_keeps_its_quotes_and_other_arguments_lose_them() {

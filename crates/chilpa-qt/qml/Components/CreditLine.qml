@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/PlayingRoutes.js" as PlayingRoutes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/TextLinks.js" as TextLinks
 
 // A credit as its tag wrote it. It names one artist or several, and a click
@@ -32,16 +33,7 @@ Text {
     }
 
     function openCredit(target, x) {
-        if (target.person) { Navigation.goKey(target.person.target, target.person.key); return }
-        if (target.parentSource !== "") {
-            Sources.command("playing_parent", "", "")
-            Navigation.goKey("source", target.parentSource)
-            return
-        }
-        const route = Sources.artistKey(target.albumId, target.trackPath)
-        if (route) Navigation.goKey("source", route)
-        else if (target.entry !== "") Navigation.goKey("sourceEntry", target.entry)
-        else Navigation.openCredit(target.credit, line.placeAt(x, target.credit))
+        PlayingRoutes.openCredit(Sources, Navigation, target, line.placeAt(x, target.credit))
     }
 
     // Rich text takes the color of each anchor from its markup and does not elide.

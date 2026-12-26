@@ -4055,6 +4055,12 @@ msgstr "ログを開く"
 msgid "Go to podcast"
 msgstr "ポッドキャストへ移動"
 
+msgid "Go to Current Album"
+msgstr "再生中のアルバムへ移動"
+
+msgid "Go to Current Artist"
+msgstr "再生中のアーティストへ移動"
+
 msgid "Go to release"
 msgstr "リリースへ移動"
 

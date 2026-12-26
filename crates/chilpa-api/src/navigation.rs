@@ -7,7 +7,7 @@
 //! to its left.
 
 pub(crate) const COMMANDS: &[crate::commands::Command] = &[
-    crate::commands::command("go", "nav.go", "album | artist | settings | library"),
+    crate::commands::command("go", "nav.go", "album | artist | source | settings | library"),
     crate::commands::command("q", "nav.closeTab", ""),
     crate::commands::command("qa", "nav.quit", ""),
 ];

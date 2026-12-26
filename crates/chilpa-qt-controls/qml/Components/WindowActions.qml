@@ -1,6 +1,8 @@
 import QtQuick
 import app.chilpa
 import app.chilpa.controls
+import app.chilpa.sources
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/PlayingRoutes.js" as PlayingRoutes
 
 // Menu items, shortcuts and command lines share this action dispatcher.
 QtObject {
@@ -17,6 +19,27 @@ QtObject {
             Player.persistVolume()
             volumeKeyed()
         }
+    }
+
+    function playingSource() {
+        Sources.refresh()
+        return JSON.parse(Sources.snapshot || "{}")
+    }
+
+    function openCurrentAlbum() {
+        PlayingRoutes.openAlbum(Sources, Navigation, playingSource().playing_parent, Player.albumId)
+    }
+
+    function openCurrentArtist() {
+        if (Player.artist === "") return
+        const now = playingSource()
+        const document = now.playing_parent ? ({}) : JSON.parse(Sources.creditDocument(Player.albumId, Player.path, Library.remoteRev) || "{}")
+        const target = {person: document.links?.[0], parentSource: now.playing_parent, albumId: Player.albumId, trackPath: Player.path, entry: now.onAir, credit: Player.artist}
+        PlayingRoutes.openCredit(Sources, Navigation, target, 0)
+    }
+
+    function openCurrentSource() {
+        if (Player.origin !== "") Navigation.goOrigin(Player.origin)
     }
 
     function run(action, args) {
@@ -45,8 +68,9 @@ QtObject {
         case "settings.set": settings.set(args.key, args.argument); break
         case "library.filter": Library.applyQuery(args.argument || ""); Navigation.go("library", 0); break
         case "nav.go":
-            if (args.argument === "album") { if (Player.albumId !== 0) Navigation.go("album", Player.albumId) }
-            else if (args.argument === "artist") Navigation.openCredit(Player.artist, -1)
+            if (args.argument === "album") openCurrentAlbum()
+            else if (args.argument === "artist") openCurrentArtist()
+            else if (args.argument === "source") openCurrentSource()
             else if (args.argument === "settings") Navigation.openSection("")
             else Navigation.go("library", 0)
             break
@@ -63,6 +87,9 @@ QtObject {
         case "playback.seekBack": Player.nudge(-5); break
         case "nav.back": Navigation.back(); break
         case "nav.forward": Navigation.forward(); break
+        case "nav.current.album": openCurrentAlbum(); break
+        case "nav.current.artist": openCurrentArtist(); break
+        case "nav.current.source": openCurrentSource(); break
         case "nav.search":
             if (args.argument !== undefined) Hotkeys.searchCommand(args.argument, args.target || "all")
             else if (JSON.parse(Hotkeys.snapshot || "{}").keymap === "vi") commandBar.show("search ", controls.window.activeFocusItem)

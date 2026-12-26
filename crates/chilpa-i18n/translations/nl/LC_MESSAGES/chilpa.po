@@ -4059,6 +4059,12 @@ msgstr "Naar de logboeken"
 msgid "Go to podcast"
 msgstr "Naar podcast"
 
+msgid "Go to Current Album"
+msgstr "Naar huidig album"
+
+msgid "Go to Current Artist"
+msgstr "Naar huidige artiest"
+
 msgid "Go to release"
 msgstr "Naar uitgave"
 
