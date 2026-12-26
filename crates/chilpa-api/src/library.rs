@@ -127,7 +127,7 @@ impl Chilpa {
             };
             return;
         }
-        self.mood_analysis = Some(crate::mood::Job::start(
+        self.mood_analysis = Some(crate::mood::start(
             chilpa_library::Library::default_path(), None, self.natives.clone(),
         ));
         self.analysis_status = AnalysisStatus {
@@ -199,7 +199,7 @@ impl Chilpa {
             let cancelled = self.analysis.as_ref().is_some_and(|job| job.is_cancelled());
             self.analysis = None;
             if standard_done && !cancelled && self.natives.is_native(chilpa_library::store::mood::ANALYZER) {
-                self.mood_analysis = Some(crate::mood::Job::start(
+                self.mood_analysis = Some(crate::mood::start(
                     chilpa_library::Library::default_path(),
                     self.analysis_folder.take(),
                     self.natives.clone(),

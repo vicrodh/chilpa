@@ -1,0 +1,19 @@
+[package]
+name = "chilpa-sonic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The tracks to listen to, the features kept and the lists made of them.
+chilpa-library.workspace = true
+# What a listener reads when a pass cannot go on.
+chilpa-i18n.workspace = true
+# The audio crosses to the analyzer as base64 inside JSON.
+base64 = "0.22"
+serde_json = "1"
+
+[dev-dependencies]
+rusqlite = "0.40"
+tempfile = "3"

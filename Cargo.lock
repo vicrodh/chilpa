@@ -533,6 +533,7 @@ dependencies = [
  "chilpa-secrets",
  "chilpa-servers",
  "chilpa-smart-lists",
+ "chilpa-sonic",
  "chilpa-stream",
  "chilpa-sync",
  "chilpa-tags",
@@ -1584,6 +1585,18 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "chilpa-sonic"
+version = "0.1.6"
+dependencies = [
+ "base64 0.22.1",
+ "chilpa-i18n",
+ "chilpa-library",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
