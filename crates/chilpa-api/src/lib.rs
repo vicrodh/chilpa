@@ -700,6 +700,8 @@ pub struct Chilpa {
     base: usize,
     shuffle: bool,
     repeat: Repeat,
+    /// The random mix of a collection the window has open.
+    collection_mix: playlists::OpenMix,
     /// The queue is walked in the mix's order.
     mix: bool,
     /// The queue goes on by itself when it runs out (`infinite`).
@@ -870,6 +872,7 @@ impl Chilpa {
             base: 0,
             shuffle: false,
             repeat: Repeat::Off,
+            collection_mix: Default::default(),
             mix: false,
             infinite: infinite::Infinite::kept(saved.window.get(infinite::KEY).is_some_and(|on| on == "true")),
             album_sort: AlbumSort::from_name(albums_view::turned_order(&saved.album_sort).0),

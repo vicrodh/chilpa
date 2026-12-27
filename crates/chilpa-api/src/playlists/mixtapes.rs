@@ -6,9 +6,9 @@ use crate::navigation::{Route, Screen};
 use crate::source_catalog::{AlbumPaths, Remembered};
 use crate::source_opener::entry_of;
 use crate::{chosen_artwork, Chilpa, FoundRow, QueuePlacement, QueueWork, Reader};
-use chilpa_mixtapes::{chosen, command, document, on, refs, store, words, Action, Found, Host, ItemRef, Kind, NewItem, Origin, Place, Player, Playing, Sifted, Sound, Standing, Step, Why};
+use chilpa_mixtapes::{chosen, command, document, on, refs, store, words, Action, Found, Host, ItemRef, Kind, Mixer, Mixes, NewItem, Origin, Place, Player, Playing, Sifted, Song, Sound, Standing, Step, Why};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 /// Goes back to the window's thread; the bridge gives it. It never runs what
 /// it is given before it returns: an answer can come while the facade is
@@ -71,24 +71,46 @@ struct InUse {
     _work: QueueWork,
 }
 
+impl InUse {
+    fn answered(using: &Mutex<Option<Self>>, answers: Vec<(usize, Answer)>, api: &mut Chilpa) {
+        let mut using = using.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(Self { playing, origin, .. }) = using.as_mut() else { return };
+        api.with_queue_origin(origin.clone(), |api| playing.answered(answers, api));
+        if playing.over() { *using = None; }
+    }
+}
+
+/// The random mix the window has open.
+#[derive(Default)]
+pub(crate) struct OpenMix {
+    mixes: Mixes,
+    /// The page of its collection.
+    origin: Option<crate::queue_origin::QueueOrigin>,
+    /// While its songs are counted. What it asked for is wanted as long as
+    /// the first of these is held, and the second is the busy cursor.
+    counting: Option<(Arc<()>, QueueWork)>,
+}
+
+type Answered = Box<dyn FnOnce(&mut Chilpa, Vec<(usize, Answer)>) + Send>;
+
 /// Where the answers to one question go. Dropped without them, as when the
 /// plugin goes away meanwhile, it says that nobody answered.
 struct Asked {
     places: Vec<usize>,
-    using: Arc<Mutex<Option<InUse>>>,
+    /// Who takes them, on the window's thread.
+    to: Option<Answered>,
     post: Post,
 }
 
 impl Asked {
+    fn new(asks: &[(usize, ItemRef)], post: &Post, to: Answered) -> Self {
+        Self { places: asks.iter().map(|(at, _)| *at).collect(), to: Some(to), post: post.clone() }
+    }
+
     fn answer(&mut self, answers: Vec<(usize, Answer)>) {
         self.places.clear();
-        let using = self.using.clone();
-        (self.post)(Box::new(move |api| {
-            let mut using = using.lock().unwrap_or_else(|e| e.into_inner());
-            let Some(InUse { playing, origin, .. }) = using.as_mut() else { return };
-            api.with_queue_origin(origin.clone(), |api| playing.answered(answers, api));
-            if playing.over() { *using = None; }
-        }));
+        let Some(to) = self.to.take() else { return };
+        (self.post)(Box::new(move |api| to(api, answers)));
     }
 }
 
@@ -155,18 +177,67 @@ impl Chilpa {
     pub fn use_mixtape(&mut self, id: i64, action: &str, steps: Vec<Step>, post: Post) {
         let Some(action) = Action::from_name(action).filter(|_| on()) else { return };
         let name = self.library().and_then(|lib| store::get(lib, id).ok().flatten()).map(|mixtape| mixtape.name).unwrap_or_default();
-        let origin = self.origin_for_route(&Route { screen: Screen::Mixtape, id, key: String::new() });
+        let origin = self.origin_of(id);
         let work = self.begin_queue_work();
         let (playing, questions) = self.with_queue_origin(origin.clone(), |api| Playing::begin(id, name, action, steps, &mut rand::rng(), api));
         if playing.over() { return; }
         let using = Arc::new(Mutex::new(Some(InUse { playing, origin, _work: work })));
         for asks in questions {
-            let asked = Asked { places: asks.iter().map(|(at, _)| *at).collect(), using: using.clone(), post: post.clone() };
-            self.ask_plugins(asks, asked);
+            let using = using.clone();
+            let asked = Asked::new(&asks, &post, Box::new(move |api, answers| InUse::answered(&using, answers, api)));
+            self.ask_plugins(asks, asked, None);
         }
     }
 
-    fn ask_plugins(&mut self, asks: Vec<(usize, ItemRef)>, mut asked: Asked) {
+    /// What plays from a collection comes from its page, wherever it was
+    /// pressed.
+    fn origin_of(&self, id: i64) -> Option<crate::queue_origin::QueueOrigin> { self.origin_for_route(&Route { screen: Screen::Mixtape, id, key: String::new() }) }
+
+    /// Opens a random mix of a collection and counts its songs, which ends
+    /// the one there was. It answers with a ticket, or 0 while Collections is
+    /// off. After each thing sent through `post`, `mix_answer` tells whether
+    /// they are counted.
+    pub fn mixtape_mix(&mut self, id: i64, steps: Vec<Step>, post: Post) -> u64 {
+        if !on() { return 0; }
+        self.collection_mix.origin = self.origin_of(id);
+        self.collection_mix.counting = Some((Arc::new(()), self.begin_queue_work()));
+        let (ticket, questions) = self.mixing(|mixes, api| mixes.open(id, steps, &mut rand::rng(), api));
+        let Some(wanted) = self.collection_mix.counting.as_ref().map(|(wanted, _)| Arc::downgrade(wanted)) else {
+            // All of it was known, and the window hears of it the same way.
+            post(Box::new(|_| {}));
+            return ticket;
+        };
+        for asks in questions {
+            let asked = Asked::new(&asks, &post, Box::new(move |api, answers| api.mixing(|mixes, api| mixes.answered(ticket, answers, &mut rand::rng(), api))));
+            self.ask_plugins(asks, asked, Some(wanted.clone()));
+        }
+        ticket
+    }
+
+    /// How many songs the open mix has, given once and empty until then:
+    /// `{ticket, distinct, sizes, missed, error}`.
+    pub fn mix_answer(&mut self) -> String { self.collection_mix.mixes.answer() }
+
+    /// Plays so many songs of that mix in the place of the queue, which ends
+    /// it. It answers how many went in: 0 when it was over.
+    pub fn play_mixtape_mix(&mut self, ticket: u64, size: usize) -> usize {
+        let origin = self.collection_mix.origin.clone();
+        self.with_queue_origin(origin, |api| api.mixing(|mixes, api| mixes.play(ticket, size, &mut rand::rng(), api)))
+    }
+
+    /// The window of that mix was closed.
+    pub fn close_mix(&mut self, ticket: u64) { self.mixing(|mixes, _| mixes.close(ticket)); }
+
+    fn mixing<T>(&mut self, act: impl FnOnce(&mut Mixes, &mut Self) -> T) -> T {
+        let mut mixes = std::mem::take(&mut self.collection_mix.mixes);
+        let done = act(&mut mixes, self);
+        if !mixes.counting() { self.collection_mix.counting = None; }
+        self.collection_mix.mixes = mixes;
+        done
+    }
+
+    /// Asks for these. With `wanted`, only while somebody holds that.
+    fn ask_plugins(&mut self, asks: Vec<(usize, ItemRef)>, mut asked: Asked, wanted: Option<Weak<()>>) {
         let cards: Vec<(usize, i64, String)> = asks.into_iter().map(|(at, target)| {
             let card = self.native_reference_card(&target.instance, &target.reference);
             // Why it failed another time is no answer to this one.
@@ -177,7 +248,7 @@ impl Chilpa {
         }).collect();
         let catalog = self.catalog.clone();
         let ids = cards.iter().map(|(_, card, _)| *card).filter(|card| *card != 0).collect();
-        self.catalog.with_album_paths(ids, Box::new(move |mut found: AlbumPaths| {
+        self.catalog.with_album_paths_while(wanted, ids, Box::new(move |mut found: AlbumPaths| {
             asked.answer(cards.into_iter().map(|(at, card, plugin)| (at, match found.remove(&card) {
                 Some(paths) => Ok(paths),
                 None if card == 0 || catalog.turned_off(&plugin) => Err(Why::Off),
@@ -283,6 +354,24 @@ impl Player for Chilpa {
     }
 }
 
+impl Mixer for Chilpa {
+    fn tracks(&self, paths: &[String]) -> Vec<String> { tracks_of(paths).iter().map(|path| path.display().to_string()).collect() }
+
+    /// As the queue shows them, but what nobody here knows is not asked for:
+    /// a track of a source goes by the library's row, if it has one, and by
+    /// its source's record.
+    fn songs(&mut self, paths: Vec<String>) -> Vec<Song> {
+        let said = Remembered(&self.catalog).songs(&paths);
+        let kept = self.library().and_then(|lib| lib.shuffle_tracks_by_paths(&paths).ok()).unwrap_or_else(|| vec![None; paths.len()]);
+        paths.into_iter().zip(said).zip(kept).map(|((path, said), kept)| {
+            let (said, kept) = (said.unwrap_or_default(), kept.unwrap_or_default());
+            let known = |kept: String, said: String| if kept.is_empty() { said } else { kept };
+            let record = if said.record != 0 { said.record } else { kept.album_id.unwrap_or_default() };
+            Song { path, title: known(kept.title, said.title), artist: known(kept.artist, said.artist), album: said.album, record }
+        }).collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -299,7 +388,8 @@ mod tests {
         let (sent, jobs) = std::sync::mpsc::channel();
         let sent = Mutex::new(sent);
         let post: Post = Arc::new(move |job| { let _ = sent.lock().unwrap().send(job); });
-        drop(Asked { places: questions[0].iter().map(|(at, _)| *at).collect(), using: using.clone(), post });
+        let used = using.clone();
+        drop(Asked::new(&questions[0], &post, Box::new(move |api, answers| InUse::answered(&used, answers, api))));
         assert!(api.queue_busy() && api.now.error.is_empty(), "nothing is done where it was dropped");
         jobs.try_recv().expect("an answer is sent")(&mut api);
         assert!(using.lock().unwrap().is_none() && !api.queue_busy());

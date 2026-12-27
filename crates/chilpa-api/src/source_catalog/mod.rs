@@ -63,7 +63,7 @@ mod retention_tests;
 use crate::plugins::Plugins;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 use store::Store;
 
@@ -119,6 +119,12 @@ pub(crate) struct Deferred {
     asked: Instant,
     pub paths_ready: Option<AlbumPathsReady>,
     unresolved: usize,
+    /// Dead once whoever asked no longer wants it.
+    wanted: Option<Weak<()>>,
+}
+
+impl Deferred {
+    fn given_up(&self) -> bool { self.wanted.as_ref().is_some_and(|wanted| wanted.strong_count() == 0) }
 }
 
 #[derive(Default)]
@@ -921,10 +927,14 @@ impl Catalog {
 
     /// Waits for records' tracks, then does what was asked with them.
     pub fn defer(&self, albums: Vec<i64>, act: &str, shuffled: bool, origin: Option<crate::queue_origin::QueueOrigin>) {
-        self.defer_action(Deferred { albums, act: act.into(), shuffled, origin, asked: Instant::now(), paths_ready: None, unresolved: 0 });
+        self.defer_action(Deferred { albums, act: act.into(), shuffled, origin, asked: Instant::now(), paths_ready: None, unresolved: 0, wanted: None });
     }
 
-    pub(crate) fn with_album_paths(&self, albums: Vec<i64>, ready: AlbumPathsReady) {
+    pub(crate) fn with_album_paths(&self, albums: Vec<i64>, ready: AlbumPathsReady) { self.with_album_paths_while(None, albums, ready); }
+
+    /// The same, for as long as somebody holds what `wanted` points to. After
+    /// that no more is asked for, and `ready` is dropped without a call.
+    pub(crate) fn with_album_paths_while(&self, wanted: Option<Weak<()>>, albums: Vec<i64>, ready: AlbumPathsReady) {
         let pending = {
             let inner = self.lock();
             albums.iter().any(|id| Self::album_unresolved(&inner, *id))
@@ -932,7 +942,7 @@ impl Catalog {
         if pending {
             self.defer_action(Deferred {
                 unresolved: albums.len(), albums, act: String::new(), shuffled: false,
-                origin: None, asked: Instant::now(), paths_ready: Some(ready),
+                origin: None, asked: Instant::now(), paths_ready: Some(ready), wanted,
             });
         } else {
             ready(self.playable_album_paths(&albums));
@@ -969,10 +979,13 @@ impl Catalog {
     /// The deferred actions whose records are all read now. Those that
     /// waited too long, or whose records failed, are dropped.
     pub fn ready(self: &Arc<Self>) -> (Vec<Deferred>, Option<SelectionHold>) {
+        // Dropped after the lock: one that is dropped may say so elsewhere.
+        let mut unwanted = Vec::new();
         let mut inner = self.lock();
         let deferred = std::mem::take(&mut inner.deferred);
         let mut ready = Vec::new();
         for mut d in deferred {
+            if d.given_up() { unwanted.push(d); continue; }
             if d.paths_ready.is_some() {
                 let unresolved = d.albums.iter().filter(|id| Self::album_unresolved(&inner, **id)).count();
                 if unresolved < d.unresolved {
@@ -1004,7 +1017,7 @@ impl Catalog {
         (ready, hold)
     }
 
-    pub fn actions_pending(&self) -> bool { !self.lock().deferred.is_empty() }
+    pub fn actions_pending(&self) -> bool { self.lock().deferred.iter().any(|d| !d.given_up()) }
 
     /// The track ids of a listing, for its track list.
     pub fn shelf_tracks(&self, key: &str) -> Vec<(store::Track, String)> {
@@ -1406,6 +1419,22 @@ mod retry_tests {
         catalog.defer(vec![-99], "queue", false, None);
         assert!(catalog.ready().0.is_empty());
         assert!(!catalog.actions_pending(), "a disabled source cannot perpetually defer its missing card");
+    }
+
+    #[test]
+    fn what_nobody_wants_any_more_is_not_asked_for() {
+        let catalog = Catalog::new();
+        catalog.lock().store.cards.insert(-1, store::Card { id: -1, ..Default::default() });
+        let wanted = Arc::new(());
+        let (said, heard) = std::sync::mpsc::channel();
+        catalog.with_album_paths_while(Some(Arc::downgrade(&wanted)), vec![-1], Box::new(move |paths| said.send(paths).unwrap()));
+        assert!(catalog.ready().0.is_empty() && catalog.actions_pending());
+        drop(wanted);
+        assert!(!catalog.actions_pending());
+        // Even when its answer came meanwhile.
+        catalog.lock().store.cards.get_mut(&-1).unwrap().tracks = Some(Vec::new());
+        assert!(catalog.ready().0.is_empty() && catalog.lock().deferred.is_empty());
+        assert_eq!(heard.try_recv(), Err(std::sync::mpsc::TryRecvError::Disconnected), "it is dropped without a call");
     }
 }
 
