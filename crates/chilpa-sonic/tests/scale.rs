@@ -134,8 +134,11 @@ fn a_large_library_answers_in_time_and_without_its_vectors_in_memory() {
         made(&path);
     }
     let second = Duration::from_secs(1);
+    // The first to open one that was made at once puts its records together,
+    // which a scan does as it goes and nobody waits for again.
+    drop(Library::open(&path).unwrap());
     // It looks over every record and every name, whoever opens it to write.
-    let library = timed("opening the library", 20 * second, 120, || Library::open(&path).unwrap());
+    let library = timed("opening the library", 4 * second, 120, || Library::open(&path).unwrap());
     println!("{} tracks analyzed", library.sonic_count(&library.sonic_shown().unwrap().unwrap()).unwrap());
     let model = library.sonic_shown().unwrap().unwrap();
     timed("pending, nothing left", 4 * second, 30, || library.sonic_pending(&model, &Scope::default()).unwrap());
