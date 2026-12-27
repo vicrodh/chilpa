@@ -1,13 +1,15 @@
 //! The sidebar's own destinations: their order and which are shown
 //! (Settings > Navigation). A hidden one leaves the sidebar and the Menu
 //! button only; its screen still opens from links, shortcuts and search.
+//! The rules of a layout are `chilpa-sidebar`'s; here it is kept, and the
+//! entries that can be absent are told apart.
 
 use crate::navigation::Screen;
 use crate::settings_rows::SettingsRow;
 use crate::Chilpa;
+use chilpa_sidebar::{encoded, Layout, Sidebar, PLAYLISTS as PLAYLISTS_ENTRY};
 
-/// The preference: ids in order, separated by commas, with a leading `-`
-/// on the ones turned off.
+/// The preference: the layout, as `chilpa-sidebar` writes it.
 pub(crate) const KEY: &str = "navigation.sidebar";
 /// Whether the playlists are listed in the sidebar. Turning it off turns
 /// their entry on, and back.
@@ -15,74 +17,50 @@ pub(crate) const PLAYLISTS: &str = "navigation.playlistsInSidebar";
 /// The single switch Devices had before this list.
 const LEGACY_DEVICES: &str = "navigation.devices";
 
-/// The page of every playlist. Off until it is asked for, as the sidebar
-/// already lists them.
-const PLAYLISTS_ENTRY: &str = "playlistManager";
-
-/// Every destination, in the order a new profile shows them. The ids are
-/// the screens' names.
-/// "slopLists" is drawn only while an AI Lists plugin runs.
-pub(crate) const ENTRIES: [&str; 15] = [
-    "home", "library", "artists", "albums", "tracks", PLAYLISTS_ENTRY, "labels", "genres", "tags", "slopLists",
-    "composers", "compositions", "folders", "openMedia", "deviceSync",
-];
-
-/// Every known entry exactly once, as `(id, shown)`: unknown and repeated
-/// ids are dropped, missing ones are appended shown, and when none is
-/// shown the first one is. A missing playlists' page comes in off, after
-/// Tracks.
-pub(crate) fn normalized(raw: &str) -> Vec<(&'static str, bool)> {
-    let mut out: Vec<(&'static str, bool)> = Vec::new();
-    for part in raw.split(',').map(str::trim) {
-        let (shown, id) = match part.strip_prefix('-') {
-            Some(id) => (false, id),
-            None => (true, part),
-        };
-        if let Some(known) = ENTRIES.iter().find(|entry| **entry == id) {
-            if !out.iter().any(|(seen, _)| seen == known) {
-                out.push((known, shown));
-            }
-        }
-    }
-    for id in ENTRIES {
-        if out.iter().any(|(seen, _)| *seen == id) { continue; }
-        if id == PLAYLISTS_ENTRY {
-            let at = out.iter().position(|(seen, _)| *seen == "tracks").map_or(out.len(), |tracks| tracks + 1);
-            out.insert(at, (id, false));
-        } else {
-            out.push((id, true));
-        }
-    }
-    if !out.iter().any(|(_, shown)| *shown) {
-        out[0].1 = true;
-    }
-    out
-}
-
-pub(crate) fn encoded(entries: &[(&str, bool)]) -> String {
-    entries.iter().map(|(id, shown)| if *shown { id.to_string() } else { format!("-{id}") }).collect::<Vec<_>>().join(",")
+/// The sidebar as it is in this run: an entry that can be absent is there
+/// while its feature is on. The navigation asks it which pages there are.
+pub(crate) fn current() -> Sidebar {
+    let optional = [(Screen::Mixtapes, chilpa_mixtapes::on())];
+    Sidebar::with(optional.into_iter().filter(|(_, on)| *on).map(|(screen, _)| screen.name()))
 }
 
 /// The layout as kept. Before it was ever kept: every entry in order, with
 /// Devices off when its old switch was.
-fn kept() -> Vec<(&'static str, bool)> {
+fn kept(sidebar: &Sidebar) -> Layout {
     let window = chilpa_core::settings::load().window;
     if let Some(raw) = window.get(KEY) {
-        return normalized(raw);
+        return sidebar.normalized(raw);
     }
     let devices_off = window.get(LEGACY_DEVICES).is_some_and(|value| value == "false");
-    ENTRIES.iter().map(|id| (*id, *id != PLAYLISTS_ENTRY && !(devices_off && *id == "deviceSync"))).collect()
+    let mut layout = sidebar.normalized("");
+    for (id, shown) in &mut layout { if devices_off && *id == "deviceSync" { *shown = false; } }
+    layout
 }
 
-/// Where Chilpa opens when no tabs are brought back: the first entry shown.
+/// Where Chilpa opens when no tabs are brought back: the first entry shown,
+/// or Home when that one is absent.
 pub(crate) fn first_shown() -> Screen {
-    kept().into_iter().find(|(_, shown)| *shown).and_then(|(id, _)| Screen::from_name(id)).unwrap_or(Screen::Home)
+    opens_on(&kept(&Sidebar::whole()), &current())
+}
+
+fn opens_on(layout: &[(&str, bool)], sidebar: &Sidebar) -> Screen {
+    layout.iter().find(|(_, shown)| *shown).and_then(|(id, _)| Screen::named(id, sidebar)).unwrap_or(Screen::Home)
 }
 
 impl Chilpa {
     /// The sidebar's destinations for the window, normalized.
     pub fn sidebar_layout(&self) -> String {
-        encoded(&kept())
+        encoded(&kept(&current()))
+    }
+
+    /// Whether Collections is there: the one place the window asks.
+    pub fn collections_on(&self) -> bool {
+        chilpa_mixtapes::on()
+    }
+
+    fn keep_layout(&mut self, layout: &str) -> bool {
+        let layout = current().written(layout, self.preference(KEY).as_deref());
+        self.remember_preference_checked(KEY, &layout).is_ok()
     }
 
     /// Takes only a whole, normalized layout: the window always sends
@@ -91,15 +69,12 @@ impl Chilpa {
     pub(crate) fn sidebar_entries_setting(&mut self, key: &str, value: &str) -> bool {
         if key == PLAYLISTS {
             if !matches!(value, "true" | "false") || self.remember_preference_checked(key, value).is_err() { return false; }
-            let mut entries = kept();
+            let mut entries = kept(&current());
             for (id, shown) in &mut entries { if *id == PLAYLISTS_ENTRY { *shown = value == "false"; } }
             // The only entry shown stays, as anywhere else.
-            return !entries.iter().any(|(_, shown)| *shown) || self.remember_preference_checked(KEY, &encoded(&entries)).is_ok();
+            return !entries.iter().any(|(_, shown)| *shown) || self.keep_layout(&encoded(&entries));
         }
-        if key != KEY || encoded(&normalized(value)) != value {
-            return false;
-        }
-        self.remember_preference_checked(key, value).is_ok()
+        key == KEY && current().is_whole(value) && self.keep_layout(value)
     }
 
     pub(crate) fn sidebar_entries_row(&self, row: &mut SettingsRow) -> bool {
@@ -112,7 +87,7 @@ impl Chilpa {
     }
 
     /// The playlists' page is an entry of the sidebar, and goes by its name.
-    pub(crate) fn playlists_entry_shown(&self) -> bool { kept().contains(&(PLAYLISTS_ENTRY, true)) }
+    pub(crate) fn playlists_entry_shown(&self) -> bool { kept(&current()).contains(&(PLAYLISTS_ENTRY, true)) }
 
     /// The sidebar lists the playlists.
     pub fn playlists_in_sidebar(&self) -> bool {
@@ -124,66 +99,20 @@ impl Chilpa {
 mod tests {
     use super::*;
 
-    fn ids(entries: &[(&str, bool)]) -> Vec<String> {
-        entries.iter().map(|(id, shown)| if *shown { id.to_string() } else { format!("-{id}") }).collect()
-    }
-
     #[test]
     fn every_entry_is_a_screen_the_navigation_knows() {
-        for id in ENTRIES {
-            assert!(crate::navigation::Screen::from_name(id).is_some(), "{id} is not a navigation screen");
+        let whole = Sidebar::whole();
+        for id in whole.ids().chain(whole.pages()) {
+            assert_eq!(Screen::named(id, &whole).map(Screen::name), Some(id), "{id} is not a navigation screen");
         }
     }
 
     #[test]
-    fn nothing_kept_is_every_entry_in_order_with_the_playlists_page_off() {
-        assert_eq!(normalized(""), ENTRIES.iter().map(|id| (*id, *id != PLAYLISTS_ENTRY)).collect::<Vec<_>>());
-    }
-
-    #[test]
-    fn unknown_and_repeated_ids_are_dropped_and_missing_ones_appended_shown() {
-        let got = normalized("tracks,nowhere,-home,tracks,-genres");
-        assert_eq!(&ids(&got)[..4], ["tracks", "-playlistManager", "-home", "-genres"]);
-        assert_eq!(got.len(), ENTRIES.len(), "every entry exactly once");
-        assert!(got[4..].iter().all(|(_, shown)| *shown), "a missing entry comes back shown: {got:?}");
-    }
-
-    #[test]
-    fn at_least_one_entry_stays_shown() {
-        let all_off = ENTRIES.iter().map(|id| format!("-{id}")).collect::<Vec<_>>().join(",");
-        let got = normalized(&all_off);
-        assert_eq!(got.iter().filter(|(_, shown)| *shown).count(), 1);
-        assert_eq!(got[0], ("home", true));
-    }
-
-    #[test]
-    fn encoding_round_trips() {
-        let raw = "albums,-home,library,artists,tracks,playlistManager,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,-deviceSync";
-        assert_eq!(encoded(&normalized(raw)), raw);
-    }
-
-    #[test]
-    fn a_layout_saved_before_tags_existed_shows_them_at_the_end() {
-        let got = normalized("albums,-home,library,artists,tracks,genres,composers,compositions,folders,openMedia,-deviceSync");
-        assert_eq!(&got[got.len() - 3..], [("labels", true), ("tags", true), ("slopLists", true)]);
-    }
-
-    #[test]
-    fn a_layout_saved_before_ai_lists_existed_shows_them_at_the_end() {
-        let got = normalized("albums,-home,library,artists,tracks,genres,tags,composers,compositions,folders,openMedia,-deviceSync");
-        assert_eq!(&got[got.len() - 2..], [("labels", true), ("slopLists", true)]);
-    }
-
-    #[test]
-    fn a_saved_entry_that_is_no_longer_one_leaves_no_row() {
-        let got = normalized("albums,composers,compositions,periods,-instruments,folders");
-        assert_eq!(&got[..4], [("albums", true), ("composers", true), ("compositions", true), ("folders", true)]);
-        assert_eq!(got.len(), ENTRIES.len());
-    }
-
-    #[test]
-    fn a_layout_saved_before_labels_existed_shows_them_at_the_end() {
-        let got = normalized("albums,-home,library,artists,tracks,genres,tags,slopLists,composers,compositions,folders,openMedia,-deviceSync");
-        assert_eq!(got.last(), Some(&("labels", true)));
+    fn a_start_on_collections_opens_home_while_it_is_off() {
+        let (on, off) = (Sidebar::whole(), Sidebar::with([]));
+        let layout = on.normalized("-home,collections,library");
+        assert_eq!((opens_on(&layout, &on), opens_on(&layout, &off)), (Screen::Mixtapes, Screen::Home));
+        let layout = on.normalized("-home,library,collections");
+        assert_eq!((opens_on(&layout, &on), opens_on(&layout, &off)), (Screen::Library, Screen::Library));
     }
 }

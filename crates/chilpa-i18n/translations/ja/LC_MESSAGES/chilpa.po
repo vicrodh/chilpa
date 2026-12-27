@@ -154,6 +154,9 @@ msgstr "選んだフォルダーに曲がありません"
 msgid "A click on a record opens"
 msgstr "アルバムをクリックしたときに開くもの"
 
+msgid "A collection needs a name."
+msgstr ""
+
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr ""
 
@@ -2262,6 +2265,9 @@ msgstr "すべて折りたたむ"
 
 msgid "Collapse sidebar"
 msgstr "サイドバーを折りたたむ"
+
+msgid "Collections"
+msgstr ""
 
 msgid "Color"
 msgstr "カラー"
@@ -4740,8 +4746,17 @@ msgstr "右の極性を反転"
 msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr "アーティスト、作曲家、演奏者の不足している画像も探します。"
 
+msgid "It cannot be opened now."
+msgstr ""
+
+msgid "It cannot be played now."
+msgstr ""
+
 msgid "It does not answer now; try again when it is back"
 msgstr "今は応答がありません。戻ってきたらもう一度お試しください"
+
+msgid "It is no longer in the library."
+msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "このフォルダーは読み取られず、保存時に除外されます。外して、曲が入っているフォルダーを選んでください。"
@@ -4798,6 +4813,9 @@ msgstr "プレイリストを読み込めませんでした: {}。"
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "曲、アルバム、プレイリストをライブラリから取り除いています。しばらくかかることがありますが、その間も Chilpa を使えます。"
+
+msgid "Its source is turned off."
+msgstr ""
 
 msgid "Its subgenres are hidden too: {}."
 msgstr "サブジャンルも非表示になります: {}。"
@@ -6406,6 +6424,9 @@ msgstr "ここには何もありません。"
 
 msgid "Nothing in these days."
 msgstr "この期間には何もありません。"
+
+msgid "Nothing in this collection can be played now."
+msgstr ""
 
 msgid "Nothing in this period."
 msgstr "この期間には何もありません。"
@@ -9598,11 +9619,20 @@ msgstr "その応答はこのウィンドウのものではありません。"
 msgid "That change is not a playlist edit."
 msgstr ""
 
+msgid "That collection is gone."
+msgstr ""
+
+msgid "That could not be done with this collection."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "そのファイルはJPEG、PNG、WebPのいずれの画像でもありません"
 
 msgid "That file is not a tags file."
 msgstr "このファイルはタグのファイルではありません。"
+
+msgid "That item is no longer in the collection."
+msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "この保存済みクエリはもう存在しません。"
@@ -9667,6 +9697,9 @@ msgstr "Koitoサーバーのアドレス（例: https://koito.example.com）。"
 msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
 msgstr "ブラウザでサーバーを開くときのアドレス（ポートを含む）と、Chilpa がサインインするユーザーです。"
 
+msgid "The album of this track is not known."
+msgstr ""
+
 msgid "The beets installer could not be downloaded. Try again."
 msgstr ""
 
@@ -9721,8 +9754,17 @@ msgstr "読み込み中にコレクションのコピーが削除されました
 msgid "The collection could not be read."
 msgstr "コレクションを読み込めませんでした。"
 
+msgid "The collection could not be read: {}"
+msgstr ""
+
+msgid "The collection could not be saved: {}"
+msgstr ""
+
 msgid "The collection keeps returning the same pages."
 msgstr "コレクションが同じページを返し続けています。"
+
+msgid "The collections could not be read: {}"
+msgstr ""
 
 msgid "The composers in your library on a timeline, the newest period first."
 msgstr "ライブラリの作曲家を年表で、新しい時代から順に表示します。"
@@ -10147,9 +10189,6 @@ msgstr ""
 
 msgid "The queue has no track of {}."
 msgstr "キューに {} の曲がありません。"
-
-msgid "The queues exceed the session limit of 100,000 tracks."
-msgstr "キューがセッションの上限である100,000トラックを超えています。"
 
 msgid "The receiver does not report its physical DAC format."
 msgstr "受信機は物理DACのフォーマットを報告していません。"
@@ -10793,6 +10832,9 @@ msgstr ""
 
 msgid "This source cannot accept these tracks right now."
 msgstr "このソースは現在これらのトラックを受け付けられません。"
+
+msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgstr ""
 
 msgid "This source owns the order."
 msgstr "このソースが順序を管理します。"
@@ -13928,6 +13970,9 @@ msgstr "{}がライブラリを読み直しています。終わると同期し�
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{}はライブラリを初めて同期しています。終わってからもう一度お試しください。"
 
+msgid "{} is turned off."
+msgstr ""
+
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
 msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"
 msgstr[0] "{}が「{}」を使用しています。閉じるか、ビットパーフェクトと排他モードをオフにして共有してください"
@@ -13941,6 +13986,10 @@ msgstr "{}が{}を使用しています。そのプログラムを閉じてか�
 msgid "{} item"
 msgid_plural "{} items"
 msgstr[0] ""
+
+msgid "{} item leaves your collections."
+msgid_plural "{} items leave your collections."
+msgstr[0] "{}個のアイテムがコレクションから取り除かれます。"
 
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
@@ -14058,6 +14107,9 @@ msgstr "{} / {}個のフォーマットがそのまま出力されます"
 
 msgid "{} of {} found"
 msgstr "見つかった数: {} / {}"
+
+msgid "{} of {} items could not be opened: {}"
+msgstr ""
 
 msgid "{} of {} tracks match this release"
 msgstr "{} / {}トラックがこのリリースに一致します"

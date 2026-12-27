@@ -12,14 +12,31 @@ use std::path::{Path, PathBuf};
 
 use crate::listening::{ListenFilter, ListenMetrics};
 use crate::plays::{Fate, Replaced};
-use crate::{Chilpa, InProgress, Relaunch};
+use crate::{Chilpa, InProgress, Relaunch, Repeat};
 
 const RATE: u32 = 44_100;
 
 /// A facade with a queue in front of it and nothing playing.
 fn facade() -> Chilpa {
     let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+    // The tests of a process share a profile: the session an earlier one left
+    // there is restored paused, and a paused play awaits no audio.
+    api.listen = Default::default();
     api.listen.active = 1;
+    api.queue = Vec::new();
+    api.rows = Default::default();
+    api.queue_origins = Vec::new();
+    api.removed = Vec::new();
+    api.queue_placement = Vec::new();
+    api.queue_groups = Vec::new();
+    api.next_queue_group = 1;
+    api.shuffle = false;
+    api.repeat = Repeat::Off;
+    api.mix = false;
+    api.stop_after = None;
+    api.casting.order = Vec::new();
+    api.now = Default::default();
+    api.restored_at = None;
     api
 }
 

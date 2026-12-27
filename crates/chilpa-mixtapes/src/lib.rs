@@ -1,0 +1,29 @@
+//! Collections: ordered lists of albums, tracks and playlists from any
+//! connected source. They are called mixtapes here because `collection`
+//! already names other things in Chilpa.
+//!
+//! This crate has no Qt dependency and does not know about `Chilpa`.
+
+mod chosen;
+pub mod command;
+pub mod document;
+mod local;
+pub mod model;
+pub mod play;
+pub mod refs;
+pub mod run;
+pub mod store;
+mod switch;
+pub mod words;
+#[cfg(test)]
+mod tests;
+
+pub use chosen::chosen;
+pub use command::Host;
+pub use document::{Now, Shown, Sources};
+pub use model::{Added, Item, ItemRef, Kind, Member, Mixtape, NewItem, Origin};
+pub use play::{Action, Place, Player, Playing, Sifted, Sound, Standing};
+pub use refs::{Found, Why};
+pub use run::{Run, Step};
+pub use store::{StoreError, MAX_DESCRIPTION, MAX_NAME};
+pub use switch::{on, ON_BY_DEFAULT};

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 /// A cover is a picture; past this it is something else.
 const LARGEST: u64 = 64 * 1024 * 1024;
 
-fn folder() -> PathBuf {
+pub(crate) fn folder() -> PathBuf {
     chilpa_dirs::data().join("artwork")
 }
 
@@ -193,17 +193,20 @@ impl crate::Chilpa {
         self.catalog.choose_art(chosen);
     }
 
-    /// Whatever shows a cover reads again, and a file no choice names any
-    /// more goes.
+    /// Whatever shows a cover reads again, and the file it had goes.
     fn chosen_art_changed(&mut self, before: Option<String>) {
         self.artwork.rev += 1;
         self.mark_library_changed();
         self.load_chosen_remote_art();
-        let Some(before) = before.map(PathBuf::from) else { return };
-        let ours = before.starts_with(folder());
-        let named = self.library().is_none_or(|lib| lib.artwork_in_use(&before.display().to_string()).unwrap_or(true));
+        if let Some(before) = before { self.release_art(&before); }
+    }
+
+    /// Removes a file of the folder that no choice names any more.
+    pub(crate) fn release_art(&mut self, path: &str) {
+        let ours = Path::new(path).starts_with(folder());
+        let named = self.library().is_none_or(|lib| lib.artwork_in_use(path).unwrap_or(true));
         if ours && !named {
-            let _ = std::fs::remove_file(&before);
+            let _ = std::fs::remove_file(path);
         }
     }
 

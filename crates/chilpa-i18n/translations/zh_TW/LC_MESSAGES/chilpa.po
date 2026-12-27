@@ -162,6 +162,9 @@ msgstr "此資料夾沒有曲目"
 msgid "A click on a record opens"
 msgstr "點選專輯／項目時開啟"
 
+msgid "A collection needs a name."
+msgstr ""
+
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr "裝置指派的優先順序高於裝置類別，再來才是全域預設值。請明確指定裝置類別；Chilpa 無法自動辨識接在 DAC 上的耳機。"
 
@@ -2270,6 +2273,9 @@ msgstr "全部收合"
 
 msgid "Collapse sidebar"
 msgstr "收合側邊欄"
+
+msgid "Collections"
+msgstr ""
 
 msgid "Color"
 msgstr "顏色"
@@ -4748,8 +4754,17 @@ msgstr "反轉右聲道相位"
 msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr "也會尋找藝人、作曲家與樂手缺少的圖片。"
 
+msgid "It cannot be opened now."
+msgstr ""
+
+msgid "It cannot be played now."
+msgstr ""
+
 msgid "It does not answer now; try again when it is back"
 msgstr "目前無回應；請待其恢復後再試"
+
+msgid "It is no longer in the library."
+msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "該內容未被讀取，且儲存時會予以排除。請將其移除並選擇存放你歌曲的資料夾。"
@@ -4806,6 +4821,9 @@ msgstr "無法讀取其播放清單：{}。"
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "其歌曲、專輯與播放清單正在從你的音樂庫中移除。這可能需要一點時間，期間你可以繼續使用 Chilpa。"
+
+msgid "Its source is turned off."
+msgstr ""
 
 msgid "Its subgenres are hidden too: {}."
 msgstr "其子類型也會一併隱藏：{}。"
@@ -6414,6 +6432,9 @@ msgstr "這裡什麼都沒有。"
 
 msgid "Nothing in these days."
 msgstr "這些日子沒有內容。"
+
+msgid "Nothing in this collection can be played now."
+msgstr ""
 
 msgid "Nothing in this period."
 msgstr "此期間無內容。"
@@ -9606,11 +9627,20 @@ msgstr "該回應不屬於此視窗。"
 msgid "That change is not a playlist edit."
 msgstr "該變更不屬於播放清單編輯。"
 
+msgid "That collection is gone."
+msgstr ""
+
+msgid "That could not be done with this collection."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "該檔案不是 JPEG、PNG 或 WebP 圖片"
 
 msgid "That file is not a tags file."
 msgstr "該檔案不是標籤檔案。"
+
+msgid "That item is no longer in the collection."
+msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "該儲存的查詢已不存在。"
@@ -9675,6 +9705,9 @@ msgstr "你的 Koito 伺服器位址，例如 https://koito.example.com。"
 msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
 msgstr "你在瀏覽器中開啟伺服器的位址（包括連接埠）以及 Chilpa 登入的使用者名稱。"
 
+msgid "The album of this track is not known."
+msgstr ""
+
 msgid "The beets installer could not be downloaded. Try again."
 msgstr "無法下載 beets 安裝程式，請再試一次。"
 
@@ -9729,8 +9762,17 @@ msgstr "讀取時收藏的副本已被移除。"
 msgid "The collection could not be read."
 msgstr "無法讀取收藏。"
 
+msgid "The collection could not be read: {}"
+msgstr ""
+
+msgid "The collection could not be saved: {}"
+msgstr ""
+
 msgid "The collection keeps returning the same pages."
 msgstr "收藏一直傳回相同的頁面。"
+
+msgid "The collections could not be read: {}"
+msgstr ""
 
 msgid "The composers in your library on a timeline, the newest period first."
 msgstr "以時間軸呈現媒體庫中的作曲家，從最近的時期開始。"
@@ -10155,9 +10197,6 @@ msgstr "發佈者未回傳單集音訊。"
 
 msgid "The queue has no track of {}."
 msgstr "佇列中沒有 {} 的曲目。"
-
-msgid "The queues exceed the session limit of 100,000 tracks."
-msgstr "佇列超過工作階段 100,000 首曲目的限制。"
 
 msgid "The receiver does not report its physical DAC format."
 msgstr "接收端未回報其實體 DAC 格式。"
@@ -10801,6 +10840,9 @@ msgstr "此附屬檔案超出批次編輯器上限。"
 
 msgid "This source cannot accept these tracks right now."
 msgstr "此來源目前無法接受這些曲目。"
+
+msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgstr ""
 
 msgid "This source owns the order."
 msgstr "此順序由該來源決定。"
@@ -13936,6 +13978,9 @@ msgstr "{} 正在重新讀取音樂庫，完成後會同步。"
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} 仍在進行首次音樂庫同步。請待其完成後再試。"
 
+msgid "{} is turned off."
+msgstr ""
+
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
 msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"
 msgstr[0] "{} 正在使用「{}」；請關閉該程式，或關閉位元完美與獨佔模式以進行共享"
@@ -13949,6 +13994,10 @@ msgstr "{} 正在使用 {}。請關閉該程式後重新整理清單。"
 msgid "{} item"
 msgid_plural "{} items"
 msgstr[0] "{} 個項目"
+
+msgid "{} item leaves your collections."
+msgid_plural "{} items leave your collections."
+msgstr[0] "{} 個項目將從您的收藏中移除。"
 
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
@@ -14066,6 +14115,9 @@ msgstr "{} / {} 種格式為原始傳輸（未經變更）"
 
 msgid "{} of {} found"
 msgstr "已找到 {} / {}"
+
+msgid "{} of {} items could not be opened: {}"
+msgstr ""
 
 msgid "{} of {} tracks match this release"
 msgstr "{} / {} 首曲目符合此發行版本"

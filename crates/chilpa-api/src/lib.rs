@@ -81,7 +81,7 @@ mod playlists;
 mod playlist_export;
 pub use playlist_export::{name_is_unusual as playlist_name_is_unusual, Exported as PlaylistExport};
 pub use playlists::PlaylistTarget;
-pub use playlists::smart_list_editor_json;
+pub use playlists::{smart_list_editor_json, Post};
 mod preferences;
 pub use preferences::settle_preferences;
 pub mod saved_queries;
@@ -667,9 +667,8 @@ pub struct Chilpa {
     /// The plays asked of the player and not yet seen end, each with the
     /// listens it opened.
     plays: plays::Plays,
-    /// Counts the times the queue's rows were put in the place of others: a
-    /// play is about the rows it was launched on (`queue/rows.rs`).
-    rows_epoch: u64,
+    /// Which rows, and which queue, stand now.
+    rows: queue::rows::Identity,
     /// A long shuffle still being weighed (`queue/shuffle/later.rs`).
     shuffle_later: Option<queue::shuffle::later::Pending>,
     /// Sends listens to ListenBrainz; started by the window, never by a test.
@@ -852,7 +851,7 @@ impl Chilpa {
             library: None,
             upgrade: library_upgrade::LibraryUpgrade::detect(chilpa_library::Library::default_path()),
             plays: Default::default(),
-            rows_epoch: 0,
+            rows: Default::default(),
             shuffle_later: None,
             scrobbler: None,
             queue: Vec::new(),
@@ -1276,6 +1275,7 @@ impl Chilpa {
     /// Pauses or resumes what is playing.
     pub fn set_paused(&mut self, paused: bool) {
         if paused { self.casting.local_start = None; self.persist_progress(true); }
+        if !paused && !self.now.playing && !self.queue.is_empty() { self.rows.wishes += 1; }
         if self.casting.active() { self.cast_pause(paused); return; }
         if !paused && (!self.now.playing || self.plays.current().is_none()) && !self.queue.is_empty() {
             let restored = self.restored_at.take();
@@ -1306,7 +1306,7 @@ impl Chilpa {
     /// Skips to the next track in the queue.
     pub fn next_track(&mut self) {
         // A play waiting for a listing does not go on after a Next.
-        self.routing.new_intent();
+        self.wish_to_move(self.track_after());
         if self.casting.active() { self.cast_next(false); return; }
         // Before the player hears of it: what it opens for the skip is
         // what the listener waits for. A stream from an address plays on
@@ -1367,17 +1367,14 @@ impl Chilpa {
     ///
     /// Previous follows the retained listening order, including shuffle.
     pub fn previous_track(&mut self, device: &str, bit_perfect: bool) {
-        self.routing.new_intent();
+        let before = self.track_before();
+        self.wish_to_move(before);
         if self.casting.active() { self.cast_previous(); return; }
-        let order = self.full_queue_order();
-        let at = order.iter().position(|&i| i == self.now.index).unwrap_or(0);
-        if let Some(index) = order[..at].iter().rev().copied().find(|&i| !self.removed.get(i).copied().unwrap_or(false)) {
-            self.spawn(index, device, bit_perfect);
-        } else { self.seek(0.0); }
+        if let Some(index) = before { self.spawn(index, device, bit_perfect); } else { self.seek(0.0); }
     }
 
-    /// Stops whatever is playing.
-    pub fn stop(&mut self) {
+    /// Stops whatever is playing. The listener asking for silence is `stop`.
+    pub(crate) fn halt(&mut self) {
         self.reset_channel_consent();
         self.listen.pending = None;
         self.casting.local_start = None;
@@ -1421,7 +1418,7 @@ impl Chilpa {
         self.advance_beets_runtime();
         self.advance_closed_metadata_batch();
         self.resolve_next_ahead();
-        self.advance_infinite();
+        if !self.more_to_come() { self.advance_infinite(); }
         self.keep_place(false);
         self.advance_connect();
         self.poll_servers();

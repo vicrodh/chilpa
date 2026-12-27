@@ -533,9 +533,11 @@ dependencies = [
  "chilpa-lyrics",
  "chilpa-meta",
  "chilpa-metadata-form",
+ "chilpa-mixtapes",
  "chilpa-models",
  "chilpa-mpris",
  "chilpa-output-routing",
+ "chilpa-playlist-files",
  "chilpa-plugin",
  "chilpa-plugin-center",
  "chilpa-portraits",
@@ -543,6 +545,7 @@ dependencies = [
  "chilpa-revisions",
  "chilpa-secrets",
  "chilpa-servers",
+ "chilpa-sidebar",
  "chilpa-smart-lists",
  "chilpa-stream",
  "chilpa-sync",
@@ -923,6 +926,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-mixtapes"
+version = "0.1.6"
+dependencies = [
+ "chilpa-i18n",
+ "chilpa-library",
+ "chilpa-models",
+ "chilpa-tags",
+ "rand 0.10.3",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "chilpa-models"
 version = "0.1.6"
 dependencies = [
@@ -968,6 +986,15 @@ dependencies = [
  "chilpa-dirs",
  "chilpa-i18n",
  "pkg-config",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "chilpa-playlist-files"
+version = "0.1.6"
+dependencies = [
+ "chilpa-models",
  "serde_json",
  "tempfile",
 ]
@@ -1604,6 +1631,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "chilpa-sidebar"
+version = "0.1.6"
 
 [[package]]
 name = "chilpa-smart-lists"

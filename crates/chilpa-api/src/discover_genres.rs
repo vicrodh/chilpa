@@ -54,7 +54,12 @@ impl crate::Chilpa {
     /// The key a route is made with: a Discover tab opened bare comes back
     /// with the genres it was last filtered by.
     pub fn route_key(&self, screen: crate::navigation::Screen, key: &str) -> String {
-        if screen == crate::navigation::Screen::Source { remembered(key, |name| self.preference(name)) } else { key.to_string() }
+        match screen {
+            crate::navigation::Screen::Source => remembered(key, |name| self.preference(name)),
+            // Home has none: it may stand for a page that is not there.
+            crate::navigation::Screen::Home => String::new(),
+            _ => key.to_string(),
+        }
     }
 }
 

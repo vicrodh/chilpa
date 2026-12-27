@@ -1,0 +1,13 @@
+[package]
+name = "chilpa-playlist-files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Which entries are files here: not a server's, not inside a disc image.
+chilpa-models.workspace = true
+serde_json = "1"
+# A list is written beside its place and moved there whole.
+tempfile = "3"

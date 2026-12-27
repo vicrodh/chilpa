@@ -90,6 +90,7 @@ impl Chilpa {
     pub(crate) fn replace_queue_from(&mut self, queue: Vec<String>, start: Option<usize>) -> usize {
         // A play waiting for a listing was of the queue that goes.
         self.routing.new_intent();
+        self.rows.wishes += 1;
         self.before_queue_replace();
         self.set_stop_after(None);
         self.swap_rows(queue);
@@ -136,7 +137,7 @@ impl Chilpa {
         }
         let Ok(bytes) = std::fs::read(queue_session_path()) else { return };
         let Ok(saved) = serde_json::from_slice::<SavedQueue>(&bytes) else { return };
-        if saved.entries.is_empty() || saved.entries.len() > 100_000 {
+        if saved.entries.is_empty() {
             return;
         }
         self.swap_rows(saved.entries.iter().map(|entry| entry.path.clone()).collect());
@@ -249,6 +250,7 @@ impl Chilpa {
         self.keep_place(true);
         // A place kept for Play is spent by any launch.
         self.restored_at = None;
+        self.rows.ran_out = false;
         if self.casting.disconnecting {
             // I wait for the renderer's teardown before opening a local sink.
             self.casting.local_start = Some((from, device.to_string(), start_at));
@@ -405,11 +407,7 @@ impl Chilpa {
     /// what the library does not know -- a file opened from a folder, a
     /// radio -- goes in as it is.
     pub(crate) fn playable(&mut self, paths: &[String]) -> Vec<String> {
-        let mut refused = self.library().and_then(|lib| lib.unplayable_entries(paths).ok()).unwrap_or_default();
-        refused.extend(paths.iter().filter(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| self.catalog.turned_off(&plugin))).cloned());
-        // What the blacklist hides is skipped without a word; what is queued
-        // already stays.
-        let hidden = self.blacklisted_entries(paths);
+        let (refused, hidden) = self.kept_out(paths);
         if refused.is_empty() && hidden.is_empty() {
             return paths.to_vec();
         }
@@ -422,6 +420,15 @@ impl Chilpa {
             };
         }
         kept
+    }
+
+    /// What of those stays out of the queue, told apart: what cannot be
+    /// played now, and what the blacklist hides, which is skipped without a
+    /// word. What is queued already stays.
+    pub(crate) fn kept_out(&mut self, paths: &[String]) -> (std::collections::HashSet<String>, std::collections::HashSet<String>) {
+        let mut refused = self.library().and_then(|lib| lib.unplayable_entries(paths).ok()).unwrap_or_default();
+        refused.extend(paths.iter().filter(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| self.catalog.turned_off(&plugin))).cloned());
+        (refused, self.blacklisted_entries(paths))
     }
 
     /// The queue's titles, in the order they were queued.
@@ -483,9 +490,16 @@ impl Chilpa {
     /// stays at the same second when the current track stays, and plays on
     /// if it was playing; when the current track goes, it waits paused.
     pub(crate) fn purge_queue(&mut self, gone: impl Fn(&str) -> bool) {
-        if !self.queue.iter().any(|path| gone(path)) {
-            return;
+        if self.queue.iter().any(|path| gone(path)) {
+            let ended = self.queue_ran_out();
+            self.same_queue(self.rows.line, |api| api.purge_rows(gone));
+            // What is left of a queue that ended waits at the track heard
+            // last, which is not played again by itself.
+            if ended && self.now.playing { self.rows.ran_out = false; }
         }
+    }
+
+    fn purge_rows(&mut self, gone: impl Fn(&str) -> bool) {
         // A player left from a queue that ran out is not playing.
         let playing = self.player.is_some() && self.now.playing && !self.now.paused;
         let keeps_current = self.queue.get(self.now.index).is_some_and(|path| !gone(path));
@@ -500,6 +514,8 @@ impl Chilpa {
         let linear = self.listen.buffers.iter().find(|b| b.id == self.listen.active).filter(|_| self.shuffle)
             .map(|b| shuffle::kept_order(&b.linear, self.queue.len(), &staying));
         let next_group = self.next_queue_group;
+        self.before_queue_replace();
+        self.halt();
         self.clear_queue_state();
         self.retire_player(crate::plays::Leaving::Drained);
         self.next_queue_group = next_group;
@@ -544,13 +560,13 @@ impl Chilpa {
 
     /// Stops and empties the queue.
     pub fn clear_queue(&mut self) {
+        self.before_queue_replace();
+        self.stop();
         self.clear_queue_state();
         self.protect_queue_catalog();
     }
 
     fn clear_queue_state(&mut self) {
-        self.before_queue_replace();
-        self.stop();
         self.set_stop_after(None);
         self.sleep_until = None;
         self.swap_rows(Vec::new()); self.queue_origins.clear();
@@ -625,7 +641,7 @@ impl Chilpa {
         if tracks.is_empty() {
             return Vec::new();
         }
-        if !self.now.playing { return self.play_tracks(paths, device, bit_perfect); }
+        if !self.now.playing { return self.queue_after_end(|api| api.play_tracks(paths, device, bit_perfect)); }
         self.insert_queued(&tracks, QueuePlacement::Original);
         tracks.iter().map(|p| title_of(p)).collect()
     }
@@ -688,7 +704,7 @@ impl Chilpa {
             return;
         }
         if self.now.playing { self.insert_queued(&tracks, QueuePlacement::Next); }
-        else { self.play_tracks(paths, device, bit_perfect); }
+        else { self.queue_after_end(|api| api.play_tracks(paths, device, bit_perfect)); }
     }
 
     /// Adds a named batch after everything explicitly queued next, without
@@ -701,16 +717,22 @@ impl Chilpa {
         if tracks.is_empty() {
             return None;
         }
-        let first = if self.now.playing {
-            let first = self.queue.len();
-            self.insert_queued(&tracks, QueuePlacement::Later);
-            first
-        } else {
-            if self.play_tracks(paths, device, bit_perfect).is_empty() { return None; }
-            self.queue_placement.fill(QueuePlacement::Later);
-            0
-        };
+        if self.now.playing { return Some(self.insert_later(&tracks, label)); }
+        if self.queue_after_end(|api| api.play_tracks(paths, device, bit_perfect)).is_empty() { return None; }
+        self.queue_placement.fill(QueuePlacement::Later);
+        Some(self.group_later(0, label))
+    }
 
+    /// Puts a named batch after everything explicitly queued next, starting
+    /// nothing.
+    pub(crate) fn insert_later(&mut self, tracks: &[std::path::PathBuf], label: &str) -> u64 {
+        let first = self.queue.len();
+        self.insert_queued(tracks, QueuePlacement::Later);
+        self.group_later(first, label)
+    }
+
+    /// Names the batch that goes from `first` to the end of the rows.
+    fn group_later(&mut self, first: usize, label: &str) -> u64 {
         let key = self.next_queue_group;
         self.next_queue_group = self.next_queue_group.wrapping_add(1).max(1);
         self.queue_groups.push(QueueGroup {
@@ -720,7 +742,7 @@ impl Chilpa {
             collapsed: false,
         });
         self.now.queue_len = self.queue.len();
-        Some(key)
+        key
     }
 
     pub fn play_later_here(&mut self, paths: &[String], label: &str) -> Option<u64> {

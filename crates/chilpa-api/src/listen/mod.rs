@@ -4,6 +4,8 @@ mod view;
 mod operations;
 mod snapshot;
 #[cfg(test)]
+mod large_session_tests;
+#[cfg(test)]
 mod snapshot_tests;
 #[cfg(test)]
 mod reset_tests;
@@ -50,12 +52,16 @@ pub(super) struct Buffer {
     /// with nothing playing, and shuffle turned on shuffles it whole.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ran_out: bool,
+    /// What tells it from any other queue (`queue::rows::Identity::line`),
+    /// none before it was in front.
+    #[serde(skip)]
+    pub line: u64,
 }
 impl Buffer {
     fn empty(id: u64) -> Self {
         Self { id, name: chilpa_i18n::t("Queue"), renamed: false, epoch: 1,
             paths: Vec::new(), origins: Vec::new(), removed: Vec::new(), placement: Vec::new(), groups: Vec::new(),
-            order: Vec::new(), linear: Vec::new(), cursor: 0, seconds: 0.0, shuffle: false, mix: false, repeat: 0, stop_after: None, ran_out: false }
+            order: Vec::new(), linear: Vec::new(), cursor: 0, seconds: 0.0, shuffle: false, mix: false, repeat: 0, stop_after: None, ran_out: false, line: 0 }
     }
     pub(crate) fn key(&self, index: usize) -> String { format!("{}:{}:{index}", self.id, self.epoch) }
     fn live(&self, index: usize) -> bool {
@@ -108,6 +114,7 @@ impl Chilpa {
             b.order = self.full_queue_order(); b.cursor = self.now.index;
             b.seconds = self.now.seconds.max(0.0); b.shuffle = self.shuffle; b.mix = self.mix;
             b.repeat = self.repeat as u8; b.stop_after = self.stop_after; b.ran_out = self.queue_ended();
+            b.line = self.rows.line;
         }
         Some(b)
     }
@@ -149,7 +156,7 @@ impl Chilpa {
     }
     fn install_buffer(&mut self, b: &Buffer) {
         self.listen.active = b.id;
-        self.swap_rows(b.paths.clone()); self.queue_origins = b.origins.clone(); self.queue_origins.resize(self.queue.len(), None); self.removed = b.removed.clone();
+        self.bring_rows(b.line, b.paths.clone()); self.queue_origins = b.origins.clone(); self.queue_origins.resize(self.queue.len(), None); self.removed = b.removed.clone();
         self.queue_placement = b.placement.clone(); self.queue_groups = b.groups.clone();
         self.next_queue_group = b.groups.iter().map(|g| g.key).max().unwrap_or(0) + 1;
         self.base = 0; self.shuffle = b.shuffle;
@@ -180,6 +187,7 @@ impl Chilpa {
         };
         if !b.live(at) { return false; }
         self.sleep_until = None;
+        self.rows.wishes += 1;
         let seconds = if key.is_empty() { b.seconds } else { 0.0 };
         self.listen.pending = Some((id, at, seconds));
         // I wait for the plays asked so far to end without blocking Qt.
@@ -262,7 +270,7 @@ impl Chilpa {
         self.listen.undo = Some(Undo { originals: vec![(at, b.clone())], created: Vec::new(), selected: id });
         b.epoch += 1; b.paths = paths.to_vec(); b.origins = vec![self.browse_origin.clone(); paths.len()]; b.removed = vec![false; paths.len()];
         b.order = (0..paths.len()).collect(); b.linear.clear(); b.groups.clear(); b.placement = vec![QueuePlacement::Original; paths.len()];
-        b.cursor = 0; b.seconds = 0.0; b.stop_after = None; b.mix = false; b.ran_out = false;
+        b.cursor = 0; b.seconds = 0.0; b.stop_after = None; b.mix = false; b.ran_out = false; b.line = 0;
         if self.listen.active == id {
             self.stop(); self.listen.active = 0; self.swap_rows(Vec::new()); self.queue_origins.clear(); self.now = NowPlaying::default();
         }

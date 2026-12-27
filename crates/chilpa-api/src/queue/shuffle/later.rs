@@ -25,7 +25,7 @@ use crate::Chilpa;
 
 /// A shuffle being weighed.
 pub(crate) struct Pending {
-    /// `rows_epoch` when it was asked for.
+    /// `rows.epoch` when it was asked for.
     epoch: u64,
     /// Which rows of the queue it orders.
     rows: Vec<bool>,
@@ -115,7 +115,7 @@ impl Chilpa {
             rows[row] = true;
         }
         let plain = plain.iter().map(|&at| tracks[at]).collect();
-        self.shuffle_later = Some(Pending { epoch: self.rows_epoch, rows, plain, stop, done, weighed: None });
+        self.shuffle_later = Some(Pending { epoch: self.rows.epoch, rows, plain, stop, done, weighed: None });
         true
     }
 
@@ -152,7 +152,7 @@ impl Chilpa {
                 return Some(line);
             }
         }
-        if self.shuffle_later.as_ref().is_some_and(|pending| pending.epoch != self.rows_epoch) || !self.shuffle || self.mix {
+        if self.shuffle_later.as_ref().is_some_and(|pending| pending.epoch != self.rows.epoch) || !self.shuffle || self.mix {
             self.shuffle_later = None;
             return None;
         }
@@ -272,7 +272,7 @@ mod tests {
         api.replace_queue_from(paths.clone(), Some(0));
         api.wait_at(0);
         let plain = api.full_queue_order();
-        api.rows_epoch += 1;
+        api.rows.epoch += 1;
         api.finish_shuffle(Some(std::time::Duration::from_secs(30)));
         assert!(api.shuffle_later.is_none(), "dropped");
         assert_eq!(api.full_queue_order(), plain);
@@ -383,7 +383,7 @@ mod tests {
     #[test]
     fn an_order_kept_for_a_track_not_heard_yet_is_still_dropped_when_the_queue_changed() {
         if !own_profile("an_order_kept_for_a_track_not_heard_yet_is_still_dropped_when_the_queue_changed") { return; }
-        let changes: [fn(&mut Chilpa); 3] = [|api| api.mix = true, |api| api.rows_epoch += 1, |api| api.shuffle = false];
+        let changes: [fn(&mut Chilpa); 3] = [|api| api.mix = true, |api| api.rows.epoch += 1, |api| api.shuffle = false];
         for change in changes {
             let (_dir, mut api, _, plain) = playing_long(WEIGHED_HERE_AT_MOST + 200);
             api.skip_awaited();

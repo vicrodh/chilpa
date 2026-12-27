@@ -146,12 +146,7 @@ impl Chilpa {
 
     pub(super) fn can_split(&self, source: &Buffer, index: usize) -> bool {
         if self.listen.pending.is_some() || self.media.as_ref().is_some_and(|m| m.buffer == source.id) { return false; }
-        let indices = source.indices();
-        let Some(at) = indices.iter().position(|&i| i == index).filter(|&at| at > 0) else { return false; };
-        let total = source.paths.len() + self.listen.buffers.iter().filter(|b| b.id != source.id).map(|b| b.paths.len()).sum::<usize>();
-        let extra = if source.id != self.listen.active { 0 }
-            else if indices[..at].contains(&source.cursor) { indices.len() - at } else { at };
-        total + extra <= 100_000
+        source.indices().iter().position(|&i| i == index).is_some_and(|at| at > 0)
     }
 
     pub fn listen_merge(&mut self, ids: &[u64], name: &str, keep: bool) -> Result<u64, String> {
@@ -181,8 +176,6 @@ impl Chilpa {
         // Removed occurrences still occupy decoder indices and the persisted permutation.
         order.extend((0..original_len).filter(|&i| !merged.live(i)));
         merged.order = order;
-        let total: usize = self.listen.buffers.iter().filter(|b| keep || !ids.contains(&b.id)).map(|b| b.paths.len()).sum();
-        if total + merged.paths.len() > 100_000 { return Err(chilpa_i18n::t("The queues exceed the session limit of 100,000 tracks.")); }
         merged.name = if name.trim().is_empty() { chilpa_i18n::t("Combined queue") } else { name.trim().into() };
         merged.renamed = true;
         self.remember_queue_edit(if keep { &[] } else { ids }, if active.is_some() { Vec::new() } else { vec![id] });

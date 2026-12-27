@@ -15,7 +15,7 @@ pub struct QueueOrigin {
 
 impl QueueOrigin {
     pub fn route(&self) -> Option<Route> {
-        Some(Route { screen: Screen::from_name(&self.screen)?, id: self.id, key: self.key.clone() })
+        Route::to(&self.screen, self.id, self.key.clone())
     }
 }
 
@@ -54,7 +54,7 @@ impl Chilpa {
     }
     pub fn browse_origin(&self) -> Option<QueueOrigin> { self.browse_origin.clone() }
     pub(crate) fn origin_for_route(&self, route: &Route) -> Option<QueueOrigin> {
-        if matches!(route.screen, Screen::ListenList | Screen::Settings | Screen::Metadata | Screen::FolderMetadata | Screen::PlaylistManager | Screen::PlaylistImport | Screen::Stats | Screen::Tags | Screen::SlopLists | Screen::Blacklist | Screen::ListeningHistory | Screen::ListeningRecap | Screen::ListeningRanking) { return None; }
+        if matches!(route.screen, Screen::ListenList | Screen::Settings | Screen::Metadata | Screen::FolderMetadata | Screen::PlaylistManager | Screen::PlaylistImport | Screen::Mixtapes | Screen::Stats | Screen::Tags | Screen::SlopLists | Screen::Blacklist | Screen::ListeningHistory | Screen::ListeningRecap | Screen::ListeningRanking) { return None; }
         // What plays from the results page came from that search.
         if route.screen == Screen::Search {
             return Some(QueueOrigin { screen: "search".into(), query: route.key.clone(), source: self.search.source.clone(), ..Default::default() });

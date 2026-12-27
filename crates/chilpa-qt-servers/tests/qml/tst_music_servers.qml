@@ -537,6 +537,12 @@ TestCase {
         const facts = find("serverRemoveFacts").text
         verify(facts.indexOf("12") >= 0 && facts.indexOf("826 albums") >= 0 && facts.indexOf("not touched") > 0, facts)
         verify(facts.indexOf("rating") < 0 && facts.indexOf("Your 3 plays of them are removed too.") >= 0, "no word of stars: " + facts)
+        verify(facts.indexOf("collection") < 0, "nothing of it in a collection, nothing said: " + facts)
+        const said = removal.message
+        const collected = n => { removal.message = JSON.stringify(Object.assign(JSON.parse(said), {collected: n})); return find("serverRemoveFacts").text }
+        verify(collected(1).indexOf(" 1 item leaves your collections. Your music files") > 0, collected(1))
+        verify(collected(1234).indexOf(" " + Number(1234).toLocaleString(Qt.locale(), 'f', 0) + " items leave your collections. ") > 0, collected(1234))
+        removal.message = said
         verify(!find("serverRemoving").visible)
         const before = Servers.calls.length
         find("serverRemoveConfirm").clicked()

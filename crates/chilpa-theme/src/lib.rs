@@ -1,12 +1,13 @@
 //! The theme palettes Chilpa takes from QBZ 2.1.2 (`qbz-theme`), with the
-//! colour math they are built with.
+//! colour math they are built with, and the window's tokens.
 //!
 //! Pure Rust data and hand-rolled colour and contrast math: no Qt, no I/O
 //! besides what the auto theme reads from the desktop, so it compiles and
 //! tests on its own on every platform.
 //!
 //! A [`ThemeId`] maps to one fully-materialized [`ThemeColors`] (every field
-//! populated, no cascade). The facade turns that into the window's tokens.
+//! populated, no cascade). [`tokens`] turns that into the window's tokens,
+//! the same ones it reads from the themes Chilpa keeps as files (`themes/`).
 //! Two themes are not rows of the registry: the auto theme, generated from
 //! the desktop's colours, its wallpaper or an image ([`auto`]), and the one
 //! the user edits ([`custom`]).
@@ -18,6 +19,7 @@ mod colors;
 pub mod custom;
 mod id;
 mod registry;
+pub mod tokens;
 
 pub use auto::{generate as generate_auto_theme, AutoSource};
 pub use color::{apca_lc, contrast_ratio, relative_luminance, Rgba};

@@ -599,9 +599,8 @@ impl Chilpa {
     /// I resolve typed routes using metadata already in memory, leaving source work for presentation.
     pub fn plan_route(&self, screen: &str, id: i64) -> Option<crate::navigation::PlannedRoute> {
         use crate::navigation::{PlannedRoute, Route, Screen};
-        let screen = Screen::from_name(screen)?;
-        let mut route = Route { screen, id, key: String::new() };
-        if screen != Screen::Album || id >= 0 { return Some(PlannedRoute { route, media_parent: None }); }
+        let mut route = Route::to(screen, id, String::new())?;
+        if route.screen != Screen::Album || id >= 0 { return Some(PlannedRoute { route, media_parent: None }); }
         let card = self.catalog.navigation_card(id);
         let media_parent = card.as_ref().and_then(|card| self.planned_media_parent(card.clone()));
         if let Some((source, _)) = &media_parent {

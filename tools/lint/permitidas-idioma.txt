@@ -297,6 +297,8 @@ rlen
 rms
 roman
 rng
+rngs
+seedable
 rollup
 rollups
 rowid
@@ -1072,6 +1074,7 @@ hardlinked
 nlink
 offscreen
 retag
+retagged
 
 # Qt WebEngine settings property names.
 javascript
@@ -1355,3 +1358,6 @@ sysconf
 sc
 fanart
 wikipedia
+# A collection of albums, tracks and playlists, by its name in the code.
+mixtape
+mixtapes

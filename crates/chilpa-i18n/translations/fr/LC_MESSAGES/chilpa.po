@@ -154,6 +154,9 @@ msgstr "Un dossier choisi ne contient aucun morceau"
 msgid "A click on a record opens"
 msgstr "Un clic sur un disque ouvre"
 
+msgid "A collection needs a name."
+msgstr ""
+
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr ""
 
@@ -2265,6 +2268,9 @@ msgstr "Tout réduire"
 
 msgid "Collapse sidebar"
 msgstr "Réduire la barre latérale"
+
+msgid "Collections"
+msgstr ""
 
 msgid "Color"
 msgstr "Couleur"
@@ -4748,8 +4754,17 @@ msgstr "Inverser la polarité droite"
 msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr "Les images manquantes d'artistes, de compositeurs et de musiciens sont aussi recherchées."
 
+msgid "It cannot be opened now."
+msgstr ""
+
+msgid "It cannot be played now."
+msgstr ""
+
 msgid "It does not answer now; try again when it is back"
 msgstr "Il ne répond pas pour l'instant ; réessayez quand il sera de retour"
+
+msgid "It is no longer in the library."
+msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "Il n'est pas lu, et l'enregistrement le laisse de côté. Retirez-le et choisissez le dossier qui contient vos morceaux."
@@ -4808,6 +4823,9 @@ msgstr "Ses playlists n'ont pas pu être lues : {}."
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "Ses morceaux, albums et playlists quittent votre bibliothèque. Cela peut prendre un moment ; vous pouvez continuer à utiliser Chilpa pendant ce temps."
+
+msgid "Its source is turned off."
+msgstr ""
 
 msgid "Its subgenres are hidden too: {}."
 msgstr "Ses sous-genres sont aussi masqués : {}."
@@ -6416,6 +6434,9 @@ msgstr "Rien ici."
 
 msgid "Nothing in these days."
 msgstr "Rien sur ces jours."
+
+msgid "Nothing in this collection can be played now."
+msgstr ""
 
 msgid "Nothing in this period."
 msgstr "Rien sur cette période."
@@ -9619,11 +9640,20 @@ msgstr "Cette réponse n'appartient pas à cette fenêtre."
 msgid "That change is not a playlist edit."
 msgstr ""
 
+msgid "That collection is gone."
+msgstr ""
+
+msgid "That could not be done with this collection."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Ce fichier n'est pas une image JPEG, PNG ou WebP"
 
 msgid "That file is not a tags file."
 msgstr "Ce fichier n’est pas un fichier de tags."
+
+msgid "That item is no longer in the collection."
+msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "Cette requête enregistrée n’existe plus."
@@ -9688,6 +9718,9 @@ msgstr "L'adresse de votre serveur Koito, par exemple https://koito.example.com.
 msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
 msgstr "L'adresse où vous ouvrez le serveur dans un navigateur, avec son port, et l'utilisateur avec lequel Chilpa se connecte."
 
+msgid "The album of this track is not known."
+msgstr ""
+
 msgid "The beets installer could not be downloaded. Try again."
 msgstr ""
 
@@ -9742,8 +9775,17 @@ msgstr "La copie de la collection a été supprimée pendant sa lecture."
 msgid "The collection could not be read."
 msgstr "Impossible de lire la collection."
 
+msgid "The collection could not be read: {}"
+msgstr ""
+
+msgid "The collection could not be saved: {}"
+msgstr ""
+
 msgid "The collection keeps returning the same pages."
 msgstr "La collection renvoie toujours les mêmes pages."
+
+msgid "The collections could not be read: {}"
+msgstr ""
 
 msgid "The composers in your library on a timeline, the newest period first."
 msgstr "Les compositeurs de votre bibliothèque sur une frise, de l’époque la plus récente à la plus ancienne."
@@ -10169,9 +10211,6 @@ msgstr ""
 
 msgid "The queue has no track of {}."
 msgstr "La file d'attente ne contient aucun titre de {}."
-
-msgid "The queues exceed the session limit of 100,000 tracks."
-msgstr "Les files d'attente dépassent la limite de session de 100 000 pistes."
 
 msgid "The receiver does not report its physical DAC format."
 msgstr "Le récepteur ne signale pas le format de son DAC physique."
@@ -10816,6 +10855,9 @@ msgstr ""
 
 msgid "This source cannot accept these tracks right now."
 msgstr "Cette source ne peut pas accepter ces pistes pour le moment."
+
+msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgstr ""
 
 msgid "This source owns the order."
 msgstr "Cette source décide de l'ordre."
@@ -13989,6 +14031,9 @@ msgstr "{} relit sa bibliothèque ; la synchronisation suivra."
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} synchronise encore sa bibliothèque pour la première fois. Réessayez quand ce sera terminé."
 
+msgid "{} is turned off."
+msgstr ""
+
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
 msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"
 msgstr[0] "{} utilise « {} » ; fermez-le, ou désactivez le bit-perfect et le mode exclusif pour le partager"
@@ -14004,6 +14049,11 @@ msgid "{} item"
 msgid_plural "{} items"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} item leaves your collections."
+msgid_plural "{} items leave your collections."
+msgstr[0] "{} élément quitte vos collections."
+msgstr[1] "{} éléments quittent vos collections."
 
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
@@ -14130,6 +14180,9 @@ msgstr "{} formats sur {} sortent intacts"
 
 msgid "{} of {} found"
 msgstr "Trouvées : {} sur {}"
+
+msgid "{} of {} items could not be opened: {}"
+msgstr ""
 
 msgid "{} of {} tracks match this release"
 msgstr "{} pistes sur {} correspondent à cette sortie"

@@ -74,6 +74,10 @@ jobs:
           cargo test --locked -q -p chilpa-library --test blacklist
           cargo test --locked -q -p chilpa-core --lib
           python3 scripts/run-api-tests-isolated.py -- cargo test --locked -q -p chilpa-api --lib
+          cargo test --locked -q -p chilpa-playlist-files --lib
+          cargo test --locked -q -p chilpa-mixtapes --lib -- --test-threads=1
+          cargo test --locked -q -p chilpa-sidebar --lib
+          cargo test --locked -q -p chilpa-theme --lib
           cargo test --locked -q -p chilpa-discord --lib
           cargo test --locked -q -p chilpa-album-details
           cargo test --locked -q -p chilpa-plugin --lib

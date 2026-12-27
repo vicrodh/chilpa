@@ -470,14 +470,16 @@ impl Chilpa {
         // is about a queue that is over. The rows may already have been
         // swapped under it and the play told to stop for a launch that, as
         // it turns out, does not come.
+        let timer = self.sleep_until.filter(|_| self.more_to_come());
         if self.player.is_some() {
-            self.stop();
+            self.halt();
         }
         self.plays.retire(Fate::Stopped);
         self.set_stop_after(None);
-        self.sleep_until = None;
+        (self.sleep_until, self.rows.timer_left) = (timer, timer);
         let lyrics_revision = self.now.lyrics_revision + 1;
         self.now = NowPlaying { index: from, queue_len: self.queue.len(), lyrics_revision, ..NowPlaying::default() };
+        self.rows.ran_out = true;
         self.say_skipped();
     }
 }

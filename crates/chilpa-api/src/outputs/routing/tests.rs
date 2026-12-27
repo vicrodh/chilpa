@@ -1118,3 +1118,19 @@ fn the_facade_and_the_router_choose_the_same_stand_in() {
         api.stop();
     }
 }
+
+#[test]
+fn a_queue_that_ran_out_does_not_go_on_by_itself_on_another_output_it_was_moved_to() {
+    if !own("a_queue_that_ran_out_does_not_go_on_by_itself_on_another_output_it_was_moved_to") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+    chosen_and_settled(&mut api, SPEAKERS);
+    api.queue = vec!["/music/fixture.flac".into()];
+    api.rows.ran_out = true;
+    chosen_and_settled(&mut api, DAC);
+    assert!(api.rows.ran_out, "the listener chose that one");
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS]);
+    assert!(api.now.error.contains("disconnected"), "{}", api.now.error);
+    assert!(!api.rows.ran_out, "what still comes to it would sound where nobody asked");
+}

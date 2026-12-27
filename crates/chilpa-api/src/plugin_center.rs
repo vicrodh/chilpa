@@ -297,7 +297,7 @@ impl Chilpa {
     /// alone: the update then asks for a pause.
     pub(crate) fn release_paused_play(&mut self) {
         if self.casting.active() || !(self.now.playing && self.now.paused) || self.player.is_none() { return; }
-        if self.queue.is_empty() { self.stop(); return; }
+        if self.queue.is_empty() { self.halt(); return; }
         self.keep_place(true);
         let kept = std::mem::take(&mut self.now);
         let seconds = kept.seconds.max(0.0);

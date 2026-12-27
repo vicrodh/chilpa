@@ -31,7 +31,9 @@ impl Library {
             "SELECT artwork_path FROM albums UNION SELECT release_artwork FROM tracks
              UNION SELECT artwork_path FROM playlists UNION SELECT path FROM album_artwork
              UNION SELECT path FROM artist_artwork UNION SELECT path FROM remote_artwork
-             UNION SELECT artwork_path FROM play_context",
+             UNION SELECT artwork_path FROM play_context
+             UNION SELECT cover FROM mixtapes
+             UNION SELECT cover FROM mixtape_items",
         )?;
         let rows = stmt.query_map([], |row| row.get::<_, Option<String>>(0))?;
         for path in rows {
@@ -131,12 +133,15 @@ impl Library {
     }
 
     /// Whether any choice still names that file, so the facade knows when
-    /// the file can go.
+    /// the file can go. A collection and its items show copies of what was
+    /// chosen for others.
     pub fn artwork_in_use(&self, path: &str) -> rusqlite::Result<bool> {
         self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM album_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM artist_artwork WHERE path = ?1)
-                 OR EXISTS(SELECT 1 FROM remote_artwork WHERE path = ?1)",
+                 OR EXISTS(SELECT 1 FROM remote_artwork WHERE path = ?1)
+                 OR EXISTS(SELECT 1 FROM mixtapes WHERE cover = ?1 AND cover <> '')
+                 OR EXISTS(SELECT 1 FROM mixtape_items WHERE cover = ?1 AND cover <> '')",
             params![path],
             |r| r.get(0),
         )
@@ -221,5 +226,51 @@ mod tests {
         let protected = lib.protected_cache_artwork(root).unwrap();
         assert!(protected.contains(&root.join("chosen.webp")));
         assert!(!protected.contains(std::path::Path::new("other.webp")));
+    }
+
+    /// A collection of two items, with the covers it, one item and the other have.
+    fn collection(lib: &crate::Library, own: &str, items: [&str; 2]) {
+        lib.db.execute("INSERT INTO mixtapes(id, name, cover, created_at, updated_at) VALUES (1, 'Road trip', ?1, 1, 1)", [own]).unwrap();
+        for (at, cover) in items.iter().enumerate() {
+            lib.db.execute("INSERT INTO mixtape_items(mixtape_id, position, kind, origin, reference, title, cover, added_at)
+                VALUES (1, ?1, 'album', 'server', ?1, 'Record', ?2, 1)", rusqlite::params![at as i64, cover]).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_cover_chosen_for_a_record_and_a_collection_is_in_use_until_neither_names_it() {
+        let lib = fixtures::sample_library();
+        lib.set_album_artwork(1, Some("/chosen.png")).unwrap();
+        collection(&lib, "/chosen.png", ["", ""]);
+        lib.set_album_artwork(1, None).unwrap();
+        assert!(lib.artwork_in_use("/chosen.png").unwrap(), "the collection shows it");
+        lib.db.execute("UPDATE mixtapes SET cover = ''", []).unwrap();
+        assert!(!lib.artwork_in_use("/chosen.png").unwrap());
+    }
+
+    #[test]
+    fn a_cover_only_an_item_of_a_collection_holds_is_in_use() {
+        let lib = fixtures::sample_library();
+        collection(&lib, "", ["", "/of-item.png"]);
+        assert!(lib.artwork_in_use("/of-item.png").unwrap());
+        lib.db.execute("DELETE FROM mixtape_items", []).unwrap();
+        assert!(!lib.artwork_in_use("/of-item.png").unwrap());
+    }
+
+    #[test]
+    fn cache_cleanup_keeps_the_covers_of_a_collection_and_of_its_items() {
+        let lib = fixtures::sample_library();
+        let root = std::path::Path::new("/cache/remote");
+        collection(&lib, "/cache/remote/own.webp", ["/cache/remote/of-item.webp", ""]);
+        let protected = lib.protected_cache_artwork(root).unwrap();
+        assert_eq!(protected, [root.join("own.webp"), root.join("of-item.webp")].into());
+    }
+
+    #[test]
+    fn a_collection_without_covers_protects_nothing() {
+        let lib = fixtures::sample_library();
+        collection(&lib, "", ["", ""]);
+        assert!(!lib.artwork_in_use("").unwrap());
+        assert!(lib.protected_cache_artwork(std::path::Path::new("/cache/remote")).unwrap().is_empty());
     }
 }
