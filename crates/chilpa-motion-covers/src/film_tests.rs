@@ -7,8 +7,12 @@ use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+/// A program just written cannot start while another test, starting its own,
+/// still has it open for writing.
+static STARTING: Mutex<()> = Mutex::new(());
 const SOON: Duration = Duration::from_secs(10);
 const LAYOUT: Layout = Layout { width: 64, height: 48, modifier: 0x0100_0000_0000_0002, offsets: [0, 64 * 48], pitches: [64, 64], modern: true, full: false };
 
@@ -77,6 +81,7 @@ fn play(program: PathBuf, video: Option<PathBuf>) -> (Film, Receiver<Option<Pict
 
 #[test]
 fn the_cover_stays_when_there_is_no_video_or_no_program_for_it() {
+    let _alone = STARTING.lock().unwrap_or_else(PoisonError::into_inner);
     let folder = tempfile::tempdir().unwrap();
     let video = folder.path().join("cover.mp4");
     std::fs::write(&video, "a video").unwrap();
@@ -95,6 +100,7 @@ fn the_cover_stays_when_there_is_no_video_or_no_program_for_it() {
 
 #[test]
 fn the_program_reads_the_video_and_ends_with_the_film() {
+    let _alone = STARTING.lock().unwrap_or_else(PoisonError::into_inner);
     let folder = tempfile::tempdir().unwrap();
     let (video, seen) = (folder.path().join("cover.mp4"), folder.path().join("seen"));
     std::fs::write(&video, "a video").unwrap();

@@ -5,6 +5,8 @@ use std::io::{Read, Seek, SeekFrom};
 
 /// Pictures past which it is not a cover: half an hour at sixty a second.
 const MAX_PICTURES: usize = 108_000;
+/// How long it may take, in microseconds: an hour.
+const MAX_LASTS: u64 = 3_600_000_000;
 /// The most bytes of one picture.
 const MAX_PICTURE: u32 = 16 * 1024 * 1024;
 const START: [u8; 4] = [0, 0, 0, 1];
@@ -168,5 +170,6 @@ fn times(media: &[u8], tables: &[u8], many: usize) -> Option<(Vec<u64>, u64)> {
     let first = each.iter().copied().min()?;
     let small = |time: u64| u64::try_from(u128::from(time) * 1_000_000 / u128::from(scale)).ok();
     let shown = each.iter().map(|time| small((time - first) as u64)).collect::<Option<Vec<_>>>()?;
-    Some((shown, small(at)?))
+    let lasts = small(at)?;
+    (lasts <= MAX_LASTS && shown.iter().all(|time| *time <= MAX_LASTS)).then_some((shown, lasts))
 }

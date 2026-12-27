@@ -10,6 +10,7 @@ use cros_codecs::decoder::{BlockingMode, DecodedHandle, DecoderEvent};
 use cros_codecs::video_frame::{ReadMapping, VideoFrame, WriteMapping};
 use cros_codecs::{Fourcc, Resolution};
 use libva::{Display, Surface, UsageHint};
+use rustix::event::{poll, PollFd, PollFlags};
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::Read;
@@ -21,6 +22,9 @@ use std::time::{Duration, Instant};
 
 /// Tries for one unit before giving the video up.
 const TRIES: usize = 64;
+/// Turns in which a video may show nothing. A decoder may keep the pictures
+/// of a very short one until it meets them again.
+const BLANK_TURNS: u64 = 3;
 /// `VA_RT_FORMAT_YUV420`: eight bits, one tint for every four lights.
 const SAMPLED: u32 = 1;
 
@@ -115,7 +119,7 @@ pub fn play() -> Option<()> {
             playing.decode(&mut decoder, turn * tape.lasts() + tape.shown(one), &unit)?;
             playing.hand_over(1)?;
         }
-        if !playing.shown {
+        if !playing.shown && turn + 1 >= BLANK_TURNS {
             return None;
         }
     }
@@ -146,7 +150,8 @@ fn colors(setup: &[u8]) -> (Option<bool>, bool) {
 impl Playing {
     fn decode(&mut self, decoder: &mut Decoder, due: u64, unit: &[u8]) -> Option<()> {
         let (mut left, mut tries) = (unit, 0);
-        while !left.is_empty() {
+        // Zeros after the last unit are filling, and no unit of their own.
+        while left.iter().any(|byte| *byte != 0) {
             let size = self.size;
             let mut memory = || size.map(|(coded, seen)| Memory { coded, seen, given: OnceLock::new() });
             match decoder.decode(due, left, &mut memory) {
@@ -176,6 +181,23 @@ impl Playing {
         Some(())
     }
 
+    /// Waits until a picture is due; `None` as soon as nobody listens.
+    fn wait(&self, long: Duration) -> Option<()> {
+        let until = Instant::now() + long;
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Some(());
+            }
+            // Asked for nothing, it still says that the other end is gone.
+            let mut line = [PollFd::new(&self.line, PollFlags::empty())];
+            match poll(&mut line, Some(&left.try_into().ok()?)) {
+                Ok(0) | Err(rustix::io::Errno::INTR) => {}
+                _ => return None,
+            }
+        }
+    }
+
     /// Hands over what is ready but the last `but`: how long one lasts is
     /// known from the one after it.
     fn hand_over(&mut self, but: usize) -> Option<()> {
@@ -189,7 +211,7 @@ impl Playing {
             }
             let now = self.began.elapsed().as_micros() as u64;
             let Step::Show(wait) = self.pace.step(now, due, lasts) else { continue };
-            std::thread::sleep(Duration::from_micros(wait));
+            self.wait(Duration::from_micros(wait))?;
             let (layout, memory) = picture.given.get()?;
             let modern = self.modern.unwrap_or(layout.height >= 720);
             send(&self.line, &Layout { modern, full: self.full, ..*layout }, memory.as_fd()).ok()?;

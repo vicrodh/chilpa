@@ -133,6 +133,13 @@ fn a_file_cut_or_damaged_anywhere_never_reads_past_itself() {
 }
 
 #[test]
+fn one_that_would_hold_a_picture_for_hours_is_refused() {
+    assert!(Made { lasts: vec![3, 1_200_000], ..three() }.tape().is_some(), "an hour");
+    assert!(Made { lasts: vec![3, 1_200_001], ..three() }.tape().is_none(), "past it");
+    assert!(Made { later: vec![2, 0, 1, i32::MAX as u32], ..three() }.tape().is_none(), "one shown weeks later");
+}
+
+#[test]
 fn one_with_nothing_to_show_is_refused() {
     assert!(Made { pictures: vec![], ..three() }.tape().is_none());
     assert!(Made { lasts: vec![3, 0], ..three() }.tape().is_none());

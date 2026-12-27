@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import app.chilpa
+import app.chilpa.artwork
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/motion/covers/qml/Components"
@@ -45,7 +46,7 @@ Item {
                     radius: Stage.artRound
                     edged: false
                     source: Player.art
-                    FilmCover { anchors.fill: parent; album: Player.albumId; corners: Qt.vector4d(Stage.artRound, Stage.artRound, Stage.artRound, Stage.artRound) }
+                    FilmCover { anchors.fill: parent; album: Player.albumId; chosenRev: Artwork.rev; corners: Qt.vector4d(Stage.artRound, Stage.artRound, Stage.artRound, Stage.artRound) }
                 }
             }
             TrackMeta { width: panel.width }

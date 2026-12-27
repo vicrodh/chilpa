@@ -25,4 +25,4 @@ chilpa-motion-covers = { path = "../chilpa-motion-covers" }
 # newest ones do not build with this version.
 cros-codecs = { version = "=0.0.6", features = ["vaapi"], optional = true }
 libva = { package = "cros-libva", version = "=0.0.12", optional = true }
-rustix = { version = "1", features = ["stdio"] }
+rustix = { version = "1", features = ["event", "stdio"] }

@@ -116,12 +116,19 @@ unsigned plane(int memory, int format, int width, int height, qint32 offset, qin
     unsigned name = 0;
     gl->glGenTextures(1, &name);
     gl->glBindTexture(GL_TEXTURE_2D, name);
+    // What others left behind is not about this one. A lost context answers
+    // with an error for ever.
+    for (int i = 0; i < 8 && gl->glGetError() != GL_NO_ERROR; ++i) { }
     bind(GL_TEXTURE_2D, image);
+    // A card may make the image and still not take it as a plain texture.
+    const bool taken = gl->glGetError() == GL_NO_ERROR;
     gl->glBindTexture(GL_TEXTURE_2D, 0);
     // The texture keeps the memory: neither the image nor the descriptor is
     // needed any more.
     end(on, image);
-    return name;
+    if (taken) return name;
+    gl->glDeleteTextures(1, &name);
+    return 0;
 }
 #endif
 }
