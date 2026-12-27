@@ -3,5 +3,6 @@
 //! crate depends on this one.
 
 pub mod bridge {
+    pub mod film_frames;
     pub mod moving_frames;
 }

@@ -26,12 +26,15 @@ fn main() {
     let qml = files("qml", &|p| p.extension().is_some_and(|e| e == "qml"));
     let bridges = files("src/bridge", &|p| p.extension().is_some_and(|e| e == "rs"));
     // A layer's `qmldir` declares its singletons.
-    let resources = files("qml", &|p| p.file_name().is_some_and(|n| n == "qmldir"));
+    let mut resources = files("qml", &|p| p.file_name().is_some_and(|n| n == "qmldir"));
+    resources.extend(files("assets", &|p| p.extension().is_some_and(|e| e == "qsb")));
+    println!("cargo:rerun-if-changed=assets");
     println!("cargo:rerun-if-changed=qml");
     println!("cargo:rerun-if-changed=src/bridge");
-    println!("cargo:rerun-if-changed=cxx/moving_surface.cpp");
+    println!("cargo:rerun-if-changed=cxx");
     CxxQtBuilder::library(Interface::default())
         .qobject_header("cxx/moving_surface.h")
+        .qobject_header("cxx/film_surface.h")
         .qt_module("Gui")
         .qt_module("Qml")
         .qt_module("Quick")
@@ -43,7 +46,7 @@ fn main() {
             ..Default::default()
         })
         .cc_builder(|cc| {
-            cc.file("cxx/moving_surface.cpp");
+            cc.file("cxx/moving_surface.cpp").file("cxx/film_surface.cpp");
         })
         .build();
 }

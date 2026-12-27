@@ -198,6 +198,7 @@ pub const SECTIONS: &[Section] = &[
             settings: &[
                 setting(crate::immersive::DEFAULT_VIEW, Chilpa::mark("Immersive default view"), Chilpa::mark("The view the immersive view opens with. Remember keeps the one it was last on."), Control::Select),
                 setting(crate::immersive::SEARCH_ACTION, Chilpa::mark("Immersive search"), Chilpa::mark("What Enter does with a result of the immersive view's search. Disabled turns the search off."), Control::Select),
+                setting(crate::chosen_artwork::moving::FILMS, Chilpa::mark("Animated covers in the immersive view"), Chilpa::mark("Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."), Control::Toggle),
             ],
         }, Group {
             title: Chilpa::mark("Renderer"),

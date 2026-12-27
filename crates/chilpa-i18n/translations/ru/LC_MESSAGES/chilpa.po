@@ -7,6 +7,12 @@ msgstr ""
 msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
 msgstr "Если в папке или на сервере альбома есть анимированная обложка, она движется на его странице. В первый раз Chilpa готовит её в фоне, и это может занять некоторое время. Все вместе они занимают около 512 МБ на диске. По умолчанию выключено."
 
+msgid "Animated covers in the immersive view"
+msgstr "Анимированные обложки в режиме погружения"
+
+msgid "Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."
+msgstr "Воспроизводит видео из папки альбома поверх обложки. Требует много ресурсов: видеокарта декодирует его всё время, пока оно на экране. По умолчанию выключено."
+
 msgid "Animated covers"
 msgstr "Анимированные обложки"
 

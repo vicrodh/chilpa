@@ -474,6 +474,9 @@ impl Chilpa {
             crate::play_indicator::ANIMATED => row.value = self.play_indicator_animated().to_string(),
             crate::portraits::backdrops::SHOWN => row.value = self.pref_on(crate::portraits::backdrops::SHOWN, true),
             crate::chosen_artwork::moving::MOVES => row.value = self.pref_on(crate::chosen_artwork::moving::MOVES, false),
+            // Without the program that plays them there is nothing to turn on.
+            crate::chosen_artwork::moving::FILMS if crate::chosen_artwork::moving::FilmCover::program().is_none() => row.control.clear(),
+            crate::chosen_artwork::moving::FILMS => row.value = self.pref_on(crate::chosen_artwork::moving::FILMS, false),
             crate::title_ticker::SLIDES => row.value = self.title_ticker().to_string(),
             "navigation.autoHide" => row.value = self.pref_on("playback.autoHide", false),
             "playback.gapless" => row.value = self.gapless().to_string(),

@@ -7,6 +7,12 @@ msgstr ""
 msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
 msgstr "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
 
+msgid "Animated covers in the immersive view"
+msgstr "Animated covers in the immersive view"
+
+msgid "Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."
+msgstr "Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."
+
 msgid "Animated covers"
 msgstr "Animated covers"
 
