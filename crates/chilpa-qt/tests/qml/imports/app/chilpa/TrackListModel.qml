@@ -15,6 +15,8 @@ ListModel {
     property bool ascending: true
     property string summary: "3 tracks"
     property bool playlistEditable: false
+    // As the bridge, it tells when its tracks are played or queued.
+    signal used()
     property int selectedAt: -1; function selectedRow() { return selectedAt }
     // The longest texts of each column, as the bridge gives them, when a
     // test asks for them; otherwise nothing, and the proportions stand.
@@ -33,11 +35,11 @@ ListModel {
     function creditOf(row) { return get(row).artist || "" }
     function select(row, mode) { lastAction = "select"; lastRow = row }
     function isTrack(row) { return row >= 0 && row < count && get(row).rowKind === 0 && !get(row).missing }
-    function queue(row) { lastAction = "queue"; lastRow = row }
+    function queue(row) { lastAction = "queue"; lastRow = row; used() }
     property int queuedTo: -2
-    function queueAt(row, to) { lastAction = "queueAt"; lastRow = row; queuedTo = to }
+    function queueAt(row, to) { lastAction = "queueAt"; lastRow = row; queuedTo = to; used() }
     function favoriteChosen(row, favorite) { lastAction = favorite ? "favorite" : "unfavorite"; lastRow = row }
-    function play(row) { lastAction = "play"; lastRow = row; playedKey = key }
+    function play(row) { lastAction = "play"; lastRow = row; playedKey = key; used() }
     // The key the list had when it played, and every key it loaded, in order.
     property string playedKey: ""
     property var keysLoaded: []
@@ -49,10 +51,10 @@ ListModel {
     property int steps: 0
     property int selectedCount: 0
     property int movedTo: -1
-    function queueAll() { lastAction = "queue" }
-    function playNextAll() { lastAction = "next" }
-    function playLaterAll(label) { lastAction = "later" }
-    function groupAction(row, action, label) { lastAction = action; lastRow = row }
+    function queueAll() { lastAction = "queue"; used() }
+    function playNextAll() { lastAction = "next"; used() }
+    function playLaterAll(label) { lastAction = "later"; used() }
+    function groupAction(row, action, label) { lastAction = action; lastRow = row; used() }
     // A row that is not on disk goes to no playlist.
     property bool unpickable: false
     function menuJson(row) {
@@ -75,8 +77,8 @@ ListModel {
         ].filter(entry => !unpickable || entry.act !== "pick"))
     }
     function chosenTrackIdsJson(row) { return "[42,43]" }
-    function playLater(row, label) { lastAction = "later"; lastRow = row }
-    function playAll(shuffled) { lastAction = shuffled ? "shuffle" : "playAll" }
+    function playLater(row, label) { lastAction = "later"; lastRow = row; used() }
+    function playAll(shuffled) { lastAction = shuffled ? "shuffle" : "playAll"; used() }
     function playingRow() {
         for (let row = 0; row < count; ++row)
             if (get(row).playing) return row

@@ -57,6 +57,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "use"]
         fn use_items(self: Pin<&mut Mixtapes>, id: i64, items: &QString, action: &QString);
+        /// Something of the page was played or queued by somebody else, as
+        /// the tracks of an opened row: there is nothing to put back.
+        #[qinvokable]
+        fn moved_on(self: Pin<&mut Mixtapes>);
         /// Where an item opens, as JSON, for whoever shows it in place.
         #[qinvokable]
         fn place(self: &Mixtapes, item: i64) -> QString;
@@ -300,6 +304,8 @@ impl qobject::Mixtapes {
                 mixtapes.refused(QString::from(&error));
             });
     }
+
+    pub fn moved_on(self: Pin<&mut Self>) { self.set_undo(QString::default()); }
 
     pub fn place(&self, item: i64) -> QString { QString::from(&app::with(|api| api.mixtape_open(item))) }
 

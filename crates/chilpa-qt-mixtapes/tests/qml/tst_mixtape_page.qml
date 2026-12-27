@@ -571,6 +571,20 @@ TestCase {
         tryCompare(one, "height", Metrics.rowPlaylist + said.height + Metrics.gap8 * 2)
     }
 
+    function test_playing_from_an_opened_one_ends_the_way_back_data() {
+        return [["play", tracks => tracks.play(0)], ["queue", tracks => tracks.queue(0)], ["a group", tracks => tracks.groupAction(0, "next", "")]].map(one => ({ tag: one[0], act: one[1] }))
+    }
+    function test_playing_from_an_opened_one_ends_the_way_back(data) {
+        Mixtapes.places = { 1: { screen: "album", id: 91, key: "", error: "" } }
+        const page = pageWith(road, {}, { view: "expanded" }), tracks = fill(unfold(page, "B10"), 2), bar = findChild(page, "mixtapeUndoBar")
+        Mixtapes.undo = JSON.stringify({ do: "undo", id: 3, removed: [{ id: 3, position: 2, item: { title: "B2" } }] })
+        verify(bar.visible)
+        tracks.select(1, 0)
+        verify(bar.visible, "choosing one is nothing yet")
+        data.act(tracks)
+        verify(!bar.visible)
+    }
+
     function test_tab_goes_as_the_page_is_seen_data() { return [{ tag: "list" }, { tag: "grid" }] }
     function test_tab_goes_as_the_page_is_seen(data) {
         const page = pageWith(road, {}, { view: data.tag }), view = page.scrollView, names = []

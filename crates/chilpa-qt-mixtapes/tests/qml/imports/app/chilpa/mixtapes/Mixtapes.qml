@@ -61,6 +61,7 @@ QtObject {
         return JSON.stringify(Object.assign({ id: said.do === "create" ? made : said.id, added: 0, already: 0, left_out: 0, removed: [], error: "" }, answer))
     }
     function change(command) { const said = JSON.parse(write(command)); if (said.error) refused(said.error) }
+    function movedOn() { undo = "" }
     function openItem(item) { note("item:" + item) }
     // Where each item is, by its id, as `place` answers it.
     property var places: ({})

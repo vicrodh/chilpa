@@ -48,6 +48,9 @@ pub mod qobject {
         #[qproperty(QString, choices)]
         type TrackListModel = super::TrackListRust;
 
+        /// The listener played or queued something of this list.
+        #[qsignal]
+        fn used(self: Pin<&mut TrackListModel>);
         #[qinvokable]
         fn play(self: Pin<&mut TrackListModel>, row: i32);
         #[qinvokable]
@@ -336,7 +339,7 @@ impl qobject::TrackListModel {
         self.rust().len() as i32
     }
 
-    pub fn play(self: Pin<&mut Self>, row: i32) {
+    pub fn play(mut self: Pin<&mut Self>, row: i32) {
         if self.pending_collection() { return; }
         let row = row.max(0) as usize;
         if let Some(key) = self.rust().queue_keys.get(row) {
@@ -348,6 +351,7 @@ impl qobject::TrackListModel {
         if self.rust().track(row).is_some_and(|t| !t.available) {
             return;
         }
+        self.as_mut().used();
         self.playlist_started();
         match &self.rust().rows {
             Rows::Loaded(entries) => {
@@ -384,12 +388,13 @@ impl qobject::TrackListModel {
         self.with_all_paths(move |api, paths| { api.play_later_here(paths, &label); });
     }
 
-    pub fn group_action(self: Pin<&mut Self>, row: i32, action: &QString, label: &QString) {
+    pub fn group_action(mut self: Pin<&mut Self>, row: i32, action: &QString, label: &QString) {
         if self.pending_collection() { return; }
         let paths = self.rust().group_paths(row.max(0) as usize);
         if paths.is_empty() {
             return;
         }
+        self.as_mut().used();
         app::with(|api| match action.to_string().as_str() {
             "play" => api.play_from(&paths, 0),
             "shuffle" => api.play_list(&paths, true),
@@ -401,8 +406,9 @@ impl qobject::TrackListModel {
         });
     }
 
-    fn with_all_paths(&self, then: impl FnOnce(&mut chilpa_api::Chilpa, &[String]) + Send + 'static) {
+    fn with_all_paths(mut self: Pin<&mut Self>, then: impl FnOnce(&mut chilpa_api::Chilpa, &[String]) + Send + 'static) {
         if self.pending_collection() { return; }
+        self.as_mut().used();
         let paths = match &self.rust().rows {
             Rows::Loaded(_) => queue_activity::QueuePaths::Known(self.rust().loaded_tracks().iter().map(|t| t.path.clone()).collect()),
             Rows::Snapshot { ids, .. } => queue_activity::QueuePaths::Ids(ids.ids.clone()),
@@ -416,11 +422,7 @@ impl qobject::TrackListModel {
         if row < 0 && action.starts_with("buffer:") { self.with_all_paths(move |api, paths| api.listen_paths_action(&action, paths)); return; }
         if row < 0 || (action == "move" && to < 0) { return; }
         if action.starts_with("buffer:") {
-            if self.in_selection(row) {
-                self.with_selection(move |api, paths| api.listen_paths_action(&action, paths));
-            } else if let Some(track) = self.rust().track(row.max(0) as usize) {
-                app::with(|api| api.listen_paths_action(&action, &[track.path]));
-            }
+            self.with_chosen(row, move |api, paths| api.listen_paths_action(&action, paths));
         } else if let Some(key) = self.rust().queue_keys.get(row.max(0) as usize) {
             let target = self.rust().queue_keys.get(to.max(0) as usize).map(String::as_str).unwrap_or("");
             app::with(|api| api.listen_row_action(key, &action, target));
@@ -460,24 +462,12 @@ impl qobject::TrackListModel {
     }
 
     pub fn queue(self: Pin<&mut Self>, row: i32) {
-        if self.pending_collection() { return; }
-        if !self.in_selection(row) {
-            if let Some(track) = self.rust().track(row.max(0) as usize) {
-                app::with(|api| api.enqueue_here(&[track.path]));
-            }
-            return;
-        }
-        self.with_selection(chilpa_api::Chilpa::enqueue_here);
+        self.with_chosen(row, chilpa_api::Chilpa::enqueue_here);
     }
 
     pub fn queue_at(self: Pin<&mut Self>, row: i32, to: i32) {
-        if self.pending_collection() { return; }
         let to = usize::try_from(to).ok();
-        if self.in_selection(row) {
-            self.with_selection(move |api, paths| chilpa_qt_drag::enqueue_at(api, paths, to));
-        } else if let Some(track) = self.rust().track(row.max(0) as usize) {
-            app::with(|api| chilpa_qt_drag::enqueue_at(api, &[track.path], to));
-        }
+        self.with_chosen(row, move |api, paths| chilpa_qt_drag::enqueue_at(api, paths, to));
     }
 
     pub fn play_chosen(self: Pin<&mut Self>, row: i32) {
@@ -491,14 +481,7 @@ impl qobject::TrackListModel {
     }
 
     pub fn play_next(self: Pin<&mut Self>, row: i32) {
-        if self.pending_collection() { return; }
-        if !self.in_selection(row) {
-            if let Some(track) = self.rust().track(row.max(0) as usize) {
-                app::with(|api| api.play_next_here(&[track.path]));
-            }
-            return;
-        }
-        self.with_selection(chilpa_api::Chilpa::play_next_here);
+        self.with_chosen(row, chilpa_api::Chilpa::play_next_here);
     }
 
     pub fn play_later(self: Pin<&mut Self>, row: i32, label: &QString) {
@@ -508,16 +491,7 @@ impl qobject::TrackListModel {
             label = self.rust().track(row.max(0) as usize).map(|track| track.album).unwrap_or_default();
             if label.is_empty() { label = app::t("Play later"); }
         }
-        let later = move |api: &mut chilpa_api::Chilpa, paths: &[String]| {
-            api.play_later_here(paths, &label);
-        };
-        if !self.in_selection(row) {
-            if let Some(track) = self.rust().track(row.max(0) as usize) {
-                app::with(|api| later(api, &[track.path]));
-            }
-            return;
-        }
-        self.with_selection(later);
+        self.with_chosen(row, move |api, paths| { api.play_later_here(paths, &label); });
     }
 
     pub fn remove_from_playlist(mut self: Pin<&mut Self>, row: i32) {
@@ -685,10 +659,21 @@ impl qobject::TrackListModel {
         }
     }
 
+    /// The file of that row, or the selected ones when it is one of several,
+    /// handed to `then`.
+    fn with_chosen(mut self: Pin<&mut Self>, row: i32, then: impl FnOnce(&mut chilpa_api::Chilpa, &[String]) + Send + 'static) {
+        if self.pending_collection() { return; }
+        if self.in_selection(row) { return self.with_selection(then); }
+        let Some(track) = self.rust().track(row.max(0) as usize) else { return };
+        self.as_mut().used();
+        app::with(|api| then(api, &[track.path]));
+    }
+
     /// The selected files, in list order -- which the selection does not
     /// keep -- handed to `then` on the window's thread.
-    fn with_selection(&self, then: impl FnOnce(&mut chilpa_api::Chilpa, &[String]) + Send + 'static) {
+    fn with_selection(mut self: Pin<&mut Self>, then: impl FnOnce(&mut chilpa_api::Chilpa, &[String]) + Send + 'static) {
         if self.pending_collection() { return; }
+        self.as_mut().used();
         let this = self.rust();
         let paths = match &this.rows {
             Rows::Loaded(_) => queue_activity::QueuePaths::Known(this.loaded_tracks().iter().filter(|t| this.selected.contains(&t.id)).map(|t| t.path.clone()).collect()),
@@ -715,8 +700,9 @@ impl qobject::TrackListModel {
         QString::from(&self.rust().track(row.max(0) as usize).map(|t| t.artist.clone()).unwrap_or_default())
     }
 
-    pub fn go(self: Pin<&mut Self>, row: i32, target: &QString) {
+    pub fn go(mut self: Pin<&mut Self>, row: i32, target: &QString) {
         if target.to_string() == "mix" {
+            self.as_mut().used();
             // Plays it, and more like it comes in behind it (`infinite`).
             if let Some(track) = self.rust().track(row.max(0) as usize) { app::with(|api| api.play_mix(&track.path)); }
             return;

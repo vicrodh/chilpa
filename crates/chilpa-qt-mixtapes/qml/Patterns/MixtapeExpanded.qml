@@ -60,6 +60,8 @@ Item {
         albumPage: opened.ofPlaylist ? 0 : detail.tracksRev
         filterRev: opened.ofPlaylist ? Playlists.rev + Library.contentRev + Library.remoteRev + Library.remoteArtRev : 0
         playingPath: Player.path
+        // As any other play or queue of the page, it ends the way back.
+        onUsed: Mixtapes.movedOn()
     }
     TrackList {
         id: list
