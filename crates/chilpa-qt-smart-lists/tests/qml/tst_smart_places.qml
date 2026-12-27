@@ -2,12 +2,14 @@ import QtQuick
 import QtTest
 import app.chilpa
 import app.chilpa.kit
+import app.chilpa.mixtapes
 import app.chilpa.playlists
 import app.chilpa.smart.lists
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Patterns"
 import "../../qml/Screens"
 import "../../qml/Components"
+import "qrc:/qt/qml/app/chilpa/qml/Components"
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Components"
 import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
 
@@ -50,7 +52,9 @@ TestCase {
         SmartLists.page = ""
         SmartLists.loading = false
         Navigation.went = []
+        Mixtapes.reset()
     }
+    function cleanup() { Prefs.collectionsOn = false }
 
     function test_a_page_runs_its_rules_once_and_says_what_chose_them() {
         const page = createTemporaryObject(pageOf, test)
@@ -228,4 +232,43 @@ TestCase {
         compare(Navigation.page, "playlist")
         compare(Navigation.selectedId, 21)
     }
+
+    Component { id: menuOf; SmartListMenu {} }
+    function acts(menu) { return menu.entries.map(entry => entry.act || "") }
+    function test_a_smart_playlist_goes_to_a_collection_from_its_menu() {
+        const menu = createTemporaryObject(menuOf, test)
+        menu.show(evening, 0, 0)
+        const off = acts(menu)
+        verify(!off.includes("collect"))
+        menu.close()
+        Prefs.collectionsOn = true
+        menu.show(evening, 0, 0)
+        const at = acts(menu).indexOf("collect")
+        compare([acts(menu)[at - 1], menu.entries[at].text, menu.entries[at].glyph], ["queue", "Add to collection…", Icons.stack2])
+        compare(acts(menu).filter(act => act !== "collect"), off, "nothing else moved")
+        menu.chosen(at)
+        compare(Mixtapes.noted, ["ask:smart:[3]"])
+        compare(SmartLists.asked, [])
+        menu.close()
+    }
+
+    function test_a_smart_playlist_goes_to_a_collection_from_its_page() {
+        const page = createTemporaryObject(pageOf, test)
+        SmartLists.page = JSON.stringify(Object.assign({ at: 1, count: 2, matched: 2, duration_ms: 1000, empty: "", covers: [] }, evening))
+        const menu = page.data.find(child => child instanceof QueueMenu)
+        const off = menu.extras.map(entry => entry.act || "")
+        compare(off, ["", "delete"])
+        Prefs.collectionsOn = true
+        compare(menu.extras.map(entry => entry.act || ""), ["", "collect", "delete"])
+        const deleting = createTemporaryObject(deletingOf, test)
+        menu.extraChosen(menu.extras[1])
+        compare(Mixtapes.noted, ["ask:smart:[3]"])
+        compare(deleting.count, 0)
+        menu.extraChosen(menu.extras[2])
+        compare(deleting.count, 1)
+        // The week's are made again on Monday: nothing keeps them.
+        const weekly = createTemporaryObject(weeklyOf, test)
+        compare(weekly.data.find(child => child instanceof QueueMenu).extras.length, 0)
+    }
+    Component { id: deletingOf; SignalSpy { target: SmartLists; signalName: "deleteAsked" } }
 }

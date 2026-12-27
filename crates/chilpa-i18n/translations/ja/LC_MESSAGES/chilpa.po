@@ -422,6 +422,12 @@ msgstr "ストレージプロファイルを追加"
 msgid "Add a tag"
 msgstr "タグを追加"
 
+msgid "Add again"
+msgstr ""
+
+msgid "Add all to collection…"
+msgstr ""
+
 msgid "Add all to playlist…"
 msgstr "すべてをプレイリストに追加…"
 
@@ -473,6 +479,12 @@ msgstr "ストレージを追加"
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "音楽を保存しているフォルダーを追加してください。Chilpaはタグとカバーを読み取り、そこからライブラリを作ります。"
 
+msgid "Add to collection"
+msgstr ""
+
+msgid "Add to collection…"
+msgstr ""
+
 msgid "Add to favorites"
 msgstr "お気に入りに追加"
 
@@ -508,6 +520,9 @@ msgstr "過去30日間に追加"
 
 msgid "Added in the last 30 days: d, w, m or y"
 msgstr "過去30日に追加：d、w、m、y"
+
+msgid "Added to “{}”"
+msgstr ""
 
 msgid "Added {}"
 msgstr "{}に追加"
@@ -774,8 +789,14 @@ msgstr "許可するネットワークドメイン（カンマ区切り）"
 msgid "Alphabetical"
 msgstr "アルファベット順"
 
+msgid "Already added"
+msgstr ""
+
 msgid "Already in"
 msgstr "追加済み"
+
+msgid "Already in “{}”"
+msgstr ""
 
 msgid "Already used by {}"
 msgstr "{}で使用済み"
@@ -14012,6 +14033,10 @@ msgid "{} item"
 msgid_plural "{} items"
 msgstr[0] ""
 
+msgid "{} item added"
+msgid_plural "{} items added"
+msgstr[0] ""
+
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
 msgstr[0] "{}個のアイテムがコレクションから取り除かれます。"
@@ -14322,6 +14347,10 @@ msgid "{} value changed"
 msgid_plural "{} values changed"
 msgstr[0] "{} 件の値を変更しました"
 
+msgid "{} was already there"
+msgid_plural "{} were already there"
+msgstr[0] ""
+
 msgid "{} was not allowed in time; connect again"
 msgstr "{}が時間内に許可されませんでした。もう一度接続してください"
 
@@ -14334,6 +14363,10 @@ msgstr "{}は書き込まれましたが、「{}」の内容が正しくあり�
 msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{}週間"
+
+msgid "{} will not be added: its source keeps no lasting address for it"
+msgid_plural "{} will not be added: their sources keep no lasting address for them"
+msgstr[0] ""
 
 msgid "{} work"
 msgid_plural "{} works"

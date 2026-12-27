@@ -423,6 +423,12 @@ msgstr "Een opslagprofiel toevoegen"
 msgid "Add a tag"
 msgstr "Tag toevoegen"
 
+msgid "Add again"
+msgstr ""
+
+msgid "Add all to collection…"
+msgstr ""
+
 msgid "Add all to playlist…"
 msgstr "Alles aan afspeellijst toevoegen…"
 
@@ -474,6 +480,12 @@ msgstr "Opslag toevoegen"
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "Voeg de mappen toe waarin je muziek staat. Chilpa leest hun tags en hoezen en bouwt daarmee je bibliotheek op."
 
+msgid "Add to collection"
+msgstr ""
+
+msgid "Add to collection…"
+msgstr ""
+
 msgid "Add to favorites"
 msgstr "Aan favorieten toevoegen"
 
@@ -509,6 +521,9 @@ msgstr "Toegevoegd in de laatste 30 dagen"
 
 msgid "Added in the last 30 days: d, w, m or y"
 msgstr "Toegevoegd in de laatste 30 dagen: d, w, m of y"
+
+msgid "Added to “{}”"
+msgstr ""
 
 msgid "Added {}"
 msgstr "Toegevoegd op {}"
@@ -776,8 +791,14 @@ msgstr "Toegestane netwerkdomeinen, gescheiden door komma's"
 msgid "Alphabetical"
 msgstr "Alfabetisch"
 
+msgid "Already added"
+msgstr ""
+
 msgid "Already in"
 msgstr "Al in"
+
+msgid "Already in “{}”"
+msgstr ""
 
 msgid "Already used by {}"
 msgstr "Al in gebruik door {}"
@@ -14076,6 +14097,11 @@ msgid_plural "{} items"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} item added"
+msgid_plural "{} items added"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
 msgstr[0] "{} item verdwijnt uit je collecties."
@@ -14423,6 +14449,11 @@ msgid_plural "{} values changed"
 msgstr[0] "{} waarde gewijzigd"
 msgstr[1] "{} waarden gewijzigd"
 
+msgid "{} was already there"
+msgid_plural "{} were already there"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} was not allowed in time; connect again"
 msgstr "er is bij {} niet op tijd toestemming gegeven; verbind opnieuw"
 
@@ -14436,6 +14467,11 @@ msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{} week"
 msgstr[1] "{} weken"
+
+msgid "{} will not be added: its source keeps no lasting address for it"
+msgid_plural "{} will not be added: their sources keep no lasting address for them"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{} work"
 msgid_plural "{} works"

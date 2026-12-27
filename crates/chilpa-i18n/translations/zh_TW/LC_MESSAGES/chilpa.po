@@ -430,6 +430,12 @@ msgstr "新增儲存設定檔"
 msgid "Add a tag"
 msgstr "新增標籤"
 
+msgid "Add again"
+msgstr ""
+
+msgid "Add all to collection…"
+msgstr ""
+
 msgid "Add all to playlist…"
 msgstr "全部加入播放清單…"
 
@@ -481,6 +487,12 @@ msgstr "新增儲存空間"
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "新增存放音樂的資料夾。Chilpa 會讀取標籤與封面，並據此建立你的音樂庫。"
 
+msgid "Add to collection"
+msgstr ""
+
+msgid "Add to collection…"
+msgstr ""
+
 msgid "Add to favorites"
 msgstr "加入我的最愛"
 
@@ -516,6 +528,9 @@ msgstr "最近 30 天內加入"
 
 msgid "Added in the last 30 days: d, w, m or y"
 msgstr "最近 30 天內新增：d、w、m 或 y"
+
+msgid "Added to “{}”"
+msgstr ""
 
 msgid "Added {}"
 msgstr "加入於 {}"
@@ -782,8 +797,14 @@ msgstr "允許的網路網域，以逗號分隔"
 msgid "Alphabetical"
 msgstr "字母順序"
 
+msgid "Already added"
+msgstr ""
+
 msgid "Already in"
 msgstr "已在其中"
+
+msgid "Already in “{}”"
+msgstr ""
 
 msgid "Already used by {}"
 msgstr "已被 {} 使用"
@@ -14020,6 +14041,10 @@ msgid "{} item"
 msgid_plural "{} items"
 msgstr[0] "{} 個項目"
 
+msgid "{} item added"
+msgid_plural "{} items added"
+msgstr[0] ""
+
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
 msgstr[0] "{} 個項目將從您的收藏中移除。"
@@ -14330,6 +14355,10 @@ msgid "{} value changed"
 msgid_plural "{} values changed"
 msgstr[0] "已變更 {} 個值"
 
+msgid "{} was already there"
+msgid_plural "{} were already there"
+msgstr[0] ""
+
 msgid "{} was not allowed in time; connect again"
 msgstr "未不及時獲得授權 {}; 請重新連線"
 
@@ -14342,6 +14371,10 @@ msgstr "{} 已寫入但「{}」中的內容不符合預期；未替換任何內�
 msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{}週"
+
+msgid "{} will not be added: its source keeps no lasting address for it"
+msgid_plural "{} will not be added: their sources keep no lasting address for them"
+msgstr[0] ""
 
 msgid "{} work"
 msgid_plural "{} works"

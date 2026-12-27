@@ -53,6 +53,8 @@ ListModel {
     function playNextAll() { lastAction = "next" }
     function playLaterAll(label) { lastAction = "later" }
     function groupAction(row, action, label) { lastAction = action; lastRow = row }
+    // A row that is not on disk goes to no playlist.
+    property bool unpickable: false
     function menuJson(row) {
         if (row < 0) return JSON.stringify([
             {act:"queue",text:"Add to queue"}, {act:"next",text:"Play next"}, {act:"later",text:"Play later"},
@@ -70,7 +72,7 @@ ListModel {
             { act: "sync", text: "Sync to device…" },
             { separator: true },
             { act: "info", text: "Track info", path: "/music/Track " + row + ".flac", title: "Track " + row }
-        ])
+        ].filter(entry => !unpickable || entry.act !== "pick"))
     }
     function chosenTrackIdsJson(row) { return "[42,43]" }
     function playLater(row, label) { lastAction = "later"; lastRow = row }

@@ -8,6 +8,7 @@ import app.chilpa.tags
 import app.chilpa.folders
 import app.chilpa.playlists
 import app.chilpa.blacklist
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
@@ -75,6 +76,9 @@ CascadingMenu {
         // Tags, one submenu after "Add to playlist", or before the first line when there is none.
         const tagged = one ? JSON.parse(Tags.menu("album", JSON.stringify([id]))) : []
         if (tagged.length > 0) { tagged[0].glyph = Icons.tag; const pick = entries.findIndex(e => e.act === "pick"); const at = pick >= 0 ? pick + 1 : Math.max(0, entries.findIndex(e => e.separator)); entries = entries.slice(0, at).concat(tagged, entries.slice(at)) }
+        // Right after the playlists, or after the queue where there are none.
+        const last = Prefs.collectionsOn ? Math.max(entries.findIndex(e => e.act === "pick"), entries.findIndex(e => e.act === "later")) + 1 : 0
+        if (last > 0) entries = entries.slice(0, last).concat([{ text: I18n.tr("Add to collection…", I18n.rev), act: "collect", glyph: Icons.stack2 }], entries.slice(last))
         x = left
         y = top
         open()
@@ -96,6 +100,7 @@ CascadingMenu {
         case "later": AlbumActions.playLater(albumId, title); break
         case "queue": AlbumActions.queue(albumId); break
         case "pick": picker.trackIdsJson = AlbumActions.trackIdsJson(albumId); picker.show(x, y); break
+        case "collect": Mixtapes.ask("album", AlbumActions.idsJson(albumId)); break
         case "sync": if (DeviceSync.useTracks(AlbumActions.deviceTracksJson(albumId))) Navigation.go("deviceSync", 0); break
         case "open": Navigation.go("album", albumId); break
         case "tab": Navigation.open("album", albumId); break

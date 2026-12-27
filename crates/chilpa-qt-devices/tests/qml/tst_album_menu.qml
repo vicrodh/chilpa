@@ -3,6 +3,9 @@ import QtTest
 import app.chilpa
 import app.chilpa.devices
 import app.chilpa.kit
+import app.chilpa.mixtapes
+import app.chilpa.tags
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../../chilpa-qt/qml/Components"
 
 TestCase {
@@ -36,7 +39,7 @@ TestCase {
         quickSpy.clear()
     }
 
-    function cleanup() { menu.close() }
+    function cleanup() { menu.close(); Prefs.collectionsOn = false; Tags.submenu = "[]" }
 
     function test_sync_click_preserves_every_track_and_opens_review_data() {
         return [
@@ -129,5 +132,53 @@ TestCase {
         AlbumActions.selectedIds = [7,-9]
         menu.show(7, "Record", "Artist", 0, 100, 100)
         verify(!menu.entries.some(item => item.act === "join"), "a source's record is not the library's to join")
+    }
+
+    // What the menu offers without collections and with them, for one record.
+    function both(id) {
+        const acts = () => menu.entries.map(entry => entry.act || "")
+        Mixtapes.reset()
+        menu.show(id, "Record", "Artist", 0, 100, 100)
+        const off = acts()
+        menu.close()
+        Prefs.collectionsOn = true
+        menu.show(id, "Record", "Artist", 0, 100, 100)
+        tryCompare(menu, "opened", true)
+        verify(!off.includes("collect"))
+        compare(acts().filter(act => act !== "collect"), off, "nothing else moved")
+        return acts()
+    }
+    function collect() {
+        const line = entry("collect")
+        compare([line.entry.text, line.entry.glyph], ["Add to collection…", Icons.stack2])
+        waitForRendering(line)
+        mouseClick(line, line.width / 2, line.height / 2)
+        return Mixtapes.noted
+    }
+
+    function test_a_record_goes_to_a_collection_after_the_playlists() {
+        Tags.submenu = '[{"text":"Tags","act":"tags:"}]'
+        const acts = both(7)
+        compare(acts[acts.indexOf("collect") - 1], "pick")
+        compare(collect(), ["ask:album:[7]"])
+    }
+
+    // Its menu has no playlist to go to, and the id is not the library's.
+    function test_a_plugin_album_can_be_collected() {
+        Tags.submenu = '[{"text":"Tags","act":"tags:"}]'
+        const acts = both(-7)
+        compare(acts[acts.indexOf("collect") - 1], "later")
+        compare(collect(), ["ask:album:[-7]"])
+    }
+
+    function test_selected_albums_go_in_as_albums() {
+        AlbumActions.selectedIds = [7,-9]
+        AlbumActions.selectedCount = 2
+        AlbumActions.menuTrackIdsJson = "[81,82]"
+        both(7)
+        // The selection as it stands when the entry is pressed.
+        AlbumActions.selectedIds = [7,-9,11]
+        compare(collect(), ["ask:album:[7,-9,11]"])
+        compare(AlbumActions.requestedAlbumId, 0, "their tracks are not asked for")
     }
 }

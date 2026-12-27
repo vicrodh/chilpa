@@ -9,7 +9,7 @@ use crate::queue_origin::QueueOrigin;
 use crate::source_catalog::{AlbumPaths, Remembered};
 use crate::source_opener::entry_of;
 use crate::{chosen_artwork, Chilpa, FoundRow, QueuePlacement, QueueWork, Reader};
-use chilpa_mixtapes::{chosen, command, document, on, refs, store, use_items, words, Action, Asked, Asker, Found, Host, ItemRef, Kind, Mixer, NewItem, OpenMix, Origin, Place, Player, Sifted, Song, Sound, Standing, Step, Why};
+use chilpa_mixtapes::{chosen, command, document, on, refs, store, use_items, words, Action, Asked, Asker, Found, Host, ItemRef, Kind, Mixer, NewItem, Offer, OpenMix, Origin, Place, Player, Sifted, Song, Sound, Standing, Step, Why};
 use std::path::{Path, PathBuf};
 use std::sync::Weak;
 
@@ -33,6 +33,15 @@ impl Reader {
             _ => Ok(Vec::new()),
         }
     }
+
+    /// What of the window's is about to be added, and where it can go, as
+    /// `chilpa_mixtapes::Offer` tells it.
+    pub fn mixtape_offer(&self, kind: &str, ids: &[i64]) -> (String, String) {
+        Offer::of(ids.len(), self.mixtape_items_of(kind, ids)).shown(&self.lib)
+    }
+
+    /// The same of what `Chilpa::mixtape_offer_found` gave.
+    pub fn mixtape_offer_given(&self, found: &str) -> (String, String) { Offer::given(found).shown(&self.lib) }
 
     /// A collection's items as they are today, or only these of them, in its
     /// order. What only a plugin can answer for is left to be asked.
@@ -106,6 +115,11 @@ impl Chilpa {
             _ => return Err(words::not_understood()),
         };
         self.mixtape_items_of(kind, &[id])?.pop().ok_or_else(words::not_understood)
+    }
+
+    /// Rows of what a search found, on their way to a collection.
+    pub fn mixtape_offer_found(&mut self, rows: &[FoundRow]) -> String {
+        serde_json::json!(Offer::of_each(rows.iter().map(|row| self.mixtape_item_found(row)))).to_string()
     }
 
     /// Does what the window says: `chilpa_mixtapes::command` tells how.

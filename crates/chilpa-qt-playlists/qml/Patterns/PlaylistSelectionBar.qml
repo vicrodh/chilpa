@@ -3,6 +3,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Components" as Confirmations
 import QtQuick.Effects
 import app.chilpa
 import app.chilpa.playlists
+import app.chilpa.mixtapes
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -74,6 +75,13 @@ Item {
             glyph: Icons.playlistAdd
             tip: I18n.tr("Add to playlist…", I18n.rev)
             onClicked: AddToPlaylist.show(bar.model.selectedTrackIdsJson())
+        }
+        IconButton {
+            objectName: "playlistSelectionCollect"
+            visible: Prefs.collectionsOn
+            glyph: Icons.stack2
+            tip: I18n.tr("Add to collection…", I18n.rev)
+            onClicked: Mixtapes.ask("tracks", bar.model.selectedTrackIdsJson())
         }
         IconButton {
             visible: bar.canRemove

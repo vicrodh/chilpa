@@ -3,7 +3,10 @@ import QtTest
 import app.chilpa.playlists
 import app.chilpa
 import app.chilpa.devices
+import app.chilpa.kit
 import app.chilpa.controls
+import app.chilpa.mixtapes
+import app.chilpa.tags
 import "../../../chilpa-qt-kit/qml/Theme"
 import "../../qml/Components"
 
@@ -21,7 +24,7 @@ TestCase {
             if (item.entry !== undefined && item.entry.act === action) return item
         return null
     }
-    function cleanup() { menu.close() }
+    function cleanup() { menu.close(); Prefs.collectionsOn = false; Tags.submenu = "[]" }
 
     function test_play_later_click_dispatches_the_target_row_and_closes() {
         menu.show(3, 100, 100)
@@ -73,5 +76,32 @@ TestCase {
         compare(DeviceSync.lastAction,["tracks","[42,43]"])
         compare(Navigation.page,"deviceSync")
         tryCompare(menu,"visible",false)
+    }
+
+    function test_the_tracks_go_to_a_collection_only_while_there_are_collections() {
+        const acts = () => menu.entries.map(entry => entry.act || "")
+        Tags.submenu = '[{"text":"Tags","act":"tags:"}]'
+        menu.show(2, 100, 100)
+        const off = acts()
+        verify(off.includes("pick") && !off.includes("collect"))
+        menu.close()
+        Mixtapes.reset()
+        Prefs.collectionsOn = true
+        menu.show(2, 100, 100)
+        tryCompare(menu, "opened", true)
+        const collect = entry("collect"), at = acts().indexOf("collect")
+        compare([collect.entry.text, collect.entry.glyph], ["Add to collection…", Icons.stack2])
+        compare(acts()[at - 1], "pick")
+        compare(acts().filter(act => act !== "collect"), off, "nothing else moved")
+        compare(Mixtapes.noted, [], "no track is read to draw the menu")
+        waitForRendering(collect)
+        mouseClick(collect, collect.width / 2, collect.height / 2)
+        compare(Mixtapes.noted, ["ask:tracks:[42,43]"])
+        tryCompare(menu, "visible", false)
+        // Rows with no playlist to go to have no collection either.
+        tracks.unpickable = true
+        menu.show(2, 100, 100)
+        verify(!acts().includes("collect"))
+        tracks.unpickable = false
     }
 }

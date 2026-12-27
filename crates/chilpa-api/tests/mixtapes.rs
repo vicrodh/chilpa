@@ -942,6 +942,67 @@ fn a_plugin_record_with_a_library_id_is_kept_by_its_card_or_refused() {
     });
 }
 
+/// Rows of a search as the picker is told of them.
+fn found(world: &mut World, rows: &[FoundRow]) -> (String, String) {
+    let given = world.api.mixtape_offer_found(rows);
+    world.api.reader().unwrap().mixtape_offer_given(&given)
+}
+
+/// What each row of a search offers, by what it does.
+fn offered(world: &mut World) -> Vec<Vec<String>> {
+    let artist = chilpa_api::Artist { name: "Ana".into(), album_count: 1, track_count: 1, artwork_path: String::new(), sort_key: String::new() };
+    let mut rows = world.search();
+    rows.extend([FoundRow::Artist(artist.clone()), FoundRow::Top(artist), FoundRow::Header("Songs".into())]);
+    let record = world.record("Own", &["own"]);
+    rows.push(FoundRow::Album(world.api.albums_by_ids(&[record]).remove(0)));
+    rows.iter().map(|row| world.api.found_menu(row).iter().filter_map(|entry| entry["act"].as_str().map(String::from)).collect()).collect()
+}
+
+#[test]
+fn a_search_offers_a_collection_after_a_playlist() {
+    isolated("a_search_offers_a_collection_after_a_playlist", true, |mut world| {
+        let after = |menu: &Vec<String>| menu.iter().position(|act| act == "pick").and_then(|at| menu.get(at + 1)).is_some_and(|act| act == "collect");
+        let menus = offered(&mut world);
+        assert_eq!(menus.iter().map(after).collect::<Vec<_>>(), [true, true, false, true, false, false, false, true], "{menus:?}");
+        assert!(menus.iter().all(|menu| menu.iter().filter(|act| *act == "collect").count() <= 1));
+    });
+}
+
+#[test]
+fn a_search_offers_no_collection_while_it_is_off() {
+    isolated("a_search_offers_no_collection_while_it_is_off", false, |mut world| {
+        let menus = offered(&mut world);
+        assert!(menus[0].iter().any(|act| act == "pick") && !menus.iter().flatten().any(|act| act == "collect"), "{menus:?}");
+        let rows = world.search();
+        let (items, _) = found(&mut world, &rows);
+        assert_eq!(items, "[]");
+    });
+}
+
+#[test]
+fn what_a_search_found_goes_in_as_it_is_kept() {
+    isolated("what_a_search_found_goes_in_as_it_is_kept", true, |mut world| {
+        let id = world.collection(&[]);
+        let rows = world.search();
+        let (items, shown) = found(&mut world, &rows);
+        let shown: Value = serde_json::from_str(&shown).unwrap();
+        assert_eq!((&shown["count"], &shown["left_out"], &shown["error"]), (&json!(3), &json!(1), &json!("")), "all but the artist");
+        assert_eq!((&shown["collections"][0]["id"], &shown["collections"][0]["holds"]), (&json!(id), &json!(false)));
+        // As the window writes it: the items go in the middle, unread.
+        let command = format!(r#"{{"do":"add","id":{id},"repeats":false,"items":{items}}}"#);
+        let answer: Value = serde_json::from_str(&world.api.write_mixtape(&command)).unwrap();
+        assert_eq!((&answer["added"], &answer["error"]), (&json!(3), &json!("")));
+        let kept: Vec<String> = store::items(&world.library(), id).unwrap().into_iter().map(|item| item.item.target.reference).collect();
+        assert_eq!(kept, ["album:one", "playlist:one", "track:one"], "no id of this run");
+        let card = card(&world, "album:one");
+        let (_, shown) = world.api.reader().unwrap().mixtape_offer("album", &[card]);
+        let shown: Value = serde_json::from_str(&shown).unwrap();
+        assert_eq!((&shown["title"], &shown["collections"][0]["holds"]), (&json!("Found"), &json!(true)), "the same record from its menu");
+        let (items, shown) = world.api.reader().unwrap().mixtape_offer("album", &[-99_999]);
+        assert_eq!((items.as_str(), serde_json::from_str::<Value>(&shown).unwrap()["error"].as_str()), ("[]", Some(no_address().as_str())));
+    });
+}
+
 #[test]
 fn some_tracks_that_cannot_be_kept_are_counted() {
     isolated("some_tracks_that_cannot_be_kept_are_counted", true, |mut world| {

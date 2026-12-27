@@ -4,6 +4,7 @@ import QtQuick.Effects
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.controls
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
@@ -93,6 +94,7 @@ Item {
             IconButton { glyph: Lucide.listStart; iconFamily: Lucide.font; tip: I18n.tr("Play next", I18n.rev); onClicked: chosen.act("next") }
             IconButton { glyph: Lucide.listPlus; iconFamily: Lucide.font; tip: I18n.tr("Play later", I18n.rev); onClicked: chosen.act("later") }
             IconButton { objectName: "searchChosenPlaylist"; glyph: Icons.playlistAdd; tip: I18n.tr("Add to playlist…", I18n.rev); onClicked: chosen.search.pickSongs(JSON.stringify(chosen.keys)) }
+            IconButton { objectName: "searchChosenCollect"; visible: Prefs.collectionsOn; glyph: Icons.stack2; tip: I18n.tr("Add to collection…", I18n.rev); onClicked: Mixtapes.offer(chosen.search.collectSongs(JSON.stringify(chosen.keys))) }
             Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: Metrics.iconNav; color: Theme.color.strokeHairline }
             IconButton { glyph: Icons.x; tip: I18n.tr("Finish selecting", I18n.rev); onClicked: chosen.stop() }
         }

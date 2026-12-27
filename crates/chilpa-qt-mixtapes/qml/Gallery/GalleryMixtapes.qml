@@ -22,6 +22,9 @@ TitledFlow {
     MixtapeMenu { id: menu }
     MixtapeEditor { visible: false }
     MixtapeDeletion { visible: false }
+    MixtapePickerRow { width: Metrics.playlistModalWidth; fresh: true; name: "New collection" }
+    MixtapePickerRow { width: Metrics.playlistModalWidth; name: "Road"; detail: "7 items"; holds: true }
+    MixtapePicker { visible: false }
     // Named and not made: it would answer, for the window, what any menu asks.
     Component { MixtapesHost {} }
 }

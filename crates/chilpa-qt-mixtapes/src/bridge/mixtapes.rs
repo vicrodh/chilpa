@@ -69,12 +69,21 @@ pub mod qobject {
         fn drop_mix(self: Pin<&mut Mixtapes>, ticket: f64);
 
         /// Something of the window's is to be kept in a collection: "album",
-        /// "tracks", "playlist" or "smart", and its ids. `asked` answers with
-        /// the items as `write` takes them, and how many cannot be kept.
+        /// "tracks", "playlist" or "smart", and its ids. `asking` says at
+        /// once that it is being read, and `asked` answers.
         #[qinvokable]
-        fn ask(self: &Mixtapes, kind: &QString, ids: &QString);
+        fn ask(self: Pin<&mut Mixtapes>, kind: &QString, ids: &QString);
+        /// The same of what a search found, as its model gives it.
+        #[qinvokable]
+        fn offer(self: Pin<&mut Mixtapes>, found: &QString);
+        /// Each request has its number, so that whoever waits for one knows
+        /// the answer of another.
         #[qsignal]
-        fn asked(self: Pin<&mut Mixtapes>, items: QString, left_out: i32);
+        fn asking(self: Pin<&mut Mixtapes>, request: i32);
+        /// The items as `write` takes them, and what to say of them and where
+        /// they can go (`chilpa_mixtapes::Offer`).
+        #[qsignal]
+        fn asked(self: Pin<&mut Mixtapes>, request: i32, items: QString, shown: QString);
 
         /// A menu anywhere asks for the editor; zero is a new one.
         #[qsignal]
@@ -116,6 +125,8 @@ pub struct MixtapesRust {
     // late is dropped.
     reading: u64,
     mixing: u64,
+    /// How many times something to add was asked about.
+    requests: i32,
     /// The ticket of the mix the facade has open, zero when none is.
     mixed: u64,
 }
@@ -304,14 +315,21 @@ impl qobject::Mixtapes {
         }
     }
 
-    pub fn ask(&self, kind: &QString, chosen: &QString) {
+    pub fn ask(self: Pin<&mut Self>, kind: &QString, chosen: &QString) {
         let (kind, chosen) = (kind.to_string(), ids(chosen));
-        page_query::query(self.qt_thread(),
-            move |reader| reader.mixtape_items_of(&kind, &chosen).map(|items| (chosen.len().saturating_sub(items.len()), json!(items).to_string())),
-            |mixtapes, found| match found {
-                Ok((left_out, items)) => mixtapes.asked(QString::from(&items), i32::try_from(left_out).unwrap_or(i32::MAX)),
-                Err(error) => mixtapes.refused(QString::from(&error)),
-            },
-            |mixtapes, error| mixtapes.refused(QString::from(&error)));
+        self.request(move |reader| reader.mixtape_offer(&kind, &chosen));
+    }
+
+    pub fn offer(self: Pin<&mut Self>, found: &QString) {
+        let found = found.to_string();
+        self.request(move |reader| reader.mixtape_offer_given(&found));
+    }
+
+    fn request(mut self: Pin<&mut Self>, read: impl FnOnce(&chilpa_api::Reader) -> (String, String) + Send + 'static) {
+        let request = self.rust().requests.wrapping_add(1);
+        self.as_mut().rust_mut().requests = request;
+        self.as_mut().asking(request);
+        let answer = move |mixtapes: Pin<&mut Self>, (items, shown): (String, String)| mixtapes.asked(request, QString::from(&items), QString::from(&shown));
+        page_query::query(self.qt_thread(), read, answer, move |mixtapes, error| answer(mixtapes, ("[]".into(), json!({ "error": error }).to_string())));
     }
 }

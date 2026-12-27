@@ -2,6 +2,8 @@ import QtQuick
 import QtTest
 import app.chilpa
 import app.chilpa.controls
+import app.chilpa.kit
+import app.chilpa.mixtapes
 import app.chilpa.playlists
 import "../../qml/Components"
 import "../../../chilpa-qt-kit/qml/Theme"
@@ -113,4 +115,20 @@ TestCase {
         compare(model.held.length, 0)
     }
 
+    // The facade says whether there is one; the row is read when it is pressed.
+    function test_a_result_goes_to_a_collection_and_the_search_stays() {
+        Mixtapes.reset()
+        model.menuEntries = [{act:"pick",text:"Add to playlist…"},{act:"collect",text:"Add to collection…"}]
+        menu.show(1, 0, 0)
+        tryCompare(menu, "opened", true)
+        compare(menu.entries.map(entry => entry.glyph), [Icons.playlistAdd, Icons.stack2])
+        compare(Mixtapes.noted, [])
+        menu.chosen(1)
+        compare(Mixtapes.noted, ["offer:the menu's"])
+        compare(model.requestedAction, "", "it is no act on the row")
+        compare(left.count, 0)
+        model.menuEntries = [{act:"pick",text:"Add to playlist…"}]
+        menu.show(1, 0, 0)
+        compare(menu.entries.map(entry => entry.act), ["pick"], "without collections the facade names none")
+    }
 }

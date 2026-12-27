@@ -15,6 +15,7 @@ QtObject {
     property var lists: []
     // What the next write or read answers with, when it goes wrong.
     property string failure: ""
+    property var answer: ({})
     property string unread: ""
     property int made: 9
     property int visits: 0
@@ -22,7 +23,8 @@ QtObject {
     // binding, which would follow it.
     readonly property var tally: ({ catalog: 0 })
 
-    signal asked(string items, int leftOut)
+    signal asking(int request)
+    signal asked(int request, string items, string shown)
     signal editAsked(double id)
     signal deleteAsked(double id, string name)
     signal itemOpened(string screen, double id, string key)
@@ -37,7 +39,7 @@ QtObject {
             visible: true, play_count: 0, last_played_at: null, created_at: 1800000000, updated_at: 1800000000 + id }, more || {})
     }
     function keep(next) { lists = next; rev++ }
-    function reset() { lists = []; noted = []; failure = ""; unread = ""; page = ""; shown = 0; undo = ""; rev++; tally.catalog = 0 }
+    function reset() { lists = []; noted = []; failure = ""; answer = ({}); unread = ""; page = ""; shown = 0; undo = ""; rev++; tally.catalog = 0 }
 
     function catalog(at) { tally.catalog++; return JSON.stringify(unread ? { collections: [], error: unread } : { collections: lists, error: "" }) }
     function open(id) { note("open:" + id); shown = id; page = ""; return ++visits }
@@ -52,11 +54,16 @@ QtObject {
         else if (said.do === "visible") keep(lists.map(one => one.id === said.id ? Object.assign({}, one, { visible: said.visible }) : one))
         else if (said.do === "delete") { keep(lists.filter(one => one.id !== said.id)); removed(said.id) }
         else rev++
-        return JSON.stringify({ id: said.do === "create" ? made : said.id, added: 0, already: 0, left_out: 0, removed: [], error: "" })
+        return JSON.stringify(Object.assign({ id: said.do === "create" ? made : said.id, added: 0, already: 0, left_out: 0, removed: [], error: "" }, answer))
     }
     function change(command) { const said = JSON.parse(write(command)); if (said.error) refused(said.error) }
     function openItem(item) { note("item:" + item) }
-    function ask(kind, idsJson) { note("ask:" + kind + ":" + idsJson) }
+    // The answer to the last one asked is the test's to give, as `offered`
+    // tells it, or late.
+    property int requests: 0
+    function ask(kind, idsJson) { note("ask:" + kind + ":" + idsJson); asking(++requests) }
+    function offer(found) { note("offer:" + found); asking(++requests) }
+    function offered(more) { return JSON.stringify(Object.assign({ title: "", artist: "", count: 1, left_out: 0, collections: lists, error: "" }, more || {})) }
     function mix(id) { note("mix:" + id) }
     function playMix(ticket, size) { note("playMix:" + ticket + ":" + size); return size }
     function dropMix(ticket) { note("dropMix:" + ticket) }

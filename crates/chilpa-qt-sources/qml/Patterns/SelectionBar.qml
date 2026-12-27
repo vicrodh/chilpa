@@ -4,6 +4,7 @@ import QtQuick.Effects
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.devices
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/qml/Components"
@@ -90,6 +91,13 @@ Item {
                 picker.show(add.x + row.x, 0)
                 picker.y = -picker.height - Metrics.gap8
             }
+        }
+        IconButton {
+            objectName: "albumSelectionCollect"
+            visible: Prefs.collectionsOn
+            glyph: Icons.stack2
+            tip: I18n.tr("Add to collection…", I18n.rev)
+            onClicked: Mixtapes.ask("album", AlbumActions.idsJson(0))
         }
         IconButton {
             objectName: "albumSelectionDevice"

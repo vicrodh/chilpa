@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.smart.lists
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
@@ -157,7 +158,8 @@ Item {
         laterLabel: page.said.name || ""
         canExport: (page.said.count || 0) > 0
         onExportList: plain => SmartLists.exportList(page.listId, plain)
-        extras: page.gone || page.weekly ? [] : [{ separator: true }, { text: I18n.tr("Delete…", I18n.rev), act: "delete", extra: true }]
-        onExtraChosen: SmartLists.deleteAsked(page.listId, page.said.name)
+        extras: page.gone || page.weekly ? [] : [{ separator: true }].concat(Prefs.collectionsOn ? [{ text: I18n.tr("Add to collection…", I18n.rev), act: "collect", glyph: Icons.stack2, extra: true }] : [],
+            [{ text: I18n.tr("Delete…", I18n.rev), act: "delete", extra: true }])
+        onExtraChosen: entry => { if (entry.act === "collect") Mixtapes.ask("smart", JSON.stringify([page.listId])); else SmartLists.deleteAsked(page.listId, page.said.name) }
     }
 }
