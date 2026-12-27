@@ -82,3 +82,21 @@ function glyph(icons, kind) { return kind === "track" ? icons.music : kind === "
 
 // A source as SourceIcon takes it.
 function badge(source) { return { icon: source.icon, local: source.id === "local:default", chilpa: source.id === "chilpa" } }
+
+// Of those that are in both, the most that can stay where they are while the
+// others move from one order to the other: a longest run that already goes in
+// the new one.
+function standing(now, next) {
+    const place = new Map(next.map((key, at) => [key, at])), ends = [], came = new Map()
+    for (const key of now) {
+        const at = place.get(key)
+        if (at === undefined) continue
+        let low = 0, high = ends.length
+        while (low < high) { const middle = (low + high) >> 1; if (place.get(ends[middle]) < at) low = middle + 1; else high = middle }
+        came.set(key, low > 0 ? ends[low - 1] : undefined)
+        ends[low] = key
+    }
+    const stay = new Set()
+    for (let key = ends[ends.length - 1]; key !== undefined; key = came.get(key)) stay.add(key)
+    return stay
+}

@@ -186,13 +186,72 @@ TestCase {
         findChild(page, "mixtapeSelection").take(20, Qt.NoModifier)
         const view = page.scrollView
         view.contentY = 900
-        const at = view.contentY, was = row(page, "Number 20").y
+        const at = view.contentY, one = row(page, "Number 20"), was = one.y
         page.change({ do: "remove", items: [15] })
         tell(all.filter(one => one.id !== 15))
         tryVerify(() => titles(page).includes("Number 20") && !titles(page).includes("Number 15"))
-        compare(row(page, "Number 20").y, was - Metrics.rowPlaylist, "one place up, and no more")
+        compare([row(page, "Number 20"), one.y], [one, was], "what is in sight does not move")
         compare([view.contentY, tools(page).typed, findChild(page, "mixtapeSelection").ids], [at, "number", [21]])
         verify(page.scrollView === view, "nothing was made again")
+    }
+
+    // A thousand items that change in one place are not laid again one by one.
+    function test_a_change_costs_what_it_touches_data() {
+        const first = all => all.slice(1), front = all => [all[999]].concat(all.slice(0, 999)), back = all => all.slice(1).concat([all[0]])
+        const third = all => all.filter((_, at) => at % 3 !== 1), block = all => all.filter((_, at) => at < 5 || at >= 405)
+        const mixed = all => { const next = all.slice(); next.splice(0, 1); next.splice(500, 0, item(2000, "From elsewhere", {})); next.splice(700, 0, next.splice(20, 1)[0]); next[600] = Object.assign({}, next[600], { title: "Another name" }); return next }
+        return [0, 26000].reduce((every, down) => every.concat([
+            { tag: "the first is removed", to: first, most: 1 }, { tag: "and put back", from: first, to: all => all, most: 1 },
+            { tag: "the first goes to the end", to: back, most: 1 }, { tag: "the last goes to the top", to: front, most: 1 },
+            { tag: "one goes up a place", to: all => [all[1], all[0]].concat(all.slice(2)), most: 1 },
+            { tag: "a block is removed", to: block, most: 1 }, { tag: "one of each three is removed", to: third, most: 333 },
+            { tag: "one of each three is put back", from: third, to: all => all, most: 333 },
+            { tag: "changed elsewhere", to: mixed, most: 3 }
+        ].map(one => Object.assign({}, one, { tag: one.tag + " at " + down, down: down }))), []).concat([
+            { tag: "the first card is removed", to: first, most: 1, view: "grid", down: 0 }, { tag: "the last card goes to the top", to: front, most: 1, view: "grid", down: 0 },
+            { tag: "the first card is removed, from afar", to: first, most: 1, view: "grid", down: 26000 }
+        ])
+    }
+    function test_a_change_costs_what_it_touches(data) {
+        const all = many(1000), from = data.from ? data.from(all) : all, to = data.to(all), page = pageWith(from, {}, { view: data.view || "list" }), view = page.scrollView, rows = view.model
+        if (data.down) view.contentY = view.originY + data.down
+        waitForRendering(page)
+        const seen = () => drawn(page).filter(one => one.y + one.height > view.contentY && one.y < view.contentY + view.height), top = seen()
+        const told = top.map(one => ({ id: one.entry.id, row: one, y: Math.round(one.y - view.contentY) }))
+        let operations = 0
+        const count = () => operations++
+        for (const change of [rows.rowsMoved, rows.rowsInserted, rows.rowsRemoved]) change.connect(count)
+        tell(to)
+        tryVerify(() => view.count === to.length && rows.get(0).entry.id === to[0].id && rows.get(to.length - 1).entry.id === to[to.length - 1].id)
+        waitForRendering(page)
+        const now = seen(), still = told.filter(one => now.some(row => row.entry.id === one.id))
+        verify(still.length >= Math.min(5, told.length / 2), "what was in sight still is: " + still.length + " of " + told.length)
+        verify(still.every(one => now.includes(one.row)), "and is not made again")
+        if (data.down === 0) compare(view.contentY, view.originY, "at the top it stays there")
+        else if (data.most < 100 && !data.view) compare(still.map(one => Math.round(one.row.y - view.contentY)), told.map(one => one.y), "and nothing moves under the eyes")
+        compare(Array.from({ length: rows.count }, (_, at) => rows.get(at).entry.title), to.map(one => one.title))
+        verify(operations <= data.most, "operations: " + operations)
+    }
+
+    Component { id: modelOf; MixtapeModel {} }
+    function test_a_change_leaves_the_order_it_was_given() {
+        let seed = 7, operations = 0
+        const any = most => { seed = (seed * 48271) % 2147483647; return seed % most }
+        const model = createTemporaryObject(modelOf, test), count = () => operations++, ids = () => Array.from({ length: model.count }, (_, at) => model.get(at).entry.id)
+        for (const change of [model.rowsMoved, model.rowsInserted, model.rowsRemoved]) change.connect(count)
+        for (let turn = 0; turn < 300; turn++) {
+            const left = Array.from({ length: 12 }, (_, at) => at + 1).filter(() => any(3) > 0), next = [], was = ids()
+            while (left.length > 0) next.push(left.splice(turn % 2 ? any(left.length) : 0, 1)[0])
+            // The most that can stay, looked for the long way.
+            const places = was.filter(id => next.includes(id)).map(id => next.indexOf(id)), runs = []
+            places.forEach((place, at) => runs.push(1 + Math.max(0, ...runs.filter((_, before) => before < at && places[before] < place))))
+            const gone = was.filter((id, at) => !next.includes(id) && (at === 0 || next.includes(was[at - 1]))).length
+            operations = 0
+            model.follow(next.map(id => ({ id: id, title: "Turn " + turn })))
+            compare(Array.from({ length: model.count }, (_, at) => model.get(at).entry), next.map(id => ({ id: id, title: "Turn " + turn })))
+            const most = gone + next.filter(id => !was.includes(id)).length + places.length - Math.max(0, ...runs)
+            verify(operations <= most, operations + " of " + most + ": " + was + " -> " + next)
+        }
     }
 
     function test_undo_brings_it_back() {

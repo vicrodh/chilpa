@@ -72,7 +72,7 @@ Item {
     MixtapeLook { id: kept; objectName: "mixtapeLook"; mixtapeId: page.mixtapeId }
     MixtapeSelection { id: selection; objectName: "mixtapeSelection"; shown: page.shown }
     MixtapeColumns { id: cells; width: heading.width }
-    KeyedModel { id: keyed }
+    MixtapeModel { id: keyed }
     // A change of the collection moves the rows it touches, and the others
     // stay as they are. Another order, search or filter lays them again:
     // moving a thousand of them one by one takes seconds.
@@ -83,9 +83,7 @@ Item {
     Timer { id: laying; interval: 0; onTriggered: page.lay() }
     function lay() {
         if (laid !== sought) { laid = sought; keyed.clear() }
-        keyed.items = shown
-        keyed.reconcile()
-        keyed.pending.stop()
+        keyed.follow(shown)
     }
 
     AlbumHeaderBackground {

@@ -35,6 +35,7 @@ TitledFlow {
     MixtapeExport { visible: false }
     MixtapeColumns { id: columns; width: wide.width }
     MixtapeSelection { shown: page.items }
+    MixtapeModel { id: cards; Component.onCompleted: follow(page.items) }
     MixtapeLook { id: look }
     Column {
         id: wide
@@ -45,7 +46,7 @@ TitledFlow {
         MixtapeRow { width: parent.width; columns: columns; number: 2; entry: page.items[1] }
         MixtapeCards {
             width: parent.width; height: CardLayout.cardHeight + Metrics.gridGap
-            model: page.items.map(item => ({ entry: item }))
+            model: cards
             delegate: Item { width: CardLayout.cardWidth; height: CardLayout.cardHeight }
         }
     }
