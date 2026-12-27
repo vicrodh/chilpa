@@ -97,7 +97,7 @@ ALLOWED = {
     # pass over the library begins and what the window shows of it all. The
     # plugin system and the preferences are lent to it through traits; of
     # plugins it knows what a manifest asks for and a catalog says.
-    "chilpa-moods": {"chilpa-plugin"},
+    "chilpa-moods": {"chilpa-library", "chilpa-plugin", "chilpa-sonic"},
     # The picture behind a person's page: whose it is, the answers kept and
     # the queue. The network, the pictures and the policy are lent to it.
     "chilpa-backdrops": {"chilpa-meta"},

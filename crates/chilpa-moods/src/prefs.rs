@@ -8,6 +8,9 @@ pub const ON: &str = "moods.on";
 pub const TRACKS: &str = "moods.tracks";
 pub const SPEED: &str = "moods.speed";
 pub const SUGGEST_TAGS: &str = "moods.suggestTags";
+/// The listener cancelled the models' download, and has not asked for it
+/// since. The plugin forgets it with its process.
+pub(crate) const MODELS_CANCELLED: &str = "moods.modelsCancelled";
 
 /// Where preferences are kept, by dotted key. The window calls it through
 /// `Will`, so it does not wait for anything but the disk.
@@ -91,12 +94,35 @@ impl Prefs {
         self.store.write(SUGGEST_TAGS, flag(on))
     }
 
+    /// Whether the models wait for the listener to ask for them again.
+    pub fn models_cancelled(&self) -> bool {
+        self.flag(MODELS_CANCELLED).unwrap_or(false)
+    }
+
+    /// The listener pressed `action` in the plugin's own settings, and the
+    /// plugin took it.
+    pub fn pressed(&self, action: &str) -> Result<(), String> {
+        match cancels_models(action) {
+            Some(cancelled) if cancelled != self.models_cancelled() => self.store.write(MODELS_CANCELLED, flag(cancelled)),
+            _ => Ok(()),
+        }
+    }
+
     fn flag(&self, key: &str) -> Option<bool> {
         match self.store.read(key)?.as_str() {
             "true" => Some(true),
             "false" => Some(false),
             _ => None,
         }
+    }
+}
+
+/// What a button of the plugin's says about its models being wanted.
+pub(crate) fn cancels_models(action: &str) -> Option<bool> {
+    match action {
+        "cancel" => Some(true),
+        "enable" | "download" => Some(false),
+        _ => None,
     }
 }
 

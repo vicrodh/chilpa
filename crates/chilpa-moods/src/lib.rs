@@ -16,7 +16,7 @@ mod prefs;
 mod setup;
 mod will;
 
-pub use host::{Fault, Host, Installed};
+pub use host::{bytes_under, Fault, Host, Installed};
 pub use prefs::{Prefs, Speed, Store, Tracks, ON, SPEED, SUGGEST_TAGS, TRACKS};
 pub use setup::{Consent, Setup, State, Why};
 pub use will::{Click, Will};

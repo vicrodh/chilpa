@@ -89,10 +89,32 @@ pub trait Host: Send + Sync {
     /// running is `Gone` at once.
     fn call(&self, method: &str, params: Value, timeout: Duration) -> Result<Value, Fault>;
 
+    /// Bytes the plugin keeps on this computer: its models, most of all.
+    fn space(&self) -> u64;
+
     /// Lets time go by between two looks at the plugin. It may return early,
     /// as when Moods was turned off.
     fn wait(&self, time: Duration);
 
     /// A clock that never goes back, from any moment.
     fn now(&self) -> Duration;
+}
+
+/// Bytes of the files under `folder`, without following a link out of it.
+pub fn bytes_under(folder: &std::path::Path) -> u64 {
+    std::fs::read_dir(folder).into_iter().flatten().flatten().filter_map(|entry| Some((entry.metadata().ok()?, entry.path())))
+        .map(|(found, path)| if found.is_dir() { bytes_under(&path) } else { found.len() }).sum()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn everything_under_a_folder_counts_and_one_that_is_not_there_is_nothing() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(folder.path().join("a/b")).unwrap();
+        std::fs::write(folder.path().join("one"), [0; 10]).unwrap();
+        std::fs::write(folder.path().join("a/b/two"), [0; 5]).unwrap();
+        assert_eq!(super::bytes_under(folder.path()), 15);
+        assert_eq!(super::bytes_under(&folder.path().join("none")), 0);
+    }
 }

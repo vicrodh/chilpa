@@ -1050,8 +1050,13 @@ dependencies = [
 name = "chilpa-moods"
 version = "0.1.6"
 dependencies = [
+ "chilpa-i18n",
+ "chilpa-library",
  "chilpa-plugin",
+ "chilpa-sonic",
+ "rusqlite",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

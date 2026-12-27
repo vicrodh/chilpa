@@ -11,13 +11,14 @@
 //! `wrong` whatever was done without a word from them.
 
 use crate::host::{Fault, Host, Installed};
-use crate::prefs::Store;
+use crate::prefs::{cancels_models, flag, Store, MODELS_CANCELLED, ON};
+use crate::will::Will;
 use chilpa_plugin::catalog::CatalogEntry;
 use chilpa_plugin::manifest::Asked;
 use chilpa_plugin::{Capability, Kind, Manifest, Runtime};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 pub(crate) const PACKAGE: u64 = 45_000_000;
@@ -82,6 +83,7 @@ pub(crate) struct Facts {
     pub(crate) fetched: u32,
     pub(crate) starts: u32,
     pub(crate) approvals: u32,
+    pub(crate) stops: u32,
     pub(crate) fail_package: bool,
     pub(crate) fail_approval: bool,
     pub(crate) fail_models: bool,
@@ -101,6 +103,8 @@ pub(crate) struct Facts {
     /// What was done to the world, in order.
     pub(crate) done: Vec<&'static str>,
     pub(crate) calls: usize,
+    /// Somebody waits for the disk.
+    writing: bool,
 
     /// Times Moods was turned off.
     times_off: usize,
@@ -116,6 +120,8 @@ pub(crate) struct Facts {
 pub(crate) struct World {
     facts: Mutex<Facts>,
     hook: Mutex<Option<Hook>>,
+    /// Chilpa's, which hears what is taken back in Plugins.
+    will: Mutex<Weak<Will>>,
 }
 
 pub(crate) fn network(domain: &str) -> Capability {
@@ -158,10 +164,6 @@ fn read(bytes: &str) -> Option<Manifest> {
 
 fn bytes(manifest: &Manifest) -> String {
     serde_json::to_string(manifest).unwrap()
-}
-
-fn same(one: &Asked, other: &Asked) -> bool {
-    one.beyond(other).is_empty() && other.beyond(one).is_empty()
 }
 
 /// What happens around Moods, and never through it.
@@ -214,6 +216,15 @@ impl World {
         *self.hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Box::new(hook));
     }
 
+    pub(crate) fn writing(&self) -> bool {
+        self.facts().writing
+    }
+
+    /// Whether anything can happen during a call.
+    pub(crate) fn disturbed(&self) -> bool {
+        self.hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).is_some()
+    }
+
     /// Nobody hooks in any more.
     pub(crate) fn undisturbed(&self) {
         *self.hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
@@ -241,12 +252,25 @@ impl World {
     pub(crate) fn reopen(&self) {
         self.undisturbed();
         let mut facts = self.facts();
-        facts.held = false;
+        facts.writing = false;
+        // Before any plugin is loaded.
+        facts.held = facts.kept.get(ON).is_some_and(|on| on == "false");
         facts.given = None;
         facts.may_enable = false;
         facts.seen_on = false;
         facts.calls = 0;
         facts.load();
+    }
+
+    pub(crate) fn hears(&self, will: &Arc<Will>) {
+        *self.will.lock().unwrap() = Arc::downgrade(will);
+    }
+
+    fn taken_back(&self) {
+        if let Some(will) = self.will.lock().unwrap().upgrade() {
+            will.take_back();
+        }
+        self.facts().given = None;
     }
 
     /// In Plugins: a package from a ZIP, or an update.
@@ -263,6 +287,7 @@ impl World {
     }
 
     pub(crate) fn plugins_revoke(&self) {
+        self.taken_back();
         let mut facts = self.facts();
         facts.granted = None;
         facts.load();
@@ -270,11 +295,24 @@ impl World {
 
     /// Its approval, its files and its models go too.
     pub(crate) fn plugins_remove(&self) {
+        self.taken_back();
         let mut facts = self.facts();
         facts.granted = None;
         facts.disk = None;
         facts.enabled = false;
         facts.models = false;
+        facts.load();
+    }
+
+    /// Nothing fails any more, and the catalog says what its package asks for.
+    pub(crate) fn mend(&self) {
+        let mut facts = self.facts();
+        (facts.offline, facts.no_runtime) = (false, false);
+        (facts.fail_package, facts.fail_approval, facts.fail_models, facts.fail_saving) = (false, false, false, false);
+        (facts.broken, facts.hung, facts.stuck, facts.mute, facts.others) = (false, false, false, false, 0);
+        facts.offer = Some(entry());
+        facts.published = Some(entry());
+        facts.package = Some(manifest("0.1.4", usual()));
         facts.load();
     }
 
@@ -296,7 +334,11 @@ impl World {
         }
         let revision = facts.revision;
         let was_on = facts.enabled;
-        let _ = facts.submit(&json!({"revision": revision, "action": action}));
+        if facts.submit(&json!({"revision": revision, "action": action})).is_ok() {
+            if let Some(cancelled) = cancels_models(action) {
+                facts.kept.insert(MODELS_CANCELLED.into(), flag(cancelled).into());
+            }
+        }
         if was_on && !facts.enabled && facts.seen_on {
             facts.may_enable = false;
         }
@@ -312,6 +354,11 @@ impl World {
 
     pub(crate) fn times_off(&self) -> usize {
         self.facts().times_off
+    }
+
+    /// The question on screen is not one any more: no yes to it counts.
+    pub(crate) fn unasked(&self) {
+        self.facts().given = None;
     }
 
     /// An order for Moods to be on begins, with the yes it brings.
@@ -335,25 +382,32 @@ impl Store for World {
         self.kept(key)
     }
 
-    /// Called under the lock of whoever writes: its hook only closes Chilpa.
     fn write(&self, key: &str, value: &str) -> Result<(), String> {
+        self.facts().writing = true;
         self.at("write", true);
-        {
+        let done = {
             let mut facts = self.facts();
             if facts.fail_saving {
-                return Err("the disk is full".into());
+                Err("the disk is full".into())
+            } else {
+                facts.kept.insert(key.into(), value.into());
+                facts.done.push("write");
+                Ok(())
             }
-            facts.kept.insert(key.into(), value.into());
-            facts.done.push("write");
-        }
+        };
         self.at("write", false);
-        Ok(())
+        self.facts().writing = false;
+        done
     }
 }
 
 impl Facts {
     fn on_disk(&self) -> Option<Manifest> {
         self.disk.as_deref().and_then(read)
+    }
+
+    fn is_old(&self) -> bool {
+        self.on_disk().is_some_and(|manifest| manifest.version == "0.1.3")
     }
 
     fn covers(&self, manifest: &Manifest) -> bool {
@@ -454,6 +508,8 @@ impl Facts {
             "disable" => {
                 self.enabled = false;
                 self.download = None;
+                // Until 0.1.4 it took its models with it.
+                self.models &= !self.is_old();
             }
             "cancel" => {
                 if self.download.take().is_none() {
@@ -476,7 +532,7 @@ impl Facts {
 
     /// Whether a yes stands for exactly this, now.
     fn given(&self, asks: &Asked) -> Option<&Given> {
-        self.given.as_ref().filter(|given| same(&given.asks, asks))
+        self.given.as_ref().filter(|given| given.asks.same_as(asks))
     }
 }
 
@@ -573,10 +629,10 @@ impl Host for World {
             if facts.fail_approval {
                 return Err(Fault::Said("the approval could not be saved".into()));
             }
-            let Some(manifest) = facts.on_disk().filter(|manifest| facts.disk.as_deref() == Some(revision) && same(&manifest.asks_for(), asks)) else {
+            let Some(manifest) = facts.on_disk().filter(|manifest| facts.disk.as_deref() == Some(revision) && manifest.asks_for().same_as(asks)) else {
                 return Err(Fault::Changed);
             };
-            if !given.is_some_and(|given| !given.approved && same(&given.asks, &manifest.asks_for())) {
+            if !given.is_some_and(|given| !given.approved && given.asks.same_as(&manifest.asks_for())) {
                 facts.wrong.push(format!("approved without a yes: {:?}", manifest.capabilities));
             }
             if let Some(given) = &mut facts.given {
@@ -614,6 +670,7 @@ impl Host for World {
             let mut facts = self.facts();
             facts.end();
             facts.held = true;
+            facts.stops += 1;
         }
         self.at("stop", false);
     }
@@ -625,6 +682,8 @@ impl Host for World {
             ("settings.submit", Some("enable")) => "enable",
             ("settings.submit", Some("disable")) => "disable",
             ("settings.submit", Some("download")) => "fetch",
+            ("settings.submit", Some("cancel")) => "cancel",
+            ("settings.submit", Some("delete")) => "delete",
             other => panic!("{other:?} is not one of the plugin's methods"),
         };
         let may_enable = self.facts().may_enable;
@@ -665,6 +724,10 @@ impl Host for World {
         };
         self.at(call, false);
         answer
+    }
+
+    fn space(&self) -> u64 {
+        if self.facts().models { MODELS } else { 0 }
     }
 
     fn wait(&self, time: Duration) {

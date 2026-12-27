@@ -139,3 +139,25 @@ fn models_cut_short_are_asked_for_once_on_opening() {
     world.facts().fail_models = false;
     assert_eq!(Chilpa::reopen(&world).1, State::Ready);
 }
+
+#[test]
+fn models_the_listener_cancelled_are_not_asked_for_on_opening() {
+    let world = World::new();
+    let mut chilpa = Chilpa::new(&world);
+    question(chilpa.on());
+    let behind = world.clone();
+    world.around(move |moment| {
+        if moment.call == "wait" && moment.before {
+            behind.own_form("cancel");
+        }
+    });
+    assert!(matches!(chilpa.yes(), State::Stopped { why: Why::Models, .. }));
+    let (_, state) = Chilpa::reopen(&world);
+    assert_eq!((state, world.times("fetch")), (State::Missing, 0));
+    // One click asks for them, and closing Chilpa then is no cancelling.
+    let mut chilpa = Chilpa::reopen(&world).0;
+    world.facts().fail_models = true;
+    assert!(matches!(chilpa.on(), State::Stopped { why: Why::Models, .. }));
+    world.facts().fail_models = false;
+    assert_eq!(Chilpa::reopen(&world).1, State::Ready);
+}

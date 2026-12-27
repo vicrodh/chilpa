@@ -41,7 +41,7 @@ fn one_question_and_moods_is_ready() {
     let mut chilpa = Chilpa::new(&world);
     let consent = question(chilpa.on());
     assert_eq!((consent.package, consent.models, consent.changed), (PACKAGE, Some(MODELS), false));
-    assert!(same(&consent.asks, &manifest("0.1.4", usual()).asks_for()));
+    assert!(consent.asks.same_as(&manifest("0.1.4", usual()).asks_for()));
     assert_eq!(consent.notice, "Notice of the catalog");
     assert!(world.facts().done.is_empty(), "asking leaves no trace");
 
@@ -69,7 +69,7 @@ fn a_package_that_asks_for_more_than_the_catalog_said_is_not_approved() {
     let consent = question(say_yes(&mut chilpa));
     assert_eq!(world.approvals(), 0);
     assert!(consent.changed);
-    assert!(same(&consent.asks, &manifest("0.1.4", greedy()).asks_for()), "the question is what it really asks for");
+    assert!(consent.asks.same_as(&manifest("0.1.4", greedy()).asks_for()), "the question is what it really asks for");
     assert_eq!(consent.package, 0, "it is here already");
     assert_eq!(chilpa.yes(), State::Ready);
     assert_eq!((world.downloads().0, world.approvals()), (1, 1), "what was downloaded is used");
@@ -110,7 +110,7 @@ fn a_plugin_from_a_zip_is_asked_about_by_its_own_manifest_with_no_catalog_and_no
     }
     let mut chilpa = Chilpa::new(&world);
     let consent = question(chilpa.on());
-    assert!(same(&consent.asks, &manifest("0.1.4", greedy()).asks_for()));
+    assert!(consent.asks.same_as(&manifest("0.1.4", greedy()).asks_for()));
     assert_eq!((consent.package, consent.models, consent.changed), (0, None, false));
     assert_eq!(consent.notice, "Notice of 0.1.4");
     assert_eq!(chilpa.yes(), State::Ready);
@@ -213,6 +213,13 @@ fn not_now_leaves_moods_as_the_question_found_it() {
     world.facts().package = Some(manifest("0.1.4", greedy()));
     let revision = question(say_yes(&mut chilpa)).revision;
     assert_eq!(world.kept(ON).as_deref(), Some("true"));
+    assert_eq!(chilpa.not_now(revision), State::Off);
+    assert_eq!(Will::new(world.clone()).on(), None, "never touched, as it was");
+
+    // One that had been turned off is off again.
+    assert_eq!(chilpa.off(), State::Off);
+    world.plugins_remove();
+    let revision = question(say_yes(&mut chilpa)).revision;
     assert_eq!(chilpa.not_now(revision), State::Off);
     assert_eq!(world.kept(ON).as_deref(), Some("false"));
 
@@ -519,4 +526,222 @@ fn a_yes_that_could_not_be_saved_is_not_kept_for_another_plugin() {
     world.plugins_remove();
     assert_eq!(question(chilpa.on()).package, PACKAGE);
     assert!(world.facts().done.is_empty(), "asking leaves no trace");
+}
+
+/// A yes is for one question, even when what led to it failed.
+#[test]
+fn a_yes_does_not_outlive_the_question_that_took_its_place() {
+    let world = World::new();
+    world.facts().fail_package = true;
+    let mut chilpa = Chilpa::new(&world);
+    assert_eq!(say_yes(&mut chilpa), failed(Why::Package, "the package does not match its checksum"));
+    world.facts().fail_package = false;
+    world.plugins_install(&manifest("0.1.4", usual()));
+    let revision = question(chilpa.on()).revision;
+    chilpa.not_now(revision);
+    // Its folder goes, and nobody says so.
+    world.facts().disk = None;
+    assert_eq!(question(chilpa.on()).package, PACKAGE);
+    assert_eq!((world.downloads().0, world.approvals()), (0, 0));
+}
+
+#[test]
+fn a_yes_does_not_outlive_the_plugin_being_removed_or_its_approval_withdrawn() {
+    for revoke in [true, false] {
+        let world = World::new();
+        world.facts().fail_package = true;
+        let mut chilpa = Chilpa::new(&world);
+        say_yes(&mut chilpa);
+        world.facts().fail_package = false;
+        world.plugins_install(&manifest("0.1.4", usual()));
+        world.plugins_approve();
+        if revoke {
+            world.plugins_revoke();
+            world.facts().disk = None;
+        } else {
+            world.plugins_remove();
+        }
+        question(chilpa.on());
+        assert_eq!((world.downloads().0, world.approvals()), (0, 0));
+    }
+}
+
+#[test]
+fn not_now_does_not_touch_a_plugin_the_listener_uses() {
+    for before in [None, Some("false")] {
+        let world = by_hand(usual());
+        if let Some(off) = before {
+            world.facts().kept.insert(ON.into(), off.into());
+        }
+        let mut chilpa = Chilpa::reopen(&world).0;
+        let revision = question(chilpa.on()).revision;
+        // In Plugins, with the question on screen.
+        world.plugins_approve();
+        world.own_form("enable");
+        assert_eq!(world.alive(), (before.is_none(), before.is_none()), "one that is off waits for Moods");
+        assert_eq!(chilpa.not_now(revision), State::Off);
+        assert_eq!(world.alive(), (before.is_none(), before.is_none()));
+        assert!(!world.facts().done.contains(&"disable"));
+    }
+}
+
+#[test]
+fn a_yes_is_to_all_that_was_shown() {
+    let changes: [fn(&mut CatalogEntry); 3] =
+        [|offer| offer.package_bytes = Some(PACKAGE * 2), |offer| offer.extra_bytes = Some(MODELS * 9), |offer| offer.description = "Sells your music".into()];
+    for change in changes {
+        let world = World::new();
+        let mut chilpa = Chilpa::new(&world);
+        let first = question(chilpa.on());
+        change(world.facts().offer.as_mut().unwrap());
+        let second = question(chilpa.yes());
+        assert_ne!((first.notice, first.package, first.models), (second.notice.clone(), second.package, second.models));
+        assert!(!second.changed, "it asks for the same");
+        assert_eq!((world.downloads().0, world.approvals()), (0, 0));
+        assert_eq!(chilpa.yes(), State::Ready);
+    }
+
+    // Of a plugin from a ZIP, the size of the models.
+    let world = by_hand(usual());
+    let mut chilpa = Chilpa::new(&world);
+    question(chilpa.on());
+    world.facts().offer.as_mut().unwrap().extra_bytes = Some(MODELS * 9);
+    assert_eq!(question(chilpa.yes()).models, Some(MODELS * 9));
+    assert_eq!(world.approvals(), 0);
+}
+
+#[test]
+fn the_order_of_what_is_asked_for_is_not_a_change() {
+    let domains = |names: [&str; 2]| Capability::Network { domains: names.map(str::to_owned).to_vec() };
+    let world = World::new();
+    {
+        let mut facts = world.facts();
+        facts.offer.as_mut().unwrap().permissions = Some(vec![domains(["a.example.org", "b.example.org"]), Capability::Storage]);
+        facts.package = Some(manifest("0.1.4", vec![Capability::Storage, domains(["b.example.org", "a.example.org"])]));
+    }
+    assert_eq!(say_yes(&mut Chilpa::new(&world)), State::Ready);
+}
+
+/// The plugin before the one Moods is made for, on and with its models.
+fn old() -> Arc<World> {
+    let world = World::new();
+    {
+        let mut facts = world.facts();
+        facts.models = true;
+        facts.enabled = true;
+        facts.already_approved(&manifest("0.1.3", usual()));
+    }
+    world
+}
+
+#[test]
+fn a_plugin_that_would_delete_its_models_is_only_ended() {
+    let world = old();
+    let mut chilpa = Chilpa::reopen(&world).0;
+    assert_eq!(chilpa.off(), State::Off);
+    assert_eq!(world.times("disable"), 0);
+    let facts = world.facts();
+    assert!(facts.models && !facts.running);
+}
+
+#[test]
+fn turning_moods_on_offers_the_plugin_it_is_made_for_in_the_place_of_an_old_one() {
+    let world = old();
+    let (mut chilpa, state) = Chilpa::reopen(&world);
+    assert_eq!(state, State::Ready, "it is used as it was, and not replaced by itself");
+    assert_eq!(chilpa.off(), State::Off);
+    let consent = question(chilpa.on());
+    assert_eq!((consent.replaces.as_deref(), consent.package), (Some("0.1.3"), PACKAGE));
+    assert_eq!(world.downloads().0, 0);
+    assert_eq!(chilpa.not_now(consent.revision), State::Off);
+    assert_eq!(world.downloads().0, 0);
+
+    question(chilpa.on());
+    world.facts().fail_package = true;
+    assert_eq!(chilpa.yes(), failed(Why::Package, "the package does not match its checksum"));
+    world.facts().fail_package = false;
+    assert_eq!(chilpa.on(), State::Ready, "it was accepted: nothing is asked again");
+    assert_eq!((world.downloads().0, world.approvals()), (1, 0), "what was approved before covers it");
+    assert_eq!(world.facts().disk.as_deref().map(|disk| disk.contains("0.1.4")), Some(true));
+}
+
+#[test]
+fn an_old_plugin_nobody_has_a_newer_one_for_is_used() {
+    let offline: fn(&mut crate::fixtures::Facts) = |facts| facts.offline = true;
+    let same: fn(&mut crate::fixtures::Facts) = |facts| {
+        facts.offer.as_mut().unwrap().version = "0.1.3".into();
+        facts.published = facts.offer.clone();
+    };
+    for nothing_newer in [offline, same] {
+        let world = old();
+        let mut chilpa = Chilpa::reopen(&world).0;
+        assert_eq!(chilpa.off(), State::Off);
+        nothing_newer(&mut world.facts());
+        assert_eq!(chilpa.on(), State::Ready);
+        assert_eq!((world.downloads().0, world.approvals()), (0, 0));
+    }
+}
+
+#[test]
+fn a_plugin_nobody_uses_moods_with_is_left_to_its_owner() {
+    let world = approved();
+    let (mut chilpa, state) = Chilpa::reopen(&world);
+    assert_eq!((state, world.alive()), (State::Off, (false, true)), "its settings can be opened in Plugins");
+    // A click that comes to nothing does not end it either.
+    let revision = 99;
+    chilpa.not_now(revision);
+    assert_eq!(world.alive(), (false, true));
+    assert_eq!(world.facts().stops, 0);
+    assert_eq!(chilpa.off(), State::Off);
+    assert_eq!(world.alive(), (false, false), "one that is turned off is");
+}
+
+#[test]
+fn what_happens_in_plugins_is_looked_over() {
+    let world = World::new();
+    let mut chilpa = Chilpa::new(&world);
+    assert_eq!(say_yes(&mut chilpa), State::Ready);
+    world.plugins_remove();
+    assert_eq!(chilpa.look_over(), State::Missing);
+    world.facts().models = true;
+    world.plugins_install(&manifest("0.1.4", usual()));
+    assert_eq!(chilpa.look_over(), State::Missing, "nothing is approved by itself");
+    world.plugins_approve();
+    assert_eq!(chilpa.look_over(), State::Missing, "nor turned on");
+    world.own_form("enable");
+    assert_eq!(chilpa.look_over(), State::Ready);
+
+    // Over a question nothing is done, nor for whoever has Moods off.
+    world.plugins_revoke();
+    let up = chilpa.on();
+    question(up.clone());
+    assert_eq!(chilpa.look_over(), up);
+    assert_eq!(chilpa.off(), State::Off);
+    assert_eq!(chilpa.look_over(), State::Off);
+}
+
+#[test]
+fn erasing_leaves_no_models_and_nothing_running() {
+    let world = World::new();
+    let mut chilpa = Chilpa::new(&world);
+    assert_eq!(say_yes(&mut chilpa), State::Ready);
+    assert_eq!(chilpa.off(), State::Off);
+    assert!(world.facts().models);
+    assert_eq!(chilpa.erase(), Ok(()));
+    assert!(!world.facts().models);
+    assert_eq!(world.alive(), (false, false));
+    assert_eq!(chilpa.erase(), Ok(()), "again, with nothing left");
+    assert!(question_or_ready(chilpa.on()), "it can be turned on again");
+
+    let world = approved();
+    let mut chilpa = Chilpa::reopen(&world).0;
+    chilpa.off();
+    world.facts().hung = true;
+    assert!(chilpa.erase().is_err(), "it does not say it did what it did not");
+    let facts = world.facts();
+    assert!(facts.models && !facts.running, "and nothing is left running");
+}
+
+fn question_or_ready(state: State) -> bool {
+    matches!(state, State::Confirming(_) | State::Ready)
 }
