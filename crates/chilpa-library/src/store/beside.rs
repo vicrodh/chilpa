@@ -11,20 +11,14 @@ use std::sync::atomic::{AtomicI64, Ordering};
 /// A table whose ids go no further apart than this is read before the threads
 /// would have started.
 const LARGE: i64 = 20_000;
-const READERS: i64 = 6;
+/// Each more leaves some MiB in the allocator when it is done, and the disk
+/// file open until the library closes.
+const READERS: i64 = 3;
 /// Many more than readers: some processors have slow cores, and one with a
-/// sixth of the library would keep the others waiting.
+/// third of the library would keep the others waiting.
 const PARTS: i64 = 48;
 
 impl Library {
-    /// Another reader of the same library, for a thread of its own. `None`
-    /// when it is of no use, for one that is small, or when it would not see
-    /// the same: in memory and inside a transaction.
-    pub fn beside(&self) -> rusqlite::Result<Option<Library>> {
-        let (first, last) = self.ends("tracks")?;
-        self.shared().filter(|_| last - first > LARGE).map(Self::open_read_only).transpose()
-    }
-
     /// The file, when another reader of it sees what this one does.
     fn shared(&self) -> Option<&Path> {
         self.file().filter(|_| self.db.is_autocommit())
@@ -59,7 +53,11 @@ impl Library {
             }
         };
         let mut found = std::thread::scope(|scope| {
-            let others: Vec<_> = (1..READERS).map(|_| scope.spawn(|| read(&Self::open_read_only(path)?))).collect();
+            let others: Vec<_> = (1..READERS).map(|_| scope.spawn(|| match Self::open_read_only(path) {
+                // Without it the ones there are read it all.
+                Err(_) => Ok(Vec::new()),
+                Ok(library) => read(&library),
+            })).collect();
             let mut found = read(self)?;
             for other in others {
                 found.extend(other.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))?);

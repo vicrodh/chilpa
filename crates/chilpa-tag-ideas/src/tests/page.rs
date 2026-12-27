@@ -102,3 +102,81 @@ fn many_tagged_records_do_not_hide_the_ones_heard_before_them() {
     let left: Vec<i64> = crate::heard::heard(&shelf.library).unwrap().into_iter().map(|album| album.id).collect();
     assert_eq!(left, [old]);
 }
+
+/// On the disk and with its last ids far off, as a large one has them.
+fn large(folder: &std::path::Path) -> Shelf {
+    let mut shelf = Shelf::at(&folder.join("library.db"));
+    let sad = shelf.mood("mood.sad", 25);
+    shelf.mood("mood.happy", 21);
+    shelf.copy(sad[0]);
+    shelf.learned("Night", 0.0);
+    let near = shelf.track();
+    shelf.hear(near, 0.02);
+    shelf.next = 100_000;
+    let far = shelf.track();
+    shelf.hear(far, 0.021);
+    shelf.put(far, "mood.happy");
+    shelf.album("Dirt", 2, 100);
+    shelf
+}
+
+#[test]
+fn a_large_one_has_the_same_page_as_when_nobody_helps_to_read_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let shelf = large(folder.path());
+    for tags in [true, false] {
+        for given in [WITH, WITHOUT] {
+            let page = shelf.page(given);
+            // Nobody else would see what is being written.
+            shelf.set("BEGIN");
+            assert_eq!(page, shelf.page(given));
+            shelf.set("COMMIT");
+            assert_eq!(page.state.has_tags(), tags);
+        }
+        shelf.set("DELETE FROM tags");
+    }
+    assert_eq!(parts(&shelf.page(WITH)), ["moods", "heard after"]);
+}
+
+#[test]
+fn it_is_read_all_the_same_when_no_other_can_open_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let shelf = large(folder.path());
+    let page = shelf.page(WITH);
+    std::fs::rename(folder.path().join("library.db"), folder.path().join("away.db")).unwrap();
+    assert_eq!(shelf.page(WITH), page);
+}
+
+#[test]
+fn a_library_of_a_few_tracks_has_its_page() {
+    let mut shelf = Shelf::new();
+    let tag = shelf.learned("Night", 0.0);
+    let near = shelf.track();
+    shelf.hear(near, 0.02);
+    let copy = shelf.copy(near);
+    let ideas = shelf.ideas(WITH);
+    assert_eq!((ideas.len(), ideas[0].tracks.as_slice()), (1, &[near][..]));
+    shelf.library.tag_tracks(tag, &[near], true, "hand").unwrap();
+    assert!(shelf.ideas(WITH).is_empty());
+    assert_eq!(shelf.ideas(WITHOUT)[0].tracks, [copy]);
+}
+
+#[test]
+fn it_is_read_again_once_when_the_model_changes_meanwhile() {
+    let mut shelf = Shelf::new();
+    let track = shelf.track();
+    shelf.put(track, "mood.sad");
+    let reads = std::cell::Cell::new(0);
+    let read = |changes: usize| {
+        reads.set(0);
+        crate::page::of_one_model(&shelf.library, || {
+            reads.set(reads.get() + 1);
+            if reads.get() <= changes {
+                shelf.library.set_sonic_moods(&Model::new("model", 10 * changes as i64 + reads.get() as i64), &HashMap::<i64, &str>::new(), &[])?;
+            }
+            Ok(())
+        }).unwrap();
+        reads.get()
+    };
+    assert_eq!((read(0), read(1), read(5)), (1, 2, 2));
+}

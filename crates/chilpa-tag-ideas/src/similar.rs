@@ -1,13 +1,14 @@
 //! Tracks that sound like the ones that carry a tag.
 
 use crate::dismiss::Refused;
-use crate::idea::{Idea, Reason};
+use crate::idea::{best_copies, Idea, Reason};
 use crate::Result;
 use chilpa_library::store::recordings::Recordings;
 use chilpa_library::store::sonic::at_once::HeardIn;
 use chilpa_library::store::sonic::vector::{centre, dot};
-use chilpa_library::store::tags::Tag;
+use chilpa_library::store::tags::{tag_of_word, Tag, TagId};
 use chilpa_library::Library;
+use chilpa_sonic::MOODS;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
@@ -57,8 +58,9 @@ pub(crate) fn near(library: &Library, tags: &[Tag], tagged: &HashMap<i64, HashSe
     let Some(model) = library.sonic_shown()? else { return Ok(Vec::new()) };
     let none = HashSet::new();
     let uses = |tag: &Tag| tagged.get(&tag.id).map_or(0, HashSet::len);
-    // Chilpa's own words grow from their mood.
-    let mut own: Vec<&Tag> = tags.iter().filter(|tag| tag.word_key.is_none() && uses(tag) >= FEWEST).collect();
+    // The tag of a mood grows from it, and Chilpa's words are all moods.
+    let moods: HashSet<TagId> = MOODS.iter().filter_map(|(key, name)| tag_of_word(tags, key, name)).map(Tag::which).collect();
+    let mut own: Vec<&Tag> = tags.iter().filter(|tag| tag.word_key.is_none() && !moods.contains(&tag.which()) && uses(tag) >= FEWEST).collect();
     own.sort_by_key(|tag| Reverse(uses(tag)));
     let mut learned = Vec::new();
     for tag in own.into_iter().take(TAGS) {
@@ -82,8 +84,8 @@ pub(crate) fn near(library: &Library, tags: &[Tag], tagged: &HashMap<i64, HashSe
     }).collect())
 }
 
-/// Up to 25 recordings for each tag, each by its best copy, and none that a
-/// copy already carries the tag of.
+/// Up to 25 recordings for each tag, each by its best copy to be seen, and
+/// none that a copy already carries the tag of.
 pub(crate) fn similar(library: &Library, tags: &[Tag], near: Vec<Near>, tagged: &HashMap<i64, HashSet<i64>>, recordings: &Recordings, refused: &Refused) -> Result<Vec<Idea>> {
     let Some(model) = library.sonic_shown()? else { return Ok(Vec::new()) };
     let mut ideas = Vec::new();
@@ -104,10 +106,7 @@ pub(crate) fn similar(library: &Library, tags: &[Tag], near: Vec<Near>, tagged: 
                 continue;
             }
             taken.insert(id);
-            let Some(best) = recordings.copies(id).iter().find(|copy| copy.playable_here) else { continue };
-            if library.blacklist_hidden_tracks(&[best.track])?.is_empty() {
-                tracks.push(best.track);
-            }
+            tracks.extend(best_copies(library, recordings, &[id])?);
         }
         if !tracks.is_empty() {
             ideas.push(Idea::of(library, tag, Reason::Similar, tracks)?);

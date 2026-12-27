@@ -12,6 +12,8 @@ chilpa-library.workspace = true
 chilpa-sonic.workspace = true
 # "B2" before "B10".
 chilpa-collate.workspace = true
+# The names of the moods as the listener reads them.
+chilpa-i18n.workspace = true
 
 [dev-dependencies]
 rusqlite = "0.40"

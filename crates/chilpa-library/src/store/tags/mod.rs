@@ -13,13 +13,14 @@ mod suggest;
 mod transfer;
 
 pub use lists::TagList;
-pub use offers::{Accepted, HeardAlbum, Offered};
+pub use offers::{Accepted, HeardAlbum, Offered, TurnedDown};
 pub use suggest::{mood_score, Suggestion, MOOD_WORDS};
 pub use transfer::Imported;
 
 use super::{now_unix, Library};
 use rusqlite::{params, params_from_iter, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicI64, Ordering};
 
 /// The groups a tag can be in; a word the listener writes starts in `mine`.
 pub const GROUPS: [&str; 4] = ["mine", "mood", "style", "occasion"];
@@ -31,15 +32,57 @@ const NAME_LIMIT: usize = 64;
 pub(crate) const TAGGED: &str = "SELECT track_id, tag_id FROM track_tags
      UNION SELECT t.id, a.tag_id FROM album_tags a JOIN tracks t ON t.album_id = a.album_id";
 
+/// Which tag it is, for whoever comes back to it later. Its number is given
+/// to another once it is gone; when it was made stays with it, and no two are
+/// made at the same time (`moment`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct TagId {
+    pub number: i64,
+    pub made: i64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tag {
     pub id: i64,
+    pub made: i64,
     pub name: String,
     pub group: String,
     pub word_key: Option<String>,
     /// Tracks that carry it, their own or through their record, plus the
     /// source items it is on.
     pub uses: i64,
+}
+
+impl Tag {
+    pub fn which(&self) -> TagId {
+        TagId { number: self.id, made: self.made }
+    }
+}
+
+/// The last one given.
+static MOMENT: AtomicI64 = AtomicI64::new(0);
+
+/// The time in seconds, and never the same twice nor before one given
+/// already: it tells what was made or put by one act from the next, however
+/// close.
+fn moment() -> i64 {
+    let after = |last: i64| now_unix().max(last + 1);
+    let mut given = 0;
+    let _ = MOMENT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |last| {
+        given = after(last);
+        Some(given)
+    });
+    given
+}
+
+/// The tag of one of Chilpa's words: one of the listener's own that is called
+/// as the word is, in English or as the window shows it, before the one kept
+/// by its key.
+pub fn tag_of_word<'a>(tags: &'a [Tag], key: &str, name: &str) -> Option<&'a Tag> {
+    let names = [folded(name), folded(&chilpa_i18n::t(name))];
+    tags.iter()
+        .find(|tag| tag.word_key.is_none() && names.contains(&folded(&tag.name)))
+        .or_else(|| tags.iter().find(|tag| tag.word_key.as_deref() == Some(key)))
 }
 
 /// Which tags a set must have, may have and must not have. `all_of` and
@@ -136,9 +179,9 @@ impl Library {
     /// The same without counting, with no uses: what counts reads every track
     /// that has a tag.
     pub fn tag_words(&self) -> rusqlite::Result<Vec<Tag>> {
-        let mut stmt = self.db.prepare("SELECT id, name, grp, word_key FROM tags ORDER BY name COLLATE NATURAL_ORDER, id")?;
+        let mut stmt = self.db.prepare("SELECT id, name, grp, word_key, created_at FROM tags ORDER BY name COLLATE NATURAL_ORDER, id")?;
         let rows = stmt.query_map([], |r| {
-            Ok(Tag { id: r.get(0)?, name: r.get(1)?, group: r.get(2)?, word_key: r.get(3)?, uses: 0 })
+            Ok(Tag { id: r.get(0)?, name: r.get(1)?, group: r.get(2)?, word_key: r.get(3)?, made: r.get(4)?, uses: 0 })
         })?;
         rows.collect()
     }
@@ -197,23 +240,24 @@ impl Library {
         if let Some(id) = self.tag_named(&name)? {
             return Ok(id);
         }
-        self.db.execute("INSERT INTO tags (name, grp, created_at) VALUES (?1, ?2, ?3)", params![name, group, now_unix()])?;
+        self.db.execute("INSERT INTO tags (name, grp, created_at) VALUES (?1, ?2, ?3)", params![name, group, moment()])?;
         Ok(self.db.last_insert_rowid())
     }
 
-    /// One of Chilpa's own words, made the first time it is used.
+    /// One of Chilpa's own words, made the first time it is used unless the
+    /// listener has a tag called as it (`tag_of_word`).
     pub fn word_tag(&self, key: &str, name: &str, group: &str) -> rusqlite::Result<i64> {
         let group = group_of(group)?;
         if key.is_empty() {
             return Err(invalid("empty vocabulary key"));
         }
-        if let Some(id) = self.db.query_row("SELECT id FROM tags WHERE word_key = ?1", [key], |r| r.get(0)).optional()? {
-            return Ok(id);
+        if let Some(tag) = tag_of_word(&self.tag_words()?, key, name) {
+            return Ok(tag.id);
         }
         let name = clean_name(name).ok_or_else(|| invalid("empty tag name"))?;
         self.db.execute(
             "INSERT INTO tags (name, grp, word_key, created_at) VALUES (?1, ?2, ?3, ?4)",
-            params![name, group, key, now_unix()],
+            params![name, group, key, moment()],
         )?;
         Ok(self.db.last_insert_rowid())
     }
@@ -233,13 +277,30 @@ impl Library {
         Ok(())
     }
 
-    /// Takes the tag off everything that carries it, and forgets the
-    /// suggestions turned down for it.
+    /// Takes the tag off everything that carries it and out of the rules that
+    /// name it, and forgets what was turned down for it: nothing keeps its
+    /// number, which the next tag made may get.
     pub fn delete_tag(&self, id: i64) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
-        tx.execute("DELETE FROM tag_dismissed WHERE tag_key = ?1", [format!("tag:{id}")])?;
-        tx.execute("DELETE FROM tags WHERE id = ?1", [id])?;
+        let word: Option<String> = tx.query_row("SELECT word_key FROM tags WHERE id = ?1", [id], |r| r.get(0)).optional()?.flatten();
+        if let Some(word) = word {
+            tx.execute("DELETE FROM tag_dismissed WHERE tag_key = ?1", [word])?;
+        }
+        self.drop_tag(id)?;
         tx.finish()
+    }
+
+    /// The same, but for what was turned down of the word it is, which may
+    /// have been before there was a tag of it.
+    fn drop_tag(&self, id: i64) -> rusqlite::Result<()> {
+        if let Some(made) = self.db.query_row("SELECT created_at FROM tags WHERE id = ?1", [id], |r| r.get(0)).optional()? {
+            // The clock may have been set back since.
+            MOMENT.fetch_max(made, Ordering::Relaxed);
+        }
+        self.db.execute("DELETE FROM tag_dismissed WHERE tag_key = ?1", [format!("tag:{id}")])?;
+        self.leave_out_of_lists(id)?;
+        self.db.execute("DELETE FROM tags WHERE id = ?1", [id])?;
+        Ok(())
     }
 
     /// Puts the tag on the tracks, or takes it off. A track that is not in

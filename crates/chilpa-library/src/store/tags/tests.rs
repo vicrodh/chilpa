@@ -401,3 +401,22 @@ fn the_code_of_a_track_of_a_source_that_is_off_says_nothing() {
     lib.db.execute("UPDATE sources SET enabled = 0 WHERE id = ?1", [server]).unwrap();
     assert_eq!(offered(), [10]);
 }
+
+/// The number of a tag is given again, so nothing may keep it when it goes.
+#[test]
+fn a_list_does_not_follow_the_next_tag_with_the_number_of_one_that_went() {
+    let lib = library();
+    track(&lib, 1, None, "A", 1000);
+    track(&lib, 2, None, "B", 1000);
+    let keep = lib.create_tag("Keep", "mine").unwrap();
+    lib.tag_tracks(keep, &[1, 2], true, "hand").unwrap();
+    let night = lib.create_tag("Night", "mine").unwrap();
+    let list = lib.save_tag_list(None, "Road", &TagRule { any_of: vec![keep], none_of: vec![night], ..Default::default() }, None, None).unwrap();
+    lib.delete_tag(night).unwrap();
+    let other = lib.create_tag("Morning", "mine").unwrap();
+    assert_eq!(other, night, "the number is given again");
+    lib.tag_tracks(other, &[1], true, "hand").unwrap();
+    assert_eq!(lib.tag_list(list).unwrap().unwrap().rule, TagRule { any_of: vec![keep], ..Default::default() });
+    lib.rebuild_tag_lists(None).unwrap();
+    assert_eq!(lib.playlist_entries(list).unwrap().len(), 2);
+}

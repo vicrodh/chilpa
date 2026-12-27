@@ -2,28 +2,39 @@
 //! listener takes one, takes it back or turns it down. Which tracks are
 //! offered is `chilpa-tag-ideas`'s.
 
-use super::{invalid, marks, TAGGED};
+use super::{marks, moment, tag_of_word, TagId, TAGGED};
 use crate::store::recordings::isrc_of;
 use crate::store::sonic::counts;
 use crate::store::{now_unix, Library};
-use rusqlite::{params, params_from_iter, OptionalExtension};
+use rusqlite::{params, params_from_iter};
 use std::collections::{HashMap, HashSet};
 
-/// The tag an offer is of: one there is, or one of Chilpa's words, which is
-/// made when it is not there.
+/// The tag an offer is of: one there was, or one of Chilpa's words that was no
+/// tag, which is made unless one was since.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Offered<'a> {
-    Tag(i64),
+    Tag(TagId),
     Word { key: &'a str, name: &'a str, group: &'a str },
 }
 
 /// An offer that was taken.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Accepted {
-    pub tag: i64,
-    /// The tag was not there before.
-    pub made: bool,
+    pub tag: TagId,
+    /// The name it was made with, when it was not there before.
+    pub made: Option<String>,
     /// The tracks that did not have it.
+    pub tracks: Vec<i64>,
+    /// Which act put it on them (`moment`).
+    at: i64,
+}
+
+/// An offer that was turned down.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TurnedDown {
+    key: String,
+    tag: Option<TagId>,
+    /// The tracks that were not turned down already.
     pub tracks: Vec<i64>,
 }
 
@@ -126,63 +137,108 @@ impl Library {
         Ok(out)
     }
 
-    /// Turns all of these down at once.
-    pub fn dismiss_tracks(&self, tag_key: &str, tracks: &[i64]) -> rusqlite::Result<()> {
+    /// Whether it is there, and not another with its number.
+    fn has_tag(&self, tag: TagId) -> rusqlite::Result<bool> {
+        self.db.query_row("SELECT EXISTS (SELECT 1 FROM tags WHERE id = ?1 AND created_at = ?2)", params![tag.number, tag.made], |r| r.get(0))
+    }
+
+    /// Turns all of these down at once, for a tag or, without one, for a word
+    /// that is no tag. `None` when the tag is gone, and nothing is written.
+    pub fn turn_down_offer(&self, tag: Option<TagId>, key: &str, tracks: &[i64]) -> rusqlite::Result<Option<TurnedDown>> {
         let tx = self.own_transaction()?;
-        for track in tracks {
-            self.dismiss_suggestion(tag_key, &format!("track:{track}"))?;
+        if let Some(tag) = tag {
+            if !self.has_tag(tag)? {
+                return Ok(None);
+            }
         }
-        tx.finish()
+        let mut done = TurnedDown { key: key.into(), tag, tracks: Vec::with_capacity(tracks.len()) };
+        {
+            let mut put = tx.prepare_cached("INSERT OR IGNORE INTO tag_dismissed (tag_key, target, dismissed_at) VALUES (?1, 'track:' || ?2, ?3)")?;
+            let now = now_unix();
+            for track in tracks {
+                if put.execute(params![key, track, now])? > 0 {
+                    done.tracks.push(*track);
+                }
+            }
+        }
+        tx.finish()?;
+        Ok(Some(done))
+    }
+
+    /// Takes that back, and they are offered again. `false` when the tag is
+    /// gone, and nothing is written.
+    pub fn take_back_refusal(&self, refused: &TurnedDown) -> rusqlite::Result<bool> {
+        let tx = self.own_transaction()?;
+        if let Some(tag) = refused.tag {
+            if !self.has_tag(tag)? {
+                return Ok(false);
+            }
+        }
+        {
+            let mut drop = tx.prepare_cached("DELETE FROM tag_dismissed WHERE tag_key = ?1 AND target = 'track:' || ?2")?;
+            for track in &refused.tracks {
+                drop.execute(params![refused.key, track])?;
+            }
+        }
+        tx.finish()?;
+        Ok(true)
     }
 
     /// Puts the tag on these tracks, all or none, and writes again the
-    /// occasion lists that read it.
-    pub fn accept_offer(&self, offered: Offered<'_>, tracks: &[i64]) -> rusqlite::Result<Accepted> {
+    /// occasion lists that read it. `None` when the tag is gone, and nothing
+    /// is written.
+    pub fn accept_offer(&self, offered: Offered<'_>, tracks: &[i64]) -> rusqlite::Result<Option<Accepted>> {
         let tx = self.own_transaction()?;
-        let now = now_unix();
-        let there: Option<i64> = match offered {
-            Offered::Tag(id) => tx.query_row("SELECT id FROM tags WHERE id = ?1", [id], |r| r.get(0)).optional()?,
-            Offered::Word { key, .. } => tx.query_row("SELECT id FROM tags WHERE word_key = ?1", [key], |r| r.get(0)).optional()?,
+        let (tag, made) = match offered {
+            Offered::Tag(tag) if self.has_tag(tag)? => (tag, None),
+            Offered::Tag(_) => return Ok(None),
+            Offered::Word { key, name, group } => {
+                let there = tag_of_word(&self.tag_words()?, key, name).is_some();
+                let number = self.word_tag(key, name, group)?;
+                let (named, at) = tx.query_row("SELECT name, created_at FROM tags WHERE id = ?1", [number], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                (TagId { number, made: at }, (!there).then_some(named))
+            }
         };
-        let tag = match (there, offered) {
-            (Some(id), _) => id,
-            (None, Offered::Tag(_)) => return Err(invalid("no such tag")),
-            (None, Offered::Word { key, name, group }) => self.word_tag(key, name, group)?,
-        };
-        let mut added = Vec::with_capacity(tracks.len());
+        let mut done = Accepted { tag, made, tracks: Vec::with_capacity(tracks.len()), at: moment() };
         {
             let mut put = tx.prepare_cached(
                 "INSERT OR IGNORE INTO track_tags (tag_id, track_id, origin, added_at) SELECT ?1, id, 'accepted', ?3 FROM tracks WHERE id = ?2")?;
             for track in tracks {
-                if put.execute(params![tag, track, now])? > 0 {
-                    added.push(*track);
+                if put.execute(params![tag.number, track, done.at])? > 0 {
+                    done.tracks.push(*track);
                 }
             }
         }
-        self.rebuild_tag_lists(Some(&[tag]))?;
+        self.rebuild_tag_lists(Some(&[tag.number]))?;
         tx.finish()?;
-        Ok(Accepted { tag, made: there.is_none(), tracks: added })
+        Ok(Some(done))
     }
 
-    /// Takes that back: the tag off the tracks that got it then, and the tag
-    /// itself when it was made for them and nothing else has it by now.
-    pub fn take_back_offer(&self, accepted: &Accepted) -> rusqlite::Result<()> {
+    /// Takes that back: the tag off the tracks that have it since then, and
+    /// the tag itself when it was made for them, nothing else has it or reads
+    /// it and it still has the name it got. `false` when the tag is gone, and
+    /// nothing is written.
+    pub fn take_back_offer(&self, accepted: &Accepted) -> rusqlite::Result<bool> {
         let tx = self.own_transaction()?;
+        if !self.has_tag(accepted.tag)? {
+            return Ok(false);
+        }
+        let tag = accepted.tag.number;
         {
-            let mut drop = tx.prepare_cached("DELETE FROM track_tags WHERE tag_id = ?1 AND track_id = ?2 AND origin = 'accepted'")?;
+            let mut drop = tx.prepare_cached("DELETE FROM track_tags WHERE tag_id = ?1 AND track_id = ?2 AND origin = 'accepted' AND added_at = ?3")?;
             for track in &accepted.tracks {
-                drop.execute(params![accepted.tag, track])?;
+                drop.execute(params![tag, track, accepted.at])?;
             }
         }
-        let left = accepted.made
-            && !tx.query_row(
-                "SELECT EXISTS (SELECT 1 FROM track_tags WHERE tag_id = ?1) OR EXISTS (SELECT 1 FROM album_tags WHERE tag_id = ?1)
-                    OR EXISTS (SELECT 1 FROM source_tags WHERE tag_id = ?1)", [accepted.tag], |r| r.get::<_, bool>(0))?
-            && !self.tag_lists()?.iter().any(|list| list.rule.names(accepted.tag));
-        if left {
-            self.delete_tag(accepted.tag)?;
+        let theirs = tx.query_row(
+            "SELECT name IS NOT ?2 OR EXISTS (SELECT 1 FROM track_tags WHERE tag_id = ?1) OR EXISTS (SELECT 1 FROM album_tags WHERE tag_id = ?1)
+                OR EXISTS (SELECT 1 FROM source_tags WHERE tag_id = ?1) FROM tags WHERE id = ?1", params![tag, accepted.made], |r| r.get::<_, bool>(0))?
+            || self.tag_lists()?.iter().any(|list| list.rule.names(tag));
+        if !theirs {
+            self.drop_tag(tag)?;
         }
-        self.rebuild_tag_lists(Some(&[accepted.tag]))?;
-        tx.finish()
+        self.rebuild_tag_lists(Some(&[tag]))?;
+        tx.finish()?;
+        Ok(true)
     }
 }

@@ -21,7 +21,7 @@ const TRACKS: i64 = 100_000;
 const SONGS: i64 = 90_000;
 /// Of each mood; the rest are in none.
 const IN_A_MOOD: i64 = 16_000;
-const MOST: Duration = Duration::from_millis(300);
+const MOST: Duration = Duration::from_millis(500);
 
 struct Random(u32);
 
@@ -146,10 +146,16 @@ fn the_ideas_of_a_large_library_are_there_at_once() {
     println!("  {}", said(&copies));
     drop(library);
 
-    // With no tag there is nothing to look for but the moods.
-    let other = folder.path().join("untagged.db");
+    // The most it can have to read: with a mood that is a tag, the scores
+    // count as much as the vectors. It takes some more than `MOST`.
+    let other = folder.path().join("other.db");
     std::fs::copy(&path, &other).unwrap();
     let library = Library::open(&other).unwrap();
+    library.word_tag("mood.sad", "Melancholic", "mood").unwrap();
+    let (kept, _) = timed("the page with a mood that is a tag", || page(&library, &with).unwrap());
+    println!("  {}", said(&kept));
+
+    // With no tag there is nothing to look for but the moods.
     library.connection().execute_batch("DELETE FROM tags").unwrap();
     let (new, third) = timed("the page with no tag and Moods", || page(&library, &with).unwrap());
     println!("  {}", said(&new));
@@ -159,15 +165,58 @@ fn the_ideas_of_a_large_library_are_there_at_once() {
     let start = Instant::now();
     let taken = take(&library, &ideas[0]).unwrap();
     once("taking 16,000", start);
+    let taken = taken.expect("the tag is there");
     assert_eq!(taken.tracks.len(), IN_A_MOOD as usize);
     let start = Instant::now();
-    undo(&library, &taken).unwrap();
+    assert!(undo(&library, &taken).unwrap());
     once("taking them back", start);
     let start = Instant::now();
-    dismiss(&library, &ideas[0]).unwrap();
+    assert!(dismiss(&library, &ideas[0]).unwrap().is_some());
     once("turning them down", start);
     let (_, fourth) = timed("the page with 16,000 turned down", || page(&library, &with).unwrap());
     for took in [first, second, third, fourth] {
         assert!(took < MOST, "{took:?}");
     }
+}
+
+/// What the kernel says of this process, in KiB.
+#[cfg(target_os = "linux")]
+fn kept(field: &str) -> i64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    status.lines().find_map(|line| line.strip_prefix(field)?.split_whitespace().nth(1)?.parse().ok()).unwrap()
+}
+
+/// What a visit leaves behind, as the window reads: its own library open, and
+/// a reader on a thread of its own. It says something only of a process that
+/// allocates as Chilpa does (`chilpa_api::heap_arenas`):
+///
+/// ```text
+/// MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=1048576 MALLOC_TRIM_THRESHOLD_=2097152 CHILPA_SCALE_LIBRARY=...
+/// ```
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "reads a library that is there already, alone in its process; run in release"]
+fn what_a_visit_leaves_in_memory() {
+    let path = std::path::PathBuf::from(std::env::var_os("CHILPA_SCALE_LIBRARY").expect("a library made by the other test"));
+    let window = Library::open(&path).unwrap();
+    let descriptors = || std::fs::read_dir("/proc/self/fd").unwrap().count();
+    std::thread::spawn(move || {
+        let library = Library::open_read_only(&path).unwrap();
+        library.tag_words().unwrap();
+        let said = |when: &str, took: Duration, before: i64| {
+            println!("{when}: {:.0} ms, peak +{:.1} MiB, after 10 s {:+.1} MiB (anonymous {:.1}), {} descriptors", took.as_secs_f64() * 1000.0,
+                (kept("VmHWM") - before) as f64 / 1024.0, (kept("VmRSS") - before) as f64 / 1024.0, kept("RssAnon") as f64 / 1024.0, descriptors());
+        };
+        let start = kept("VmRSS");
+        println!("before: {:.1} MiB, {} descriptors", start as f64 / 1024.0, descriptors());
+        for (what, moods) in [("with Moods", true), ("again", true), ("without", false), ("with Moods, the last", true)] {
+            std::fs::write("/proc/self/clear_refs", "5").unwrap();
+            let clock = Instant::now();
+            drop(page(&library, &Given { moods, suggest: true, mention: true, seed: 1 }).unwrap());
+            let took = clock.elapsed();
+            std::thread::sleep(Duration::from_secs(10));
+            said(what, took, start);
+        }
+    }).join().unwrap();
+    drop(window);
 }

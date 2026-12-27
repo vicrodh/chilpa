@@ -2,7 +2,8 @@ mod ideas;
 mod page;
 mod taken;
 
-use crate::{Given, Idea, Page, Section};
+use crate::{dismiss, take, undo, Accepted, Given, Idea, Page, Section};
+use chilpa_library::store::blacklist::{BlacklistEntry, BlacklistKind};
 use chilpa_library::store::sonic::{Model, VECTOR_LENGTH};
 use chilpa_library::store::tags::SourceItem;
 use chilpa_library::Library;
@@ -20,7 +21,14 @@ pub(super) const WITHOUT: Given = Given { moods: false, ..WITH };
 
 impl Shelf {
     pub fn new() -> Self {
-        let library = Library::in_memory().unwrap();
+        Self::of(Library::in_memory().unwrap())
+    }
+
+    pub fn at(path: &std::path::Path) -> Self {
+        Self::of(Library::open(path).unwrap())
+    }
+
+    fn of(library: Library) -> Self {
         library.source_id("local", "default").unwrap();
         Self { library, next: 1, moods: HashMap::new() }
     }
@@ -103,6 +111,39 @@ impl Shelf {
 
     pub fn page(&self, given: Given) -> Page {
         crate::page(&self.library, &given).unwrap()
+    }
+
+    /// Has the blacklist hide everything of an artist.
+    pub fn block(&self, artist: &str) {
+        let (key, text) = (artist.to_lowercase(), String::new);
+        self.library.blacklist_add(&BlacklistEntry { kind: BlacklistKind::Artist, name: key.clone(), key, artist: text(), artwork: text(), origin: text(), added_at: 1 }).unwrap();
+        self.library.refresh_blacklist(&[]).unwrap();
+    }
+
+    /// A better copy of a track, by an artist of its own.
+    pub fn better(&mut self, of: i64) -> i64 {
+        let id = self.copy(of);
+        self.set(&format!("UPDATE tracks SET isrc = 'USAAA{of:07}' WHERE id IN ({of}, {id}); UPDATE tracks SET artist = 'Artist {id}', bit_depth = 24, sample_rate_hz = 96000 WHERE id = {id}"));
+        id
+    }
+
+    /// `None` when it says that the tag is gone.
+    pub fn take(&self, idea: &Idea) -> Option<Accepted> {
+        take(&self.library, idea).unwrap()
+    }
+
+    /// Whether the tag was still there.
+    pub fn undo(&self, taken: &Accepted) -> bool {
+        undo(&self.library, taken).unwrap()
+    }
+
+    /// Whether the tag was still there.
+    pub fn dismiss(&self, idea: &Idea) -> bool {
+        dismiss(&self.library, idea).unwrap().is_some()
+    }
+
+    pub fn refused(&self) -> usize {
+        self.library.dismissed_tracks().unwrap().values().map(|tracks| tracks.len()).sum()
     }
 
     /// Every idea on the page, whatever its section.

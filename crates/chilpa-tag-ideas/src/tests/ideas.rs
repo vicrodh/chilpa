@@ -1,6 +1,5 @@
 use super::*;
-use crate::{dismiss, Reason};
-use chilpa_library::store::blacklist::{BlacklistEntry, BlacklistKind};
+use crate::{dismiss, offer_again, Reason};
 
 fn names(ideas: &[Idea]) -> Vec<&str> {
     ideas.iter().map(|idea| idea.name.as_str()).collect()
@@ -146,7 +145,7 @@ fn a_mood_that_is_a_tag_is_offered_only_what_it_lacks() {
     shelf.library.tag_tracks(tag, &[sad[3]], false, "accepted").unwrap();
     shelf.library.tag_tracks(tag, &[twice], true, "hand").unwrap();
     let ideas = shelf.ideas(WITH);
-    assert_eq!((ideas.len(), ideas[0].tag, ideas[0].reason), (1, Some(tag), Reason::Mood));
+    assert_eq!((ideas.len(), ideas[0].tag.map(|tag| tag.number), ideas[0].reason), (1, Some(tag), Reason::Mood));
     assert_eq!(sorted(&ideas[0].tracks), sad[20..], "a copy has it for the recording");
 }
 
@@ -167,14 +166,95 @@ fn what_the_blacklist_hides_is_offered_nowhere() {
     let mut shelf = Shelf::new();
     let sad = shelf.mood("mood.sad", 21);
     let copy = shelf.copy(sad[0]);
-    let block = |key: String| {
-        shelf.library.blacklist_add(&BlacklistEntry {
-            kind: BlacklistKind::Artist, key: key.clone(), name: key, artist: String::new(), artwork: String::new(), origin: String::new(), added_at: 1,
-        }).unwrap();
-        shelf.library.refresh_blacklist(&[]).unwrap();
-    };
-    block(format!("artist {}", sad[0]));
+    shelf.block(&format!("Artist {}", sad[0]));
     assert_eq!(sorted(&shelf.ideas(WITH)[0].tracks), sad[1..]);
     shelf.tag("Night", &sad[..1]);
     assert!(shelf.ideas(WITHOUT).is_empty(), "{copy}");
+}
+
+/// The one hidden is the best of the recording, and nobody heard it.
+#[test]
+fn a_copy_the_blacklist_hides_leaves_its_place_to_the_next_one() {
+    let mut shelf = Shelf::new();
+    let sad = shelf.mood("mood.sad", 20);
+    let hidden = shelf.better(sad[0]);
+    let away = shelf.better(sad[0]);
+    shelf.set(&format!("UPDATE tracks SET reachable = 0 WHERE id = {away}"));
+    shelf.block(&format!("Artist {hidden}"));
+    let ideas = shelf.ideas(WITH);
+    assert_eq!(ideas.iter().map(|idea| sorted(&idea.tracks)).collect::<Vec<_>>(), [sad]);
+
+    let mut shelf = Shelf::new();
+    shelf.learned("Night", 0.0);
+    let near = shelf.track();
+    shelf.hear(near, 0.02);
+    let hidden = shelf.better(near);
+    shelf.block(&format!("Artist {hidden}"));
+    assert_eq!(shelf.ideas(WITH).iter().map(|idea| idea.tracks.clone()).collect::<Vec<_>>(), [[near]]);
+}
+
+/// And the only one that was heard may be the one hidden.
+#[test]
+fn a_hidden_copy_speaks_for_the_ones_that_are_not() {
+    let mut shelf = Shelf::new();
+    let mut sad = shelf.mood("mood.sad", 20);
+    let shown = shelf.better(sad[0]);
+    shelf.set(&format!("UPDATE tracks SET bit_depth = 8 WHERE id = {shown}"));
+    shelf.set(&format!("UPDATE tracks SET bit_depth = 24, sample_rate_hz = 96000 WHERE id = {}", sad[0]));
+    shelf.block(&format!("Artist {}", sad[0]));
+    sad[0] = shown;
+    assert_eq!(shelf.ideas(WITH).iter().map(|idea| sorted(&idea.tracks)).collect::<Vec<_>>(), [sorted(&sad)]);
+}
+
+#[test]
+fn a_tag_of_their_own_named_as_a_mood_is_the_tag_of_that_mood() {
+    for name in ["mELANCHOLIC", "Melancólica"] {
+        let mut shelf = Shelf::new();
+        chilpa_i18n::set_language("es");
+        let own: Vec<i64> = (0..6).map(|_| { let track = shelf.track(); shelf.hear(track, 0.0); track }).collect();
+        let tag = shelf.tag(name, &own);
+        let sad = shelf.mood("mood.sad", 25);
+        sad.iter().for_each(|track| shelf.hear(*track, 0.0));
+        let sad = { shelf.put(own[0], "mood.sad"); sad };
+        let ideas = shelf.ideas(WITH);
+        assert_eq!(names(&ideas), [name], "one line, by the name it was given");
+        assert_eq!((sorted(&ideas[0].tracks), ideas[0].reason), (sad.clone(), Reason::Mood));
+        shelf.take(&ideas[0]).unwrap();
+        assert_eq!(shelf.library.tags().unwrap().len(), 1, "no other is made");
+        assert_eq!(shelf.tagged(tag).len(), 31);
+        // Turned down as that tag, and not offered again as the mood.
+        shelf.library.tag_tracks(tag, &sad, false, "hand").unwrap();
+        assert!(shelf.dismiss(&ideas[0]));
+        assert!(shelf.ideas(WITH).is_empty());
+    }
+}
+
+#[test]
+fn what_is_left_of_a_mood_has_to_be_enough_to_make_a_tag() {
+    let mut shelf = Shelf::new();
+    let sad = shelf.mood("mood.sad", 20);
+    assert_eq!(shelf.ideas(WITH).len(), 1);
+    shelf.block(&format!("Artist {}", sad[0]));
+    assert!(shelf.ideas(WITH).is_empty(), "nineteen can be heard");
+    let tag = shelf.library.word_tag("mood.sad", "Melancholic", "mood").unwrap();
+    shelf.library.tag_tracks(tag, &sad[1..18], true, "hand").unwrap();
+    assert_eq!(sorted(&shelf.ideas(WITH)[0].tracks), sad[18..], "a tag there is grows by any number");
+}
+
+#[test]
+fn what_is_turned_down_by_mistake_is_offered_again() {
+    let mut shelf = Shelf::new();
+    let track = shelf.track();
+    let copies = [shelf.copy(track), shelf.copy(track)];
+    let tag = shelf.tag("Night", &[track]);
+    shelf.library.dismiss_suggestion(&format!("tag:{tag}"), "track:900").unwrap();
+    let idea = shelf.ideas(WITHOUT).remove(0);
+    let refused = dismiss(&shelf.library, &idea).unwrap().unwrap();
+    assert!(shelf.ideas(WITHOUT).is_empty());
+    assert!(offer_again(&shelf.library, &refused).unwrap());
+    assert_eq!((sorted(&shelf.ideas(WITHOUT)[0].tracks), shelf.refused()), (copies.to_vec(), 1));
+    // For one that has gone there is nothing to take back.
+    let refused = dismiss(&shelf.library, &idea).unwrap().unwrap();
+    shelf.library.delete_tag(tag).unwrap();
+    assert!(!offer_again(&shelf.library, &refused).unwrap());
 }

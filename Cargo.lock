@@ -1828,6 +1828,7 @@ name = "chilpa-tag-ideas"
 version = "0.1.6"
 dependencies = [
  "chilpa-collate",
+ "chilpa-i18n",
  "chilpa-library",
  "chilpa-sonic",
  "rusqlite",

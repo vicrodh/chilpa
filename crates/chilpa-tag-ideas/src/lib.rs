@@ -8,8 +8,8 @@
 //! was shown, whatever the library has come to since.
 //!
 //! [`page`] reads the library whole and does not write, so a read-only one
-//! will do. It is for a thread that may wait, as are [`take`], [`undo`] and
-//! [`dismiss`], which write.
+//! will do. It is for a thread that may wait, as are [`take`], [`undo`],
+//! [`dismiss`] and [`offer_again`], which write.
 
 mod copies;
 mod dismiss;
@@ -19,8 +19,8 @@ mod page;
 mod ready;
 mod similar;
 
-pub use chilpa_library::store::tags::{Accepted, HeardAlbum};
-pub use dismiss::dismiss;
+pub use chilpa_library::store::tags::{Accepted, HeardAlbum, TagId, TurnedDown};
+pub use dismiss::{dismiss, offer_again};
 pub use idea::{take, undo, Idea, Reason};
 pub use page::{page, state, Given, Page, Section, State};
 
