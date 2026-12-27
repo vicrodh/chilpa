@@ -233,6 +233,7 @@ pub use folders::audio_files_in;
 pub use quality::{Quality, Tier};
 pub use scrobble::ScrobbleStatus;
 use chilpa_models::{AudioQuality, SourceId, TrackRef};
+use plays::Relaunch;
 use std::path::PathBuf;
 
 /// What a frontend asks Chilpa for.
@@ -480,6 +481,9 @@ struct InProgress {
     server_mark: Option<u8>,
     /// It was counted on its server already.
     server_counted: bool,
+    /// The listener left the track with a Next as its player went away: it
+    /// is written as one the player went on from, and picked up nowhere.
+    left_with_next: bool,
 }
 
 /// A playlist, ready to show.
@@ -778,18 +782,6 @@ pub struct Chilpa {
     grouping: album_versions::Writes,
     /// Queue entries this run found it cannot play (`queue/unavailable.rs`).
     unavailable: queue::unavailable::State,
-}
-
-/// Why the player was told to stop, when it was us who told it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Relaunch {
-    /// Another track of the same queue: going back is the case. The one that
-    /// was interrupted is a skip, because somebody chose to leave it.
-    Track,
-    /// The same track, on another output. Nobody skipped anything: the music
-    /// is where it was and it is coming out somewhere else, so the
-    /// interrupted stretch is dropped rather than logged as its own listen.
-    Output,
 }
 
 impl Default for Chilpa {
@@ -1284,6 +1276,9 @@ impl Chilpa {
 
     /// Skips to the next track in the queue.
     pub fn next_track(&mut self) {
+        // The track it is asked from is the one that plays, which the
+        // window may not have heard of yet.
+        self.catch_up();
         // A play waiting for a listing does not go on after a Next.
         self.wish_to_move(self.track_after());
         if self.casting.active() { self.cast_next(false); return; }

@@ -27,6 +27,14 @@ impl crate::plays::ledger::Heard for crate::InProgress {
     fn set_frames(&mut self, frames: u64) {
         self.played_frames = frames;
     }
+
+    fn leave_with_next(&mut self) {
+        self.left_with_next = true;
+    }
+
+    fn left_with_next(&self) -> bool {
+        self.left_with_next
+    }
 }
 
 impl crate::InProgress {

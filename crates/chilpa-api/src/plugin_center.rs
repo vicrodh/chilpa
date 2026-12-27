@@ -296,14 +296,23 @@ impl Chilpa {
     /// to come back to, the paused track is stopped. What sounds is left
     /// alone: the update then asks for a pause.
     pub(crate) fn release_paused_play(&mut self) {
-        if self.casting.active() || !(self.now.playing && self.now.paused) || self.player.is_none() { return; }
+        if self.casting.active() || self.player.is_none() { return; }
+        // What it said unread may be the start of the track a Next went to,
+        // or how it ended.
+        self.catch_up();
+        if !(self.now.playing && self.now.paused) { return; }
         if self.queue.is_empty() { self.halt(); return; }
         self.keep_place(true);
-        let kept = std::mem::take(&mut self.now);
-        let seconds = kept.seconds.max(0.0);
+        let ahead = self.leave_for_next();
+        // It leaves the window before its player closes: nothing it says
+        // from here on is about the queue, which goes on after this with its
+        // mark to stop and its sleep timer.
+        self.reset_channel_consent();
+        self.plays.retire(crate::plays::Fate::Stopped);
         self.retire_player(crate::plays::Leaving::Drained);
-        self.now = crate::NowPlaying { playing: true, paused: true, seconds, ..kept };
-        self.restored_at = Some(seconds);
+        if let Some(ahead) = ahead { self.wait_at(ahead); return; }
+        self.now.seconds = self.now.seconds.max(0.0);
+        self.restored_at = Some(self.now.seconds);
     }
     /// Advances pending plugin work and returns a document only after a visible change.
     /// Keep the returned revision with the receiving view and pass `None` on its first read.
@@ -988,6 +997,32 @@ mod tests {
         assert_eq!(received.try_recv().unwrap().0, "install_native");
         api.poll();
         assert!(!api.plugin_center.as_ref().unwrap().playback.load(Ordering::Acquire));
+    }
+    #[test]
+    fn a_next_asked_before_an_update_is_the_track_play_starts_after_it() {
+        let temporary = tempfile::tempdir().unwrap();
+        let path = silent_track(temporary.path()).to_string_lossy().into_owned();
+        let second = temporary.path().join("second.wav").to_string_lossy().into_owned();
+        std::fs::copy(&path, &second).unwrap();
+        let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+        let (center, received) = quiet_center(false);
+        api.plugin_center = Some(center);
+        api.choose_output("file:capture");
+        api.replace_queue(vec![path.clone(), second.clone()]);
+        api.player = Some(chilpa_core::spawn_player());
+        let paths = api.queue.iter().map(PathBuf::from).collect();
+        let spec = chilpa_core::launch::LaunchSpec { paths, device: "file:capture".into(), paused: true, ..Default::default() };
+        api.launch(spec, 0, crate::Relaunch::Track);
+        (api.now.playing, api.now.paused, api.now.path, api.now.seconds) = (true, true, path, 0.05);
+        api.next_track();
+        api.plugin_center_command("install_native", r#"{"id":"app.test.native","repository":"native"}"#);
+        assert_eq!(received.try_recv().unwrap().0, "install_native", "the update went ahead");
+        assert!(api.plays.is_empty() && api.player.is_none());
+        assert_eq!((api.now.index, api.now.path.as_str(), api.now.seconds), (1, second.as_str(), 0.0));
+        assert!(api.now.playing && api.now.paused);
+        api.set_paused(false);
+        assert_eq!(api.plays.current().expect("Play starts it").from, 1);
+        api.stop();
     }
     #[test]
     fn something_that_sounds_still_holds_the_update() {

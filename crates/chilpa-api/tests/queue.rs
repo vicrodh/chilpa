@@ -1326,11 +1326,13 @@ fn a_run_of_skips_in_a_very_long_queue_is_read_without_walking_it() {
     let dir = folder("skip-long");
     other_library(&dir);
     english();
+    // At full speed the track is over, and the run passed, between two looks.
+    let _realtime = Realtime::on();
     let good = wave(&dir, "good.wav", 4_410).display().to_string();
     // The run stands at the end, behind the one track that plays.
     let first = ROWS - SKIPS - 1;
     let mut paths = vec![good; first];
-    paths.push(wave(&dir, "first.wav", 4_410).display().to_string());
+    paths.push(wave(&dir, "first.wav", 44_100).display().to_string());
     paths.extend((0..SKIPS).map(|n| garbage_file(&dir, &format!("bad-{n:04}.wav")).display().to_string()));
     assert_eq!(paths.len(), ROWS);
 

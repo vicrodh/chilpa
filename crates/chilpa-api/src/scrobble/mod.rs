@@ -410,7 +410,7 @@ mod tests {
         api.plays.get_mut(play).unwrap().ledger.open(1, crate::InProgress {
             context: Default::default(), path: "x".into(), carried_ms: 0, started_at: play as i64,
             sample_rate_hz: 44_100, bit_depth: None, bit_perfect: false, duration_ms: 0,
-            played_frames: 0, listen: Some(listen.clone()), scrobbled: false, server_mark: None, server_counted: false,
+            played_frames: 0, listen: Some(listen.clone()), scrobbled: false, server_mark: None, server_counted: false, left_with_next: false,
         });
         // A queue an earlier test left in the profile is restored paused.
         api.now.playing = true;
@@ -472,7 +472,7 @@ mod tests {
         let mut listen = crate::InProgress {
             context: Default::default(), path: "x".into(), carried_ms: 89_000, started_at: 1_764_000_000,
             sample_rate_hz: 0, bit_depth: None, bit_perfect: false, duration_ms: 180_000,
-            played_frames: 5_000_000, listen: None, scrobbled: false, server_mark: None, server_counted: false,
+            played_frames: 5_000_000, listen: None, scrobbled: false, server_mark: None, server_counted: false, left_with_next: false,
         };
         assert_eq!(listen.heard_ms(), 89_000, "frames at an unknown rate are no time");
         if_heard(None, &mut listen);

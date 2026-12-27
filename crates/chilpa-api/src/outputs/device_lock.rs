@@ -280,7 +280,10 @@ impl Chilpa {
         chilpa_core::trace_playback("facade", "output_fell_back", format_args!("failed={failed:?} to={to:?}"));
         let said = self.stand_in_notice(&label);
         let start_at = (self.now.index == from && self.now.seconds > 0.0).then(|| std::time::Duration::from_secs_f64(self.now.seconds));
-        self.spawn_from(from, &to, false, start_at, crate::Relaunch::Track);
+        // Another output may open what this one would not. A play that was
+        // paused goes on paused, and a listen on its way goes with it.
+        self.new_unavailable_run();
+        self.spawn_from(from, &to, false, start_at, crate::Relaunch::Ahead);
         if !self.now.playing {
             return false;
         }

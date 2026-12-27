@@ -1051,6 +1051,194 @@ fn a_waiting_play_moves_to_the_output_the_user_chooses() {
     api.stop();
 }
 
+/// The play in front of the window fails to open its output, which no
+/// machine has, and the window reads it.
+fn failed_there(api: &mut crate::Chilpa) {
+    failed_unread(api);
+    api.read_player_events();
+}
+
+/// The same, with the window not having read it.
+fn failed_unread(api: &crate::Chilpa) {
+    assert!(wait_until(|| api.current_launch().is_some_and(|launch| launch.ended()), Duration::from_secs(10)), "an output no machine has opened");
+    // It counts as ended a moment before the word is on its way.
+    std::thread::sleep(Duration::from_millis(50));
+}
+
+/// Two tracks asked for on the DAC, which was unplugged with no listing
+/// made since, and a Next pressed as the first one opened, if `next`. The
+/// output fails, and the play waits for the listing asked then.
+fn waiting_after_a_next(folder: &tempfile::TempDir, next: bool, paused: bool) -> crate::Chilpa {
+    let (mut api, held) = machine(&[MAC_HDMI, MAC_SPEAKERS, MAC_DAC], 0);
+    chosen_and_settled(&mut api, MAC_DAC);
+    *held.lock().unwrap() = vec![MAC_HDMI, MAC_SPEAKERS];
+    let rows = ["a.flac", "b.flac"].map(|name| {
+        let path = folder.path().join(name);
+        std::fs::write(&path, b"not audio").unwrap();
+        path.display().to_string()
+    });
+    api.replace_queue(rows.to_vec());
+    api.spawn(0, MAC_DAC.0, false);
+    api.now.seconds = 3.0;
+    api.set_paused(paused);
+    if next { api.skip_awaited(); }
+    failed_there(&mut api);
+    assert!(!api.now.playing && api.routing.awaiting().is_some(), "the play is not waiting for a listing");
+    api
+}
+
+#[test]
+fn a_waiting_play_and_its_next_go_to_each_output_chosen() {
+    if !own("a_waiting_play_and_its_next_go_to_each_output_chosen") {
+        return;
+    }
+    for (next, at, second) in [(true, 1, 0.0), (false, 0, 3.0)] {
+        let folder = tempfile::tempdir().unwrap();
+        let mut api = waiting_after_a_next(&folder, next, false);
+        assert_eq!((api.now.index, api.now.seconds), (at, second), "next={next}: it waits at the track asked for");
+        for output in [MAC_SPEAKERS, MAC_HDMI] {
+            api.use_output_as_chosen(output.0);
+            assert_eq!(api.plays.current().expect("it goes on").from, at, "next={next} on {}", output.0);
+            assert_eq!((api.now.index, api.now.path.as_str(), api.now.seconds), (at, api.queue[at].as_str(), second), "next={next} on {}", output.0);
+            assert_eq!(in_use(&mut api), output.0);
+        }
+        api.stop();
+    }
+}
+
+#[test]
+fn a_paused_play_whose_output_is_gone_goes_on_paused_at_its_next() {
+    if !own("a_paused_play_whose_output_is_gone_goes_on_paused_at_its_next") {
+        return;
+    }
+    for (next, at) in [(true, 1), (false, 0)] {
+        let folder = tempfile::tempdir().unwrap();
+        let mut api = waiting_after_a_next(&folder, next, true);
+        assert!(polled_until(&mut api, |api| api.now.playing, Duration::from_secs(5)), "next={next}: it stayed stopped");
+        assert_eq!(in_use(&mut api), MAC_HDMI.0, "next={next}");
+        assert_eq!((api.plays.current().unwrap().from, api.now.index), (at, at), "next={next}");
+        assert!(api.now.paused && api.player.as_ref().unwrap().is_paused(), "next={next}: nobody asked it to sound");
+        api.stop();
+    }
+}
+
+/// The output failed a moment before another was chosen, or a receiver, and
+/// the window had not read it: the play goes on there, as it would have had
+/// it been read after.
+#[test]
+fn a_play_whose_output_failed_unread_goes_on_where_it_is_sent() {
+    if !own("a_play_whose_output_failed_unread_goes_on_where_it_is_sent") {
+        return;
+    }
+    // With its output still listed, gone from the list, and to a receiver.
+    for (listed, receiver) in [(true, false), (false, false), (true, true)] {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("a.flac");
+        std::fs::write(&path, b"not audio").unwrap();
+        let (mut api, held) = machine(&[MAC_HDMI, MAC_SPEAKERS, MAC_DAC], 0);
+        chosen_and_settled(&mut api, MAC_DAC);
+        api.replace_queue(vec![path.display().to_string()]);
+        api.spawn(0, MAC_DAC.0, false);
+        api.now.seconds = 3.0;
+        failed_unread(&api);
+        if !listed {
+            *held.lock().unwrap() = vec![MAC_HDMI, MAC_SPEAKERS];
+            assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some());
+        }
+        if receiver {
+            let address = std::net::SocketAddr::from(([127, 0, 0, 1], 9));
+            api.cast_connect_device(chilpa_cast::Device { id: "silent".into(), name: "Silent".into(), model: "Silent".into(), kind: chilpa_cast::Kind::Dlna, address, description: String::new() });
+            assert!(api.casting.loading() && api.now.playing, "the receiver was asked for nothing");
+        } else {
+            api.move_output(MAC_SPEAKERS.0, false);
+            assert!(api.plays.current().is_some() && api.now.playing, "listed={listed}: the play stopped");
+            assert_eq!(in_use(&mut api), MAC_SPEAKERS.0);
+            assert!(api.routing.awaiting().is_none(), "nothing else starts it");
+        }
+        assert_eq!(api.now.seconds, 3.0, "listed={listed} receiver={receiver}");
+        assert!(!api.now.error.contains("open"), "{}", api.now.error);
+        api.stop();
+    }
+}
+
+/// The device left as its play failed, which the window had not read: the
+/// play waits paused where it was, as one that failed before it left.
+#[test]
+fn a_play_that_failed_unread_as_its_device_left_is_kept_paused() {
+    if !own("a_play_that_failed_unread_as_its_device_left_is_kept_paused") {
+        return;
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("a.flac");
+    std::fs::write(&path, b"not audio").unwrap();
+    let (mut api, _held) = machine(&[MAC_HDMI, MAC_SPEAKERS, MAC_DAC], 0);
+    chosen_and_settled(&mut api, MAC_DAC);
+    api.replace_queue(vec![path.display().to_string()]);
+    api.spawn(0, MAC_DAC.0, false);
+    api.now.seconds = 3.0;
+    failed_unread(&api);
+    api.hold_for_switch(true);
+    assert!(api.now.playing && api.now.paused, "the play was lost");
+    assert_eq!(api.now.seconds, 3.0);
+    api.stop();
+}
+
+/// A track heard at one output, moved to one that does not open, and gone
+/// on elsewhere from there is one listen with all of its time.
+#[test]
+fn a_track_moved_to_an_output_that_fails_goes_on_elsewhere_as_one_listen() {
+    use chilpa_core::{attempts::How, player::PlayerEvent};
+    if !own("a_track_moved_to_an_output_that_fails_goes_on_elsewhere_as_one_listen") {
+        return;
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("moved.flac");
+    std::fs::write(&path, b"not audio").unwrap();
+    let (mut api, held) = machine(&[MAC_SPEAKERS, MAC_DAC], 0);
+    chosen_and_settled(&mut api, MAC_SPEAKERS);
+    api.replace_queue(vec![path.display().to_string()]);
+    api.launched(7_101, 0, crate::Relaunch::Track);
+    let face = api.face_of(7_101, &path, None, None);
+    api.listen_started(7_101, 1, &path, None, &face, 44_100, Some(16), false, Some(44_100 * 60), true);
+    api.plays.get_mut(7_101).unwrap().started = true;
+    api.apply_player_event(7_101, PlayerEvent::Progress { frames: 88_200, played: 88_200 }, &mut false);
+    (api.now.path, api.now.playing, api.now.seconds) = (path.display().to_string(), true, 2.0);
+    *held.lock().unwrap() = vec![MAC_SPEAKERS];
+    assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some());
+    // To the DAC, which is gone: it goes back to the speakers.
+    api.spawn_from(0, MAC_DAC.0, false, Some(Duration::from_secs(2)), crate::Relaunch::Output);
+    api.apply_player_event(7_101, PlayerEvent::Closed { attempt: 1, index: 0, heard: 88_200, how: How::Stopped, processed: false }, &mut false);
+    api.apply_player_event(7_101, PlayerEvent::Stopped { frames: 88_200 }, &mut false);
+    failed_there(&mut api);
+    assert_eq!(in_use(&mut api), MAC_SPEAKERS.0);
+    let last = api.plays.current().expect("it goes on").id;
+    assert_eq!(api.now.seconds, 2.0);
+    // Heard there for another two seconds, to its end.
+    let face = api.face_of(last, &path, None, None);
+    api.listen_started(last, 1, &path, None, &face, 44_100, Some(16), false, Some(44_100 * 60), true);
+    api.apply_player_event(last, PlayerEvent::Closed { attempt: 1, index: 0, heard: 88_200, how: How::Completed, processed: false }, &mut false);
+    let written = api.listening_summary(&Default::default()).unwrap();
+    assert_eq!((written.events, written.skips, written.listened_ms), (1, 0, 4_000), "{written:?}");
+    api.stop();
+}
+
+/// Going on elsewhere starts the count of what cannot be played again: a
+/// track that would not open at the output that failed is tried at this one.
+#[test]
+fn going_on_elsewhere_leaves_no_track_out_for_what_failed_before() {
+    if !own("going_on_elsewhere_leaves_no_track_out_for_what_failed_before") {
+        return;
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let mut api = waiting_after_a_next(&folder, false, false);
+    let second = api.queue[1].clone();
+    api.player_skipped(1, std::path::Path::new(&second), "it would not open".into());
+    assert!(api.marked_at(1));
+    assert!(polled_until(&mut api, |api| api.now.playing, Duration::from_secs(5)));
+    assert!(!api.marked_at(1), "it is asked for again");
+    api.stop();
+}
+
 #[test]
 fn a_waiting_play_starts_nothing_once_the_queue_is_replaced() {
     // 5b M-3, 5a M-1.

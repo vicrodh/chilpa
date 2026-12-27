@@ -340,15 +340,15 @@ impl Chilpa {
         // the artwork and the position for the moment the new device takes to
         // open, and there is nothing to tell somebody in that blink. Every
         // other relaunch really is a different track and starts from nothing.
+        // Moved while paused, it stays paused where it went.
+        let paused = why != Relaunch::Track && self.now.paused;
         self.now = if why == Relaunch::Output {
             NowPlaying { playing: true, queue_len: total, ..std::mem::take(&mut self.now) }
         } else {
-            NowPlaying { path: self.queue[from].clone(), index: from, seconds: start_at.map_or(0.0, |at| at.as_secs_f64()), playing: true, queue_len: total, ..NowPlaying::default() }
+            NowPlaying { path: self.queue[from].clone(), index: from, seconds: start_at.map_or(0.0, |at| at.as_secs_f64()), playing: true, paused, queue_len: total, ..NowPlaying::default() }
         };
         // A locked output that is gone is said once what is shown is reset.
         if !said.is_empty() { self.now.error = said; }
-        // Moved while paused, it stays paused where it went.
-        let paused = why == Relaunch::Output && self.now.paused;
         chilpa_core::trace_playback(
             "facade",
             "launch_submitted",
@@ -375,6 +375,20 @@ impl Chilpa {
         // Only the play in front of the window can be moved: one that is on
         // its way out, for another queue or a stop, is not picked up again.
         if self.plays.current().is_none() || self.queue.is_empty() {
+            return;
+        }
+        self.catch_up();
+        // Read only now, a failure of the output being left stops nothing,
+        // and a queue that ended has nothing to move.
+        if self.plays.current().is_none() {
+            if self.routing.failed_on().is_none() { return; }
+            self.now.error.clear();
+        }
+        // A Next the player had not answered went with the play it was asked
+        // through: the track it goes to starts at the new output, not the
+        // one the listener left.
+        if let Some(ahead) = self.leave_for_next() {
+            self.spawn_from(ahead, device, bit_perfect, None, Relaunch::Ahead);
             return;
         }
         let at = std::time::Duration::from_secs_f64(self.now.seconds.max(0.0));

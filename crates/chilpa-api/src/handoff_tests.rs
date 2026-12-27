@@ -14,6 +14,8 @@ use crate::listening::{ListenFilter, ListenMetrics};
 use crate::plays::{Fate, Replaced};
 use crate::{Chilpa, InProgress, Relaunch, Repeat};
 
+mod next_tests;
+
 const RATE: u32 = 44_100;
 
 /// A facade with a queue in front of it and nothing playing.
@@ -65,6 +67,7 @@ fn open(api: &mut Chilpa, play: u64, path: &str, started_at: i64) {
         scrobbled: false,
         server_mark: None,
         server_counted: false,
+        left_with_next: false,
     };
     let play = api.plays.get_mut(play).unwrap();
     play.started = true;
