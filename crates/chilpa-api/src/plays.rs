@@ -84,9 +84,6 @@ pub(crate) struct Play {
     /// after they asked sends audio out, or starts paused. A track the
     /// player starts and then skips for a Next it took late never sounds.
     pub waiting: bool,
-    /// How many times the listener asked for the next track and no track it
-    /// went to is known of: an output that changes now starts that far on.
-    pub ahead: usize,
     /// Whether a track of it started in front of the window since the
     /// listener last asked: audio before that is the track they left.
     pub fresh: bool,
@@ -131,14 +128,7 @@ impl Plays {
         if let Some(play) = self.current_mut() {
             play.waiting = true;
             play.fresh = false;
-            play.ahead += 1;
         }
-    }
-
-    /// How many tracks on the listener asked to be, past the one in front of
-    /// the window.
-    pub fn ahead(&self) -> usize {
-        self.current().map_or(0, |play| play.ahead)
     }
 
     /// Whether the play in front of the window waits for audio the listener
@@ -178,7 +168,7 @@ impl Plays {
 
     /// A launch went out: it is the play in front of the window.
     pub fn push(&mut self, id: u64, from: usize, epoch: u64, cards: Cards) {
-        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, ahead: 0, fresh: false, sounded: false, passed: false, fate: Fate::Current, ledger: Ledger::default(), cards });
+        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, fresh: false, sounded: false, passed: false, fate: Fate::Current, ledger: Ledger::default(), cards });
     }
 
     fn take(&mut self, id: u64) -> Option<Play> {
@@ -196,13 +186,17 @@ impl Chilpa {
     /// play that was in front of the window leaves it for this one.
     pub(crate) fn launched(&mut self, id: u64, from: usize, why: Relaunch) {
         let replaced = match why {
-            Relaunch::Output => Replaced::Output { by: id },
-            Relaunch::Track | Relaunch::Ahead => Replaced::Track,
+            // The track a Next went to may have started there unread: its
+            // listen goes on in this one, and that of the track that was
+            // left is written as this one starts another.
+            Relaunch::Output | Relaunch::Ahead => Replaced::Output { by: id },
+            Relaunch::Track => Replaced::Track,
         };
         self.plays.retire(Fate::Replaced(replaced));
         // The cards in front of the window now are this play's from here on.
         let cards = Cards { search: self.search.playing.clone(), entry: self.sounding_card() };
         self.plays.push(id, from, self.rows.epoch, cards);
+        self.rows.asked = None;
         self.launch_counted();
     }
 

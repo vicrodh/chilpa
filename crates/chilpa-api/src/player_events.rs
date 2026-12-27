@@ -46,9 +46,6 @@ impl Chilpa {
                 if shown {
                     *started = true;
                     if let Some(play) = self.plays.get_mut(id) {
-                        // The first is where the play was launched, and a
-                        // Next asked before it is still to be taken.
-                        if had_started { play.ahead = play.ahead.saturating_sub(1); }
                         play.started = true;
                         play.fresh = true;
                         play.sounded = false;
@@ -56,6 +53,7 @@ impl Chilpa {
                         // Paused, it waits for the listener now.
                         play.waiting &= !paused;
                     }
+                    if self.rows.asked == Some(self.base + index) { self.rows.asked = None; }
                     if let Some(openers) = &self.sources.openers {
                         openers.started(&path.to_string_lossy());
                     }
@@ -89,8 +87,9 @@ impl Chilpa {
                     if let Some(play) = self.plays.get_mut(id) {
                         play.sounded = true;
                         play.waiting &= !play.fresh;
-                        // Two asked as one, or one that found no track.
-                        if !play.waiting { play.ahead = 0; }
+                        // Two asked for may be taken as one, and one be
+                        // dropped with a track that would not open.
+                        if !play.waiting { self.rows.asked = None; }
                     }
                 }
                 if let Some(listen) = self.plays.get_mut(id).and_then(|play| play.ledger.progress(played)) {

@@ -1291,6 +1291,7 @@ impl Chilpa {
     /// plugin reading that track ahead is asked to play it now.
     fn skip_awaited(&mut self) {
         self.plays.skipped();
+        self.keep_asked();
         if let Some(openers) = &self.sources.openers {
             openers.listener_asked(false);
             if let Some(target) = self.skip_target() {
@@ -1355,6 +1356,7 @@ impl Chilpa {
         // what plays leaves the window, and what it says while it unwinds is
         // not about it any more.
         self.plays.retire(plays::Fate::Stopped);
+        self.rows.asked = None;
         self.routing.play_cleared();
         self.now.playing = false; self.now.paused = false;
         self.stop_after = None; self.sleep_until = None;

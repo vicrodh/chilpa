@@ -240,6 +240,11 @@ impl crate::Chilpa {
         // No player to tell (one that failed, or not opened yet): the play
         // is kept paused where it stands all the same.
         if pause || self.now.playing {
+            if let Some(ahead) = self.track_asked_ahead() {
+                self.wait_at(ahead);
+                self.routing.play_cleared();
+                return;
+            }
             let seconds = self.now.seconds.max(0.0);
             self.now.playing = true;
             self.now.paused = true;
