@@ -351,13 +351,16 @@ pub(crate) fn believed_tracks(db: &Connection) -> i64 {
     rows.flatten().filter_map(|s| s.split_whitespace().next().and_then(|n| n.parse::<i64>().ok())).max().unwrap_or(0)
 }
 
+/// How long a connection waits for whoever is writing, unless it says.
+pub(crate) const BUSY: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub fn apply_pragmas(db: &Connection) -> rusqlite::Result<()> {
     db.pragma_update(None, "journal_mode", "WAL")?;
     db.pragma_update(None, "synchronous", "NORMAL")?;
     db.pragma_update(None, "foreign_keys", "ON")?;
     // A wait before giving up: a long scan must not knock over a read
     // from the interface.
-    db.busy_timeout(std::time::Duration::from_secs(5))?;
+    db.busy_timeout(BUSY)?;
     // Room for every statement a scan repeats per file. The default keeps
     // sixteen, and the scan's loop runs more than that, so the ones it
     // needed most were thrown out and compiled again each time.
