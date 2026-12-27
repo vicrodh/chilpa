@@ -38,11 +38,32 @@ struct Shared {
     closing: AtomicBool,
     /// It closed, or the library was still taken then: nothing is written.
     closed: AtomicBool,
+    /// Whether there is a stop to write, when the mark could not be made to
+    /// say so.
+    instead: Mutex<Option<bool>>,
 }
 
 impl Shared {
     fn stops(&self) -> MutexGuard<'_, usize> {
         self.stops.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn instead(&self) -> MutexGuard<'_, Option<bool>> {
+        self.instead.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Whether everything asked for until now is to be paused first.
+    fn stands(&self, mark: &Mark) -> bool {
+        self.instead().unwrap_or_else(|| mark.stands())
+    }
+
+    /// Has the mark say whether there is a stop to write, or remembers it.
+    fn say(&self, mark: &Mark, stop: bool) {
+        let said = if stop { mark.put() } else { mark.lift() };
+        *self.instead() = said.is_err().then_some(stop);
+        if let Err(error) = said {
+            eprintln!("chilpa-sonic: the mark of a stop could not be {}: {error}", if stop { "left" } else { "taken away" });
+        }
     }
 
     /// Writes an entry, after what a mark says.
@@ -52,14 +73,12 @@ impl Shared {
         }
         let library = Library::open_existing_waiting(path, WAIT)?;
         let stopped = matches!(entry, Entry::Stopped);
-        if stopped || mark.stands() {
+        if stopped || self.stands(mark) {
             library.pause_sonic_passes()?;
             // Another stop on its way needs it still.
             let stops = self.stops();
             if *stops == usize::from(stopped) {
-                if let Err(error) = mark.lift() {
-                    eprintln!("chilpa-sonic: the mark of a stop is still there: {error}");
-                }
+                self.say(mark, false);
             }
         }
         match entry {
@@ -73,13 +92,11 @@ impl Shared {
         let mark = Mark::beside(path);
         // Before it waits for anybody.
         if matches!(entry, Entry::Stopped) && path.exists() {
-            if let Err(error) = mark.put() {
-                eprintln!("chilpa-sonic: the mark of a stop could not be left: {error}");
-            }
+            self.say(&mark, true);
         }
         let mut unwritten = before.map_or_else(Vec::new, |thread| thread.join().unwrap_or_default());
         // Without a library there is nothing to hear.
-        let idle = !path.exists() || (matches!(entry, Entry::Look) && !mark.stands());
+        let idle = !path.exists() || (matches!(entry, Entry::Look) && !self.stands(&mark));
         let written = if idle { Ok(()) } else { Turn::new(&|| self.closing.load(Ordering::SeqCst)).keep(|| self.write(path, &mark, &entry)) };
         if written.as_ref().is_err_and(is_taken) {
             self.closed.store(true, Ordering::SeqCst);
@@ -163,7 +180,7 @@ impl Ledger {
 
     /// Whether a stop could not be written in the library yet.
     pub fn is_marked(&self) -> bool {
-        self.path.as_deref().is_some_and(|path| Mark::beside(path).stands())
+        self.path.as_deref().is_some_and(|path| self.shared.stands(&Mark::beside(path)))
     }
 }
 
