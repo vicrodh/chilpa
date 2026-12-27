@@ -157,3 +157,49 @@ fn child(name: &str, profile: &std::path::Path, said: &[(&str, &str)]) {
         .unwrap();
     assert!(output.status.success(), "{}\n{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
 }
+
+/// The collections beside the playlists: absent without Collections, and
+/// with it off until the listener asks.
+#[test]
+fn the_section_is_off_until_asked_for() {
+    const KEY: &str = "navigation.collectionsInSidebar";
+    const NAME: &str = "the_section_is_off_until_asked_for";
+    let Ok(step) = std::env::var("CHILPA_SIDEBAR_STEP") else {
+        let profile = tempfile::tempdir().unwrap();
+        for (step, on) in [("off", "0"), ("on", "1"), ("off again", "0"), ("on again", "1")] {
+            child(NAME, profile.path(), &[("CHILPA_SIDEBAR_STEP", step), ("CHILPA_COLLECTIONS", on)]);
+        }
+        return;
+    };
+    let mut api = chilpa_api::Chilpa::new();
+    let value = |api: &mut chilpa_api::Chilpa| {
+        let rows = api.settings_rows("navigation", &chilpa_api::RowNotes::default()).0;
+        rows.into_iter().find(|row| row.key == KEY).map(|row| row.value)
+    };
+    let found = |api: &mut chilpa_api::Chilpa| (
+        api.settings_find("Collections in the sidebar", 40).iter().any(|found| found.key == KEY),
+        api.command_complete_json("set navigation.coll").contains(KEY),
+        !api.command_line_json(&format!(":set {KEY} true")).contains("error"));
+    match step.as_str() {
+        "off" | "off again" => {
+            assert_eq!((value(&mut api), found(&mut api)), (None, (false, false, false)));
+            assert!(!api.adjust(KEY, "true") && !api.collections_in_sidebar());
+        }
+        "on" => {
+            assert_eq!((value(&mut api), found(&mut api)), (Some("false".into()), (true, true, true)));
+            assert!(!api.collections_in_sidebar(), "naming it changes nothing");
+            assert!(!api.adjust(KEY, "perhaps"));
+            assert!(api.adjust(KEY, "true"));
+            assert_eq!((value(&mut api), api.collections_in_sidebar()), (Some("true".into()), true));
+            assert_eq!(api.sidebar_layout(), DEFAULT.replace("labels", "collections,labels"), "the entry of their page is another thing");
+        }
+        _ => {
+            assert!(api.collections_in_sidebar(), "kept through a run without it");
+            // They are listed in the section of the playlists.
+            assert!(api.adjust("navigation.playlistsInSidebar", "false"));
+            assert_eq!((value(&mut api), api.collections_in_sidebar()), (Some("true".into()), false));
+            assert!(api.adjust("navigation.playlistsInSidebar", "true") && api.collections_in_sidebar());
+            assert!(api.adjust(KEY, "false") && !api.collections_in_sidebar());
+        }
+    }
+}

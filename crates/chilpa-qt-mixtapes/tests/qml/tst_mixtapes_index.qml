@@ -36,8 +36,9 @@ TestCase {
         Navigation.page = ""
         Navigation.selectedId = 0
         Prefs.collectionsOn = true
+        Prefs.collectionsInSidebar = true
     }
-    function cleanup() { Prefs.collectionsOn = false; I18n.choose("en") }
+    function cleanup() { Prefs.collectionsOn = false; Prefs.collectionsInSidebar = false; I18n.choose("en") }
 
     function every(item, ok, found) {
         found = found || []

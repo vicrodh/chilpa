@@ -17,6 +17,8 @@ TitledFlow {
     MixtapeLine { width: Metrics.playlistModalWidth; mixtape: page.road }
     MixtapeLine { width: Metrics.playlistModalWidth; rowIndex: 1; mixtape: ({ name: "Nothing in it", counted: "0 items" }) }
     MixtapeArt {}
+    MixtapeSidebarRow { width: Metrics.sidebarWidth; name: "Road"; active: true }
+    MixtapeBlock { width: Metrics.sidebarWidth }
     MixtapesEmpty { width: Metrics.playlistModalWidth }
     PillButton { text: "Play next…"; onClicked: menu.show(page.road, 0, height, { first: true, last: false }) }
     MixtapeMenu { id: menu }

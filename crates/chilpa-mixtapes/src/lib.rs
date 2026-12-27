@@ -17,6 +17,7 @@ pub mod play;
 pub mod refs;
 pub mod removed;
 pub mod run;
+pub mod sidebar;
 pub mod store;
 mod switch;
 pub mod words;

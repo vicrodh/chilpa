@@ -7,6 +7,7 @@
 use crate::navigation::Screen;
 use crate::settings_rows::SettingsRow;
 use crate::Chilpa;
+use chilpa_mixtapes::sidebar::{asked_for, listed};
 use chilpa_sidebar::{encoded, Layout, Sidebar, PLAYLISTS as PLAYLISTS_ENTRY};
 
 /// The preference: the layout, as `chilpa-sidebar` writes it.
@@ -14,6 +15,8 @@ pub(crate) const KEY: &str = "navigation.sidebar";
 /// Whether the playlists are listed in the sidebar. Turning it off turns
 /// their entry on, and back.
 pub(crate) const PLAYLISTS: &str = "navigation.playlistsInSidebar";
+/// Whether the collections are listed there too, above the playlists.
+pub(crate) use chilpa_mixtapes::sidebar::KEY as COLLECTIONS;
 /// The single switch Devices had before this list.
 const LEGACY_DEVICES: &str = "navigation.devices";
 
@@ -23,6 +26,10 @@ pub(crate) fn current() -> Sidebar {
     let optional = [(Screen::Mixtapes, chilpa_mixtapes::on())];
     Sidebar::with(optional.into_iter().filter(|(_, on)| *on).map(|(screen, _)| screen.name()))
 }
+
+/// A setting of something that is not there in this run: Settings has no row
+/// for it, and nothing finds it.
+pub(crate) fn absent(key: &str) -> bool { key == COLLECTIONS && !chilpa_mixtapes::on() }
 
 /// The layout as kept. Before it was ever kept: every entry in order, with
 /// Devices off when its old switch was.
@@ -74,6 +81,9 @@ impl Chilpa {
             // The only entry shown stays, as anywhere else.
             return !entries.iter().any(|(_, shown)| *shown) || self.keep_layout(&encoded(&entries));
         }
+        if key == COLLECTIONS {
+            return !absent(key) && matches!(value, "true" | "false") && self.remember_preference_checked(key, value).is_ok();
+        }
         key == KEY && current().is_whole(value) && self.keep_layout(value)
     }
 
@@ -81,9 +91,16 @@ impl Chilpa {
         match row.key.as_str() {
             KEY => row.value = self.sidebar_layout(),
             PLAYLISTS => row.value = self.playlists_in_sidebar().to_string(),
+            COLLECTIONS if absent(COLLECTIONS) => row.control.clear(),
+            COLLECTIONS => row.value = asked_for(self.preference(COLLECTIONS).as_deref()).to_string(),
             _ => return false,
         }
         true
+    }
+
+    /// The sidebar lists the collections, in the section of the playlists.
+    pub fn collections_in_sidebar(&self) -> bool {
+        listed(self.preference(COLLECTIONS).as_deref(), self.playlists_in_sidebar())
     }
 
     /// The playlists' page is an entry of the sidebar, and goes by its name.

@@ -2296,6 +2296,9 @@ msgstr ""
 msgid "Collections"
 msgstr ""
 
+msgid "Collections in the sidebar"
+msgstr ""
+
 msgid "Color"
 msgstr "カラー"
 
@@ -5191,6 +5194,9 @@ msgstr "再生時間"
 
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "リストと再生には各ファイル自身のタグを使います。オフにすると、Chilpa は書き込み済みのサイドカーを引き続き読み込みます。"
+
+msgid "Lists your collections above your playlists, while those are in the sidebar."
+msgstr ""
 
 msgid "Lists your playlists, folders and sources in the sidebar. When off, a single Playlists entry opens them on their own page."
 msgstr "プレイリスト、フォルダー、ソースをサイドバーに一覧表示します。オフにすると、「プレイリスト」の項目ひとつから専用ページで開きます。"

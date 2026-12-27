@@ -118,6 +118,7 @@ impl Chilpa {
         for section in crate::settings_schema::SECTIONS {
             for group in section.groups {
                 for setting in group.settings {
+                    if crate::sidebar_entries::absent(setting.key) { continue; }
                     options.push(format!("set {} ", setting.key));
                 }
             }
@@ -185,7 +186,7 @@ impl Chilpa {
                 .iter()
                 .flat_map(|s| s.groups)
                 .flat_map(|g| g.settings)
-                .find(|s| s.key == key);
+                .find(|s| s.key == key && !crate::sidebar_entries::absent(key));
             let Some(setting) = setting else {
                 return Err(chilpa_i18n::t("Unknown preference."));
             };

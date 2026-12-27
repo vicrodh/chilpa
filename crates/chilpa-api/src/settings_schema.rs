@@ -254,6 +254,7 @@ pub const SECTIONS: &[Section] = &[
                 title: Chilpa::mark("Playlists"),
                 settings: &[
                     setting(crate::sidebar_entries::PLAYLISTS, Chilpa::mark("Show playlists in the sidebar"), Chilpa::mark("Lists your playlists, folders and sources in the sidebar. When off, a single Playlists entry opens them on their own page."), Control::Toggle),
+                    setting(crate::sidebar_entries::COLLECTIONS, Chilpa::mark("Collections in the sidebar"), Chilpa::mark("Lists your collections above your playlists, while those are in the sidebar."), Control::Toggle),
                     setting("navigation.playlistArtwork", Chilpa::mark("Playlist artwork in the sidebar"), Chilpa::mark("Use the playlist icon or a cover collage."), Control::Segmented),
                     setting(crate::source_integration::GROUP_PLAYLISTS, Chilpa::mark("Group playlists by source"), Chilpa::mark("Apply the same grouping to every source. Turn this off to show one combined playlist list."), Control::Toggle),
                     setting("navigation.folderColors", Chilpa::mark("Folder colors in the sidebar"), Chilpa::mark("Show each playlist folder in its chosen color."), Control::Toggle),
@@ -506,6 +507,7 @@ impl Chilpa {
         for section in SECTIONS {
             for group in section.groups {
                 for setting in group.settings {
+                    if crate::sidebar_entries::absent(setting.key) { continue; }
                     let title = self.t(setting.title);
                     let description = self.t(setting.description);
                     let place = format!("{} › {}", self.t(section.label), self.t(group.title));

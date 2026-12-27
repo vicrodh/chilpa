@@ -2304,6 +2304,9 @@ msgstr ""
 msgid "Collections"
 msgstr ""
 
+msgid "Collections in the sidebar"
+msgstr ""
+
 msgid "Color"
 msgstr "顏色"
 
@@ -5199,6 +5202,9 @@ msgstr "聆聽時間"
 
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "清單與播放使用每個檔案本身的標籤。關閉時，Chilpa 會繼續讀取已寫入的附屬檔案。"
+
+msgid "Lists your collections above your playlists, while those are in the sidebar."
+msgstr ""
 
 msgid "Lists your playlists, folders and sources in the sidebar. When off, a single Playlists entry opens them on their own page."
 msgstr "在側邊欄列出你的播放清單、資料夾和來源。關閉後，只會有一個「播放清單」項目，點選即可在專屬頁面開啟。"

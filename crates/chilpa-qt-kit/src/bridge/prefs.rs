@@ -37,6 +37,8 @@ pub mod qobject {
         #[qproperty(QString, sidebar)]
         /// The sidebar lists the playlists.
         #[qproperty(bool, playlists_in_sidebar)]
+        /// And the collections with them.
+        #[qproperty(bool, collections_in_sidebar)]
         /// Collections is there: it never changes while Chilpa runs.
         #[qproperty(bool, collections_on)]
         /// Protect my library is on: what writes files or servers is greyed out.
@@ -69,6 +71,7 @@ pub struct PrefsRust {
     ratings: bool,
     sidebar: QString,
     playlists_in_sidebar: bool,
+    collections_in_sidebar: bool,
     collections_on: bool,
     protect_library: bool,
     protected_sidecars: bool,
@@ -88,6 +91,7 @@ impl cxx_qt::Initialize for qobject::Prefs {
         self.as_mut().set_track_composers(crate::app::with(|api| api.track_composers_shown()));
         self.as_mut().set_ratings(crate::app::with(|api| api.ratings_shown()));
         self.as_mut().set_playlists_in_sidebar(crate::app::with(|api| api.playlists_in_sidebar()));
+        self.as_mut().set_collections_in_sidebar(crate::app::with(|api| api.collections_in_sidebar()));
         self.as_mut().set_collections_on(crate::app::with(|api| api.collections_on()));
         self.as_mut().set_sidebar(QString::from(crate::app::with(|api| api.sidebar_layout()).as_str()));
         self.as_mut().set_protect_library(crate::app::with(|api| api.library_protected()));
@@ -114,6 +118,7 @@ pub fn changed() {
                 prefs.as_mut().set_track_composers(crate::app::with(|api| api.track_composers_shown()));
                 prefs.as_mut().set_ratings(crate::app::with(|api| api.ratings_shown()));
                 prefs.as_mut().set_playlists_in_sidebar(crate::app::with(|api| api.playlists_in_sidebar()));
+                prefs.as_mut().set_collections_in_sidebar(crate::app::with(|api| api.collections_in_sidebar()));
                 prefs.as_mut().set_sidebar(QString::from(crate::app::with(|api| api.sidebar_layout()).as_str()));
                 prefs.as_mut().set_protect_library(crate::app::with(|api| api.library_protected()));
                 prefs.as_mut().set_protected_sidecars(crate::app::with(|api| api.protected_sidecars()));

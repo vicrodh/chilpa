@@ -2299,6 +2299,9 @@ msgstr ""
 msgid "Collections"
 msgstr ""
 
+msgid "Collections in the sidebar"
+msgstr ""
+
 msgid "Color"
 msgstr ""
 
@@ -5200,6 +5203,9 @@ msgid "Listening time"
 msgstr ""
 
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
+msgstr ""
+
+msgid "Lists your collections above your playlists, while those are in the sidebar."
 msgstr ""
 
 msgid "Lists your playlists, folders and sources in the sidebar. When off, a single Playlists entry opens them on their own page."
