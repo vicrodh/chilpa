@@ -12,6 +12,8 @@ Menu {
     // Where that page is open already, there is nothing to open.
     property bool onItsPage: false
     property var place: ({})
+    // What it was asked from can be over the page.
+    signal pageOpened()
 
     // `place` says where it stands in the listener's own order, as { first,
     // last }; without it the menu does not move it. Where some are out of
@@ -48,7 +50,7 @@ Menu {
     onChosen: index => {
         const act = entries[index].act
         switch (act) {
-        case "open": Navigation.go("collection", mixtape.id); break
+        case "open": Navigation.go("collection", mixtape.id); pageOpened(); break
         case "edit": Mixtapes.editAsked(mixtape.id); break
         case "visible": change({ do: "visible", visible: !mixtape.visible }); break
         case "up": change({ do: "move", step: place.up || -1 }); break

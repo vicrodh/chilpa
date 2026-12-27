@@ -102,6 +102,23 @@ TestCase {
         compare(Mixtapes.noted, [], "and nothing is asked for")
     }
 
+    // The sidebar is there before the library is, while an update of it runs
+    // under the startup's cover. Only the library says when that is over.
+    function test_a_read_that_failed_is_done_again_once_the_library_changes() {
+        Mixtapes.unread = "the library is not open"
+        const sidebar = sidebarWith([road])
+        compare([Mixtapes.tally.catalog, names(sidebar).length], [1, 0])
+        Library.rev++
+        compare(Mixtapes.tally.catalog, 2, "still not there")
+        Mixtapes.unread = ""
+        Library.rev++
+        tryVerify(() => names(sidebar).join() === "Road", 1000, "it is listed")
+        compare(Mixtapes.tally.catalog, 3)
+        Library.rev++
+        wait(20)
+        compare(Mixtapes.tally.catalog, 3, "a good read is not repeated")
+    }
+
     function test_out_of_sight_it_reads_nothing() {
         SettingsModel.keep("ui.playlists.collapsed", "true")
         const sidebar = sidebarWith([road])
@@ -210,6 +227,22 @@ TestCase {
         compare(sidebar.least, Metrics.button24 + Metrics.gap6 + Metrics.playlistFilter)
     }
 
+    // What it needs moves the pages above, and with them the filter.
+    function test_the_filter_stays_put_while_it_is_typed_in_data() { return [{ tag: "alone", smart: 0 }, { tag: "with smart playlists", smart: 3 }] }
+    function test_the_filter_stays_put_while_it_is_typed_in(data) {
+        SmartLists.lists = Array.from({ length: data.smart }, (_, at) => ({ id: at + 1, name: "Smart " + at, description: "", visible: true, mode: "", rules: [], bounds: [], error: "" }))
+        SmartLists.rev++
+        const sidebar = sidebarWith([road, cafe]), least = sidebar.least, field = Array.from(sidebar.children).find(child => child.placeholder === "Filter playlists")
+        verify(least > Metrics.button24 + Metrics.gap6 + Metrics.playlistFilter)
+        for (const typed of ["road", "smart", "nothing like it", ""]) {
+            field.text = typed
+            waitForPolish(test.Window.window)
+            compare(sidebar.least, least, "with \"" + typed + "\"")
+        }
+        Mixtapes.keep([tucked])
+        compare(sidebar.least, Metrics.button24 + Metrics.gap6 + Metrics.playlistFilter, "and those hidden need nothing")
+    }
+
     // With a playlist or two and no smart ones, the collections take what is
     // left empty under them.
     function test_the_room_the_playlists_do_not_need_is_not_left_empty() {
@@ -292,6 +325,18 @@ TestCase {
         tryVerify(() => rows.itemAtIndex(0) !== null)
         rows.itemAtIndex(0).opened()
         compare([Navigation.page, Navigation.selectedId], ["collection", 1])
+        tryCompare(flyout, "opened", false)
+        // And so does "Open" in the menu of one.
+        Navigation.page = ""
+        flyout.open()
+        tryCompare(flyout, "opened", true)
+        const second = () => findChild(flyout.contentItem, "mixtapeRows")?.itemAtIndex(1)
+        tryVerify(() => !!second())
+        second().menuAsked(1, 1)
+        const menu = findChild(flyout.contentItem, "mixtapeMenu")
+        tryCompare(menu, "opened", true)
+        menu.chosen(menu.entries.findIndex(entry => entry.act === "open"))
+        compare([Navigation.page, Navigation.selectedId], ["collection", 2])
         tryCompare(flyout, "opened", false)
     }
 }

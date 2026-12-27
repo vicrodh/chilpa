@@ -17,8 +17,8 @@ Item {
     // The header's flyout shows the same section, which does not fold there.
     property bool collapsible: true
     // The least it needs open: its head and the filter under it, and with
-    // collections above the playlists, a row of each list.
-    readonly property real least: head.height + Metrics.gap6 + Metrics.playlistFilter + (mixtapes.showing ? (Metrics.button24 + Metrics.playlistRowHeight + Metrics.gap16) * (smart.showing ? 2 : 1) + Metrics.gap6 + Metrics.playlistRowHeight : 0) // derived: the head, a gap and the filter, and each list with its label
+    // collections above the playlists, a row of each list, filtered or not.
+    readonly property real least: head.height + Metrics.gap6 + Metrics.playlistFilter + (mixtapes.holds ? (Metrics.button24 + Metrics.playlistRowHeight + Metrics.gap16) * (smart.item?.lists.some(list => list.visible) ? 2 : 1) + Metrics.gap6 + Metrics.playlistRowHeight : 0) // derived: the head, a gap and the filter, and each list with its label
     property bool folded: collapsible && SettingsModel.kept("ui.playlists.collapsed") === "true"
     function fold(value) { folded = value; SettingsModel.keep("ui.playlists.collapsed", String(value)) }
     function clearFilter() { filter.text = "" }

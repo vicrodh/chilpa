@@ -25,12 +25,17 @@ Column {
     // Read as it comes and when one is written, and not otherwise. What could
     // not be read again leaves what was there: the page says why.
     property var all: []
+    property bool unread: false
     function read() {
         const said = JSON.parse(Mixtapes.catalog(Mixtapes.rev) || "{}")
-        if (!said.error) all = said.collections || []
+        unread = !!said.error
+        if (!unread) all = said.collections || []
     }
     Component.onCompleted: read()
     Connections { target: Mixtapes; function onRevChanged() { block.read() } }
+    // The sidebar can come before the library does, while an update of it
+    // runs: no collection is written then, and only the library says it ended.
+    Connections { target: Library; function onRevChanged() { if (block.unread) block.read() } }
 
     readonly property var listed: all.filter(mixtape => mixtape.visible)
     readonly property var shown: {
@@ -58,7 +63,7 @@ Column {
         id: label
         width: parent.width
         height: Metrics.button24
-        MixtapeMenu { id: actions }
+        MixtapeMenu { id: actions; onPageOpened: block.listOpened() }
         Text {
             x: Metrics.navItemPadding
             anchors.verticalCenter: parent.verticalCenter

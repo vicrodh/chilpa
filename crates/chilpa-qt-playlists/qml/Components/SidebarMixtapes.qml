@@ -12,6 +12,8 @@ Loader {
     property real room: 0
     property real spare: 0
     readonly property bool showing: !!item && item.shown.length > 0
+    // There are some, whatever the filter leaves of them.
+    readonly property bool holds: !!item && item.listed.length > 0
     readonly property real taken: showing ? height + Metrics.gap6 : 0 // derived: the block and its gap
     signal listOpened()
 
