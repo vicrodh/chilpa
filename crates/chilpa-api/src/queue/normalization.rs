@@ -181,6 +181,11 @@ mod tests {
     fn automatic_asks_for_the_track_that_starts_next_not_the_one_that_played() {
         use crate::queue_origin::QueueOrigin;
         let mut app = Chilpa::new();
+        // The tests of a process share a profile: the session an earlier one
+        // left there is restored, with an order and rows of its own.
+        app.listen = Default::default();
+        app.removed = Vec::new();
+        (app.shuffle, app.mix, app.repeat) = (false, false, crate::Repeat::Off);
         let from = |screen: &str| Some(QueueOrigin { screen: screen.into(), ..Default::default() });
         app.queue = vec!["a1".into(), "a2".into(), "p1".into()];
         app.queue_origins = vec![from("album"), from("album"), from("playlist")];
