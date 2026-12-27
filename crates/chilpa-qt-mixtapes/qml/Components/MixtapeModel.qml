@@ -8,6 +8,13 @@ import "../Theme/MixtapeItems.js" as MixtapeItems
 KeyedModel {
     id: rows
     function follow(next) {
+        // From nothing there is nobody to stay or to move.
+        if (count > 0) patch(next)
+        items = next
+        reconcile()
+        pending.stop()
+    }
+    function patch(next) {
         const wanted = new Set(next.map(item => String(item.id)))
         const now = Array.from({ length: count }, (_, at) => get(at).key)
         for (let end = now.length; end > 0; end--) {
@@ -35,8 +42,5 @@ KeyedModel {
             now.splice(to, 0, key)
             before = to
         }
-        items = next
-        reconcile()
-        pending.stop()
     }
 }

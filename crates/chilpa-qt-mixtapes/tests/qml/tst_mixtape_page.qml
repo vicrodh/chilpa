@@ -234,6 +234,13 @@ TestCase {
     }
 
     Component { id: modelOf; MixtapeModel {} }
+    // From nothing there is nothing to compare each one with.
+    function test_laying_them_all_reads_each_once() {
+        let read = 0
+        const model = createTemporaryObject(modelOf, test)
+        model.follow(Array.from({ length: 1000 }, (_, at) => ({ id: at + 1, toJSON: () => { read++; return at } })))
+        compare([model.count, model.get(999).key, read], [1000, "1000", 1000])
+    }
     function test_a_change_leaves_the_order_it_was_given() {
         let seed = 7, operations = 0
         const any = most => { seed = (seed * 48271) % 2147483647; return seed % most }
