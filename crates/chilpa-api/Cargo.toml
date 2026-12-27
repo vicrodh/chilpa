@@ -79,7 +79,6 @@ rav1d = { version = "1.1", default-features = false, features = ["bitdepth_8", "
 # A new server's instance id, which nobody can guess.
 rand = "0.10"
 tempfile = "3"
-sha1 = "0.10"
 # The signature the Audioscrobbler API asks for; the build chilpa-servers has.
 md-5 = "0.10"
 sha2 = "0.10"
@@ -102,6 +101,8 @@ chilpa-audio.workspace = true
 # The test plugins are written in wasm text, so no separate toolchain is
 # needed.
 wat = "1"
+# The checksum of the packages a test catalog offers.
+sha1 = "0.10"
 chilpa-library.workspace = true
 # The reader of a stream's windows, for the gate's test with a real stream.
 chilpa-stream.workspace = true

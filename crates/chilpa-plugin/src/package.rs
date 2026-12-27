@@ -1,6 +1,7 @@
-//! Verified downloads stay outside the installed plugin tree until reviewed.
+//! A plugin package on its way in: checked, then unpacked. Verified
+//! downloads stay outside the installed plugin tree until reviewed.
 
-use chilpa_plugin::catalog::Digest;
+use crate::catalog::Digest;
 use sha2::{Digest as _, Sha256};
 use std::{collections::BTreeSet, io::{Cursor, Read, Write}, path::{Path, PathBuf}};
 
@@ -36,7 +37,7 @@ impl StagedPackage {
 
     /// Release archives may have a wrapper folder. Exactly one complete
     /// extension is accepted; unrelated metadata cannot select its code.
-    pub fn extension(&self) -> Result<(PathBuf, chilpa_plugin::extension::ExtensionMetadata), String> {
+    pub fn extension(&self) -> Result<(PathBuf, crate::extension::ExtensionMetadata), String> {
         let mut roots = self.files.iter().filter(|path| path.file_name().is_some_and(|name| name == "install.xml"))
             .filter_map(|path| path.parent())
             .filter(|parent| self.files.contains(&parent.join("Plugin.pm")));
@@ -46,7 +47,7 @@ impl StagedPackage {
         let file = std::fs::File::open(root.join("install.xml")).map_err(|_| "The extension metadata could not be read.")?;
         let mut bytes = Vec::new();
         file.take(1024 * 1024 + 1).read_to_end(&mut bytes).map_err(|_| "The extension metadata could not be read.")?;
-        let metadata = chilpa_plugin::extension::ExtensionMetadata::read(&bytes)?;
+        let metadata = crate::extension::ExtensionMetadata::read(&bytes)?;
         Ok((root, metadata))
     }
 
@@ -119,7 +120,7 @@ impl StagedPackage {
     }
 }
 
-pub(crate) fn portable_path(name: &str) -> Result<PathBuf, String> {
+pub fn portable_path(name: &str) -> Result<PathBuf, String> {
     let invalid = || "The package contains an unsafe or nonportable path.".to_string();
     if name.len() > 1024 || name.contains(['\\', ':', '\0']) { return Err(invalid()); }
     let name = name.strip_suffix('/').unwrap_or(name);

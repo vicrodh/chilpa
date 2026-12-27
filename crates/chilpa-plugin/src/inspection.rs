@@ -1,6 +1,6 @@
 //! Explicit package inspection in a disposable worker with no account access.
 
-use chilpa_plugin::bridge::{BridgeError, BridgeSession, ServiceOperation, WorkerLauncher, WorkerServices};
+use crate::bridge::{BridgeError, BridgeSession, ServiceOperation, WorkerLauncher, WorkerServices};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, time::{Duration, Instant}};
@@ -14,7 +14,7 @@ pub struct PluginInspection {
     pub diagnostics: BTreeMap<String, u64>,
 }
 
-impl crate::StagedPackage {
+impl crate::package::StagedPackage {
     /// Called only after choosing to inspect the downloaded package. It
     /// shares neither persistent preferences nor network permissions with
     /// an existing installation. The worker is terminated before returning.

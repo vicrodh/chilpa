@@ -1,26 +1,26 @@
 //! Package swaps retain the previous directory until startup succeeds.
 use std::path::{Path, PathBuf};
 use std::{collections::BTreeMap, io::Write};
-use chilpa_plugin::manifest::Asked;
+use crate::manifest::Asked;
 
 /// What the host keeps for the listener inside a plugin's folder, apart
 /// from the package: the WASM store and the sealed credential. A swap hands
 /// them to whichever package ends up in place, and never leaves a copy.
-pub(crate) const STORE: &str = "store";
-pub(crate) const CREDENTIAL: &str = "credential.sealed";
+pub const STORE: &str = "store";
+pub const CREDENTIAL: &str = "credential.sealed";
 const HOST_STATE: [&str; 2] = [STORE, CREDENTIAL];
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Permissions { existed: bool, granted: Option<Asked> }
 
-pub(crate) struct Replacement {
+pub struct Replacement {
     root: PathBuf,
     id: String,
     committed: bool,
 }
 
 impl Replacement {
-    pub(crate) fn begin(root: &Path, id: &str, incoming: &Path) -> Result<Self, String> {
+    pub fn begin(root: &Path, id: &str, incoming: &Path) -> Result<Self, String> {
         if !valid(id) { return Err("Invalid plugin identity.".into()); }
         let backup = root.join(format!(".rollback-{id}"));
         if backup.exists() { return Err("A previous plugin update needs recovery. Restart Chilpa.".into()); }
@@ -55,7 +55,7 @@ impl Replacement {
         Ok(transaction)
     }
 
-    pub(crate) fn commit(mut self) -> Result<(), String> {
+    pub fn commit(mut self) -> Result<(), String> {
         // Keep one previous package for delayed activation of disabled plugins.
         let backup = self.root.join(format!(".rollback-{}", self.id));
         let garbage = self.root.join(format!(".previous-{}", self.id));
@@ -109,7 +109,7 @@ fn recover(root: &Path, id: &str) -> Result<(), String> {
     std::fs::remove_dir_all(backup).map_err(|_| "The plugin recovery journal could not be cleared.".into())
 }
 
-pub(crate) fn rollback_previous(root: &Path, id: &str) -> Result<bool, String> {
+pub fn rollback_previous(root: &Path, id: &str) -> Result<bool, String> {
     if !valid(id) { return Err("Invalid plugin identity.".into()); }
     let previous = root.join(format!(".previous-{id}"));
     if !previous.join("previous").exists() { return Ok(false); }
@@ -118,7 +118,7 @@ pub(crate) fn rollback_previous(root: &Path, id: &str) -> Result<bool, String> {
     Ok(true)
 }
 
-pub(crate) fn recover_all(root: &Path) -> Result<(), String> {
+pub fn recover_all(root: &Path) -> Result<(), String> {
     let Ok(entries) = std::fs::read_dir(root) else { return Ok(()) };
     for entry in entries.flatten() {
         let name = entry.file_name();

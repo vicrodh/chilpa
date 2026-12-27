@@ -15,19 +15,19 @@ pub struct PreparedPlugin {
     icon: Option<crate::plugin_icons::IconImage>,
 }
 
-impl StagedPackage {
+impl PreparedPlugin {
     /// Domains come from the permission editor, not from the inspection
     /// worker. A role is inferred from registrations observed by the adapter.
-    pub fn prepare_extension(self, repository: &str, entry: &CatalogEntry,
-        inspection: &PluginInspection, _domains: Vec<String>) -> Result<PreparedPlugin, String> {
+    pub fn from_package(package: StagedPackage, repository: &str, entry: &CatalogEntry,
+        inspection: &PluginInspection, _domains: Vec<String>) -> Result<Self, String> {
         if entry.adapter != "perl" || !entry.problem.is_empty() {
             return Err("This catalog entry cannot use the selected adapter.".into());
         }
-        let (root, metadata) = self.extension()?;
+        let (root, metadata) = package.extension()?;
         if metadata.version != entry.version {
             return Err("The package version does not match the catalog.".into());
         }
-        let relative = root.strip_prefix(self.root()).map_err(|_| "The package entry point is invalid.")?.to_owned();
+        let relative = root.strip_prefix(package.root()).map_err(|_| "The package entry point is invalid.")?.to_owned();
         for reserved in ["manifest.json", "worker.json", "origin.json", crate::plugin_icons::INCLUDED_ICON, ".host-icon.svg"] {
             if root.join(reserved).exists() { return Err("The package contains a reserved host descriptor.".into()); }
         }
@@ -45,14 +45,12 @@ impl StagedPackage {
             delivers_audio: inspection.features.get("resolve") == Some(&true), description: entry.description.clone(), icon: String::new(), folder_icon: String::new() };
         let encoded = serde_json::to_string(&manifest).map_err(|_| "The plugin descriptor could not be created.")?;
         let manifest = Manifest::parse_for_runtime(&encoded, Runtime::Bridge).map_err(|error| error.to_string())?;
-        let origin = json!({"repository":repository,"catalog_entry":entry,"package_sha256":self.sha256,
+        let origin = json!({"repository":repository,"catalog_entry":entry,"package_sha256":package.sha256,
             "inspection":inspection});
         let icon = crate::plugin_icons::included(&root, &metadata.icon);
-        Ok(PreparedPlugin { package: self, relative, manifest, namespace: metadata.namespace, origin, icon })
+        Ok(Self { package, relative, manifest, namespace: metadata.namespace, origin, icon })
     }
-}
 
-impl PreparedPlugin {
     pub fn manifest(&self) -> &Manifest { &self.manifest }
 
     /// Installs a new identity only. Updates need a separate transactional
@@ -122,8 +120,8 @@ mod tests {
             digest: digest.clone(), adapter: "perl".into(), problem: String::new(), platform_build: false };
         let inspection = PluginInspection { features: BTreeMap::from([("browse".into(), true), ("resolve".into(), true)]),
             settings_pages: vec!["settings.html".into()], limitations: vec![], diagnostics: BTreeMap::new() };
-        let prepare = || StagedPackage::unpack(&temporary.path().join("staging"), &bytes, &digest).unwrap()
-            .prepare_extension("repository-id", &entry, &inspection, vec!["example.org".into()]).unwrap();
+        let staged = || StagedPackage::unpack(&temporary.path().join("staging"), &bytes, &digest).unwrap();
+        let prepare = || PreparedPlugin::from_package(staged(), "repository-id", &entry, &inspection, vec!["example.org".into()]).unwrap();
         let prepared = prepare();
         assert_eq!(prepared.manifest().kind, Kind::Source);
         assert!(prepared.manifest().has(&Capability::RegisterPanel));

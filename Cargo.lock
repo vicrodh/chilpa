@@ -982,9 +982,13 @@ dependencies = [
  "quick-xml 0.38.4",
  "serde",
  "serde_json",
+ "sha1",
+ "sha2",
+ "tempfile",
  "url",
  "wasmtime",
  "wat",
+ "zip",
 ]
 
 [[package]]
