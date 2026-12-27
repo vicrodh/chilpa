@@ -21,6 +21,7 @@ use super::Library;
 use rusqlite::{params, OptionalExtension, Row};
 use std::cmp::Reverse;
 use std::collections::HashSet;
+use std::ops::RangeInclusive;
 
 /// How far apart two copies may be when only their names say they are one.
 const SAME_NAMES_MS: i32 = 3_000;
@@ -41,6 +42,8 @@ pub struct Copy {
     pub track: i64,
     /// Whether it is a file on this computer that can play now.
     pub playable_here: bool,
+    /// 0 when it is not known.
+    pub duration_ms: i32,
     /// Bits a second of one channel, 0 when it has no fixed depth: the more,
     /// the better the copy.
     pub quality: i64,
@@ -92,6 +95,12 @@ struct Mark {
     key: (u64, u64),
     duration_ms: i32,
     at: u32,
+}
+
+impl Mark {
+    fn place(&self) -> ((u64, u64), i32, u32) {
+        (self.key, self.duration_ms, self.at)
+    }
 }
 
 fn halves(key: u128) -> (u64, u64) {
@@ -165,12 +174,16 @@ impl Known {
         let isrc = row.get_ref(5)?.as_str_or_null()?.and_then(isrc_of);
         let mbid = row.get_ref(6)?.as_str_or_null()?.and_then(mbid_of);
         let copy = Copy {
-            track: row.get(0)?, quality: row.get(7)?, playable_here: row.get(8)?,
+            track: row.get(0)?, quality: row.get(7)?, playable_here: row.get(8)?, duration_ms: length(row.get(4)?),
             artist: number(&[&artist]) as u64, song: song_of(&artist, &title),
         };
         let marks = if row.get(9)? { Marks::of(isrc.as_deref(), mbid.as_deref(), &artist, &title, row.get(4)?) } else { Marks::NONE };
         Ok(Self { copy, marks, isrc, mbid, title })
     }
+}
+
+fn length(ms: i64) -> i32 {
+    ms.clamp(0, i64::from(i32::MAX)) as i32
 }
 
 impl Marks {
@@ -180,7 +193,7 @@ impl Marks {
     /// `artist` and `title` come folded, the codes as `isrc_of` and `mbid_of`
     /// give them.
     fn of(isrc: Option<&str>, mbid: Option<&str>, artist: &str, title: &str, duration_ms: i64) -> Self {
-        let duration_ms = duration_ms.clamp(0, i64::from(i32::MAX)) as i32;
+        let duration_ms = length(duration_ms);
         let known = duration_ms > 0;
         let key = |kind: u128, parts: &[&str]| (number(parts) & !3) | kind;
         // Two of no length are not of the same length: a code on both says
@@ -225,14 +238,35 @@ impl Recording {
 impl Recordings {
     /// Always one: a track that is not there is a recording of its own.
     pub fn of(&self, track: i64) -> RecordingId {
-        self.tracks.binary_search_by_key(&track, |(id, _)| *id).map_or(RecordingId(track), |at| self.groups[self.tracks[at].1 as usize].0)
+        self.group_of(track).map_or(RecordingId(track), |at| self.groups[at].0)
+    }
+
+    /// The place in `groups` of the recording of a track.
+    fn group_of(&self, track: i64) -> Option<usize> {
+        // No two tracks have the same id, so it is no further than this, and
+        // right there in a library that has lost none.
+        let most = usize::try_from(track.checked_sub(self.tracks.first()?.0)?).ok()?;
+        let at = match self.tracks.get(most) {
+            Some((id, _)) if *id == track => most,
+            _ => self.tracks[..self.tracks.len().min(most)].binary_search_by_key(&track, |(id, _)| *id).ok()?,
+        };
+        Some(self.tracks[at].1 as usize)
     }
 
     /// The best one first.
     pub fn copies(&self, id: RecordingId) -> &[Copy] {
-        let Ok(at) = self.groups.binary_search_by_key(&id, |(id, _)| *id) else { return &[] };
+        // It is called by the lowest of its tracks.
+        self.group_of(id.0).filter(|at| self.groups[*at].0 == id).map_or(&[], |at| self.copies_at(at))
+    }
+
+    fn copies_at(&self, at: usize) -> &[Copy] {
         let end = self.groups.get(at + 1).map_or(self.copies.len(), |(_, start)| *start as usize);
         &self.copies[self.groups[at].1 as usize..end]
+    }
+
+    /// What is known of a track, when it is there.
+    pub fn copy(&self, track: i64) -> Option<&Copy> {
+        self.copies_at(self.group_of(track)?).iter().find(|copy| copy.track == track)
     }
 
     pub fn ids(&self) -> impl Iterator<Item = RecordingId> + '_ {
@@ -261,7 +295,8 @@ impl Recordings {
             }
             at
         }
-        marks.sort_unstable_by_key(|mark| (mark.key, mark.duration_ms, mark.at));
+        // Each part comes in order, and the stable sort finds that out.
+        marks.sort_by_key(Mark::place);
         // Of the ones that share a key, each with the next in length: any two
         // that are near enough have only ones as near between them.
         for pair in marks.windows(2) {
@@ -285,12 +320,26 @@ impl Recordings {
         for mark in &mut marks {
             mark.at = place[mark.at as usize];
         }
-        let mut order: Vec<u32> = (0..copies.len() as u32).collect();
-        order.sort_unstable_by_key(|at| (place[*at as usize], Reverse(copies[*at as usize].quality), copies[*at as usize].track));
-        for (to, at) in order.iter().enumerate().rev() {
-            groups[place[*at as usize] as usize].1 = to as u32;
+        // Where each recording begins, from how many copies it has: most have
+        // one, so only the ones with more are sorted.
+        for at in &place {
+            groups[*at as usize].1 += 1;
         }
-        Self { tracks, groups, copies: order.into_iter().map(|at| copies[at as usize]).collect(), marks }
+        let mut begin = 0;
+        for (_, count) in &mut groups {
+            begin += std::mem::replace(count, begin);
+        }
+        let mut next: Vec<u32> = groups.iter().map(|(_, begin)| *begin).collect();
+        let mut sorted = copies.clone();
+        for (copy, at) in copies.iter().zip(&place) {
+            let to = &mut next[*at as usize];
+            sorted[*to as usize] = *copy;
+            *to += 1;
+        }
+        for ((_, begin), end) in groups.iter().zip(next) {
+            sorted[*begin as usize..end as usize].sort_unstable_by_key(|copy| (Reverse(copy.quality), copy.track));
+        }
+        Self { tracks, groups, copies: sorted, marks }
     }
 }
 
@@ -299,16 +348,37 @@ impl Library {
     /// some tenths of a second and some MiB: for one track there is
     /// `recording_of`.
     pub fn recordings(&self) -> rusqlite::Result<Recordings> {
-        let mut stmt = self.db.prepare(&format!("SELECT {COLUMNS} FROM tracks t ORDER BY t.id"))?;
+        let (copies, marks) = self.known_among(i64::MIN..=i64::MAX)?;
+        Ok(Recordings::told(copies, marks))
+    }
+
+    /// The same for whoever has somebody waiting: a large library is read by
+    /// several threads.
+    pub fn recordings_at_once(&self) -> rusqlite::Result<Recordings> {
         let (mut copies, mut marks) = (Vec::new(), Vec::new());
-        let mut rows = stmt.query([])?;
+        for (more, mut of_them) in self.in_parts("tracks", Library::known_among)? {
+            let before = copies.len() as u32;
+            of_them.iter_mut().for_each(|mark| mark.at += before);
+            copies.extend(more);
+            marks.extend(of_them);
+        }
+        Ok(Recordings::told(copies, marks))
+    }
+
+    /// The tracks with these ids, and their marks in order, each with its
+    /// place among them.
+    fn known_among(&self, ids: RangeInclusive<i64>) -> rusqlite::Result<(Vec<Copy>, Vec<Mark>)> {
+        let mut stmt = self.db.prepare(&format!("SELECT {COLUMNS} FROM tracks t WHERE t.id BETWEEN ?1 AND ?2 ORDER BY t.id"))?;
+        let (mut copies, mut marks) = (Vec::new(), Vec::new());
+        let mut rows = stmt.query([ids.start(), ids.end()])?;
         while let Some(row) = rows.next()? {
             let known = Known::read(row)?;
             let at = copies.len() as u32;
             marks.extend(known.marks.keys().map(|key| Mark { key: halves(key), duration_ms: known.marks.duration_ms, at }));
             copies.push(known.copy);
         }
-        Ok(Recordings::told(copies, marks))
+        marks.sort_unstable_by_key(Mark::place);
+        Ok((copies, marks))
     }
 
     /// The recording of one track, the same as `recordings` says, without

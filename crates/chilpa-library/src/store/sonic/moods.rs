@@ -26,6 +26,17 @@ impl Library {
         rows.collect()
     }
 
+    /// Hands each track that is in a mood to `take`, by track id, without
+    /// keeping a name for each.
+    pub fn each_sonic_mood(&self, mut take: impl FnMut(i64, &str)) -> rusqlite::Result<()> {
+        let mut stmt = self.db.prepare("SELECT track_id, mood FROM sonic_moods ORDER BY track_id")?;
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            take(row.get(0)?, row.get_ref(1)?.as_str()?);
+        }
+        Ok(())
+    }
+
     /// The same for these tracks only, each by its key: what a menu asks.
     pub fn sonic_moods_of(&self, tracks: &[i64]) -> rusqlite::Result<HashMap<i64, String>> {
         let mut stmt = self.db.prepare_cached("SELECT mood FROM sonic_moods WHERE track_id = ?1")?;

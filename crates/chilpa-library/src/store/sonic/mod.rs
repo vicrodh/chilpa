@@ -5,6 +5,7 @@
 //! read only while the track still has that music, told by its length, and
 //! everything shown comes from one version of one model: `sonic_shown`.
 
+pub mod at_once;
 pub mod moods;
 pub mod passes;
 pub mod pending;

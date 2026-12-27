@@ -35,6 +35,7 @@ macro_rules! track_art {
 }
 
 pub mod albums;
+mod beside;
 mod album_groups;
 mod albumless;
 #[cfg(test)]
