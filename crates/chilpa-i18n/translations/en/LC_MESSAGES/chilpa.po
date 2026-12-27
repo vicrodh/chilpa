@@ -2032,6 +2032,9 @@ msgstr ""
 msgid "Choose between 1 and 50,000 Library tracks."
 msgstr "Choose between 1 and 50,000 Library tracks."
 
+msgid "Choose cover…"
+msgstr ""
+
 msgid "Choose download folder"
 msgstr "Choose download folder"
 
@@ -2623,6 +2626,9 @@ msgstr ""
 msgid "Count plays on the server"
 msgstr ""
 
+msgid "Counting its songs…"
+msgstr ""
+
 msgid "Counting tracks…"
 msgstr ""
 
@@ -2645,6 +2651,9 @@ msgid "Create"
 msgstr ""
 
 msgid "Create & Add"
+msgstr ""
+
+msgid "Create cover…"
 msgstr ""
 
 msgid "Create graphic EQ"
@@ -2729,6 +2738,9 @@ msgid "DIED"
 msgstr ""
 
 msgid "DISBANDED"
+msgstr ""
+
+msgid "DJ mix"
 msgstr ""
 
 msgid "DSD converted to PCM"
@@ -3322,6 +3334,12 @@ msgstr ""
 msgid "Edit collection"
 msgstr ""
 
+msgid "Edit cover…"
+msgstr ""
+
+msgid "Edit description"
+msgstr ""
+
 msgid "Edit folder"
 msgstr ""
 
@@ -3506,6 +3524,9 @@ msgid "Exit Immersive"
 msgstr ""
 
 msgid "Expand"
+msgstr ""
+
+msgid "Expandable list"
 msgstr ""
 
 msgid "Expander ratio"
@@ -4284,6 +4305,9 @@ msgstr ""
 msgid "Hide token"
 msgstr "Hide token"
 
+msgid "Hide tracks"
+msgstr ""
+
 msgid "Hide translation"
 msgstr ""
 
@@ -4870,6 +4894,9 @@ msgid "Its playlists could not be read: {}."
 msgstr ""
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
+msgstr ""
+
+msgid "Its source has not sent its tracks yet"
 msgstr ""
 
 msgid "Its source is turned off."
@@ -6147,6 +6174,9 @@ msgstr ""
 msgid "No image found"
 msgstr ""
 
+msgid "No items yet. Add records, tracks and playlists from their menus."
+msgstr ""
+
 msgid "No label"
 msgstr "No label"
 
@@ -6307,6 +6337,9 @@ msgid "No track meets this rule by itself: {}"
 msgstr ""
 
 msgid "No track playing"
+msgstr ""
+
+msgid "No tracks"
 msgstr ""
 
 msgid "No tracks have been processed in this run yet."
@@ -7215,6 +7248,9 @@ msgstr ""
 msgid "Play later"
 msgstr ""
 
+msgid "Play mix"
+msgstr ""
+
 msgid "Play next"
 msgstr ""
 
@@ -8027,6 +8063,9 @@ msgstr "Remove downloaded files…"
 msgid "Remove filter"
 msgstr ""
 
+msgid "Remove from collection"
+msgstr ""
+
 msgid "Remove from device"
 msgstr ""
 
@@ -8102,6 +8141,9 @@ msgid "Remove “{}” from the library?"
 msgstr ""
 
 msgid "Removed albums"
+msgstr ""
+
+msgid "Removed {}"
 msgstr ""
 
 msgid "Removed {} album from blacklist"
@@ -8813,6 +8855,9 @@ msgstr ""
 msgid "Select folders"
 msgstr ""
 
+msgid "Select items"
+msgstr ""
+
 msgid "Select one album or prepare a consistent album proposal before looking up this group."
 msgstr ""
 
@@ -9080,6 +9125,9 @@ msgstr ""
 msgid "Show token"
 msgstr "Show token"
 
+msgid "Show tracks"
+msgstr ""
+
 msgid "Show translation"
 msgstr ""
 
@@ -9311,6 +9359,9 @@ msgid "Song cycle"
 msgstr ""
 
 msgid "Songs"
+msgstr ""
+
+msgid "Songs in the mix"
 msgstr ""
 
 msgid "Songs that sound like early Portishead"
@@ -10867,6 +10918,9 @@ msgstr "This removes the plugin's saved account session and account-related data
 
 msgid "This replaces the plugin's saved settings. Review the affected settings before proceeding."
 msgstr "This replaces the plugin's saved settings. Review the affected settings before proceeding."
+
+msgid "This replaces the queue."
+msgstr ""
 
 msgid "This saved query catalog uses an unsupported version; I kept its original data."
 msgstr "This saved query catalog uses an unsupported version; I kept its original data."
@@ -14026,6 +14080,11 @@ msgstr[1] ""
 msgid "{} files"
 msgstr ""
 
+msgid "{} filter"
+msgid_plural "{} filters"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} folder"
 msgid_plural "{} folders"
 msgstr[0] ""
@@ -14126,6 +14185,11 @@ msgid_plural "{} items added"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} item could not be read"
+msgid_plural "{} items could not be read"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
 msgstr[0] ""
@@ -14133,6 +14197,11 @@ msgstr[1] ""
 
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} item removed"
+msgid_plural "{} items removed"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -14374,6 +14443,11 @@ msgid "{} song added"
 msgid_plural "{} songs added"
 msgstr[0] "{} song added"
 msgstr[1] "{} songs added"
+
+msgid "{} song to choose from"
+msgid_plural "{} songs to choose from"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{} star"
 msgid_plural "{} stars"

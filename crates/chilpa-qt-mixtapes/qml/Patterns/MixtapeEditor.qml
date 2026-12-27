@@ -29,6 +29,7 @@ Modal {
         open()
         title.focusInput()
     }
+    function describe() { if (!gone) about.focusInput() }
     function save() {
         if (!valid) return
         const said = JSON.parse(Mixtapes.write(JSON.stringify(mixtapeId > 0

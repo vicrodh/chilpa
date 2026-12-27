@@ -31,6 +31,21 @@ fn a_plugin_playlist_from_the_album_menu_is_a_playlist() {
     assert_eq!(kept[0].target, of_a_plugin(Kind::Playlist, "radio".into(), "playlist:1".into()));
 }
 
+/// What a collection holds goes to another as it was kept, whether or not
+/// anybody knows it now, and in the order it was chosen.
+#[test]
+fn items_of_a_collection_go_to_another_as_they_were() {
+    let lib = library();
+    let kept: Vec<NewItem> = [-1, -3, -2].map(|id| chosen(&lib, &memory(), if id == -3 { "tracks" } else { "album" }, &[id]).unwrap().remove(0)).into();
+    let (one, two) = (store::create(&lib, "Road", &kept[..2], 1).unwrap(), store::create(&lib, "Home", &kept[2..], 1).unwrap());
+    let ids: Vec<i64> = [one, two].iter().flat_map(|id| store::items(&lib, *id).unwrap()).map(|item| item.id).collect();
+    let nobody = Memory::default();
+    assert_eq!(chosen(&lib, &nobody, "items", &[ids[2], ids[1], ids[0]]).unwrap(), [kept[2].clone(), kept[1].clone(), kept[0].clone()]);
+    store::remove(&lib, one, &[ids[0]], 2).unwrap();
+    assert_eq!(chosen(&lib, &nobody, "items", &ids[..2]).unwrap(), [kept[1].clone()], "one that is gone is skipped");
+    assert_eq!(chosen(&lib, &nobody, "items", &ids[..1]), Err(words::store_error(&StoreError::ItemGone)));
+}
+
 #[test]
 fn a_name_of_this_run_is_never_kept() {
     for (kind, id) in [("album", -4), ("tracks", -5), ("album", -99)] {

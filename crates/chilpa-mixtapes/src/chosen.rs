@@ -4,7 +4,7 @@
 use crate::document::{Shown, Sources};
 use crate::model::{ItemRef, Kind, NewItem, Origin};
 use crate::refs::{self, PLUGIN};
-use crate::store::{lasts, StoreError};
+use crate::store::{self, lasts, StoreError};
 use crate::words;
 use chilpa_library::Library;
 use chilpa_models::RemoteEntry;
@@ -12,8 +12,13 @@ use chilpa_models::RemoteEntry;
 /// How these of the window's are kept: "tracks", "album", "playlist" or
 /// "smart", and their ids, below zero for what a plugin showed. Those that
 /// nothing would find another day are left out, and it is an error when that
-/// is all of them.
+/// is all of them. "items" are those of a collection by the ids they have in
+/// it, and are kept as they were there.
 pub fn chosen(lib: &Library, sources: &dyn Sources, kind: &str, ids: &[i64]) -> Result<Vec<NewItem>, String> {
+    if kind == "items" {
+        let items = store::those(lib, ids).map_err(|error| words::unread(&error))?;
+        return if items.is_empty() && !ids.is_empty() { Err(words::store_error(&StoreError::ItemGone)) } else { Ok(items) };
+    }
     let kind = Kind::from_name(kind.trim_end_matches('s')).ok_or_else(words::not_understood)?;
     let read = || -> rusqlite::Result<Vec<NewItem>> {
         let _snapshot = refs::snapshot(lib)?;

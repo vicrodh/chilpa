@@ -8,6 +8,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
 import "../Components"
+import "../Patterns"
 import "../Theme/MixtapeOrder.js" as MixtapeOrder
 
 // Every collection of the listener's, as cards or as a list. They are read
@@ -24,6 +25,10 @@ Item {
     property int attempt: 0
     readonly property var said: JSON.parse(Mixtapes.catalog(Mixtapes.rev + attempt) || "{}")
     readonly property string error: said.error || ""
+    // While the library is held, as by an upgrade the window opened under,
+    // there is nothing to read. Only a list that failed is read again when
+    // the library changes.
+    Connections { target: Library; function onRevChanged() { if (page.error !== "") page.attempt++ } }
     readonly property var all: said.collections || []
     readonly property var shown: MixtapeOrder.shown(all, head.text, order)
 
@@ -100,20 +105,18 @@ Item {
     }
     Component {
         id: cards
-        GridView {
+        MixtapeCards {
+            id: grid
             objectName: "mixtapesGrid"
-            leftMargin: Metrics.contentX
-            rightMargin: Metrics.contentX
-            bottomMargin: Metrics.contentBottom
-            cellWidth: CardLayout.cardWidth + Metrics.gridGap
-            cellHeight: CardLayout.cardHeight + Metrics.gridGap
-            clip: true
             model: rows
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ViewportScrollBar { gutter: -Metrics.gap8; bottomClearance: Metrics.floatingPlayerClearance }
+            label: head.title
+            onOpened: mixtape => page.open(mixtape)
+            onPlayed: mixtape => page.play(mixtape)
+            onMenuAsked: (mixtape, card, x, y) => page.menu(mixtape, card, x, y)
             delegate: PlaylistCard {
                 id: card
                 required property var entry
+                required property int index
                 name: entry.name
                 detail: entry.counted
                 art: entry.cover
@@ -121,9 +124,10 @@ Item {
                 glyph: Icons.stack2
                 collageRadius: Metrics.radiusCard
                 canPlay: entry.count > 0
-                onActivated: page.open(entry)
-                onPlayed: page.play(entry)
-                onMenuAsked: (x, y) => page.menu(entry, card, x, y)
+                onActivated: over.take(Qt.NoModifier)
+                onPlayed: grid.played(entry)
+                onMenuAsked: (x, y) => grid.menuAsked(entry, card, x, y)
+                MixtapeCardOver { id: over; view: grid; drawn: card }
             }
         }
     }

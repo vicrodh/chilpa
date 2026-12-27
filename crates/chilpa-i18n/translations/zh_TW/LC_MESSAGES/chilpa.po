@@ -2037,6 +2037,9 @@ msgstr "請選取 1 至 256 個資料夾或檔案。"
 msgid "Choose between 1 and 50,000 Library tracks."
 msgstr "請選擇 1 到 50,000 首音樂庫曲目。"
 
+msgid "Choose cover…"
+msgstr ""
+
 msgid "Choose download folder"
 msgstr "選擇下載資料夾"
 
@@ -2628,6 +2631,9 @@ msgstr "無法載入測試曲目"
 msgid "Count plays on the server"
 msgstr "在伺服器上計入播放次數"
 
+msgid "Counting its songs…"
+msgstr ""
+
 msgid "Counting tracks…"
 msgstr "正在計算曲目數…"
 
@@ -2651,6 +2657,9 @@ msgstr ""
 
 msgid "Create & Add"
 msgstr "建立並新增"
+
+msgid "Create cover…"
+msgstr ""
 
 msgid "Create graphic EQ"
 msgstr "建立圖形 EQ"
@@ -2735,6 +2744,9 @@ msgstr "逝世"
 
 msgid "DISBANDED"
 msgstr "解散"
+
+msgid "DJ mix"
+msgstr ""
 
 msgid "DSD converted to PCM"
 msgstr "DSD 已轉換為 PCM"
@@ -3327,6 +3339,12 @@ msgstr "編輯簡介…"
 msgid "Edit collection"
 msgstr ""
 
+msgid "Edit cover…"
+msgstr ""
+
+msgid "Edit description"
+msgstr ""
+
 msgid "Edit folder"
 msgstr "編輯資料夾"
 
@@ -3512,6 +3530,9 @@ msgstr "離開沉浸模式"
 
 msgid "Expand"
 msgstr "展開"
+
+msgid "Expandable list"
+msgstr ""
 
 msgid "Expander ratio"
 msgstr "擴展器比率"
@@ -4288,6 +4309,9 @@ msgstr "隱藏此面板"
 msgid "Hide token"
 msgstr "隱藏權杖"
 
+msgid "Hide tracks"
+msgstr ""
+
 msgid "Hide translation"
 msgstr "隱藏翻譯"
 
@@ -4869,6 +4893,9 @@ msgstr "無法讀取其播放清單：{}。"
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "其歌曲、專輯與播放清單正在從你的音樂庫中移除。這可能需要一點時間，期間你可以繼續使用 Chilpa。"
+
+msgid "Its source has not sent its tracks yet"
+msgstr ""
 
 msgid "Its source is turned off."
 msgstr ""
@@ -6145,6 +6172,9 @@ msgstr "此路徑無可用的硬體格式表。"
 msgid "No image found"
 msgstr "找不到圖片"
 
+msgid "No items yet. Add records, tracks and playlists from their menus."
+msgstr ""
+
 msgid "No label"
 msgstr "無廠牌"
 
@@ -6306,6 +6336,9 @@ msgstr "沒有曲目符合這條規則本身：{}"
 
 msgid "No track playing"
 msgstr "未播放曲目"
+
+msgid "No tracks"
+msgstr ""
 
 msgid "No tracks have been processed in this run yet."
 msgstr "本次執行尚未處理任何曲目。"
@@ -7213,6 +7246,9 @@ msgstr "播放指示器動畫"
 msgid "Play later"
 msgstr "稍後播放"
 
+msgid "Play mix"
+msgstr ""
+
 msgid "Play next"
 msgstr "下一首播放"
 
@@ -8024,6 +8060,9 @@ msgstr "移除已下載的檔案…"
 msgid "Remove filter"
 msgstr "移除篩選"
 
+msgid "Remove from collection"
+msgstr ""
+
 msgid "Remove from device"
 msgstr "從裝置移除"
 
@@ -8099,6 +8138,9 @@ msgstr "要將「{}」從音樂庫移除嗎？"
 
 msgid "Removed albums"
 msgstr "已移除的專輯"
+
+msgid "Removed {}"
+msgstr ""
 
 msgid "Removed {} album from blacklist"
 msgid_plural "Removed {} albums from blacklist"
@@ -8804,6 +8846,9 @@ msgstr "單次查詢請選取專輯與發行標籤一致的檔案。"
 msgid "Select folders"
 msgstr "選取資料夾"
 
+msgid "Select items"
+msgstr ""
+
 msgid "Select one album or prepare a consistent album proposal before looking up this group."
 msgstr "查詢此群組前，請先選取一張專輯或準備一致的專輯建議。"
 
@@ -9071,6 +9116,9 @@ msgstr "顯示聆聽時間"
 msgid "Show token"
 msgstr "顯示權杖"
 
+msgid "Show tracks"
+msgstr ""
+
 msgid "Show translation"
 msgstr "顯示翻譯"
 
@@ -9302,6 +9350,9 @@ msgstr "聯篇歌曲"
 
 msgid "Songs"
 msgstr "歌曲"
+
+msgid "Songs in the mix"
+msgstr ""
 
 msgid "Songs that sound like early Portishead"
 msgstr "聽起來像早期 Portishead 的歌曲"
@@ -10852,6 +10903,9 @@ msgstr "這將從此裝置移除該外掛已儲存的帳號工作階段及相關
 
 msgid "This replaces the plugin's saved settings. Review the affected settings before proceeding."
 msgstr "這將取代該外掛已儲存的設定。繼續前請先檢視受影響的設定。"
+
+msgid "This replaces the queue."
+msgstr ""
 
 msgid "This saved query catalog uses an unsupported version; I kept its original data."
 msgstr "此儲存的查詢目錄使用了不支援的版本；已保留其原始資料。"
@@ -13977,6 +14031,10 @@ msgstr[0] "{} 個標籤不符的檔案"
 msgid "{} files"
 msgstr "{} 個檔案"
 
+msgid "{} filter"
+msgid_plural "{} filters"
+msgstr[0] ""
+
 msgid "{} folder"
 msgid_plural "{} folders"
 msgstr[0] "{} 個資料夾"
@@ -14069,6 +14127,10 @@ msgid "{} item added"
 msgid_plural "{} items added"
 msgstr[0] ""
 
+msgid "{} item could not be read"
+msgid_plural "{} items could not be read"
+msgstr[0] ""
+
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
 msgstr[0] "{} 個項目將從您的收藏中移除。"
@@ -14076,6 +14138,10 @@ msgstr[0] "{} 個項目將從您的收藏中移除。"
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "在位元完美播放生效前，有 {} 個項目需要注意。"
+
+msgid "{} item removed"
+msgid_plural "{} items removed"
+msgstr[0] ""
 
 msgid "{} kbps"
 msgstr "{} kbps"
@@ -14293,6 +14359,10 @@ msgstr[0] "{} 首歌曲"
 msgid "{} song added"
 msgid_plural "{} songs added"
 msgstr[0] "已新增 {} 首歌曲"
+
+msgid "{} song to choose from"
+msgid_plural "{} songs to choose from"
+msgstr[0] ""
 
 msgid "{} star"
 msgid_plural "{} stars"

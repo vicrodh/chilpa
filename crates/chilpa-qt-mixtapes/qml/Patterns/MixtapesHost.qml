@@ -4,12 +4,17 @@ import app.chilpa.kit
 import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "../Components"
 
 // The questions the menus of collections ask, and where what they do leads.
 // The window makes one, while Collections is on, and each piece is loaded the
 // first time it is asked for.
 Item {
     id: host
+    property QtObject coverMaker: MixtapeCoverMaker {}
+
+    // A cover made there writes nothing here, and is on the list and the page.
+    Connections { target: host.coverMaker; function onRevChanged() { Mixtapes.renew() } }
 
     Loader {
         id: editor
@@ -54,6 +59,7 @@ Item {
     Connections {
         target: Mixtapes
         function onEditAsked(id) { editor.active = true; editor.item.show(id) }
+        function onDescribeAsked(id) { editor.active = true; editor.item.show(id); editor.item.describe() }
         function onDeleteAsked(id, name) { deletion.active = true; deletion.item.ask(id, name) }
         function onAsking(request) { picker.active = true; picker.item.wait(request) }
         function onAsked(request, items, shown) { if (picker.item) picker.item.show(request, items, shown) }
@@ -63,6 +69,11 @@ Item {
         function onItemOpened(screen, id, key) { if (key !== "") Navigation.goKey(screen, key); else Navigation.go(screen, id) }
         // Its name is on a tab, and a page of one that is gone goes too.
         function onRevChanged() { Navigation.refreshLabels() }
-        function onRemoved(id) { Navigation.leftBehind("collection", id) }
+        function onRemoved(id) {
+            Navigation.leftBehind("collection", id)
+            // Another could have its id one day, and would open as it was left.
+            const look = "ui.collections." + id
+            if (SettingsModel.kept(look)) SettingsModel.keep(look, "")
+        }
     }
 }

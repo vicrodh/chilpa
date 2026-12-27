@@ -2032,6 +2032,9 @@ msgstr ""
 msgid "Choose between 1 and 50,000 Library tracks."
 msgstr "Choisissez entre 1 et 50 000 pistes de la bibliothèque."
 
+msgid "Choose cover…"
+msgstr ""
+
 msgid "Choose download folder"
 msgstr "Choisir le dossier de téléchargement"
 
@@ -2623,6 +2626,9 @@ msgstr "Impossible de charger les pistes de test"
 msgid "Count plays on the server"
 msgstr "Compter les écoutes sur le serveur"
 
+msgid "Counting its songs…"
+msgstr ""
+
 msgid "Counting tracks…"
 msgstr "Comptage des pistes…"
 
@@ -2646,6 +2652,9 @@ msgstr ""
 
 msgid "Create & Add"
 msgstr "Créer et ajouter"
+
+msgid "Create cover…"
+msgstr ""
 
 msgid "Create graphic EQ"
 msgstr "Créer un EQ graphique"
@@ -2730,6 +2739,9 @@ msgstr "DÉCÈS"
 
 msgid "DISBANDED"
 msgstr "DISSOLUTION"
+
+msgid "DJ mix"
+msgstr ""
 
 msgid "DSD converted to PCM"
 msgstr "DSD converti en PCM"
@@ -3322,6 +3334,12 @@ msgstr "Modifier la biographie…"
 msgid "Edit collection"
 msgstr ""
 
+msgid "Edit cover…"
+msgstr ""
+
+msgid "Edit description"
+msgstr ""
+
 msgid "Edit folder"
 msgstr "Modifier le dossier"
 
@@ -3507,6 +3525,9 @@ msgstr "Quitter le mode immersif"
 
 msgid "Expand"
 msgstr "Développer"
+
+msgid "Expandable list"
+msgstr ""
 
 msgid "Expander ratio"
 msgstr ""
@@ -4284,6 +4305,9 @@ msgstr "Masquer ce panneau"
 msgid "Hide token"
 msgstr "Masquer le jeton"
 
+msgid "Hide tracks"
+msgstr ""
+
 msgid "Hide translation"
 msgstr "Masquer la traduction"
 
@@ -4871,6 +4895,9 @@ msgstr "Ses playlists n'ont pas pu être lues : {}."
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "Ses morceaux, albums et playlists quittent votre bibliothèque. Cela peut prendre un moment ; vous pouvez continuer à utiliser Chilpa pendant ce temps."
+
+msgid "Its source has not sent its tracks yet"
+msgstr ""
 
 msgid "Its source is turned off."
 msgstr ""
@@ -6147,6 +6174,9 @@ msgstr "Aucun tableau de formats matériels n’est disponible pour ce parcours.
 msgid "No image found"
 msgstr "Aucune image trouvée"
 
+msgid "No items yet. Add records, tracks and playlists from their menus."
+msgstr ""
+
 msgid "No label"
 msgstr "Sans label"
 
@@ -6308,6 +6338,9 @@ msgstr "Aucune piste ne respecte cette règle, même seule : {}"
 
 msgid "No track playing"
 msgstr "Aucune piste en cours de lecture"
+
+msgid "No tracks"
+msgstr ""
 
 msgid "No tracks have been processed in this run yet."
 msgstr "Aucune piste n'a encore été traitée lors de cette exécution."
@@ -7215,6 +7248,9 @@ msgstr "Animation de l'indicateur de lecture"
 msgid "Play later"
 msgstr "Lire plus tard"
 
+msgid "Play mix"
+msgstr ""
+
 msgid "Play next"
 msgstr "Lire ensuite"
 
@@ -8027,6 +8063,9 @@ msgstr "Supprimer les fichiers téléchargés…"
 msgid "Remove filter"
 msgstr "Supprimer le filtre"
 
+msgid "Remove from collection"
+msgstr ""
+
 msgid "Remove from device"
 msgstr "Supprimer du périphérique"
 
@@ -8103,6 +8142,9 @@ msgstr "Retirer « {} » de la bibliothèque ?"
 
 msgid "Removed albums"
 msgstr "Albums retirés"
+
+msgid "Removed {}"
+msgstr ""
 
 msgid "Removed {} album from blacklist"
 msgid_plural "Removed {} albums from blacklist"
@@ -8813,6 +8855,9 @@ msgstr ""
 msgid "Select folders"
 msgstr "Sélectionner des dossiers"
 
+msgid "Select items"
+msgstr ""
+
 msgid "Select one album or prepare a consistent album proposal before looking up this group."
 msgstr ""
 
@@ -9080,6 +9125,9 @@ msgstr "Afficher le temps d'écoute"
 msgid "Show token"
 msgstr "Afficher le jeton"
 
+msgid "Show tracks"
+msgstr ""
+
 msgid "Show translation"
 msgstr "Afficher la traduction"
 
@@ -9312,6 +9360,9 @@ msgstr "Cycle de mélodies"
 
 msgid "Songs"
 msgstr "Pistes"
+
+msgid "Songs in the mix"
+msgstr ""
 
 msgid "Songs that sound like early Portishead"
 msgstr "Des morceaux qui sonnent comme les débuts de Portishead"
@@ -10867,6 +10918,9 @@ msgstr "La session enregistrée du plugin et les données liées au compte seron
 
 msgid "This replaces the plugin's saved settings. Review the affected settings before proceeding."
 msgstr "Les réglages enregistrés du plugin seront remplacés. Vérifiez les réglages concernés avant de continuer."
+
+msgid "This replaces the queue."
+msgstr ""
 
 msgid "This saved query catalog uses an unsupported version; I kept its original data."
 msgstr "Cette version du catalogue n’est pas prise en charge ; j’ai conservé les données originales."
@@ -14026,6 +14080,11 @@ msgstr[1] "{} fichiers dont les étiquettes divergent"
 msgid "{} files"
 msgstr "{} fichiers"
 
+msgid "{} filter"
+msgid_plural "{} filters"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} folder"
 msgid_plural "{} folders"
 msgstr[0] "{} dossier"
@@ -14126,6 +14185,11 @@ msgid_plural "{} items added"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} item could not be read"
+msgid_plural "{} items could not be read"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
 msgstr[0] "{} élément quitte vos collections."
@@ -14135,6 +14199,11 @@ msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "{} élément nécessite votre attention avant que la lecture bit-perfect fonctionne."
 msgstr[1] "{} éléments nécessitent votre attention avant que la lecture bit-perfect fonctionne."
+
+msgid "{} item removed"
+msgid_plural "{} items removed"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{} kbps"
 msgstr "{} kbit/s"
@@ -14374,6 +14443,11 @@ msgid "{} song added"
 msgid_plural "{} songs added"
 msgstr[0] "{} morceau ajouté"
 msgstr[1] "{} morceaux ajoutés"
+
+msgid "{} song to choose from"
+msgid_plural "{} songs to choose from"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{} star"
 msgid_plural "{} stars"

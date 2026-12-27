@@ -421,7 +421,7 @@ TestCase {
         mouseClick(more)
         tryCompare(menu, "opened", true)
         const lines = menu.entries.filter(entry => !entry.separator).map(entry => entry.act)
-        compare(lines, ["play", "shuffle", "queue", "next", "later", "edit", "visible", "export", "exportPlain", "delete"])
+        compare(lines, ["play", "shuffle", "queue", "next", "later", "edit", "visible", "describe", "cover", "uncover", "export", "exportPlain", "delete"])
         menu.choose(menu.entries.findIndex(entry => entry.act === "visible"), 0)
         compare(JSON.parse(Mixtapes.noted[Mixtapes.noted.length - 1]), { id: 3, do: "visible", visible: false })
     }

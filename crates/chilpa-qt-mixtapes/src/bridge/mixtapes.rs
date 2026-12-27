@@ -33,6 +33,10 @@ pub mod qobject {
         fn open(self: Pin<&mut Mixtapes>, id: i64) -> i32;
         #[qinvokable]
         fn leave(self: Pin<&mut Mixtapes>, visit: i32);
+        /// Something of a collection was written elsewhere, as a cover made
+        /// for it: the list and the page are read again.
+        #[qinvokable]
+        fn renew(self: Pin<&mut Mixtapes>);
 
         /// Does what the command says and answers as the facade does; whoever
         /// asked says what went wrong.
@@ -51,6 +55,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "use"]
         fn use_items(self: &Mixtapes, id: i64, items: &QString, action: &QString);
+        /// Where an item opens, as JSON, for whoever shows it in place.
+        #[qinvokable]
+        fn place(self: &Mixtapes, item: i64) -> QString;
         /// Asks where an item opens, which `item_opened` answers.
         #[qinvokable]
         fn open_item(self: Pin<&mut Mixtapes>, item: i64);
@@ -71,7 +78,7 @@ pub mod qobject {
         fn drop_mix(self: Pin<&mut Mixtapes>, ticket: f64);
 
         /// Something of the window's is to be kept in a collection: "album",
-        /// "tracks", "playlist" or "smart", and its ids. `asking` says at
+        /// "tracks", "playlist", "smart" or "items" of another, and its ids. `asking` says at
         /// once that it is being read, and `asked` answers.
         #[qinvokable]
         fn ask(self: Pin<&mut Mixtapes>, kind: &QString, ids: &QString);
@@ -103,6 +110,9 @@ pub mod qobject {
         /// A menu anywhere asks for the editor; zero is a new one.
         #[qsignal]
         fn edit_asked(self: Pin<&mut Mixtapes>, id: i64);
+        /// The same, to write what it says of itself.
+        #[qsignal]
+        fn describe_asked(self: Pin<&mut Mixtapes>, id: i64);
         #[qsignal]
         fn delete_asked(self: Pin<&mut Mixtapes>, id: i64, name: QString);
         /// Something asked could not be done, and why.
@@ -185,6 +195,18 @@ impl qobject::Mixtapes {
         if visit == self.rust().visit { self.turn_to(0); }
     }
 
+    pub fn renew(mut self: Pin<&mut Self>) {
+        self.as_mut().wrote();
+        self.read();
+    }
+
+    /// Whatever reads the list reads it again.
+    fn wrote(mut self: Pin<&mut Self>) {
+        let next = self.rust().rev.wrapping_add(1);
+        self.as_mut().rust_mut().rev = next;
+        self.rev_changed();
+    }
+
     /// Forgets the page there was, with the reading under way.
     fn turn_to(mut self: Pin<&mut Self>, id: i64) {
         let next = self.rust().reading.wrapping_add(1);
@@ -233,9 +255,7 @@ impl qobject::Mixtapes {
         let text = app::with(|api| api.write_mixtape(&command));
         let changed = Chilpa::mixtape_changed(&command, &text);
         if changed.id != 0 {
-            let next = self.rust().rev.wrapping_add(1);
-            self.as_mut().rust_mut().rev = next;
-            self.as_mut().rev_changed();
+            self.as_mut().wrote();
             if changed.deleted {
                 self.as_mut().removed(changed.id);
             } else if changed.id == self.rust().shown {
@@ -275,6 +295,8 @@ impl qobject::Mixtapes {
                 mixtapes.refused(QString::from(&error));
             });
     }
+
+    pub fn place(&self, item: i64) -> QString { QString::from(&app::with(|api| api.mixtape_open(item))) }
 
     pub fn open_item(self: Pin<&mut Self>, item: i64) {
         let answer = parsed(&app::with(|api| api.mixtape_open(item)));

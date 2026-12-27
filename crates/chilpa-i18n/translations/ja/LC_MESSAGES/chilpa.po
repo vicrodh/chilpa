@@ -2029,6 +2029,9 @@ msgstr ""
 msgid "Choose between 1 and 50,000 Library tracks."
 msgstr "ライブラリのトラックを1〜50,000件の範囲で選択してください。"
 
+msgid "Choose cover…"
+msgstr ""
+
 msgid "Choose download folder"
 msgstr "ダウンロードフォルダーを選択"
 
@@ -2620,6 +2623,9 @@ msgstr "テストトラックを読み込めませんでした"
 msgid "Count plays on the server"
 msgstr "サーバーで再生回数を数える"
 
+msgid "Counting its songs…"
+msgstr ""
+
 msgid "Counting tracks…"
 msgstr "トラックを数えています…"
 
@@ -2643,6 +2649,9 @@ msgstr ""
 
 msgid "Create & Add"
 msgstr "作成して追加"
+
+msgid "Create cover…"
+msgstr ""
 
 msgid "Create graphic EQ"
 msgstr "グラフィックEQを作成"
@@ -2727,6 +2736,9 @@ msgstr "没年"
 
 msgid "DISBANDED"
 msgstr "解散"
+
+msgid "DJ mix"
+msgstr ""
 
 msgid "DSD converted to PCM"
 msgstr "DSDをPCMに変換"
@@ -3319,6 +3331,12 @@ msgstr "バイオグラフィーを編集…"
 msgid "Edit collection"
 msgstr ""
 
+msgid "Edit cover…"
+msgstr ""
+
+msgid "Edit description"
+msgstr ""
+
 msgid "Edit folder"
 msgstr "フォルダーを編集"
 
@@ -3504,6 +3522,9 @@ msgstr "没入表示を終了"
 
 msgid "Expand"
 msgstr "展開"
+
+msgid "Expandable list"
+msgstr ""
 
 msgid "Expander ratio"
 msgstr ""
@@ -4280,6 +4301,9 @@ msgstr "このパネルを非表示"
 msgid "Hide token"
 msgstr "トークンを非表示"
 
+msgid "Hide tracks"
+msgstr ""
+
 msgid "Hide translation"
 msgstr "翻訳を非表示"
 
@@ -4861,6 +4885,9 @@ msgstr "プレイリストを読み込めませんでした: {}。"
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "曲、アルバム、プレイリストをライブラリから取り除いています。しばらくかかることがありますが、その間も Chilpa を使えます。"
+
+msgid "Its source has not sent its tracks yet"
+msgstr ""
 
 msgid "Its source is turned off."
 msgstr ""
@@ -6137,6 +6164,9 @@ msgstr "この経路ではハードウェアのフォーマット表を取得で
 msgid "No image found"
 msgstr "画像が見つかりません"
 
+msgid "No items yet. Add records, tracks and playlists from their menus."
+msgstr ""
+
 msgid "No label"
 msgstr "レーベルなし"
 
@@ -6298,6 +6328,9 @@ msgstr "このルールだけでも一致するトラックがありません：
 
 msgid "No track playing"
 msgstr "再生中のトラックがありません"
+
+msgid "No tracks"
+msgstr ""
 
 msgid "No tracks have been processed in this run yet."
 msgstr "この実行ではまだ処理されたトラックがありません。"
@@ -7205,6 +7238,9 @@ msgstr "再生インジケーターのアニメーション"
 msgid "Play later"
 msgstr "後で再生"
 
+msgid "Play mix"
+msgstr ""
+
 msgid "Play next"
 msgstr "次に再生"
 
@@ -8016,6 +8052,9 @@ msgstr "ダウンロード済みファイルを削除…"
 msgid "Remove filter"
 msgstr "フィルターを削除"
 
+msgid "Remove from collection"
+msgstr ""
+
 msgid "Remove from device"
 msgstr "デバイスから削除"
 
@@ -8091,6 +8130,9 @@ msgstr "「{}」をライブラリから外しますか？"
 
 msgid "Removed albums"
 msgstr "外したアルバム"
+
+msgid "Removed {}"
+msgstr ""
 
 msgid "Removed {} album from blacklist"
 msgid_plural "Removed {} albums from blacklist"
@@ -8796,6 +8838,9 @@ msgstr ""
 msgid "Select folders"
 msgstr "フォルダーを選択"
 
+msgid "Select items"
+msgstr ""
+
 msgid "Select one album or prepare a consistent album proposal before looking up this group."
 msgstr ""
 
@@ -9063,6 +9108,9 @@ msgstr "再生時間を表示"
 msgid "Show token"
 msgstr "トークンを表示"
 
+msgid "Show tracks"
+msgstr ""
+
 msgid "Show translation"
 msgstr "翻訳を表示"
 
@@ -9294,6 +9342,9 @@ msgstr "歌曲集"
 
 msgid "Songs"
 msgstr "トラック"
+
+msgid "Songs in the mix"
+msgstr ""
 
 msgid "Songs that sound like early Portishead"
 msgstr "初期の Portishead のような曲"
@@ -10844,6 +10895,9 @@ msgstr "このデバイスからプラグインに保存されたアカウント
 
 msgid "This replaces the plugin's saved settings. Review the affected settings before proceeding."
 msgstr "プラグインの保存済み設定を置き換えます。続行する前に対象の設定を確認してください。"
+
+msgid "This replaces the queue."
+msgstr ""
 
 msgid "This saved query catalog uses an unsupported version; I kept its original data."
 msgstr "このクエリ一覧のバージョンには対応していません。元のデータは保持しました。"
@@ -13969,6 +14023,10 @@ msgstr[0] "タグが一致しないファイル{}個"
 msgid "{} files"
 msgstr "{}個のファイル"
 
+msgid "{} filter"
+msgid_plural "{} filters"
+msgstr[0] ""
+
 msgid "{} folder"
 msgid_plural "{} folders"
 msgstr[0] "{}フォルダー"
@@ -14061,6 +14119,10 @@ msgid "{} item added"
 msgid_plural "{} items added"
 msgstr[0] ""
 
+msgid "{} item could not be read"
+msgid_plural "{} items could not be read"
+msgstr[0] ""
+
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
 msgstr[0] "{}個のアイテムがコレクションから取り除かれます。"
@@ -14068,6 +14130,10 @@ msgstr[0] "{}個のアイテムがコレクションから取り除かれます�
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "ビットパーフェクト再生を有効にするには{}項目の対応が必要です。"
+
+msgid "{} item removed"
+msgid_plural "{} items removed"
+msgstr[0] ""
 
 msgid "{} kbps"
 msgstr "{} kbps"
@@ -14285,6 +14351,10 @@ msgstr[0] "{}トラック"
 msgid "{} song added"
 msgid_plural "{} songs added"
 msgstr[0] "{} 曲を追加"
+
+msgid "{} song to choose from"
+msgid_plural "{} songs to choose from"
+msgstr[0] ""
 
 msgid "{} star"
 msgid_plural "{} stars"

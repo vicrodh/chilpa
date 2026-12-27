@@ -5,7 +5,7 @@ use crate::model::{Added, Item, ItemRef, Kind, Member, Mixtape, NewItem, Origin}
 use chilpa_library::Library;
 use rusqlite::types::Type;
 use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 
 /// The longest name and description, in characters.
@@ -181,6 +181,18 @@ pub fn item(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
     let mixtape = lib.connection().query_row("SELECT mixtape_id FROM mixtape_items WHERE id = ?1", [id], |row| row.get(0)).optional()?;
     let Some(mixtape) = mixtape else { return Ok(None) };
     Ok(items(lib, mixtape)?.into_iter().find(|item| item.id == id).map(|item| item.item))
+}
+
+/// These items, in this order. Each collection they are in is read once, and
+/// one that is gone is skipped.
+pub fn those(lib: &Library, ids: &[i64]) -> rusqlite::Result<Vec<NewItem>> {
+    let mut found = HashMap::new();
+    for id in ids {
+        if found.contains_key(id) { continue; }
+        let mixtape: Option<i64> = lib.connection().query_row("SELECT mixtape_id FROM mixtape_items WHERE id = ?1", [id], |row| row.get(0)).optional()?;
+        if let Some(mixtape) = mixtape { found.extend(items(lib, mixtape)?.into_iter().map(|item| (item.id, item.item))); }
+    }
+    Ok(ids.iter().filter_map(|id| found.remove(id)).collect())
 }
 
 /// The first `most` covers its items were kept with, each once.

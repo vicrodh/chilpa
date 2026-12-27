@@ -28,6 +28,7 @@ QtObject {
     signal asked(int request, string items, string shown)
     signal exported(string result)
     signal editAsked(double id)
+    signal describeAsked(double id)
     signal deleteAsked(double id, string name)
     signal itemOpened(string screen, double id, string key)
     signal mixReady(string answer)
@@ -41,9 +42,10 @@ QtObject {
             visible: true, play_count: 0, last_played_at: null, created_at: 1800000000, updated_at: 1800000000 + id }, more || {})
     }
     function keep(next) { lists = next; rev++ }
-    function reset() { lists = []; noted = []; failure = ""; answer = ({}); unread = ""; page = ""; shown = 0; undo = ""; exporting = false; rev++; tally.catalog = 0 }
+    function reset() { lists = []; places = ({}); noted = []; failure = ""; answer = ({}); unread = ""; page = ""; shown = 0; undo = ""; exporting = false; rev++; tally.catalog = 0; tally.held = "" }
 
-    function catalog(at) { tally.catalog++; return JSON.stringify(unread ? { collections: [], error: unread } : { collections: lists, error: "" }) }
+    // `tally.held` is `unread` that nobody hears change, as the library's.
+    function catalog(at) { tally.catalog++; return JSON.stringify(unread || tally.held ? { collections: [], error: unread || tally.held } : { collections: lists, error: "" }) }
     function open(id) { note("open:" + id); shown = id; page = ""; return ++visits }
     function leave(visit) { note("leave:" + visit) }
     function use(id, itemsJson, action) { note(action + ":" + id + ":" + itemsJson) }
@@ -60,6 +62,10 @@ QtObject {
     }
     function change(command) { const said = JSON.parse(write(command)); if (said.error) refused(said.error) }
     function openItem(item) { note("item:" + item) }
+    // Where each item is, by its id, as `place` answers it.
+    property var places: ({})
+    function place(item) { return JSON.stringify(places[item] || { screen: "", id: 0, key: "", error: "" }) }
+    function renew() { note("renew"); rev++ }
     // The answer to the last one asked is the test's to give, as `offered`
     // tells it, or late.
     property int requests: 0

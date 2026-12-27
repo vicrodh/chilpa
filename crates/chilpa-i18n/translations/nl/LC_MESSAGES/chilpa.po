@@ -2032,6 +2032,9 @@ msgstr ""
 msgid "Choose between 1 and 50,000 Library tracks."
 msgstr "Kies tussen 1 en 50.000 nummers uit de bibliotheek."
 
+msgid "Choose cover…"
+msgstr ""
+
 msgid "Choose download folder"
 msgstr "Downloadmap kiezen"
 
@@ -2623,6 +2626,9 @@ msgstr "Kon de testnummers niet laden"
 msgid "Count plays on the server"
 msgstr "Afspeelbeurten op de server tellen"
 
+msgid "Counting its songs…"
+msgstr ""
+
 msgid "Counting tracks…"
 msgstr "Nummers tellen…"
 
@@ -2646,6 +2652,9 @@ msgstr ""
 
 msgid "Create & Add"
 msgstr "Maken en toevoegen"
+
+msgid "Create cover…"
+msgstr ""
 
 msgid "Create graphic EQ"
 msgstr "Grafische EQ maken"
@@ -2730,6 +2739,9 @@ msgstr "OVERLEDEN"
 
 msgid "DISBANDED"
 msgstr "OPGEHEVEN"
+
+msgid "DJ mix"
+msgstr ""
 
 msgid "DSD converted to PCM"
 msgstr "DSD geconverteerd naar PCM"
@@ -3322,6 +3334,12 @@ msgstr "Biografie bewerken…"
 msgid "Edit collection"
 msgstr ""
 
+msgid "Edit cover…"
+msgstr ""
+
+msgid "Edit description"
+msgstr ""
+
 msgid "Edit folder"
 msgstr "Map bewerken"
 
@@ -3507,6 +3525,9 @@ msgstr "Immersieve weergave verlaten"
 
 msgid "Expand"
 msgstr "Uitvouwen"
+
+msgid "Expandable list"
+msgstr ""
 
 msgid "Expander ratio"
 msgstr ""
@@ -4284,6 +4305,9 @@ msgstr "Dit paneel verbergen"
 msgid "Hide token"
 msgstr "Token verbergen"
 
+msgid "Hide tracks"
+msgstr ""
+
 msgid "Hide translation"
 msgstr "Vertaling verbergen"
 
@@ -4871,6 +4895,9 @@ msgstr "De afspeellijsten van de server konden niet worden gelezen: {}."
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "De nummers, albums en playlists ervan verdwijnen uit je bibliotheek. Dit kan even duren; je kunt Chilpa intussen gewoon gebruiken."
+
+msgid "Its source has not sent its tracks yet"
+msgstr ""
 
 msgid "Its source is turned off."
 msgstr ""
@@ -6147,6 +6174,9 @@ msgstr "Er is geen hardwareformaattabel beschikbaar voor dit pad."
 msgid "No image found"
 msgstr "Geen afbeelding gevonden"
 
+msgid "No items yet. Add records, tracks and playlists from their menus."
+msgstr ""
+
 msgid "No label"
 msgstr "Geen label"
 
@@ -6308,6 +6338,9 @@ msgstr "Geen enkel nummer voldoet aan deze regel op zich: {}"
 
 msgid "No track playing"
 msgstr "Geen nummer aan het afspelen"
+
+msgid "No tracks"
+msgstr ""
 
 msgid "No tracks have been processed in this run yet."
 msgstr "In deze uitvoering zijn nog geen nummers verwerkt."
@@ -7215,6 +7248,9 @@ msgstr "Animatie van afspeelindicator"
 msgid "Play later"
 msgstr "Later afspelen"
 
+msgid "Play mix"
+msgstr ""
+
 msgid "Play next"
 msgstr "Hierna afspelen"
 
@@ -8027,6 +8063,9 @@ msgstr "Gedownloade bestanden verwijderen…"
 msgid "Remove filter"
 msgstr "Filter verwijderen"
 
+msgid "Remove from collection"
+msgstr ""
+
 msgid "Remove from device"
 msgstr "Van het apparaat verwijderen"
 
@@ -8103,6 +8142,9 @@ msgstr "‘{}' uit de bibliotheek verwijderen?"
 
 msgid "Removed albums"
 msgstr "Verwijderde albums"
+
+msgid "Removed {}"
+msgstr ""
 
 msgid "Removed {} album from blacklist"
 msgid_plural "Removed {} albums from blacklist"
@@ -8813,6 +8855,9 @@ msgstr ""
 msgid "Select folders"
 msgstr "Mappen selecteren"
 
+msgid "Select items"
+msgstr ""
+
 msgid "Select one album or prepare a consistent album proposal before looking up this group."
 msgstr ""
 
@@ -9080,6 +9125,9 @@ msgstr "Luistertijd tonen"
 msgid "Show token"
 msgstr "Token tonen"
 
+msgid "Show tracks"
+msgstr ""
+
 msgid "Show translation"
 msgstr "Vertaling tonen"
 
@@ -9312,6 +9360,9 @@ msgstr "Liederencyclus"
 
 msgid "Songs"
 msgstr "Nummers"
+
+msgid "Songs in the mix"
+msgstr ""
 
 msgid "Songs that sound like early Portishead"
 msgstr "Nummers die klinken als vroege Portishead"
@@ -10867,6 +10918,9 @@ msgstr "Dit verwijdert de opgeslagen accountsessie en accountgegevens van de plu
 
 msgid "This replaces the plugin's saved settings. Review the affected settings before proceeding."
 msgstr "Dit vervangt de opgeslagen instellingen van de plug-in. Controleer de betrokken instellingen voordat je doorgaat."
+
+msgid "This replaces the queue."
+msgstr ""
 
 msgid "This saved query catalog uses an unsupported version; I kept its original data."
 msgstr "Deze catalogusversie wordt niet ondersteund; ik heb de oorspronkelijke gegevens behouden."
@@ -14026,6 +14080,11 @@ msgstr[1] "{} bestanden met afwijkende tags"
 msgid "{} files"
 msgstr "{} bestanden"
 
+msgid "{} filter"
+msgid_plural "{} filters"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} folder"
 msgid_plural "{} folders"
 msgstr[0] "{} map"
@@ -14126,6 +14185,11 @@ msgid_plural "{} items added"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} item could not be read"
+msgid_plural "{} items could not be read"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
 msgstr[0] "{} item verdwijnt uit je collecties."
@@ -14135,6 +14199,11 @@ msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "{} item vereist aandacht voordat bit-perfecte weergave werkt."
 msgstr[1] "{} items vereisen aandacht voordat bit-perfecte weergave werkt."
+
+msgid "{} item removed"
+msgid_plural "{} items removed"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{} kbps"
 msgstr "{} kbps"
@@ -14374,6 +14443,11 @@ msgid "{} song added"
 msgid_plural "{} songs added"
 msgstr[0] "{} nummer toegevoegd"
 msgstr[1] "{} nummers toegevoegd"
+
+msgid "{} song to choose from"
+msgid_plural "{} songs to choose from"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{} star"
 msgid_plural "{} stars"

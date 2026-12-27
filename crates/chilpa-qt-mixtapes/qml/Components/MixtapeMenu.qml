@@ -14,6 +14,7 @@ Menu {
     property var place: ({})
     // What it was asked from can be over the page.
     signal pageOpened()
+    property QtObject coverMaker: MixtapeCoverMaker {}
 
     // `place` says where it stands in the listener's own order, as { first,
     // last }; without it the menu does not move it. Where some are out of
@@ -35,7 +36,7 @@ Menu {
         ] : []).concat(place ? [
             { text: I18n.tr("Move up", I18n.rev), act: "up", enabled: !place.first },
             { text: I18n.tr("Move down", I18n.rev), act: "down", enabled: !place.last }
-        ] : []).concat([
+        ] : []).concat(onItsPage ? ofItsPage(mixtape) : []).concat([
             { separator: true },
             { text: I18n.tr("Export…", I18n.rev), act: "export", enabled: holds },
             { text: I18n.tr("Export plain data…", I18n.rev), act: "exportPlain", enabled: holds },
@@ -46,12 +47,28 @@ Menu {
         y = top
         open()
     }
+    // What is seen on its page alone.
+    function ofItsPage(mixtape) {
+        return [
+            { text: I18n.tr("Edit description", I18n.rev), act: "describe" },
+            { separator: true }
+        ].concat(coverMaker.here ? [
+            { text: coverMaker.editable(mixtape.id) ? I18n.tr("Edit cover…", I18n.rev) : I18n.tr("Create cover…", I18n.rev), act: "makeCover" }
+        ] : [], [
+            { text: I18n.tr("Choose cover…", I18n.rev), act: "cover" },
+            { text: I18n.tr("Remove cover", I18n.rev), act: "uncover", enabled: mixtape.cover !== "" }
+        ])
+    }
     function change(command) { Mixtapes.change(JSON.stringify(Object.assign({ id: mixtape.id }, command))) }
     onChosen: index => {
         const act = entries[index].act
         switch (act) {
         case "open": Navigation.go("collection", mixtape.id); pageOpened(); break
         case "edit": Mixtapes.editAsked(mixtape.id); break
+        case "describe": Mixtapes.describeAsked(mixtape.id); break
+        case "makeCover": coverMaker.request(mixtape.id); break
+        case "cover": Mixtapes.chooseCover(mixtape.id); break
+        case "uncover": change({ do: "cover", path: "" }); break
         case "visible": change({ do: "visible", visible: !mixtape.visible }); break
         case "up": change({ do: "move", step: place.up || -1 }); break
         case "down": change({ do: "move", step: place.down || 1 }); break
