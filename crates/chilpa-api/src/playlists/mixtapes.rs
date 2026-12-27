@@ -26,8 +26,8 @@ impl Reader {
         }.to_string()
     }
 
-    /// How these of the window's are kept, as `Chilpa::mixtape_items_of`
-    /// says, off the window's thread: thousands of tracks take a while.
+    /// How these of the window's are kept: see `chilpa_mixtapes::chosen`. It
+    /// is not for the window's thread: thousands of tracks take a while.
     pub fn mixtape_items_of(&self, kind: &str, ids: &[i64]) -> Result<Vec<NewItem>, String> {
         match &self.catalog {
             Some(catalog) if on() => chosen(&self.lib, &Remembered(catalog), kind, ids),
@@ -42,7 +42,9 @@ impl Reader {
     }
 
     /// The same of what `Chilpa::mixtape_offer_found` gave.
-    pub fn mixtape_offer_given(&self, found: &str) -> (String, String) { Offer::given(found).shown(&self.lib) }
+    pub fn mixtape_offer_given(&self, found: &str) -> (String, String) {
+        Offer::of_found(found, |kind, id| self.mixtape_items_of(kind, &[id])).shown(&self.lib)
+    }
 
     /// A collection's items as they are today, or only these of them, in its
     /// order. What only a plugin can answer for is left to be asked.
@@ -79,17 +81,11 @@ impl Chilpa {
         self.library().map_or_else(|| document::no_list(&words::no_library()), |lib| document::list(lib)).to_string()
     }
 
-    /// How these of the window's are kept: see `chilpa_mixtapes::chosen`.
-    pub fn mixtape_items_of(&mut self, kind: &str, ids: &[i64]) -> Result<Vec<NewItem>, String> {
-        if !on() { return Ok(Vec::new()); }
-        let catalog = self.catalog.clone();
-        chosen(self.library().ok_or_else(words::no_library)?, &Remembered(&catalog), kind, ids)
-    }
-
-    /// The same for a row of what a search found.
-    pub fn mixtape_item_found(&mut self, row: &FoundRow) -> Result<NewItem, String> {
-        if !on() { return Err(String::new()); }
-        let (kind, id) = match row {
+    /// Rows of what a search found, on their way to a collection, as
+    /// `Reader::mixtape_offer_given` reads them. Here nothing is read.
+    pub fn mixtape_offer_found(&mut self, rows: &[FoundRow]) -> String {
+        if !on() { return String::new(); }
+        let picked: Vec<_> = rows.iter().map(|row| Some(match row {
             FoundRow::Album(album) => ("album", album.id),
             FoundRow::Playlist(playlist) => ("playlist", playlist.id),
             FoundRow::Track(track) => ("tracks", track.id),
@@ -97,14 +93,9 @@ impl Chilpa {
                 let epoch = self.plugins.as_ref().and_then(|p| p.try_lock().ok().map(|p| p.epoch(&found.source)));
                 (if found.collection { "album" } else { "tracks" }, self.catalog.adopt(&found.source, epoch, found))
             }
-            _ => return Err(words::not_understood()),
-        };
-        self.mixtape_items_of(kind, &[id])?.pop().ok_or_else(words::not_understood)
-    }
-
-    /// Rows of what a search found, on their way to a collection.
-    pub fn mixtape_offer_found(&mut self, rows: &[FoundRow]) -> String {
-        serde_json::json!(Offer::of_each(rows.iter().map(|row| self.mixtape_item_found(row)))).to_string()
+            _ => return None,
+        })).collect();
+        serde_json::json!(picked).to_string()
     }
 
     /// Does what the window says: `chilpa_mixtapes::command` tells how.

@@ -650,7 +650,7 @@ fn what_is_left_of_a_queue_that_ended_is_not_played_again() {
 fn shuffled_after_the_first_ended_it_goes_on_when_the_rest_arrives() {
     isolated("shuffled_after_the_first_ended_it_goes_on_when_the_rest_arrives", true, |mut world| {
         let record = world.record_of("Pair", &["a", "b"], 60.0);
-        let pair = world.api.mixtape_items_of("album", &[record]).unwrap().remove(0);
+        let pair = world.api.reader().unwrap().mixtape_items_of("album", &[record]).unwrap().remove(0);
         let id = world.collection(&[pair, streamed(Kind::Album, "album:slow"), world.track("two", "Ana", 60.0)]);
         world.use_it(id, &[], "play");
         world.until(|api| ran_out(api.now_playing()));
@@ -887,7 +887,7 @@ fn no_address() -> String { words::store_error(&StoreError::NoLastingReference) 
 fn a_plugin_album_is_kept_by_its_reference_not_its_id() {
     isolated("a_plugin_album_is_kept_by_its_reference_not_its_id", true, |mut world| {
         let rows = world.search();
-        let kept: Vec<_> = rows.iter().map(|row| world.api.mixtape_item_found(row)).collect();
+        let kept: Vec<_> = rows.iter().map(|row| kept(&mut world, row)).collect();
         let [record, list, artist, track] = kept.try_into().unwrap();
         let (record, list, track) = (record.unwrap(), list.unwrap(), track.unwrap());
         assert_eq!(artist, Err(words::not_understood()), "an artist is not something to play");
@@ -896,9 +896,8 @@ fn a_plugin_album_is_kept_by_its_reference_not_its_id() {
             [&expected(Kind::Album, "album:one"), &expected(Kind::Playlist, "playlist:one"), &expected(Kind::Track, "track:one")]);
         assert_eq!((record.title.as_str(), record.artist.as_str(), record.year, record.tracks, record.source_name.as_str()), ("Found", "Someone", Some(1999), Some(8), "Slow"));
         let id = card(&world, "album:one");
-        assert_eq!(world.api.reader().unwrap().mixtape_items_of("album", &[id]), Ok(vec![record.clone()]), "the reader answers the same");
-        assert_eq!(world.api.mixtape_items_of("album", &[id]), Ok(vec![record]), "its page and its card add the same");
-        assert_eq!(world.api.mixtape_items_of("smart", &[id]), Err(no_address()), "a list of the week can have the same id");
+        assert_eq!(world.api.reader().unwrap().mixtape_items_of("album", &[id]), Ok(vec![record]), "its page and its card add the same");
+        assert_eq!(world.api.reader().unwrap().mixtape_items_of("smart", &[id]), Err(no_address()), "a list of the week can have the same id");
 
         let answer = world.tell_it(json!({ "do": "create", "name": "Mine", "kind": "album", "ids": [id] }));
         assert_eq!((&answer["added"], &answer["error"]), (&json!(1), &json!("")));
@@ -914,9 +913,9 @@ fn a_plugin_album_is_kept_by_its_reference_not_its_id() {
 fn a_plugin_playlist_from_the_album_menu_is_a_playlist() {
     isolated("a_plugin_playlist_from_the_album_menu_is_a_playlist", true, |mut world| {
         let list = world.search().remove(1);
-        assert_eq!(world.api.mixtape_item_found(&list).unwrap().title, "Listed");
+        assert_eq!(kept(&mut world, &list).unwrap().title, "Listed");
         let id = card(&world, "playlist:one");
-        let kept = world.api.mixtape_items_of("album", &[id]).unwrap();
+        let kept = world.api.reader().unwrap().mixtape_items_of("album", &[id]).unwrap();
         assert_eq!((kept[0].target.kind, kept[0].tracks), (Kind::Playlist, Some(30)));
         let id = world.collection(&kept);
         assert_eq!(world.page(id)["items"][0]["label"], "Playlist");
@@ -933,10 +932,10 @@ fn a_plugin_record_with_a_library_id_is_kept_by_its_card_or_refused() {
             lib.connection().execute("INSERT INTO albums(id, title, album_artist, version_key) VALUES (?1, ?2, 'Ana', ?3 || ':' || ?2 || char(31) || 'Ana')", rusqlite::params![id, title, source]).unwrap();
             lib.connection().execute("INSERT INTO tracks(source_id, external_id, title, album_id, duration_ms, added_at) VALUES (?1, ?2, 'Song', ?3, 1000, 1)", rusqlite::params![source, entry, id]).unwrap();
         }
-        assert_eq!(world.api.mixtape_items_of("album", &[70]), Err(no_address()), "the source has not shown it");
+        assert_eq!(world.api.reader().unwrap().mixtape_items_of("album", &[70]), Err(no_address()), "the source has not shown it");
         let track = world.search().remove(3);
-        world.api.mixtape_item_found(&track).unwrap();
-        let kept = world.api.mixtape_items_of("album", &[70]).unwrap();
+        kept(&mut world, &track).unwrap();
+        let kept = world.api.reader().unwrap().mixtape_items_of("album", &[70]).unwrap();
         assert_eq!(kept[0].target, streamed(Kind::Album, "album:one").target);
         let refused = world.tell_it(json!({ "do": "create", "name": "Mine", "kind": "album", "ids": [71] }));
         assert_eq!((&refused["id"], &refused["error"]), (&json!(0), &json!(no_address())));
@@ -948,6 +947,13 @@ fn a_plugin_record_with_a_library_id_is_kept_by_its_card_or_refused() {
 fn found(world: &mut World, rows: &[FoundRow]) -> (String, String) {
     let given = world.api.mixtape_offer_found(rows);
     world.api.reader().unwrap().mixtape_offer_given(&given)
+}
+
+/// How one of those rows would be kept, or why it would not be.
+fn kept(world: &mut World, row: &FoundRow) -> Result<NewItem, String> {
+    let (items, shown) = found(world, std::slice::from_ref(row));
+    let item = serde_json::from_str::<Vec<NewItem>>(&items).unwrap().pop();
+    item.ok_or_else(|| serde_json::from_str::<Value>(&shown).unwrap()["error"].as_str().unwrap().into())
 }
 
 /// What each row of a search offers, by what it does.
@@ -1016,10 +1022,10 @@ fn some_tracks_that_cannot_be_kept_are_counted() {
         let answer = world.tell_it(json!({ "do": "add", "id": id, "kind": "tracks", "ids": [999] }));
         assert_eq!((&answer["id"], &answer["error"]), (&json!(0), &json!(no_address())));
         let row = world.api.track_rows(&[local]).remove(0).unwrap();
-        assert_eq!(world.api.mixtape_item_found(&FoundRow::Track(row)).unwrap().title, "one");
+        assert_eq!(kept(&mut world, &FoundRow::Track(row)).unwrap().title, "one");
         let record = world.record("Two", &["two"]);
         let album = world.api.albums_by_ids(&[record]).remove(0);
-        let given = json!(world.api.mixtape_item_found(&FoundRow::Album(album)).unwrap());
+        let given = json!(kept(&mut world, &FoundRow::Album(album)).unwrap());
         assert_eq!(given["title"], "Two");
         assert!(given["target"]["members"].is_string(), "the window keeps no number of 64 bits: {given}");
         assert_eq!(world.tell_it(json!({ "do": "add", "id": id, "items": [given] }))["added"], 1);
@@ -1031,7 +1037,7 @@ fn some_tracks_that_cannot_be_kept_are_counted() {
 fn opening_the_page_asks_no_source() {
     isolated("opening_the_page_asks_no_source", true, |mut world| {
         let found = world.search().remove(0);
-        let seen = world.api.mixtape_item_found(&found).unwrap();
+        let seen = kept(&mut world, &found).unwrap();
         let id = world.collection(&[seen, streamed(Kind::Album, "album:never"), streamed(Kind::Playlist, "playlist:never"), streamed(Kind::Track, "track:never")]);
         for _ in 0..20 { world.turn(); std::thread::sleep(std::time::Duration::from_millis(10)); }
         let before = world.asked();
@@ -1047,7 +1053,7 @@ fn opening_the_page_asks_no_source() {
 fn a_source_that_is_off_shows_what_was_kept() {
     isolated("a_source_that_is_off_shows_what_was_kept", true, |mut world| {
         let found = world.search().remove(0);
-        let mut kept = world.api.mixtape_item_found(&found).unwrap();
+        let mut kept = kept(&mut world, &found).unwrap();
         kept.title = "As it was".into();
         let id = world.collection(&[kept, streamed(Kind::Track, "track:7")]);
         assert_eq!(world.page(id)["items"][0]["title"], "Found");
@@ -1064,7 +1070,7 @@ fn a_source_that_is_off_shows_what_was_kept() {
 fn an_item_of_a_plugin_opens_by_its_card() {
     isolated("an_item_of_a_plugin_opens_by_its_card", true, |mut world| {
         let rows = world.search();
-        let (list, track) = (world.api.mixtape_item_found(&rows[1]).unwrap(), world.api.mixtape_item_found(&rows[3]).unwrap());
+        let (list, track) = (kept(&mut world, &rows[1]).unwrap(), kept(&mut world, &rows[3]).unwrap());
         // The library keeps a row of the playlist, and the page is the plugin's.
         let lib = world.library();
         let source = lib.source_id("plugin", support::SOURCE).unwrap();
@@ -1116,7 +1122,7 @@ fn a_cover_of_a_collection_goes_when_nothing_shows_it() {
 fn the_covers_of_today_are_the_ones_its_rows_show() {
     isolated("the_covers_of_today_are_the_ones_its_rows_show", true, |mut world| {
         let rows = world.search();
-        let mut found: Vec<NewItem> = [0, 1, 3].map(|at| world.api.mixtape_item_found(&rows[at]).unwrap()).into();
+        let mut found: Vec<NewItem> = [0, 1, 3].map(|at| kept(&mut world, &rows[at]).unwrap()).into();
         assert!(found.iter().all(|item| item.cover.is_empty()), "its image has not come");
         let old = world.image("old.png", 1).display().to_string();
         found[1].cover = old.clone();
@@ -1159,11 +1165,10 @@ fn off_answers_nothing() {
         let item = store::items(&lib, id).unwrap()[0].id;
         assert_eq!(serde_json::from_str::<Value>(&world.api.mixtapes_json()).unwrap(), json!({ "collections": [], "error": "" }));
         assert_eq!(world.page(id), json!({ "id": 0, "items": [], "error": "" }));
-        assert_eq!(world.api.mixtape_items_of("album", &[record]), Ok(Vec::new()));
         assert_eq!(world.api.reader().unwrap().mixtape_items_of("album", &[record]), Ok(Vec::new()));
         assert!(world.api.mixtape_covers(id, 20).is_empty());
         let album = world.api.albums_by_ids(&[record]).remove(0);
-        assert_eq!(world.api.mixtape_item_found(&FoundRow::Album(album)), Err(String::new()));
+        assert_eq!(kept(&mut world, &FoundRow::Album(album)), Err(words::not_understood()));
         assert_eq!(serde_json::from_str::<Value>(&world.api.mixtape_open(item)).unwrap(), json!({ "screen": "", "id": 0, "key": "", "error": "" }));
         for command in [json!({ "do": "create", "name": "New" }), json!({ "do": "delete", "id": id }), json!({ "do": "add", "id": id, "items": [own], "repeats": true })] {
             assert_eq!(world.tell_it(command), json!({ "id": 0, "added": 0, "already": 0, "left_out": 0, "removed": [], "error": "" }));

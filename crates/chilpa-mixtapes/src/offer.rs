@@ -5,13 +5,11 @@ use crate::document;
 use crate::model::NewItem;
 use crate::{store, words};
 use chilpa_library::Library;
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::cmp::Reverse;
 
 /// What was chosen in the window, as it would be kept.
-#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct Offer {
     items: Vec<NewItem>,
     /// Those that nothing would find another day.
@@ -29,12 +27,16 @@ impl Offer {
         }
     }
 
-    /// Things that were read one by one. One that cannot be kept does not
-    /// stop the others; when none can, the first says why.
-    pub fn of_each(read: impl IntoIterator<Item = Result<NewItem, String>>) -> Self {
+    /// What a search found, as it crossed the window: the kind and the id of
+    /// each, or null for what cannot be in a collection. `read` is `chosen`.
+    /// One that cannot be kept does not stop the others; when none can, the
+    /// first says why.
+    pub fn of_found(found: &str, read: impl Fn(&str, i64) -> Result<Vec<NewItem>, String>) -> Self {
+        let found: Vec<Option<(String, i64)>> = serde_json::from_str(found).unwrap_or_default();
         let (mut offer, mut why) = (Self::default(), String::new());
-        for one in read {
-            match one {
+        for one in found {
+            let one = one.map_or_else(|| Ok(Vec::new()), |(kind, id)| read(&kind, id));
+            match one.and_then(|mut kept| kept.pop().ok_or_else(words::not_understood)) {
                 Ok(item) => offer.items.push(item),
                 Err(error) => {
                     offer.left_out += 1;
@@ -45,9 +47,6 @@ impl Offer {
         if offer.items.is_empty() { offer.error = why; }
         offer
     }
-
-    /// One that crossed the window as JSON.
-    pub fn given(text: &str) -> Self { serde_json::from_str(text).unwrap_or_default() }
 
     /// The items as `write` takes them, and what is told of them: `title` and
     /// `artist` when it is one, `count`, `left_out`, `error`, and the

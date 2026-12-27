@@ -43,7 +43,7 @@ fn nothing_to_add_says_why_and_offers_nowhere() {
     let lib = library();
     store::create(&lib, "Mix", &[], NOW).unwrap();
     let address = words::store_error(&StoreError::NoLastingReference);
-    for (offer, why) in [(Offer::of(3, Err(address.clone())), address.clone()), (Offer::of(0, Ok(Vec::new())), words::not_understood()), (Offer::given("no JSON"), words::not_understood())] {
+    for (offer, why) in [(Offer::of(3, Err(address.clone())), address.clone()), (Offer::of(0, Ok(Vec::new())), words::not_understood()), (Offer::of_found("no JSON", |_, _| unreachable!()), words::not_understood())] {
         let (items, _) = offer.shown(&lib);
         let told = shown(&offer, &lib);
         assert_eq!((items.as_str(), &told["error"], &told["collections"]), ("[]", &json!(why), &json!([])));
@@ -51,9 +51,10 @@ fn nothing_to_add_says_why_and_offers_nowhere() {
 }
 
 #[test]
-fn of_things_read_one_by_one_those_that_can_be_kept_are() {
-    let some = Offer::of_each([Err("no".into()), Ok(plugin("album:1")), Err("nor this".into())]);
-    assert_eq!(some, Offer { items: vec![plugin("album:1")], left_out: 2, error: String::new() });
-    assert_eq!(Offer::given(&json!(some).to_string()), some);
-    assert_eq!(Offer::of_each([Err("no".into()), Err("nor this".into())]).error, "no");
+fn of_what_a_search_found_that_which_can_be_kept_is() {
+    let read = |kind: &str, id: i64| if kind == "album" { Ok(vec![plugin(&format!("album:{id}"))]) } else { Err(format!("no {kind} {id}")) };
+    let some = Offer::of_found(r#"[["tracks", -3], ["album", 1], null, ["album", 2]]"#, read);
+    assert_eq!(some, Offer { items: vec![plugin("album:1"), plugin("album:2")], left_out: 2, error: String::new() });
+    assert_eq!(Offer::of_found(r#"[["tracks", -3], null]"#, read).error, "no tracks -3", "the first says why");
+    assert_eq!(Offer::of_found("[null]", read).error, words::not_understood());
 }
