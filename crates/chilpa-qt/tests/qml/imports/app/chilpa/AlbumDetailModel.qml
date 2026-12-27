@@ -2,6 +2,8 @@ import QtQuick
 QtObject {
     property string genreLinks: "{}"
     property bool preview: false
+    // What a test says of whether the record is there; unsaid, nothing.
+    property var found
     property int albumId: 0
     property int remoteRev: 0
     property int contentRev: 0
