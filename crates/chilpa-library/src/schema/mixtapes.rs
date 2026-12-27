@@ -19,8 +19,15 @@
 //! two of them may share a cover, and names files for
 //! `Library::artwork_in_use`; it never says that one can go.
 //!
-//! Nothing is seeded, and no existing table is touched.
-pub(super) const MIGRATION_V73: &str = r#"
+//! Nothing is seeded, and no row that was there is touched.
+//!
+//! Three tables that were there gain an index on the picture they name.
+//! `Library::artwork_in_use` asks them all before a file goes, on the
+//! window's thread, and read a hundred thousand tracks and as many listens
+//! whole to say no. The one of the listens is not partial: the question does
+//! not say that the path is not empty, and SQLite would not use it. Each is
+//! analyzed as it is built, for the reason in `track_addresses`.
+pub(crate) const MIGRATION_V73: &str = r#"
 CREATE TABLE IF NOT EXISTS mixtapes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -56,6 +63,12 @@ CREATE TABLE IF NOT EXISTS mixtape_removed_covers (
     item_id INTEGER PRIMARY KEY,
     cover TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS tracks_release_artwork ON tracks(release_artwork) WHERE release_artwork IS NOT NULL;
+CREATE INDEX IF NOT EXISTS play_context_artwork ON play_context(artwork_path);
+CREATE INDEX IF NOT EXISTS albums_artwork_path ON albums(artwork_path) WHERE artwork_path IS NOT NULL;
+ANALYZE tracks_release_artwork;
+ANALYZE play_context_artwork;
+ANALYZE albums_artwork_path;
 "#;
 
 #[cfg(test)]
@@ -95,6 +108,21 @@ mod tests {
         assert_eq!(count(&db, "SELECT count(*) FROM mixtapes"), 0, "nothing is seeded");
         assert_eq!(count(&db, "SELECT count(*) FROM mixtape_items"), 0, "nothing is seeded");
         assert_eq!(count(&db, "SELECT count(*) FROM mixtape_removed_covers"), 0, "nothing is seeded");
+    }
+
+    #[test]
+    fn a_new_library_and_one_of_72_have_the_indexes_on_the_pictures() {
+        let upgraded = Connection::open_in_memory().unwrap();
+        apply_pragmas(&upgraded).unwrap();
+        stop_at(&upgraded, 72);
+        upgraded.execute_batch(ROWS_OF_72).unwrap();
+        migrate(&upgraded).unwrap();
+        for db in [new_library(), upgraded] {
+            let indexes: Vec<(String, String)> = db
+                .prepare("SELECT tbl_name, sql FROM sqlite_schema WHERE type = 'index' AND (sql LIKE '%(artwork_path)%' OR sql LIKE '%(release_artwork)%') ORDER BY tbl_name").unwrap()
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+            assert_eq!(indexes.iter().map(|(table, _)| table.as_str()).collect::<Vec<_>>(), ["albums", "play_context", "tracks"], "{indexes:?}");
+        }
     }
 
     /// Every table a library had, as it was made, with its rows.

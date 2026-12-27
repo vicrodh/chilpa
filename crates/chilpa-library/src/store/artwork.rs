@@ -133,13 +133,9 @@ impl Library {
             .optional()
     }
 
-    /// Whether anything still names that file, so the facade knows when the
-    /// file can go: a choice, or a row that took the chosen cover of a
-    /// plugin's record as its own. A collection and its items show copies of
-    /// what was chosen for others, and an item that was removed may come back
-    /// with its own.
-    pub fn artwork_in_use(&self, path: &str) -> rusqlite::Result<bool> {
-        self.db.query_row(
+    /// What `artwork_in_use` asks. It is asked on the window's thread, so none
+    /// of the large tables is read whole: each has an index for its line.
+    const NAMES_IT: &str =
             "SELECT EXISTS(SELECT 1 FROM album_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM artist_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM remote_artwork WHERE path = ?1)
@@ -149,10 +145,15 @@ impl Library {
                  OR EXISTS(SELECT 1 FROM tracks WHERE release_artwork = ?1)
                  OR EXISTS(SELECT 1 FROM mixtapes WHERE cover = ?1 AND cover <> '')
                  OR EXISTS(SELECT 1 FROM mixtape_items WHERE cover = ?1 AND cover <> '')
-                 OR EXISTS(SELECT 1 FROM mixtape_removed_covers WHERE cover = ?1 AND cover <> '')",
-            params![path],
-            |r| r.get(0),
-        )
+                 OR EXISTS(SELECT 1 FROM mixtape_removed_covers WHERE cover = ?1 AND cover <> '')";
+
+    /// Whether anything still names that file, so the facade knows when the
+    /// file can go: a choice, or a row that took the chosen cover of a
+    /// plugin's record as its own. A collection and its items show copies of
+    /// what was chosen for others, and an item that was removed may come back
+    /// with its own.
+    pub fn artwork_in_use(&self, path: &str) -> rusqlite::Result<bool> {
+        self.db.query_row(Self::NAMES_IT, params![path], |r| r.get(0))
     }
 }
 
@@ -304,6 +305,32 @@ mod tests {
              INSERT INTO play_context(event_id, artwork_path) VALUES (900, '/kept/one.png')",
             "DELETE FROM play_context",
         );
+    }
+
+    /// On a library nobody analyzed, on an analyzed one, and on one analyzed
+    /// by a scan before the indexes were there.
+    #[test]
+    fn asking_whether_a_file_is_in_use_reads_no_large_table_whole() {
+        let lib = fixtures::sample_library();
+        lib.db.execute_batch("
+            WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+            INSERT INTO albums(id, title, album_artist, artwork_path) SELECT i, 'Record ' || i, 'Artist', '/kept/' || i || '.png' FROM n;
+            INSERT INTO tracks(source_id, external_id, title, album_id, added_at, release_artwork)
+                SELECT (SELECT min(id) FROM sources), '/m/' || id, 'Track', id, 1, artwork_path FROM albums WHERE id >= 10;
+            INSERT INTO play_events(id, started_at, played_ms) SELECT id + 1000, 1, 1 FROM albums WHERE id >= 10;
+            INSERT INTO play_context(event_id, artwork_path) SELECT id + 1000, artwork_path FROM albums WHERE id >= 10;").unwrap();
+        let upgraded = format!(
+            "DROP INDEX tracks_release_artwork; DROP INDEX play_context_artwork; DROP INDEX albums_artwork_path; ANALYZE; {}",
+            crate::schema::mixtapes::MIGRATION_V73);
+        for (state, prepare) in [("no statistics", ""), ("analyzed", "ANALYZE"), ("analyzed, then upgraded", upgraded.as_str())] {
+            lib.db.execute_batch(prepare).unwrap();
+            let mut stmt = lib.db.prepare(&format!("EXPLAIN QUERY PLAN {}", crate::Library::NAMES_IT)).unwrap();
+            let steps: Vec<String> = stmt.query_map(["/kept/none.png"], |row| row.get(3)).unwrap().map(Result::unwrap).collect();
+            for table in ["tracks", "play_context", "albums"] {
+                let step = steps.iter().find(|step| step.split(' ').nth(1) == Some(table));
+                assert!(step.is_some_and(|step| step.starts_with("SEARCH ")), "{state}, {table}: {steps:?}");
+            }
+        }
     }
 
     #[test]
