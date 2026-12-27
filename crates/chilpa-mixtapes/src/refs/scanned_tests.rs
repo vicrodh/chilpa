@@ -124,6 +124,8 @@ fn a_record_moved_while_another_took_its_files_is_not_the_other() {
     assert_eq!(music.now(kept), [GONE; 2]);
 }
 
+/// The scan knows each file under its new name, and what was kept goes with
+/// it: neither is lost, and neither is taken for the other.
 #[test]
 fn two_folders_that_swap_names_do_not_swap_records() {
     let music = Music::live();
@@ -132,7 +134,7 @@ fn two_folders_that_swap_names_do_not_swap_records() {
     let kept = ["Rips", "Second"].map(|place| music.keep(place));
     for (from, to) in [("Rips", "x"), ("Second", "Rips"), ("x", "Second")] { music.rename(from, to); }
     music.scan();
-    for kept in kept { assert_eq!(music.now(kept), [GONE; 2]); }
+    assert_eq!(kept.map(|kept| music.now(kept)), [music.whole("Second"), music.whole("Rips")]);
 }
 
 /// The names of a file without tags are its folders', whatever disc is there.
@@ -159,17 +161,19 @@ fn another_record_with_the_same_title_and_artist_is_not_it() {
 
 /// What the scan has read is told apart at once, though the titles of the
 /// records wait for its end. What it has not read plays, as on its own page.
+/// A file that changed is read after all the others: 48 come before these,
+/// and the scan stops at the last of the first record.
 #[test]
 fn a_replaced_file_plays_until_the_scan_reads_it() {
     let music = Music::with("A", ["Live", "Live", "Ana"], &LIVE);
-    rip(&music.at("B"), ["Other", "Other", "Cid"], &[100_000; 40]);
+    rip(&music.at("B"), ["Other", "Other", "Cid"], &[100_000; 47]);
     rip(&music.at("C"), ["Late", "Late", "Dan"], &LIVE);
     music.scan();
     let [read, unread] = ["A", "C"].map(|place| music.keep(place));
     rip(&music.at("A"), ["Alpha", "Alpha", "Bea"], &ALPHA);
     rip(&music.at("C"), ["Omega", "Omega", "Eve"], &ALPHA);
     let control = ScanControl::default();
-    let report = scan_controlled(&music.lib, &music.root(), None, &|done| if done >= 25 { control.stop() }, &NoContainers, &control, &|| {}).unwrap();
+    let report = scan_controlled(&music.lib, &music.root(), None, &|done| if done >= 50 { control.stop() }, &NoContainers, &control, &|| {}).unwrap();
     assert!(report.interrupted);
     assert_eq!(music.now(unread), music.whole("C"));
     assert_eq!(music.now(read), [GONE; 2]);
