@@ -1,21 +1,26 @@
-//! The covers of playlists and the ones made here: which pictures a playlist
-//! or a record has to make one of, and what shows it. The files and the
-//! recipes are `chilpa-kept-art`'s. A cover made for a record is kept as one
-//! picked for it.
+//! The covers of playlists and the ones made here: which pictures a playlist,
+//! a record or a collection has to make one of, and what shows it. The files
+//! and the recipes are `chilpa-kept-art`'s. A cover made for a record or a
+//! collection is kept as one picked for it.
 
 use super::{folder, keep};
-use chilpa_kept_art::{made_here, Subject};
+use crate::source_catalog::Remembered;
+use chilpa_kept_art::{collection_cover, collection_subject, made_here, record_pictures, CoverOf, Subject, READ};
 use chilpa_library::Library;
 use std::path::Path;
 
 /// The side of a cover as it is read for its colors.
 const SAMPLE: u32 = 128;
-/// The covers of a playlist looked among for the ones a recipe uses.
-const READ: usize = 1000;
 
-/// Whose cover it is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CoverOf { Playlist(i64), Album(i64) }
+impl crate::Reader {
+    /// `Chilpa::cover_subject` of a collection, off the window's thread:
+    /// thousands of items take long enough to be felt. An error is what the
+    /// listener reads.
+    pub fn collection_cover_subject(&self, id: i64) -> Result<Subject, String> {
+        let catalog = self.catalog.as_ref().ok_or_else(chilpa_mixtapes::words::no_library)?;
+        collection_subject(&self.lib, id, &Remembered(catalog))
+    }
+}
 
 pub(crate) fn let_go(lib: &Library, path: &str) { chilpa_kept_art::let_go(lib, &folder(), path) }
 
@@ -37,7 +42,11 @@ impl crate::Chilpa {
     }
 
     fn chosen_art_of(&mut self, of: CoverOf) -> Option<String> {
-        match of { CoverOf::Playlist(id) => self.chosen_playlist_art(id), CoverOf::Album(id) => self.chosen_album_art(id) }
+        match of {
+            CoverOf::Playlist(id) => self.chosen_playlist_art(id),
+            CoverOf::Album(id) => self.chosen_album_art(id),
+            CoverOf::Collection(id) => collection_cover(self.library()?, id),
+        }
     }
 
     /// Whether the playlist shows a cover the listener chose. One of ours
@@ -71,10 +80,25 @@ impl crate::Chilpa {
         changed
     }
 
-    /// The title and the pictures a cover is made of.
+    /// Gives a collection the image picked. Says whether it has it; why not
+    /// goes to the toast.
+    fn choose_collection_art(&mut self, id: i64, picked: &Path) -> bool {
+        let command = serde_json::json!({ "do": "cover", "id": id, "path": picked });
+        let answer: serde_json::Value = serde_json::from_str(&self.write_mixtape(&command.to_string())).unwrap_or_default();
+        let error = answer["error"].as_str().unwrap_or_default();
+        if !error.is_empty() { self.now.error = error.to_string(); }
+        answer["id"] == id
+    }
+
+    /// The title and the pictures a cover is made of. Those of a collection
+    /// are better read by `Reader::collection_cover_subject`.
     pub fn cover_subject(&mut self, of: CoverOf) -> Subject {
         let shown = self.chosen_art_of(of);
         let (title, artist, found) = match of {
+            CoverOf::Collection(id) => {
+                let catalog = self.catalog.clone();
+                return self.library().and_then(|lib| collection_subject(lib, id, &Remembered(&catalog)).ok()).unwrap_or_default();
+            }
             CoverOf::Playlist(id) if id > 0 => {
                 let title = self.playlist(id).map(|playlist| playlist.name).unwrap_or_default();
                 (title, String::new(), self.library().and_then(|lib| lib.playlist_covers(id, READ).ok()).unwrap_or_default())
@@ -82,7 +106,7 @@ impl crate::Chilpa {
             CoverOf::Playlist(id) | CoverOf::Album(id) => {
                 let (title, artist) = self.album(id).map(|album| (album.title, album.artist)).unwrap_or_default();
                 let artist = if matches!(of, CoverOf::Playlist(_)) { String::new() } else { artist };
-                let mut found = if id > 0 { self.record_pictures(id) } else { self.catalog.pictures_of(id) };
+                let mut found = if id > 0 { self.library().map(|lib| record_pictures(lib, id)).unwrap_or_default() } else { self.catalog.pictures_of(id) };
                 if !artist.is_empty() { found.push(self.artist_art(&artist)); }
                 (title, artist, found)
             }
@@ -101,21 +125,16 @@ impl crate::Chilpa {
     pub fn keep_made_cover(&mut self, of: CoverOf, recipe: &chilpa_cover_maker::Recipe, drawn: &Path) -> bool {
         let before = self.now.error.clone();
         self.now.error.clear();
-        let changed = match of { CoverOf::Playlist(id) => self.choose_playlist_art(id, Some(drawn)), CoverOf::Album(id) => self.choose_album_art(id, Some(drawn)) };
+        let changed = match of {
+            CoverOf::Playlist(id) => self.choose_playlist_art(id, Some(drawn)),
+            CoverOf::Album(id) => self.choose_album_art(id, Some(drawn)),
+            CoverOf::Collection(id) => self.choose_collection_art(id, drawn),
+        };
         // The same drawing twice is the same file: nothing changed, and it is kept.
         if !changed && !self.now.error.is_empty() { return false; }
         self.now.error = before;
         let Some(shown) = self.chosen_art_of(of) else { return false };
         self.library().is_some_and(|lib| lib.keep_cover_recipe(&shown, &recipe.written()).is_ok())
-    }
-
-    /// A record's own cover, one picked for it, and those of its discs.
-    fn record_pictures(&mut self, id: i64) -> Vec<String> {
-        let Some(lib) = self.library() else { return Vec::new() };
-        let own = lib.own_album_artwork(id).ok().flatten();
-        let picked = lib.album_artwork(id).ok().flatten();
-        let discs = lib.album_discs(id).unwrap_or_default();
-        own.into_iter().chain(picked).chain(discs.into_iter().map(|disc| disc.artwork)).collect()
     }
 }
 

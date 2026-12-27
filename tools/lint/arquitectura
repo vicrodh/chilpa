@@ -99,7 +99,7 @@ ALLOWED = {
     # Covers made out of other covers: where each piece goes and its colors.
     # It knows no playlist and no record, and draws nothing.
     "chilpa-cover-maker": set(),
-    "chilpa-kept-art": {"chilpa-library", "chilpa-cover-maker"},
+    "chilpa-kept-art": {"chilpa-library", "chilpa-cover-maker", "chilpa-mixtapes"},
     "chilpa-label-logos": {"chilpa-meta", "chilpa-portraits"},
     "chilpa-motion-covers": set(),
     # What the network said of each artist, kept between runs.

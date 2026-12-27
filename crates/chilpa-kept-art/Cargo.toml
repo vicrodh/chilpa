@@ -11,6 +11,8 @@ chilpa-i18n.workspace = true
 # Which choice names which file, and the recipe of a cover made here.
 chilpa-library.workspace = true
 chilpa-cover-maker.workspace = true
+# The items of a collection, and the cover chosen for it.
+chilpa-mixtapes.workspace = true
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }
 serde = { version = "1", features = ["derive"] }
 

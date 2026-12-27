@@ -883,6 +883,7 @@ dependencies = [
  "chilpa-cover-maker",
  "chilpa-i18n",
  "chilpa-library",
+ "chilpa-mixtapes",
  "image",
  "rusqlite",
  "serde",

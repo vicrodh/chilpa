@@ -1,10 +1,24 @@
 //! What a new cover is made of, and the file it ends as.
 use chilpa_cover_maker::{reopened, Palette, Recipe};
 use chilpa_library::Library;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// The most pictures offered to make a cover of.
 pub const OFFERED: usize = 20;
+/// The covers of a playlist or a collection looked among for the ones a
+/// recipe uses.
+pub const READ: usize = 1000;
+
+/// Whose cover it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoverOf { Playlist(i64), Album(i64), Collection(i64) }
+
+impl CoverOf {
+    /// Whether there is any of its kind: none of a collection shows while
+    /// Collections is off.
+    pub fn is_on(self) -> bool { !matches!(self, Self::Collection(_)) || chilpa_mixtapes::on() }
+}
 
 /// What a new cover has to be made of.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
@@ -21,19 +35,43 @@ pub struct Subject {
 /// Whether the picture was made here.
 pub fn made_here(lib: &Library, path: &str) -> bool { lib.cover_recipe(path).ok().flatten().is_some() }
 
+/// A record's own cover, one picked for it, and those of its discs.
+pub fn record_pictures(lib: &Library, id: i64) -> Vec<String> {
+    let own = lib.own_album_artwork(id).ok().flatten();
+    let picked = lib.album_artwork(id).ok().flatten();
+    let discs = lib.album_discs(id).unwrap_or_default();
+    own.into_iter().chain(picked).chain(discs.into_iter().map(|disc| disc.artwork)).collect()
+}
+
+/// The recipe of a cover made here.
+fn recipe_of(lib: &Library, path: &str) -> Option<Recipe> {
+    lib.cover_recipe(path).ok().flatten().and_then(|recipe| Recipe::read(&recipe))
+}
+
+/// The pictures one of those found gives: itself, or the ones it was made of.
+fn given_by(lib: &Library, path: &str) -> Vec<String> {
+    if !made_here(lib, path) { return vec![path.to_string()]; }
+    recipe_of(lib, path).map(|recipe| recipe.covers).unwrap_or_default()
+}
+
 /// The subject out of the pictures `found` and the one it shows, if one was
-/// chosen. A cover made here is never offered: it would be one inside another.
+/// chosen. A cover made here is never offered, as it would be one inside
+/// another: the pictures it was made of are.
 pub fn subject(lib: &Library, title: String, artist: String, found: Vec<String>, shown: Option<&str>) -> Subject {
     let mut covers: Vec<String> = Vec::new();
-    for path in &found {
+    for path in found.iter().filter(|path| !path.is_empty()) {
         if covers.len() == OFFERED { break; }
-        if !path.is_empty() && !covers.contains(path) && Path::new(path).is_file() && !made_here(lib, path) { covers.push(path.clone()); }
+        if covers.contains(path) { continue; }
+        for path in given_by(lib, path) {
+            if covers.len() < OFFERED && !covers.contains(&path) && Path::new(&path).is_file() { covers.push(path); }
+        }
     }
-    let recipe = shown.and_then(|path| lib.cover_recipe(path).ok().flatten()).and_then(|recipe| Recipe::read(&recipe));
+    let recipe = shown.and_then(|path| recipe_of(lib, path));
     // What a recipe uses stays among them: a cover of the playlist past the
     // ones offered, or a record's artist, who is found on the web after this.
     if let Some(recipe) = &recipe {
-        let theirs = |path: &String| !artist.is_empty() || found.contains(path);
+        let given = std::cell::LazyCell::new(|| found.iter().flat_map(|path| given_by(lib, path)).collect::<HashSet<_>>());
+        let theirs = |path: &String| !artist.is_empty() || given.contains(path);
         let more: Vec<String> = recipe.covers.iter().filter(|path| !covers.contains(path) && theirs(path) && Path::new(path).is_file()).cloned().collect();
         covers.extend(more);
     }
@@ -86,6 +124,21 @@ mod tests {
         let subject = subject(&lib, "Mine".into(), String::new(), found, Some(&made));
         assert_eq!(subject.covers, [a.clone(), b]);
         assert_eq!(subject.recipe.unwrap().covers, [a]);
+    }
+
+    #[test]
+    fn one_made_here_gives_the_pictures_it_was_made_of() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::in_memory().unwrap();
+        let [a, b, c, list] = ["a.png", "b.png", "c.png", "list.png"].map(|name| picture(dir.path(), name));
+        lib.keep_cover_recipe(&list, &first("List", &[a.clone(), b.clone()], &fallback()).written()).unwrap();
+        let found = vec![c.clone(), list, a.clone()];
+        assert_eq!(subject(&lib, "Mix".into(), String::new(), found.clone(), None).covers, [c, a, b.clone()]);
+        // One it uses, past the ones offered, is still its own.
+        let mut many: Vec<String> = (0..OFFERED).map(|n| picture(dir.path(), &format!("{n}.png"))).collect();
+        many.extend(found);
+        lib.keep_cover_recipe("/made.jpg", &first("Mix", &[b.clone()], &fallback()).written()).unwrap();
+        assert_eq!(subject(&lib, "Mix".into(), String::new(), many, Some("/made.jpg")).recipe.unwrap().covers, [b]);
     }
 
     #[test]
