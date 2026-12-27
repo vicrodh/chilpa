@@ -8,10 +8,12 @@
 //! writes it.
 
 mod lists;
+mod offers;
 mod suggest;
 mod transfer;
 
 pub use lists::TagList;
+pub use offers::{Accepted, HeardAlbum, Offered};
 pub use suggest::{mood_score, Suggestion, MOOD_WORDS};
 pub use transfer::Imported;
 
@@ -126,15 +128,19 @@ impl Library {
             let (tag, n) = row?;
             *uses.entry(tag).or_default() += n;
         }
+        let mut tags = self.tag_words()?;
+        tags.iter_mut().for_each(|tag| tag.uses = uses.get(&tag.id).copied().unwrap_or(0));
+        Ok(tags)
+    }
+
+    /// The same without counting, with no uses: what counts reads every track
+    /// that has a tag.
+    pub fn tag_words(&self) -> rusqlite::Result<Vec<Tag>> {
         let mut stmt = self.db.prepare("SELECT id, name, grp, word_key FROM tags ORDER BY name COLLATE NATURAL_ORDER, id")?;
         let rows = stmt.query_map([], |r| {
             Ok(Tag { id: r.get(0)?, name: r.get(1)?, group: r.get(2)?, word_key: r.get(3)?, uses: 0 })
         })?;
-        rows.map(|row| row.map(|mut tag| {
-            tag.uses = uses.get(&tag.id).copied().unwrap_or(0);
-            tag
-        }))
-        .collect()
+        rows.collect()
     }
 
     /// The names of the tags some reachable track carries, the way the

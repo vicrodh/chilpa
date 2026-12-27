@@ -5,6 +5,10 @@
 //! the listener gave a tag, and another copy of a recording that carries a
 //! tag. Only the ones turned down are kept (`tag_dismissed`), so they do not
 //! come back. What a copy is, `store::recordings` says.
+//!
+//! The Tags page is moving to `chilpa-tag-ideas`, which has these rules now.
+//! The ones here serve the screen it replaces and go with it; `MOOD_WORDS`
+//! and `similar_to` stay.
 
 use super::{marks, TAGGED};
 use crate::store::recordings::{isrc_of, Copy};
