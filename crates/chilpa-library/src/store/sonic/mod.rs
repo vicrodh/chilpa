@@ -59,6 +59,15 @@ macro_rules! playable {
 }
 pub(crate) use playable;
 
+/// SQL: whether the track `$t` counts for anything the listener is shown: it
+/// is on this computer or of a source that is on.
+macro_rules! counts {
+    ($t:literal) => {
+        concat!($t, ".source_id IN (SELECT id FROM sources WHERE kind = 'local' OR enabled = 1)")
+    };
+}
+pub(crate) use counts;
+
 /// One version of one model. Two of them are never mixed.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Model {

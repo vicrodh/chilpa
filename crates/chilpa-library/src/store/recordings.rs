@@ -6,15 +6,17 @@
 //! copies, so every track is in exactly one recording whatever the order they
 //! are read in, and one nothing is known of is a recording of its own.
 //!
-//! Every row counts, of any source and whether or not it can play, so that
-//! the answer does not change when a disk is unmounted, and a track of a
-//! server is known to be the file on this computer. Whoever asks leaves out
-//! what is no use to them.
+//! Every row of this computer and of a source that is on counts, whether or
+//! not it can play, so that the answer does not change when a disk is
+//! unmounted, and a track of a server is known to be the file on this
+//! computer. Whoever asks leaves out what is no use to them. A track of a
+//! source that is off is a copy of nothing: what that source says of it, a
+//! wrong code as well, joins no two others.
 //!
 //! [`Library::recordings`] reads the whole library once; one track is
 //! answered by [`Library::recording_of`], which gives the same.
 
-use super::sonic::playable;
+use super::sonic::{counts, playable};
 use super::Library;
 use rusqlite::{params, OptionalExtension, Row};
 use std::cmp::Reverse;
@@ -150,7 +152,7 @@ struct Known {
 
 /// What `Known::read` takes, from `tracks t`.
 const COLUMNS: &str = concat!("t.id, t.title, t.title_key, COALESCE(t.artist, ''), COALESCE(t.duration_ms, 0), t.isrc, t.recording_mbid,
-    COALESCE(t.bit_depth, 0) * COALESCE(t.sample_rate_hz, 0), ", playable!("t"));
+    COALESCE(t.bit_depth, 0) * COALESCE(t.sample_rate_hz, 0), ", playable!("t"), ", ", counts!("t"));
 
 impl Known {
     fn read(row: &Row<'_>) -> rusqlite::Result<Self> {
@@ -166,11 +168,15 @@ impl Known {
             track: row.get(0)?, quality: row.get(7)?, playable_here: row.get(8)?,
             artist: number(&[&artist]) as u64, song: song_of(&artist, &title),
         };
-        Ok(Self { copy, marks: Marks::of(isrc.as_deref(), mbid.as_deref(), &artist, &title, row.get(4)?), isrc, mbid, title })
+        let marks = if row.get(9)? { Marks::of(isrc.as_deref(), mbid.as_deref(), &artist, &title, row.get(4)?) } else { Marks::NONE };
+        Ok(Self { copy, marks, isrc, mbid, title })
     }
 }
 
 impl Marks {
+    /// Of a track that is told to be a copy of nothing.
+    const NONE: Self = Self { duration_ms: 0, keys: [0; 3] };
+
     /// `artist` and `title` come folded, the codes as `isrc_of` and `mbid_of`
     /// give them.
     fn of(isrc: Option<&str>, mbid: Option<&str>, artist: &str, title: &str, duration_ms: i64) -> Self {
@@ -329,6 +335,9 @@ impl Library {
 
     /// The tracks that share a mark with this one.
     fn alike(&self, known: &Known) -> rusqlite::Result<Vec<Known>> {
+        if known.marks.keys().next().is_none() {
+            return Ok(Vec::new());
+        }
         // The last arm is for a title a scan has just written: its key comes
         // when the scan settles.
         let mut stmt = self.db.prepare_cached(&format!(

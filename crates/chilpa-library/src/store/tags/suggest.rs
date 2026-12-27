@@ -8,6 +8,7 @@
 
 use super::{marks, TAGGED};
 use crate::store::recordings::{isrc_of, Copy};
+use crate::store::sonic::counts;
 use crate::store::sonic::vector::{centre, dot};
 use crate::store::query::Node;
 use crate::store::{now_unix, Library};
@@ -184,7 +185,8 @@ impl Library {
         for (tag, track) in &tagged {
             want(*tag, recordings.copies(recordings.of(*track)));
         }
-        let mut coded = self.db.prepare("SELECT id FROM tracks WHERE isrc IS NOT NULL AND upper(replace(replace(isrc, '-', ''), ' ', '')) = ?1")?;
+        let mut coded = self.db.prepare(concat!(
+            "SELECT t.id FROM tracks t WHERE t.isrc IS NOT NULL AND upper(replace(replace(t.isrc, '-', ''), ' ', '')) = ?1 AND ", counts!("t")))?;
         for (tag, isrc) in &items {
             let Some(isrc) = isrc_of(isrc) else { continue };
             let coded: HashSet<_> = coded.query_map([isrc], |r| r.get(0))?.map(|id| id.map(|id| recordings.of(id))).collect::<rusqlite::Result<_>>()?;

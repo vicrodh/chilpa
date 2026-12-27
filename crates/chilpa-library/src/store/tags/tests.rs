@@ -385,3 +385,19 @@ fn a_code_alone_does_not_make_another_copy() {
     lib.db.execute("UPDATE tracks SET isrc = 'us-aaa-00-00001' WHERE id = 11", []).unwrap();
     assert_eq!(offered().len(), 2, "however it is written");
 }
+
+#[test]
+fn the_code_of_a_track_of_a_source_that_is_off_says_nothing() {
+    let lib = library();
+    track(&lib, 10, None, "A", 100_000);
+    track(&lib, 11, None, "A", 300_000);
+    let server = lib.source_id("subsonic", "home").unwrap();
+    lib.db.execute_batch(&format!("UPDATE sources SET kind = 'server' WHERE id = {server}; UPDATE tracks SET isrc = 'USAAA0000001' WHERE id IN (10, 11);
+        UPDATE tracks SET source_id = {server} WHERE id = 11")).unwrap();
+    let night = lib.create_tag("Night", "mine").unwrap();
+    lib.tag_source_items(night, &[SourceItem { source: "p", kind: "track", identity: "s", isrc: Some("USAAA0000001") }], true, "hand").unwrap();
+    let offered = || lib.recording_suggestions().unwrap().into_iter().map(|s| s.track).collect::<Vec<_>>();
+    assert!(offered().is_empty(), "it may be any of the two songs");
+    lib.db.execute("UPDATE sources SET enabled = 0 WHERE id = ?1", [server]).unwrap();
+    assert_eq!(offered(), [10]);
+}

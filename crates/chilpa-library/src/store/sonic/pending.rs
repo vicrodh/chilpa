@@ -1,6 +1,6 @@
 //! What the analyzer has still to hear, and what it could not.
 
-use super::{playable, same_file, same_music, Library, Model};
+use super::{counts, playable, same_file, same_music, Library, Model};
 use crate::store::now_unix;
 use rusqlite::{params, OptionalExtension};
 use std::cmp::Reverse;
@@ -109,9 +109,9 @@ impl Library {
         let mut stmt = self.db.prepare("SELECT track_id FROM track_favorites UNION SELECT track_id FROM playlist_tracks WHERE track_id IS NOT NULL")?;
         let kept: HashSet<i64> = stmt.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
         // Their artists, from every copy the listener plays or keeps, on this
-        // computer or on a server, analyzed or not.
+        // computer or on a server that is on, analyzed or not.
         let mut artists: HashSet<String> = HashSet::new();
-        let mut stmt = self.db.prepare("SELECT artist FROM tracks WHERE id = ?1")?;
+        let mut stmt = self.db.prepare(concat!("SELECT t.artist FROM tracks t WHERE t.id = ?1 AND ", counts!("t")))?;
         for track in played.keys().chain(&kept) {
             if let Some(artist) = stmt.query_row([track], |row| row.get::<_, Option<String>>(0)).optional()?.flatten() {
                 artists.insert(name_key(&artist));

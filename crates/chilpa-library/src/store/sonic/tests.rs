@@ -210,6 +210,19 @@ fn moods_worked_out_before_a_rejection_are_not_written() {
 }
 
 #[test]
+fn what_was_played_on_a_source_that_is_off_says_nothing() {
+    let lib = by(&["Z", "A", "B", "A"]);
+    let server = lib.source_id("subsonic", "home").unwrap();
+    lib.db.execute_batch(&format!("UPDATE sources SET kind = 'server' WHERE id = {server}; UPDATE tracks SET source_id = {server} WHERE id = 4;
+        INSERT INTO track_rollup (track_id, plays, last_played) VALUES (4, 9, 9), (3, 1, 1)")).unwrap();
+    let only = |lib: &Library| lib.sonic_pending(&first(), &Scope { folder: None, only_played: true }).unwrap();
+    let played = |lib: &Library| lib.sonic_played(9).unwrap().iter().map(|played| played.track).collect::<Vec<_>>();
+    assert_eq!((only(&lib), played(&lib)), (vec![3, 2], vec![4, 3]));
+    lib.db.execute("UPDATE sources SET enabled = 0 WHERE id = ?1", [server]).unwrap();
+    assert_eq!((only(&lib), played(&lib)), (vec![3], vec![3]));
+}
+
+#[test]
 fn a_vector_keeps_its_direction_in_half_the_room() {
     let vector: Vec<f32> = (0..VECTOR_LENGTH).map(|at| ((at * 37 % 101) as f32 - 20.0) / 61.0).collect();
     let packed = vector::pack(&vector).unwrap();

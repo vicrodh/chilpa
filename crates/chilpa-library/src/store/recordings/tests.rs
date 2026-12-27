@@ -231,3 +231,22 @@ fn the_recordings_of_a_real_library() {
     }
     println!("{} of them one by one, the same: {:.3} ms each", tracks.len(), start.elapsed().as_secs_f64() * 1000.0 / tracks.len() as f64);
 }
+
+/// Two songs of this computer, and a server that says that they are one: its
+/// track has the code of one and the names of the other.
+#[test]
+fn a_source_that_is_off_joins_nothing_until_it_is_on() {
+    let song = |title, isrc| Track { isrc, ..named(title, "A", 200_000) };
+    let lib = in_order(&[song("One", CODE_A), song("Two", None), Track { server: true, ..song("Two", CODE_A) }, song("One", None)]);
+    let of = |id: i64| lib.recording_of(id).unwrap().unwrap().copies.iter().map(|copy| copy.track).collect::<BTreeSet<_>>();
+    let sets = |lib: &Library| groups(lib).into_iter().map(BTreeSet::from_iter).collect::<BTreeSet<_>>();
+    assert_eq!(sets(&lib), BTreeSet::from([BTreeSet::from([1, 2, 3, 4])]));
+    for enabled in [false, true, false] {
+        lib.connection().execute("UPDATE sources SET enabled = ?1 WHERE kind = 'server'", [enabled]).unwrap();
+        let expected = if enabled { vec![vec![1, 2, 3, 4]] } else { vec![vec![1, 4], vec![2], vec![3]] };
+        assert_eq!(sets(&lib), expected.iter().map(|set| set.iter().copied().collect()).collect());
+        for set in &expected {
+            set.iter().for_each(|id| assert_eq!(of(*id), set.iter().copied().collect(), "{id}, enabled {enabled}"));
+        }
+    }
+}

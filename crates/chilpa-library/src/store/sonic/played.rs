@@ -1,6 +1,6 @@
 //! What was played lately, and the covers of a few tracks.
 
-use super::Library;
+use super::{counts, Library};
 
 /// A track played, and how much.
 #[derive(Clone, Copy, Debug)]
@@ -12,11 +12,11 @@ pub struct Played {
 
 impl Library {
     /// What was played last, the latest first, on this computer or on a
-    /// server.
+    /// server that is on.
     pub fn sonic_played(&self, limit: usize) -> rusqlite::Result<Vec<Played>> {
-        let mut stmt = self.db.prepare(
+        let mut stmt = self.db.prepare(concat!(
             "SELECT p.track_id, p.plays, p.last_played FROM track_rollup p JOIN tracks t ON t.id = p.track_id
-             WHERE p.plays > 0 AND p.last_played IS NOT NULL ORDER BY p.last_played DESC, p.track_id LIMIT ?1")?;
+             WHERE p.plays > 0 AND p.last_played IS NOT NULL AND ", counts!("t"), " ORDER BY p.last_played DESC, p.track_id LIMIT ?1"))?;
         let rows = stmt.query_map([limit as i64], |row| Ok(Played { track: row.get(0)?, plays: row.get(1)?, last_played: row.get(2)? }))?;
         rows.collect()
     }
