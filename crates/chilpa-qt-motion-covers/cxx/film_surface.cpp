@@ -1,5 +1,6 @@
 #include "film_surface.h"
 #include <QtCore/QCoreApplication>
+#include <QtCore/QEvent>
 #include <QtCore/QRunnable>
 #include <QtQml/qqml.h>
 #include <QtQuick/QQuickWindow>
@@ -144,6 +145,29 @@ void FilmSurface::setFilled(bool filled) {
     if (m_filled == filled) return;
     m_filled = filled;
     emit filledChanged();
+}
+
+void FilmSurface::look(const QWindow *at) {
+    const bool exposed = at && at->isExposed();
+    if (m_exposed == exposed) return;
+    m_exposed = exposed;
+    emit exposedChanged();
+}
+
+// The window has no signal for it, only the event.
+bool FilmSurface::eventFilter(QObject *of, QEvent *event) {
+    if (of == m_watched && event->type() == QEvent::Expose) look(m_watched);
+    return QQuickItem::eventFilter(of, event);
+}
+
+void FilmSurface::itemChange(ItemChange change, const ItemChangeData &value) {
+    if (change == ItemSceneChange) {
+        if (m_watched) m_watched->removeEventFilter(this);
+        m_watched = value.window;
+        if (m_watched) m_watched->installEventFilter(this);
+        look(m_watched);
+    }
+    QQuickItem::itemChange(change, value);
 }
 
 void FilmSurface::show(int memory, const QList<qint32> &shape) {
