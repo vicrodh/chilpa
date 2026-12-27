@@ -300,6 +300,7 @@ mod tests {
     /// is being asked whether anything names it, and has not answered.
     #[test]
     fn a_file_picked_again_is_not_let_go_after_it_is_named() {
+        const LONG: std::time::Duration = std::time::Duration::from_secs(20);
         let (dir, picked, folder, path) = one_unnamed();
         let database = dir.path().join("library.db");
         let lib = chilpa_library::Library::open(&database).unwrap();
@@ -309,7 +310,7 @@ mod tests {
             let (database, folder) = (database.clone(), folder.clone());
             move || {
                 let lib = chilpa_library::Library::open_existing(&database).unwrap();
-                asking.recv().unwrap();
+                asking.recv_timeout(LONG).expect("the library was asked");
                 let _files = held();
                 let path = keep(&picked, &folder).unwrap();
                 assert!(lib.set_artist_artwork("Ana", Some(&path)).unwrap());
@@ -322,7 +323,7 @@ mod tests {
         lib.connection().create_scalar_function("asked", 0, rusqlite::functions::FunctionFlags::SQLITE_UTF8, move |_| {
             let free = FILES.try_lock().is_ok();
             asked.send(()).unwrap();
-            if free { naming.lock().unwrap().recv().unwrap(); }
+            if free { naming.lock().unwrap().recv_timeout(LONG).unwrap(); }
             Ok(false)
         }).unwrap();
         lib.connection().execute_batch("CREATE TEMP VIEW artist_artwork AS SELECT NULL AS path WHERE asked()").unwrap();

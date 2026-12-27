@@ -34,7 +34,9 @@ impl Library {
              UNION SELECT artwork_path FROM play_context
              UNION SELECT cover FROM mixtapes
              UNION SELECT cover FROM mixtape_items
-             UNION SELECT cover FROM mixtape_removed_covers",
+             UNION SELECT cover FROM mixtape_removed_covers
+             UNION SELECT artwork FROM blacklist_albums
+             UNION SELECT image_url FROM source_saved",
         )?;
         let rows = stmt.query_map([], |row| row.get::<_, Option<String>>(0))?;
         for path in rows {
@@ -145,13 +147,16 @@ impl Library {
                  OR EXISTS(SELECT 1 FROM tracks WHERE release_artwork = ?1)
                  OR EXISTS(SELECT 1 FROM mixtapes WHERE cover = ?1 AND cover <> '')
                  OR EXISTS(SELECT 1 FROM mixtape_items WHERE cover = ?1 AND cover <> '')
-                 OR EXISTS(SELECT 1 FROM mixtape_removed_covers WHERE cover = ?1 AND cover <> '')";
+                 OR EXISTS(SELECT 1 FROM mixtape_removed_covers WHERE cover = ?1 AND cover <> '')
+                 OR EXISTS(SELECT 1 FROM blacklist_albums WHERE artwork = ?1)
+                 OR EXISTS(SELECT 1 FROM source_saved WHERE image_url = ?1)";
 
     /// Whether anything still names that file, so the facade knows when the
     /// file can go: a choice, or a row that took the chosen cover of a
     /// plugin's record as its own. A collection and its items show copies of
     /// what was chosen for others, and an item that was removed may come back
-    /// with its own.
+    /// with its own. What was blocked or saved is listed with the cover it had
+    /// that day.
     pub fn artwork_in_use(&self, path: &str) -> rusqlite::Result<bool> {
         self.db.query_row(Self::NAMES_IT, params![path], |r| r.get(0))
     }
@@ -304,6 +309,22 @@ mod tests {
             "INSERT INTO play_events(id, started_at, played_ms) VALUES (900, 1, 1);
              INSERT INTO play_context(event_id, artwork_path) VALUES (900, '/kept/one.png')",
             "DELETE FROM play_context",
+        );
+    }
+
+    #[test]
+    fn the_cover_a_blocked_record_took_is_in_use() {
+        a_row_keeps_its_file(
+            "INSERT INTO blacklist_albums(key, name, artwork, added_at) VALUES ('one', 'One', '/kept/one.png', 1)",
+            "DELETE FROM blacklist_albums",
+        );
+    }
+
+    #[test]
+    fn the_cover_a_place_of_a_source_was_saved_with_is_in_use() {
+        a_row_keeps_its_file(
+            "INSERT INTO source_saved(source, external_id, title, image_url, kind, saved_at) VALUES ('shows', 'one', 'One', '/kept/one.png', 'folder', 1)",
+            "DELETE FROM source_saved",
         );
     }
 

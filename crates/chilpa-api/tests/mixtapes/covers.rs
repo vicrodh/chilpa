@@ -218,6 +218,25 @@ fn a_cover_a_playlist_took_from_a_record_of_a_source_stays() {
     });
 }
 
+/// The list of what is blocked keeps the cover the record showed that day.
+#[test]
+fn a_cover_the_list_of_blocked_records_shows_stays() {
+    isolated("covers::a_cover_the_list_of_blocked_records_shows_stays", true, |mut world| {
+        let record = world.record("One", &["one"]);
+        let cover = choose(&mut world, record, 1);
+        let id = world.collection(&[]);
+        add(&mut world, id, record);
+        assert_eq!(world.api.blacklist_album_call("blacklist:block", record), Some(true));
+        choose_none(&mut world, record);
+        assert!(cover.is_file());
+        remove_all(&mut world, id);
+        start_again(&world);
+        let listed: Value = serde_json::from_str(&world.api.blacklist_json(1, "")).unwrap();
+        assert_eq!(listed["albums"]["rows"][0]["artwork"], cover.display().to_string());
+        assert!(cover.is_file(), "the list shows it");
+    });
+}
+
 #[test]
 fn the_covers_of_what_went_with_its_server_go_at_the_next_start() {
     isolated("covers::the_covers_of_what_went_with_its_server_go_at_the_next_start", true, |mut world| {
