@@ -468,7 +468,45 @@ pub struct Asked {
     pub auth: Option<chilpa_auth::Auth>,
 }
 
+/// Names exactly the manifest of these bytes.
+pub fn revision(manifest: &[u8]) -> String {
+    use sha2::Digest;
+    format!("{:x}", sha2::Sha256::digest(manifest))
+}
+
+/// The manifest in a plugin's folder and its revision, of the same bytes.
+/// `None` when there is none: one that is there and cannot be read is not
+/// that.
+pub fn installed(folder: &std::path::Path, runtime: Runtime) -> Result<Option<(Manifest, String)>, String> {
+    let bytes = match std::fs::read(folder.join("manifest.json")) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    let text = std::str::from_utf8(&bytes).map_err(|error| error.to_string())?;
+    let manifest = Manifest::parse_for_runtime(text, runtime).map_err(|error| error.to_string())?;
+    Ok(Some((manifest, revision(&bytes))))
+}
+
 impl Asked {
+    /// Whether two ask for the same, neither more nor less. The order they
+    /// say it in, of the capabilities or of the domains of one, is no
+    /// difference.
+    pub fn same_as(&self, other: &Asked) -> bool {
+        let sorted = |asked: &Asked| {
+            let mut asked = asked.clone();
+            for capability in &mut asked.capabilities {
+                if let Capability::Network { domains } = capability {
+                    domains.sort();
+                    domains.dedup();
+                }
+            }
+            asked
+        };
+        let (one, other) = (sorted(self), sorted(other));
+        one.beyond(&other).is_empty() && other.beyond(&one).is_empty()
+    }
+
     /// What it asks for now that was not approved. Empty means the earlier
     /// approval is enough.
     pub fn beyond(&self, approved: &Asked) -> Vec<String> {
@@ -703,6 +741,33 @@ mod tests {
         assert!(matches!(e, ManifestError::Unreadable(_)));
         let e = Manifest::parse(r#"{"id": "com.a.b"}"#).expect_err("it is missing fields");
         assert!(matches!(e, ManifestError::Unreadable(_)), "{e}");
+    }
+
+    #[test]
+    fn a_manifest_that_is_there_and_cannot_be_read_is_not_one_that_is_missing() {
+        let folder = tempfile::tempdir().unwrap();
+        assert_eq!(installed(folder.path(), Runtime::Wasm), Ok(None));
+        std::fs::create_dir(folder.path().join("manifest.json")).unwrap();
+        assert!(installed(folder.path(), Runtime::Wasm).is_err(), "one that cannot be opened");
+        std::fs::remove_dir(folder.path().join("manifest.json")).unwrap();
+        std::fs::write(folder.path().join("manifest.json"), b"\xff").unwrap();
+        assert!(installed(folder.path(), Runtime::Wasm).is_err());
+        std::fs::write(folder.path().join("manifest.json"), base()).unwrap();
+        let (manifest, named) = installed(folder.path(), Runtime::Wasm).unwrap().unwrap();
+        assert_eq!((manifest, named.len()), (Manifest::parse(&base()).unwrap(), 64));
+        assert_ne!(named, revision(b"{}"));
+    }
+
+    #[test]
+    fn two_that_ask_for_the_same_in_another_order_ask_for_the_same() {
+        let asks = |capabilities: &[Capability]| Asked { kind: Kind::Source, runtime: Runtime::Process, capabilities: capabilities.to_vec(), auth: None };
+        let network = |domains: &[&str]| Capability::Network { domains: domains.iter().map(|domain| domain.to_string()).collect() };
+        let one = asks(&[Capability::Storage, network(&["a.example", "b.example"])]);
+        assert!(one.same_as(&asks(&[network(&["b.example", "a.example", "a.example"]), Capability::Storage])));
+        for other in [asks(&[Capability::Storage, network(&["a.example"])]), asks(&[network(&["a.example", "b.example"])]),
+            asks(&[Capability::Storage, network(&["a.example", "b.example"]), Capability::LibraryRead])] {
+            assert!(!one.same_as(&other) && !other.same_as(&one), "neither more nor less: {other:?}");
+        }
     }
 
     #[test]
