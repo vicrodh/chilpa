@@ -5,23 +5,26 @@ use crate::Result;
 use chilpa_library::store::tags::{tag_of_word, MOOD_WORDS};
 use chilpa_library::Library;
 use serde_json::{json, Value};
-use std::collections::HashSet;
 
 /// The most moods offered for a selection.
 const OFFERED: usize = 3;
 
 /// The words of the moods the tracks are in, that not all of those carry yet.
 pub fn words_for(library: &Library, tracks: &[i64]) -> Result<Vec<&'static str>> {
-    if tracks.is_empty() {
-        return Ok(Vec::new());
+    let (moods, tags) = (chilpa_sonic::moods_of(library, tracks)?, library.tag_words()?);
+    let mut offered = Vec::new();
+    for (key, name, _) in &MOOD_WORDS {
+        let own: Vec<i64> = moods.iter().filter(|(_, mood)| *mood == key).map(|(track, _)| *track).collect();
+        // Only of these is it asked what they carry: a menu waits for it.
+        let carry = match tag_of_word(&tags, key, name) {
+            Some(tag) if !own.is_empty() => library.tag_counts_for_tracks(&own)?.get(&tag.id).map_or(0, |(have, _)| *have),
+            _ => 0,
+        };
+        if carry < own.len() && offered.len() < OFFERED {
+            offered.push(*key);
+        }
     }
-    let (moods, tags, tagged) = (chilpa_sonic::moods_of(library, tracks)?, library.tag_words()?, library.tagged_tracks()?);
-    let left: HashSet<&str> = moods.into_iter().filter(|(track, key)| {
-        let word = MOOD_WORDS.iter().find(|(known, _, _)| known == key);
-        let tag = word.and_then(|(_, name, _)| tag_of_word(&tags, key, name));
-        !tag.and_then(|tag| tagged.get(&tag.id)).is_some_and(|own| own.contains(track))
-    }).map(|(_, key)| key).collect();
-    Ok(MOOD_WORDS.iter().map(|(key, _, _)| *key).filter(|key| left.contains(key)).take(OFFERED).collect())
+    Ok(offered)
 }
 
 /// The five words, to be put on whatever is selected, but for the ones all of

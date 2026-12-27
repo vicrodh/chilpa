@@ -19,6 +19,7 @@ pub const MOOD_WORDS: [(&str, &str, usize); 5] = [
 
 /// Fewer analyzed tracks than this say nothing together.
 const MIN_MEMBERS: usize = 5;
+
 /// A mood word's score among the analyzer's six.
 pub fn mood_score(scores: &[f32; 6], index: usize) -> f32 {
     if index == 4 { (scores[4] + scores[5]) / 2.0 } else { scores[index] }
