@@ -22,7 +22,7 @@ pub use chosen::chosen;
 pub use command::Host;
 pub use document::{Now, Shown, Sources};
 pub use model::{Added, Item, ItemRef, Kind, Member, Mixtape, NewItem, Origin};
-pub use play::{Action, Player, Playing, Sifted, Standing};
+pub use play::{Action, Place, Player, Playing, Sifted, Sound, Standing};
 pub use refs::{Found, Why};
 pub use run::{Run, Step};
 pub use store::{StoreError, MAX_DESCRIPTION, MAX_NAME};

@@ -90,6 +90,7 @@ impl Chilpa {
     pub(crate) fn replace_queue_from(&mut self, queue: Vec<String>, start: Option<usize>) -> usize {
         // A play waiting for a listing was of the queue that goes.
         self.routing.new_intent();
+        self.rows.wishes += 1;
         self.before_queue_replace();
         self.set_stop_after(None);
         self.swap_rows(queue);
@@ -249,6 +250,7 @@ impl Chilpa {
         self.keep_place(true);
         // A place kept for Play is spent by any launch.
         self.restored_at = None;
+        self.rows.ran_out = false;
         if self.casting.disconnecting {
             // I wait for the renderer's teardown before opening a local sink.
             self.casting.local_start = Some((from, device.to_string(), start_at));
@@ -488,9 +490,12 @@ impl Chilpa {
     /// stays at the same second when the current track stays, and plays on
     /// if it was playing; when the current track goes, it waits paused.
     pub(crate) fn purge_queue(&mut self, gone: impl Fn(&str) -> bool) {
-        if !self.queue.iter().any(|path| gone(path)) {
-            return;
+        if self.queue.iter().any(|path| gone(path)) {
+            self.same_queue(self.rows.line, |api| api.purge_rows(gone));
         }
+    }
+
+    fn purge_rows(&mut self, gone: impl Fn(&str) -> bool) {
         // A player left from a queue that ran out is not playing.
         let playing = self.player.is_some() && self.now.playing && !self.now.paused;
         let keeps_current = self.queue.get(self.now.index).is_some_and(|path| !gone(path));
@@ -505,6 +510,8 @@ impl Chilpa {
         let linear = self.listen.buffers.iter().find(|b| b.id == self.listen.active).filter(|_| self.shuffle)
             .map(|b| shuffle::kept_order(&b.linear, self.queue.len(), &staying));
         let next_group = self.next_queue_group;
+        self.before_queue_replace();
+        self.halt();
         self.clear_queue_state();
         self.retire_player(crate::plays::Leaving::Drained);
         self.next_queue_group = next_group;
@@ -549,13 +556,13 @@ impl Chilpa {
 
     /// Stops and empties the queue.
     pub fn clear_queue(&mut self) {
+        self.before_queue_replace();
+        self.stop();
         self.clear_queue_state();
         self.protect_queue_catalog();
     }
 
     fn clear_queue_state(&mut self) {
-        self.before_queue_replace();
-        self.stop();
         self.set_stop_after(None);
         self.sleep_until = None;
         self.swap_rows(Vec::new()); self.queue_origins.clear();
@@ -706,16 +713,22 @@ impl Chilpa {
         if tracks.is_empty() {
             return None;
         }
-        let first = if self.now.playing {
-            let first = self.queue.len();
-            self.insert_queued(&tracks, QueuePlacement::Later);
-            first
-        } else {
-            if self.queue_after_end(|api| api.play_tracks(paths, device, bit_perfect)).is_empty() { return None; }
-            self.queue_placement.fill(QueuePlacement::Later);
-            0
-        };
+        if self.now.playing { return Some(self.insert_later(&tracks, label)); }
+        if self.queue_after_end(|api| api.play_tracks(paths, device, bit_perfect)).is_empty() { return None; }
+        self.queue_placement.fill(QueuePlacement::Later);
+        Some(self.group_later(0, label))
+    }
 
+    /// Puts a named batch after everything explicitly queued next, starting
+    /// nothing.
+    pub(crate) fn insert_later(&mut self, tracks: &[std::path::PathBuf], label: &str) -> u64 {
+        let first = self.queue.len();
+        self.insert_queued(tracks, QueuePlacement::Later);
+        self.group_later(first, label)
+    }
+
+    /// Names the batch that goes from `first` to the end of the rows.
+    fn group_later(&mut self, first: usize, label: &str) -> u64 {
         let key = self.next_queue_group;
         self.next_queue_group = self.next_queue_group.wrapping_add(1).max(1);
         self.queue_groups.push(QueueGroup {
@@ -725,7 +738,7 @@ impl Chilpa {
             collapsed: false,
         });
         self.now.queue_len = self.queue.len();
-        Some(key)
+        key
     }
 
     pub fn play_later_here(&mut self, paths: &[String], label: &str) -> Option<u64> {

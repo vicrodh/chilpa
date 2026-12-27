@@ -6,7 +6,7 @@ use crate::navigation::{Route, Screen};
 use crate::source_catalog::{AlbumPaths, Remembered};
 use crate::source_opener::entry_of;
 use crate::{chosen_artwork, Chilpa, FoundRow, QueuePlacement, QueueWork, Reader};
-use chilpa_mixtapes::{chosen, command, document, on, refs, store, words, Action, Found, Host, ItemRef, Kind, NewItem, Origin, Player, Playing, Sifted, Standing, Step, Why};
+use chilpa_mixtapes::{chosen, command, document, on, refs, store, words, Action, Found, Host, ItemRef, Kind, NewItem, Origin, Place, Player, Playing, Sifted, Sound, Standing, Step, Why};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -86,9 +86,7 @@ impl Asked {
         (self.post)(Box::new(move |api| {
             let mut using = using.lock().unwrap_or_else(|e| e.into_inner());
             let Some(InUse { playing, origin, .. }) = using.as_mut() else { return };
-            api.with_queue_origin(origin.clone(), |api| {
-                for (at, answer) in answers { playing.answered(at, answer, api); }
-            });
+            api.with_queue_origin(origin.clone(), |api| playing.answered(answers, api));
             if playing.over() { *using = None; }
         }));
     }
@@ -159,19 +157,16 @@ impl Chilpa {
         let name = self.library().and_then(|lib| store::get(lib, id).ok().flatten()).map(|mixtape| mixtape.name).unwrap_or_default();
         let origin = self.origin_for_route(&Route { screen: Screen::Mixtape, id, key: String::new() });
         let work = self.begin_queue_work();
-        let (playing, mut first) = self.with_queue_origin(origin.clone(), |api| Playing::begin(id, name, action, steps, &mut rand::rng(), api));
+        let (playing, questions) = self.with_queue_origin(origin.clone(), |api| Playing::begin(id, name, action, steps, &mut rand::rng(), api));
         if playing.over() { return; }
         let using = Arc::new(Mutex::new(Some(InUse { playing, origin, _work: work })));
-        // The one that keeps the sound waiting goes ahead of the others.
-        let others = first.split_off(first.len().min(1));
-        for asks in [first, others] {
+        for asks in questions {
             let asked = Asked { places: asks.iter().map(|(at, _)| *at).collect(), using: using.clone(), post: post.clone() };
             self.ask_plugins(asks, asked);
         }
     }
 
     fn ask_plugins(&mut self, asks: Vec<(usize, ItemRef)>, mut asked: Asked) {
-        if asks.is_empty() { return; }
         let cards: Vec<(usize, i64, String)> = asks.into_iter().map(|(at, target)| {
             let card = self.native_reference_card(&target.instance, &target.reference);
             // Why it failed another time is no answer to this one.
@@ -207,34 +202,68 @@ impl Player for Chilpa {
     fn shuffles(&self) -> bool { self.shuffle() }
     fn stop_shuffling(&mut self) { self.set_shuffle(false); }
 
-    fn start(&mut self, paths: &[String]) {
+    fn standing(&self) -> Standing {
+        // Another queue chosen, and not yet in front, is already the one.
+        let chosen = self.listen.pending.filter(|pending| pending.0 != self.listen.active);
+        // A play that waits for a receiver or for the output is on its way.
+        let sound = if self.now.playing || self.listen.pending.is_some() || self.casting.local_start.is_some() { Sound::On }
+            else if self.rows.ran_out && self.queue_ran_out() { Sound::RanOut }
+            else { Sound::Off };
+        Standing { queue: chosen.is_none().then_some(self.rows.line), wishes: self.rows.wishes, begun: self.rows.begun, sound }
+    }
+
+    fn wish(&mut self) { self.rows.wishes += 1; }
+
+    fn start(&mut self, paths: &[String], more: bool) -> u64 {
         let first = self.replace_queue_from(tracks_of(paths).iter().map(|path| path.display().to_string()).collect(), Some(0));
+        let queue = self.rows.line;
+        if more { self.await_more(queue); }
         let (device, exact) = self.chosen_output();
         self.spawn(first, &device, exact);
+        queue
     }
 
-    fn queue(&mut self, paths: &[String]) { self.enqueue_here(paths); }
-    fn next(&mut self, paths: &[String]) { self.play_next_here(paths); }
-    fn later(&mut self, paths: &[String], name: &str) { self.play_later_here(paths, name); }
-
-    fn mark(&self) -> u64 { self.rows.line }
-
-    fn standing(&self, mark: u64) -> Standing {
-        // Another queue chosen, and not yet in front, is already the one.
-        if self.rows.line != mark || self.listen.pending.is_some() { return Standing::Left; }
-        // A play that waits for a receiver to let go is on its way.
-        if self.now.playing || self.casting.local_start.is_some() { return Standing::Plays; }
-        if self.queue_ran_out() { Standing::RanOut } else { Standing::Left }
+    fn queue(&mut self, paths: &[String], place: Place) {
+        match place {
+            Place::End => { self.enqueue_here(paths); }
+            Place::Next => { self.play_next_here(paths); }
+            Place::Later(name) => { self.play_later_here(paths, name); }
+        }
     }
 
-    fn append(&mut self, paths: &[String]) { self.insert_queued(&tracks_of(paths), QueuePlacement::Original); }
+    fn add(&mut self, paths: &[String], place: Place) {
+        let tracks = tracks_of(paths);
+        // The queue chosen and not yet in front, or with none in front the
+        // one in view, which is not the player's yet.
+        let kept = match self.listen.pending {
+            Some((id, ..)) if id != self.listen.active => Some(id),
+            _ => (self.listen.active == 0).then_some(self.listen.selected),
+        };
+        if let Some(id) = kept {
+            let paths: Vec<String> = tracks.iter().map(|path| path.display().to_string()).collect();
+            return self.listen_add(id, &paths);
+        }
+        match place {
+            Place::End => self.insert_queued(&tracks, QueuePlacement::Original),
+            Place::Next => self.insert_queued(&tracks, QueuePlacement::Next),
+            Place::Later(name) => { self.insert_later(&tracks, name); }
+        }
+    }
 
     fn go_on(&mut self, paths: &[String]) {
-        self.append(paths);
+        self.add(paths, Place::End);
         let order = self.full_queue_order();
         let next = order.iter().position(|&i| i == self.now.index).and_then(|at| order.get(at + 1));
         let (device, exact) = self.chosen_output();
         self.spawn(next.copied().unwrap_or_default(), &device, exact);
+    }
+
+    fn await_more(&mut self, queue: u64) { self.rows.awaited.push(queue); }
+
+    fn no_more(&mut self, queue: u64) {
+        if let Some(at) = self.rows.awaited.iter().position(|awaited| *awaited == queue) { self.rows.awaited.swap_remove(at); }
+        // The timer outlived the end of the queue for what was to come.
+        if self.rows.line == queue && self.queue_ran_out() && !self.more_to_come() { self.set_sleep_timer(None); }
     }
 
     fn error(&self) -> String { self.now.error.clone() }
@@ -258,15 +287,75 @@ mod tests {
         let target = ItemRef { kind: Kind::Album, origin: Origin::Plugin, provider: "plugin".into(), instance: "one".into(), reference: "album:1".into(), members: Vec::new() };
         let steps = vec![Step { title: "Gone".into(), found: Found::Ask(target) }];
         let work = api.begin_queue_work();
-        let (playing, asks) = Playing::begin(1, String::new(), Action::Play, steps, &mut rand::rng(), &mut api);
+        let (playing, questions) = Playing::begin(1, String::new(), Action::Play, steps, &mut rand::rng(), &mut api);
         let using = Arc::new(Mutex::new(Some(InUse { playing, origin: None, _work: work })));
         let (sent, jobs) = std::sync::mpsc::channel();
         let sent = Mutex::new(sent);
         let post: Post = Arc::new(move |job| { let _ = sent.lock().unwrap().send(job); });
-        drop(Asked { places: asks.iter().map(|(at, _)| *at).collect(), using: using.clone(), post });
+        drop(Asked { places: questions[0].iter().map(|(at, _)| *at).collect(), using: using.clone(), post });
         assert!(api.queue_busy() && api.now.error.is_empty(), "nothing is done where it was dropped");
         jobs.try_recv().expect("an answer is sent")(&mut api);
         assert!(using.lock().unwrap().is_none() && !api.queue_busy());
         assert_eq!(api.now.error, "Nothing in this collection can be played now.");
+    }
+
+    /// Infinite play is asked for more near the end of the queue, which is
+    /// where a collection stands until the rest of it comes.
+    #[test]
+    fn infinite_play_adds_nothing_while_the_rest_is_still_to_come() {
+        if !crate::test_support::in_own_profile("playlists::mixtapes::tests::infinite_play_adds_nothing_while_the_rest_is_still_to_come") { return; }
+        // A server which has one song like its `seed`, and is asked for it.
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", server.server_addr().to_ip().unwrap());
+        let (said, asked) = std::sync::mpsc::channel();
+        std::thread::spawn(move || for request in server.incoming_requests() {
+            said.send(request.url().to_string()).unwrap();
+            let songs = r#"{"subsonic-response":{"status":"ok","version":"1.16.1","similarSongs":{"song":[{"id":"alike","title":"Alike"}]}}}"#;
+            request.respond(tiny_http::Response::from_string(songs)).unwrap();
+        });
+        let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+        let instance = crate::servers::keys::mint();
+        let keys = crate::servers::keys::Keys::derived(chilpa_dirs::data().join("servers"));
+        assert!(keys.put(&instance, &chilpa_servers::Credential::Password { user: "lab".into(), password: "pw".into(), legacy: false }));
+        api.servers.keys = Some(Arc::new(keys));
+        let entry = |id: &str| format!("remote:subsonic/{instance}/{id}");
+        let lib = api.library().unwrap();
+        let source = lib.add_server(&chilpa_library::NewServer { provider: "subsonic".into(), instance: instance.clone(), address, libraries: "[]".into(), details: "{}".into(), ..Default::default() }).unwrap();
+        for (id, name) in [(1, "seed"), (2, "alike")] {
+            lib.connection().execute("INSERT INTO albums(id, title, album_artist, version_key) VALUES (?1, ?2, '', ?2)", rusqlite::params![id, name]).unwrap();
+            // Of nobody, so that nobody else is asked for songs like it.
+            lib.connection().execute("INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, track_number, duration_ms, added_at) VALUES (?1, ?2, ?3, ?4, '', ?1, 1, 1000, 1)",
+                rusqlite::params![id, source, entry(name), name]).unwrap();
+        }
+        api.set_infinite(true);
+
+        let queue = Player::start(&mut api, &[entry("seed")], true);
+        // As while it plays, whatever the output there is did with it.
+        api.now.playing = true;
+        let wait = std::time::Duration::from_millis(500);
+        let polled = |api: &mut Chilpa, until: &dyn Fn(&Chilpa) -> bool| {
+            let limit = std::time::Instant::now() + 20 * wait;
+            while !until(api) && std::time::Instant::now() < limit {
+                api.poll();
+                std::thread::sleep(wait / 20);
+            }
+        };
+        let started = std::time::Instant::now();
+        polled(&mut api, &|_| started.elapsed() > wait);
+        assert!(asked.try_recv().is_err() && api.queue.len() == 1, "the rest of it comes next");
+
+        // Another queue in front is any queue, whatever that one awaits.
+        api.replace_queue_from(vec![entry("seed")], Some(0));
+        api.now.playing = true;
+        polled(&mut api, &|api| api.queue.len() == 2);
+        assert_eq!(api.queue, [entry("seed"), entry("alike")]);
+        assert!(asked.recv().unwrap().contains("getSimilarSongs"));
+
+        // And so is that one, once nothing more comes.
+        let queue = { api.no_more(queue); Player::start(&mut api, &[entry("seed")], true) };
+        api.now.playing = true;
+        api.no_more(queue);
+        polled(&mut api, &|api| api.queue.len() == 2);
+        assert_eq!(api.queue, [entry("seed"), entry("alike")]);
     }
 }

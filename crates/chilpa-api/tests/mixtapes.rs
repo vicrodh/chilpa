@@ -7,11 +7,13 @@ mod support;
 
 use chilpa_api::navigation::{Route, Screen};
 use chilpa_api::FoundRow;
-use chilpa_mixtapes::{store, words, Found, Kind, Origin, Step, StoreError};
+use chilpa_mixtapes::{store, words, Found, Kind, NewItem, Origin, Step, StoreError};
 use serde_json::{json, Value};
-use support::{isolated, ran_out, streamed, World};
+use std::time::Duration;
+use support::{isolated, ran_out, streamed, streamed_by, World};
 
 const SLOW: [&str; 2] = ["track:slow1", "track:slow2"];
+const WHOLE: [&str; 4] = ["one", SLOW[0], SLOW[1], "two"];
 
 /// `one`, a record of the source that waits, and `two`. `one` plays, paused
 /// when it is long, and the rest is still to come.
@@ -40,15 +42,18 @@ fn the_first_item_plays_while_a_slow_source_answers() {
 }
 
 #[test]
-fn what_arrives_after_a_stop_does_not_play() {
-    isolated("what_arrives_after_a_stop_does_not_play", true, |mut world| {
+fn what_arrives_after_a_stop_waits_there_in_silence() {
+    isolated("what_arrives_after_a_stop_waits_there_in_silence", true, |mut world| {
         started(&mut world, 60.0);
         world.turn();
         world.api.stop();
-        world.tell("go");
-        world.settle();
-        assert_eq!(world.names(), ["one"]);
-        assert!(!world.api.now_playing().playing && world.api.now_playing().error.is_empty());
+        world.tell_in_silence("go");
+        assert_eq!(world.names(), WHOLE);
+        assert!(world.api.now_playing().error.is_empty());
+        world.api.set_paused(false);
+        world.api.set_paused(true);
+        assert_eq!((world.api.now_playing().playing, world.api.now_playing().index), (true, 0), "Play goes on with all of it");
+        assert_eq!(world.names(), WHOLE);
     });
 }
 
@@ -139,6 +144,445 @@ fn what_was_put_in_a_queue_that_ended_plays_before_the_rest() {
         world.api.set_paused(true);
         assert_eq!(world.names(), ["one", "mine", SLOW[0], SLOW[1], "two"]);
         assert_eq!((world.api.now_playing().playing, world.api.now_playing().index), (true, 1));
+    });
+}
+
+/// A record of the source, which waits, and `two` after it.
+fn awaiting(world: &mut World, action: &str) -> i64 {
+    let id = world.collection(&[streamed(Kind::Album, "album:slow"), world.track("two", "Ana", 60.0)]);
+    world.use_it(id, &[], action);
+    assert!(world.api.queue_busy());
+    id
+}
+
+/// Something of the listener's own that plays, paused.
+fn playing(world: &mut World, name: &str) {
+    world.track(name, "Ana", 60.0);
+    world.api.play_list(&[world.path(name)], false);
+    world.api.set_paused(true);
+    assert_eq!(world.names(), [name]);
+}
+
+#[test]
+fn what_was_played_while_it_waited_is_not_replaced() {
+    isolated("what_was_played_while_it_waited_is_not_replaced", true, |mut world| {
+        let id = awaiting(&mut world, "play");
+        playing(&mut world, "other");
+        world.tell("go");
+        world.settle();
+        assert_eq!(world.names(), ["other"]);
+        let now = world.api.now_playing();
+        assert!(now.playing && now.error.is_empty(), "{now:?}");
+        assert_eq!(world.plays(id), 0);
+    });
+}
+
+#[test]
+fn a_stop_while_it_waited_is_the_last_word() {
+    isolated("a_stop_while_it_waited_is_the_last_word", true, |mut world| {
+        let play = awaiting(&mut world, "play");
+        // One item, which is the first in any order.
+        let shuffle = world.collection(&[streamed(Kind::Album, "album:slow")]);
+        world.use_it(shuffle, &[], "shuffle");
+        world.api.stop();
+        world.tell_in_silence("go");
+        assert!(world.api.now_playing().error.is_empty(), "{:?}", world.api.now_playing());
+        assert_eq!((world.names().len(), world.plays(play), world.plays(shuffle)), (0, 0, 0));
+    });
+}
+
+#[test]
+fn a_track_skipped_to_while_it_waited_is_the_last_word() {
+    isolated("a_track_skipped_to_while_it_waited_is_the_last_word", true, |mut world| {
+        world.track("a", "Ana", 60.0);
+        world.track("b", "Ana", 60.0);
+        world.api.play_list(&[world.path("a"), world.path("b")], false);
+        world.api.set_paused(true);
+        awaiting(&mut world, "play");
+        world.api.next_track();
+        world.tell("go");
+        world.settle();
+        assert_eq!(world.names(), ["a", "b"]);
+    });
+}
+
+#[test]
+fn what_is_not_about_what_plays_does_not_cancel_a_press() {
+    isolated("what_is_not_about_what_plays_does_not_cancel_a_press", true, |mut world| {
+        world.track("mine", "Ana", 0.1);
+        playing(&mut world, "other");
+        let id = awaiting(&mut world, "play");
+        world.api.enqueue_here(&[world.path("mine")]);
+        world.api.set_paused(false);
+        world.api.move_output("file:capture", false);
+        // The capture is faster than sound: both tracks end by themselves.
+        world.until(|api| ran_out(api.now_playing()));
+        world.tell("go");
+        world.settle();
+        assert_eq!(world.names(), [SLOW[0], SLOW[1], "two"]);
+        assert_eq!(world.plays(id), 1);
+    });
+}
+
+/// Two are pressed while both wait, and the sources answer in this order.
+fn the_last_press_plays(mut world: World, words: [&str; 2]) {
+    let first = world.collection(&[streamed(Kind::Album, "album:slow"), world.track("one", "Ana", 60.0)]);
+    let second = world.collection(&[streamed(Kind::Album, "album:late"), world.track("two", "Ana", 60.0)]);
+    world.use_it(first, &[], "play");
+    world.use_it(second, &[], "play");
+    for (answer, word) in words.into_iter().enumerate() {
+        world.tell(word);
+        world.answered(answer + 1);
+        if word == "go" && answer == 0 { assert!(world.names().is_empty(), "it was given up for the other"); }
+    }
+    assert!(!world.api.queue_busy());
+    assert_eq!(world.names(), ["track:late1", "track:late2", "two"]);
+    assert_eq!((world.plays(first), world.plays(second)), (0, 1));
+    assert!(world.api.now_playing().error.starts_with("Skipped"), "nothing is said of the other: {}", world.api.now_playing().error);
+}
+
+#[test]
+fn of_two_that_wait_the_last_pressed_plays_answered_last() {
+    isolated("of_two_that_wait_the_last_pressed_plays_answered_last", true, |world| the_last_press_plays(world, ["go", "late"]));
+}
+
+#[test]
+fn of_two_that_wait_the_last_pressed_plays_answered_first() {
+    isolated("of_two_that_wait_the_last_pressed_plays_answered_first", true, |world| the_last_press_plays(world, ["late", "go"]));
+}
+
+#[test]
+fn what_was_queued_and_began_to_play_meanwhile_plays_first() {
+    isolated("what_was_queued_and_began_to_play_meanwhile_plays_first", true, |mut world| {
+        world.track("mine", "Ana", 60.0);
+        let id = awaiting(&mut world, "play");
+        world.api.enqueue_here(&[world.path("mine")]);
+        world.api.set_paused(true);
+        assert_eq!(world.names(), ["mine"], "nothing played, so it did");
+        world.tell("go");
+        world.settle();
+        assert_eq!(world.names(), ["mine", SLOW[0], SLOW[1], "two"], "neither is lost");
+        assert_eq!((world.api.now_playing().index, world.plays(id)), (0, 1));
+    });
+}
+
+#[test]
+fn a_stop_after_the_end_leaves_the_rest_there_in_silence() {
+    isolated("a_stop_after_the_end_leaves_the_rest_there_in_silence", true, |mut world| {
+        started(&mut world, 0.1);
+        world.until(|api| ran_out(api.now_playing()));
+        world.api.stop();
+        world.tell_in_silence("go");
+        assert_eq!(world.names(), WHOLE);
+    });
+}
+
+#[test]
+fn the_rest_waits_behind_a_track_that_asks_to_be_played_in_stereo() {
+    isolated("the_rest_waits_behind_a_track_that_asks_to_be_played_in_stereo", true, |mut world| {
+        let three = world.track_of("one", "Ana", 60.0, 3);
+        let id = world.collection(&[three, streamed(Kind::Album, "album:slow"), world.track("two", "Ana", 60.0)]);
+        world.use_it(id, &[], "play");
+        world.until(|api| api.channel_offer_doc() != "{}");
+        let asked = world.api.channel_offer_doc();
+        assert!(!world.api.now_playing().playing && world.api.queue_busy());
+        world.tell_in_silence("go");
+        assert_eq!(world.names(), WHOLE);
+        assert_eq!(world.api.channel_offer_doc(), asked, "the question stands");
+        let asked: Value = serde_json::from_str(&asked).unwrap();
+        assert!(world.api.answer_channel_offer(asked["token"].as_str().unwrap(), true, false));
+        world.api.set_paused(true);
+        assert_eq!((world.api.now_playing().playing, world.api.now_playing().index), (true, 0));
+        assert_eq!(world.names(), WHOLE);
+    });
+}
+
+#[test]
+fn the_rest_waits_in_a_queue_whose_output_failed() {
+    isolated("the_rest_waits_in_a_queue_whose_output_failed", true, |mut world| {
+        // Nothing can be written there.
+        std::fs::create_dir(chilpa_core::capture_path()).unwrap();
+        let id = world.collection(&[world.track("one", "Ana", 60.0), streamed(Kind::Album, "album:slow"), world.track("two", "Ana", 60.0)]);
+        world.use_it(id, &[], "play");
+        world.until(|api| !api.now_playing().playing && !api.now_playing().error.is_empty());
+        let failure = world.api.now_playing().error.clone();
+        std::fs::remove_dir(chilpa_core::capture_path()).unwrap();
+        world.tell_in_silence("go");
+        assert_eq!(world.names(), WHOLE);
+        assert_eq!(world.api.now_playing().error, failure, "it does not start by itself on an output that failed");
+        world.api.set_paused(false);
+        world.api.set_paused(true);
+        assert_eq!((world.api.now_playing().playing, world.api.now_playing().index), (true, 0));
+    });
+}
+
+#[test]
+fn choosing_another_track_of_it_is_still_the_same_queue() {
+    isolated("choosing_another_track_of_it_is_still_the_same_queue", true, |mut world| {
+        world.track("mine", "Ana", 60.0);
+        started(&mut world, 60.0);
+        world.api.enqueue_here(&[world.path("mine")]);
+        let mine = world.api.listen_rows(0, "", false).1[1].clone();
+        assert!(world.api.listen_play(world.api.listen_selected(), &mine));
+        world.until(|api| api.now_playing().playing && api.now_playing().index == 1);
+        world.api.set_paused(true);
+        world.tell("go");
+        world.settle();
+        assert_eq!(world.names(), ["one", "mine", SLOW[0], SLOW[1], "two"]);
+        assert_eq!(world.api.now_playing().index, 1);
+    });
+}
+
+#[test]
+fn a_queue_left_and_come_back_to_takes_the_rest() {
+    isolated("a_queue_left_and_come_back_to_takes_the_rest", true, |mut world| {
+        world.track("other", "Ana", 60.0);
+        started(&mut world, 60.0);
+        let own = world.api.listen_selected();
+        let other = world.api.listen_create("Other", &[world.path("other")]);
+        for (queue, name) in [(other, "other"), (own, "one")] {
+            assert!(world.api.listen_play(queue, ""));
+            let path = world.path(name);
+            world.until(|api| api.now_playing().playing && api.now_playing().path == path);
+            world.api.set_paused(true);
+        }
+        world.tell("go");
+        world.settle();
+        assert_eq!(world.names(), WHOLE);
+        assert_eq!(world.api.listen_paths(other), [world.path("other")]);
+    });
+}
+
+#[test]
+fn a_timer_the_listener_set_outlives_the_wait_for_the_rest() {
+    isolated("a_timer_the_listener_set_outlives_the_wait_for_the_rest", true, |mut world| {
+        world.api.set_sleep_timer(Some(Duration::from_secs(3600)));
+        started(&mut world, 0.1);
+        world.until(|api| ran_out(api.now_playing()));
+        assert!(world.api.sleep_timer_remaining().is_some());
+        world.tell("go");
+        world.settle();
+        assert!(world.api.now_playing().playing && world.api.sleep_timer_remaining().is_some());
+        world.until(|api| ran_out(api.now_playing()));
+        assert!(world.api.sleep_timer_remaining().is_none(), "the end of all of it ends the timer, as ever");
+    });
+}
+
+#[test]
+fn a_timer_whose_moment_comes_during_the_wait_is_a_stop() {
+    isolated("a_timer_whose_moment_comes_during_the_wait_is_a_stop", true, |mut world| {
+        started(&mut world, 0.1);
+        world.until(|api| ran_out(api.now_playing()));
+        world.api.set_sleep_timer(Some(Duration::from_millis(100)));
+        world.wait(0.3);
+        world.tell_in_silence("go");
+        assert_eq!(world.names(), WHOLE);
+    });
+}
+
+#[test]
+fn a_timer_ends_with_the_queue_when_nothing_more_comes() {
+    isolated("a_timer_ends_with_the_queue_when_nothing_more_comes", true, |mut world| {
+        let id = world.collection(&[world.track("one", "Ana", 0.1), streamed(Kind::Album, "album:slow")]);
+        world.api.set_sleep_timer(Some(Duration::from_secs(3600)));
+        world.use_it(id, &[], "play");
+        world.until(|api| ran_out(api.now_playing()));
+        assert!(world.api.sleep_timer_remaining().is_some());
+        assert!(manage(&mut world, "uninstall", |world| world.answers > 0));
+        assert!(!world.api.queue_busy() && !world.api.now_playing().playing);
+        assert!(world.api.sleep_timer_remaining().is_none());
+    });
+}
+
+#[test]
+fn what_is_queued_after_a_stop_goes_in_without_a_sound() {
+    isolated("what_is_queued_after_a_stop_goes_in_without_a_sound", true, |mut world| {
+        world.track("mine", "Ana", 60.0);
+        playing(&mut world, "other");
+        world.api.enqueue_here(&[world.path("mine")]);
+        let id = world.collection(&[streamed(Kind::Album, "album:slow")]);
+        for action in ["queue", "next", "later"] { world.use_it(id, &[], action); }
+        world.api.stop();
+        world.tell_in_silence("go");
+        let order: Vec<_> = world.api.listen_paths(world.api.listen_selected()).iter()
+            .map(|path| world.names()[world.api.queue_paths().iter().position(|other| other == path).unwrap()].clone()).collect();
+        assert_eq!(order, ["other", SLOW[0], SLOW[1], SLOW[0], SLOW[1], "mine", SLOW[0], SLOW[1]], "next, later and at the end");
+        assert_eq!(world.api.queue_groups().iter().map(|group| (group.label.as_str(), group.tracks.len())).collect::<Vec<_>>(), [("Road trip", 2)]);
+        assert_eq!(world.plays(id), 3);
+    });
+}
+
+#[test]
+fn a_queue_emptied_or_closed_meanwhile_is_filled_without_a_sound() {
+    isolated("a_queue_emptied_or_closed_meanwhile_is_filled_without_a_sound", true, |mut world| {
+        let after = [SLOW[0], SLOW[1], "two"];
+        playing(&mut world, "other");
+        awaiting(&mut world, "queue");
+        world.api.clear_queue();
+        world.tell_in_silence("go");
+        assert_eq!(world.names(), after);
+        world.api.set_paused(false);
+        world.until(|api| api.now_playing().playing && api.now_playing().index == 2);
+        world.api.set_paused(true);
+
+        // Closed, no queue is in front: the one in view takes them.
+        let id = world.collection(&[streamed(Kind::Album, "album:late")]);
+        world.use_it(id, &[], "next");
+        world.api.listen_close(world.api.listen_selected());
+        world.tell_in_silence("late");
+        let shown = world.api.listen_paths(world.api.listen_selected());
+        assert_eq!(shown.iter().map(|path| chilpa_models::RemoteEntry::parse(path).unwrap().external_id).collect::<Vec<_>>(), ["track:late1", "track:late2"]);
+    });
+}
+
+#[test]
+fn what_is_queued_goes_in_the_queue_that_took_the_place_of_the_one_there_was() {
+    isolated("what_is_queued_goes_in_the_queue_that_took_the_place_of_the_one_there_was", true, |mut world| {
+        playing(&mut world, "other");
+        let id = awaiting(&mut world, "queue");
+        playing(&mut world, "newer");
+        world.tell("go");
+        world.settle();
+        assert_eq!((world.names(), world.plays(id)), (vec!["newer".into(), SLOW[0].into(), SLOW[1].into(), "two".into()], 1));
+        assert_eq!(world.api.now_playing().index, 0);
+    });
+}
+
+#[test]
+fn what_is_queued_with_nothing_playing_starts_when_it_arrives() {
+    isolated("what_is_queued_with_nothing_playing_starts_when_it_arrives", true, |mut world| {
+        awaiting(&mut world, "queue");
+        world.tell("go");
+        world.settle();
+        world.until(|api| api.now_playing().playing && api.now_playing().index == 2);
+        assert_eq!(world.names(), [SLOW[0], SLOW[1], "two"]);
+    });
+}
+
+#[test]
+fn shuffled_by_the_listener_it_starts_once_all_of_it_is_here() {
+    isolated("shuffled_by_the_listener_it_starts_once_all_of_it_is_here", true, |mut world| {
+        world.api.set_shuffle(true);
+        let id = world.collection(&[world.track("one", "Ana", 60.0), streamed(Kind::Album, "album:slow"), world.track("two", "Ana", 60.0)]);
+        world.use_it(id, &[], "play");
+        world.wait(0.3);
+        assert!(world.names().is_empty() && world.api.queue_busy() && !world.api.now_playing().playing);
+        world.tell("go");
+        world.settle();
+        world.api.set_paused(true);
+        assert_eq!(world.names(), WHOLE);
+        let mut walk = world.api.listen_paths(world.api.listen_selected());
+        walk.sort();
+        assert_eq!(walk.len(), 4, "one order over all of it");
+        assert!(world.api.shuffle() && world.api.now_playing().playing, "and the shuffle stays on");
+        assert_eq!(world.plays(id), 1);
+    });
+}
+
+#[test]
+fn the_first_one_answered_starts_without_waiting_for_the_others() {
+    isolated("the_first_one_answered_starts_without_waiting_for_the_others", true, |mut world| {
+        let id = world.collection(&["album:late", "album:slow", "album:down"].map(|record| streamed(Kind::Album, record)));
+        world.use_it(id, &[], "play");
+        world.tell("late");
+        world.answered(1);
+        assert_eq!(world.names(), ["track:late1", "track:late2"]);
+        assert!(world.api.queue_busy());
+    });
+}
+
+#[test]
+fn a_source_removed_meanwhile_costs_only_what_was_its_own() {
+    isolated("a_source_removed_meanwhile_costs_only_what_was_its_own", true, |mut world| {
+        world.with_the_other();
+        let other = |record| streamed_by(support::OTHER, Kind::Album, record);
+        let id = world.collection(&[world.track("one", "Ana", 60.0), other("album:late"), streamed(Kind::Album, "album:slow"), other("album:slow")]);
+        world.use_it(id, &[], "play");
+        world.api.set_paused(true);
+        assert!(manage(&mut world, "uninstall", |world| world.answers > 0));
+        assert!(world.api.queue_busy(), "the other one still answers");
+        for word in ["late", "go"] { world.tell_to(support::OTHER, word); }
+        world.settle();
+        assert_eq!(world.names(), ["one", "track:late1", "track:late2", SLOW[0], SLOW[1]]);
+        assert_eq!(world.api.now_playing().error, "1 of 4 items could not be opened: album:slow");
+    });
+}
+
+#[test]
+fn the_rest_goes_in_after_a_source_took_its_tracks_away() {
+    isolated("the_rest_goes_in_after_a_source_took_its_tracks_away", true, |mut world| {
+        world.with_the_other();
+        let entry = chilpa_models::RemoteEntry::new(chilpa_models::SourceId::new("plugin", support::SOURCE), "track:7").to_entry();
+        let id = world.collection(&[world.track("one", "Ana", 60.0), streamed_by(support::OTHER, Kind::Album, "album:slow")]);
+        world.use_it(id, &[], "play");
+        world.api.set_paused(true);
+        world.api.enqueue_here(&[entry]);
+        assert_eq!(world.names(), ["one", "track:7"]);
+        assert!(manage(&mut world, "uninstall", |world| world.names() == ["one"]));
+        world.tell_to(support::OTHER, "go");
+        world.settle();
+        assert_eq!(world.names(), ["one", SLOW[0], SLOW[1]]);
+        assert!(world.api.now_playing().paused);
+    });
+}
+
+/// `first` cannot play after all, which nobody asked for, and the rest comes.
+fn the_rest_goes_on_after(mut world: World, first: impl FnOnce(&World) -> NewItem) {
+    let first = first(&world);
+    let id = world.collection(&[first, streamed(Kind::Album, "album:slow"), world.track("two", "Ana", 60.0)]);
+    world.api.set_sleep_timer(Some(Duration::from_secs(3600)));
+    world.use_it(id, &[], "play");
+    world.until(|api| ran_out(api.now_playing()));
+    assert!(world.api.queue_busy());
+    world.tell("go");
+    world.settle();
+    world.until(|api| api.now_playing().playing && api.now_playing().index == 3);
+    assert_eq!(world.names()[1..], [SLOW[0], SLOW[1], "two"]);
+    assert!(world.api.sleep_timer_remaining().is_some());
+}
+
+#[test]
+fn a_first_file_that_is_gone_is_not_a_stop() {
+    isolated("a_first_file_that_is_gone_is_not_a_stop", true, |world| the_rest_goes_on_after(world, |world| {
+        let one = world.track("one", "Ana", 1.0);
+        std::fs::remove_file(world.path("one")).unwrap();
+        one
+    }));
+}
+
+#[test]
+fn a_first_track_that_its_source_does_not_give_is_not_a_stop() {
+    isolated("a_first_track_that_its_source_does_not_give_is_not_a_stop", true, |world| the_rest_goes_on_after(world, |_| streamed(Kind::Track, "track:7")));
+}
+
+#[test]
+fn a_stereo_question_declined_does_not_cancel_a_press() {
+    isolated("a_stereo_question_declined_does_not_cancel_a_press", true, |mut world| {
+        world.track_of("three", "Ana", 60.0, 3);
+        world.api.play_list(&[world.path("three")], false);
+        world.until(|api| api.channel_offer_doc() != "{}");
+        awaiting(&mut world, "play");
+        let asked: Value = serde_json::from_str(&world.api.channel_offer_doc()).unwrap();
+        assert!(world.api.answer_channel_offer(asked["token"].as_str().unwrap(), false, false));
+        world.tell("go");
+        world.settle();
+        assert_eq!(world.names(), [SLOW[0], SLOW[1], "two"]);
+    });
+}
+
+#[test]
+fn a_source_that_took_its_tracks_away_does_not_cancel_a_press() {
+    isolated("a_source_that_took_its_tracks_away_does_not_cancel_a_press", true, |mut world| {
+        world.with_the_other();
+        let entry = chilpa_models::RemoteEntry::new(chilpa_models::SourceId::new("plugin", support::SOURCE), "track:7").to_entry();
+        playing(&mut world, "other");
+        world.api.enqueue_here(&[entry]);
+        let id = world.collection(&[streamed_by(support::OTHER, Kind::Album, "album:slow")]);
+        world.use_it(id, &[], "play");
+        assert!(manage(&mut world, "uninstall", |world| world.names() == ["other"]));
+        world.tell_to(support::OTHER, "go");
+        world.settle();
+        assert_eq!(world.names(), SLOW);
     });
 }
 

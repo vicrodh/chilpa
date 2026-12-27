@@ -271,6 +271,102 @@ fn a_collection_goes_on_arriving_while_casting() {
     });
 }
 
+/// `one`, a record of the source that waits, and `two`, all played with
+/// `one` paused where it starts.
+#[cfg(target_os = "linux")]
+fn paused_at_the_first(world: &mut collections::World) {
+    let slow = collections::streamed(chilpa_mixtapes::Kind::Album, "album:slow");
+    let id = world.collection(&[world.track("one", "Ana", 1.0), slow, world.track("two", "Ana", 1.0)]);
+    world.use_it(id, &[], "play");
+}
+
+#[cfg(target_os = "linux")]
+const WHOLE: [&str; 4] = ["one", "track:slow1", "track:slow2", "two"];
+
+/// The rest arrives and nothing sounds, here or there; Play starts `one` at
+/// the receiver, with all of it behind.
+#[cfg(target_os = "linux")]
+fn arrives_in_silence(world: &mut collections::World, loads: impl Fn() -> usize) {
+    let before = loads();
+    world.tell_in_silence("go");
+    world.wait(0.5);
+    assert_eq!(world.names(), WHOLE);
+    assert_eq!(loads(), before, "nothing was sent to it");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_rest_waits_in_a_queue_taken_to_a_receiver_while_paused() {
+    collections::isolated("the_rest_waits_in_a_queue_taken_to_a_receiver_while_paused", true, |mut world| {
+        paused_at_the_first(&mut world);
+        world.api.set_paused(true);
+        let renderer = Renderer::new();
+        let loads = || renderer.state.lock().unwrap().loads;
+        world.api.cast_connect_device(renderer.device.clone());
+        assert!(!world.api.now_playing().playing, "nothing goes on by itself at a receiver");
+        arrives_in_silence(&mut world, loads);
+        world.api.set_paused(false);
+        wait(&mut world.api, |now| now.playing && now.title == "one" && loads() == 1);
+        assert_eq!(world.names(), WHOLE);
+    });
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_rest_waits_in_a_queue_whose_receiver_was_lost() {
+    collections::isolated("the_rest_waits_in_a_queue_whose_receiver_was_lost", true, |mut world| {
+        let renderer = Renderer::new();
+        world.api.cast_connect_device(renderer.device.clone());
+        paused_at_the_first(&mut world);
+        wait(&mut world.api, |now| now.playing && now.title == "one");
+        assert_eq!(renderer.state.lock().unwrap().loads, 1);
+        // It is gone, as when it is unplugged.
+        drop(renderer);
+        wait(&mut world.api, |now| !now.playing && !now.error.is_empty());
+        assert!(world.api.queue_busy());
+        arrives_in_silence(&mut world, || 0);
+        assert_eq!(world.api.now_playing().index, 0);
+    });
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_queue_that_ran_out_at_a_receiver_does_not_go_on_without_it() {
+    collections::isolated("a_queue_that_ran_out_at_a_receiver_does_not_go_on_without_it", true, |mut world| {
+        let renderer = Renderer::new();
+        let loads = || renderer.state.lock().unwrap().loads;
+        world.api.cast_connect_device(renderer.device.clone());
+        paused_at_the_first(&mut world);
+        wait(&mut world.api, |now| now.playing && now.title == "one" && renderer.state.lock().unwrap().playing_polls > 0);
+        renderer.state.lock().unwrap().finish = true;
+        world.until(|api| collections::ran_out(api.now_playing()));
+        world.api.cast_disconnect();
+        arrives_in_silence(&mut world, loads);
+    });
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_queue_that_ran_out_at_a_receiver_goes_on_there() {
+    collections::isolated("a_queue_that_ran_out_at_a_receiver_goes_on_there", true, |mut world| {
+        let renderer = Renderer::new();
+        world.api.cast_connect_device(renderer.device.clone());
+        let two = world.track("two", "Ana", 1.0);
+        let id = world.collection(&[world.track("one", "Ana", 1.0), collections::streamed(chilpa_mixtapes::Kind::Album, "album:down"),
+            collections::streamed(chilpa_mixtapes::Kind::Album, "album:slow"), two]);
+        world.use_it(id, &[], "play");
+        wait(&mut world.api, |now| now.playing && now.title == "one" && renderer.state.lock().unwrap().playing_polls > 0);
+        renderer.state.lock().unwrap().finish = true;
+        world.until(|api| collections::ran_out(api.now_playing()));
+        world.tell("go");
+        world.settle();
+        assert_eq!(world.names(), WHOLE);
+        // A track without an address is what comes next, and the receiver is
+        // the one asked to play it.
+        assert_eq!((world.api.now_playing().index, world.api.cast_destination().is_some()), (1, true));
+    });
+}
+
 #[derive(Default)]
 struct Reports(Mutex<Vec<(u64, Option<&'static str>)>>);
 impl chilpa_core::playback_events::Observer for Reports {

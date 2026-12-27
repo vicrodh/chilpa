@@ -97,7 +97,7 @@ impl Chilpa {
         } else {
             // Nothing goes on at the receiver: what was carried is written.
             self.end_cast_listens();
-            self.now.playing = false;
+            self.now.playing = false; self.rows.ran_out = false;
         }
     }
     pub fn cast_disconnect(&mut self) {
@@ -110,6 +110,7 @@ impl Chilpa {
         self.casting.selected = None; self.casting.connected = false; self.casting.loaded = false;
         self.casting.loading = false; self.casting.error.clear();
         self.now.playing = false; self.now.paused = false; self.now.bit_perfect = false;
+        self.rows.ran_out = false;
     }
     pub fn cast_destination(&self) -> Option<String> { self.casting.selected.as_ref().map(|d| d.name.clone()) }
     pub(crate) fn cast_load(&mut self, index: usize, position: f64, paused: bool) {
@@ -247,14 +248,14 @@ impl Chilpa {
                 self.cast_heard(heard_ms, self.casting.status.duration);
             }
             Event::Ended => { self.close_cast_listen(true); self.cast_next(true); }
-            Event::Failed(error) => { self.leave_cast_listens(); self.casting.error = error.clone(); self.now.error = error; self.now.playing = false; self.now.paused = false; self.casting.loaded = false; self.casting.loading = false; }
+            Event::Failed(error) => { self.leave_cast_listens(); self.casting.error = error.clone(); self.now.error = error; self.now.playing = false; self.now.paused = false; self.rows.ran_out = false; self.casting.loaded = false; self.casting.loading = false; }
             Event::ControlFailed(error) => { self.casting.error = error.clone(); self.now.error = error; },
             Event::Disconnected => {
                 self.leave_cast_listens();
                 self.casting.connected = false; self.casting.selected = None;
                 self.casting.inventory.set_active(None);
                 self.casting.loading = false; self.casting.loaded = false; self.casting.disconnecting = false;
-                self.now.playing = false; self.now.paused = false;
+                self.now.playing = false; self.now.paused = false; self.rows.ran_out = false;
                 if let Some((index, device, position)) = self.casting.local_start.take() {
                     self.spawn_from(index, &device, false, position, crate::Relaunch::Track);
                 }

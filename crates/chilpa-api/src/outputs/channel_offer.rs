@@ -207,7 +207,7 @@ impl Chilpa {
             .expect("validated pending offer");
         self.audio_output.channels.changed();
         if !accept {
-            self.stop();
+            self.halt();
             return true;
         }
         let error = if remember {

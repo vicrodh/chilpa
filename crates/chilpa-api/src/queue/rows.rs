@@ -10,16 +10,33 @@
 use crate::plays::{Fate, Replaced};
 use crate::Chilpa;
 
-/// What tells the rows, and the queue, from any others.
+/// What tells the rows, and the queue, from any others, and what was asked
+/// of the queue since a moment somebody noted.
 #[derive(Default)]
 pub(crate) struct Identity {
     /// Counts the times the queue's rows were put in the place of others: a
     /// play is about the rows it was launched on.
     pub epoch: u64,
-    /// The count the rows had when this queue began. Rows added to it leave
-    /// it the same, and so does what the listener queues once it ran out,
-    /// which starts as new rows.
+    /// The count the rows had when this queue began, or none for one that
+    /// was never in front. Rows added to it leave it the same, and so does
+    /// what the listener queues once it ran out, which starts as new rows.
+    /// It goes with the queue when another is put in front (`Buffer::line`).
     pub line: u64,
+    /// Counts what the listener asked for about what plays: a list or a
+    /// track started, another queue chosen, a stop, by hand or by the sleep
+    /// timer. What ends or fails by itself, what is queued, a pause, and an
+    /// output or a receiver chosen are not that. The router's `intent` is
+    /// another count: it moves with the output chosen, and not with a stop
+    /// at a receiver.
+    pub wishes: u64,
+    /// Counts the times something queued began to play, as nothing did.
+    pub begun: u64,
+    /// This queue played to its end, and nothing since says that it should
+    /// stay silent: it goes on by itself if more of it comes.
+    pub ran_out: bool,
+    /// The queues more is still to come to, by their line, once for each
+    /// thing that is to come.
+    pub awaited: Vec<u64>,
 }
 
 impl Chilpa {
@@ -31,6 +48,7 @@ impl Chilpa {
         self.queue = rows;
         self.rows.epoch = self.rows.epoch.wrapping_add(1);
         self.rows.line = self.rows.epoch;
+        self.rows.ran_out = false;
         if let Some(play) = self.plays.retire(Fate::Replaced(Replaced::Track)) {
             chilpa_core::trace_playback("facade", "rows_swapped_under_play", format_args!("play={play} epoch={}", self.rows.epoch));
             // As for a hand-off: a launch on the new rows most often follows.
@@ -49,12 +67,50 @@ impl Chilpa {
 
     /// Queues something with nothing playing, which puts other rows in the
     /// place of these. After a queue that ran out they are what it goes on
-    /// with, not another queue; after one that was stopped they are.
+    /// with, not another queue; after one that was stopped they are. It is
+    /// not a list the listener asked to hear in the place of what plays.
     pub(crate) fn queue_after_end<T>(&mut self, queue: impl FnOnce(&mut Self) -> T) -> T {
-        let line = self.queue_ran_out().then_some(self.rows.line);
+        let (line, epoch, wishes) = (self.queue_ran_out().then_some(self.rows.line), self.rows.epoch, self.rows.wishes);
         let done = queue(self);
         if let Some(line) = line { self.rows.line = line; }
+        if self.rows.epoch != epoch { self.rows.begun += 1; }
+        self.rows.wishes = wishes;
         done
+    }
+
+    /// Puts in front the rows of a queue that had this line, which it keeps.
+    pub(crate) fn bring_rows(&mut self, line: u64, rows: Vec<String>) {
+        self.same_queue(line, |api| api.swap_rows(rows));
+    }
+
+    /// Runs what puts other rows in the place of these, for the queue of
+    /// this line: the one in front with some of its rows gone, or one that
+    /// comes back.
+    pub(crate) fn same_queue(&mut self, line: u64, change: impl FnOnce(&mut Self)) {
+        let ran_out = self.rows.ran_out && line == self.rows.line;
+        change(self);
+        if line != 0 {
+            self.rows.line = line;
+            self.rows.ran_out = ran_out;
+        }
+    }
+
+    /// Whether more is still to come to the queue in front.
+    pub(crate) fn more_to_come(&self) -> bool { self.rows.awaited.contains(&self.rows.line) }
+
+    /// The listener goes to another track of the queue. With nothing playing
+    /// here there is none to go to; a receiver takes it either way.
+    pub(crate) fn wish_to_move(&mut self) {
+        self.routing.new_intent();
+        if self.now.playing || self.casting.active() { self.rows.wishes += 1; }
+    }
+
+    /// Stops whatever is playing, asked by the listener or by the timer they
+    /// set: nothing starts by itself after it.
+    pub fn stop(&mut self) {
+        self.rows.wishes += 1;
+        self.rows.ran_out = false;
+        self.halt();
     }
 
     /// Makes `rows` the queue's when they are the rows that stand with more

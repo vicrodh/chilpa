@@ -265,6 +265,7 @@ impl crate::Chilpa {
         };
         chilpa_core::trace_playback("facade", "output_routed", format_args!("to={output:?} pause={pause}"));
         self.hold_for_switch(pause);
+        self.rows.ran_out = false;
         if let Some(output) = output {
             self.follow_route(&output);
         }

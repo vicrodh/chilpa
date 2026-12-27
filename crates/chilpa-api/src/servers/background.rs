@@ -256,7 +256,7 @@ impl Chilpa {
             let playing = chilpa_models::RemoteEntry::parse(&self.now.path)
                 .is_some_and(|entry| entry.source.provider == server.provider && entry.source.instance == server.instance);
             if playing {
-                self.stop();
+                self.halt();
             }
             if let Some(syncer) = self.servers.syncer.as_mut() {
                 syncer.cancel(id);

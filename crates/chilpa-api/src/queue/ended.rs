@@ -32,7 +32,9 @@ impl Chilpa {
     fn finish_queue_as(&mut self, heard: bool) {
         let ran_out = self.stop_after.is_none() && !self.tracks_left_after(self.now.index);
         self.stop_after = None;
-        self.sleep_until = None;
+        // The listener's timer lasts while more of the queue is to come.
+        if !(ran_out && self.more_to_come()) { self.sleep_until = None; }
+        self.rows.ran_out = ran_out;
         if ran_out {
             self.show_nothing_playing();
             self.now.ended = heard;
