@@ -145,9 +145,8 @@ TestCase {
     }
     function test_cards_wear_the_library_cover_or_the_kind_s_glyph() {
         DeviceSync.data = Object.assign({},DeviceSync.data,{options:[{id:"tracks:1",name:"Kind of Blue",description:"Miles Davis · 5 tracks",checked:true,kind:"tracks",art:"file:///covers/kind.jpg"},{id:"query:1",name:"Jazz",description:"genre:Jazz",checked:false,kind:"query",art:""}]})
-        wait(20)
-        compare(cardAt(0).art,"file:///covers/kind.jpg")
-        compare(cardAt(1).glyph,Icons.filter)
+        tryVerify(() => cardAt(0) && cardAt(0).art.toString() === "file:///covers/kind.jpg")
+        tryVerify(() => cardAt(1) && cardAt(1).glyph === Icons.filter)
     }
     function test_review_from_sync_opens_changes() {
         click("devicePreview")
