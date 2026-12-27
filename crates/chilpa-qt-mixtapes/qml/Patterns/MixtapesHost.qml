@@ -71,7 +71,7 @@ Item {
         function onRevChanged() { Navigation.refreshLabels() }
         function onRemoved(id) {
             Navigation.leftBehind("collection", id)
-            // Another could have its id one day, and would open as it was left.
+            // No other will have its id, and nobody would ask for it again.
             const look = "ui.collections." + id
             if (SettingsModel.kept(look)) SettingsModel.keep(look, "")
         }

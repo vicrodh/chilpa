@@ -4896,9 +4896,6 @@ msgstr "Não foi possível ler as playlists dele: {}."
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "As músicas, álbuns e playlists dele estão saindo da sua biblioteca. Isso pode levar um momento; enquanto isso, você pode continuar usando o Chilpa."
 
-msgid "Its source has not sent its tracks yet"
-msgstr ""
-
 msgid "Its source is turned off."
 msgstr ""
 

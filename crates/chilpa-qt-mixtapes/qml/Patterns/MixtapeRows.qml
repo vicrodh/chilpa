@@ -25,7 +25,10 @@ Item {
 
     // By id, those whose tracks are shown.
     property var unfolded: ({})
-    function fold(entry) { unfolded = Object.assign({}, unfolded, { [entry.id]: !unfolded[entry.id] }) }
+    function fold(entry) { unfolded = Object.assign({}, unfolded, { [entry.id]: !unfolded[entry.id] }); delete heights[entry.id] }
+    // By id, how high the tracks of each were: one that was far away is made
+    // again, and its tracks come after it.
+    readonly property var heights: ({})
     function foldable(entry) { return expandable && (entry.kind === "album" || entry.kind === "playlist") }
 
     ListView {
@@ -97,7 +100,7 @@ Item {
                 y: line.height
                 width: parent.width
                 active: slot.open
-                sourceComponent: MixtapeExpanded { width: slot.width; entry: slot.entry; viewport: list }
+                sourceComponent: MixtapeExpanded { width: slot.width; entry: slot.entry; viewport: list; before: pane.heights[slot.entry.id] || 0; onLaid: height => pane.heights[slot.entry.id] = height }
             }
         }
     }

@@ -4886,9 +4886,6 @@ msgstr "プレイリストを読み込めませんでした: {}。"
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "曲、アルバム、プレイリストをライブラリから取り除いています。しばらくかかることがありますが、その間も Chilpa を使えます。"
 
-msgid "Its source has not sent its tracks yet"
-msgstr ""
-
 msgid "Its source is turned off."
 msgstr ""
 

@@ -4896,9 +4896,6 @@ msgstr "De afspeellijsten van de server konden niet worden gelezen: {}."
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "De nummers, albums en playlists ervan verdwijnen uit je bibliotheek. Dit kan even duren; je kunt Chilpa intussen gewoon gebruiken."
 
-msgid "Its source has not sent its tracks yet"
-msgstr ""
-
 msgid "Its source is turned off."
 msgstr ""
 

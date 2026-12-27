@@ -93,6 +93,79 @@ Item {
         art: LocalPaths.toUrl(page.art)
         mode: SettingsModel.albumHeader
     }
+    // It goes up with the rows, whichever view has them. A view at its top
+    // stays there when the heading grows; one that was moved is left alone.
+    readonly property real headHeight: Metrics.contentTop + heading.height + (kept.view === "grid" ? Metrics.gap16 : Metrics.gap8)
+    property bool atTop: true
+    // Where the top was: until `land` it is still that one, though the heading
+    // over it has already grown.
+    property real landed: 0
+    // The first frame lays them out, and nobody sees it.
+    property bool laidOut: false
+    FrameAnimation {
+        running: !!page.view && page.ready !== page.view
+        onRunningChanged: if (running) reset()
+        onTriggered: if (currentFrame > 1) { page.land(); page.ready = page.view; page.laidOut = true }
+    }
+    onHeadHeightChanged: if (atTop) Qt.callLater(land)
+    function land() { if (view) { view.forceLayout(); view.positionViewAtBeginning(); landed = view.originY; atTop = true } }
+    Connections {
+        target: page.view
+        function onContentYChanged() { page.atTop = target.contentY <= Math.max(target.originY, page.landed) + 1 } // derived: less than a pixel off is the top
+    }
+    // It is made before the rows, where Tab reaches it, and drawn over them.
+    Column {
+        id: heading
+        z: 1
+        visible: page.read
+        opacity: page.laidOut ? 1 : 0
+        x: Metrics.contentX
+        y: Metrics.contentTop + (!page.atTop && page.view?.headerItem ? page.view.headerItem.y - page.view.contentY : 0)
+        width: page.width - Metrics.contentHorizontalMargins
+        spacing: Metrics.gap16
+
+        PlaylistHeader {
+            id: hero
+            objectName: "mixtapeHero"
+            width: parent.width
+            name: page.said.name || ""
+            sourceName: I18n.tr("Collection", I18n.rev)
+            art: MixtapeArt { radius: Metrics.radiusCard; glyphSize: Metrics.iconPlay; own: page.said.cover || ""; covers: page.said.covers || [] }
+            actionsTip: I18n.tr("More actions", I18n.rev)
+            meta: page.said.counted || ""
+            description: page.said.description || ""
+            canPlay: page.items.length > 0
+            contrasted: page.contrasted
+            onPlay: page.use([], "play")
+            onShuffle: page.use([], "shuffle")
+            onContext: (left, top) => { const at = hero.mapToItem(page, left, top); actions.show(page.said, at.x, at.y) }
+        }
+        MixtapeTools {
+            id: tools
+            objectName: "mixtapeTools"
+            visible: page.items.length > 0
+            width: parent.width
+            items: page.items
+            look: kept
+            kinds: page.kinds
+            sources: page.sources
+            selecting: selection.active
+            onMixAsked: { mixer.active = true; mixer.item.show(page.mixtapeId, page.said.name) }
+            onSelectToggle: if (selection.active) selection.clear(); else selection.active = true
+        }
+        MixtapeRowsHead { objectName: "mixtapeRowsHead"; visible: kept.view !== "grid" && page.shown.length > 0; width: parent.width; columns: cells }
+        Text {
+            objectName: "mixtapeNothing"
+            visible: page.read && page.shown.length === 0
+            width: parent.width
+            topPadding: Metrics.section
+            horizontalAlignment: Text.AlignHCenter
+            text: page.items.length === 0 ? I18n.tr("No items yet. Add records, tracks and playlists from their menus.", I18n.rev) : I18n.tr("No results found", I18n.rev)
+            wrapMode: Text.WordWrap
+            font.pointSize: Type.body
+            color: Theme.color.textSecondary
+        }
+    }
     Loader {
         id: views
         anchors.fill: parent
@@ -151,77 +224,6 @@ Item {
         }
     }
 
-    // It goes up with the rows, whichever view has them. A view at its top
-    // stays there when the heading grows; one that was moved is left alone.
-    readonly property real headHeight: Metrics.contentTop + heading.height + (kept.view === "grid" ? Metrics.gap16 : Metrics.gap8)
-    property bool atTop: true
-    // Where the top was: until `land` it is still that one, though the heading
-    // over it has already grown.
-    property real landed: 0
-    // The first frame lays them out, and nobody sees it.
-    property bool laidOut: false
-    FrameAnimation {
-        running: !!page.view && page.ready !== page.view
-        onRunningChanged: if (running) reset()
-        onTriggered: if (currentFrame > 1) { page.land(); page.ready = page.view; page.laidOut = true }
-    }
-    onHeadHeightChanged: if (atTop) Qt.callLater(land)
-    function land() { if (view) { view.forceLayout(); view.positionViewAtBeginning(); landed = view.originY; atTop = true } }
-    Connections {
-        target: page.view
-        function onContentYChanged() { page.atTop = target.contentY <= Math.max(target.originY, page.landed) + 1 } // derived: less than a pixel off is the top
-    }
-    Column {
-        id: heading
-        visible: page.read
-        opacity: page.laidOut ? 1 : 0
-        x: Metrics.contentX
-        y: Metrics.contentTop + (!page.atTop && page.view?.headerItem ? page.view.headerItem.y - page.view.contentY : 0)
-        width: page.width - Metrics.contentHorizontalMargins
-        spacing: Metrics.gap16
-
-        PlaylistHeader {
-            id: hero
-            objectName: "mixtapeHero"
-            width: parent.width
-            name: page.said.name || ""
-            sourceName: I18n.tr("Collection", I18n.rev)
-            art: MixtapeArt { radius: Metrics.radiusCard; glyphSize: Metrics.iconPlay; own: page.said.cover || ""; covers: page.said.covers || [] }
-            actionsTip: I18n.tr("More actions", I18n.rev)
-            meta: page.said.counted || ""
-            description: page.said.description || ""
-            canPlay: page.items.length > 0
-            contrasted: page.contrasted
-            onPlay: page.use([], "play")
-            onShuffle: page.use([], "shuffle")
-            onContext: (left, top) => { const at = hero.mapToItem(page, left, top); actions.show(page.said, at.x, at.y) }
-        }
-        MixtapeTools {
-            id: tools
-            objectName: "mixtapeTools"
-            visible: page.items.length > 0
-            width: parent.width
-            items: page.items
-            look: kept
-            kinds: page.kinds
-            sources: page.sources
-            selecting: selection.active
-            onMixAsked: { mixer.active = true; mixer.item.show(page.mixtapeId, page.said.name) }
-            onSelectToggle: if (selection.active) selection.clear(); else selection.active = true
-        }
-        MixtapeRowsHead { objectName: "mixtapeRowsHead"; visible: kept.view !== "grid" && page.shown.length > 0; width: parent.width; columns: cells }
-        Text {
-            objectName: "mixtapeNothing"
-            visible: page.read && page.shown.length === 0
-            width: parent.width
-            topPadding: Metrics.section
-            horizontalAlignment: Text.AlignHCenter
-            text: page.items.length === 0 ? I18n.tr("No items yet. Add records, tracks and playlists from their menus.", I18n.rev) : I18n.tr("No results found", I18n.rev)
-            wrapMode: Text.WordWrap
-            font.pointSize: Type.body
-            color: Theme.color.textSecondary
-        }
-    }
     Column {
         visible: (page.said.error || "") !== ""
         anchors.centerIn: parent
@@ -241,6 +243,7 @@ Item {
     }
 
     Column {
+        z: 2
         anchors.horizontalCenter: parent.horizontalCenter
         y: page.height - height - Metrics.selectionBottom
         spacing: Metrics.gap8

@@ -443,6 +443,97 @@ TestCase {
         tryVerify(() => one.height === Metrics.rowPlaylist)
     }
 
+    function unfold(page, title) {
+        const one = row(page, title)
+        mouseClick(findChild(one, "mixtapeRowFold"))
+        tryVerify(() => findChild(one, "mixtapeTracks") !== null)
+        return one
+    }
+    function fill(one, count) {
+        const tracks = findChild(one, "mixtapeTracks")
+        for (let at = 0; at < count; at++) tracks.append({ trackId: at + 1, rowKind: 0, number: at + 1, title: "Song " + at, artist: "Ana", album: "B10", duration: "3:00", available: true, playing: false, selected: false })
+        tryVerify(() => one.height > Metrics.rowPlaylist + count * 20)
+        return tracks
+    }
+
+    function test_an_expanded_one_says_what_its_source_did() {
+        Mixtapes.places = { 1: { screen: "album", id: -91, key: "", error: "" }, 3: { screen: "album", id: 12, key: "", error: "" } }
+        const page = pageWith(road, {}, { view: "expanded" }), one = unfold(page, "B10"), detail = findChild(one, "mixtapeDetail"), said = findChild(one, "mixtapeExpandedSaid")
+        compare(said.text, "Loading…", "nobody said anything yet")
+        detail.found = true
+        detail.info = "Reading it from The radio…"
+        compare(said.text, "Reading it from The radio…")
+        detail.info = "The radio could not be reached"
+        compare(said.text, "The radio could not be reached", "it does not go on waiting")
+        detail.info = ""
+        compare(said.text, "No tracks", "it answered, with none")
+        fill(one, 2)
+        verify(!said.visible)
+        const other = unfold(page, "B2")
+        findChild(other, "mixtapeDetail").found = true
+        compare(findChild(other, "mixtapeExpandedSaid").text, "No tracks")
+    }
+
+    function test_a_playlist_of_a_plugin_has_the_columns_of_one() {
+        Mixtapes.places = { 1: { screen: "album", id: -91, key: "", error: "" }, 4: { screen: "album", id: -92, key: "", error: "" } }
+        const page = pageWith(road, {}, { view: "expanded" }), list = title => findChild(unfold(page, title), "mixtapeTrackList")
+        compare((one => [one.showAlbum, one.showArt, one.sourcePlaylistArt])(list("B10")), [false, false, false])
+        compare((one => [one.showAlbum, one.showArt, one.sourcePlaylistArt])(list("Late")), [true, true, true])
+    }
+
+    function test_among_the_tracks_of_one_the_keys_are_theirs() {
+        Mixtapes.places = { 1: { screen: "album", id: 91, key: "", error: "" } }
+        const page = pageWith(road, {}, { view: "expanded" }), view = page.scrollView, one = unfold(page, "B10")
+        fill(one, 6)
+        const list = findChild(one, "mixtapeTrackList")
+        list.forceActiveFocus()
+        verify(list.activeFocus)
+        const at = key => { keyClick(key); return [list.cursorRow, view.currentIndex, list.activeFocus] }
+        compare([at(Qt.Key_End), at(Qt.Key_Up), at(Qt.Key_Home), at(Qt.Key_Down), at(Qt.Key_Down)], [[5, 0, true], [4, 0, true], [0, 0, true], [1, 0, true], [2, 0, true]])
+        keyClick(Qt.Key_Down, Qt.AltModifier)
+        compare([Mixtapes.noted, view.currentIndex, list.cursorRow], [[], 0, 2], "nor is one moved from there")
+        view.currentItem.forceActiveFocus()
+        findChild(one, "mixtapeTracks").select(0, 0)
+        view.forceActiveFocus()
+    }
+
+    function test_an_opened_one_keeps_its_height_until_its_tracks_are_back() {
+        Mixtapes.places = { 3: { screen: "album", id: 91, key: "", error: "" } }
+        const page = pageWith(road.concat(many(80).map(one => Object.assign(one, { id: one.id + 100 }))), {}, { view: "expanded" }), view = page.scrollView
+        const one = unfold(page, "B2")
+        fill(one, 12)
+        waitForRendering(page)
+        const height = one.height
+        view.contentY = view.originY + 3500
+        tryVerify(() => !row(page, "B2"), 1000, "it is far away")
+        wait(50)
+        view.contentY = view.originY
+        tryVerify(() => row(page, "B2"))
+        const back = row(page, "B2")
+        compare([findChild(back, "mixtapeTracks").count, back.height], [0, height])
+        fill(back, 12)
+        tryCompare(back, "height", height)
+        mouseClick(findChild(back, "mixtapeRowFold"))
+        tryCompare(back, "height", Metrics.rowPlaylist)
+        unfold(page, "B2")
+        verify(back.height < height, "opened again it is new")
+    }
+
+    function test_tab_goes_as_the_page_is_seen_data() { return [{ tag: "list" }, { tag: "grid" }] }
+    function test_tab_goes_as_the_page_is_seen(data) {
+        const page = pageWith(road, {}, { view: data.tag }), view = page.scrollView, names = []
+        findChild(page, "mixtapeHero").forceActiveFocus()
+        for (let press = 0; press < 40 && !view.activeFocus; press++) {
+            keyClick(Qt.Key_Tab)
+            for (const name of ["mixtapeMix", "mixtapeSort", "mixtapeFilter", "mixtapeSearch"]) { const piece = findChild(page, name); if (!names.includes(name) && every(piece, one => one.activeFocus).length > 0) names.push(name) }
+        }
+        verify(view.activeFocus)
+        compare(names, ["mixtapeMix", "mixtapeSort", "mixtapeFilter", "mixtapeSearch"], "what is over the rows comes before them")
+        const top = findChild(page, "mixtapeTools"), at = top.mapToItem(page, 40, 10)
+        mouseClick(page, at.x, at.y)
+        compare(Mixtapes.noted, ["mix:3"], "and is still over them")
+    }
+
     function test_only_what_is_in_sight_is_made_data() { return [{ tag: "list" }, { tag: "grid" }, { tag: "expanded" }] }
     function test_only_what_is_in_sight_is_made(data) {
         const page = pageWith(many(1000), {}, { view: data.tag }), made = () => every(page.scrollView.contentItem, one => one.entry !== undefined && one.index !== undefined).length

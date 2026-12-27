@@ -13,8 +13,22 @@ Item {
     property Flickable viewport: null
     readonly property var place: JSON.parse(Mixtapes.place(entry.id) || "{}")
     readonly property bool ofPlaylist: place.screen === "playlist"
-    readonly property int rows: tracks.count
-    implicitHeight: (said.visible ? said.height : list.height) + Metrics.gap8 * 2 // derived: a gap above and below
+    // One of a plugin opens as its records do, and is still a playlist.
+    readonly property bool mixed: entry.kind === "playlist"
+    // How high it was when it had its tracks: until they are back it is still
+    // that, and what is around it does not jump.
+    property real before: 0
+    signal laid(real height)
+    implicitHeight: said.visible ? Math.max(before, said.height + Metrics.gap8 * 2) : list.height + Metrics.gap8 * 2 // derived: a gap above and below
+    onImplicitHeightChanged: if (tracks.count > 0) laid(implicitHeight)
+
+    // On any key the tracks leave, the list they are in would move.
+    readonly property var steps: ({ [Qt.Key_Home]: "first", [Qt.Key_End]: "last", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down" })
+    Keys.onPressed: event => {
+        const step = steps[event.key]
+        event.accepted = step !== undefined
+        if (step && !(event.modifiers & ~Qt.KeypadModifier)) list.viAction(step)
+    }
 
     // What a source answers of a record or a playlist comes through its detail.
     AlbumDetailModel {
@@ -36,6 +50,7 @@ Item {
     }
     TrackList {
         id: list
+        objectName: "mixtapeTrackList"
         y: Metrics.gap8
         x: Metrics.contentX
         width: opened.width - x
@@ -44,8 +59,9 @@ Item {
         fitContent: true
         viewport: opened.viewport
         prefetch: false
-        showAlbum: opened.ofPlaylist
-        showArt: opened.ofPlaylist
+        showAlbum: opened.mixed
+        showArt: opened.mixed
+        sourcePlaylistArt: opened.mixed && !opened.ofPlaylist
         model: tracks
     }
     Text {
@@ -55,9 +71,8 @@ Item {
         x: Metrics.contentX
         y: Metrics.gap8
         width: opened.width - x
-        // Nobody says of a source whether it is still answering or will not.
-        text: opened.place.error || (!tracks.ready ? I18n.tr("Loading…", I18n.rev)
-            : opened.place.id < 0 ? I18n.tr("Its source has not sent its tracks yet", I18n.rev) : I18n.tr("No tracks", I18n.rev))
+        // The detail tells what its source is doing, or why it did not.
+        text: opened.place.error || detail.info || (tracks.ready && (opened.ofPlaylist || detail.found) ? I18n.tr("No tracks", I18n.rev) : I18n.tr("Loading…", I18n.rev))
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         font.pointSize: Type.meta

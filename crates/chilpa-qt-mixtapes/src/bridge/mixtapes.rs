@@ -18,7 +18,8 @@ pub mod qobject {
         #[qproperty(bool, loading, READ, NOTIFY)]
         #[qproperty(QString, page, READ, NOTIFY)]
         /// The command that puts back what was just taken out of the page's
-        /// collection, for `write`; empty when there is nothing to put back.
+        /// collection, for `write`; empty when there is nothing to put back,
+        /// as once something else was played, queued or written.
         #[qproperty(QString, undo, READ, NOTIFY)]
         /// A collection is being written to a file.
         #[qproperty(bool, exporting, READ, NOTIFY)]
@@ -51,10 +52,11 @@ pub mod qobject {
         fn choose_cover(self: &Mixtapes, id: i64);
 
         /// "play", "shuffle", "queue", "next" or "later", with these items,
-        /// a list of their ids, or with all of them when it is empty.
+        /// a list of their ids, in that order, or with all of them when it is
+        /// empty.
         #[qinvokable]
         #[cxx_name = "use"]
-        fn use_items(self: &Mixtapes, id: i64, items: &QString, action: &QString);
+        fn use_items(self: Pin<&mut Mixtapes>, id: i64, items: &QString, action: &QString);
         /// Where an item opens, as JSON, for whoever shows it in place.
         #[qinvokable]
         fn place(self: &Mixtapes, item: i64) -> QString;
@@ -196,6 +198,7 @@ impl qobject::Mixtapes {
     }
 
     pub fn renew(mut self: Pin<&mut Self>) {
+        self.as_mut().set_undo(QString::default());
         self.as_mut().wrote();
         self.read();
     }
@@ -256,10 +259,11 @@ impl qobject::Mixtapes {
         let changed = Chilpa::mixtape_changed(&command, &text);
         if changed.id != 0 {
             self.as_mut().wrote();
+            let here = !changed.deleted && changed.id == self.rust().shown;
+            self.as_mut().set_undo(if here { QString::from(&changed.undo) } else { QString::default() });
             if changed.deleted {
                 self.as_mut().removed(changed.id);
-            } else if changed.id == self.rust().shown {
-                self.as_mut().set_undo(QString::from(&changed.undo));
+            } else if here {
                 self.read();
             }
         }
@@ -279,7 +283,8 @@ impl qobject::Mixtapes {
         });
     }
 
-    pub fn use_items(&self, id: i64, items: &QString, action: &QString) {
+    pub fn use_items(mut self: Pin<&mut Self>, id: i64, items: &QString, action: &QString) {
+        self.as_mut().set_undo(QString::default());
         let (items, action) = (ids(items), action.to_string());
         let work = app::with(|api| api.begin_queue_work());
         // The busy cursor shows from here on.
@@ -336,7 +341,8 @@ impl qobject::Mixtapes {
             });
     }
 
-    pub fn play_mix(self: Pin<&mut Self>, ticket: f64, size: i32) -> i32 {
+    pub fn play_mix(mut self: Pin<&mut Self>, ticket: f64, size: i32) -> i32 {
+        self.as_mut().set_undo(QString::default());
         let went = app::with(|api| api.play_mixtape_mix(ticket as u64, usize::try_from(size).unwrap_or_default()));
         queue_activity::post(|| ());
         i32::try_from(went).unwrap_or(i32::MAX)
