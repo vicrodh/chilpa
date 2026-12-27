@@ -928,6 +928,7 @@ dependencies = [
  "chilpa-genres",
  "chilpa-i18n",
  "chilpa-models",
+ "chilpa-motion-covers",
  "chilpa-tags",
  "rusqlite",
  "serde_json",

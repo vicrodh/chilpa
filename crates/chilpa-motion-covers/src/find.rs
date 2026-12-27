@@ -25,6 +25,16 @@ pub fn video(folder: &Path, go_on: GoOn) -> Option<PathBuf> {
     })
 }
 
+/// Whether `path` is a video cover and nothing to listen to: it has the name
+/// of one, and pictures without sound. Any other name is told without opening
+/// the file, and one that cannot be read whole is not taken for a cover.
+pub fn is_silent_video(path: &Path) -> bool {
+    let lower = |part: Option<&std::ffi::OsStr>| part.and_then(|part| part.to_str()).map(str::to_lowercase);
+    lower(path.extension()).is_some_and(|format| format == "mp4")
+        && lower(path.file_stem()).is_some_and(|stem| NAMES.contains(&stem.as_str()))
+        && std::fs::metadata(path).is_ok_and(|about| about.is_file() && File::open(path).is_ok_and(|mut file| mp4::silent(&mut file, about.len())))
+}
+
 /// One file for each name and format, however its name is written.
 fn named(folder: &Path, formats: &[&str], go_on: GoOn) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };

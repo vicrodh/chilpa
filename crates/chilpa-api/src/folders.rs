@@ -1,9 +1,5 @@
 //! What "Open folder" plays: the audio files under a folder, in order.
 
-/// The extensions Chilpa knows how to open today.
-const EXTENSIONS: &[&str] =
-    &["flac", "wav", "aiff", "aif", "m4a", "mp4", "alac", "aac", "mp3", "ogg", "oga", "opus", "dsf", "dff", "iso"];
-
 /// A folder's audio files, its subfolders' included, in order.
 ///
 /// It used to stop at the folder, as if going deeper were only the
@@ -65,13 +61,9 @@ pub(crate) fn with_sheets(files: Vec<std::path::PathBuf>) -> Vec<std::path::Path
         .collect()
 }
 
-/// A file Chilpa knows how to open, by its extension.
+/// A file Chilpa knows how to open: what the library scans, or a disc image.
 pub(crate) fn is_audio(path: &std::path::Path) -> bool {
-    path.is_file()
-        && path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| EXTENSIONS.contains(&e.to_lowercase().as_str()))
+    path.is_file() && (chilpa_library::scan_walk::is_audio(path) || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("iso")))
 }
 
 /// Two paths compared name by name in the natural order, "Disc 2" before
@@ -109,6 +101,16 @@ mod tests {
             .collect();
         assert_eq!(found, vec!["a.wav", "b.flac", "c.MP3", "d.AAC"], "without the .txt and in order");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_video_cover_is_not_played_with_its_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let of = |name: &[u8], body: &[u8]| [&(body.len() as u32 + 8).to_be_bytes(), name, body].concat();
+        let film = |kind: &[u8]| of(b"moov", &of(b"trak", &of(b"mdia", &of(b"hdlr", &[&[0; 8], kind, &[0; 12]].concat()))));
+        std::fs::write(dir.path().join("cover.mp4"), film(b"vide")).unwrap();
+        std::fs::write(dir.path().join("album.mp4"), film(b"soun")).unwrap();
+        assert_eq!(audio_files_in(dir.path()), [dir.path().join("album.mp4")]);
     }
 
     #[test]

@@ -526,8 +526,23 @@ fn a_pipe_with_the_name_of_a_cover_does_not_hold_the_reader() {
     }
     let (say, heard) = std::sync::mpsc::channel();
     let (path, kept) = (folder.0.path().to_owned(), folder.kept(u64::MAX));
-    std::thread::spawn(move || say.send((video(&path, ON), kept.strip(&path.join("cover.gif"), 8, ON).is_some())));
-    assert_eq!(heard.recv_timeout(Duration::from_secs(10)), Ok((None, false)));
+    std::thread::spawn(move || say.send((video(&path, ON), is_silent_video(&path.join("cover.mp4")), kept.strip(&path.join("cover.gif"), 8, ON).is_some())));
+    assert_eq!(heard.recv_timeout(Duration::from_secs(10)), Ok((None, false, false)));
+}
+
+#[test]
+fn only_a_video_without_sound_named_as_a_cover_is_no_music() {
+    let song = mp4(&[track(b"soun", b"mp4a", 0)]);
+    let clip = mp4(&[track(b"vide", b"avc1", 640), track(b"soun", b"mp4a", 0)]);
+    let other = mp4(&[track(b"vide", b"av01", 640)]);
+    // What comes after a box that does not fit is not known.
+    let damaged = mp4(&[track(b"vide", b"avc1", 640), u32::MAX.to_be_bytes().to_vec(), b"free".to_vec(), track(b"soun", b"mp4a", 0)]);
+    let folder = Folder::new().with("cover.mp4", &film()).with("Folder.MP4", &other).with("album.mp4", &song).with("front.mp4", &clip).with("concert.mp4", &film()).with("motion.mp4", &damaged);
+    let silent = |name: &str| is_silent_video(&folder.at(name));
+    assert!(silent("cover.mp4") && silent("Folder.MP4"));
+    for name in ["album.mp4", "front.mp4", "concert.mp4", "motion.mp4", "missing.mp4"] {
+        assert!(!silent(name), "{name}");
+    }
 }
 
 #[test]

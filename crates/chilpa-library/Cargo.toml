@@ -13,6 +13,8 @@ chilpa-genres.workspace = true
 # Why a library could not be opened is read by the user.
 chilpa-i18n.workspace = true
 chilpa-models.workspace = true
+# A video cover beside the music is told apart from a track.
+chilpa-motion-covers.workspace = true
 chilpa-tags.workspace = true
 # "B2" before "B10": the library registers it as the NATURAL_ORDER collation.
 chilpa-collate.workspace = true

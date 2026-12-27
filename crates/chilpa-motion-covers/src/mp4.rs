@@ -15,6 +15,21 @@ pub(crate) fn plays<R: Read + Seek>(from: &mut R, length: u64, go_on: GoOn) -> b
     index(from, length, go_on).is_some_and(|index| boxes(&index).any(|(name, track)| &name == b"trak" && picture(track).is_some()))
 }
 
+/// Whether `from` has pictures of any kind and no sound.
+pub(crate) fn silent<R: Read + Seek>(from: &mut R, length: u64) -> bool {
+    index(from, length, &|| true).is_some_and(|index| {
+        // What comes after a box that does not fit may be the sound.
+        let mut known = 0;
+        let mut kinds = boxes(&index).inspect(|(_, body)| known = body.as_ptr_range().end as usize).filter(|(name, _)| name == b"trak").map(|(_, track)| kind(track)).peekable();
+        let silent = kinds.peek().is_some() && kinds.all(|kind| kind == Some(b"vide"));
+        silent && known == index.as_ptr_range().end as usize
+    })
+}
+
+fn kind(track: &[u8]) -> Option<&[u8]> {
+    inside(inside(track, b"mdia")?, b"hdlr")?.get(8..12)
+}
+
 pub(crate) fn index<R: Read + Seek>(from: &mut R, length: u64, go_on: GoOn) -> Option<Vec<u8>> {
     let mut at = 0u64;
     for _ in 0..MAX_BOXES {

@@ -27,7 +27,7 @@ pub mod wire;
 
 pub use cover::{FilmCover, MovingCover};
 pub use film::{Film, Picture};
-pub use find::{pictures, video};
+pub use find::{is_silent_video, pictures, video};
 pub use kept::Kept;
 pub use places::places;
 pub use reel::{Frame, Reel};
