@@ -48,6 +48,7 @@ mod letters;
 mod people;
 pub mod blacklist;
 pub mod order_keys;
+mod own_folder;
 #[cfg(test)]
 mod natural_order_tests;
 pub mod query;

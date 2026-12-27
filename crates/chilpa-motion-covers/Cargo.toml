@@ -6,3 +6,9 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# The pictures of an animated WebP or GIF, put together one by one.
+image = { version = "0.25", default-features = false, features = ["webp", "gif"] }
+# What a kept cover is called: which file it was made of, and when.
+sha2 = "0.10"
+# Written aside and put in place whole.
+tempfile = "3"

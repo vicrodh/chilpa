@@ -1357,3 +1357,5 @@ fanart
 wikipedia
 # A picture format.
 gif
+isqrt
+rgbx

@@ -7,6 +7,8 @@
 //! queries, the catalog's cards, the artists' rows and what is playing. What
 //! a scan finds never sees it, so taking it away brings the original back.
 
+pub(crate) mod moving;
+
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 

@@ -12,6 +12,12 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.10\n"
 
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use up to 512 MB on disk. Off by default."
+msgstr "如果專輯的資料夾或伺服器有動態封面，專輯頁面會以動態方式顯示。第一次時，Chilpa 會在背景準備，可能需要一段時間。所有動態封面合計最多使用 512 MB 磁碟空間。預設為關閉。"
+
+msgid "Animated covers"
+msgstr "動態封面"
+
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」今天沒有帶來任何內容"
 

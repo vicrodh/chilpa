@@ -4,6 +4,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use up to 512 MB on disk. Off by default."
+msgstr "Als de map of server van een album een geanimeerde hoes heeft, beweegt die op de albumpagina. De eerste keer bereidt Chilpa de hoes op de achtergrond voor, wat even kan duren. Alle hoezen samen gebruiken tot 512 MB schijfruimte. Standaard uit."
+
+msgid "Animated covers"
+msgstr "Geanimeerde hoezen"
+
 msgid "\"{}\" brings nothing today"
 msgstr "‘{}' brengt vandaag niets"
 

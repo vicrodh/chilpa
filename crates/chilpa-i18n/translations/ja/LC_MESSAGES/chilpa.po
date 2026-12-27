@@ -4,6 +4,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use up to 512 MB on disk. Off by default."
+msgstr "アルバムのフォルダーまたはサーバーにアニメーションカバーがある場合、アルバムのページで動かして表示します。初回は Chilpa がバックグラウンドで準備するため、しばらくかかることがあります。すべて合わせて最大 512 MB のディスク容量を使います。初期設定はオフです。"
+
+msgid "Animated covers"
+msgstr "アニメーションカバー"
+
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」には今日は何もありません"
 

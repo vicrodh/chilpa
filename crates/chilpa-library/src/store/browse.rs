@@ -264,7 +264,7 @@ pub struct FolderEntry {
 /// The paths under `dir`, as a range: every path that starts with `dir/`
 /// sorts between `dir/` and `dir0`, the character after `/`. A range keeps
 /// the query to what is under the folder instead of every track.
-fn under(dir: &str) -> (String, String, i64) {
+pub(super) fn under(dir: &str) -> (String, String, i64) {
     let separator = separator_of(dir);
     let dir = dir.trim_end_matches(separator);
     // Everything that starts with the folder and its separator sorts below
@@ -300,7 +300,7 @@ pub(crate) fn separated(sql: String, dir: &str) -> String {
     }
 }
 
-const LOCAL: &str = "t.source_id = (SELECT id FROM sources WHERE provider = 'local' AND instance = 'default')";
+pub(super) const LOCAL: &str = "t.source_id = (SELECT id FROM sources WHERE provider = 'local' AND instance = 'default')";
 
 /// Folder membership follows the physical file, while playback keeps the
 /// track's own address. Both arms use indexed path ranges.
