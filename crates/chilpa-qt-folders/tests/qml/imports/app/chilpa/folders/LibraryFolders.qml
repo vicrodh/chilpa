@@ -31,6 +31,5 @@ QtObject {
     function rescan(path) { action = "check"; actionPath = path }
     function choosePolicy(path, policy) { action = "policy"; actionPath = path; chosenPolicy = policy }
     property var analyzeAsked: []
-    function offersAnalysis() { return !busy }
     function analyzeAfterScan(path) { analyzeAsked = analyzeAsked.concat([path]) }
 }

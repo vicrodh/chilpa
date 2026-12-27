@@ -74,6 +74,7 @@ impl Chilpa {
             }
             self.mark_library_changed();
         } else { self.now.error = "The plugin host could not start.".into(); }
+        self.resume_moods();
     }
 }
 #[cfg(test)]

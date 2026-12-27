@@ -126,7 +126,7 @@ fn every_row_elsewhere_still_finds_its_track() {
     migrate(&db).unwrap();
     assert_eq!(db.prepare("PRAGMA foreign_key_check").unwrap().query_map([], |_| Ok(())).unwrap().count(), 0);
     for (table, track) in [("scanned_files", 1), ("play_events", 2), ("audio_features", 5), ("playlist_tracks", 9), ("track_genres", 1),
-        ("track_composers", 2), ("track_favorites", 5), ("track_ratings", 9), ("mood_features", 1), ("analysis_results", 2), ("local_release_members", 5)] {
+        ("track_composers", 2), ("track_favorites", 5), ("track_ratings", 9), ("analysis_results", 2), ("local_release_members", 5)] {
         let found: i64 = db.query_row(&format!("SELECT count(*) FROM {table} c JOIN tracks t ON t.id = c.track_id WHERE t.id = ?1"), [track], |row| row.get(0)).unwrap();
         assert_eq!(found, 1, "{table} still points at track {track}");
     }

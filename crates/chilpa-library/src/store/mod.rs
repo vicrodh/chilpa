@@ -72,7 +72,8 @@ pub mod features;
 pub mod catalog_facts;
 pub mod shuffle_facts;
 pub mod analysis_runs;
-pub mod mood;
+pub mod sonic;
+pub mod recordings;
 mod genres;
 mod integrations;
 pub mod find;
@@ -226,6 +227,12 @@ impl Library {
     /// Opens (or creates) the library in that file. One older than this code
     /// is refused: `schema::upgrade::run` brings it up first.
     pub fn open(path: &Path) -> rusqlite::Result<Self> {
+        Self::open_waiting(path, schema::BUSY)
+    }
+
+    /// The same for whoever has to be able to leave: it waits at most `wait`
+    /// each time somebody else is writing, while it opens and after.
+    pub fn open_waiting(path: &Path, wait: std::time::Duration) -> rusqlite::Result<Self> {
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -236,6 +243,7 @@ impl Library {
         schema::refuse_older(&db)?;
         query::register(&db)?;
         schema::apply_pragmas(&db)?;
+        db.busy_timeout(wait)?;
         // A new library is created here; a current one is left as it is.
         schema::migrate(&db)?;
         // Not only after a scan: a library that already exists carries the
@@ -308,6 +316,17 @@ impl Library {
         let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version != schema::VERSION { return Err(rusqlite::Error::InvalidQuery); }
         Ok(Self { db, versions: Default::default(), related: Default::default(), extra_candidates: Default::default(), candidate_changes: Default::default() })
+    }
+
+    /// The file it is in. `None` in memory.
+    pub fn file(&self) -> Option<&Path> {
+        self.db.path().filter(|path| !path.is_empty()).map(Path::new)
+    }
+
+    /// From now on, waits at most this long each time somebody else is
+    /// writing, and then says that the library is busy.
+    pub fn wait_at_most(&self, wait: std::time::Duration) -> rusqlite::Result<()> {
+        self.db.busy_timeout(wait)
     }
 
     /// An in-memory library, for tests.

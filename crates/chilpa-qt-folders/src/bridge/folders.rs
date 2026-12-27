@@ -49,13 +49,10 @@ pub mod qobject {
         #[qsignal]
         fn added(self: Pin<&mut LibraryFolders>, path: &QString);
 
-        /// Analyzes what `path` holds once the scan running now is done.
+        /// Analyzes what `path` holds once the scan running now is done, and
+        /// any other analysis of a folder that came first.
         #[qinvokable]
         fn analyze_after_scan(self: &LibraryFolders, path: &QString);
-
-        /// Whether there is an analysis to offer: none runs or waits.
-        #[qinvokable]
-        fn offers_analysis(self: &LibraryFolders) -> bool;
 
         /// Adds a folder, by path or by a dialog's file URL, and scans it.
         #[qinvokable]
@@ -149,10 +146,6 @@ impl qobject::LibraryFolders {
 
     pub fn analyze_after_scan(&self, path: &QString) {
         app::with(|api| api.analyze_after_scan(&path.to_string()));
-    }
-
-    pub fn offers_analysis(&self) -> bool {
-        app::with(|api| { let status = api.analysis_status(); !status.running && status.waiting.is_none() })
     }
 
     pub fn browse(self: Pin<&mut Self>) {

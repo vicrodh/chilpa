@@ -29,6 +29,8 @@ members = [
     "crates/chilpa-label-logos",
     "crates/chilpa-motion-covers",
     "crates/chilpa-cover-film",
+    "crates/chilpa-sonic",
+    "crates/chilpa-infinite",
     "crates/chilpa-portraits",
     "crates/chilpa-artist-notes",
     "crates/chilpa-metadata-form",
@@ -141,6 +143,8 @@ chilpa-cover-maker = { path = "crates/chilpa-cover-maker" }
 chilpa-kept-art = { path = "crates/chilpa-kept-art" }
 chilpa-label-logos = { path = "crates/chilpa-label-logos" }
 chilpa-motion-covers = { path = "crates/chilpa-motion-covers" }
+chilpa-sonic = { path = "crates/chilpa-sonic" }
+chilpa-infinite = { path = "crates/chilpa-infinite" }
 chilpa-metadata-form = { path = "crates/chilpa-metadata-form" }
 chilpa-discord = { path = "crates/chilpa-discord" }
 chilpa-bluos = { path = "crates/chilpa-bluos" }

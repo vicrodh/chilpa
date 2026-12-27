@@ -3,7 +3,7 @@
 
 use super::{label, word_label};
 use crate::Reader;
-use chilpa_library::store::tags::{mood_suggestions, Suggestion};
+use chilpa_library::store::tags::Suggestion;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 
@@ -13,8 +13,6 @@ const LEARNED: usize = 5;
 const LEARNED_FROM: i64 = 5;
 /// Rows a group sends; its count says how many there are.
 const ROWS: usize = 200;
-/// Vectors read at a time.
-const PAGE: usize = 1000;
 
 impl Reader {
     /// The suggestions, grouped by tag and reason. With `mood` off, only
@@ -26,12 +24,11 @@ impl Reader {
         let tags = lib.tags().unwrap_or_default();
         let mut found: Vec<Suggestion> = Vec::new();
         if mood {
-            let scores = lib.mood_scores().unwrap_or_default();
-            found.extend(mood_suggestions(&scores, &lib.word_members().unwrap_or_default()));
+            found.extend(chilpa_sonic::suggestions(lib).unwrap_or_default());
             let mut own: Vec<_> = tags.iter().filter(|tag| tag.word_key.is_none() && tag.uses >= LEARNED_FROM).collect();
             own.sort_by(|a, b| b.uses.cmp(&a.uses));
             let learned: Vec<i64> = own.into_iter().take(LEARNED).map(|tag| tag.id).collect();
-            found.extend(lib.similar_suggestions(&learned, PAGE).unwrap_or_default());
+            found.extend(lib.similar_suggestions(&learned).unwrap_or_default());
         }
         found.extend(lib.recording_suggestions().unwrap_or_default());
         found.retain(|s| !dismissed.contains(&(s.tag_key.clone(), format!("track:{}", s.track))));
