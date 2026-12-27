@@ -27,6 +27,7 @@ members = [
     "crates/chilpa-cover-maker",
     "crates/chilpa-kept-art",
     "crates/chilpa-label-logos",
+    "crates/chilpa-motion-covers",
     "crates/chilpa-portraits",
     "crates/chilpa-artist-notes",
     "crates/chilpa-metadata-form",
@@ -81,6 +82,7 @@ members = [
     "crates/chilpa-qt-details",
     "crates/chilpa-qt-backdrops",
     "crates/chilpa-qt-cover-maker",
+    "crates/chilpa-qt-motion-covers",
     "crates/chilpa-qt-link",
     "crates/chilpa-qt-query",
     "crates/chilpa-qt-playlists",
@@ -137,6 +139,7 @@ chilpa-backdrops = { path = "crates/chilpa-backdrops" }
 chilpa-cover-maker = { path = "crates/chilpa-cover-maker" }
 chilpa-kept-art = { path = "crates/chilpa-kept-art" }
 chilpa-label-logos = { path = "crates/chilpa-label-logos" }
+chilpa-motion-covers = { path = "crates/chilpa-motion-covers" }
 chilpa-metadata-form = { path = "crates/chilpa-metadata-form" }
 chilpa-discord = { path = "crates/chilpa-discord" }
 chilpa-bluos = { path = "crates/chilpa-bluos" }
@@ -192,6 +195,7 @@ chilpa-qt-repertoire = { path = "crates/chilpa-qt-repertoire" }
 chilpa-qt-details = { path = "crates/chilpa-qt-details" }
 chilpa-qt-backdrops = { path = "crates/chilpa-qt-backdrops" }
 chilpa-qt-cover-maker = { path = "crates/chilpa-qt-cover-maker" }
+chilpa-qt-motion-covers = { path = "crates/chilpa-qt-motion-covers" }
 chilpa-qt-link = { path = "crates/chilpa-qt-link" }
 chilpa-qt-query = { path = "crates/chilpa-qt-query" }
 chilpa-qt-playlists = { path = "crates/chilpa-qt-playlists" }
@@ -240,75 +244,114 @@ opt-level = 3
 # in a loop. The two crates that paint each frame in C++ keep the speed.
 [profile.release.package.chilpa-qt]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-about]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-ambient]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-artwork]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-blacklist]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-controls]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-devices]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-discovery]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-drag]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-dsp]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-folders]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-gallery]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-immersive]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-kit]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-repertoire]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-details]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-backdrops]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-cover-maker]
 opt-level = "s"
+
+[profile.release.package.chilpa-qt-motion-covers]
+opt-level = "s"
+
 [profile.release.package.chilpa-qt-link]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-lyrics]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-metadata]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-mini]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-offline]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-pages]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-player]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-playlists]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-query]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-queues]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-server-playback]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-servers]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-slop-lists]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-smart-lists]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-sources]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-stats]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-tags]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-themes]
 opt-level = "s"
+
 [profile.release.package.chilpa-qt-wizard]
 opt-level = "s"

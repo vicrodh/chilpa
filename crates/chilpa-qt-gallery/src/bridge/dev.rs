@@ -152,7 +152,7 @@ impl cxx_qt::Initialize for qobject::Dev {
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(1500));
             let _ = thread.queue(move |_| {
-                crate::app::with(|api| {
+                chilpa_qt_kit::app::with(|api| {
                     let paths: Vec<String> = api.album_track_rows(id).into_iter().map(|t| t.path).collect();
                     api.play_from(&paths, start);
                 });

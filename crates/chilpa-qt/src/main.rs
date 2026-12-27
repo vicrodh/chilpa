@@ -29,6 +29,7 @@ use chilpa_qt_repertoire as _;
 use chilpa_qt_details as _;
 use chilpa_qt_backdrops as _;
 use chilpa_qt_cover_maker as _;
+use chilpa_qt_motion_covers as _;
 use chilpa_qt_query as _;
 use chilpa_qt_devices as _;
 use chilpa_qt_offline as _;

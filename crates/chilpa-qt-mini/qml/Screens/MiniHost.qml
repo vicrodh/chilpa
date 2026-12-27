@@ -1,5 +1,6 @@
 import QtQuick
 import app.chilpa
+import app.chilpa.gallery
 import app.chilpa.kit
 import app.chilpa.mini
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"

@@ -1,0 +1,3 @@
+module app.chilpa.motion.covers
+MovingFrames 1.0 MovingFrames.qml
+MovingSurface 1.0 MovingSurface.qml

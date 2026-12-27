@@ -39,6 +39,7 @@ mod queries;
 pub use queries::QueryWorker;
 mod chosen_artwork;
 pub use chosen_artwork::{cover_maker, cover_palettes, finish_cover, CoverOf, CoverSubject};
+pub use chosen_artwork::moving::{Frame as MovingFrame, MovingCover, Reel as MovingReel};
 mod covers;
 mod folders;
 mod hotkeys;

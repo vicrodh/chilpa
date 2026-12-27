@@ -121,16 +121,20 @@ pub(crate) fn clear(kind: &str) -> bool {
     let kind = kind.to_owned();
     std::thread::Builder::new().name("chilpa-cache-clear".into()).spawn(move || {
         if let Ok(_guard) = MAINTENANCE.lock() {
-            let root = chilpa_dirs::cache();
-            if kind == "remote" {
-                trim_remote(&root, &chilpa_library::Library::default_path(), 0);
-                prune(&[portrait_dir(&root)], 0, &Default::default());
-            } else {
-                prune(&derivative_dirs(&root), 0, &Default::default());
-            }
+            clear_in(&chilpa_dirs::cache(), &chilpa_library::Library::default_path(), &kind);
         }
         request_scan();
     }).is_ok()
+}
+
+fn clear_in(root: &Path, database: &Path, kind: &str) {
+    if kind == "remote" {
+        trim_remote(root, database, 0);
+        prune(&[portrait_dir(root)], 0, &Default::default());
+    } else {
+        prune(&derivative_dirs(root), 0, &Default::default());
+        crate::chosen_artwork::moving::clear(root);
+    }
 }
 
 /// I read pins without running library migrations or whole-library release assembly.
@@ -147,6 +151,7 @@ fn scan_usage(root: &Path, database: &Path) -> Usage {
         let first = parts.next().map(|part| part.as_os_str().to_string_lossy());
         let category = match first.as_deref() {
             Some("artwork") if parts.next().is_some_and(|part| part.as_os_str() == "remote" || part.as_os_str() == crate::pictures::PORTRAITS) => &mut usage.remote,
+            Some("artwork") if relative.starts_with(Path::new("artwork").join(crate::chosen_artwork::moving::FOLDER)) => &mut usage.derivatives,
             Some("artwork") => &mut usage.embedded,
             Some("covers" | "contained-covers" | "atmosphere") => &mut usage.derivatives,
             _ => &mut usage.other,
@@ -316,6 +321,21 @@ mod tests {
         age(&small);
         assert_eq!(prune(&derivative_dirs(dir.path()), 0, &Default::default()), expected);
         assert!(!large.exists() && !small.exists());
+    }
+
+    #[test]
+    fn covers_converted_to_move_are_generated_images_and_go_with_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("artwork").join(crate::chosen_artwork::moving::FOLDER);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("one.strip"), [1_u8; 10]).unwrap();
+        std::fs::write(dir.path().join("artwork").join("cover.jpg"), [1_u8; 7]).unwrap();
+        let usage = || { let all = scan_usage(dir.path(), &dir.path().join("missing-library.db")); (all.derivatives.bytes, all.embedded.bytes) };
+        assert_eq!(usage(), (10, 7));
+        clear_in(dir.path(), &dir.path().join("missing-library.db"), "remote");
+        assert_eq!(usage(), (10, 7));
+        clear_in(dir.path(), &dir.path().join("missing-library.db"), "derivatives");
+        assert_eq!(usage(), (0, 7));
     }
 
     #[test]

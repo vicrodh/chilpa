@@ -8,6 +8,7 @@
 //! a scan finds never sees it, so taking it away brings the original back.
 
 mod made;
+pub(crate) mod moving;
 pub(crate) use made::{let_go, with_covers_of};
 pub use chilpa_cover_maker as cover_maker;
 pub use chilpa_kept_art::{finished as finish_cover, Subject as CoverSubject};

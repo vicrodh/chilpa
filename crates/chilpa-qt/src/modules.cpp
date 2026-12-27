@@ -17,6 +17,7 @@ extern const QStaticPlugin qt_static_plugin_app_chilpa_repertoire_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_details_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_backdrops_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_cover_maker_plugin();
+extern const QStaticPlugin qt_static_plugin_app_chilpa_motion_covers_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_query_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_playlists_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_wizard_plugin();
@@ -45,6 +46,7 @@ extern "C" void chilpa_kit_register_qml_types();
 extern "C" void chilpa_pages_register_qml_types();
 extern "C" void chilpa_storage_events_register_qml_type();
 extern "C" void chilpa_waveform_bars_register_qml_type();
+extern "C" void chilpa_moving_surface_register_qml_type();
 extern "C" void chilpa_install_application_icon();
 extern "C" void chilpa_install_window_frame();
 
@@ -54,6 +56,7 @@ extern "C" void chilpa_install_shell()
     chilpa_kit_register_qml_types();
     chilpa_storage_events_register_qml_type();
     chilpa_waveform_bars_register_qml_type();
+    chilpa_moving_surface_register_qml_type();
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_ambient_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_mini_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_dsp_plugin());
@@ -68,6 +71,7 @@ extern "C" void chilpa_install_shell()
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_details_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_backdrops_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_cover_maker_plugin());
+    qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_motion_covers_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_query_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_playlists_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_wizard_plugin());

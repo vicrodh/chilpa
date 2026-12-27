@@ -1,0 +1,41 @@
+//! A record's moving cover, made cheap to show.
+//!
+//! It never stands in for the cover: that one stays where it is, and this
+//! finds what moves beside it. An animated picture is decoded once, away from
+//! the window, into small frames kept on disk; showing it is reading them one
+//! at a time. A video is only told apart, for the hardware to decode.
+mod convert;
+mod count;
+mod cover;
+mod find;
+mod kept;
+mod mp4;
+mod reel;
+mod strip;
+#[cfg(test)]
+mod tests;
+
+pub use cover::MovingCover;
+pub use find::{pictures, video};
+pub use kept::Kept;
+pub use reel::{Frame, Reel};
+pub use strip::Strip;
+
+/// The largest animated picture read.
+pub const MAX_FILE: u64 = 64 * 1024 * 1024;
+/// Frames past which a picture is not a cover but a film.
+pub const MAX_FRAMES: usize = 2_400;
+/// The longest edge of an animated picture.
+pub const MAX_EDGE: u32 = 2_048;
+/// Pixels decoded for one cover: some forty seconds of one core at most.
+pub const MAX_PIXELS: u64 = 1_000_000_000;
+/// The side of the largest frame kept.
+pub const MAX_SIDE: u32 = 1_024;
+/// What the frames of one cover may take on disk: a long one is kept
+/// smaller, so that it fits.
+pub const MAX_STRIP: u64 = 256 * 1024 * 1024;
+/// The longest edge of a video, the most that hardware decodes everywhere.
+pub const MAX_VIDEO_EDGE: u32 = 4_096;
+
+/// Asked between two steps of anything long; `false` leaves it there.
+pub type GoOn<'a> = &'a dyn Fn() -> bool;

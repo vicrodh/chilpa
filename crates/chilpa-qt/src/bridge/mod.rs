@@ -8,7 +8,6 @@
 pub mod album;
 pub mod album_actions;
 pub mod albums;
-pub mod dev;
 pub mod facets;
 pub mod library;
 pub mod navigation;

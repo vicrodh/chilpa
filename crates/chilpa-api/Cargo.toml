@@ -54,6 +54,7 @@ chilpa-portraits.workspace = true
 # What the network said of each artist, kept between runs.
 chilpa-artist-notes.workspace = true
 chilpa-backdrops.workspace = true
+chilpa-motion-covers.workspace = true
 chilpa-label-logos.workspace = true
 # Covers made out of the covers of a playlist or a record.
 chilpa-cover-maker.workspace = true

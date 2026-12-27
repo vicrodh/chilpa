@@ -39,6 +39,7 @@ ENGINE = [
     "chilpa-label-logos",
     "chilpa-cover-maker",
     "chilpa-kept-art",
+    "chilpa-motion-covers",
     "chilpa-artist-notes",
     "chilpa-metadata-form",
     "chilpa-discord",

@@ -30,6 +30,7 @@ chilpa-qt-repertoire.workspace = true
 chilpa-qt-details.workspace = true
 chilpa-qt-backdrops.workspace = true
 chilpa-qt-cover-maker.workspace = true
+chilpa-qt-motion-covers.workspace = true
 chilpa-qt-query.workspace = true
 chilpa-qt-playlists.workspace = true
 chilpa-qt-devices.workspace = true

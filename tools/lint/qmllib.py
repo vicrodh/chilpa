@@ -33,7 +33,8 @@ TREES = [KIT, QML, ROOT / "crates/chilpa-qt-sources/qml", ROOT / "crates/chilpa-
          ROOT / "crates/chilpa-qt-slop-lists/qml", ROOT / "crates/chilpa-qt-servers/qml",
          ROOT / "crates/chilpa-qt-blacklist/qml", ROOT / "crates/chilpa-qt-player/qml", ROOT / "crates/chilpa-qt-drag/qml",
          ROOT / "crates/chilpa-qt-smart-lists/qml", ROOT / "crates/chilpa-qt-queues/qml", ROOT / "crates/chilpa-qt-repertoire/qml",
-         ROOT / "crates/chilpa-qt-backdrops/qml", ROOT / "crates/chilpa-qt-details/qml", ROOT / "crates/chilpa-qt-cover-maker/qml"]
+         ROOT / "crates/chilpa-qt-backdrops/qml", ROOT / "crates/chilpa-qt-details/qml", ROOT / "crates/chilpa-qt-cover-maker/qml",
+         ROOT / "crates/chilpa-qt-motion-covers/qml"]
 # Where each tree sits in the binary's resources, for imports across them.
 RESOURCES = {"qrc:/qt/qml/app/chilpa/kit/qml/": TREES[0], "qrc:/qt/qml/app/chilpa/qml/": TREES[1],
              "qrc:/qt/qml/app/chilpa/sources/qml/": TREES[2], "qrc:/qt/qml/app/chilpa/controls/qml/": TREES[3],
@@ -67,7 +68,8 @@ RESOURCES = {"qrc:/qt/qml/app/chilpa/kit/qml/": TREES[0], "qrc:/qt/qml/app/chilp
              "qrc:/qt/qml/app/chilpa/repertoire/qml/": TREES[35],
              "qrc:/qt/qml/app/chilpa/backdrops/qml/": TREES[36],
              "qrc:/qt/qml/app/chilpa/details/qml/": TREES[37],
-             "qrc:/qt/qml/app/chilpa/cover/maker/qml/": TREES[38]}
+             "qrc:/qt/qml/app/chilpa/cover/maker/qml/": TREES[38],
+             "qrc:/qt/qml/app/chilpa/motion/covers/qml/": TREES[39]}
 
 ORDER = {"Theme": 0, "Primitives": 1, "Components": 2, "Patterns": 3, "Screens": 4, "Main": 5}
 # The Gallery is a second window that shows every piece; it sits beside the
