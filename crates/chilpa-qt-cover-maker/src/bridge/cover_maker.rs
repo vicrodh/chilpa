@@ -124,7 +124,7 @@ impl qobject::CoverMaker {
         let ticket = self.rust().asked.next();
         if !subject.artist.is_empty() {
             let (thread, ticket) = (self.qt_thread(), ticket.clone());
-            let looking = chilpa_api::request_artist_portrait(&subject.artist, "", false, move |image| {
+            let looking = chilpa_api::request_artist_portrait(&subject.artist, "", chilpa_api::PortraitReach::Asked, move |image| {
                 let _ = thread.queue(move |maker| {
                     if ticket.current() && !image.path.is_empty() { maker.set_portrait(QString::from(&image.path)); }
                 });
