@@ -3,6 +3,7 @@
 use crate::{chosen_artwork, Chilpa};
 use chilpa_library::Library;
 use chilpa_mixtapes::{on, removed};
+use std::time::Instant;
 
 impl Chilpa {
     /// The library has just been opened, so nothing was removed in this run
@@ -17,8 +18,13 @@ impl Chilpa {
         };
         let spawned = std::thread::Builder::new().name("chilpa-removed-covers".into()).spawn(move || {
             let folder = chosen_artwork::folder();
-            let released = Library::open_existing(&Library::default_path())
-                .and_then(|lib| removed::release(&lib, &gone, |cover| chosen_artwork::let_go(&lib, &folder, cover)));
+            let released = Library::open_existing(&Library::default_path()).and_then(|lib| removed::release(&lib, &gone, |cover| {
+                let began = Instant::now();
+                chosen_artwork::let_go(&lib, &folder, cover);
+                // As long again with the files free: taken and left without a
+                // pause, a cover chosen in the window could wait for them all.
+                std::thread::sleep(began.elapsed());
+            }));
             // What was not forgotten waits for the next start.
             if let Err(error) = released { eprintln!("collections: the covers of what was removed were not let go: {error}"); }
         });

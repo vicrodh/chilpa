@@ -4,6 +4,8 @@
 use super::*;
 use chilpa_api::Chilpa;
 use chilpa_mixtapes::removed;
+use std::collections::HashSet;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -67,6 +69,23 @@ fn start_again(world: &World) {
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(removed::items(&lib).unwrap().is_empty());
+}
+
+fn threads() -> HashSet<OsString> { std::fs::read_dir("/proc/self/task").unwrap().flatten().map(|task| task.file_name()).collect() }
+
+/// Waits until no thread started since `before` lets covers go. One has the
+/// name of the thread that started it until it says its own.
+#[track_caller]
+fn until_no_thread_lets_go(before: &HashSet<OsString>) {
+    let name = |task: &Path| std::fs::read_to_string(task.join("comm")).unwrap_or_default();
+    let mine = name(Path::new("/proc/thread-self"));
+    let limit = Instant::now() + Duration::from_secs(20);
+    while threads().difference(before).map(|task| name(&Path::new("/proc/self/task").join(task)))
+        .any(|name| name == mine || name.starts_with("chilpa-removed-"))
+    {
+        assert!(Instant::now() < limit, "it is still letting go");
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 #[test]
@@ -168,6 +187,37 @@ fn a_cover_that_is_still_chosen_stays_until_that_lets_it_go_too() {
     });
 }
 
+/// A track of a source's record goes in a playlist of the listener's, and the
+/// library's row for that record takes the cover it shows. It is never written
+/// again: with the file gone, the playlist would show a hole.
+#[test]
+fn a_cover_a_playlist_took_from_a_record_of_a_source_stays() {
+    isolated("covers::a_cover_a_playlist_took_from_a_record_of_a_source_stays", true, |mut world| {
+        let rows = world.search();
+        let song = rows.iter().find(|row| matches!(row, FoundRow::Remote(found) if found.entity == "track")).unwrap();
+        let track = world.api.found_track_ids(song);
+        let record = card(&world, "album:one");
+        let picked = world.image("1.png", 1);
+        assert!(world.api.choose_album_art(record, Some(&picked)));
+        let cover = PathBuf::from(world.library().remote_artworks().unwrap().into_values().next().unwrap());
+        let playlist = world.api.create_playlist("Mine").unwrap();
+        assert!(!world.api.add_track_ids_to_playlist(playlist, &track).rejected);
+        let mosaic = |world: &mut World| world.api.playlist_covers(playlist).into_iter().map(PathBuf::from).collect::<Vec<_>>();
+        assert_eq!(mosaic(&mut world), [cover.clone()]);
+
+        let id = world.collection(&[]);
+        tell(&mut world, json!({ "do": "add", "id": id, "kind": "playlist", "ids": [playlist] }));
+        assert_eq!(shown(&world, id), [cover.clone()]);
+        assert!(world.api.choose_album_art(record, None));
+        assert!(cover.is_file());
+        remove_all(&mut world, id);
+        assert!(cover.is_file());
+        start_again(&world);
+        assert_eq!(mosaic(&mut world), [cover.clone()]);
+        assert!(cover.is_file(), "the playlist shows it");
+    });
+}
+
 #[test]
 fn the_covers_of_what_went_with_its_server_go_at_the_next_start() {
     isolated("covers::the_covers_of_what_went_with_its_server_go_at_the_next_start", true, |mut world| {
@@ -243,8 +293,9 @@ fn nothing_is_let_go_while_it_is_off() {
         let kept = removed::items(&lib).unwrap();
         assert_eq!(kept.len(), 1);
         let mut started = Chilpa::with_listed(Vec::new(), Vec::new());
+        let before = threads();
         assert!(started.album(record).is_some(), "it opens the library");
-        std::thread::sleep(Duration::from_millis(500));
+        until_no_thread_lets_go(&before);
         assert!(cover.is_file());
         assert_eq!(removed::items(&lib).unwrap(), kept);
     });

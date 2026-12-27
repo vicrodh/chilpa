@@ -26,10 +26,11 @@ static FILES: Mutex<()> = Mutex::new(());
 pub(crate) fn held() -> MutexGuard<'static, ()> { FILES.lock().unwrap_or_else(|error| error.into_inner()) }
 
 /// Removes a file of `folder` once nothing names it. One the listener keeps
-/// elsewhere is never touched.
+/// elsewhere is never touched, nor waited for.
 pub(crate) fn let_go(lib: &chilpa_library::Library, folder: &Path, path: &str) {
+    if !Path::new(path).starts_with(folder) { return; }
     let _held = held();
-    if Path::new(path).starts_with(folder) && !lib.artwork_in_use(path).unwrap_or(true) {
+    if !lib.artwork_in_use(path).unwrap_or(true) {
         let _ = std::fs::remove_file(path);
     }
 }
@@ -285,29 +286,78 @@ mod tests {
         assert!(Path::new(&kept).is_file(), "the copy does not depend on the one picked");
     }
 
-    #[test]
-    fn a_file_picked_again_is_not_let_go_before_it_is_named() {
+    /// A folder of kept pictures and a library, with one picture kept in it
+    /// that nothing names.
+    fn one_unnamed() -> (tempfile::TempDir, PathBuf, PathBuf, String) {
         let dir = tempfile::tempdir().unwrap();
-        let (picked, folder, database) = (dir.path().join("cover.png"), dir.path().join("kept"), dir.path().join("library.db"));
+        let (picked, folder) = (dir.path().join("cover.png"), dir.path().join("kept"));
         std::fs::write(&picked, png()).unwrap();
-        let lib = chilpa_library::Library::open(&database).unwrap();
-        let files = held();
         let path = keep(&picked, &folder).unwrap();
-        let other = std::thread::spawn({
-            let (folder, path) = (folder.clone(), path.clone());
-            move || let_go(&chilpa_library::Library::open_existing(&database).unwrap(), &folder, &path)
-        });
-        std::thread::sleep(std::time::Duration::from_millis(300));
-        assert!(lib.set_artist_artwork("Ana", Some(&path)).unwrap());
-        drop(files);
-        other.join().unwrap();
-        assert!(Path::new(&path).is_file());
+        (dir, picked, folder, path)
+    }
 
+    /// The listener picks the picture at the worst moment: when the library
+    /// is being asked whether anything names it, and has not answered.
+    #[test]
+    fn a_file_picked_again_is_not_let_go_after_it_is_named() {
+        let (dir, picked, folder, path) = one_unnamed();
+        let database = dir.path().join("library.db");
+        let lib = chilpa_library::Library::open(&database).unwrap();
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (named, naming) = std::sync::mpsc::channel();
+        let window = std::thread::spawn({
+            let (database, folder) = (database.clone(), folder.clone());
+            move || {
+                let lib = chilpa_library::Library::open_existing(&database).unwrap();
+                asking.recv().unwrap();
+                let _files = held();
+                let path = keep(&picked, &folder).unwrap();
+                assert!(lib.set_artist_artwork("Ana", Some(&path)).unwrap());
+                let _ = named.send(());
+            }
+        });
+        // The question reads this in place of the table, so the moment is
+        // known. Without the lock the window is through before the answer.
+        let naming = Mutex::new(naming);
+        lib.connection().create_scalar_function("asked", 0, rusqlite::functions::FunctionFlags::SQLITE_UTF8, move |_| {
+            let free = FILES.try_lock().is_ok();
+            asked.send(()).unwrap();
+            if free { naming.lock().unwrap().recv().unwrap(); }
+            Ok(false)
+        }).unwrap();
+        lib.connection().execute_batch("CREATE TEMP VIEW artist_artwork AS SELECT NULL AS path WHERE asked()").unwrap();
+        let_go(&lib, &folder, &path);
+        window.join().unwrap();
+        assert!(Path::new(&path).is_file());
+    }
+
+    #[test]
+    fn a_kept_file_goes_when_nothing_names_it_and_no_other_does() {
+        let (dir, _, folder, path) = one_unnamed();
+        let lib = chilpa_library::Library::open(&dir.path().join("library.db")).unwrap();
+        assert!(lib.set_artist_artwork("Ana", Some(&path)).unwrap());
+        let_go(&lib, &folder, &path);
+        assert!(Path::new(&path).is_file());
         assert!(lib.set_artist_artwork("Ana", None).unwrap());
         let_go(&lib, &dir.path().join("elsewhere"), &path);
         assert!(Path::new(&path).is_file(), "only a file of the folder");
         let_go(&lib, &folder, &path);
         assert!(!Path::new(&path).exists());
+    }
+
+    /// A server that went hands over thousands of these, while the listener
+    /// may be choosing a cover.
+    #[test]
+    fn a_file_that_is_not_ours_does_not_wait_for_a_choice() {
+        let (dir, _, folder, path) = one_unnamed();
+        let _files = held();
+        let (done, finished) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let lib = chilpa_library::Library::open(&dir.path().join("library.db")).unwrap();
+            let_go(&lib, &folder.join("elsewhere"), &path);
+            done.send(Path::new(&path).is_file()).unwrap();
+        });
+        assert_eq!(finished.recv_timeout(std::time::Duration::from_secs(20)), Ok(true));
     }
 
     #[test]

@@ -133,15 +133,20 @@ impl Library {
             .optional()
     }
 
-    /// Whether any choice still names that file, so the facade knows when
-    /// the file can go. A collection and its items show copies of what was
-    /// chosen for others, and an item that was removed may come back with its
-    /// own.
+    /// Whether anything still names that file, so the facade knows when the
+    /// file can go: a choice, or a row that took the chosen cover of a
+    /// plugin's record as its own. A collection and its items show copies of
+    /// what was chosen for others, and an item that was removed may come back
+    /// with its own.
     pub fn artwork_in_use(&self, path: &str) -> rusqlite::Result<bool> {
         self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM album_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM artist_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM remote_artwork WHERE path = ?1)
+                 OR EXISTS(SELECT 1 FROM playlists WHERE artwork_path = ?1)
+                 OR EXISTS(SELECT 1 FROM albums WHERE artwork_path = ?1)
+                 OR EXISTS(SELECT 1 FROM play_context WHERE artwork_path = ?1)
+                 OR EXISTS(SELECT 1 FROM tracks WHERE release_artwork = ?1)
                  OR EXISTS(SELECT 1 FROM mixtapes WHERE cover = ?1 AND cover <> '')
                  OR EXISTS(SELECT 1 FROM mixtape_items WHERE cover = ?1 AND cover <> '')
                  OR EXISTS(SELECT 1 FROM mixtape_removed_covers WHERE cover = ?1 AND cover <> '')",
@@ -260,6 +265,47 @@ mod tests {
         assert!(!lib.artwork_in_use("/of-item.png").unwrap());
     }
 
+    /// Each table by itself: the row is the only thing that names the file.
+    #[track_caller]
+    fn a_row_keeps_its_file(names_it: &str, forgets_it: &str) {
+        let lib = fixtures::sample_library();
+        let root = std::path::Path::new("/kept");
+        assert!(!lib.artwork_in_use("/kept/one.png").unwrap());
+        lib.db.execute_batch(names_it).unwrap();
+        assert!(lib.artwork_in_use("/kept/one.png").unwrap());
+        assert!(!lib.artwork_in_use("/kept/other.png").unwrap());
+        assert_eq!(lib.protected_cache_artwork(root).unwrap(), [root.join("one.png")].into());
+        lib.db.execute_batch(forgets_it).unwrap();
+        assert!(!lib.artwork_in_use("/kept/one.png").unwrap());
+    }
+
+    #[test]
+    fn the_cover_a_record_took_is_in_use() {
+        a_row_keeps_its_file("UPDATE albums SET artwork_path = '/kept/one.png' WHERE id = 1", "UPDATE albums SET artwork_path = NULL");
+    }
+
+    #[test]
+    fn the_cover_a_track_took_is_in_use() {
+        a_row_keeps_its_file("UPDATE tracks SET release_artwork = '/kept/one.png' WHERE id = 1", "UPDATE tracks SET release_artwork = NULL");
+    }
+
+    #[test]
+    fn the_cover_a_playlist_took_is_in_use() {
+        a_row_keeps_its_file(
+            "INSERT INTO playlists(source_id, name, created_at, updated_at, artwork_path) SELECT min(id), 'Mine', 1, 1, '/kept/one.png' FROM sources",
+            "DELETE FROM playlists",
+        );
+    }
+
+    #[test]
+    fn the_cover_a_listen_took_is_in_use() {
+        a_row_keeps_its_file(
+            "INSERT INTO play_events(id, started_at, played_ms) VALUES (900, 1, 1);
+             INSERT INTO play_context(event_id, artwork_path) VALUES (900, '/kept/one.png')",
+            "DELETE FROM play_context",
+        );
+    }
+
     #[test]
     fn the_cover_of_a_removed_item_is_in_use_and_cache_cleanup_keeps_it() {
         let lib = fixtures::sample_library();
@@ -286,6 +332,8 @@ mod tests {
     #[test]
     fn a_collection_without_covers_protects_nothing() {
         let lib = fixtures::sample_library();
+        // A listen without a cover holds the empty path as well.
+        lib.db.execute("DELETE FROM play_context", []).unwrap();
         collection(&lib, "", ["", ""]);
         assert!(!lib.artwork_in_use("").unwrap());
         assert!(lib.protected_cache_artwork(std::path::Path::new("/cache/remote")).unwrap().is_empty());
