@@ -423,7 +423,7 @@ fn run(action: &str, input: &Value, root: &std::path::Path, plugins: &Arc<Mutex<
                 description: manifest.description.clone(), category: String::new(), author: String::new(),
                 repository: String::new(), package: address.into(),
                 digest: chilpa_plugin::catalog::Digest { algorithm: "sha256".into(), value: package.sha256.clone() },
-                adapter: "native".into(), problem: String::new(), platform_build: false,
+                adapter: "native".into(), problem: String::new(), platform_build: false, ..Default::default()
             };
             let mut host = plugins.lock().map_err(|_| "The plugin host is unavailable.")?;
             let installed = crate::native_install::installed_version(root, &manifest.id);

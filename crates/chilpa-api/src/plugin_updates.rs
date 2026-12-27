@@ -115,7 +115,7 @@ mod tests {
             zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap(); zip.write_all(&bytes).unwrap();
         }
         let bytes = zip.finish().unwrap().into_inner();
-        let entry = chilpa_plugin::catalog::CatalogEntry {id:"app.test.update".into(),name:"Fixture".into(),version:version.into(),description:String::new(),category:String::new(),author:String::new(),repository:String::new(),package:"https://example.org/plugin.zip".into(),digest:chilpa_plugin::catalog::Digest {algorithm:"sha256".into(),value:format!("{:x}",Sha256::digest(&bytes))},adapter:"native".into(),problem:String::new(),platform_build:false};
+        let entry = chilpa_plugin::catalog::CatalogEntry {id:"app.test.update".into(),name:"Fixture".into(),version:version.into(),description:String::new(),category:String::new(),author:String::new(),repository:String::new(),package:"https://example.org/plugin.zip".into(),digest:chilpa_plugin::catalog::Digest {algorithm:"sha256".into(),value:format!("{:x}",Sha256::digest(&bytes))},adapter:"native".into(),problem:String::new(),platform_build:false, ..Default::default()};
         (crate::StagedPackage::unpack(&root.join("staging"), &bytes, &entry.digest).unwrap(), entry)
     }
     #[test]
