@@ -111,10 +111,9 @@ mod tests {
         }
         let (before, after) = (Connection::open(&kept).unwrap(), Connection::open(&copy).unwrap());
         apply_pragmas(&after).unwrap();
-        // The step alone: the whole upgrade also opens the library, which
-        // settles what the scan left (`upgrade_tests` covers that way).
-        migrate(&after).unwrap();
-        assert_eq!((count(&before, "PRAGMA user_version"), count(&after, "PRAGMA user_version")), (72, VERSION));
+        // The step alone: a later one may take a table away, and the whole
+        // upgrade also settles what the scan left (`upgrade_tests` covers it).
+        after.execute_batch(super::MIGRATION_V73).unwrap();
         let tables: Vec<String> = before
             .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").unwrap()
             .query_map([], |row| row.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();

@@ -239,12 +239,12 @@ impl Library {
         }
         schema::refuse_interrupted(path)?;
         let db = Connection::open(path)?;
+        db.busy_timeout(wait)?;
         // Before a pragma touches it: an older library is upgraded only
         // under the startup cover (`schema::upgrade::run`).
         schema::refuse_older(&db)?;
         query::register(&db)?;
-        schema::apply_pragmas(&db)?;
-        db.busy_timeout(wait)?;
+        schema::apply_pragmas_waiting(&db, wait)?;
         // A new library is created here; a current one is left as it is.
         schema::migrate(&db)?;
         // Not only after a scan: a library that already exists carries the
@@ -311,9 +311,14 @@ impl Library {
 
     /// A background writer for an already initialized library, without migrations.
     pub fn open_existing(path: &Path) -> rusqlite::Result<Self> {
+        Self::open_existing_waiting(path, schema::BUSY)
+    }
+
+    /// The same for whoever has to be able to leave, as in `open_waiting`.
+    pub fn open_existing_waiting(path: &Path, wait: std::time::Duration) -> rusqlite::Result<Self> {
         let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         query::register(&db)?;
-        schema::apply_pragmas(&db)?;
+        schema::apply_pragmas_waiting(&db, wait)?;
         let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version != schema::VERSION { return Err(rusqlite::Error::InvalidQuery); }
         Ok(Self { db, versions: Default::default(), related: Default::default(), extra_candidates: Default::default(), candidate_changes: Default::default() })
@@ -1353,5 +1358,24 @@ mod tests {
         let found = lib.search("blues", 50).unwrap();
         assert_eq!(found.len(), 1, "it came out by its genre, not by its title");
         assert_eq!(found[0].id, id);
+    }
+
+    #[test]
+    fn whoever_opens_a_library_that_is_taken_waits_as_long_as_they_said() {
+        use std::time::{Duration, Instant};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        let waits = |library: Library| library.db.query_row("PRAGMA busy_timeout", [], |row| row.get::<_, i64>(0)).unwrap();
+        assert_eq!(waits(Library::open(&path).unwrap()), 5_000);
+        assert_eq!(waits(Library::open_existing(&path).unwrap()), 5_000);
+        let wait = Duration::from_millis(50);
+        assert_eq!(waits(Library::open_waiting(&path, wait).unwrap()), 50);
+        // Nobody else can even read it.
+        let other = Connection::open(&path).unwrap();
+        other.execute_batch("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE").unwrap();
+        let start = Instant::now();
+        let error = Library::open_waiting(&path, wait).err().expect("it is taken");
+        assert_eq!(error.sqlite_error_code(), Some(rusqlite::ErrorCode::DatabaseBusy));
+        assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
     }
 }

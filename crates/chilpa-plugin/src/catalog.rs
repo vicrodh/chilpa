@@ -1,17 +1,18 @@
 //! Data-only catalog readers. Reading a catalog never executes a package.
 
-use serde::{Deserialize, Serialize};
+use crate::manifest::{Asked, Capability, Kind, Runtime};
+use serde::{de::DeserializeOwned, Deserialize, Deserializer, Serialize};
 
 pub const MAX_CATALOG_BYTES: usize = 1024 * 1024;
 pub const MAX_CATALOG_ENTRIES: usize = 5000;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Digest {
     pub algorithm: String,
     pub value: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CatalogEntry {
     pub id: String,
     pub name: String,
@@ -32,6 +33,39 @@ pub struct CatalogEntry {
     /// this field, read false.
     #[serde(default)]
     pub platform_build: bool,
+    /// What the plugin is for. Here and below, `None` is a catalog that does
+    /// not say, or says it in a way this version does not understand.
+    #[serde(default, deserialize_with = "understood")]
+    pub kind: Option<Kind>,
+    /// What the package's manifest will ask for. `None` is not "nothing": a
+    /// plugin that asks for nothing has an empty list.
+    #[serde(default, deserialize_with = "understood")]
+    pub permissions: Option<Vec<Capability>>,
+    /// The size of the package this entry names.
+    #[serde(default, deserialize_with = "understood")]
+    pub package_bytes: Option<u64>,
+    /// What the plugin downloads by itself once it is on, such as models.
+    /// Zero is a plugin that downloads nothing more.
+    #[serde(default, deserialize_with = "understood")]
+    pub extra_bytes: Option<u64>,
+}
+
+/// A value read whole or not at all. One capability this version does not
+/// know makes the list unknown, never a shorter one, and costs the catalog
+/// nothing else.
+fn understood<'de, D: Deserializer<'de>, T: DeserializeOwned>(from: D) -> Result<Option<T>, D::Error> {
+    Ok(serde_json::from_value(serde_json::Value::deserialize(from)?).ok())
+}
+
+impl CatalogEntry {
+    /// What the package will ask for, to show before it is downloaded and to
+    /// set beside its manifest after. `None` when the catalog leaves out the
+    /// kind or the permissions. Only a process plugin ships per platform. An
+    /// account the manifest connects is not in a catalog, so there it differs.
+    pub fn asks_for(&self) -> Option<Asked> {
+        let runtime = if self.platform_build { Runtime::Process } else { Runtime::Wasm };
+        Some(Asked { kind: self.kind?, runtime, capabilities: self.permissions.clone()?, auth: None })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,10 +128,17 @@ struct NativeEntry {
     #[serde(default)] author: String,
     #[serde(default)] category: String,
     #[serde(default)] packages: std::collections::BTreeMap<String, NativePackage>,
+    #[serde(default, deserialize_with = "understood")] kind: Option<Kind>,
+    #[serde(default, deserialize_with = "understood")] permissions: Option<Vec<Capability>>,
+    #[serde(default, deserialize_with = "understood")] package_bytes: Option<u64>,
+    #[serde(default, deserialize_with = "understood")] extra_bytes: Option<u64>,
 }
 
 #[derive(Deserialize)]
-struct NativePackage { package: String, sha256: String }
+struct NativePackage {
+    package: String, sha256: String,
+    #[serde(default, deserialize_with = "understood")] package_bytes: Option<u64>,
+}
 
 fn read_native(text: &str) -> Result<Vec<CatalogEntry>, CatalogError> {
     read_native_for_platform(text, &format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH))
@@ -113,7 +154,11 @@ fn read_native_for_platform(text: &str, platform: &str) -> Result<Vec<CatalogEnt
         let platform_build = !entry.packages.is_empty();
         if platform_build {
             match entry.packages.remove(platform) {
-                Some(package) => { entry.package = package.package; entry.sha256 = package.sha256; }
+                Some(package) => {
+                    entry.package = package.package;
+                    entry.sha256 = package.sha256;
+                    entry.package_bytes = package.package_bytes;
+                }
                 None => return None,
             }
         }
@@ -121,6 +166,9 @@ fn read_native_for_platform(text: &str, platform: &str) -> Result<Vec<CatalogEnt
             id: entry.id, name: entry.name, version: entry.version, description: entry.description,
             author: entry.author, category: entry.category, repository: entry.repository, package: entry.package,
             digest: Digest { algorithm: "sha256".into(), value: entry.sha256 }, adapter: "native".into(), problem, platform_build,
+            kind: entry.kind, permissions: entry.permissions, extra_bytes: entry.extra_bytes,
+            // No package is empty: a zero is a size nobody filled in.
+            package_bytes: entry.package_bytes.filter(|bytes| *bytes > 0),
         })
     }).collect())
 }
@@ -162,7 +210,7 @@ fn read_extensions(text: &str, language: &str) -> Result<Vec<CatalogEntry>, Cata
             version: entry.version, author: entry.author, category: entry.category, description: localized(&entry.descriptions, language),
             repository: entry.repository, package: entry.package,
             digest: Digest { algorithm: "sha1".into(), value: entry.sha }, adapter: "perl".into(), problem: String::new(),
-            platform_build: false }
+            ..CatalogEntry::default() }
     }).collect())
 }
 
@@ -275,6 +323,65 @@ mod tests {
         assert_eq!(both.len(), 2);
         assert!(both[0].platform_build, "a build for this platform is marked");
         assert!(!both[1].platform_build, "a portable package is not");
+    }
+
+    /// A catalog of one process plugin, with what `more` adds to its entry
+    /// and `build` to its package for Linux.
+    fn worker(more: serde_json::Value, build: serde_json::Value) -> CatalogEntry {
+        let mut entry = serde_json::json!({"id":"app.example.worker","name":"Worker","repository":"https://example.org/source",
+            "package":"https://example.org/legacy.zip","sha256":"a".repeat(64),"api":{"min":1,"max":1},
+            "packages":{"linux-x86_64":{"package":"https://example.org/linux.zip","sha256":"b".repeat(64)}}});
+        entry.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        entry["packages"]["linux-x86_64"].as_object_mut().unwrap().extend(build.as_object().unwrap().clone());
+        let catalog = serde_json::json!({"version":1,"plugins":[entry]}).to_string();
+        validate_entry(read_native_for_platform(&catalog, "linux-x86_64").unwrap().remove(0))
+    }
+
+    #[test]
+    fn a_catalog_says_the_kind_the_permissions_and_the_sizes() {
+        let asks = serde_json::json!([{"type":"network","domains":["models.example.org"]},{"type":"storage"}]);
+        let entry = worker(serde_json::json!({"kind":"analyzer","permissions":asks,"package_bytes":1,"extra_bytes":22_000_000}),
+            serde_json::json!({"package_bytes":45_000_000}));
+        assert_eq!(entry.kind, Some(Kind::Analyzer));
+        assert_eq!(entry.permissions, Some(vec![Capability::Network { domains: vec!["models.example.org".into()] }, Capability::Storage]));
+        assert_eq!(entry.package_bytes, Some(45_000_000), "the size is of this platform's package");
+        assert_eq!(entry.extra_bytes, Some(22_000_000));
+        // Every entry goes through the cache before anyone reads it.
+        assert_eq!(serde_json::from_value::<CatalogEntry>(serde_json::to_value(&entry).unwrap()).unwrap(), entry);
+
+        let manifest = crate::Manifest::parse_for_runtime(&serde_json::json!({"id":"app.example.worker","name":"Worker","version":"1",
+            "api_version":1,"kind":"analyzer","runtime":"process","capabilities":asks}).to_string(), Runtime::Process).unwrap();
+        let (shown, asked) = (entry.asks_for().unwrap(), manifest.asks_for());
+        assert!(shown.beyond(&asked).is_empty() && asked.beyond(&shown).is_empty(), "what is shown is what the manifest asks for");
+    }
+
+    #[test]
+    fn a_catalog_that_does_not_say_is_unknown_and_never_nothing() {
+        let old = worker(serde_json::json!({}), serde_json::json!({}));
+        assert!(old.problem.is_empty(), "it still installs");
+        assert_eq!((old.kind, &old.permissions, old.package_bytes, old.extra_bytes), (None, &None, None, None));
+        assert_eq!(old.asks_for(), None);
+        // The size of another package is not this one's.
+        assert_eq!(worker(serde_json::json!({"package_bytes":45_000_000}), serde_json::json!({})).package_bytes, None);
+        assert_eq!(worker(serde_json::json!({}), serde_json::json!({"package_bytes":0})).package_bytes, None, "no package is empty");
+
+        // A cache written before the fields.
+        let cached = serde_json::json!({"id":"app.example.worker","name":"Worker","version":"1","description":"","author":"","repository":"",
+            "package":"https://example.org/linux.zip","digest":{"algorithm":"sha256","value":"b".repeat(64)},"adapter":"native","problem":""});
+        let cached: CatalogEntry = serde_json::from_value(cached).unwrap();
+        assert_eq!((cached.kind, cached.permissions, cached.package_bytes, cached.extra_bytes), (None, None, None, None));
+
+        let none = worker(serde_json::json!({"kind":"analyzer","permissions":[],"extra_bytes":0}), serde_json::json!({}));
+        assert_eq!(none.permissions, Some(vec![]), "a plugin that asks for nothing says so");
+        assert_eq!(none.extra_bytes, Some(0));
+    }
+
+    #[test]
+    fn a_permission_from_a_later_version_makes_the_list_unknown_not_shorter() {
+        let entry = worker(serde_json::json!({"kind":"oracle","permissions":[{"type":"storage"},{"type":"read_the_whole_disk"}],"extra_bytes":-1}),
+            serde_json::json!({"package_bytes":"43 MB"}));
+        assert!(entry.problem.is_empty(), "the rest of the entry is read");
+        assert_eq!((entry.kind, entry.permissions, entry.package_bytes, entry.extra_bytes), (None, None, None, None));
     }
 
     #[test]

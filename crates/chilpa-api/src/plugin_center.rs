@@ -72,7 +72,7 @@ impl PluginCenter {
                     let previous_revision = updates.revision();
                     let mut manager_changed = false;
                     let result = (|| {
-                        let repositories = PluginRepositories::load(root.join(".repositories"))?;
+                        let repositories = crate::plugins::catalogs(&root)?;
                         if matches!(action.as_str(), "updates_automatic" | "updates_read" | "updates_apply" | "updates_app_read") {
                             updates.action(&action, &input, &root.join(".repositories"))?;
                         }
@@ -371,7 +371,7 @@ fn ask(natives: &Arc<crate::natives::Natives>, id: &str, action: &str, params: V
 
 fn run(action: &str, input: &Value, root: &std::path::Path, plugins: &Arc<Mutex<Plugins>>,
     pending: &mut Option<PreparedPlugin>, state: &mut Value, evidence: &mut crate::plugin_evidence::Evidence, playing: &AtomicBool) -> Result<Option<String>, String> {
-    let mut repositories = PluginRepositories::load(root.join(".repositories"))?;
+    let mut repositories = crate::plugins::catalogs(&root)?;
     let id = input["id"].as_str().unwrap_or("");
     let mut failure = None;
     let mut activated = None;
@@ -423,7 +423,7 @@ fn run(action: &str, input: &Value, root: &std::path::Path, plugins: &Arc<Mutex<
                 description: manifest.description.clone(), category: String::new(), author: String::new(),
                 repository: String::new(), package: address.into(),
                 digest: chilpa_plugin::catalog::Digest { algorithm: "sha256".into(), value: package.sha256.clone() },
-                adapter: "native".into(), problem: String::new(), platform_build: false,
+                adapter: "native".into(), problem: String::new(), platform_build: false, ..Default::default()
             };
             let mut host = plugins.lock().map_err(|_| "The plugin host is unavailable.")?;
             let installed = crate::native_install::installed_version(root, &manifest.id);
@@ -582,7 +582,7 @@ fn run(action: &str, input: &Value, root: &std::path::Path, plugins: &Arc<Mutex<
                 let _ = repositories.refresh("native", "EN");
             }
             // The third-party catalog has nothing bundled: it is read the first time.
-            let third_party = crate::plugin_repositories::THIRD_PARTY;
+            let third_party = chilpa_plugin_catalogs::THIRD_PARTY;
             if !repositories.third_party_catalog().is_empty() && repositories.cached(third_party)?.is_empty() {
                 let _ = repositories.refresh(third_party, "EN");
             }
@@ -656,7 +656,7 @@ fn run(action: &str, input: &Value, root: &std::path::Path, plugins: &Arc<Mutex<
             .and_then(|source| lib.imported_source_state(source).ok())).unwrap_or_default();
         let description = installed_descriptions.remove(&plugin.id).unwrap_or(plugin.description);
         json!({"sidebar_position":sidebar_order.iter().position(|id|id==&plugin.id),"sidebar_count":sidebar_order.len(),"library_kinds":library_kinds,"downloads":downloads,"download_access":crate::plugin_access::read(root,&plugin.id),"integration_available":sidebar_order.contains(&plugin.id) || !library_kinds.is_empty(),"integration":crate::source_integration::read(root, &plugin.id),"native":native,"unavailable":process_plugins.installed(&plugin.id),"limited_network":limited_network,"enabled":enabled,"folder_write":export::enabled(root,&plugin.id),"export_folder":export::read(root,&plugin.id).map(|p|p.display().to_string()),"library_count":integration.0,"library_visible":integration.1,"id":plugin.id,"name":plugin.name,"version":plugin.version,"author":plugin.author,"description":description,"state":plugin.state,
-            "problem":if plugin.problem.is_empty() { export::refusal(root, &plugin.id).unwrap_or_default() } else { plugin.problem.clone() },"permissions":plugin.asks,"origin":origin,"third_party":third_party.contains(&plugin.id),"third_party_by":if third_party.contains(&plugin.id) { origin["catalog_entry"]["repository"].as_str().and_then(crate::plugin_repositories::github_owner).unwrap_or_default() } else { String::new() },
+            "problem":if plugin.problem.is_empty() { export::refusal(root, &plugin.id).unwrap_or_default() } else { plugin.problem.clone() },"permissions":plugin.asks,"origin":origin,"third_party":third_party.contains(&plugin.id),"third_party_by":if third_party.contains(&plugin.id) { origin["catalog_entry"]["repository"].as_str().and_then(chilpa_plugin_catalogs::github_owner).unwrap_or_default() } else { String::new() },
             "icon":crate::plugin_icons::image_url(root, &plugin.id),"tint":crate::plugin_icons::tint(root, &plugin.id),
             "settings":native_settings || origin["inspection"]["settings_pages"].as_array().is_some_and(|pages| !pages.is_empty()),
             "light":if !plugin.problem.is_empty() {"red"} else if origin.is_null() {"native"} else if plugin.state == "fine" {"green"} else {"yellow"}})
@@ -700,7 +700,7 @@ fn native_offer(root: &std::path::Path, entry: &chilpa_plugin::catalog::CatalogE
 /// Chilpa's own plugins and for repositories that are not on GitHub.
 fn third_party_by(third_party: &std::collections::HashSet<String>, entry: &chilpa_plugin::catalog::CatalogEntry) -> String {
     if !third_party.contains(&entry.id) { return String::new(); }
-    crate::plugin_repositories::github_owner(&entry.repository).unwrap_or_default()
+    chilpa_plugin_catalogs::github_owner(&entry.repository).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -1197,7 +1197,7 @@ mod tests {
         process["packages"] = json!({platform: {"package":"https://example.org/platform.zip","sha256":"b".repeat(64)}});
         let index = temporary.path().join("index.json");
         std::fs::write(&index, json!({"version":1,"plugins":[process, offer("app.test.portable")]}).to_string()).unwrap();
-        PluginRepositories::load(root.join(".repositories")).unwrap().load_native_file(&index, "EN").unwrap();
+        crate::plugins::catalogs(&root).unwrap().load_native_file(&index, "EN").unwrap();
         let plugins = Arc::new(Mutex::new(host));
         let (mut pending, mut state) = (None, json!({}));
         let mut evidence = crate::plugin_evidence::Evidence::load(&root.join(".repositories"), None);
@@ -1219,6 +1219,20 @@ mod tests {
         assert!(!plugins.lock().unwrap().enabled(id), "switching it off still works");
     }
 
+    /// The catalogs are of another crate, which does not know who tests it.
+    #[test]
+    fn no_test_here_would_read_the_public_catalogs() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path().join("plugins");
+        let plugins = Arc::new(Mutex::new(Plugins::new(root.clone()).unwrap()));
+        let mut evidence = crate::plugin_evidence::Evidence::load(&root.join(".repositories"), None);
+        let mut state = json!({});
+        run("filter", &json!({}), &root, &plugins, &mut None, &mut state, &mut evidence, &AtomicBool::new(false)).unwrap();
+        for catalog in ["native_repository", "third_party_repository"] {
+            assert!(state[catalog].as_str().unwrap().starts_with("http://127.0.0.1:9/"), "{catalog}: {}", state[catalog]);
+        }
+    }
+
     #[test]
     fn installed_descriptions_follow_the_catalog_for_the_exact_package() {
         let temporary = tempfile::tempdir().unwrap();
@@ -1237,7 +1251,7 @@ mod tests {
         let mut evidence = crate::plugin_evidence::Evidence::load(&root.join(".repositories"), None);
         let playing = AtomicBool::new(false);
         let index = temporary.path().join("index.json");
-        let repositories = PluginRepositories::load(root.join(".repositories")).unwrap();
+        let repositories = crate::plugins::catalogs(&root).unwrap();
         let digest = "a".repeat(64);
         for (repository, version, hash, description, expected) in [
             ("native", "1.0.0", digest.as_str(), "(Notice) Catalogue description", "(Notice) Catalogue description"),
