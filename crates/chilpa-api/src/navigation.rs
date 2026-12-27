@@ -67,6 +67,10 @@ pub enum Screen {
     Stats,
     /// The listener's tags: the cloud, occasion lists and suggestions.
     Tags,
+    /// The library by how it sounds.
+    Moods,
+    /// One mood, by its key, or what sounds like a track, by its id.
+    Mood,
     /// Playlists and recommendations a model makes (the AI Lists plugin).
     SlopLists,
     /// The artists, albums and genres the listener hid.
@@ -122,6 +126,8 @@ impl Screen {
             Screen::ListenList => "listenlist",
             Screen::Stats => "stats",
             Screen::Tags => "tags",
+            Screen::Moods => "moods",
+            Screen::Mood => "mood",
             Screen::SlopLists => "slopLists",
             Screen::Blacklist => "blacklist",
             Screen::ListeningHistory => "listeningHistory",
@@ -141,7 +147,7 @@ impl Screen {
     }
 
     pub(crate) fn named(name: &str, sidebar: &Sidebar) -> Option<Screen> {
-        let screen = [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Labels, Screen::Composers, Screen::Compositions, Screen::Periods, Screen::Instruments, Screen::Conductors, Screen::Ensembles, Screen::Soloists, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::SmartPlaylist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Mixtapes, Screen::Mixtape, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::SlopLists, Screen::Blacklist, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)?;
+        let screen = [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Labels, Screen::Composers, Screen::Compositions, Screen::Periods, Screen::Instruments, Screen::Conductors, Screen::Ensembles, Screen::Soloists, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::SmartPlaylist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Mixtapes, Screen::Mixtape, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::Moods, Screen::Mood, Screen::SlopLists, Screen::Blacklist, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)?;
         Some(if sidebar.has(name) { screen } else { Screen::Home })
     }
 }
@@ -454,6 +460,8 @@ impl crate::Chilpa {
             Screen::FolderMetadata => (self.t("Folder metadata"), "listDetails"),
             Screen::Stats => (self.t("Listening stats"), "chartBar"),
             Screen::Tags => (self.t("Tags"), "tag"),
+            Screen::Moods => (self.t("Moods"), "waveSine"),
+            Screen::Mood => (self.mood_title(r.id, &r.key), "waveSine"),
             Screen::SlopLists => (self.t("AI Lists"), "lucide:botMessageSquare"),
             Screen::Blacklist => (self.t("Blacklist"), "blind-eye"),
             Screen::ListeningHistory => (self.t("Listening history"), "history"),
@@ -498,7 +506,7 @@ impl crate::Chilpa {
         match self.preference(TABS_KEY).filter(|_| self.restores_tabs()) {
             Some(saved) => Some(Tabs::restore(&saved.replace("\\n", "\n"))),
             None => {
-                let first = crate::sidebar_entries::first_shown();
+                let first = self.first_shown();
                 (first != Screen::Home).then(|| Tabs::at(Route::of(first)))
             }
         }
@@ -625,6 +633,29 @@ mod tests {
         assert_eq!(Route::named("collection", 7, "x".into(), &with), Some(Route { screen: Screen::Mixtape, id: 7, key: "x".into() }));
         assert_eq!(Route::named("collection", 7, "x".into(), &without), Some(home), "with no id nor key of the other page");
         assert_eq!(Route::named("album", 7, String::new(), &without), Some(album(7)));
+    }
+
+    /// Its page is where it is turned on.
+    #[test]
+    fn the_places_of_moods_open_while_it_is_off() {
+        let saved = "2\nmoods\t0\t\nmood\t0\tmood.sad\nmood\t7\t";
+        let tabs = Tabs::restored(saved, &Sidebar::with([]));
+        assert_eq!(tabs.routes(), [Route::of(Screen::Moods), Route { screen: Screen::Mood, id: 0, key: "mood.sad".into() }, Route { screen: Screen::Mood, id: 7, key: String::new() }]);
+        assert_eq!(tabs.save(), saved);
+    }
+
+    #[test]
+    fn a_mood_s_tab_has_its_name() {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.library = Some(chilpa_library::Library::in_memory().unwrap());
+        let source = api.library().unwrap().source_id("local", "default").unwrap();
+        api.library().unwrap().connection().execute(
+            "INSERT INTO tracks(id, source_id, external_id, title, artist, duration_ms, added_at) VALUES (7, ?1, '/m/7.flac', 'Nutshell', '', 1, 0)", [source]).unwrap();
+        let mut label = |id, key: &str| api.tab_label(&Route { screen: Screen::Mood, id, key: key.into() });
+        assert_eq!(label(0, "mood.sad"), ("Melancholic".into(), "waveSine".into()));
+        assert_eq!(label(7, ""), ("Like Nutshell".into(), "waveSine".into()));
+        assert_eq!((label(8, "").0, label(0, "mood.gone").0), ("Moods".into(), "Moods".into()), "one that is gone");
+        assert_eq!(api.tab_label(&Route::of(Screen::Moods)), ("Moods".into(), "waveSine".into()));
     }
 
     #[test]

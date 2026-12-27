@@ -5151,6 +5151,9 @@ msgstr ""
 msgid "Like cursor track"
 msgstr "Like selected track"
 
+msgid "Like {}"
+msgstr ""
+
 msgid "Limit to"
 msgstr ""
 
@@ -5677,6 +5680,9 @@ msgid "Mood stored"
 msgstr ""
 
 msgid "Mood was turned off or removed."
+msgstr ""
+
+msgid "Moods"
 msgstr ""
 
 msgid "More"

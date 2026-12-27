@@ -5141,6 +5141,9 @@ msgstr "お気に入りに追加"
 msgid "Like cursor track"
 msgstr "カーソル位置のトラックをお気に入りに追加"
 
+msgid "Like {}"
+msgstr ""
+
 msgid "Limit to"
 msgstr "上限"
 
@@ -5668,6 +5671,9 @@ msgstr "ムード保存済み"
 
 msgid "Mood was turned off or removed."
 msgstr "ムードプラグインがオフにされたか、削除されました。"
+
+msgid "Moods"
+msgstr ""
 
 msgid "More"
 msgstr "その他"

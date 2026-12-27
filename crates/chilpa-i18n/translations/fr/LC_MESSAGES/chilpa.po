@@ -5151,6 +5151,9 @@ msgstr "Aimer la piste"
 msgid "Like cursor track"
 msgstr "Aimer la piste du curseur"
 
+msgid "Like {}"
+msgstr ""
+
 msgid "Limit to"
 msgstr "Limiter à"
 
@@ -5678,6 +5681,9 @@ msgstr "Humeur enregistrée"
 
 msgid "Mood was turned off or removed."
 msgstr "Le plugin Humeur a été désactivé ou supprimé."
+
+msgid "Moods"
+msgstr ""
 
 msgid "More"
 msgstr "Plus"

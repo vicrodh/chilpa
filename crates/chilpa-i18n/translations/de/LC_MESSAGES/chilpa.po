@@ -5151,6 +5151,9 @@ msgstr "Titel zu Favoriten hinzufügen"
 msgid "Like cursor track"
 msgstr "Ausgewählten Titel zu Favoriten hinzufügen"
 
+msgid "Like {}"
+msgstr ""
+
 msgid "Limit to"
 msgstr "Begrenzen auf"
 
@@ -5678,6 +5681,9 @@ msgstr "Stimmung gespeichert"
 
 msgid "Mood was turned off or removed."
 msgstr "Das Stimmungs-Plugin wurde ausgeschaltet oder entfernt."
+
+msgid "Moods"
+msgstr ""
 
 msgid "More"
 msgstr "Mehr"

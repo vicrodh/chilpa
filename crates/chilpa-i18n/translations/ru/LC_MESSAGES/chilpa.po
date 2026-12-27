@@ -5161,6 +5161,9 @@ msgstr "Нравится"
 msgid "Like cursor track"
 msgstr "Нравится: трек под курсором"
 
+msgid "Like {}"
+msgstr ""
+
 msgid "Limit to"
 msgstr "Не больше"
 
@@ -5688,6 +5691,9 @@ msgstr "Настроение: сохранено"
 
 msgid "Mood was turned off or removed."
 msgstr "Плагин настроения выключен или удалён."
+
+msgid "Moods"
+msgstr ""
 
 msgid "More"
 msgstr "Ещё"

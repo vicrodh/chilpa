@@ -17,10 +17,15 @@ pub(crate) const PLAYLISTS: &str = "navigation.playlistsInSidebar";
 /// The single switch Devices had before this list.
 const LEGACY_DEVICES: &str = "navigation.devices";
 
-/// The sidebar as it is in this run: an entry that can be absent is there
-/// while its feature is on. The navigation asks it which pages there are.
+/// The pages there are in this run, for the navigation. Those of Moods open
+/// whether it is on or not, so nobody has to say.
 pub(crate) fn current() -> Sidebar {
-    let optional = [(Screen::Mixtapes, chilpa_mixtapes::on())];
+    present(false)
+}
+
+/// An entry that can be absent is there while its feature is on.
+fn present(moods: bool) -> Sidebar {
+    let optional = [(Screen::Mixtapes, chilpa_mixtapes::on()), (Screen::Moods, moods)];
     Sidebar::with(optional.into_iter().filter(|(_, on)| *on).map(|(screen, _)| screen.name()))
 }
 
@@ -37,20 +42,26 @@ fn kept(sidebar: &Sidebar) -> Layout {
     layout
 }
 
-/// Where Chilpa opens when no tabs are brought back: the first entry shown,
-/// or Home when that one is absent.
-pub(crate) fn first_shown() -> Screen {
-    opens_on(&kept(&Sidebar::whole()), &current())
-}
-
 fn opens_on(layout: &[(&str, bool)], sidebar: &Sidebar) -> Screen {
-    layout.iter().find(|(_, shown)| *shown).and_then(|(id, _)| Screen::named(id, sidebar)).unwrap_or(Screen::Home)
+    layout.iter().find(|(_, shown)| *shown).filter(|(id, _)| sidebar.ids().any(|there| there == *id))
+        .and_then(|(id, _)| Screen::named(id, sidebar)).unwrap_or(Screen::Home)
 }
 
 impl Chilpa {
+    /// The sidebar as it is now: Moods comes and goes while Chilpa runs.
+    fn sidebar(&self) -> Sidebar {
+        present(self.moods_on())
+    }
+
+    /// Where Chilpa opens when no tabs are brought back: the first entry
+    /// shown, or Home when that one is absent.
+    pub(crate) fn first_shown(&self) -> Screen {
+        opens_on(&kept(&Sidebar::whole()), &self.sidebar())
+    }
+
     /// The sidebar's destinations for the window, normalized.
     pub fn sidebar_layout(&self) -> String {
-        encoded(&kept(&current()))
+        encoded(&kept(&self.sidebar()))
     }
 
     /// Whether Collections is there: the one place the window asks.
@@ -59,7 +70,7 @@ impl Chilpa {
     }
 
     fn keep_layout(&mut self, layout: &str) -> bool {
-        let layout = current().written(layout, self.preference(KEY).as_deref());
+        let layout = self.sidebar().written(layout, self.preference(KEY).as_deref());
         self.remember_preference_checked(KEY, &layout).is_ok()
     }
 
@@ -69,12 +80,12 @@ impl Chilpa {
     pub(crate) fn sidebar_entries_setting(&mut self, key: &str, value: &str) -> bool {
         if key == PLAYLISTS {
             if !matches!(value, "true" | "false") || self.remember_preference_checked(key, value).is_err() { return false; }
-            let mut entries = kept(&current());
+            let mut entries = kept(&self.sidebar());
             for (id, shown) in &mut entries { if *id == PLAYLISTS_ENTRY { *shown = value == "false"; } }
             // The only entry shown stays, as anywhere else.
             return !entries.iter().any(|(_, shown)| *shown) || self.keep_layout(&encoded(&entries));
         }
-        key == KEY && current().is_whole(value) && self.keep_layout(value)
+        key == KEY && self.sidebar().is_whole(value) && self.keep_layout(value)
     }
 
     pub(crate) fn sidebar_entries_row(&self, row: &mut SettingsRow) -> bool {
@@ -87,7 +98,7 @@ impl Chilpa {
     }
 
     /// The playlists' page is an entry of the sidebar, and goes by its name.
-    pub(crate) fn playlists_entry_shown(&self) -> bool { kept(&current()).contains(&(PLAYLISTS_ENTRY, true)) }
+    pub(crate) fn playlists_entry_shown(&self) -> bool { kept(&self.sidebar()).contains(&(PLAYLISTS_ENTRY, true)) }
 
     /// The sidebar lists the playlists.
     pub fn playlists_in_sidebar(&self) -> bool {
@@ -114,5 +125,13 @@ mod tests {
         assert_eq!((opens_on(&layout, &on), opens_on(&layout, &off)), (Screen::Mixtapes, Screen::Home));
         let layout = on.normalized("-home,library,collections");
         assert_eq!((opens_on(&layout, &on), opens_on(&layout, &off)), (Screen::Library, Screen::Library));
+    }
+
+    /// Its page opens while it is off, but nobody finds it there on a start.
+    #[test]
+    fn a_start_on_moods_opens_home_while_it_is_off() {
+        let (on, off) = (Sidebar::whole(), Sidebar::with([]));
+        let layout = on.normalized("-home,moods,library");
+        assert_eq!((opens_on(&layout, &on), opens_on(&layout, &off)), (Screen::Moods, Screen::Home));
     }
 }

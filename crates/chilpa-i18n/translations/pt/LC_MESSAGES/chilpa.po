@@ -5151,6 +5151,9 @@ msgstr "Curtir faixa"
 msgid "Like cursor track"
 msgstr "Curtir a faixa sob o cursor"
 
+msgid "Like {}"
+msgstr ""
+
 msgid "Limit to"
 msgstr "Limitar a"
 
@@ -5678,6 +5681,9 @@ msgstr "Humor armazenado"
 
 msgid "Mood was turned off or removed."
 msgstr "O plugin de humor foi desativado ou removido."
+
+msgid "Moods"
+msgstr ""
 
 msgid "More"
 msgstr "Mais"

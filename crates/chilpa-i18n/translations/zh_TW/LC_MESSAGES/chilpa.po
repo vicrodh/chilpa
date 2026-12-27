@@ -5149,6 +5149,9 @@ msgstr "喜愛曲目"
 msgid "Like cursor track"
 msgstr "喜愛游標所在曲目"
 
+msgid "Like {}"
+msgstr ""
+
 msgid "Limit to"
 msgstr "上限"
 
@@ -5676,6 +5679,9 @@ msgstr "心情分析已儲存"
 
 msgid "Mood was turned off or removed."
 msgstr "「心情」外掛已停用或移除。"
+
+msgid "Moods"
+msgstr ""
 
 msgid "More"
 msgstr "更多"

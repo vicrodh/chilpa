@@ -18,6 +18,7 @@ TestCase {
     function init() {
         sent = ""
         Prefs.collectionsOn = false
+        Prefs.moodsOn = false
         choices.value = "home,library,artists,albums,tracks,genres,tags,composers,compositions,folders,openMedia,deviceSync"
         // A new value rebuilds the rows, and the column places them at its next
         // polish. A click before that lands on the last row stacked at the top.
@@ -44,7 +45,8 @@ TestCase {
     // Must match ENTRIES in crates/chilpa-api/src/sidebar_entries.rs.
     function test_the_ids_match_the_facade_entries() {
         Prefs.collectionsOn = true
-        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,playlistManager,collections,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync")
+        Prefs.moodsOn = true
+        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,playlistManager,collections,labels,genres,moods,tags,slopLists,composers,compositions,folders,openMedia,deviceSync")
     }
 
     // Off, Collections is nowhere, not even in a layout that names it; on,
@@ -64,6 +66,19 @@ TestCase {
         }
         findChild(choices, "sidebarEntryToggle-collections").toggled(true)
         compare(sent, "home,collections,tags")
+    }
+
+    // Moods is turned on while Chilpa runs: its entry comes and goes.
+    function test_moods_is_an_entry_only_while_it_is_on() {
+        gated.layout = "home,moods,tags"
+        const seen = () => gated.entries.map(e => e.screen).join(",")
+        compare(seen(), "home,tags")
+        Prefs.moodsOn = true
+        compare(seen(), "home,moods,tags")
+        compare(gated.entries[1].text, "Moods")
+        Prefs.moodsOn = false
+        compare(seen(), "home,tags")
+        gated.layout = "home,tags,slopLists"
     }
 
     // AI Lists is a choice in Settings, and in the sidebar only while its

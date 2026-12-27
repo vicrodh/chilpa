@@ -5151,6 +5151,9 @@ msgstr "Marcar como favorita"
 msgid "Like cursor track"
 msgstr "Favorito de la pista del cursor"
 
+msgid "Like {}"
+msgstr ""
+
 msgid "Limit to"
 msgstr "Limitar a"
 
@@ -5678,6 +5681,9 @@ msgstr "Mood guardado"
 
 msgid "Mood was turned off or removed."
 msgstr "El plugin Mood se apagó o se quitó."
+
+msgid "Moods"
+msgstr ""
 
 msgid "More"
 msgstr "Más"

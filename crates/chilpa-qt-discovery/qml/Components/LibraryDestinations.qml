@@ -23,6 +23,7 @@ QtObject {
         { screen: "collections", glyph: Icons.stack2, text: I18n.tr("Collections", I18n.rev), there: Prefs.collectionsOn },
         { screen: "labels", glyph: Icons.building, text: I18n.tr("Labels", I18n.rev) },
         { screen: "genres", glyph: SourceGlyphs.genresTree, family: SourceGlyphs.font, text: I18n.tr("Genres", I18n.rev) },
+        { screen: "moods", glyph: Icons.waveSine, text: I18n.tr("Moods", I18n.rev), there: Prefs.moodsOn },
         { screen: "tags", glyph: Icons.tag, text: I18n.tr("Tags", I18n.rev) },
         { screen: "slopLists", glyph: Lucide.botMessageSquare, family: Lucide.font, text: I18n.tr("AI Lists", I18n.rev), when: "slopLists" },
         { screen: "composers", glyph: SourceGlyphs.composers, family: SourceGlyphs.font, text: I18n.tr("Composers", I18n.rev) },

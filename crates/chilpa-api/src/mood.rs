@@ -55,6 +55,18 @@ impl Chilpa {
         &mut self.moods
     }
 
+    /// Whether the switch of Moods is on.
+    pub fn moods_on(&self) -> bool {
+        self.moods.on() == Some(true)
+    }
+
+    /// What a page inside Moods is called: its mood, or the track it is like.
+    pub(crate) fn mood_title(&mut self, track: i64, key: &str) -> String {
+        if let Some((_, name)) = chilpa_sonic::MOODS.iter().find(|(known, _)| *known == key) { return chilpa_i18n::t(name); }
+        let row = self.library().and_then(|library| library.tracks_by_ids(&[track]).ok()?.into_iter().next());
+        row.map_or_else(|| chilpa_i18n::t("Moods"), |row| chilpa_i18n::t_args("Like {}", &[&row.title]))
+    }
+
     /// Takes in what the pass said since the last look, and starts the next.
     pub(crate) fn advance_moods(&mut self) {
         let natives = &self.natives;
