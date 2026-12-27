@@ -19,6 +19,8 @@ pub mod qobject {
         #[qproperty(QString, document)]
         // The picture of the record's artist, once one is found.
         #[qproperty(QString, portrait)]
+        // Why what a cover is made of could not be read, or empty.
+        #[qproperty(QString, problem)]
         // Moves when a cover is kept or let go.
         #[qproperty(i32, rev)]
         type CoverMaker = super::CoverMakerRust;
@@ -28,7 +30,8 @@ pub mod qobject {
         fn request(self: Pin<&mut CoverMaker>, kind: &QString, id: i64);
         #[qsignal]
         fn requested(self: Pin<&mut CoverMaker>, kind: QString, id: i64);
-        /// Reads what a cover of that "playlist" or "album" can be made of.
+        /// Reads what a cover of that "playlist", "album" or "collection" can
+        /// be made of.
         #[qinvokable]
         fn begin(self: Pin<&mut CoverMaker>, kind: &QString, id: i64);
         /// The dialog closed: nothing of it stays.
@@ -85,7 +88,7 @@ pub mod qobject {
 
 use chilpa_api::cover_maker::{self, Layout, Palette, Recipe};
 use chilpa_api::CoverOf;
-use chilpa_qt_kit::{album_pages::Generation, app, dialogs};
+use chilpa_qt_kit::{album_pages::{Generation, Ticket}, app, dialogs};
 use cxx_qt::{CxxQtType as _, Threading as _};
 use cxx_qt_lib::QString;
 use std::path::{Path, PathBuf};
@@ -96,6 +99,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub struct CoverMakerRust {
     document: QString,
     portrait: QString,
+    problem: QString,
     rev: i32,
     asked: Generation,
     looking: Option<chilpa_api::PortraitRequest>,
@@ -105,7 +109,11 @@ pub struct CoverMakerRust {
 const KINDS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
 
 fn of(kind: &QString, id: i64) -> CoverOf {
-    if kind.to_string() == "album" { CoverOf::Album(id) } else { CoverOf::Playlist(id) }
+    match kind.to_string().as_str() {
+        "album" => CoverOf::Album(id),
+        "collection" => CoverOf::Collection(id),
+        _ => CoverOf::Playlist(id),
+    }
 }
 
 /// A recipe out of the dialog; one that cannot be read is an empty cover.
@@ -115,13 +123,48 @@ fn read(recipe: &QString) -> Recipe {
 
 fn json(value: &impl serde::Serialize) -> QString { QString::from(&serde_json::to_string(value).unwrap_or_default()) }
 
+/// Reads the covers for their colors and gives the dialog what it works on,
+/// unless it closed or is about another by then.
+fn offer(thread: &cxx_qt::CxxQtThread<qobject::CoverMaker>, ticket: Ticket, subject: chilpa_api::CoverSubject) {
+    if !ticket.current() { return; }
+    let palettes = chilpa_api::cover_palettes(&subject.covers);
+    let made = subject.recipe.is_some();
+    let recipe = subject.recipe.unwrap_or_else(|| cover_maker::first(&subject.title, &subject.covers, &palettes));
+    let palettes = cover_maker::offered(palettes, &recipe.palette);
+    let document = serde_json::json!({ "title": subject.title, "covers": subject.covers, "recipe": recipe, "palettes": palettes, "made": made });
+    let _ = thread.queue(move |maker| {
+        if ticket.current() { maker.set_document(QString::from(&document.to_string())); }
+    });
+}
+
 impl qobject::CoverMaker {
-    pub fn request(self: Pin<&mut Self>, kind: &QString, id: i64) { self.requested(kind.clone(), id); }
+    pub fn request(self: Pin<&mut Self>, kind: &QString, id: i64) {
+        if of(kind, id).is_on() { self.requested(kind.clone(), id); }
+    }
 
     pub fn begin(mut self: Pin<&mut Self>, kind: &QString, id: i64) {
         self.as_mut().finish();
-        let subject = app::with(|api| api.cover_subject(of(kind, id)));
         let ticket = self.rust().asked.next();
+        let whose = of(kind, id);
+        if let CoverOf::Collection(id) = whose {
+            // A thread and a reader of its own: thousands of items take
+            // seconds, and the pages' queries do not wait for them.
+            let (thread, worker) = (self.qt_thread(), app::with(|api| api.query_worker()));
+            let closed = app::t("the library is not open");
+            let read = move |reader: Result<&chilpa_api::Reader, &str>| {
+                if !ticket.current() { return; }
+                match reader.map_err(|_| closed).and_then(|reader| reader.collection_cover_subject(id)) {
+                    Ok(subject) => offer(&thread, ticket, subject),
+                    Err(problem) => { let _ = thread.queue(move |maker| if ticket.current() { maker.set_problem(QString::from(&problem)); }); }
+                }
+            };
+            match worker {
+                Some(worker) => { worker.submit_checked(read); }
+                None => { std::thread::spawn(move || read(Err(""))); }
+            }
+            return;
+        }
+        let subject = app::with(|api| api.cover_subject(whose));
         if !subject.artist.is_empty() {
             let (thread, ticket) = (self.qt_thread(), ticket.clone());
             let looking = chilpa_api::request_artist_portrait(&subject.artist, "", chilpa_api::PortraitReach::Asked, move |image| {
@@ -133,22 +176,14 @@ impl qobject::CoverMaker {
         }
         let thread = self.qt_thread();
         // The covers are read for their colors here, never on the window's thread.
-        std::thread::spawn(move || {
-            let palettes = chilpa_api::cover_palettes(&subject.covers);
-            let made = subject.recipe.is_some();
-            let recipe = subject.recipe.unwrap_or_else(|| cover_maker::first(&subject.title, &subject.covers, &palettes));
-            let palettes = cover_maker::offered(palettes, &recipe.palette);
-            let document = serde_json::json!({ "title": subject.title, "covers": subject.covers, "recipe": recipe, "palettes": palettes, "made": made });
-            let _ = thread.queue(move |maker| {
-                if ticket.current() { maker.set_document(QString::from(&document.to_string())); }
-            });
-        });
+        std::thread::spawn(move || offer(&thread, ticket, subject));
     }
 
     pub fn finish(mut self: Pin<&mut Self>) {
         self.rust().asked.next();
         self.as_mut().rust_mut().looking = None;
         self.as_mut().set_portrait(QString::default());
+        self.as_mut().set_problem(QString::default());
         self.set_document(QString::default());
     }
 

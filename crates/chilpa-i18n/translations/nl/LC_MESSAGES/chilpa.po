@@ -4,12 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
-msgstr "Als de map of server van een album een geanimeerde hoes heeft, beweegt die op de albumpagina. De eerste keer bereidt Chilpa de hoes op de achtergrond voor, wat even kan duren. Alle hoezen samen gebruiken ongeveer 512 MB schijfruimte. Standaard uit."
-
-msgid "Animated covers"
-msgstr "Geanimeerde hoezen"
-
 msgid "\"{}\" brings nothing today"
 msgstr "‘{}' brengt vandaag niets"
 
@@ -812,6 +806,9 @@ msgstr "Een EQ-waarde ontbreekt of is ongeldig."
 msgid "An active EQ filter is missing Q."
 msgstr "Bij een actief EQ-filter ontbreekt Q."
 
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
+msgstr "Als de map of server van een album een geanimeerde hoes heeft, beweegt die op de albumpagina. De eerste keer bereidt Chilpa de hoes op de achtergrond voor, wat even kan duren. Alle hoezen samen gebruiken ongeveer 512 MB schijfruimte. Standaard uit."
+
 msgid "An announcement or driver query does not confirm opening or audible output."
 msgstr "Een aankondiging of driverquery bevestigt geen opening of hoorbare uitvoer."
 
@@ -859,6 +856,9 @@ msgstr "Animeer de markering van het huidige nummer met equalizerbalken. Standaa
 
 msgid "Animated album-art background behind the whole app. High resource use: GPU accelerated."
 msgstr "Geanimeerde achtergrond met albumhoes achter de hele app. Hoog resourcegebruik: GPU-versneld."
+
+msgid "Animated covers"
+msgstr "Geanimeerde hoezen"
 
 msgid "Another Chilpa is updating this library. Waiting for it…"
 msgstr "Een andere Chilpa werkt deze bibliotheek bij. Wachten…"
@@ -2631,6 +2631,9 @@ msgstr "Hoescollage"
 
 msgid "Coverflow"
 msgstr "Coverflow"
+
+msgid "Covers in this collection"
+msgstr ""
 
 msgid "Covers in this playlist"
 msgstr "Hoezen in deze afspeellijst"

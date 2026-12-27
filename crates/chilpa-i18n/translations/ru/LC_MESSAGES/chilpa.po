@@ -4,12 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
-msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
-msgstr "Если в папке или на сервере альбома есть анимированная обложка, она движется на его странице. В первый раз Chilpa готовит её в фоне, и это может занять некоторое время. Все вместе они занимают около 512 МБ на диске. По умолчанию выключено."
-
-msgid "Animated covers"
-msgstr "Анимированные обложки"
-
 msgid "\"{}\" brings nothing today"
 msgstr "«{}» сегодня ничего не приносит"
 
@@ -814,6 +808,9 @@ msgstr "Значение EQ отсутствует или недопустимо
 msgid "An active EQ filter is missing Q."
 msgstr "У активного фильтра EQ отсутствует Q."
 
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
+msgstr "Если в папке или на сервере альбома есть анимированная обложка, она движется на его странице. В первый раз Chilpa готовит её в фоне, и это может занять некоторое время. Все вместе они занимают около 512 МБ на диске. По умолчанию выключено."
+
 msgid "An announcement or driver query does not confirm opening or audible output."
 msgstr "Объявление или запрос к драйверу не подтверждает открытие или слышимый звук."
 
@@ -861,6 +858,9 @@ msgstr "Анимировать значок воспроизводимого т�
 
 msgid "Animated album-art background behind the whole app. High resource use: GPU accelerated."
 msgstr "Анимированный фон из обложки альбома за всем приложением. Высокое потребление ресурсов: ускоряется на GPU."
+
+msgid "Animated covers"
+msgstr "Анимированные обложки"
 
 msgid "Another Chilpa is updating this library. Waiting for it…"
 msgstr "Другой Chilpa обновляет эту библиотеку. Ожидание…"
@@ -2634,6 +2634,9 @@ msgstr "Коллаж из обложек"
 
 msgid "Coverflow"
 msgstr "Coverflow"
+
+msgid "Covers in this collection"
+msgstr ""
 
 msgid "Covers in this playlist"
 msgstr "Обложки в этом плейлисте"

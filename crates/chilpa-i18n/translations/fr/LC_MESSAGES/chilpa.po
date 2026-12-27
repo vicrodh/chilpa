@@ -4,12 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
-msgstr "Si le dossier ou le serveur d’un album contient une pochette animée, elle s’anime sur sa page. La première fois, Chilpa la prépare en arrière-plan, ce qui peut prendre un moment. Toutes ensemble, elles utilisent environ 512 Mo sur le disque. Désactivé par défaut."
-
-msgid "Animated covers"
-msgstr "Pochettes animées"
-
 msgid "\"{}\" brings nothing today"
 msgstr "« {} » ne propose rien aujourd'hui"
 
@@ -812,6 +806,9 @@ msgstr "Une valeur d'EQ est manquante ou non valide."
 msgid "An active EQ filter is missing Q."
 msgstr "Un filtre d'EQ actif n'a pas de Q."
 
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
+msgstr "Si le dossier ou le serveur d’un album contient une pochette animée, elle s’anime sur sa page. La première fois, Chilpa la prépare en arrière-plan, ce qui peut prendre un moment. Toutes ensemble, elles utilisent environ 512 Mo sur le disque. Désactivé par défaut."
+
 msgid "An announcement or driver query does not confirm opening or audible output."
 msgstr "Une annonce ou une requête au pilote ne confirme ni l’ouverture ni la sortie audible."
 
@@ -859,6 +856,9 @@ msgstr "Anime la marque de la piste en lecture avec des barres d'égaliseur. Dé
 
 msgid "Animated album-art background behind the whole app. High resource use: GPU accelerated."
 msgstr "Arrière-plan animé à partir de la pochette, derrière toute l'application. Forte consommation de ressources : accélération par GPU."
+
+msgid "Animated covers"
+msgstr "Pochettes animées"
 
 msgid "Another Chilpa is updating this library. Waiting for it…"
 msgstr "Un autre Chilpa met à jour cette bibliothèque. En attente…"
@@ -2631,6 +2631,9 @@ msgstr "Collage de pochettes"
 
 msgid "Coverflow"
 msgstr "Coverflow"
+
+msgid "Covers in this collection"
+msgstr ""
 
 msgid "Covers in this playlist"
 msgstr "Pochettes de cette playlist"
