@@ -25,15 +25,19 @@ RDEPEND="
 	dev-qt/qtwayland:6
 	media-libs/alsa-lib
 	media-libs/libpulse
+	media-libs/libva
 	media-video/pipewire
 	sys-apps/bubblewrap
 	sys-apps/dbus
 "
 
-QA_PREBUILT="usr/bin/chilpa-qt"
+QA_PREBUILT="usr/bin/chilpa-qt usr/bin/chilpa-cover-film"
 
 src_install() {
 	dobin chilpa-qt
+	if [[ -e chilpa-cover-film ]]; then
+		dobin chilpa-cover-film
+	fi
 	domenu app.chilpa.Chilpa.desktop
 	doicon -s 512 icons/hicolor/512x512/apps/app.chilpa.Chilpa.png
 	dodoc -r licenses

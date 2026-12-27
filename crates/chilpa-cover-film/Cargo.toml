@@ -1,0 +1,28 @@
+[package]
+name = "chilpa-cover-film"
+description = "Decodes a video cover on the graphics card and hands over its pictures"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "chilpa-cover-film"
+path = "src/main.rs"
+
+[features]
+# The decoder itself, on Linux. Off by default: building the workspace needs
+# neither libva nor libclang, and a build without it plays nothing.
+video = ["dep:cros-codecs", "dep:libva"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+chilpa-motion-covers = { path = "../chilpa-motion-covers" }
+# H.264 on the card, through a library whose name is the same in every
+# distribution. Its headers are fixed in vendor/libva-headers (.cargo/config.toml): the
+# newest ones do not build with this version.
+cros-codecs = { version = "=0.0.6", features = ["vaapi"], optional = true }
+libva = { package = "cros-libva", version = "=0.0.12", optional = true }
+rustix = { version = "1", features = ["event", "stdio"] }

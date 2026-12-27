@@ -1366,3 +1366,32 @@ mixtapes
 gif
 isqrt
 rgbx
+# Passing a descriptor over a socket.
+NOSIGNAL
+recvmsg
+rustix
+ScmRights
+sendmsg
+cmsg
+INTR
+scm
+cmsg_space
+# Decoding H.264 on the graphics card.
+libva
+cros_codecs
+cros
+codecs
+vaapi
+new_vaapi
+drm
+drm_format_modifier
+nal
+nalu
+NalIterator
+sps
+parse_sps
+vui
+vui_parameters
+colour
+colour_description_present_flag
+fourcc

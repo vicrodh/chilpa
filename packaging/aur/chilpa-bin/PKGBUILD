@@ -23,6 +23,7 @@ depends=(
   'qt6-wayland'
   'sqlite'
 )
+optdepends=('libva: video covers in the immersive view')
 provides=('chilpa')
 conflicts=('chilpa')
 options=('!strip' '!debug')
@@ -34,6 +35,9 @@ sha256sums_aarch64=('85385b52188668912a17bcfa2d13ea71abeef4fe486fe180dc08ab12a86
 package() {
   cd "chilpa-${pkgver}"
   install -Dm755 chilpa-qt "${pkgdir}/usr/bin/chilpa-qt"
+  if [[ -e chilpa-cover-film ]]; then
+    install -Dm755 chilpa-cover-film "${pkgdir}/usr/bin/chilpa-cover-film"
+  fi
   install -Dm644 app.chilpa.Chilpa.desktop "${pkgdir}/usr/share/applications/app.chilpa.Chilpa.desktop"
   install -Dm644 icons/hicolor/512x512/apps/app.chilpa.Chilpa.png \
     "${pkgdir}/usr/share/icons/hicolor/512x512/apps/app.chilpa.Chilpa.png"

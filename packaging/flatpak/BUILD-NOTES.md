@@ -22,7 +22,7 @@ by flatpak-cargo-generator and an offline build. That build is
 
 ## 1. Cargo builds
 
-Three packages are built, each with its own `-p`. Neither helper is
+Four packages are built, each with its own `-p`. No helper is
 a dependency of `chilpa-qt`, so building `chilpa-qt` alone leaves them out.
 
 | Package | Command used today | Source |
@@ -30,8 +30,14 @@ a dependency of `chilpa-qt`, so building `chilpa-qt` alone leaves them out.
 | `chilpa-qt` | `cargo build -p chilpa-qt --release` | [read] `scripts/qt-run.sh:87` |
 | `chilpa-qt` (release CI) | `cargo build --locked --release -p chilpa-qt` | [read] `.github/workflows/release-linux.yml:142` |
 | `chilpa-web-sign-in` | `cargo build -p chilpa-web-sign-in --features webengine --release`, only when `pkg-config --atleast-version=6.9 Qt6WebEngineWidgets` succeeds | [read] `scripts/qt-run.sh:97-99` |
+| `chilpa-cover-film` | `cargo build -p chilpa-cover-film --features video --release`, only on Linux when `pkg-config --exists libva libva-drm` succeeds; release CI always builds it | [read] `scripts/qt-run.sh`, `.github/workflows/release-linux.yml` |
 | `chilpa-plugin-runner` | not built by `qt-run.sh` nor by the release workflow; binary name `chilpa-plugin-runner` | [read] `crates/chilpa-plugin-runner/Cargo.toml:9-11` |
 
+- `chilpa-cover-film` runs bindgen over `vendor/libva-headers`, which needs
+  libclang. The SDK and its Rust extension have none: the manifest adds
+  `org.freedesktop.Sdk.Extension.llvm21` and sets `LIBCLANG_PATH` for that
+  command alone, with the extension's `clang` in its `PATH`: bindgen asks it
+  where `stddef.h` is ([read] `app.chilpa.Chilpa.yml`).
 - Toolchain: Rust 1.96.0 in CI ([read] `release-linux.yml:113-115`),
   `rust-version = "1.96"`, edition 2021 ([read] `Cargo.toml:67-69`). There is
   no `rust-toolchain` file and no `[profile.*]` section.
@@ -146,6 +152,7 @@ repository-relative.
 | --- | --- | --- |
 | `target/release/chilpa-qt` | `/app/bin/chilpa-qt` | |
 | `target/release/chilpa-web-sign-in` | `/app/bin/chilpa-web-sign-in` | Found beside `chilpa-qt` with `current_exe().with_file_name(...)` and used only if it is a file ([read] `crates/chilpa-api/src/web_sign_in.rs:17,63-67`). Without it plugin sign-in links open in the browser ([read] `scripts/qt-run.sh:89-94`). |
+| `target/release/chilpa-cover-film` | `/app/bin/chilpa-cover-film` | Found beside `chilpa-qt` and used only if it is a file ([read] `crates/chilpa-motion-covers/src/cover.rs`, `FilmCover::program`). Without it the setting of the immersive view's video covers is not offered. |
 | `target/release/chilpa-plugin-runner` | `/app/libexec/chilpa-plugin-runner` | Hard-coded path ([read] `crates/chilpa-bwrap/src/flatpak.rs:23`). Inside a Flatpak the launcher selects the portal backend ([read] `crates/chilpa-bwrap/src/process.rs:64-73`), which starts every process plugin and the compatibility worker behind this runner. Without the file the backend answers "missing program" and no process plugin starts ([read] `flatpak.rs:109-111`). |
 | `target/release/compat-runtime` (from `scripts/package-compat.sh`) | `/app/bin/compat-runtime` | The compatibility worker's `adapter/worker.pl` and `libraries/lib/perl5`, found beside the executable ([read] `crates/chilpa-bwrap/src/linux.rs:29-32`). `package-compat.sh` copies `compat/perl` as `adapter/` and the `libraries/` of the runtime folder it is given ([read] `scripts/package-compat.sh:4-15`). `scripts/build-compat-runtime.sh` builds that folder's modules; in the Flatpak, `modules/perl-modules.yml` stages them in `/app/lib/chilpa-compat` and the manifest copies them here ([built]). |
 | Perl, built against the runtime's glibc | `/app/bin/perl` | Hard-coded path ([read] `crates/chilpa-bwrap/src/flatpak_worker.rs:21-22`); the runtime has no Perl. Without it, or without the adapter or its modules, the compatible plugins section says which is missing ([read] `flatpak_worker.rs:40-46`). |

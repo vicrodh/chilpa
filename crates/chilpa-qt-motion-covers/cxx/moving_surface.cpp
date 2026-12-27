@@ -1,4 +1,5 @@
 #include "moving_surface.h"
+#include "film_surface.h"
 #include <QtCore/QCoreApplication>
 #include <QtCore/QRunnable>
 #include <QtQml/qqml.h>
@@ -82,6 +83,9 @@ extern "C" void chilpa_moving_surface_register_qml_type() {
     if (registered) return;
     registered = true;
     qmlRegisterType<MovingSurface>("app.chilpa.motion.covers", 1, 0, "MovingSurface");
+    // Named here, or the linker leaves the other one out: the window's crate
+    // asks only for this.
+    chilpa_film_surface_register_qml_types();
 }
 
 Q_COREAPP_STARTUP_FUNCTION(chilpa_moving_surface_register_qml_type)

@@ -102,6 +102,8 @@ ALLOWED = {
     "chilpa-kept-art": {"chilpa-library", "chilpa-cover-maker"},
     "chilpa-label-logos": {"chilpa-meta", "chilpa-portraits"},
     "chilpa-motion-covers": set(),
+    # A program of its own, which the window runs and nothing links.
+    "chilpa-cover-film": {"chilpa-motion-covers"},
     # What the network said of each artist, kept between runs.
     "chilpa-artist-notes": {"chilpa-meta"},
     # The form of the metadata editor: fields, drafts and joins. It reads no
@@ -129,7 +131,7 @@ ALLOWED = {
     "chilpa-diagnostics": {"chilpa-plugin"},
     # The genre tree and how a tag is recognized in it. Depends on nobody.
     "chilpa-genres": set(),
-    "chilpa-library": {"chilpa-genres", "chilpa-models", "chilpa-tags"},
+    "chilpa-library": {"chilpa-genres", "chilpa-models", "chilpa-motion-covers", "chilpa-tags"},
     # Smart playlists: the rule model, its SQL, the store and the documents the
     # window reads. No Qt, and it does not know the facade.
     "chilpa-smart-lists": {"chilpa-genres", "chilpa-library"},
@@ -308,6 +310,8 @@ CODE_SUFFIXES = {".rs", ".qml", ".cpp", ".h", ".hpp", ".py", ".sh"}
 # Fixed third-party source files above the project's per-file limit.
 # Each exception is locked to its reviewed bytes; changes fail closed.
 UPSTREAM_LOC_HASHES = {
+    'vendor/libva-headers/va/va.h': '1ce081346c3cdbf516edbbc0344efe4ac29b0507aa99827123c8bd78eb1d6cab',
+    'vendor/libva-headers/va/va_vpp.h': '30f6ed310d6324b4221ad01a58a5e1d36f5ca7f10e3cd97caa58159e904cd9eb',
     'vendor/oxideav-ac3/src/audblk.rs': '43fa6f7eb213180c4630cfd16b630416c5dd243f15dde7ac3765c5bfffc9c0e6',
     'vendor/oxideav-ac3/src/bsi.rs': 'a8d53b4a9a3defb20bb0c3b2c3ca90c647cd29038fa3bc48900ff86e516958dc',
     'vendor/oxideav-ac3/src/decoder.rs': '9a69ce532f0f1d61031e7c3a51815ee2635128a4ca35f992c4e3aba52f7437cb',

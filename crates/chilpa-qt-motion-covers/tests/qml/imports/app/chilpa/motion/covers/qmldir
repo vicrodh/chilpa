@@ -1,3 +1,6 @@
 module app.chilpa.motion.covers
 MovingFrames 1.0 MovingFrames.qml
 MovingSurface 1.0 MovingSurface.qml
+FilmFrames 1.0 FilmFrames.qml
+FilmSurface 1.0 FilmSurface.qml
+FilmTint 1.0 FilmTint.qml

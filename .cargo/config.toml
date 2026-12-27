@@ -7,6 +7,9 @@ git-fetch-with-cli = true
 # reaches every Qt bridge crate on Windows and nothing on Linux or macOS.
 [env]
 CXXFLAGS_x86_64_pc_windows_msvc = "/Zc:__cplusplus /permissive- /utf-8"
+# The headers the video cover program is built with, the same everywhere: the
+# bindings it uses do not build with the newest ones.
+CROS_LIBVA_H_PATH = { value = "vendor/libva-headers", relative = true }
 
 # The ASIO host is the only program built for 32-bit Windows. It carries the
 # C runtime inside, so a machine without the x86 Visual C++ runtime runs it.

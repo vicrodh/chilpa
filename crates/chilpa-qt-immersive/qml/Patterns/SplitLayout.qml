@@ -2,9 +2,11 @@ import QtQuick
 import QtQuick.Effects
 import app.chilpa
 import app.chilpa.immersive
+import app.chilpa.artwork
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/lyrics/qml/Components"
+import "qrc:/qt/qml/app/chilpa/motion/covers/qml/Components"
 import "../Components"
 import "../Theme"
 
@@ -51,7 +53,7 @@ Item {
                         layer.effect: MultiEffect { blurEnabled: true; blurMax: Stage.blurReach; blur: 0.625 }
                     }
                     Rectangle { visible: Player.art.toString() === ""; x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; radius: Stage.splitArtRound; color: Theme.color.immersivePlaceholder } // derived: centered
-                    ArtTile { visible: Player.art.toString() !== ""; x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; radius: Stage.splitArtRound; edged: false; source: Player.art } // derived: centered
+                    ArtTile { visible: Player.art.toString() !== ""; x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; radius: Stage.splitArtRound; edged: false; source: Player.art; FilmCover { anchors.fill: parent; album: Player.albumId; chosenRev: Artwork.rev; corners: Qt.vector4d(Stage.splitArtRound, Stage.splitArtRound, Stage.splitArtRound, Stage.splitArtRound) } } // derived: centered
                 }
                 TrackMeta { anchors.horizontalCenter: parent.horizontalCenter; width: parent.width - Stage.splitMetaLess }
             }

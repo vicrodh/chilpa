@@ -98,11 +98,13 @@ where
     listing
 }
 
+/// A file of music by its extension. A video cover shares one with music, and
+/// only a file with the name of a cover is opened to tell.
 pub fn is_audio(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .map(|e| EXTENSIONS.contains(&e.to_lowercase().as_str()))
-        .unwrap_or(false)
+        .is_some_and(|e| EXTENSIONS.contains(&e.to_lowercase().as_str()))
+        && !chilpa_motion_covers::is_silent_video(path)
 }
 
 #[cfg(test)]
@@ -178,6 +180,16 @@ mod tests {
         let listing = walk(directory.path(), &NoContainers);
         let names: Vec<_> = listing.files.iter().map(|path| path.file_name().unwrap().to_string_lossy()).collect();
         assert_eq!(names, ["one.opus", "two.OPUS"]);
+    }
+
+    #[test]
+    fn a_video_cover_is_not_listed_as_a_track() {
+        let dir = tempfile::tempdir().unwrap();
+        let of = |name: &[u8], body: &[u8]| [&(body.len() as u32 + 8).to_be_bytes(), name, body].concat();
+        let film = |kind: &[u8]| of(b"moov", &of(b"trak", &of(b"mdia", &of(b"hdlr", &[&[0; 8], kind, &[0; 12]].concat()))));
+        std::fs::write(dir.path().join("cover.mp4"), film(b"vide")).unwrap();
+        std::fs::write(dir.path().join("album.mp4"), film(b"soun")).unwrap();
+        assert_eq!(walk(dir.path(), &NoContainers).files, [dir.path().join("album.mp4")]);
     }
 
     #[test]

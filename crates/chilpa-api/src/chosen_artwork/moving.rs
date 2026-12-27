@@ -4,13 +4,15 @@
 //! A folder that other records share says nothing of this one.
 use crate::Chilpa;
 use chilpa_library::album_folder::album_folder;
-pub use chilpa_motion_covers::{Frame, MovingCover, Reel};
-use chilpa_motion_covers::Kept;
+pub use chilpa_motion_covers::{Film, FilmCover, Frame, MovingCover, Reel};
+use chilpa_motion_covers::{places, Kept};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
 /// The toggle under Appearance. Off until it is turned on.
 pub(crate) const MOVES: &str = "appearance.movingCovers";
+/// The one of the videos in the immersive view, which cost more.
+pub(crate) const FILMS: &str = "appearance.movingCoversImmersive";
 /// What the converted covers may take on disk.
 const ROOM: u64 = 512 * 1024 * 1024;
 /// Where they are, beside the covers of the files.
@@ -26,33 +28,31 @@ impl Chilpa {
     /// Where to look for the moving cover of a record; `None` when covers do
     /// not move, or when this one shows a cover the listener chose.
     pub fn moving_cover(&mut self, album_id: i64) -> Option<MovingCover> {
-        if album_id <= 0 || self.preference(MOVES).as_deref() != Some("true") || self.album_art_chosen(album_id) {
+        let (folders, shown) = self.moving_places(album_id, MOVES)?;
+        MovingCover::new(KEPT.clone(), folders, &shown)
+    }
+
+    /// The same for its video, in the immersive view.
+    pub fn moving_film(&mut self, album_id: i64) -> Option<FilmCover> {
+        FilmCover::new(FilmCover::program()?, self.moving_places(album_id, FILMS)?.0)
+    }
+
+    /// The folders that are only this record's, and the cover it shows.
+    fn moving_places(&mut self, album_id: i64, toggle: &str) -> Option<(Vec<PathBuf>, String)> {
+        if album_id <= 0 || self.preference(toggle).as_deref() != Some("true") || self.album_art_chosen(album_id) {
             return None;
         }
         let shown = self.album(album_id)?.artwork_path;
         let files = self.album_paths(&[album_id]);
         let library = self.library()?;
-        let mut folders: Vec<PathBuf> = Vec::new();
         // A track inside a sheet or a disc image is where that file is.
         let on_disk = |path: &'_ String| PathBuf::from(chilpa_models::inside::container_of(path).unwrap_or(path));
-        for file in files.iter().map(on_disk).filter(|file| file.is_absolute()) {
-            for folder in [Some(PathBuf::from(album_folder(&file))), file.parent().map(Path::to_path_buf)].into_iter().flatten() {
-                if !folders.contains(&folder) {
-                    folders.push(folder);
-                }
-            }
-        }
-        let own = |folder: &PathBuf| folder.to_str().is_some_and(|dir| library.folder_is_of(dir, album_id).unwrap_or(false));
-        let (folders, shared): (Vec<_>, Vec<_>) = folders.into_iter().partition(own);
-        // The cover it shows may be from a folder that is not only its own,
-        // or from one of pictures inside it.
-        let above = Path::new(&shown).ancestors().skip(1).take(2).find(|above| folders.iter().chain(&shared).any(|folder| folder == above));
-        let shown = if above.is_some_and(|above| shared.iter().any(|folder| folder == above)) { "" } else { &shown };
-        MovingCover::new(KEPT.clone(), folders, shown)
+        let own = |folder: &Path| folder.to_str().is_some_and(|dir| library.folder_is_of(dir, album_id).unwrap_or(false));
+        Some(places(files.iter().map(on_disk), |file| album_folder(file).into(), own, shown))
     }
 
     pub(crate) fn moving_covers_setting(&mut self, key: &str, value: &str) -> bool {
-        if key != MOVES || !matches!(value, "true" | "false") {
+        if ![MOVES, FILMS].contains(&key) || !matches!(value, "true" | "false") {
             return false;
         }
         self.remember_preference(key, value);
@@ -82,6 +82,11 @@ mod tests {
         assert!(!api.moving_covers_setting(MOVES, "yes") && !api.moving_covers_setting("appearance.density", "true"));
         assert!(api.moving_covers_setting(MOVES, "false"));
         assert!(api.moving_cover(album).is_none(), "turned off");
+        assert!(api.moving_covers_setting(MOVES, "true"));
+        assert!(api.moving_places(album, FILMS).is_none(), "the videos have a toggle of their own");
+        assert!(api.moving_covers_setting(FILMS, "true") && api.moving_covers_setting(MOVES, "false"));
+        assert_eq!(api.moving_places(album, FILMS).unwrap().0, [dir.path().join("Record")]);
+        assert!(api.moving_cover(album).is_none(), "nor does it turn the others on");
         assert!(api.moving_covers_setting(MOVES, "true"));
         let folders = |cover: Option<MovingCover>| cover.map(|cover| cover.folders().to_vec());
         let found = Some(vec![dir.path().join("Record")]);

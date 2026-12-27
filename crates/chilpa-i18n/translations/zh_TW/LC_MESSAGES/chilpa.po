@@ -15,6 +15,12 @@ msgstr ""
 msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
 msgstr "如果專輯的資料夾或伺服器有動態封面，專輯頁面會以動態方式顯示。第一次時，Chilpa 會在背景準備，可能需要一段時間。所有動態封面合計約使用 512 MB 磁碟空間。預設為關閉。"
 
+msgid "Animated covers in the immersive view"
+msgstr "沉浸式檢視中的動態封面"
+
+msgid "Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."
+msgstr "在專輯封面上播放專輯資料夾中的影片。會使用大量資源：顯示期間由顯示卡持續解碼。預設為關閉。"
+
 msgid "Animated covers"
 msgstr "動態封面"
 
