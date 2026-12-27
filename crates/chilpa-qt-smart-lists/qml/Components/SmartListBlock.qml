@@ -24,7 +24,10 @@ Column {
     readonly property int most: everything ? SmartTheme.managerRows : SmartTheme.sidebarRows
     signal listOpened()
 
-    readonly property var lists: JSON.parse(SmartLists.catalog(SmartLists.rev + I18n.rev) || "[]")
+    // Read again with the library, which is not there while it is upgraded;
+    // the same answer leaves the rows as they are.
+    readonly property string catalog: SmartLists.catalog(SmartLists.rev + I18n.rev + Library.rev)
+    readonly property var lists: JSON.parse(catalog || "[]")
     readonly property var shown: {
         const words = query.toLocaleLowerCase().split(/\s+/).filter(word => word !== "")
         return lists.filter(list => (everything || list.visible) && words.every(word => list.name.toLocaleLowerCase().indexOf(word) >= 0))
