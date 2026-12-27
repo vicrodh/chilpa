@@ -288,3 +288,5 @@ mod stop_tests;
 mod tests;
 #[cfg(test)]
 mod waiting_tests;
+#[cfg(test)]
+mod walk_tests;
