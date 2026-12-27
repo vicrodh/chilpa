@@ -65,3 +65,27 @@ fn going_on_hears_only_what_was_asked_for() {
     assert_eq!(ending(&resume(&path)), "done 2 0");
     assert_eq!(analyzed(&path), [1, 2, 3, 4, 5, 6]);
 }
+
+/// m3.
+#[test]
+fn what_was_forgotten_was_never_done_and_nothing_goes_on_with_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = library(folder.path(), 9);
+    let failing = fake(|_, at| if at < 2 { Answer::Hears } else { Answer::Fails });
+    assert_eq!(ending(&start(&path, failing)), "failed the model failed");
+    assert_eq!(state(&path), State::Stopped);
+    crate::forget(&Library::open(&path).unwrap()).unwrap();
+    assert_eq!((ending(&resume(&path)), state(&path)), ("nothing".into(), State::Never));
+    assert!(analyzed(&path).is_empty());
+}
+
+#[test]
+fn a_library_with_nothing_but_failures_was_done() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = library(folder.path(), 2);
+    let deaf = || Job::start(path.clone(), Ask::default(), fake(|_, _| Answer::Hears), |_: &Path| None);
+    assert_eq!((ending(&deaf()), state(&path)), ("done 0 2".into(), State::Finished));
+    assert_eq!(ending(&deaf()), "done 0 2");
+    let standing = progress(&Library::open(&path).unwrap()).unwrap();
+    assert_eq!((standing.state, standing.done, standing.given_up), (State::Finished, 2, 2));
+}

@@ -7,7 +7,7 @@ use chilpa_library::Library;
 /// How what was asked for stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
-    /// Nothing ever was.
+    /// Nothing ever was, or it was forgotten.
     Never,
     Running,
     /// The listener stopped it: it waits for them.
@@ -33,7 +33,8 @@ pub struct Standing {
 }
 
 pub fn progress(library: &Library) -> Result<Standing> {
-    let counts = library.sonic_counts(library.sonic_latest()?.as_ref())?;
+    let latest = library.sonic_latest()?;
+    let counts = library.sonic_counts(latest.as_ref())?;
     let asked = library.sonic_passes()?;
     let (last, why) = library.last_analysis_run(ANALYZER)?.map_or_else(Default::default, |(state, _, why)| (state, why));
     // A pass that ended says nothing of another that did not.
@@ -44,13 +45,14 @@ pub fn progress(library: &Library) -> Result<Standing> {
         _ if goes_on => (State::Interrupted, String::new()),
         _ if !asked.is_empty() => (State::Paused, String::new()),
         "" => (State::Never, String::new()),
+        _ if latest.is_none() && counts.total > 0 => (State::Never, String::new()),
         _ => (State::Finished, String::new()),
     };
     Ok(Standing { state, reason, done: counts.done, given_up: counts.given_up, total: counts.total, on_servers: counts.on_servers })
 }
 
-/// Forgets what was heard, what failed and the moods, with the moods of every
-/// model. What the listener turned down stays. A pass has to be stopped first.
+/// Forgets what was heard, what failed, the moods of every model and what was
+/// asked for, so nothing starts by itself. What the listener turned down stays. A pass has to be stopped first.
 pub fn forget(library: &Library) -> Result<()> {
     library.forget_sonic()
 }

@@ -107,10 +107,14 @@ impl Library {
         self.db.prepare_cached("SELECT model, version FROM sonic_shelf")?.query_row([], |row| Ok(Model { name: row.get(0)?, version: row.get(1)? })).optional()
     }
 
-    /// The model that heard a track last.
+    /// The model that heard a track last, or that failed one when none has
+    /// heard any. `None` when nothing was ever tried.
     pub fn sonic_latest(&self) -> rusqlite::Result<Option<Model>> {
-        self.db.query_row("SELECT model, version, max(analyzed_at) FROM sonic_results HAVING count(*) > 0", [],
-            |row| Ok(Model { name: row.get(0)?, version: row.get(1)? })).optional()
+        let last = |sql: &str| self.db.query_row(sql, [], |row| Ok(Model { name: row.get(0)?, version: row.get(1)? })).optional();
+        match last("SELECT model, version, max(analyzed_at) FROM sonic_results HAVING count(*) > 0")? {
+            None => last("SELECT model, version, max(failed_at) FROM sonic_failures HAVING count(*) > 0"),
+            heard => Ok(heard),
+        }
     }
 
     /// How many tracks that can play have a result of that model.
@@ -200,9 +204,11 @@ impl Library {
         Ok(())
     }
 
-    /// Forgets the results, the failures and the moods. What the listener
-    /// turned down is theirs and stays.
+    /// Forgets the results, the failures, the moods and what was asked for,
+    /// which goes first: nothing starts by itself on what is left if this is
+    /// cut in the middle. What the listener turned down is theirs and stays.
     pub fn forget_sonic(&self) -> rusqlite::Result<()> {
+        self.db.execute("DELETE FROM sonic_passes", [])?;
         for table in ["sonic_moods", "sonic_failures", "sonic_results"] {
             self.delete_in_batches(table, "1", [])?;
         }

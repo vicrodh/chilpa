@@ -195,7 +195,9 @@ fn what_is_shown_is_of_the_model_the_moods_were_made_from() {
     assert_eq!(lib.set_sonic_moods(&second(), &HashMap::from([(1, "mood.sad")]), &[]).unwrap(), Some(false), "nothing changed");
     lib.drop_other_sonic_models(&second()).unwrap();
     assert_eq!((lib.sonic_count(&first()).unwrap(), lib.sonic_count(&second()).unwrap()), (0, 1));
+    lib.ask_sonic_pass(&Scope::default()).unwrap();
     lib.forget_sonic().unwrap();
+    assert!(lib.sonic_passes().unwrap().is_empty());
     assert_eq!((lib.sonic_shown().unwrap(), lib.sonic_moods().unwrap().len(), pending(&lib, &second()).len()), (None, 0, 3));
 }
 
