@@ -34,6 +34,7 @@ ENGINE = [
     "chilpa-meta",
     "chilpa-repertoire",
     "chilpa-album-details",
+    "chilpa-moods",
     "chilpa-backdrops",
     "chilpa-portraits",
     "chilpa-label-logos",

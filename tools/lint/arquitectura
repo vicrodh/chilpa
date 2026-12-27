@@ -90,6 +90,10 @@ ALLOWED = {
     # Who is in a record, its label and the sites that write about it. It
     # reads the library it is handed and asks nothing of the network.
     "chilpa-album-details": {"chilpa-library"},
+    # Having Moods on: what the listener chose and the way from off to on. The
+    # plugin system and the preferences are lent to it through traits; of
+    # plugins it knows what a manifest asks for and a catalog says.
+    "chilpa-moods": {"chilpa-plugin"},
     # The picture behind a person's page: whose it is, the answers kept and
     # the queue. The network, the pictures and the policy are lent to it.
     "chilpa-backdrops": {"chilpa-meta"},

@@ -1046,6 +1046,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-moods"
+version = "0.1.6"
+dependencies = [
+ "chilpa-plugin",
+ "serde_json",
+]
+
+[[package]]
 name = "chilpa-motion-covers"
 version = "0.1.6"
 dependencies = [
