@@ -4,6 +4,9 @@
 //!
 //! This crate has no Qt dependency and does not know about `Chilpa`.
 
+mod chosen;
+pub mod command;
+pub mod document;
 mod local;
 pub mod model;
 pub mod play;
@@ -15,6 +18,9 @@ pub mod words;
 #[cfg(test)]
 mod tests;
 
+pub use chosen::chosen;
+pub use command::Host;
+pub use document::{Now, Shown, Sources};
 pub use model::{Added, Item, ItemRef, Kind, Member, Mixtape, NewItem, Origin};
 pub use play::{Action, Player, Playing, Sifted, Standing};
 pub use refs::{Found, Why};

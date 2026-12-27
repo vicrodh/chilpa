@@ -49,6 +49,8 @@ mod technical;
 mod advisories;
 mod track_quality;
 mod residency;
+mod remembered;
+pub(crate) use remembered::Remembered;
 pub use selection::SelectionHold;
 pub(crate) use sorting::KeptChoices;
 #[cfg(test)]

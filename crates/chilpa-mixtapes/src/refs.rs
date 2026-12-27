@@ -4,13 +4,13 @@
 use crate::local;
 use crate::model::{ItemRef, Kind, Member, NewItem, Origin};
 use crate::store::lasts;
-use chilpa_library::Library;
+use chilpa_library::{Library, StoredPlaylist};
 use chilpa_models::{inside::container_of, RemoteEntry, SourceId};
 use rusqlite::{OptionalExtension, Transaction};
 use std::path::Path;
 
 /// The `provider` of a source that is a plugin.
-const PLUGIN: &str = "plugin";
+pub(crate) const PLUGIN: &str = "plugin";
 
 /// Why an item cannot be played now.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,7 +83,8 @@ fn server_of(lib: &Library, target: &ItemRef) -> rusqlite::Result<Option<i64>> {
     if target.origin == Origin::Server { lib.find_source(&target.provider, &target.instance) } else { Ok(None) }
 }
 
-fn is_off(lib: &Library, target: &ItemRef) -> rusqlite::Result<bool> {
+/// Whether the server of an item is turned off.
+pub(crate) fn is_off(lib: &Library, target: &ItemRef) -> rusqlite::Result<bool> {
     Ok(match server_of(lib, target)? {
         Some(source) => lib.disabled_sources()?.contains(&source),
         None => false,
@@ -94,11 +95,47 @@ fn first_id(lib: &Library, sql: &str, params: impl rusqlite::Params) -> rusqlite
     lib.connection().query_row(sql, params, |row| row.get(0)).optional()
 }
 
-/// The library's row for a server's track.
+/// The library's row for an item today, if it has one.
+pub(crate) fn row_now(lib: &Library, item: &NewItem) -> rusqlite::Result<Option<i64>> {
+    let target = &item.target;
+    match target.kind {
+        Kind::Track if target.origin == Origin::Local => local::track(lib, target),
+        Kind::Track => track_now(lib, target),
+        Kind::Album => album_now(lib, item),
+        Kind::Playlist => playlist_now(lib, target),
+        Kind::Smart => first_id(lib, "SELECT id FROM smart_playlists WHERE id = ?1", [target.reference.parse::<i64>().unwrap_or_default()]),
+    }
+}
+
+/// The record a track of the library is in.
+pub(crate) fn record_of_track(lib: &Library, track: i64) -> rusqlite::Result<Option<i64>> {
+    first_id(lib, "SELECT album_id FROM tracks WHERE id = ?1 AND album_id IS NOT NULL", [track])
+}
+
+pub(crate) fn year_of_track(lib: &Library, track: i64) -> rusqlite::Result<Option<i32>> {
+    lib.connection().prepare_cached("SELECT coalesce(t.release_year, a.year) FROM tracks t LEFT JOIN albums a ON a.id = t.album_id WHERE t.id = ?1")?
+        .query_row([track], |row| row.get(0))
+}
+
+pub(crate) fn smart_name(lib: &Library, id: i64) -> rusqlite::Result<Option<String>> {
+    lib.connection().query_row("SELECT name FROM smart_playlists WHERE id = ?1", [id], |row| row.get(0)).optional()
+}
+
+/// The name of an item's server and its icon.
+pub(crate) fn server_named(lib: &Library, target: &ItemRef) -> rusqlite::Result<Option<(String, String)>> {
+    lib.connection().query_row("SELECT label, icon FROM sources WHERE provider = ?1 AND instance = ?2",
+        [&target.provider, &target.instance], |row| Ok((row.get(0)?, row.get(1)?))).optional()
+}
+
+/// The library's row for a track of a server's, or of a plugin's that is in it.
 fn track_now(lib: &Library, target: &ItemRef) -> rusqlite::Result<Option<i64>> {
-    if target.origin != Origin::Server { return Ok(None); }
-    let entry = RemoteEntry::new(SourceId::new(target.provider.clone(), target.instance.clone()), target.reference.clone());
-    Ok(lib.track_by_entry(&entry.to_entry())?.map(|(id, _)| id))
+    let entry = RemoteEntry::new(SourceId::new(target.provider.clone(), target.instance.clone()), target.reference.clone()).to_entry();
+    match target.origin {
+        Origin::Server => Ok(lib.track_by_entry(&entry)?.map(|(id, _)| id)),
+        Origin::Plugin => first_id(lib, "SELECT t.id FROM sources s JOIN tracks t ON t.source_id = s.id AND t.external_id = ?2
+            WHERE (s.provider = 'plugin' AND s.instance = ?1) OR (s.provider = ?1 AND s.instance = 'default') LIMIT 1", [&target.instance, &entry]),
+        Origin::Local | Origin::Chilpa => Ok(None),
+    }
 }
 
 /// The library's row for that record today, to open it. `None` for a
@@ -199,7 +236,7 @@ impl Owner {
 /// Holds what is read while it lives to one moment of the library, whatever
 /// is written meanwhile. SQLite has no transaction inside another, so inside
 /// the caller's it is theirs that does.
-fn snapshot(lib: &Library) -> rusqlite::Result<Option<Transaction<'_>>> {
+pub(crate) fn snapshot(lib: &Library) -> rusqlite::Result<Option<Transaction<'_>>> {
     if lib.connection().is_autocommit() { lib.connection().unchecked_transaction().map(Some) } else { Ok(None) }
 }
 
@@ -265,6 +302,34 @@ pub fn of_album(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
     }))
 }
 
+/// How something of the library is kept. `None` if nothing finds it another
+/// day.
+pub fn of(lib: &Library, kind: Kind, id: i64) -> rusqlite::Result<Option<NewItem>> {
+    match kind {
+        Kind::Track => of_track(lib, id),
+        Kind::Album => of_album(lib, id),
+        Kind::Playlist => of_playlist(lib, id),
+        Kind::Smart => of_smart(lib, id),
+    }
+}
+
+/// How a smart playlist is kept: by its id. How many tracks it has is for its
+/// rules to say each time.
+fn of_smart(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
+    Ok(smart_name(lib, id)?.map(|title| NewItem {
+        target: ItemRef { kind: Kind::Smart, origin: Origin::Chilpa, provider: String::new(), instance: String::new(), reference: id.to_string(), members: Vec::new() },
+        title, artist: String::new(), cover: String::new(), year: None, tracks: None, source_name: String::new(),
+    }))
+}
+
+/// A playlist's own cover, or the first of its records'.
+pub(crate) fn playlist_cover(lib: &Library, list: &StoredPlaylist) -> rusqlite::Result<String> {
+    match list.artwork_path.as_ref().filter(|path| !path.is_empty()) {
+        Some(path) => Ok(path.clone()),
+        None => Ok(lib.playlist_covers(list.id, 1)?.pop().unwrap_or_default()),
+    }
+}
+
 /// How a playlist is kept: one of Chilpa's by the key that survives a new
 /// name, any other by its source's id for it.
 pub fn of_playlist(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
@@ -274,19 +339,15 @@ pub fn of_playlist(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> 
         lib.playlist_sync_key(id)?.map(|reference| ItemRef {
             kind: Kind::Playlist, origin: Origin::Chilpa, provider: String::new(), instance: String::new(), reference, members: Vec::new() })
     } else {
-        let owner = Owner { id: list.source_id, provider: list.provider, instance: list.instance, kind, label: String::new() };
-        owner.target(Kind::Playlist, list.external_id, Vec::new())
+        let owner = Owner { id: list.source_id, provider: list.provider.clone(), instance: list.instance.clone(), kind, label: String::new() };
+        owner.target(Kind::Playlist, list.external_id.clone(), Vec::new())
     };
     let Some(target) = target else { return Ok(None) };
-    let cover = match list.artwork_path.filter(|path| !path.is_empty()) {
-        Some(path) => path,
-        None => lib.playlist_covers(id, 1)?.pop().unwrap_or_default(),
-    };
     Ok(Some(NewItem {
         target,
+        cover: playlist_cover(lib, &list)?,
         title: list.name,
         artist: String::new(),
-        cover,
         year: None,
         tracks: Some(list.track_count as u32),
         source_name: list.source_label,

@@ -1,7 +1,11 @@
 //! What a mixtape is made of.
 
+use crate::local;
+use serde::{Deserialize, Serialize};
+
 /// What an item is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Kind {
     Track,
     Album,
@@ -27,7 +31,8 @@ impl Kind {
 }
 
 /// Who answers for an item.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Origin {
     /// Files on this computer.
     Local,
@@ -64,7 +69,7 @@ impl Origin {
 /// | From a plugin | `Plugin` | `plugin`, the plugin's id | the plugin's own reference |
 /// | Playlist of Chilpa | `Chilpa` | empty | its key in `playlist_sync_keys` |
 /// | Smart playlist | `Chilpa` | empty | its id, as text |
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ItemRef {
     pub kind: Kind,
     pub origin: Origin,
@@ -73,6 +78,7 @@ pub struct ItemRef {
     pub reference: String,
     /// The tracks a local record had when it was added, in the order its page
     /// plays them; for a local track, itself. Empty for everything else.
+    #[serde(with = "local::as_text")]
     pub members: Vec<Member>,
 }
 
@@ -98,7 +104,7 @@ impl Member {
 }
 
 /// An item with what a row draws while its source does not answer.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewItem {
     pub target: ItemRef,
     pub title: String,
@@ -111,7 +117,7 @@ pub struct NewItem {
 }
 
 /// An item in its mixtape.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Item {
     pub id: i64,
     /// From 0, with no gaps.

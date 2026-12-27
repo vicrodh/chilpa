@@ -4751,8 +4751,17 @@ msgstr "Invertir polaridad derecha"
 msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr "También busca las imágenes que faltan de artistas, compositores y músicos."
 
+msgid "It cannot be opened now."
+msgstr ""
+
+msgid "It cannot be played now."
+msgstr ""
+
 msgid "It does not answer now; try again when it is back"
 msgstr "No responde ahora; inténtalo de nuevo cuando vuelva"
+
+msgid "It is no longer in the library."
+msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "No se lee, y al guardar se deja fuera. Quítala y elige la carpeta que tiene tus canciones."
@@ -4811,6 +4820,9 @@ msgstr "No se pudieron leer sus playlists: {}."
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "Sus canciones, álbumes y playlists están saliendo de tu biblioteca. Esto puede tardar un momento; mientras tanto puedes seguir usando Chilpa."
+
+msgid "Its source is turned off."
+msgstr ""
 
 msgid "Its subgenres are hidden too: {}."
 msgstr "Sus subgéneros también se ocultan: {}."
@@ -9625,6 +9637,9 @@ msgstr "Ese cambio no es una edición de playlist."
 msgid "That collection is gone."
 msgstr ""
 
+msgid "That could not be done with this collection."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Ese archivo no es una imagen JPEG, PNG o WebP"
 
@@ -9697,6 +9712,9 @@ msgstr "La dirección de tu servidor de Koito, como https://koito.example.com."
 msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
 msgstr "La dirección con la que abres el servidor en un navegador, con su puerto, y el usuario con el que Chilpa inicia sesión."
 
+msgid "The album of this track is not known."
+msgstr ""
+
 msgid "The beets installer could not be downloaded. Try again."
 msgstr "No se pudo descargar el instalador de beets. Inténtalo de nuevo."
 
@@ -9751,11 +9769,17 @@ msgstr "La copia de la colección se borró mientras se leía."
 msgid "The collection could not be read."
 msgstr "No se pudo leer la colección."
 
+msgid "The collection could not be read: {}"
+msgstr ""
+
 msgid "The collection could not be saved: {}"
 msgstr ""
 
 msgid "The collection keeps returning the same pages."
 msgstr "La colección sigue devolviendo las mismas páginas."
+
+msgid "The collections could not be read: {}"
+msgstr ""
 
 msgid "The composers in your library on a timeline, the newest period first."
 msgstr "Los compositores de tu biblioteca en una línea de tiempo, el periodo más reciente primero."
@@ -14000,6 +14024,9 @@ msgstr "{} está leyendo de nuevo su biblioteca; después sigue la sincronizaci�
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} todavía está sincronizando su biblioteca por primera vez. Vuelve a intentarlo cuando termine."
+
+msgid "{} is turned off."
+msgstr ""
 
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
 msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"

@@ -3,11 +3,11 @@
 //! plugins, which answer when they can.
 
 use crate::navigation::{Route, Screen};
-use crate::source_catalog::AlbumPaths;
+use crate::source_catalog::{AlbumPaths, Remembered};
 use crate::source_opener::entry_of;
-use crate::{Chilpa, QueuePlacement, QueueWork, Reader};
-use chilpa_mixtapes::{on, refs, store, Action, Found, ItemRef, Kind, Origin, Player, Playing, Sifted, Standing, Step, Why};
-use std::path::PathBuf;
+use crate::{chosen_artwork, Chilpa, FoundRow, QueuePlacement, QueueWork, Reader};
+use chilpa_mixtapes::{chosen, command, document, on, refs, store, words, Action, Found, Host, ItemRef, Kind, NewItem, Origin, Player, Playing, Sifted, Standing, Step, Why};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 /// Goes back to the window's thread; the bridge gives it. It never runs what
@@ -18,6 +18,14 @@ pub type Post = Arc<dyn Fn(Box<dyn FnOnce(&mut Chilpa) + Send>) + Send + Sync>;
 type Answer = Result<Vec<String>, Why>;
 
 impl Reader {
+    /// A collection's page, as `chilpa_mixtapes::document` writes it.
+    pub fn mixtape_page(&self, id: i64) -> String {
+        match &self.catalog {
+            Some(catalog) if on() => document::page(&self.lib, id, &Remembered(catalog)),
+            _ => document::no_page(""),
+        }.to_string()
+    }
+
     /// A collection's items as they are today, or only these of them, in its
     /// order. What only a plugin can answer for is left to be asked.
     pub fn mixtape_steps(&self, id: i64, items: &[i64]) -> Vec<Step> {
@@ -93,7 +101,56 @@ impl Drop for Asked {
     }
 }
 
+impl Host for Chilpa {
+    fn library(&mut self) -> Option<&chilpa_library::Library> { Chilpa::library(self) }
+    fn keep_cover(&mut self, picked: &Path) -> Result<String, String> { chosen_artwork::keep(picked, &chosen_artwork::folder()) }
+    fn release_cover(&mut self, path: &str) { self.release_art(path); }
+}
+
 impl Chilpa {
+    /// Every collection, as `chilpa_mixtapes::document` writes them.
+    pub fn mixtapes_json(&mut self) -> String {
+        if !on() { return document::no_list("").to_string(); }
+        self.library().map_or_else(|| document::no_list(&words::no_library()), |lib| document::list(lib)).to_string()
+    }
+
+    /// How these of the window's are kept: see `chilpa_mixtapes::chosen`.
+    pub fn mixtape_items_of(&mut self, kind: &str, ids: &[i64]) -> Result<Vec<NewItem>, String> {
+        if !on() { return Ok(Vec::new()); }
+        let catalog = self.catalog.clone();
+        chosen(self.library().ok_or_else(words::no_library)?, &Remembered(&catalog), kind, ids)
+    }
+
+    /// The same for a row of what a search found.
+    pub fn mixtape_item_found(&mut self, row: &FoundRow) -> Result<NewItem, String> {
+        if !on() { return Err(String::new()); }
+        let (kind, id) = match row {
+            FoundRow::Album(album) => ("album", album.id),
+            FoundRow::Playlist(playlist) => ("playlist", playlist.id),
+            FoundRow::Track(track) => ("tracks", track.id),
+            FoundRow::Remote(found) if found.entity != "artist" => {
+                let epoch = self.plugins.as_ref().and_then(|p| p.try_lock().ok().map(|p| p.epoch(&found.source)));
+                (if found.collection { "album" } else { "tracks" }, self.catalog.adopt(&found.source, epoch, found))
+            }
+            _ => return Err(words::not_understood()),
+        };
+        self.mixtape_items_of(kind, &[id])?.pop().ok_or_else(words::not_understood)
+    }
+
+    /// Does what the window says: `chilpa_mixtapes::command` tells how.
+    pub fn write_mixtape(&mut self, command: &str) -> String {
+        if !on() { return command::nothing(); }
+        let catalog = self.catalog.clone();
+        command::run(self, &Remembered(&catalog), command, crate::now_unix())
+    }
+
+    /// Where an item opens: `{screen, id, key, error}`.
+    pub fn mixtape_open(&mut self, item: i64) -> String {
+        if !on() { return document::nowhere("").to_string(); }
+        let catalog = self.catalog.clone();
+        self.library().map_or_else(|| document::nowhere(&words::no_library()), |lib| document::open(lib, item, &Remembered(&catalog))).to_string()
+    }
+
     /// Puts a collection's items where `action` says: "play", "shuffle",
     /// "queue", "next" or "later". What is known starts now, and the rest
     /// comes through `post`.

@@ -4743,8 +4743,17 @@ msgstr "右の極性を反転"
 msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr "アーティスト、作曲家、演奏者の不足している画像も探します。"
 
+msgid "It cannot be opened now."
+msgstr ""
+
+msgid "It cannot be played now."
+msgstr ""
+
 msgid "It does not answer now; try again when it is back"
 msgstr "今は応答がありません。戻ってきたらもう一度お試しください"
+
+msgid "It is no longer in the library."
+msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "このフォルダーは読み取られず、保存時に除外されます。外して、曲が入っているフォルダーを選んでください。"
@@ -4801,6 +4810,9 @@ msgstr "プレイリストを読み込めませんでした: {}。"
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "曲、アルバム、プレイリストをライブラリから取り除いています。しばらくかかることがありますが、その間も Chilpa を使えます。"
+
+msgid "Its source is turned off."
+msgstr ""
 
 msgid "Its subgenres are hidden too: {}."
 msgstr "サブジャンルも非表示になります: {}。"
@@ -9604,6 +9616,9 @@ msgstr ""
 msgid "That collection is gone."
 msgstr ""
 
+msgid "That could not be done with this collection."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "そのファイルはJPEG、PNG、WebPのいずれの画像でもありません"
 
@@ -9676,6 +9691,9 @@ msgstr "Koitoサーバーのアドレス（例: https://koito.example.com）。"
 msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
 msgstr "ブラウザでサーバーを開くときのアドレス（ポートを含む）と、Chilpa がサインインするユーザーです。"
 
+msgid "The album of this track is not known."
+msgstr ""
+
 msgid "The beets installer could not be downloaded. Try again."
 msgstr ""
 
@@ -9730,11 +9748,17 @@ msgstr "読み込み中にコレクションのコピーが削除されました
 msgid "The collection could not be read."
 msgstr "コレクションを読み込めませんでした。"
 
+msgid "The collection could not be read: {}"
+msgstr ""
+
 msgid "The collection could not be saved: {}"
 msgstr ""
 
 msgid "The collection keeps returning the same pages."
 msgstr "コレクションが同じページを返し続けています。"
+
+msgid "The collections could not be read: {}"
+msgstr ""
 
 msgid "The composers in your library on a timeline, the newest period first."
 msgstr "ライブラリの作曲家を年表で、新しい時代から順に表示します。"
@@ -13939,6 +13963,9 @@ msgstr "{}がライブラリを読み直しています。終わると同期し�
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{}はライブラリを初めて同期しています。終わってからもう一度お試しください。"
+
+msgid "{} is turned off."
+msgstr ""
 
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
 msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"

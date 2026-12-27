@@ -1,6 +1,6 @@
 //! A profile of its own for a test of Collections: files, a library, and a
 //! source that answers when it is told to.
-use chilpa_api::{Chilpa, NowPlaying, Post};
+use chilpa_api::{Chilpa, Found, FoundRow, NowPlaying, Post};
 use chilpa_mixtapes::{store, ItemRef, Kind, NewItem, Origin};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
@@ -10,14 +10,17 @@ use std::time::{Duration, Instant};
 pub const SOURCE: &str = "com.test.slow";
 
 /// `album:slow` waits for a file called `go`, and `album:down` fails until
-/// there is one called `up`. Its tracks have no address to play from.
+/// there is one called `up`. Its tracks have no address to play from. What it
+/// is asked is written in a file called `asked`.
 const PLUGIN: &str = r#"#!/usr/bin/bash
 while IFS= read -r line; do
+  printf '%s\n' "$line" >> /data/asked
   (
     id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
     tracks() { printf '{"jsonrpc":"2.0","id":%s,"result":{"tracks":[{"kind":"track","ref":"track:%s1","title":"%s 1"},{"kind":"track","ref":"track:%s2","title":"%s 2"}]}}\n' "$id" "$1" "$1" "$1" "$1"; }
     case "$line" in
-      *'"method":"initialize"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"protocol":1,"capabilities":{"pages":true}}}\n' "$id" ;;
+      *'"method":"initialize"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"protocol":1,"capabilities":{"pages":true,"search":true}}}\n' "$id" ;;
+      *'"method":"search"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"albums":[{"kind":"album","ref":"album:one","title":"Found","artist":"Someone","year":1999,"tracks":8,"release_type":"live","image":"https://cdn.test/one.jpg"}],"playlists":[{"kind":"playlist","ref":"playlist:one","title":"Listed","tracks":30}],"artists":[{"kind":"artist","ref":"artist:one","title":"Someone"}],"tracks":[{"kind":"track","ref":"track:one","title":"Song","artist":"Someone","album":"Found","album_ref":"album:one"}]}}\n' "$id" ;;
       *'"ref":"album:slow"'*) while [[ ! -f /data/go ]]; do sleep 0.05; done; tracks slow ;;
       *'"ref":"album:down"'*)
         if [[ -f /data/up ]]; then tracks down
@@ -137,6 +140,34 @@ impl World {
 
     /// Lets the source answer.
     pub fn tell(&self, word: &str) { std::fs::write(chilpa_dirs::data().join("plugin-data").join(SOURCE).join(word), b"").unwrap(); }
+
+    /// How many things the source was asked for.
+    pub fn asked(&self) -> usize {
+        std::fs::read_to_string(chilpa_dirs::data().join("plugin-data").join(SOURCE).join("asked")).unwrap().lines().count()
+    }
+
+    /// What a search in the source finds: a record, a playlist, an artist and
+    /// a track of that record.
+    pub fn search(&mut self) -> Vec<FoundRow> {
+        self.api.search_source_catalogs("music", SOURCE);
+        let limit = Instant::now() + Duration::from_secs(20);
+        loop {
+            self.turn();
+            let rows: Vec<FoundRow> = ["albums", "playlists", "artists", "songs"].iter()
+                .flat_map(|scope| self.api.unified_found_rows(&Found::default(), scope)).filter(|row| matches!(row, FoundRow::Remote(_))).collect();
+            if rows.len() == 4 { return rows; }
+            assert!(Instant::now() < limit, "the search found {rows:?}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// Writes to a collection as the window does.
+    pub fn tell_it(&mut self, command: serde_json::Value) -> serde_json::Value {
+        serde_json::from_str(&self.api.write_mixtape(&command.to_string())).unwrap()
+    }
+
+    /// A collection's page, read as the window reads it.
+    pub fn page(&self, id: i64) -> serde_json::Value { serde_json::from_str(&self.api.reader().unwrap().mixtape_page(id)).unwrap() }
 
     /// One turn of the window: what the facade has to say, and then what was
     /// sent to its thread.

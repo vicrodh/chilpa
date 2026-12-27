@@ -270,6 +270,25 @@ impl Catalog {
     }
 }
 
+/// The kind of a reference to a record or a playlist, which is all a plugin
+/// needs to be asked for it.
+fn kind_to_ask(reference: &str) -> Option<&str> {
+    reference.split_once(':').filter(|(kind, id)| matches!(*kind, "album" | "playlist") && !id.is_empty()).map(|(kind, _)| kind)
+}
+
+impl Catalog {
+    /// The card of a plugin's record or playlist, made if it was never
+    /// shown. 0 when the plugin cannot be asked for it.
+    pub(crate) fn reference_card(&self, natives: &Natives, plugin: &str, reference: &str) -> i64 {
+        let Some(kind) = kind_to_ask(reference).filter(|_| natives.has_pages(plugin)) else { return 0 };
+        let mut inner = self.lock();
+        if let Some(card) = inner.store.cards.values().find(|card| card.plugin == plugin && card.identity == reference) { return card.id; }
+        let card = inner.store.take_item(plugin, &json!({"kind":kind,"ref":reference,"title":""}), now()).unwrap_or_default();
+        inner.dirty = true;
+        card
+    }
+}
+
 impl crate::Chilpa {
     pub(crate) fn append_native_section(&self, key: &str) {
         let (plugin, reference) = super::split(key);
@@ -280,14 +299,7 @@ impl crate::Chilpa {
     }
 
     pub fn native_reference_card(&self, plugin: &str, reference: &str) -> i64 {
-        if !self.natives.has_pages(plugin) { return 0; }
-        let Some((kind, id)) = reference.split_once(':') else { return 0 };
-        if !matches!(kind, "album" | "playlist") || id.is_empty() { return 0; }
-        let mut inner = self.catalog.lock();
-        if let Some(card) = inner.store.cards.values().find(|card| card.plugin == plugin && card.identity == reference) { return card.id; }
-        let card = inner.store.take_item(plugin, &json!({"kind":kind,"ref":reference,"title":""}), now()).unwrap_or_default();
-        inner.dirty = true;
-        card
+        self.catalog.reference_card(&self.natives, plugin, reference)
     }
 
     pub fn native_image(&self, plugin: &str, image: &str) -> String {

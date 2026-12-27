@@ -4751,8 +4751,17 @@ msgstr "Rechterpolariteit omkeren"
 msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr "Er wordt ook gezocht naar ontbrekende afbeeldingen van artiesten, componisten en muzikanten."
 
+msgid "It cannot be opened now."
+msgstr ""
+
+msgid "It cannot be played now."
+msgstr ""
+
 msgid "It does not answer now; try again when it is back"
 msgstr "Hij antwoordt nu niet; probeer het opnieuw als hij terug is"
+
+msgid "It is no longer in the library."
+msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "Die wordt niet gelezen en bij opslaan weggelaten. Haal hem weg en kies de map met je nummers."
@@ -4811,6 +4820,9 @@ msgstr "De afspeellijsten van de server konden niet worden gelezen: {}."
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "De nummers, albums en playlists ervan verdwijnen uit je bibliotheek. Dit kan even duren; je kunt Chilpa intussen gewoon gebruiken."
+
+msgid "Its source is turned off."
+msgstr ""
 
 msgid "Its subgenres are hidden too: {}."
 msgstr "De subgenres worden ook verborgen: {}."
@@ -9625,6 +9637,9 @@ msgstr ""
 msgid "That collection is gone."
 msgstr ""
 
+msgid "That could not be done with this collection."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Dat bestand is geen JPEG-, PNG- of WebP-afbeelding"
 
@@ -9697,6 +9712,9 @@ msgstr "Het adres van je Koito-server, zoals https://koito.example.com."
 msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
 msgstr "Het adres waarop je de server in een browser opent, met de poort, en de gebruiker waarmee Chilpa zich aanmeldt."
 
+msgid "The album of this track is not known."
+msgstr ""
+
 msgid "The beets installer could not be downloaded. Try again."
 msgstr ""
 
@@ -9751,11 +9769,17 @@ msgstr "De kopie van de collectie werd verwijderd terwijl ze werd gelezen."
 msgid "The collection could not be read."
 msgstr "De collectie kon niet worden gelezen."
 
+msgid "The collection could not be read: {}"
+msgstr ""
+
 msgid "The collection could not be saved: {}"
 msgstr ""
 
 msgid "The collection keeps returning the same pages."
 msgstr "De collectie blijft dezelfde pagina’s teruggeven."
+
+msgid "The collections could not be read: {}"
+msgstr ""
 
 msgid "The composers in your library on a timeline, the newest period first."
 msgstr "De componisten in je bibliotheek op een tijdlijn, de nieuwste periode eerst."
@@ -14000,6 +14024,9 @@ msgstr "{} leest zijn bibliotheek opnieuw in; daarna volgt de synchronisatie."
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} synchroniseert zijn bibliotheek nog voor het eerst. Probeer het opnieuw als dat klaar is."
+
+msgid "{} is turned off."
+msgstr ""
 
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
 msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"

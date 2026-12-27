@@ -104,15 +104,26 @@ fn found(changed: usize) -> Result<(), StoreError> {
     if changed == 0 { Err(StoreError::Gone) } else { Ok(()) }
 }
 
-/// Whether what an item names can still be found another day. Ids below zero
-/// and `handle:` references are this run's own names for what a source showed.
+/// Whether a reference is this run's own name for what a source showed: an id
+/// below zero or a `handle:`.
+fn of_this_run(reference: &str) -> bool {
+    reference.starts_with("handle:") || reference.parse::<i64>().is_ok_and(|id| id < 0)
+}
+
+/// Whether what an item names can still be found another day.
 /// Something of this computer is found by its tracks, each with its proof.
 pub(crate) fn lasts(target: &ItemRef) -> bool {
     if target.origin == Origin::Local {
         return !target.members.is_empty() && target.members.iter().all(|member| member.id > 0 && member.is_proof());
     }
-    let ours = target.reference.starts_with("handle:") || target.reference.parse::<i64>().is_ok_and(|id| id < 0);
-    !ours && !target.reference.trim().is_empty()
+    !of_this_run(&target.reference) && !target.reference.trim().is_empty()
+}
+
+/// Whether an item can have come out of a mixtape. One of this computer with
+/// no tracks can: its row could not be read.
+fn was_kept(target: &ItemRef) -> bool {
+    let named = target.origin == Origin::Local || !target.reference.trim().is_empty();
+    named && !of_this_run(&target.reference) && target.members.iter().all(|member| member.id > 0)
 }
 
 fn check(items: &[NewItem]) -> Result<(), StoreError> {
@@ -159,6 +170,26 @@ pub fn get(lib: &Library, id: i64) -> rusqlite::Result<Option<Mixtape>> {
 /// Its items, in order. None when it does not exist.
 pub fn items(lib: &Library, id: i64) -> rusqlite::Result<Vec<Item>> {
     items_of(lib.connection(), id)
+}
+
+/// One item, in whatever mixtape it is.
+pub fn item(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
+    let mixtape = lib.connection().query_row("SELECT mixtape_id FROM mixtape_items WHERE id = ?1", [id], |row| row.get(0)).optional()?;
+    let Some(mixtape) = mixtape else { return Ok(None) };
+    Ok(items(lib, mixtape)?.into_iter().find(|item| item.id == id).map(|item| item.item))
+}
+
+/// The first `most` covers its items were kept with, each once.
+pub fn covers(lib: &Library, id: i64, most: usize) -> rusqlite::Result<Vec<String>> {
+    let mut stmt = lib.connection().prepare_cached("SELECT cover FROM mixtape_items WHERE mixtape_id = ?1 AND cover <> '' ORDER BY position, id")?;
+    let mut rows = stmt.query([id])?;
+    let (mut seen, mut covers) = (HashSet::new(), Vec::new());
+    while covers.len() < most {
+        let Some(row) = rows.next()? else { break };
+        let cover: String = row.get(0)?;
+        if seen.insert(cover.clone()) { covers.push(cover); }
+    }
+    Ok(covers)
 }
 
 /// Writes to a mixtape that exists, whole or not at all.
@@ -299,6 +330,7 @@ pub fn remove(lib: &Library, id: i64, items: &[i64], now: i64) -> Result<Vec<Ite
 /// Puts back what `remove` took out, each where it was and as the item it
 /// was. One that is there already is left alone.
 pub fn restore(lib: &Library, id: i64, items: &[Item], now: i64) -> Result<(), StoreError> {
+    if !items.iter().all(|item| was_kept(&item.item.target)) { return Err(StoreError::NoLastingReference); }
     let mut back: Vec<&Item> = items.iter().collect();
     back.sort_by_key(|item| item.position);
     write(lib, id, |db| {

@@ -4751,7 +4751,16 @@ msgstr ""
 msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr ""
 
+msgid "It cannot be opened now."
+msgstr ""
+
+msgid "It cannot be played now."
+msgstr ""
+
 msgid "It does not answer now; try again when it is back"
+msgstr ""
+
+msgid "It is no longer in the library."
 msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
@@ -4810,6 +4819,9 @@ msgid "Its playlists could not be read: {}."
 msgstr ""
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
+msgstr ""
+
+msgid "Its source is turned off."
 msgstr ""
 
 msgid "Its subgenres are hidden too: {}."
@@ -9625,6 +9637,9 @@ msgstr ""
 msgid "That collection is gone."
 msgstr ""
 
+msgid "That could not be done with this collection."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr ""
 
@@ -9697,6 +9712,9 @@ msgstr ""
 msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
 msgstr ""
 
+msgid "The album of this track is not known."
+msgstr ""
+
 msgid "The beets installer could not be downloaded. Try again."
 msgstr ""
 
@@ -9751,10 +9769,16 @@ msgstr ""
 msgid "The collection could not be read."
 msgstr ""
 
+msgid "The collection could not be read: {}"
+msgstr ""
+
 msgid "The collection could not be saved: {}"
 msgstr ""
 
 msgid "The collection keeps returning the same pages."
+msgstr ""
+
+msgid "The collections could not be read: {}"
 msgstr ""
 
 msgid "The composers in your library on a timeline, the newest period first."
@@ -13999,6 +14023,9 @@ msgid "{} is reading its library again; the sync follows."
 msgstr ""
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
+msgstr ""
+
+msgid "{} is turned off."
 msgstr ""
 
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"

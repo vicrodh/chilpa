@@ -27,8 +27,26 @@ pub(crate) fn written(members: &[Member]) -> String {
 /// The tracks a row keeps. One that cannot be read has none, so its item is
 /// gone and the rest of its mixtape is not.
 pub(crate) fn read(value: ValueRef<'_>) -> Vec<Member> {
-    let kept: Vec<(i64, i64, i64)> = value.as_str().ok().and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default();
-    kept.into_iter().map(|(id, duration_ms, size)| Member { id, duration_ms, size }).collect()
+    value.as_str().ok().and_then(|text| parsed(text).ok()).unwrap_or_default()
+}
+
+fn parsed(text: &str) -> serde_json::Result<Vec<Member>> {
+    if text.is_empty() { return Ok(Vec::new()); }
+    let kept: Vec<(i64, i64, i64)> = serde_json::from_str(text)?;
+    Ok(kept.into_iter().map(|(id, duration_ms, size)| Member { id, duration_ms, size }).collect())
+}
+
+/// How the window is given the tracks of an item, to hand them back: as the
+/// text a row keeps. A size can take 64 bits, and a number there holds 53.
+pub(crate) mod as_text {
+    use super::{parsed, written, Member};
+    use serde::{de::Error, Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(members: &[Member], to: S) -> Result<S::Ok, S::Error> { to.serialize_str(&written(members)) }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Member>, D::Error> {
+        parsed(&String::deserialize(from)?).map_err(D::Error::custom)
+    }
 }
 
 /// The tracks of a record that the library has now, in the order its page
@@ -88,6 +106,11 @@ pub(crate) fn find(lib: &Library, target: &ItemRef) -> rusqlite::Result<Found> {
     if own.is_empty() { return Ok(Found::Missing(Why::Gone)); }
     let paths: Vec<String> = own.into_iter().filter(|track| track.plays).map(|track| track.path).collect();
     Ok(if paths.is_empty() { Found::Missing(Why::Empty) } else { Found::Tracks(paths) })
+}
+
+/// The row of a track, if it is still itself.
+pub(crate) fn track(lib: &Library, target: &ItemRef) -> rusqlite::Result<Option<i64>> {
+    Ok(if own_tracks(lib, target)?.is_empty() { None } else { target.members.first().map(|member| member.id) })
 }
 
 /// The row whose page shows most of what can be played, then most of the

@@ -337,8 +337,18 @@ impl Store {
             .and_then(|id| self.cards.get(id)).is_some_and(|c| !c.title.is_empty())
     }
 
-    pub fn track_by_path(&self, path: &str) -> Option<&Track> {
+    /// The card of what a source calls by that name, by the index alone.
+    pub fn card_named(&self, plugin: &str, identity: &str) -> Option<&Card> {
+        self.card_ids.get(&(plugin.to_string(), identity.to_string())).and_then(|id| self.cards.get(id))
+    }
+
+    /// The track of a queue entry, by the index alone.
+    pub fn track_named(&self, path: &str) -> Option<&Track> {
         self.track_ids.get(path).and_then(|id| self.tracks.get(id))
+    }
+
+    pub fn track_by_path(&self, path: &str) -> Option<&Track> {
+        self.track_named(path)
             .or_else(|| self.tracks.values().find(|track| track.path == path))
     }
 

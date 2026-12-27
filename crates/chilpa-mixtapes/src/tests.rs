@@ -4,12 +4,15 @@ use crate::model::*;
 use crate::refs::{self, Found, Why};
 use crate::store::{self, StoreError, MAX_NAME};
 use crate::words;
+use crate::document::{Now, Shown, Sources};
 use chilpa_library::Library;
+use std::cell::Cell;
+use std::collections::HashMap;
 
-const NOW: i64 = 1_800_000_000;
+pub(crate) const NOW: i64 = 1_800_000_000;
 
 /// Records 1 (track 1, `/m/1.flac`) and 2 (track 2, `/m/2.flac`).
-fn library() -> Library {
+pub(crate) fn library() -> Library {
     let lib = Library::in_memory().unwrap();
     let home = lib.source_id("local", "default").unwrap();
     lib.connection().execute_batch(&format!(
@@ -19,7 +22,7 @@ fn library() -> Library {
     lib
 }
 
-fn item(kind: Kind, origin: Origin, reference: &str, title: &str) -> NewItem {
+pub(crate) fn item(kind: Kind, origin: Origin, reference: &str, title: &str) -> NewItem {
     let (provider, instance) = match origin {
         Origin::Server => ("server", "one:8080"),
         Origin::Plugin => ("plugin", "radio"),
@@ -32,7 +35,7 @@ fn item(kind: Kind, origin: Origin, reference: &str, title: &str) -> NewItem {
 }
 
 /// A plugin's record, called by its reference.
-fn plugin(reference: &str) -> NewItem { item(Kind::Album, Origin::Plugin, reference, reference) }
+pub(crate) fn plugin(reference: &str) -> NewItem { item(Kind::Album, Origin::Plugin, reference, reference) }
 
 fn local_track(id: i64, path: &str) -> NewItem {
     let mut track = item(Kind::Track, Origin::Local, path, "One");
@@ -44,7 +47,7 @@ fn local_track(id: i64, path: &str) -> NewItem {
 fn lasting(id: i64, duration_ms: i64) -> Member { Member { id, duration_ms, size: 0 } }
 
 /// Makes the library refuse an item with this title, as a full disk would.
-fn refuse(lib: &Library, title: &str) {
+pub(crate) fn refuse(lib: &Library, title: &str) {
     lib.connection().execute_batch(&format!(
         "CREATE TRIGGER refused BEFORE INSERT ON mixtape_items WHEN NEW.title = '{title}' BEGIN SELECT RAISE(ABORT, 'no room'); END;")).unwrap();
 }
@@ -57,8 +60,61 @@ fn local_record(title: &str, ids: &[i64]) -> NewItem {
     record
 }
 
+/// The plugins' memory. It counts what it is asked for.
+#[derive(Default)]
+pub(crate) struct Memory {
+    pub off: bool,
+    pub known: HashMap<String, Now>,
+    pub cards: HashMap<String, i64>,
+    /// What has each id: a kind and a reference.
+    pub shown: HashMap<i64, (Kind, &'static str)>,
+    pub looks: Cell<usize>,
+}
+
+impl Memory {
+    pub fn with(reference: &str, now: Now) -> Self { Self { known: [(reference.to_string(), now)].into(), ..Self::default() } }
+}
+
+impl Sources for Memory {
+    fn is_off(&self, _: &str) -> bool { self.off }
+    fn named(&self, plugin: &str) -> (String, String) { (format!("The {plugin}"), format!("image://{plugin}")) }
+    fn now(&self, target: &ItemRef) -> Option<Now> {
+        self.looks.set(self.looks.get() + 1);
+        self.known.get(&target.reference).cloned()
+    }
+    fn card(&self, target: &ItemRef) -> i64 { self.cards.get(&target.reference).copied().unwrap_or_default() }
+    fn shown(&self, _: Kind, id: i64) -> Option<Shown> {
+        let (kind, reference) = *self.shown.get(&id)?;
+        Some(Shown { kind, plugin: "radio".into(), reference: reference.into(), now: self.known.get(reference).cloned()? })
+    }
+}
+
+/// What the window has after reading this JSON and writing it again: its
+/// numbers are doubles, and any that one cannot hold exactly is a fault.
+#[track_caller]
+pub(crate) fn through_the_window(value: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::Number(number) => {
+            let kept = number.as_i64().filter(|number| number.unsigned_abs() <= 1 << 53);
+            serde_json::json!(kept.unwrap_or_else(|| panic!("{number} is not kept")) as f64 as i64)
+        }
+        Value::Array(all) => all.iter().map(through_the_window).collect(),
+        Value::Object(all) => Value::Object(all.iter().map(|(name, value)| (name.clone(), through_the_window(value))).collect()),
+        other => other.clone(),
+    }
+}
+
+/// Makes the file of track 1 the last of a sheet: of unknown length, and with
+/// a size of 64 bits.
+pub(crate) fn sized(lib: &Library, size: i64) {
+    lib.connection().execute_batch(&format!("UPDATE tracks SET duration_ms = 0 WHERE id = 1;
+        INSERT INTO roots(id, source_id, path) SELECT 1, source_id, '/m' FROM tracks WHERE id = 1;
+        INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at) VALUES (1, '/m/1.flac', 1, {size}, 1, 1);")).unwrap();
+}
+
 /// The titles in order, once the positions kept are seen to have no gap.
-fn titles(lib: &Library, id: i64) -> Vec<String> {
+pub(crate) fn titles(lib: &Library, id: i64) -> Vec<String> {
     let mut stmt = lib.connection().prepare("SELECT position FROM mixtape_items WHERE mixtape_id = ?1 ORDER BY position").unwrap();
     let kept: Vec<i64> = stmt.query_map([id], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
     assert_eq!(kept, (0..kept.len() as i64).collect::<Vec<_>>(), "positions have no gap");

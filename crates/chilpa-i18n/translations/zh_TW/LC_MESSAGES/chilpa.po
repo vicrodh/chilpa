@@ -4751,8 +4751,17 @@ msgstr "反轉右聲道相位"
 msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr "也會尋找藝人、作曲家與樂手缺少的圖片。"
 
+msgid "It cannot be opened now."
+msgstr ""
+
+msgid "It cannot be played now."
+msgstr ""
+
 msgid "It does not answer now; try again when it is back"
 msgstr "目前無回應；請待其恢復後再試"
+
+msgid "It is no longer in the library."
+msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "該內容未被讀取，且儲存時會予以排除。請將其移除並選擇存放你歌曲的資料夾。"
@@ -4809,6 +4818,9 @@ msgstr "無法讀取其播放清單：{}。"
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "其歌曲、專輯與播放清單正在從你的音樂庫中移除。這可能需要一點時間，期間你可以繼續使用 Chilpa。"
+
+msgid "Its source is turned off."
+msgstr ""
 
 msgid "Its subgenres are hidden too: {}."
 msgstr "其子類型也會一併隱藏：{}。"
@@ -9612,6 +9624,9 @@ msgstr "該變更不屬於播放清單編輯。"
 msgid "That collection is gone."
 msgstr ""
 
+msgid "That could not be done with this collection."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "該檔案不是 JPEG、PNG 或 WebP 圖片"
 
@@ -9684,6 +9699,9 @@ msgstr "你的 Koito 伺服器位址，例如 https://koito.example.com。"
 msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
 msgstr "你在瀏覽器中開啟伺服器的位址（包括連接埠）以及 Chilpa 登入的使用者名稱。"
 
+msgid "The album of this track is not known."
+msgstr ""
+
 msgid "The beets installer could not be downloaded. Try again."
 msgstr "無法下載 beets 安裝程式，請再試一次。"
 
@@ -9738,11 +9756,17 @@ msgstr "讀取時收藏的副本已被移除。"
 msgid "The collection could not be read."
 msgstr "無法讀取收藏。"
 
+msgid "The collection could not be read: {}"
+msgstr ""
+
 msgid "The collection could not be saved: {}"
 msgstr ""
 
 msgid "The collection keeps returning the same pages."
 msgstr "收藏一直傳回相同的頁面。"
+
+msgid "The collections could not be read: {}"
+msgstr ""
 
 msgid "The composers in your library on a timeline, the newest period first."
 msgstr "以時間軸呈現媒體庫中的作曲家，從最近的時期開始。"
@@ -13947,6 +13971,9 @@ msgstr "{} 正在重新讀取音樂庫，完成後會同步。"
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} 仍在進行首次音樂庫同步。請待其完成後再試。"
+
+msgid "{} is turned off."
+msgstr ""
 
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
 msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"
