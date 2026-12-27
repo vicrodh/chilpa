@@ -1313,7 +1313,7 @@ msgstr "Les artistes sur liste noire sont cachés des résultats de recherche, d
 msgid "Block"
 msgstr "Bloquer"
 
-msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
+msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and what Moods learned stay available. Artist Network is hidden."
 msgstr ""
 
 msgid "Block this album"

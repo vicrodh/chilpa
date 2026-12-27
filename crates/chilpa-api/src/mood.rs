@@ -61,6 +61,30 @@ impl Chilpa {
         self.with_queue_origin(self.origin_for_route(&route), |api| api.start_list(paths, shuffled));
     }
 
+    /// What a row of Settings says of Moods now.
+    pub(crate) fn mood_row(&mut self, row: &mut crate::SettingsRow) {
+        let Some(said) = self.moods.row(&row.key) else { return };
+        if said.hidden { return row.control.clear(); }
+        if !said.description.is_empty() { row.description = said.description; }
+        row.action = said.action;
+        row.value = if row.key == crate::infinite::KEY { self.infinite().to_string() } else { said.value };
+        (row.values, row.options) = said.options.into_iter().map(|(value, label)| (value.to_owned(), label)).unzip();
+    }
+
+    pub(crate) fn mood_setting(&mut self, key: &str, value: &str) -> bool {
+        if key == crate::infinite::KEY {
+            self.set_infinite(value == "true");
+            return true;
+        }
+        let Some(done) = self.moods.choose(key, value) else { return false };
+        if let Err(error) = done { self.now.error = error; }
+        true
+    }
+
+    pub(crate) fn mood_maintenance(&mut self, key: &str) -> Option<String> {
+        self.moods.press(key).then(String::new)
+    }
+
     /// Whether the switch of Moods is on.
     pub fn moods_on(&self) -> bool {
         self.moods.on() == Some(true)

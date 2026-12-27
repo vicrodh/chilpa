@@ -141,7 +141,7 @@ impl Chilpa {
         if let Some(said) = self.library_maintenance(key) {
             return Some(said);
         }
-        self.beets_maintenance(key).or_else(|| self.lyrics_maintenance(key)).or_else(|| self.updates_maintenance(key)).or_else(|| self.wizard_maintenance(key)).or_else(|| self.audio_output_maintenance(key)).or_else(|| self.removed_albums_maintenance(key)).or_else(||self.discogs_maintenance(key)).or_else(|| self.scrobble_maintenance(key)).or_else(|| self.blacklist_maintenance(key))
+        self.mood_maintenance(key).or_else(|| self.beets_maintenance(key)).or_else(|| self.lyrics_maintenance(key)).or_else(|| self.updates_maintenance(key)).or_else(|| self.wizard_maintenance(key)).or_else(|| self.audio_output_maintenance(key)).or_else(|| self.removed_albums_maintenance(key)).or_else(||self.discogs_maintenance(key)).or_else(|| self.scrobble_maintenance(key)).or_else(|| self.blacklist_maintenance(key))
     }
 
     /// A setting's new value, for the feature it belongs to. Like
@@ -149,7 +149,7 @@ impl Chilpa {
     /// of keys: the window's bridge hands over what it does not know by
     /// name. `false` for a key nobody takes.
     pub fn adjust(&mut self, key: &str, value: &str) -> bool {
-        if self.beets_setting(key,value) || self.discogs_setting(key,value) || self.updates_setting(key,value) || self.scrobble_setting(key, value) {return true;}
+        if self.mood_setting(key, value) || self.beets_setting(key,value) || self.discogs_setting(key,value) || self.updates_setting(key,value) || self.scrobble_setting(key, value) {return true;}
         if key == "storage.remoteLimitMb" {
             if !crate::storage_cache::set_limit(value) { return false }
             self.remember_preference(key, value);
@@ -553,6 +553,7 @@ impl Chilpa {
                     row.description = format!("{} {}", row.description, chilpa_i18n::t("It also looks for missing pictures of artists, composers and musicians."));
                 }
             }
+            key if key == crate::infinite::KEY || key.starts_with("moods.") => self.mood_row(row),
             key => {
                 for (value, label) in fixed(key) {
                     row.values.push(value.to_string());
