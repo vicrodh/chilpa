@@ -922,6 +922,7 @@ name = "chilpa-motion-covers"
 version = "0.1.6"
 dependencies = [
  "image",
+ "rustix",
  "sha2",
  "tempfile",
 ]

@@ -7,6 +7,10 @@
 mod convert;
 mod count;
 mod cover;
+#[cfg(target_os = "linux")]
+mod film;
+#[cfg(all(test, target_os = "linux"))]
+mod film_tests;
 mod find;
 mod kept;
 mod mp4;
@@ -14,8 +18,12 @@ mod reel;
 mod strip;
 #[cfg(test)]
 mod tests;
+#[cfg(target_os = "linux")]
+pub mod wire;
 
 pub use cover::MovingCover;
+#[cfg(target_os = "linux")]
+pub use film::Film;
 pub use find::{pictures, video};
 pub use kept::Kept;
 pub use reel::{Frame, Reel};

@@ -1359,3 +1359,13 @@ wikipedia
 gif
 isqrt
 rgbx
+# Passing a descriptor over a socket.
+NOSIGNAL
+recvmsg
+rustix
+ScmRights
+sendmsg
+cmsg
+INTR
+scm
+cmsg_space

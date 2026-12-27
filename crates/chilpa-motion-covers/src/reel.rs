@@ -45,7 +45,14 @@ impl Shared {
 /// Dropping it stops it, and never waits for it.
 pub struct Reel(Arc<Shared>);
 
-struct Alive;
+/// Counts a thread for as long as it lives.
+pub(crate) struct Alive;
+impl Alive {
+    /// `None` when there are as many as there may be.
+    pub(crate) fn one() -> Option<Self> {
+        ALIVE.fetch_update(Ordering::AcqRel, Ordering::Acquire, |alive| (alive < MOST).then_some(alive + 1)).ok().map(|_| Self)
+    }
+}
 impl Drop for Alive {
     fn drop(&mut self) {
         ALIVE.fetch_sub(1, Ordering::AcqRel);
@@ -63,8 +70,7 @@ impl Reel {
         find: impl FnOnce(GoOn) -> Vec<PathBuf> + Send + 'static,
         mut show: impl FnMut(Option<Frame>) + Send + 'static,
     ) -> Option<Self> {
-        ALIVE.fetch_update(Ordering::AcqRel, Ordering::Acquire, |alive| (alive < MOST).then_some(alive + 1)).ok()?;
-        let alive = Alive;
+        let alive = Alive::one()?;
         let shared = Arc::new(Shared::default());
         let own = shared.clone();
         std::thread::Builder::new()
