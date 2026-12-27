@@ -75,7 +75,8 @@ impl Pace {
     }
 }
 
-/// What a pass is asked for.
+/// What a pass is for. That it was asked for, or stopped, is written by
+/// `Desk`; the pass only writes how it went.
 #[derive(Clone, Debug, Default)]
 pub struct Ask {
     pub scope: Scope,
@@ -90,8 +91,12 @@ pub struct Ask {
 }
 
 pub enum Progress {
-    /// There was nothing to go on with.
+    /// The library has nothing left that is to go on by itself.
     NothingToResume,
+    /// It has, and it cannot go on now: the analyzer cannot work, or all of it
+    /// waits for tracks that cannot be reached. Nobody asked for it now, so
+    /// nobody is told.
+    NotNow,
     /// The analyzer is off.
     Skipped,
     Cancelled,
@@ -191,8 +196,6 @@ struct Going<'a> {
     /// Failures of the analyzer in a row, and what it said of the last.
     strikes: usize,
     struck: String,
-    /// The listener's stop is written down.
-    paused: bool,
     rounds: Rounds,
 }
 
@@ -235,7 +238,7 @@ impl Job {
         self.events.try_iter().collect()
     }
 
-    /// Stops it, with what was heard kept. It waits for the listener.
+    /// Stops it for the listener, with what was heard kept.
     pub fn cancel(&self) {
         self.halt.raise(By::Listener);
     }
@@ -306,17 +309,14 @@ impl Pass {
             Ok(library) => library,
             Err(error) => return Progress::Failed(error.to_string()),
         };
-        let asked = if self.ask.resume {
-            self.left(&library)
+        let scope = if self.ask.resume {
+            match self.left(&library) {
+                Ok(Ok(scope)) => scope,
+                Ok(Err(nothing)) => return nothing,
+                Err(error) => return Progress::Failed(unusable(&error)),
+            }
         } else {
-            // Before anything else, so that it is still wanted if Chilpa is
-            // closed or the analyzer cannot work.
-            keep(|| library.ask_sonic_pass(&self.ask.scope)).map(|()| Some(self.ask.scope.clone()))
-        };
-        let scope = match asked {
-            Ok(Some(scope)) => scope,
-            Ok(None) => return Progress::NothingToResume,
-            Err(error) => return Progress::Failed(unusable(&error)),
+            self.ask.scope.clone()
         };
         let said = self.prepare(&library, &scope);
         let noted = match &said {
@@ -324,8 +324,6 @@ impl Pass {
             Progress::Away { away, .. } => keep(|| library.leave_sonic_pass(&scope, *away)),
             _ => Ok(()),
         };
-        // However it ended: they stopped everything that was asked for.
-        let noted = noted.and(if self.halt.by() == By::Listener { keep(|| library.pause_sonic_passes()) } else { Ok(()) });
         if let Err(error) = noted {
             eprintln!("chilpa-sonic: how the pass ended was not written: {error}");
         }
@@ -334,22 +332,23 @@ impl Pass {
 
     /// What was asked for and did not end, for a pass that goes on. The moods
     /// a library has none of yet are worked out first: that needs no
-    /// analyzer.
-    fn left(&self, library: &Library) -> rusqlite::Result<Option<Scope>> {
+    /// analyzer. With nothing to go on with, says whether there is any.
+    fn left(&self, library: &Library) -> rusqlite::Result<Result<Scope, Progress>> {
         match moods::settle_first(library) {
             Ok(true) => self.say(Progress::Moods),
             Ok(false) => {}
             Err(error) => eprintln!("chilpa-sonic: the first moods were not worked out: {error}"),
         }
-        Ok(library.sonic_passes()?.into_iter().find(|asked| !asked.paused && !self.ask.skip.contains(&asked.scope)).map(|asked| asked.scope))
+        let left: Vec<Scope> = library.sonic_passes()?.into_iter().filter(|asked| !asked.paused).map(|asked| asked.scope).collect();
+        let nothing = if left.is_empty() { Progress::NothingToResume } else { Progress::NotNow };
+        Ok(left.into_iter().find(|scope| !self.ask.skip.contains(scope)).ok_or(nothing))
     }
 
     fn prepare(&self, library: &Library, scope: &Scope) -> Progress {
         let status = match self.answers() {
             Ok(status) if status.readiness.is_ready() => status,
             Err(Stop::Cancelled) => return Progress::Cancelled,
-            // Nobody asked for this pass now, so nobody is told it cannot be.
-            _ if self.ask.resume => return Progress::NothingToResume,
+            _ if self.ask.resume => return Progress::NotNow,
             Ok(status) if status.readiness == Readiness::Off => return Progress::Skipped,
             Ok(status) => return Progress::Failed(status.readiness.reason()),
             Err(Stop::Because(reason) | Stop::Library(reason)) => return Progress::Failed(reason),
@@ -371,7 +370,7 @@ impl Pass {
         self.say(Progress::Counted { total });
         let mut going = Going {
             library, run, scope, model, line, tally: Tally::default(), total, turns: 0, refused: None,
-            done: 0, analyzed: 0, failed: 0, away: 0, strikes: 0, struck: String::new(), paused: false,
+            done: 0, analyzed: 0, failed: 0, away: 0, strikes: 0, struck: String::new(),
             rounds: Rounds { heard: 0, ended: Instant::now(), took: Duration::ZERO, stale: true },
         };
         // What was heard before this pass may have no moods yet.
@@ -405,7 +404,6 @@ impl Pass {
     fn conduct(&self, going: &mut Going, helpers: usize, give: &Sender<Waiting>, brought: &Receiver<(Waiting, Outcome)>) -> Option<Stop> {
         let mut stop: Option<Stop> = None;
         loop {
-            self.note_stop(going);
             while stop.is_none() {
                 if self.cancelled() {
                     stop = Some(Stop::Cancelled);
@@ -455,18 +453,6 @@ impl Pass {
             if stop.is_none() && going.rounds.due(Instant::now()) {
                 self.round(going);
             }
-        }
-    }
-
-    /// Writes down that the listener stopped it as soon as that is seen: what
-    /// the helpers are at may take longer than Chilpa waits to close.
-    fn note_stop(&self, going: &mut Going) {
-        if going.paused || self.halt.by() != By::Listener {
-            return;
-        }
-        match keep(|| going.library.pause_sonic_passes()) {
-            Ok(()) => going.paused = true,
-            Err(error) => eprintln!("chilpa-sonic: that the pass was stopped was not written: {error}"),
         }
     }
 
@@ -708,7 +694,7 @@ impl Pass {
 }
 
 /// Does something with the library, and once more when it could not.
-fn keep<T>(mut work: impl FnMut() -> rusqlite::Result<T>) -> rusqlite::Result<T> {
+pub(crate) fn keep<T>(mut work: impl FnMut() -> rusqlite::Result<T>) -> rusqlite::Result<T> {
     match work() {
         Err(error) if error.sqlite_error().is_some() => {
             eprintln!("chilpa-sonic: the library could not be used, trying once more: {error}");
@@ -723,7 +709,7 @@ fn unwritten(error: &rusqlite::Error) -> Stop {
     Stop::Library(unusable(error))
 }
 
-fn unusable(error: &rusqlite::Error) -> String {
+pub(crate) fn unusable(error: &rusqlite::Error) -> String {
     chilpa_i18n::t_args("The library could not be written: {}", &[&error.to_string()])
 }
 

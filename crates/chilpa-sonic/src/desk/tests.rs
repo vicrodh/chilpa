@@ -21,7 +21,7 @@ pub(super) fn hears() -> Fake {
 }
 
 /// Nobody comes back from there.
-fn away() -> Fake {
+pub(super) fn away() -> Fake {
     let away = hears();
     *away.away.lock().unwrap() = usize::MAX;
     away
@@ -51,6 +51,17 @@ pub(super) fn follow(desk: &mut Desk, path: &Path, until: impl Fn(&Desk) -> bool
     ended
 }
 
+/// Has the next one begin, once what was asked for is written.
+pub(super) fn begin(desk: &mut Desk, start: impl FnOnce(Ask) -> Job) {
+    let limit = Instant::now() + Duration::from_secs(20);
+    let mut start = Some(start);
+    while !desk.is_open() {
+        assert!(Instant::now() < limit, "it never began: {:?}", desk.doing());
+        desk.advance(true, |ask| start.take().unwrap()(ask));
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 pub(super) fn standing(path: &Path) -> State {
     progress(&Library::open(path).unwrap()).unwrap().state
 }
@@ -62,9 +73,9 @@ pub(super) fn hearing() -> (tempfile::TempDir, PathBuf, Desk, std::sync::mpsc::S
     let path = library(folder.path(), 9);
     let (analyzer, waiting, go) = gated(3);
     let mut desk = Desk::default();
-    assert!(desk.ask(Scope::default()));
+    assert!(desk.ask(&path, Scope::default()));
     assert_eq!(desk.doing(), Doing::Preparing { asked: true });
-    desk.advance(true, start(&path, analyzer));
+    begin(&mut desk, start(&path, analyzer));
     waiting.recv_timeout(Duration::from_secs(20)).unwrap();
     desk.advance(true, |_| unreachable!());
     assert_eq!(desk.doing(), Doing::Hearing);
@@ -75,7 +86,7 @@ pub(super) fn hearing() -> (tempfile::TempDir, PathBuf, Desk, std::sync::mpsc::S
 #[test]
 fn a_folder_just_added_goes_first_and_the_library_goes_on_after_it() {
     let (folder, path, mut desk, go) = hearing();
-    assert!(!desk.ask(Scope::default()), "one is going already");
+    assert!(!desk.ask(&path, Scope::default()), "one is going already");
     let added = folder.path().join("m");
     desk.add_folder(added.to_str().unwrap());
     assert_eq!(desk.next_folder(false), None, "a scan or another tempo analysis runs");
@@ -94,7 +105,7 @@ fn a_folder_just_added_goes_first_and_the_library_goes_on_after_it() {
     // One file of the library is not in that folder.
     std::fs::write(folder.path().join("9.flac"), b"").unwrap();
     Library::open(&path).unwrap().connection().execute("UPDATE tracks SET external_id = ?1 WHERE id = 9", [folder.path().join("9.flac").to_str().unwrap()]).unwrap();
-    desk.follow(under(&added));
+    desk.follow(&path, under(&added));
     assert_eq!(desk.doing(), Doing::Preparing { asked: true });
     let ended = follow(&mut desk, &path, |_| false);
     assert_eq!(ended, ["done 4", "done 1"], "the folder, and then the rest of the library");
@@ -120,7 +131,7 @@ fn one_that_goes_on_by_itself_gives_way_to_what_the_listener_asks() {
     desk.advance(true, start(&path, away()));
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(desk.doing(), Doing::Preparing { asked: false });
-    assert!(desk.ask(Scope { folder: None, only_played: true }));
+    assert!(desk.ask(&path, Scope { folder: None, only_played: true }));
     assert_eq!(desk.doing(), Doing::Preparing { asked: true });
     assert_eq!(follow(&mut desk, &path, |_| false), ["done 0", "done 5"], "what was asked, and then what was left");
     assert!(library.sonic_passes().unwrap().is_empty());
@@ -142,7 +153,7 @@ fn what_the_listener_stops_waits_for_them_even_before_its_turn() {
     library.ask_sonic_pass(&under(folder.path())).unwrap();
     desk.go_on();
     desk.advance(true, start(&path, away()));
-    assert!(desk.ask(Scope::default()));
+    assert!(desk.ask(&path, Scope::default()));
     desk.cancel(&path);
     assert_eq!(desk.doing(), NOTHING);
     assert_eq!(follow(&mut desk, &path, |_| false), ["cancelled"], "it is told once");

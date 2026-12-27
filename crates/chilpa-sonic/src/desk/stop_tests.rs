@@ -1,11 +1,13 @@
 //! What a stop stops.
 
-use super::tests::{follow, hearing, standing, two_folders, NOTHING};
+use super::tests::{away, begin, follow, hearing, hears, standing, start, two_folders, NOTHING};
 use super::*;
-use crate::job::tests::{analyzed, numbers};
+use crate::job::tests::{analyzed, library, numbers, sound};
 use crate::State;
 use chilpa_library::Library;
 use std::path::Path;
+use std::time::Duration;
+
 /// Chilpa opens again: nothing begins, and everything waits for the listener.
 fn nothing_goes_on(path: &Path) {
     let runs = numbers(path, "SELECT count(*) FROM analysis_runs");
@@ -78,11 +80,60 @@ fn a_stop_is_of_everything_that_was_to_go_on() {
     let mut desk = Desk::default();
     desk.go_on();
     desk.cancel(&path);
-    assert!(desk.ask(Scope::default()));
+    assert!(desk.ask(&path, Scope::default()));
     assert_eq!(follow(&mut desk, &path, |_| false), ["done 8"]);
-    // And with nothing going on there is nothing to stop.
+    // And one that only the library knows of is stopped as well.
     Library::open(&path).unwrap().ask_sonic_pass(&Scope::default()).unwrap();
     desk.cancel(&path);
     drop(desk);
-    assert_eq!(numbers(&path, "SELECT paused FROM sonic_passes"), [0]);
+    assert_eq!(numbers(&path, "SELECT paused FROM sonic_passes"), [1]);
+}
+
+/// N11: an analyzer that is not back yet, and the listener changes their mind.
+#[test]
+fn stopped_while_it_is_prepared_it_waits_for_the_listener() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = library(folder.path(), 5);
+    let mut desk = Desk::default();
+    assert!(desk.ask(&path, Scope::default()));
+    begin(&mut desk, start(&path, away()));
+    std::thread::sleep(Duration::from_millis(300));
+    desk.cancel(&path);
+    assert_eq!(follow(&mut desk, &path, |_| false), ["cancelled"]);
+    drop(desk);
+    nothing_goes_on(&path);
+    assert!(analyzed(&path).is_empty());
+}
+
+#[test]
+fn a_stop_is_written_before_a_read_that_takes_longer_than_closing_waits() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = library(folder.path(), 3);
+    let (reached, waiting) = std::sync::mpsc::channel();
+    let reached = std::sync::Mutex::new(reached);
+    let mut desk = Desk::default();
+    assert!(desk.ask(&path, Scope::default()));
+    begin(&mut desk, |ask| Job::start(path.clone(), ask, hears(), move |file: &Path| {
+        let _ = reached.lock().unwrap().send(());
+        std::thread::sleep(crate::job::LEAVE * 3);
+        sound(file)
+    }));
+    waiting.recv_timeout(Duration::from_secs(20)).unwrap();
+    desk.cancel(&path);
+    drop(desk);
+    nothing_goes_on(&path);
+}
+
+/// Its turn never comes: what was stopped is in the middle of a read.
+#[test]
+fn asked_for_right_before_chilpa_closes_it_goes_on_when_it_opens() {
+    let (_folder, path, mut desk, go) = hearing();
+    desk.cancel(&path);
+    assert!(desk.ask(&path, Scope::default()));
+    go.send(()).unwrap();
+    drop(desk);
+    let mut desk = Desk::default();
+    desk.go_on();
+    assert_eq!(follow(&mut desk, &path, |_| false).len(), 1);
+    assert_eq!((analyzed(&path).len(), standing(&path)), (9, State::Finished));
 }

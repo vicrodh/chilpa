@@ -48,17 +48,10 @@ pub(crate) struct Moods {
     revision: Arc<AtomicU64>,
 }
 
-impl Moods {
-    /// Whether there is one the listener would have to stop first.
-    pub(crate) fn busy(&self) -> bool {
-        matches!(self.desk.doing(), Doing::Hearing | Doing::Preparing { asked: true })
-    }
-}
-
 impl Chilpa {
     /// Has Mood hear the local tracks it has not, without the tempo analysis.
     pub fn start_mood_analysis(&mut self) {
-        if self.analysis.is_some() || self.moods.busy() {
+        if self.analysis.is_some() || self.moods.desk.busy() {
             self.now.error = chilpa_i18n::t("an analysis is already running");
             return;
         }
@@ -71,14 +64,14 @@ impl Chilpa {
             return;
         }
         self.analysis_status = Default::default();
-        self.moods.desk.ask(Scope::default());
+        self.moods.desk.ask(&Library::default_path(), Scope::default());
         self.advance_moods();
     }
 
     /// The same under one folder, or whole, after the tempo analysis of it.
     pub(crate) fn follow_with_moods(&mut self, folder: Option<String>) {
         if self.natives.is_native(ANALYZER) {
-            self.moods.desk.follow(Scope { folder, ..Scope::default() });
+            self.moods.desk.follow(&Library::default_path(), Scope { folder, ..Scope::default() });
         }
     }
 
@@ -116,7 +109,7 @@ impl Chilpa {
                     self.moods.revision.fetch_add(1, Ordering::Relaxed);
                     continue;
                 }
-                Progress::NothingToResume => continue,
+                Progress::NothingToResume | Progress::NotNow => continue,
                 Progress::Skipped => chilpa_i18n::t("Mood is off. Enable it in Mood models."),
                 Progress::Cancelled => chilpa_i18n::t("Mood analysis cancelled."),
                 Progress::Done { analyzed, failed } => {
@@ -166,7 +159,7 @@ impl Chilpa {
     /// What the listener changes of the moods, to be done on a thread that
     /// may wait.
     pub fn mood_editor(&self) -> MoodEditor {
-        MoodEditor { path: Library::default_path(), revision: self.moods.revision.clone(), hearing: self.moods.desk.is_open() }
+        MoodEditor { path: Library::default_path(), revision: self.moods.revision.clone(), hearing: self.moods.desk.is_open() || self.moods.desk.busy() }
     }
 }
 
@@ -188,7 +181,7 @@ impl MoodModels {
 pub struct MoodEditor {
     path: PathBuf,
     revision: Arc<AtomicU64>,
-    /// A pass was running when this was asked for.
+    /// A pass was running, or about to, when this was asked for.
     hearing: bool,
 }
 

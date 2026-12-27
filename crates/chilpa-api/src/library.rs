@@ -122,7 +122,7 @@ impl Chilpa {
 
     /// The same, only for what is missing under `folder` when one is given.
     pub(crate) fn start_analysis_under(&mut self, folder: Option<String>) {
-        if self.analysis.is_some() || self.moods.busy() {
+        if self.analysis.is_some() || self.moods.desk.busy() {
             self.now.error = chilpa_i18n::t("an analysis is already running");
             return;
         }
@@ -271,7 +271,7 @@ impl Chilpa {
     pub(crate) fn library_maintenance(&mut self, key: &str) -> Option<String> {
         match key {
             "library.mood.generate" => {
-                if self.analysis.is_none() && self.moods.busy() {
+                if self.analysis.is_none() && self.moods.desk.busy() {
                     self.cancel_analysis();
                     Some(String::new())
                 } else if self.analysis.is_some() {

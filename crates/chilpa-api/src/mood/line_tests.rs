@@ -6,6 +6,7 @@ use chilpa_library::store::sonic::{Model, ANALYZER, VECTOR_LENGTH};
 use chilpa_library::Library;
 use chilpa_sonic::{Analyzer, Fault, Job, Scope};
 use serde_json::{json, Value};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 /// An analyzer that hears nothing until it is let go.
@@ -49,9 +50,20 @@ fn folders(names: &[&str]) -> Vec<Option<String>> {
     names.iter().map(|name| Some((*name).to_string())).collect()
 }
 
+/// Has the next pass begin with this analyzer and not with the plugin.
+fn begin(api: &mut Chilpa, analyzer: impl Analyzer + 'static, excerpt: fn(&Path) -> Option<(Vec<f32>, u32)>) {
+    let limit = Instant::now() + Duration::from_secs(20);
+    let mut analyzer = Some(analyzer);
+    while !api.moods.desk.is_open() {
+        assert!(Instant::now() < limit);
+        api.moods.desk.advance(true, |ask| Job::start(Library::default_path(), ask, analyzer.take().unwrap(), excerpt));
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 fn hearing(api: &mut Chilpa, analyzer: Slow) {
-    assert!(api.moods.desk.ask(Scope::default()));
-    api.moods.desk.advance(true, |ask| Job::start(Library::default_path(), ask, analyzer, |_| Some((vec![0.1; 10], 8_000))));
+    assert!(api.moods.desk.ask(&Library::default_path(), Scope::default()));
+    begin(api, analyzer, |_| Some((vec![0.1; 10], 8_000)));
 }
 
 /// Finding 4.
@@ -132,7 +144,7 @@ impl Analyzer for Idle {
 
 /// A pass over a file that is not there, that the facade is told of.
 fn waits_for_a_file(api: &mut Chilpa) {
-    api.moods.desk.advance(true, |ask| Job::start(Library::default_path(), ask, Idle, |_| None));
+    begin(api, Idle, |_| None);
     until(api, "it waits for the file", |api| api.moods.desk.doing() == chilpa_sonic::Doing::Nothing);
 }
 
@@ -143,7 +155,7 @@ fn a_file_that_cannot_be_reached_is_told_of_and_waited_for() {
     if !in_own_profile("mood::line_tests::a_file_that_cannot_be_reached_is_told_of_and_waited_for") { return }
     track(&Library::open(&Library::default_path()).unwrap(), 1);
     let mut api = Chilpa::new();
-    assert!(api.moods.desk.ask(Scope::default()));
+    assert!(api.moods.desk.ask(&Library::default_path(), Scope::default()));
     waits_for_a_file(&mut api);
     assert_eq!(api.analysis_status().last, "1 track cannot be reached now. Moods goes on when it is.");
     assert!(!api.analysis_status().running);
@@ -177,6 +189,24 @@ fn stopping_the_analysis_of_a_folder_stops_the_moods_as_well() {
     api.cancel_analysis();
     drop(go);
     until(&mut api, "both", |api| api.analysis.is_none() && !api.moods.desk.is_open());
+    drop(api);
+    let left: Vec<bool> = library.sonic_passes().unwrap().into_iter().map(|asked| asked.paused).collect();
+    assert_eq!(left, [true], "it waits for the listener");
+}
+
+/// B1: the pass waits for a disk, and only the library knows of it.
+#[test]
+fn stopping_the_tempo_stops_the_moods_that_wait_for_a_disk() {
+    if !in_own_profile("mood::line_tests::stopping_the_tempo_stops_the_moods_that_wait_for_a_disk") { return }
+    let library = Library::open(&Library::default_path()).unwrap();
+    track(&library, 1);
+    let mut api = Chilpa::new();
+    assert!(api.moods.desk.ask(&Library::default_path(), Scope::default()));
+    waits_for_a_file(&mut api);
+    api.start_analysis();
+    assert!(api.analysis.is_some(), "{}", api.now.error);
+    api.cancel_analysis();
+    until(&mut api, "the tempo", |api| api.analysis.is_none());
     drop(api);
     let left: Vec<bool> = library.sonic_passes().unwrap().into_iter().map(|asked| asked.paused).collect();
     assert_eq!(left, [true], "it waits for the listener");

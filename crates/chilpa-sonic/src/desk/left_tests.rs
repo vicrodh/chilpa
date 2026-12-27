@@ -1,6 +1,6 @@
 //! What goes on after a pass that waits for a disk.
 
-use super::tests::{hears, standing, two_folders, NOTHING};
+use super::tests::{begin, hears, standing, two_folders, NOTHING};
 use super::*;
 use crate::job::left_tests::{reads, scan};
 use crate::job::tests::{analyzed, library};
@@ -8,7 +8,7 @@ use crate::State;
 use std::path::Path;
 
 /// Follows it with files that may not be there.
-fn ends(desk: &mut Desk, path: &Path) -> Vec<String> {
+pub(super) fn ends(desk: &mut Desk, path: &Path) -> Vec<String> {
     let limit = std::time::Instant::now() + std::time::Duration::from_secs(30);
     let mut ended = Vec::new();
     while desk.doing() != NOTHING || desk.is_open() {
@@ -58,9 +58,9 @@ fn a_scan_that_ends_during_a_pass_is_not_missed() {
     let (go, gate) = std::sync::mpsc::channel::<()>();
     let (began, gate) = (std::sync::Mutex::new(began), std::sync::Mutex::new(gate));
     let mut desk = Desk::default();
-    assert!(desk.ask(Scope::default()));
+    assert!(desk.ask(&path, Scope::default()));
     std::fs::rename(&there, &gone).unwrap();
-    desk.advance(true, |ask| Job::start(path.clone(), ask, hears(), move |file: &Path| {
+    begin(&mut desk, |ask| Job::start(path.clone(), ask, hears(), move |file: &Path| {
         let read = reads(file);
         if file.ends_with("4.flac") {
             // It was not there, and by the time that is known it is.
@@ -91,7 +91,7 @@ fn what_waits_is_tried_again_when_the_listener_asks_and_when_chilpa_opens() {
     std::fs::rename(&there, &gone).unwrap();
     let mut desk = Desk::default();
     for _ in 0..2 {
-        assert!(desk.ask(Scope::default()));
+        assert!(desk.ask(&path, Scope::default()));
         assert_eq!(ends(&mut desk, &path), ["away 0 4"]);
     }
     std::fs::rename(&gone, &there).unwrap();

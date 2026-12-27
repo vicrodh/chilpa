@@ -204,6 +204,7 @@ fn an_analyzer_that_keeps_changing_its_version_ends_the_pass() {
         (inside.waiting[0], End::Heard(inside.version))
     });
     let reason = chilpa_i18n::t("The Mood plugin keeps changing its model. Analyze again later.");
+    asked(&path, &Scope::default());
     assert_eq!(ending(&faster(&path, &stage)), format!("failed {reason}"));
     assert!(stage.state.lock().unwrap().turns <= 4);
     assert_eq!(progress(&Library::open(&path).unwrap()).unwrap().reason, reason);

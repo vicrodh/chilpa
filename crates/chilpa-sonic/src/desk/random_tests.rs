@@ -14,10 +14,14 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-struct Random(u64);
+pub(super) struct Random(u64);
 
 impl Random {
-    fn below(&mut self, limit: u64) -> u64 {
+    pub(super) fn new(seed: u64) -> Self {
+        Self(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15))
+    }
+
+    pub(super) fn below(&mut self, limit: u64) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -49,7 +53,7 @@ impl World {
         (7..=12).for_each(|id| add(&path, &folder.join("n"), id));
         let library = Mutex::new(Library::open_existing(&path).unwrap());
         Arc::new(Self {
-            folder: folder.into(), path, library, random: Mutex::new(Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15))),
+            folder: folder.into(), path, library, random: Mutex::new(Random::new(seed)),
             calm: AtomicBool::new(false), scanned: AtomicBool::new(false), version: AtomicI64::new(1),
         })
     }
@@ -183,7 +187,6 @@ impl Story {
 
     /// Stops it, and nothing begins when Chilpa opens again.
     fn stop(&mut self) {
-        let running = self.desk.is_open();
         self.desk.cancel(&self.world.path);
         if self.world.below(2) == 0 {
             let limit = Instant::now() + Duration::from_secs(30);
@@ -197,7 +200,11 @@ impl Story {
         let runs = self.world.runs();
         self.desk.go_on();
         self.until_still();
-        if running && self.world.runs() != runs {
+        let asked = self.world.asked();
+        if asked.iter().any(|(_, paused)| !paused) {
+            self.bad.push(format!("it was stopped and is not paused: {asked:?}, {:?}", self.log));
+        }
+        if self.world.runs() != runs {
             self.bad.push(format!("it was stopped and began by itself: {:?}", self.log));
         }
     }
@@ -221,7 +228,7 @@ impl Story {
             }
             2 => {
                 self.log.push(format!("ask {:?}", scope.folder));
-                self.desk.ask(scope);
+                self.desk.ask(&self.world.path, scope);
             }
             3 => {
                 let folder = self.world.folder.join(FOLDERS[self.world.below(2) as usize]);
@@ -237,7 +244,7 @@ impl Story {
                     self.log.push("stop its tempo".into());
                     self.stop();
                 } else {
-                    self.desk.follow(under(&folder));
+                    self.desk.follow(&self.world.path, under(&folder));
                 }
             }
             _ => {}
@@ -255,7 +262,7 @@ fn whatever_happens_no_track_is_left_out_and_nothing_stopped_goes_on() {
         let folder = tempfile::tempdir().unwrap();
         let world = World::new(folder.path(), seed);
         let mut story = Story { world: world.clone(), desk: Desk::default(), asked: Vec::new(), log: vec![format!("seed {seed}")], bad: Vec::new() };
-        assert!(story.desk.ask(Scope::default()));
+        assert!(story.desk.ask(&world.path, Scope::default()));
         story.desk.set_pace(if seed % 2 == 0 { Pace::Faster } else { Pace::Quiet });
         for _ in 0..200 {
             story.look(true);
@@ -280,7 +287,7 @@ fn whatever_happens_no_track_is_left_out_and_nothing_stopped_goes_on() {
         // And the listener asks, for what they had stopped and for the ones
         // that failed once.
         for _ in 0..2 {
-            assert!(story.desk.ask(Scope::default()));
+            assert!(story.desk.ask(&world.path, Scope::default()));
             story.until_still();
         }
         let version = world.version.load(Ordering::SeqCst);

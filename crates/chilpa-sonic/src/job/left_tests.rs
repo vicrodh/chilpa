@@ -25,6 +25,7 @@ pub(crate) fn reads(file: &Path) -> Option<(Vec<f32>, u32)> {
 }
 
 fn asks(path: &Path, analyzer: Fake) -> Job {
+    asked(path, &Scope::default());
     Job::start(path.to_path_buf(), Ask::default(), analyzer, reads)
 }
 

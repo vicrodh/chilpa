@@ -154,7 +154,13 @@ pub(crate) fn add(path: &Path, folder: &Path, id: i64) {
         params![id, local, file.to_str().unwrap(), format!("Track {id}"), format!("Artist {id}")]).unwrap();
 }
 
+/// Writes down that a pass was asked for, as `Desk` does before it begins.
+pub(crate) fn asked(path: &Path, scope: &Scope) {
+    Library::open_existing(path).unwrap().ask_sonic_pass(scope).unwrap();
+}
+
 pub(crate) fn start(path: &Path, analyzer: Fake) -> Job {
+    asked(path, &Scope::default());
     Job::start(path.to_path_buf(), Ask::default(), analyzer, sound)
 }
 
@@ -179,6 +185,7 @@ pub(crate) fn ending(job: &Job) -> String {
         Some(Progress::Cancelled) => "cancelled".into(),
         Some(Progress::Skipped) => "skipped".into(),
         Some(Progress::NothingToResume) => "nothing".into(),
+        Some(Progress::NotNow) => "not now".into(),
         _ => "no ending".into(),
     }
 }
@@ -657,6 +664,7 @@ fn a_stopped_pass_waits_for_the_listener_and_a_closed_one_goes_on_by_itself() {
     let stop = |how: fn(Job)| {
         let (analyzer, waiting, go) = gated(3);
         let ask = Ask { scope: Scope { folder: Some(folder.path().join("m").to_str().unwrap().into()), only_played: false }, ..Ask::default() };
+        asked(&path, &ask.scope);
         let job = Job::start(path.clone(), ask, analyzer, sound);
         waiting.recv_timeout(Duration::from_secs(20)).unwrap();
         std::thread::spawn(move || {
@@ -669,6 +677,8 @@ fn a_stopped_pass_waits_for_the_listener_and_a_closed_one_goes_on_by_itself() {
         job.cancel();
         assert_eq!(ending(&job), "cancelled");
     });
+    // As `Desk` does.
+    Library::open(&path).unwrap().pause_sonic_passes().unwrap();
     assert_eq!(analyzed(&path).len(), 4, "what was done stays");
     assert_eq!((ending(&resume()), state()), ("nothing".into(), State::Paused));
     stop(drop);
@@ -700,14 +710,14 @@ fn resuming_says_nothing_when_the_analyzer_cannot_work() {
     Library::open(&path).unwrap().ask_sonic_pass(&Scope::default()).unwrap();
     let off = fake(|_, _| Answer::Hears);
     off.off.store(true, Ordering::SeqCst);
-    assert_eq!(ending(&Job::start(path.clone(), Ask { resume: true, ..Ask::default() }, off, sound)), "nothing");
+    assert_eq!(ending(&Job::start(path.clone(), Ask { resume: true, ..Ask::default() }, off, sound)), "not now");
     struct Disabled;
     impl Analyzer for Disabled {
         fn call(&self, _: &str, _: Value, _: Duration) -> Result<Value, Fault> {
             Ok(json!({"enabled": false, "ready": false}))
         }
     }
-    assert_eq!(ending(&Job::start(path.clone(), Ask { resume: true, ..Ask::default() }, Disabled, sound)), "nothing");
+    assert_eq!(ending(&Job::start(path.clone(), Ask { resume: true, ..Ask::default() }, Disabled, sound)), "not now");
     assert_eq!(ending(&Job::start(path, Ask::default(), Disabled, sound)), "skipped");
 }
 

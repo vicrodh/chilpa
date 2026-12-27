@@ -15,6 +15,7 @@ pub(super) fn state(path: &Path) -> State {
 /// Stops a pass at its fourth track, as Chilpa does when it closes.
 pub(super) fn closed_at_four(path: &Path, scope: Scope) {
     let (analyzer, waiting, go) = gated(3);
+    asked(path, &scope);
     let job = Job::start(path.to_path_buf(), Ask { scope, ..Ask::default() }, analyzer, sound);
     waiting.recv_timeout(Duration::from_secs(20)).unwrap();
     std::thread::spawn(move || {
@@ -22,22 +23,6 @@ pub(super) fn closed_at_four(path: &Path, scope: Scope) {
         go.send(()).unwrap();
     });
     drop(job);
-}
-
-/// N11: an analyzer that is not back yet, and the listener changes their mind.
-#[test]
-fn a_pass_cancelled_while_it_is_prepared_waits_for_the_listener() {
-    let folder = tempfile::tempdir().unwrap();
-    let path = library(folder.path(), 5);
-    closed_at_four(&path, Scope::default());
-    let away = fake(|_, _| Answer::Hears);
-    *away.away.lock().unwrap() = usize::MAX;
-    let job = Job::start(path.clone(), Ask::default(), away, sound);
-    std::thread::sleep(Duration::from_millis(300));
-    job.cancel();
-    assert_eq!(ending(&job), "cancelled");
-    assert_eq!(ending(&resume(&path)), "nothing", "it starts by itself");
-    assert_eq!((state(&path), analyzed(&path).len()), (State::Paused, 4));
 }
 
 /// N10: the whole library was left in the middle, and a folder ended since.
