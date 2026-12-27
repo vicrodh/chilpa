@@ -4,6 +4,7 @@
 //!
 //! This crate has no Qt dependency and does not know about `Chilpa`.
 
+mod asked;
 mod chosen;
 pub mod command;
 pub mod document;
@@ -20,6 +21,7 @@ pub mod words;
 #[cfg(test)]
 mod tests;
 
+pub use asked::{use_items, Answer, Asked, Asker, OpenMix, Post};
 pub use chosen::chosen;
 pub use command::Host;
 pub use document::{Now, Shown, Sources};

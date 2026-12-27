@@ -701,7 +701,7 @@ pub struct Chilpa {
     shuffle: bool,
     repeat: Repeat,
     /// The random mix of a collection the window has open.
-    collection_mix: playlists::OpenMix,
+    collection_mix: chilpa_mixtapes::OpenMix<Self>,
     /// The queue is walked in the mix's order.
     mix: bool,
     /// The queue goes on by itself when it runs out (`infinite`).

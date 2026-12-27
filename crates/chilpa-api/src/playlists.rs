@@ -5,7 +5,6 @@ use chilpa_plugin::messages;
 
 mod mixtapes;
 mod smart;
-pub(crate) use mixtapes::OpenMix;
 pub use mixtapes::Post;
 pub use smart::smart_list_editor_json;
 

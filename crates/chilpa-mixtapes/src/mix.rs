@@ -3,6 +3,7 @@
 
 use chilpa_collate::natural_folded;
 use chilpa_library::is_various;
+use chilpa_library::store::shuffle_facts::ShuffleTrack;
 use chilpa_models::inside::container_of;
 use rand::seq::{IndexedRandom, SliceRandom};
 use std::cmp::Ordering;
@@ -39,6 +40,21 @@ pub struct Song {
     /// Its record's id for whoever keeps it: the library's are above zero
     /// and those of a source's memory below.
     pub record: i64,
+}
+
+impl Song {
+    /// One track by what its source said of it and what the library keeps of
+    /// it: its name, its artist and its length by the library, and its record
+    /// by its source.
+    pub fn known(path: String, said: Option<Song>, kept: Option<ShuffleTrack>) -> Self {
+        let (said, kept) = (said.unwrap_or_default(), kept.unwrap_or_default());
+        let known = |kept: String, said: String| if kept.is_empty() { said } else { kept };
+        let record = if said.record != 0 { said.record } else { kept.album_id.unwrap_or_default() };
+        Song { path, title: known(kept.title, said.title), artist: known(kept.artist, said.artist), album: said.album, record,
+            work: kept.work.unwrap_or_default(), composers: kept.composers,
+            length_ms: if kept.duration_ms != 0 { kept.duration_ms } else { said.length_ms },
+            explicit: kept.explicit.unwrap_or(said.explicit) }
+    }
 }
 
 /// Each song once: of the tracks that are the same song, any one of them.

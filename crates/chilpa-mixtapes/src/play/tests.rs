@@ -1,7 +1,9 @@
 use super::*;
+use crate::asked::{Asked, OpenMix};
 use crate::model::{Kind, Origin};
 use rand::rngs::StdRng;
 use rand::SeedableRng;
+use std::sync::{Arc, Weak};
 
 /// A queue that keeps what it was told, in the order it was told, and to
 /// which the listener does things too.
@@ -16,6 +18,11 @@ pub(crate) struct Stand {
     /// How many times each queue awaits more.
     pub(crate) awaits: Vec<u64>,
     pub(crate) error: String,
+    pub(crate) mix: OpenMix<Stand>,
+    /// Held once here, and once more by whatever keeps the busy cursor.
+    pub(crate) busy: Arc<()>,
+    /// The questions sent, each held as long as it is not answered.
+    pub(crate) questions: Vec<(Asked<Stand>, Option<Weak<()>>)>,
 }
 
 impl Default for Stand {
@@ -23,6 +30,7 @@ impl Default for Stand {
         Self {
             did: Vec::new(), sifted: Vec::new(), refused: HashSet::new(), hidden: HashSet::new(), shuffles: false,
             now: Standing { queue: Some(1), wishes: 0, begun: 0, sound: Sound::Off }, awaits: Vec::new(), error: String::new(),
+            mix: OpenMix::default(), busy: Arc::default(), questions: Vec::new(),
         }
     }
 }

@@ -266,3 +266,14 @@ fn a_mix_of_a_size_that_is_offered_has_that_many() {
         }
     }
 }
+
+#[test]
+fn a_song_goes_by_the_library_and_its_record_by_its_source() {
+    let said = Song { path: "p".into(), title: "Said".into(), artist: "Ana".into(), album: "Record".into(), length_ms: 1_000, explicit: true, record: -3, ..Song::default() };
+    let kept = ShuffleTrack { id: 9, title: "Kept".into(), artist: String::new(), album_id: Some(7), composers: "Bea".into(), work: Some("Work".into()), duration_ms: 2_000, explicit: Some(false) };
+    let both = Song { path: "p".into(), title: "Kept".into(), artist: "Ana".into(), work: "Work".into(), composers: "Bea".into(), length_ms: 2_000, explicit: false, album: "Record".into(), record: -3 };
+    assert_eq!(Song::known("p".into(), Some(said.clone()), Some(kept.clone())), both);
+    assert_eq!(Song::known("p".into(), Some(said.clone()), None), said);
+    assert_eq!(Song::known("p".into(), None, Some(kept)), Song { artist: String::new(), album: String::new(), record: 7, ..both });
+    assert_eq!(Song::known("p".into(), None, None), Song { path: "p".into(), ..Song::default() });
+}
