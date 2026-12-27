@@ -168,6 +168,7 @@ fn asked(consent: &Consent) -> Value {
         "account": consent.asks.auth.as_ref().map(|auth| auth.host()),
         "notice": consent.notice,
         "package_bytes": consent.package,
+        "size": match consent.package + consent.models.unwrap_or(0) { 0 => String::new(), bytes => crate::words::size(bytes) },
         "models_bytes": consent.models,
         "replaces": consent.replaces,
         "changed": consent.changed,

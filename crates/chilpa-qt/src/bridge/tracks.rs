@@ -897,6 +897,10 @@ impl qobject::TrackListModel {
                 let (rows, ms) = chilpa_qt_smart_lists::entries(id, &self.rust().key.to_string());
                 (Rows::Loaded(rows), Some(ms))
             }
+            "mood" => {
+                let (rows, ms) = chilpa_qt_sonic::entries(id, &self.rust().key.to_string());
+                (Rows::Loaded(rows), Some(ms))
+            }
             "playlist" => {
                 let order = self.rust().order.to_string();
                 let ascending = self.rust().ascending;

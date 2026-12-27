@@ -1,0 +1,3 @@
+module app.chilpa.sonic
+singleton Moods 1.0 Moods.qml
+MoodPage 1.0 MoodPage.qml

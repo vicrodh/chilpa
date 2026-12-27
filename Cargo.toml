@@ -104,6 +104,7 @@ members = [
     "crates/chilpa-qt-blacklist",
     "crates/chilpa-qt-queues",
     "crates/chilpa-qt-smart-lists",
+    "crates/chilpa-qt-sonic",
     "crates/chilpa-qt-slop-lists",
     "crates/chilpa-qt-folders",
     "crates/chilpa-qt-gallery",
@@ -222,6 +223,7 @@ chilpa-qt-tags = { path = "crates/chilpa-qt-tags" }
 chilpa-qt-blacklist = { path = "crates/chilpa-qt-blacklist" }
 chilpa-qt-queues = { path = "crates/chilpa-qt-queues" }
 chilpa-qt-smart-lists = { path = "crates/chilpa-qt-smart-lists" }
+chilpa-qt-sonic = { path = "crates/chilpa-qt-sonic" }
 chilpa-qt-slop-lists = { path = "crates/chilpa-qt-slop-lists" }
 chilpa-qt-folders = { path = "crates/chilpa-qt-folders" }
 chilpa-qt-gallery = { path = "crates/chilpa-qt-gallery" }
@@ -350,6 +352,9 @@ opt-level = "s"
 opt-level = "s"
 
 [profile.release.package.chilpa-qt-smart-lists]
+opt-level = "s"
+
+[profile.release.package.chilpa-qt-sonic]
 opt-level = "s"
 
 [profile.release.package.chilpa-qt-sources]

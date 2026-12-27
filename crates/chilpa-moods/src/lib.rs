@@ -20,9 +20,11 @@ mod host;
 mod pace;
 mod prefs;
 mod run;
+mod settings;
 mod setup;
 pub mod shelf;
 mod will;
+mod words;
 mod work;
 
 pub use editor::Editor;
@@ -32,4 +34,6 @@ pub use pace::Meter;
 pub use prefs::{Prefs, Speed, Store, Tracks, ON, SPEED, SUGGEST_TAGS, TRACKS};
 pub use run::{Moods, Said};
 pub use setup::{Consent, Setup, State, Why};
+pub use settings::{Item, Kind, FORGET, GROUPS, INFINITE, PROGRESS};
 pub use will::{Click, Will};
+pub use words::{size, Line, Row};

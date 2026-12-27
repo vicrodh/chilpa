@@ -387,6 +387,7 @@ impl qobject::Player {
         }
         chilpa_qt_kit::bridge::queue_activity::publish(queue_busy);
         chilpa_qt_kit::bridge::prefs::publish();
+        chilpa_qt_sonic::bridge::moods::publish();
         chilpa_qt_folders::bridge::folders::sync(changed);
         let listening = app::with(|api| api.listening_revision());
         crate::registry::library(move |mut l| { l.as_mut().set_listening_rev(listening); l.as_mut().set_remote_rev(remote.0); l.set_remote_art_rev(remote.1); });

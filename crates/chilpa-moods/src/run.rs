@@ -17,6 +17,7 @@ use crate::pace::Meter;
 use crate::prefs::{Prefs, Speed, Store, Tracks};
 use crate::setup::{Setup, State};
 use crate::will::{Click, Will};
+use crate::words::{self, Line, Row};
 use crate::work::{pace, Task, Worker};
 use chilpa_library::Library;
 use chilpa_sonic::{Ask, Desk, Doing, Job, Progress, Standing};
@@ -405,17 +406,50 @@ impl Moods {
         self.board.seen().revision
     }
 
+    /// Somebody is looking, and is for a few seconds: what they see is read.
+    pub(crate) fn look(&mut self) {
+        self.asked_for = Some(Instant::now());
+    }
+
+    /// Whether a screen that shows Moods has to look again: it works, or what
+    /// was asked is not known yet.
+    pub fn unsettled(&self) -> bool {
+        let (waits, forgetting) = {
+            let seen = self.board.seen();
+            (seen.read.is_none() && !seen.unread, seen.forgetting)
+        };
+        waits || forgetting || self.face().working()
+    }
+
+    /// Bytes that "Remove what Moods learned" would free, once they are read.
+    pub(crate) fn bytes(&self) -> Option<u64> {
+        self.board.seen().read.as_ref().map(|read| read.bytes)
+    }
+
+    fn line(&self) -> Line {
+        let face = self.face();
+        let seen = self.board.seen();
+        words::line(&face, seen.read.as_ref().map(|read| &read.standing), seen.forgetting, &seen.trouble)
+    }
+
+    pub(crate) fn progress_row(&self) -> Row {
+        let (face, line) = (self.face(), self.line());
+        words::progress(&line, &face, self.board.seen().read.as_ref().map(|read| &read.standing))
+    }
+
     /// Everything the screens show of Moods but the moods themselves. Whoever
     /// asks is taken to be looking, for a few seconds.
     pub fn document(&mut self) -> Value {
-        self.asked_for = Some(Instant::now());
+        self.look();
         let face = self.face();
+        let line = self.line().document();
         let seen = self.board.seen();
         let read = seen.read.as_ref();
         let mut document = json!({
             "face": face.key(),
             "working": face.working(),
             "actions": face.actions(),
+            "line": line,
             "on": self.will.on() == Some(true),
             "forgetting": seen.forgetting,
             "trouble": seen.trouble,

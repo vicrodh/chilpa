@@ -138,6 +138,9 @@ msgstr "32 位元浮點數"
 msgid "5 hr"
 msgstr "5 小時"
 
+msgid "50 tracks each, from your own files"
+msgstr ""
+
 msgid "72 hours"
 msgstr "72 小時"
 
@@ -1317,7 +1320,7 @@ msgid "Block"
 msgstr "封鎖"
 
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
-msgstr "封鎖網路存取，包括外掛、線上封面、更新與 scrobbling。本機播放、快取內容與已安裝的心情模型仍可使用。演出者網路會被隱藏。"
+msgstr ""
 
 msgid "Block this album"
 msgstr "封鎖這張專輯"
@@ -1787,6 +1790,12 @@ msgstr "Chilpa 以 Flatpak/Snap 包裝，無法檢查主機音訊堆疊。若播
 
 msgid "Chilpa is up to date."
 msgstr "Chilpa 已是最新版本。"
+
+msgid "Chilpa listens to your files and groups them by feel. It starts with the {} tracks you've played, so the first mixes are ready in minutes. The rest joins while you keep listening."
+msgstr ""
+
+msgid "Chilpa listens to your files and groups them by feel. The first mixes are ready in minutes."
+msgstr ""
 
 msgid "Chilpa lyrics API"
 msgstr "Chilpa 歌詞 API"
@@ -2610,6 +2619,9 @@ msgstr "無法將佇列另存為播放清單，請再試一次。"
 msgid "Couldn't load the test tracks"
 msgstr "無法載入測試曲目"
 
+msgid "Couldn't load your moods."
+msgstr ""
+
 msgid "Count plays on the server"
 msgstr "在伺服器上計入播放次數"
 
@@ -2843,6 +2855,9 @@ msgstr "深色主題"
 
 msgid "Dark themes"
 msgstr "深色主題"
+
+msgid "Data"
+msgstr ""
 
 msgid "Date"
 msgstr "日期"
@@ -3206,6 +3221,9 @@ msgstr "下載並安裝"
 
 msgid "Download cancelled."
 msgstr "已取消下載。"
+
+msgid "Download its models from {}"
+msgstr ""
 
 msgid "Download track"
 msgstr "下載曲目"
@@ -3636,6 +3654,9 @@ msgstr "最愛預設"
 msgid "Favorites"
 msgstr "我的最愛"
 
+msgid "Favorites and playlists go right after what you've played."
+msgstr ""
+
 msgid "Favorites are not synced with it."
 msgstr "最愛項目未與其同步。"
 
@@ -3692,6 +3713,9 @@ msgstr "以相似曲目補足 {} 首 · 在這台電腦上"
 
 msgid "Filled with tracks that sound alike, on this computer"
 msgstr "已在這台電腦上以聽感相近的曲目補足"
+
+msgid "Fills the Moods page and the mixes that sound like a track. Everything runs on this computer."
+msgstr ""
 
 msgid "Filter"
 msgstr "篩選"
@@ -3955,6 +3979,9 @@ msgstr "來自設定選單"
 msgid "From that year on"
 msgstr "自該年份起"
 
+msgid "From {}"
+msgstr ""
+
 msgid "From “{}” · {}"
 msgstr "來自「{}」 · {}"
 
@@ -4146,6 +4173,9 @@ msgstr "分組專輯版本"
 
 msgid "Group collections"
 msgstr "分組合輯"
+
+msgid "Group my music by how it sounds"
+msgstr ""
 
 msgid "Group playlists by source"
 msgstr "依來源將播放清單分組"
@@ -4547,6 +4577,9 @@ msgstr "無限播放"
 msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
 msgstr "無限播放已開啟：佇列快播完時，會加入與結尾相似的曲目"
 
+msgid "Infinite play turns on too. You can change it in Settings."
+msgstr ""
+
 msgid "Influences"
 msgstr "受其影響"
 
@@ -4790,11 +4823,20 @@ msgstr ""
 msgid "It does not answer now; try again when it is back"
 msgstr "目前無回應；請待其恢復後再試"
 
+msgid "It downloads its models. The plugin does not say how large they are."
+msgstr ""
+
 msgid "It is no longer in the library."
 msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "該內容未被讀取，且儲存時會予以排除。請將其移除並選擇存放你歌曲的資料夾。"
+
+msgid "It is one download, and you see its size first. Your music never leaves this computer."
+msgstr ""
+
+msgid "It keeps the tracks that are here now."
+msgstr ""
 
 msgid "It keeps the tracks the rules choose now, and the rules do not change it again."
 msgstr "會保留規則目前選出的曲目，之後規則不會再變更它。"
@@ -4812,6 +4854,9 @@ msgstr[0] "它提供 {} 個音樂庫。"
 msgid "It shows {} folder at its top. Next, open the one that holds your music."
 msgid_plural "It shows {} folders at its top. Next, open the one that holds your music."
 msgstr[0] "頂層顯示了 {} 個資料夾。接下來，請開啟存放你音樂的資料夾。"
+
+msgid "It takes the place of version {} of the plugin."
+msgstr ""
 
 msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
 msgstr "它之前接受權杖。現在拒絕權杖的伺服器，可能是冒充您伺服器的另一台機器，在您不熟悉的網路上尤其如此。"
@@ -4906,6 +4951,9 @@ msgstr "KDE 的 MTP 服務（Dolphin 使用）正在佔用 {}。"
 msgid "Keep all on the player"
 msgstr "全部保留在播放器上"
 
+msgid "Keep as tag"
+msgstr ""
+
 msgid "Keep at most 64 DSP output assignments."
 msgstr "最多保留 64 組 DSP 輸出指派。"
 
@@ -4917,6 +4965,9 @@ msgstr "隨機播放時保持古典作品完整"
 
 msgid "Keep current values"
 msgstr "保留目前值"
+
+msgid "Keep its own files on this computer"
+msgstr ""
 
 msgid "Keep original queues"
 msgstr "保留原始佇列"
@@ -4944,6 +4995,9 @@ msgstr "保持字面精確，不展開比對音樂類型"
 
 msgid "Keep {}"
 msgstr "保留 {} 首"
+
+msgid "Kept as the tag “{}”."
+msgstr ""
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "保留於 Chilpa 中，直到您加入第一首曲目後才會傳送至 {}"
@@ -5199,6 +5253,9 @@ msgstr "聆聽統計"
 
 msgid "Listening time"
 msgstr "聆聽時間"
+
+msgid "Listening to your library"
+msgstr ""
 
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "清單與播放使用每個檔案本身的標籤。關閉時，Chilpa 會繼續讀取已寫入的附屬檔案。"
@@ -5683,6 +5740,9 @@ msgstr "「心情」外掛已停用或移除。"
 msgid "Moods"
 msgstr ""
 
+msgid "Moods settings"
+msgstr ""
+
 msgid "More"
 msgstr "更多"
 
@@ -5691,6 +5751,9 @@ msgstr "更多動作"
 
 msgid "More genres"
 msgstr "更多類型"
+
+msgid "More like what you played"
+msgstr ""
 
 msgid "More options"
 msgstr "更多選項"
@@ -6364,6 +6427,9 @@ msgstr "未連線"
 msgid "Not connected · {}"
 msgstr "未連線 · {}"
 
+msgid "Not enough tracks yet"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "這段期間的播放量不足以產生回顧。"
 
@@ -6433,6 +6499,9 @@ msgstr "未標示"
 msgid "Not synced"
 msgstr "未同步"
 
+msgid "Not this one"
+msgstr ""
+
 msgid "Not through this stack: it mixes by design."
 msgstr "不通過此堆疊：其設計即會進行混音。"
 
@@ -6477,6 +6546,9 @@ msgstr ""
 
 msgid "Nothing in this period."
 msgstr "此期間無內容。"
+
+msgid "Nothing in your library sounds close enough yet."
+msgstr ""
 
 msgid "Nothing is created until you say so."
 msgstr "在你確認之前不會建立任何內容。"
@@ -6583,6 +6655,9 @@ msgstr "關閉"
 msgid "Off in Settings › Moods"
 msgstr ""
 
+msgid "Offer moods on the Tags page as tags you can keep."
+msgstr ""
+
 msgid "Offline"
 msgstr "離線"
 
@@ -6636,6 +6711,12 @@ msgstr "初始設定"
 
 msgid "Ondes Martenot"
 msgstr "馬特諾音波琴"
+
+msgid "One download of about {}, and its models after it."
+msgstr ""
+
+msgid "One download of about {}."
+msgstr ""
 
 msgid "One row"
 msgstr "單列"
@@ -7123,6 +7204,9 @@ msgstr "鋼琴"
 msgid "Piccolo"
 msgstr "短笛"
 
+msgid "Pick a mood"
+msgstr ""
+
 msgid "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
 msgstr "選擇主題，或保持「系統」以跟隨你的桌面，選擇語言，然後按 : 開啟指令列。"
 
@@ -7230,6 +7314,9 @@ msgstr "播放儲存在此伺服器上的佇列"
 
 msgid "Play this group"
 msgstr "播放此群組"
+
+msgid "Play your library by how it sounds"
+msgstr ""
 
 msgid "Play/Pause"
 msgstr "播放/暫停"
@@ -7538,6 +7625,9 @@ msgstr "設定檔名稱"
 msgid "Profile removed. Some local sync history could not be cleared."
 msgstr "設定檔已移除。部分本機同步歷史紀錄無法清除。"
 
+msgid "Progress"
+msgstr ""
+
 msgid "Pronunciation"
 msgstr "發音標注"
 
@@ -7657,6 +7747,9 @@ msgstr "依容量快速檢視"
 
 msgid "Quick view"
 msgstr "快速檢視"
+
+msgid "Quiet uses one core. Faster uses up to four and finishes sooner."
+msgstr ""
 
 msgid "Quintet"
 msgstr "五重奏"
@@ -8084,6 +8177,12 @@ msgstr "移除來自來源與外掛且未被參照的圖片。需要的圖片會
 
 msgid "Remove values"
 msgstr "移除值"
+
+msgid "Remove what Moods learned"
+msgstr ""
+
+msgid "Remove what Moods learned?"
+msgstr ""
 
 msgid "Remove {}?"
 msgstr "移除 {}"
@@ -9345,6 +9444,9 @@ msgstr "光譜絲帶（Spectral Ribbon）"
 msgid "Spectrum"
 msgstr "頻譜"
 
+msgid "Speed"
+msgstr ""
+
 msgid "Split queue before this track"
 msgstr "在此曲目之前分割佇列"
 
@@ -9519,6 +9621,9 @@ msgstr "訂閱項目"
 msgid "Success"
 msgstr "成功"
 
+msgid "Suggest tags"
+msgstr ""
+
 msgid "Suggested by Mood"
 msgstr "Mood 的建議"
 
@@ -9687,6 +9792,9 @@ msgstr "無法讀取該位址。"
 msgid "That answer does not belong to this window."
 msgstr "該回應不屬於此視窗。"
 
+msgid "That change couldn't be saved."
+msgstr ""
+
 msgid "That change is not a playlist edit."
 msgstr "該變更不屬於播放清單編輯。"
 
@@ -9749,6 +9857,9 @@ msgstr "無法下載心情模型：{}"
 
 msgid "The Mood plugin keeps changing its model. Analyze again later."
 msgstr "「心情」外掛一直在更換模型。請稍後再分析。"
+
+msgid "The Mood plugin will be able to:"
+msgstr ""
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "PulseAudio 協定會將所有程式的音訊混合在一起，並將結果重新取樣為單一取樣率，因此曲目無法以原始檔案狀態到達裝置。這裡沒有任何設定可以改變這一點。這是在所有地方都能運作的預設方式；若要傳送未經變更的取樣，請直接選擇音效卡本身或 PipeWire。"
@@ -10224,6 +10335,9 @@ msgstr "無法開啟外掛 ZIP 檔案。"
 msgid "The plugin ZIP could not be read."
 msgstr "無法讀取外掛 ZIP 檔案。"
 
+msgid "The plugin asks for something different from what you accepted. Check it again."
+msgstr ""
+
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "外掛未於 15 秒內回應。其帳號狀態未知。"
 
@@ -10655,6 +10769,9 @@ msgstr "這台電腦的空間不足，無法在複製前下載這些音樂。"
 msgid "This computer's device sync identity is damaged. I kept its original data."
 msgstr "這台電腦的裝置同步識別已損壞。已保留其原始資料。"
 
+msgid "This deletes the results and the models, and turns Moods off. Tracks you took out of a mood stay out if you turn it on again."
+msgstr ""
+
 msgid "This deletion request is no longer active."
 msgstr "此刪除請求已失效。"
 
@@ -10963,6 +11080,9 @@ msgstr "此曲目沒有經過驗證的離線複本，請在連線時下載。"
 
 msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr "此曲目有 {} 個聲道。要在 {} 上以立體聲播放嗎？"
+
+msgid "This track is no longer in your library."
+msgstr ""
 
 msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
 msgstr "此曲目屬於由 CUE 檔切割的較大檔案。Chilpa 只投放原始檔案且不轉碼，因此目前無法投放。"
@@ -11273,8 +11393,17 @@ msgstr "隧道流（Tunnel Flow）"
 msgid "Turn entries on or off and change their order. At least one stays on."
 msgstr "開啟或關閉項目並變更其順序。至少要保留一個開啟。"
 
+msgid "Turn on"
+msgstr ""
+
 msgid "Turn on Mood"
 msgstr "開啟 Mood"
+
+msgid "Turn on Moods"
+msgstr ""
+
+msgid "Turn on Moods?"
+msgstr ""
 
 msgid "Turn the network on to change a server's playlist."
 msgstr "請啟用網路以變更伺服器上的播放清單。"
@@ -11599,6 +11728,9 @@ msgstr "使用此輸出"
 msgid "Use this storage"
 msgstr "使用此儲存空間"
 
+msgid "Use your account at {}"
+msgstr ""
+
 msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
 msgstr "當伺服器位址沒有回應時（例如外出時）使用；伺服器位址一恢復回應，就會改回使用它。"
 
@@ -11828,6 +11960,9 @@ msgstr "最新功能"
 msgid "What's new in v{}"
 msgstr "v{} 中的最新功能"
 
+msgid "When the queue ends, continue with tracks that sound alike."
+msgstr ""
+
 msgid "When your classical recordings credit a conductor, a soloist or an orchestra, they appear here."
 msgstr "當您的古典錄音列出指揮家、獨奏家或管弦樂團時，就會顯示在這裡。"
 
@@ -11848,6 +11983,9 @@ msgstr "播放清單來自哪裡？"
 
 msgid "Where is your music?"
 msgstr "您的音樂在哪裡？"
+
+msgid "Where it helps"
+msgstr ""
 
 msgid "Where should it go?"
 msgstr "要存到哪裡？"
@@ -11875,6 +12013,9 @@ msgstr "哪個伺服器？"
 
 msgid "Which sources count"
 msgstr "納入計數的來源"
+
+msgid "Which tracks"
+msgstr ""
 
 msgid "Who pays"
 msgstr "誰付費"
@@ -12073,6 +12214,9 @@ msgstr "伺服器上的音樂檔案不會被更動。"
 
 msgid "Your music is up to date"
 msgstr "您的音樂已是最新狀態"
+
+msgid "Your music never leaves this computer."
+msgstr ""
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
 msgstr "Chilpa 檢視期間，播放器上的音樂會維持原樣。"
@@ -13901,6 +14045,10 @@ msgid "{} condition"
 msgid_plural "{} conditions"
 msgstr[0] "{} 個條件"
 
+msgid "{} copy"
+msgid_plural "{} copies"
+msgstr[0] ""
+
 msgid "{} could not be asked: its sign-in could not be opened."
 msgstr "無法詢問 {}：無法開啟其登入資訊。"
 
@@ -14505,3 +14653,6 @@ msgstr "「{}」只接受來自 {} 的曲目。若要混合來源，請將曲目
 
 msgid "“{}” saved"
 msgstr "已儲存「{}」"
+
+msgid "“{}” won't show up in {} again"
+msgstr ""

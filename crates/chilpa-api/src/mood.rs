@@ -14,8 +14,8 @@ use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub use chilpa_moods::{Editor as MoodEditor, Moods, Speed, Tracks};
-pub use chilpa_sonic::{Alike, Download, Entry, Mood, MoodCard, Pace, Readiness, Standing, State};
+pub use chilpa_moods::{shelf as mood_shelf, Editor as MoodEditor, Moods, Speed, Tracks};
+pub use chilpa_sonic::{MOODS as MOOD_NAMES, Alike, Download, Entry, Mood, MoodCard, Pace, Readiness, Standing, State};
 
 /// Moods as it was left, for a Chilpa that opens.
 pub(crate) fn moods(system: &Arc<System>) -> Moods {
@@ -55,6 +55,12 @@ impl Chilpa {
         &mut self.moods
     }
 
+    /// Plays what was read of a mood, or of what sounds like a track.
+    pub fn play_mood(&mut self, track: i64, key: &str, paths: &[String], shuffled: bool) {
+        let route = crate::navigation::Route { screen: crate::navigation::Screen::Mood, id: track, key: key.into() };
+        self.with_queue_origin(self.origin_for_route(&route), |api| api.start_list(paths, shuffled));
+    }
+
     /// Whether the switch of Moods is on.
     pub fn moods_on(&self) -> bool {
         self.moods.on() == Some(true)
@@ -88,6 +94,13 @@ impl Chilpa {
 
 /// What a page shows, read off the window's thread.
 impl Reader {
+    /// The rows of those tracks, in that order, without the ones that are gone.
+    pub fn tracks_in_order(&self, ids: &[i64]) -> Result<Vec<crate::TrackRow>, String> {
+        let found = self.lib.tracks_by_ids(ids).map_err(|error| error.to_string())?;
+        let mut rows: std::collections::HashMap<i64, _> = found.into_iter().map(|track| (track.id, crate::browse::row_of(track))).collect();
+        Ok(ids.iter().filter_map(|id| rows.remove(id)).collect())
+    }
+
     /// The five moods, with how many tracks and four covers each. Their names
     /// come in English, to be translated by whoever shows them.
     pub fn moods(&self) -> Result<Vec<MoodCard>, String> {

@@ -23,7 +23,7 @@ pub mod qobject {
 use cxx_qt_lib::{QList, QString, QStringList};
 
 /// The module of each crate that has a page, and the page's file.
-const PAGES: [(&str, &str); 35] = [
+const PAGES: [(&str, &str); 36] = [
     ("dsp", "GalleryDsp"),
     ("metadata", "GalleryMetadata"),
     ("sources", "GalleryPlugins"),
@@ -59,6 +59,7 @@ const PAGES: [(&str, &str); 35] = [
     ("backdrops", "GalleryBackdrops"),
     ("cover/maker", "GalleryCoverMaker"),
     ("motion/covers", "GalleryMovingCovers"),
+    ("sonic", "GalleryMoods"),
 ];
 
 #[derive(Default)]

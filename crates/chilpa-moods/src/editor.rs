@@ -25,6 +25,26 @@ impl Editor {
         self.write(|library| chilpa_sonic::undo(library, mood, track))
     }
 
+    /// "Keep as tag": puts the tag of the mood on these tracks, and says how
+    /// many had not got it. The tag is the listener's from then on.
+    pub fn keep_as_tag(&self, mood: &str, tracks: &[i64]) -> Result<usize, String> {
+        let Some((key, name)) = chilpa_sonic::MOODS.iter().find(|(key, _)| *key == mood) else { return Ok(0) };
+        let keep = |library: &Library| -> chilpa_sonic::Result<usize> {
+            let tag = library.word_tag(key, name, "mood")?;
+            let changed = library.tag_tracks(tag, tracks, true, "accepted")?;
+            if changed > 0 { library.rebuild_tag_lists(Some(&[tag]))?; }
+            Ok(changed)
+        };
+        Library::open(&self.path).and_then(|library| keep(&library)).map_err(|error| error.to_string())
+    }
+
+    /// "Save as playlist": these tracks, in this order, in a playlist that no
+    /// longer follows the mood. Gives its id.
+    pub fn keep_as_playlist(&self, name: &str, tracks: &[i64]) -> Result<i64, String> {
+        let library = Library::open(&self.path).map_err(|error| error.to_string())?;
+        chilpa_smart_lists::store::freeze(&library, name, "", tracks).map_err(|error| error.to_string())
+    }
+
     /// Forgets everything Mood learned, but not what was turned down. `false`
     /// while a pass runs: it has to be stopped first. `Moods::forget` does.
     pub fn forget(&self) -> Result<bool, String> {
@@ -69,6 +89,12 @@ mod tests {
         assert_eq!(editor.reject("mood.none", 9), Ok(false));
         assert_eq!(editor.undo("mood.sad", 9), Ok(true));
         assert_eq!((sad(), revision()), (vec![10, 9, 8], 2));
+        assert_eq!(editor.keep_as_tag("mood.sad", &[10, 9]), Ok(2));
+        assert_eq!(editor.keep_as_tag("mood.sad", &[10, 9, 8]), Ok(1), "only what had not got it");
+        assert_eq!(library.tags().unwrap().iter().map(|tag| tag.name.as_str()).collect::<Vec<_>>(), ["Melancholic"]);
+        assert_eq!(editor.keep_as_tag("mood.none", &[10]), Ok(0));
+        let kept = editor.keep_as_playlist("Rainy", &[10, 8, 9]).unwrap();
+        assert_eq!(library.playlist_entries(kept).unwrap().iter().map(|entry| entry.track_id).collect::<Vec<_>>(), [Some(10), Some(8), Some(9)]);
         assert_eq!(Editor { path: editor.path.clone(), revision: editor.revision.clone(), hearing: true }.forget(), Ok(false));
         assert_eq!(editor.forget(), Ok(true));
         assert_eq!((sad(), revision()), (vec![], 3));

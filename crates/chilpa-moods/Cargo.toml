@@ -11,6 +11,8 @@ chilpa-plugin.workspace = true
 # The passes that listen to the library, and how they stand.
 chilpa-library.workspace = true
 chilpa-sonic.workspace = true
+# A mood kept as a playlist is a list frozen, as any other.
+chilpa-smart-lists.workspace = true
 chilpa-i18n.workspace = true
 serde_json = "1"
 
