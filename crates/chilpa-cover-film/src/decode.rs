@@ -150,8 +150,7 @@ fn colors(setup: &[u8]) -> (Option<bool>, bool) {
 impl Playing {
     fn decode(&mut self, decoder: &mut Decoder, due: u64, unit: &[u8]) -> Option<()> {
         let (mut left, mut tries) = (unit, 0);
-        // Zeros after the last unit are filling, and no unit of their own.
-        while left.iter().any(|byte| *byte != 0) {
+        while !left.is_empty() {
             let size = self.size;
             let mut memory = || size.map(|(coded, seen)| Memory { coded, seen, given: OnceLock::new() });
             match decoder.decode(due, left, &mut memory) {

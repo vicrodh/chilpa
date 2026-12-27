@@ -133,6 +133,33 @@ fn a_file_cut_or_damaged_anywhere_never_reads_past_itself() {
 }
 
 #[test]
+fn zeros_that_fill_a_picture_are_left_out() {
+    let filled = [unit(&[0x06, 9, 0, 0, 0]), unit(&[0, 0]), unit(&[0x41, 0, 3, 0]), vec![0; 6]].concat();
+    let mut tape = Made { pictures: vec![unit(&[0x65, 1]), filled, vec![0; 3]], ..three() }.tape().unwrap();
+    let mut read = Vec::new();
+    assert!(tape.read(1, &mut read));
+    assert_eq!(read, [0, 0, 0, 1, 0x06, 9, 0, 0, 0, 1, 0x41, 0, 3]);
+    assert!(tape.read(2, &mut read), "nothing but filling");
+    assert!(read.is_empty());
+}
+
+#[test]
+fn a_picture_of_nothing_but_filling_is_passed_over_once() {
+    let mut filled = vec![0; 1 << 20];
+    filled.push(1);
+    let mut tape = Made { pictures: vec![unit(&[0x65, 1]), filled, unit(&[0x41, 1])], ..three() }.tape().unwrap();
+    let asked = std::time::Instant::now();
+    tape.read(1, &mut Vec::new());
+    assert!(asked.elapsed() < std::time::Duration::from_secs(5));
+}
+
+#[test]
+fn one_faster_than_any_screen_is_refused() {
+    assert!(Made { lasts: vec![3, 4], ..three() }.tape().is_some());
+    assert!(Made { lasts: vec![3, 3], ..three() }.tape().is_none());
+}
+
+#[test]
 fn one_that_would_hold_a_picture_for_hours_is_refused() {
     assert!(Made { lasts: vec![3, 1_200_000], ..three() }.tape().is_some(), "an hour");
     assert!(Made { lasts: vec![3, 1_200_001], ..three() }.tape().is_none(), "past it");

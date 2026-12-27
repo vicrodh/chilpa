@@ -9,7 +9,18 @@ const MAX_PICTURES: usize = 108_000;
 const MAX_LASTS: u64 = 3_600_000_000;
 /// The most bytes of one picture.
 const MAX_PICTURE: u32 = 16 * 1024 * 1024;
+/// The least that each lasts on average, in microseconds: 250 a second.
+const MIN_EACH: u64 = 4_000;
 const START: [u8; 4] = [0, 0, 0, 1];
+
+/// Puts a unit where the decoder finds it. Zeros at its end are filling and
+/// no part of it, and the decoder would stop at them.
+fn put(unit: &[u8], into: &mut Vec<u8>) {
+    if let Some(last) = unit.iter().rposition(|byte| *byte != 0) {
+        into.extend(START);
+        into.extend(&unit[..=last]);
+    }
+}
 
 struct Kept {
     at: u64,
@@ -89,14 +100,15 @@ impl<R: Read + Seek> Tape<R> {
             into.extend(&self.setup);
         }
         let mut left = self.raw.as_slice();
-        while let Some((prefix, rest)) = left.split_at_checked(self.prefix) {
+        let filling = self.raw.iter().rev().take_while(|byte| **byte == 0).count();
+        while left.len() > filling {
+            let Some((prefix, rest)) = left.split_at_checked(self.prefix) else { return false };
             let long = prefix.iter().fold(0usize, |long, byte| long << 8 | usize::from(*byte));
             let Some((unit, rest)) = rest.split_at_checked(long) else { return false };
-            into.extend(START);
-            into.extend(unit);
+            put(unit, into);
             left = rest;
         }
-        left.is_empty()
+        true
     }
 }
 
@@ -110,8 +122,7 @@ fn setup(from: &[u8]) -> Option<(Vec<u8>, usize)> {
         at += 1;
         for _ in 0..many {
             let long = usize::from(u16::from_be_bytes(from.get(at..at + 2)?.try_into().ok()?));
-            out.extend(START);
-            out.extend(from.get(at + 2..at + 2 + long)?);
+            put(from.get(at + 2..at + 2 + long)?, &mut out);
             at += 2 + long;
         }
     }
@@ -171,5 +182,5 @@ fn times(media: &[u8], tables: &[u8], many: usize) -> Option<(Vec<u64>, u64)> {
     let small = |time: u64| u64::try_from(u128::from(time) * 1_000_000 / u128::from(scale)).ok();
     let shown = each.iter().map(|time| small((time - first) as u64)).collect::<Option<Vec<_>>>()?;
     let lasts = small(at)?;
-    (lasts <= MAX_LASTS && shown.iter().all(|time| *time <= MAX_LASTS)).then_some((shown, lasts))
+    (lasts >= MIN_EACH * many as u64 && lasts <= MAX_LASTS && shown.iter().all(|time| *time <= MAX_LASTS)).then_some((shown, lasts))
 }
