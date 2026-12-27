@@ -347,3 +347,35 @@ fn stopped_while_it_waits_for_the_library_it_says_that_it_was_stopped() {
     drop(desk);
     waits_for_them(&path);
 }
+
+/// It was not written, and nobody waits for it any more. Asked for again, it
+/// is told of again.
+#[test]
+fn what_could_not_be_written_down_and_was_stopped_is_told_as_stopped() {
+    let (_folder, path) = two_folders();
+    refuses(&path, "INSERT ON sonic_passes");
+    let mut desk = Desk::default();
+    assert!(desk.ask(&path, Scope::default()));
+    written(&desk);
+    desk.cancel(&path);
+    let said = looks(&mut desk, &path, LONG);
+    assert!(matches!(said[..], [Progress::Cancelled]), "{}", said.len());
+    assert!(desk.ask(&path, Scope::default()));
+    let ended = follow(&mut desk, &path, |_| false);
+    assert!(ended.len() == 1 && ended[0].contains("no room"), "{ended:?}");
+}
+
+/// By whoever lets nobody read either.
+#[test]
+fn closed_while_the_library_cannot_even_be_opened_it_does_not_wait_for_it() {
+    let (_folder, path) = two_folders();
+    let other = rusqlite::Connection::open(&path).unwrap();
+    other.execute_batch("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE").unwrap();
+    let mut desk = Desk::default();
+    desk.cancel(&path);
+    let closing = Instant::now();
+    drop(desk);
+    assert!(closing.elapsed() < crate::job::LEAVE / 2, "{:?}", closing.elapsed());
+    drop(other);
+    waits_for_them(&path);
+}

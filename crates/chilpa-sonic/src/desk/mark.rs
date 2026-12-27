@@ -7,7 +7,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 /// An empty file beside the library. While it is there nothing begins, and
-/// everything asked for until then is to be paused in the library.
+/// everything asked for until then is to be paused in the library. With
+/// something in it, or as anything but a file, it is none.
 pub(crate) struct Mark(PathBuf);
 
 impl Mark {
@@ -16,18 +17,19 @@ impl Mark {
     }
 
     pub fn stands(&self) -> bool {
-        self.0.exists()
+        std::fs::metadata(&self.0).is_ok_and(|file| file.is_file() && file.len() == 0)
     }
 
     pub fn put(&self) -> io::Result<()> {
         File::create(&self.0).map(drop)
     }
 
-    /// Once the library says it.
+    /// Once the library says it. One that cannot be removed says that it does,
+    /// or it would stop what is asked for later as well.
     pub fn lift(&self) -> io::Result<()> {
-        match std::fs::remove_file(&self.0) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-            done => done,
+        if !self.stands() || std::fs::remove_file(&self.0).is_ok() {
+            return Ok(());
         }
+        std::fs::write(&self.0, "written")
     }
 }
