@@ -652,6 +652,9 @@ msgstr "Альбомы на сервере нельзя объединить з�
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "Альбомы, убранные из библиотеки. Их файлы не тронуты; любой можно вернуть."
 
+msgid "Albums, tracks and playlists from any source, in your own order."
+msgstr ""
+
 msgid "All"
 msgstr "Все"
 
@@ -2272,6 +2275,9 @@ msgstr "Свернуть всё"
 msgid "Collapse sidebar"
 msgstr "Свернуть боковую панель"
 
+msgid "Collection"
+msgstr ""
+
 msgid "Collections"
 msgstr ""
 
@@ -2611,6 +2617,9 @@ msgstr "Коллаж из обложек"
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Create"
+msgstr ""
+
 msgid "Create & Add"
 msgstr "Создать и добавить"
 
@@ -2856,6 +2865,9 @@ msgstr "Удалить"
 
 msgid "Delete album from server?"
 msgstr "Удалить альбом с сервера?"
+
+msgid "Delete collection?"
+msgstr ""
 
 msgid "Delete folder…"
 msgstr "Удалить папку…"
@@ -3282,6 +3294,9 @@ msgstr "Редактировать как текст"
 
 msgid "Edit biography…"
 msgstr "Изменить биографию…"
+
+msgid "Edit collection"
+msgstr ""
 
 msgid "Edit folder"
 msgstr "Изменить папку"
@@ -4807,6 +4822,9 @@ msgstr "Итальянский"
 msgid "Item"
 msgstr "Элемент"
 
+msgid "Items"
+msgstr ""
+
 msgid "Its connection"
 msgstr "Подключение"
 
@@ -5896,6 +5914,9 @@ msgstr "Новые запуски анализа появятся здесь. С
 msgid "New artists"
 msgstr "Новые исполнители"
 
+msgid "New collection"
+msgstr ""
+
 msgid "New conditions go into this group"
 msgstr "Новые условия попадают в эту группу"
 
@@ -6021,6 +6042,9 @@ msgstr "Пока нет классических композиторов. Вы�
 
 msgid "No classical compositions yet. Choose All compositions to see every work."
 msgstr "Пока нет классических произведений. Выберите «Все произведения», чтобы увидеть все произведения."
+
+msgid "No collections yet"
+msgstr ""
 
 msgid "No composer"
 msgstr "Без композитора"
@@ -7824,6 +7848,9 @@ msgstr "Недавно прослушанные плейлисты"
 
 msgid "Recently played playlists in the library"
 msgstr "Недавно прослушанные плейлисты в библиотеке"
+
+msgid "Recently updated"
+msgstr ""
 
 msgid "Recommend albums"
 msgstr "Рекомендовать альбомы"
@@ -13843,6 +13870,12 @@ msgstr[0] "{} канал"
 msgstr[1] "{} канала"
 msgstr[2] "{} каналов"
 
+msgid "{} collection"
+msgid_plural "{} collections"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 msgid "{} composer"
 msgid_plural "{} composers"
 msgstr[0] "{} композитор"
@@ -14586,3 +14619,6 @@ msgstr "«{}» принимает только треки из {}. Чтобы о
 
 msgid "“{}” saved"
 msgstr "«{}» сохранён"
+
+msgid "“{}” will be deleted. Your music stays as it is."
+msgstr ""

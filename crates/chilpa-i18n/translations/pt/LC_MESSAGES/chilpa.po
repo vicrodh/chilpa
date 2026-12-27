@@ -650,6 +650,9 @@ msgstr "Os álbuns de um servidor não podem ser unidos aqui."
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "Álbuns tirados da biblioteca. Os arquivos não foram mexidos; qualquer um pode voltar."
 
+msgid "Albums, tracks and playlists from any source, in your own order."
+msgstr ""
+
 msgid "All"
 msgstr "Todos"
 
@@ -2269,6 +2272,9 @@ msgstr "Recolher tudo"
 msgid "Collapse sidebar"
 msgstr "Recolher barra lateral"
 
+msgid "Collection"
+msgstr ""
+
 msgid "Collections"
 msgstr ""
 
@@ -2608,6 +2614,9 @@ msgstr "Colagem de capas"
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Create"
+msgstr ""
+
 msgid "Create & Add"
 msgstr "Criar e adicionar"
 
@@ -2853,6 +2862,9 @@ msgstr "Excluir"
 
 msgid "Delete album from server?"
 msgstr "Excluir álbum do servidor?"
+
+msgid "Delete collection?"
+msgstr ""
 
 msgid "Delete folder…"
 msgstr "Excluir pasta…"
@@ -3279,6 +3291,9 @@ msgstr "Editar como texto"
 
 msgid "Edit biography…"
 msgstr "Editar biografia…"
+
+msgid "Edit collection"
+msgstr ""
 
 msgid "Edit folder"
 msgstr "Editar pasta"
@@ -4797,6 +4812,9 @@ msgstr "Italiano"
 msgid "Item"
 msgstr "Item"
 
+msgid "Items"
+msgstr ""
+
 msgid "Its connection"
 msgstr "A conexão"
 
@@ -5886,6 +5904,9 @@ msgstr "As novas execuções de análise aparecerão aqui. Os resultados salvos 
 msgid "New artists"
 msgstr "Artistas novos"
 
+msgid "New collection"
+msgstr ""
+
 msgid "New conditions go into this group"
 msgstr "Novas condições entram neste grupo"
 
@@ -6011,6 +6032,9 @@ msgstr "Ainda não há compositores clássicos. Escolha Todos os compositores pa
 
 msgid "No classical compositions yet. Choose All compositions to see every work."
 msgstr "Ainda não há composições clássicas. Escolha Todas as composições para ver todas as obras."
+
+msgid "No collections yet"
+msgstr ""
 
 msgid "No composer"
 msgstr "Sem compositor"
@@ -7813,6 +7837,9 @@ msgstr "Playlists reproduzidas recentemente"
 
 msgid "Recently played playlists in the library"
 msgstr "Playlists reproduzidas recentemente na biblioteca"
+
+msgid "Recently updated"
+msgstr ""
 
 msgid "Recommend albums"
 msgstr "Recomendar álbuns"
@@ -13805,6 +13832,11 @@ msgid_plural "{} channels"
 msgstr[0] "{} canal"
 msgstr[1] "{} canais"
 
+msgid "{} collection"
+msgid_plural "{} collections"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} composer"
 msgid_plural "{} composers"
 msgstr[0] "{} compositor"
@@ -14483,3 +14515,6 @@ msgstr "“{}” só aceita faixas de {}. Para misturar fontes, salve as faixas 
 
 msgid "“{}” saved"
 msgstr "“{}” salva"
+
+msgid "“{}” will be deleted. Your music stays as it is."
+msgstr ""

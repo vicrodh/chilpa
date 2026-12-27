@@ -656,6 +656,9 @@ msgstr "伺服器上的專輯無法在此合併。"
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "從音樂庫移除的專輯。檔案未被更動，任何一張都能找回。"
 
+msgid "Albums, tracks and playlists from any source, in your own order."
+msgstr ""
+
 msgid "All"
 msgstr "全部"
 
@@ -2274,6 +2277,9 @@ msgstr "全部收合"
 msgid "Collapse sidebar"
 msgstr "收合側邊欄"
 
+msgid "Collection"
+msgstr ""
+
 msgid "Collections"
 msgstr ""
 
@@ -2613,6 +2619,9 @@ msgstr "封面拼貼"
 msgid "Coverflow"
 msgstr "封面流（Coverflow）"
 
+msgid "Create"
+msgstr ""
+
 msgid "Create & Add"
 msgstr "建立並新增"
 
@@ -2858,6 +2867,9 @@ msgstr "刪除"
 
 msgid "Delete album from server?"
 msgstr "確定要從伺服器刪除此專輯嗎？"
+
+msgid "Delete collection?"
+msgstr ""
 
 msgid "Delete folder…"
 msgstr "刪除資料夾…"
@@ -3284,6 +3296,9 @@ msgstr "以純文字編輯"
 
 msgid "Edit biography…"
 msgstr "編輯簡介…"
+
+msgid "Edit collection"
+msgstr ""
 
 msgid "Edit folder"
 msgstr "編輯資料夾"
@@ -4795,6 +4810,9 @@ msgstr "義大利文"
 msgid "Item"
 msgstr "項目"
 
+msgid "Items"
+msgstr ""
+
 msgid "Its connection"
 msgstr "連線"
 
@@ -5884,6 +5902,9 @@ msgstr "新的分析執行將顯示於此。已儲存的曲目結果可在「曲
 msgid "New artists"
 msgstr "新藝人"
 
+msgid "New collection"
+msgstr ""
+
 msgid "New conditions go into this group"
 msgstr "新條件將放入此群組"
 
@@ -6009,6 +6030,9 @@ msgstr "尚無古典作曲者。選擇「所有作曲者」以檢視所有作曲
 
 msgid "No classical compositions yet. Choose All compositions to see every work."
 msgstr "尚無古典作品。選擇「所有作品」以檢視所有作品。"
+
+msgid "No collections yet"
+msgstr ""
 
 msgid "No composer"
 msgstr "無作曲者"
@@ -7810,6 +7834,9 @@ msgstr "最近播放的播放清單"
 
 msgid "Recently played playlists in the library"
 msgstr "音樂庫中最近播放的播放清單"
+
+msgid "Recently updated"
+msgstr ""
 
 msgid "Recommend albums"
 msgstr "推薦專輯"
@@ -13775,6 +13802,10 @@ msgid "{} channel"
 msgid_plural "{} channels"
 msgstr[0] "{} 聲道"
 
+msgid "{} collection"
+msgid_plural "{} collections"
+msgstr[0] ""
+
 msgid "{} composer"
 msgid_plural "{} composers"
 msgstr[0] "{} 位作曲家"
@@ -14388,3 +14419,6 @@ msgstr "「{}」只接受來自 {} 的曲目。若要混合來源，請將曲目
 
 msgid "“{}” saved"
 msgstr "已儲存「{}」"
+
+msgid "“{}” will be deleted. Your music stays as it is."
+msgstr ""

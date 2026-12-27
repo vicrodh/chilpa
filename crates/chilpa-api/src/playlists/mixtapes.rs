@@ -25,6 +25,15 @@ impl Reader {
         }.to_string()
     }
 
+    /// How these of the window's are kept, as `Chilpa::mixtape_items_of`
+    /// says, off the window's thread: thousands of tracks take a while.
+    pub fn mixtape_items_of(&self, kind: &str, ids: &[i64]) -> Result<Vec<NewItem>, String> {
+        match &self.catalog {
+            Some(catalog) if on() => chosen(&self.lib, &Remembered(catalog), kind, ids),
+            _ => Ok(Vec::new()),
+        }
+    }
+
     /// A collection's items as they are today, or only these of them, in its
     /// order. What only a plugin can answer for is left to be asked.
     pub fn mixtape_steps(&self, id: i64, items: &[i64]) -> Vec<Step> {

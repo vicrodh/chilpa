@@ -894,6 +894,7 @@ fn a_plugin_album_is_kept_by_its_reference_not_its_id() {
             [&expected(Kind::Album, "album:one"), &expected(Kind::Playlist, "playlist:one"), &expected(Kind::Track, "track:one")]);
         assert_eq!((record.title.as_str(), record.artist.as_str(), record.year, record.tracks, record.source_name.as_str()), ("Found", "Someone", Some(1999), Some(8), "Slow"));
         let id = card(&world, "album:one");
+        assert_eq!(world.api.reader().unwrap().mixtape_items_of("album", &[id]), Ok(vec![record.clone()]), "the reader answers the same");
         assert_eq!(world.api.mixtape_items_of("album", &[id]), Ok(vec![record]), "its page and its card add the same");
         assert_eq!(world.api.mixtape_items_of("smart", &[id]), Err(no_address()), "a list of the week can have the same id");
 
@@ -1096,6 +1097,7 @@ fn off_answers_nothing() {
         assert_eq!(serde_json::from_str::<Value>(&world.api.mixtapes_json()).unwrap(), json!({ "collections": [], "error": "" }));
         assert_eq!(world.page(id), json!({ "id": 0, "items": [], "error": "" }));
         assert_eq!(world.api.mixtape_items_of("album", &[record]), Ok(Vec::new()));
+        assert_eq!(world.api.reader().unwrap().mixtape_items_of("album", &[record]), Ok(Vec::new()));
         assert!(world.api.mixtape_covers(id, 20).is_empty());
         let album = world.api.albums_by_ids(&[record]).remove(0);
         assert_eq!(world.api.mixtape_item_found(&FoundRow::Album(album)), Err(String::new()));

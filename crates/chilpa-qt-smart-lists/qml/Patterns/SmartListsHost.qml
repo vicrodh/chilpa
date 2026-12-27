@@ -76,6 +76,9 @@ Item {
     }
     function say(reason) { notice.active = true; notice.item.reason = reason; notice.item.open() }
 
+    // Collections has a host of its own; off, nothing of it is loaded.
+    Loader { objectName: "mixtapesHostLoader"; active: Prefs.collectionsOn; source: "qrc:/qt/qml/app/chilpa/mixtapes/qml/Patterns/MixtapesHost.qml" }
+
     Connections {
         target: SmartLists
         function onEditAsked(id, rules) { host.made = id === 0; host.withEditor(item => item.show(id, rules)) }

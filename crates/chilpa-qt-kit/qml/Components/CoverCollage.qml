@@ -13,6 +13,8 @@ Item {
     // Paths of covers on disk, up to four.
     property var covers: []
     property int tint: 0
+    // A row's; where it stands among cards, theirs.
+    property int radius: Metrics.radiusRow
 
     readonly property bool mosaic: covers.length >= 4
     readonly property real tile: (width - Metrics.playlistCollageSeam) / 2 // derived: two tiles and the seam
@@ -27,7 +29,7 @@ Item {
             required property int index
             readonly property bool east: index % 2 === 1
             readonly property bool south: index >= 2
-            readonly property int round: Metrics.radiusRow
+            readonly property int round: collage.radius
 
             x: east ? collage.tile + Metrics.playlistCollageSeam : 0
             y: south ? collage.tile + Metrics.playlistCollageSeam : 0

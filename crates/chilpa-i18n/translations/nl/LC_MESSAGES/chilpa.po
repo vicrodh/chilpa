@@ -650,6 +650,9 @@ msgstr "Albums op een server kunnen hier niet worden samengevoegd."
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "Albums die uit de bibliotheek zijn gehaald. Hun bestanden zijn niet aangeraakt; elk ervan kan terugkomen."
 
+msgid "Albums, tracks and playlists from any source, in your own order."
+msgstr ""
+
 msgid "All"
 msgstr "Alle"
 
@@ -2269,6 +2272,9 @@ msgstr "Alles samenvouwen"
 msgid "Collapse sidebar"
 msgstr "Zijbalk samenvouwen"
 
+msgid "Collection"
+msgstr ""
+
 msgid "Collections"
 msgstr ""
 
@@ -2608,6 +2614,9 @@ msgstr "Hoescollage"
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Create"
+msgstr ""
+
 msgid "Create & Add"
 msgstr "Maken en toevoegen"
 
@@ -2853,6 +2862,9 @@ msgstr "Verwijderen"
 
 msgid "Delete album from server?"
 msgstr "Album van de server verwijderen?"
+
+msgid "Delete collection?"
+msgstr ""
 
 msgid "Delete folder…"
 msgstr "Map verwijderen…"
@@ -3279,6 +3291,9 @@ msgstr "Als tekst bewerken"
 
 msgid "Edit biography…"
 msgstr "Biografie bewerken…"
+
+msgid "Edit collection"
+msgstr ""
 
 msgid "Edit folder"
 msgstr "Map bewerken"
@@ -4797,6 +4812,9 @@ msgstr "Italiaans"
 msgid "Item"
 msgstr "Item"
 
+msgid "Items"
+msgstr ""
+
 msgid "Its connection"
 msgstr "Zijn verbinding"
 
@@ -5886,6 +5904,9 @@ msgstr "Nieuwe analyses verschijnen hier. Je opgeslagen nummerresultaten vind je
 msgid "New artists"
 msgstr "Nieuwe artiesten"
 
+msgid "New collection"
+msgstr ""
+
 msgid "New conditions go into this group"
 msgstr "Nieuwe voorwaarden komen in deze groep"
 
@@ -6011,6 +6032,9 @@ msgstr "Nog geen klassieke componisten. Kies Alle componisten om alle componistv
 
 msgid "No classical compositions yet. Choose All compositions to see every work."
 msgstr "Nog geen klassieke composities. Kies Alle composities om elk werk te zien."
+
+msgid "No collections yet"
+msgstr ""
 
 msgid "No composer"
 msgstr "Geen componist"
@@ -7813,6 +7837,9 @@ msgstr "Onlangs afgespeelde afspeellijsten"
 
 msgid "Recently played playlists in the library"
 msgstr "Onlangs afgespeelde afspeellijsten in de bibliotheek"
+
+msgid "Recently updated"
+msgstr ""
 
 msgid "Recommend albums"
 msgstr "Albums aanbevelen"
@@ -13805,6 +13832,11 @@ msgid_plural "{} channels"
 msgstr[0] "{} kanaal"
 msgstr[1] "{} kanalen"
 
+msgid "{} collection"
+msgid_plural "{} collections"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} composer"
 msgid_plural "{} composers"
 msgstr[0] "{} componist"
@@ -14483,3 +14515,6 @@ msgstr "‘{}’ accepteert alleen nummers van {}. Sla de nummers op in een geme
 
 msgid "“{}” saved"
 msgstr "“{}” opgeslagen"
+
+msgid "“{}” will be deleted. Your music stays as it is."
+msgstr ""

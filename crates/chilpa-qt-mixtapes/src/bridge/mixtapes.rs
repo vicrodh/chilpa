@@ -1,0 +1,316 @@
+//! Collections as QML reads them. A page is read when it opens and when its
+//! collection changes, and what a use of one needs is read on the queries
+//! thread. `rev` moves when one is written, and only then.
+#[cxx_qt::bridge]
+pub mod qobject {
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+
+    #[auto_cxx_name]
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qml_singleton]
+        #[qproperty(i32, rev, READ, NOTIFY)]
+        #[qproperty(i64, shown, READ, NOTIFY)]
+        #[qproperty(bool, loading, READ, NOTIFY)]
+        #[qproperty(QString, page, READ, NOTIFY)]
+        /// The command that puts back what was just taken out of the page's
+        /// collection, for `write`; empty when there is nothing to put back.
+        #[qproperty(QString, undo, READ, NOTIFY)]
+        type Mixtapes = super::MixtapesRust;
+
+        /// Every collection, as JSON.
+        #[qinvokable]
+        fn catalog(self: &Mixtapes, rev: i32) -> QString;
+        /// A page arrived: its collection is read. Answers the visit, which
+        /// `leave` gives back.
+        #[qinvokable]
+        fn open(self: Pin<&mut Mixtapes>, id: i64) -> i32;
+        #[qinvokable]
+        fn leave(self: Pin<&mut Mixtapes>, visit: i32);
+
+        /// Does what the command says and answers as the facade does; whoever
+        /// asked says what went wrong.
+        #[qinvokable]
+        fn write(self: Pin<&mut Mixtapes>, command: &QString) -> QString;
+        /// The same for a menu, which is closed by then: what went wrong goes
+        /// to `refused`.
+        #[qinvokable]
+        fn change(self: Pin<&mut Mixtapes>, command: &QString);
+        /// Asks for a picture and makes it the cover.
+        #[qinvokable]
+        fn choose_cover(self: &Mixtapes, id: i64);
+
+        /// "play", "shuffle", "queue", "next" or "later", with these items,
+        /// a list of their ids, or with all of them when it is empty.
+        #[qinvokable]
+        #[cxx_name = "use"]
+        fn use_items(self: &Mixtapes, id: i64, items: &QString, action: &QString);
+        /// Asks where an item opens, which `item_opened` answers.
+        #[qinvokable]
+        fn open_item(self: Pin<&mut Mixtapes>, item: i64);
+        #[qsignal]
+        fn item_opened(self: Pin<&mut Mixtapes>, screen: QString, id: i64, key: QString);
+
+        /// A random mix: its songs are counted, and `mix_ready` tells how
+        /// many. Another one ends it.
+        #[qinvokable]
+        fn mix(self: Pin<&mut Mixtapes>, id: i64);
+        #[qsignal]
+        fn mix_ready(self: Pin<&mut Mixtapes>, answer: QString);
+        /// Answers how many songs went in, zero when that mix was over.
+        #[qinvokable]
+        fn play_mix(self: Pin<&mut Mixtapes>, ticket: f64, size: i32) -> i32;
+        /// Its window was closed; zero is the one still being counted.
+        #[qinvokable]
+        fn drop_mix(self: Pin<&mut Mixtapes>, ticket: f64);
+
+        /// Something of the window's is to be kept in a collection: "album",
+        /// "tracks", "playlist" or "smart", and its ids. `asked` answers with
+        /// the items as `write` takes them, and how many cannot be kept.
+        #[qinvokable]
+        fn ask(self: &Mixtapes, kind: &QString, ids: &QString);
+        #[qsignal]
+        fn asked(self: Pin<&mut Mixtapes>, items: QString, left_out: i32);
+
+        /// A menu anywhere asks for the editor; zero is a new one.
+        #[qsignal]
+        fn edit_asked(self: Pin<&mut Mixtapes>, id: i64);
+        #[qsignal]
+        fn delete_asked(self: Pin<&mut Mixtapes>, id: i64, name: QString);
+        /// Something asked could not be done, and why.
+        #[qsignal]
+        fn refused(self: Pin<&mut Mixtapes>, reason: QString);
+        /// A collection is gone; a page showing it goes too.
+        #[qsignal]
+        fn removed(self: Pin<&mut Mixtapes>, id: i64);
+    }
+
+    impl cxx_qt::Threading for Mixtapes {}
+}
+
+use chilpa_api::Post;
+use chilpa_qt_kit::bridge::queue_activity;
+use chilpa_qt_kit::dialogs::{self, Ask};
+use chilpa_qt_kit::{app, page_query};
+use cxx_qt::{CxxQtType, Threading};
+use cxx_qt_lib::QString;
+use serde_json::{json, Value};
+use std::pin::Pin;
+use std::sync::Arc;
+
+#[derive(Default)]
+pub struct MixtapesRust {
+    rev: i32,
+    /// The collection on screen, zero when none is.
+    shown: i64,
+    loading: bool,
+    /// The page's document; empty until it was read.
+    page: QString,
+    undo: QString,
+    visit: i32,
+    // The last page and the last mix asked for: an older one that arrives
+    // late is dropped.
+    reading: u64,
+    mixing: u64,
+    /// The ticket of the mix the facade has open, zero when none is.
+    mixed: u64,
+}
+
+fn parsed(text: &str) -> Value { serde_json::from_str(text).unwrap_or_default() }
+fn said<'a>(answer: &'a Value, field: &str) -> &'a str { answer[field].as_str().unwrap_or_default() }
+fn ids(text: &QString) -> Vec<i64> { serde_json::from_str(&text.to_string()).unwrap_or_default() }
+
+/// Takes answers back to the window's thread, where each is work of the
+/// queue's; `after` runs once the facade is free again.
+fn posting(after: impl Fn() + Send + Sync + 'static) -> Post {
+    let after = Arc::new(after);
+    Arc::new(move |job| {
+        let after = after.clone();
+        queue_activity::post(move || {
+            app::with(|api| job(api));
+            after();
+        });
+    })
+}
+
+impl qobject::Mixtapes {
+    pub fn catalog(&self, _rev: i32) -> QString { QString::from(&app::with(|api| api.mixtapes_json())) }
+
+    pub fn open(mut self: Pin<&mut Self>, id: i64) -> i32 {
+        let visit = self.rust().visit.wrapping_add(1);
+        self.as_mut().rust_mut().visit = visit;
+        self.as_mut().turn_to(id);
+        self.read();
+        visit
+    }
+
+    pub fn leave(self: Pin<&mut Self>, visit: i32) {
+        // A page that came after has its own on screen already.
+        if visit == self.rust().visit { self.turn_to(0); }
+    }
+
+    /// Forgets the page there was, with the reading under way.
+    fn turn_to(mut self: Pin<&mut Self>, id: i64) {
+        let next = self.rust().reading.wrapping_add(1);
+        self.as_mut().rust_mut().reading = next;
+        self.as_mut().rust_mut().page = QString::default();
+        self.as_mut().rust_mut().shown = id;
+        self.as_mut().page_changed();
+        self.as_mut().shown_changed();
+        self.as_mut().set_undo(QString::default());
+        self.set_loading(false);
+    }
+
+    fn set_loading(mut self: Pin<&mut Self>, loading: bool) {
+        if self.rust().loading != loading {
+            self.as_mut().rust_mut().loading = loading;
+            self.loading_changed();
+        }
+    }
+
+    fn set_undo(mut self: Pin<&mut Self>, undo: QString) {
+        if self.rust().undo != undo {
+            self.as_mut().rust_mut().undo = undo;
+            self.undo_changed();
+        }
+    }
+
+    /// Reads the page; what is on screen stays there until the answer.
+    fn read(mut self: Pin<&mut Self>) {
+        let id = self.rust().shown;
+        if id == 0 { return; }
+        let asked = self.rust().reading.wrapping_add(1);
+        self.as_mut().rust_mut().reading = asked;
+        self.as_mut().set_loading(true);
+        let arrive = move |mut mixtapes: Pin<&mut Self>, page: String| {
+            if asked != mixtapes.rust().reading { return; }
+            mixtapes.as_mut().rust_mut().page = QString::from(&page);
+            mixtapes.as_mut().page_changed();
+            mixtapes.set_loading(false);
+        };
+        page_query::query(self.qt_thread(), move |reader| reader.mixtape_page(id), arrive,
+            move |mixtapes, error| arrive(mixtapes, json!({ "id": 0, "items": [], "error": error }).to_string()));
+    }
+
+    pub fn write(mut self: Pin<&mut Self>, command: &QString) -> QString {
+        let command = command.to_string();
+        let text = app::with(|api| api.write_mixtape(&command));
+        let answer = parsed(&text);
+        let id = answer["id"].as_i64().unwrap_or_default();
+        if id != 0 && said(&answer, "error").is_empty() {
+            let act = parsed(&command);
+            let next = self.rust().rev.wrapping_add(1);
+            self.as_mut().rust_mut().rev = next;
+            self.as_mut().rev_changed();
+            if said(&act, "do") == "delete" {
+                self.as_mut().removed(id);
+            } else if id == self.rust().shown {
+                let taken = said(&act, "do") == "remove" && answer["removed"].as_array().is_some_and(|removed| !removed.is_empty());
+                let undo = if taken { json!({ "do": "undo", "id": id, "removed": answer["removed"] }).to_string() } else { String::new() };
+                self.as_mut().set_undo(QString::from(&undo));
+                self.read();
+            }
+        }
+        QString::from(&text)
+    }
+
+    pub fn change(mut self: Pin<&mut Self>, command: &QString) {
+        let answer = parsed(&self.as_mut().write(command).to_string());
+        if !said(&answer, "error").is_empty() { self.refused(QString::from(said(&answer, "error"))); }
+    }
+
+    pub fn choose_cover(&self, id: i64) {
+        // What the window can draw.
+        let filters = vec![(app::t("Images"), ["png", "jpg", "jpeg", "webp"].map(String::from).to_vec())];
+        dialogs::ask(self.qt_thread(), app::t("Choose a cover"), Ask::File { filters }, move |mixtapes, path| {
+            mixtapes.change(&QString::from(&json!({ "do": "cover", "id": id, "path": path }).to_string()));
+        });
+    }
+
+    pub fn use_items(&self, id: i64, items: &QString, action: &QString) {
+        let (items, action) = (ids(items), action.to_string());
+        let work = app::with(|api| api.begin_queue_work());
+        // The busy cursor shows from here on.
+        queue_activity::post(|| ());
+        page_query::query(self.qt_thread(), move |reader| (reader.mixtape_steps(id, &items), work),
+            move |_, (steps, work)| {
+                app::with(|api| api.use_mixtape(id, &action, steps, posting(|| ())));
+                drop(work);
+                queue_activity::post(|| ());
+            },
+            |mixtapes, error| {
+                queue_activity::post(|| ());
+                mixtapes.refused(QString::from(&error));
+            });
+    }
+
+    pub fn open_item(self: Pin<&mut Self>, item: i64) {
+        let answer = parsed(&app::with(|api| api.mixtape_open(item)));
+        if !said(&answer, "error").is_empty() { return self.refused(QString::from(said(&answer, "error"))); }
+        if said(&answer, "screen").is_empty() { return; }
+        self.item_opened(QString::from(said(&answer, "screen")), answer["id"].as_i64().unwrap_or_default(), QString::from(said(&answer, "key")));
+    }
+
+    pub fn mix(mut self: Pin<&mut Self>, id: i64) {
+        self.as_mut().end_mix();
+        let asked = self.rust().mixing;
+        let work = app::with(|api| api.begin_queue_work());
+        queue_activity::post(|| ());
+        page_query::query(self.qt_thread(), move |reader| (reader.mixtape_steps(id, &[]), work),
+            move |mut mixtapes, (steps, work)| {
+                // Its window was closed while they were read.
+                if asked == mixtapes.rust().mixing {
+                    let thread = mixtapes.qt_thread();
+                    let post = posting(move || {
+                        let answer = app::with(|api| api.mix_answer());
+                        if !answer.is_empty() { let _ = thread.queue(move |mixtapes| if asked == mixtapes.rust().mixing { mixtapes.mix_ready(QString::from(&answer)); }); }
+                    });
+                    let ticket = app::with(|api| api.mixtape_mix(id, steps, post));
+                    mixtapes.as_mut().rust_mut().mixed = ticket;
+                }
+                drop(work);
+                queue_activity::post(|| ());
+            },
+            move |mixtapes, error| {
+                queue_activity::post(|| ());
+                if asked == mixtapes.rust().mixing { mixtapes.refused(QString::from(&error)); }
+            });
+    }
+
+    pub fn play_mix(self: Pin<&mut Self>, ticket: f64, size: i32) -> i32 {
+        let went = app::with(|api| api.play_mixtape_mix(ticket as u64, usize::try_from(size).unwrap_or_default()));
+        queue_activity::post(|| ());
+        i32::try_from(went).unwrap_or(i32::MAX)
+    }
+
+    pub fn drop_mix(self: Pin<&mut Self>, ticket: f64) {
+        // One that is over already does not end the one that came after.
+        if ticket == 0.0 || ticket as u64 == self.rust().mixed { self.end_mix(); }
+    }
+
+    /// Ends the mix there is, or the one whose items are still being read.
+    fn end_mix(mut self: Pin<&mut Self>) {
+        let next = self.rust().mixing.wrapping_add(1);
+        self.as_mut().rust_mut().mixing = next;
+        let ticket = std::mem::take(&mut self.as_mut().rust_mut().mixed);
+        if ticket != 0 {
+            app::with(|api| api.close_mix(ticket));
+            queue_activity::post(|| ());
+        }
+    }
+
+    pub fn ask(&self, kind: &QString, chosen: &QString) {
+        let (kind, chosen) = (kind.to_string(), ids(chosen));
+        page_query::query(self.qt_thread(),
+            move |reader| reader.mixtape_items_of(&kind, &chosen).map(|items| (chosen.len().saturating_sub(items.len()), json!(items).to_string())),
+            |mixtapes, found| match found {
+                Ok((left_out, items)) => mixtapes.asked(QString::from(&items), i32::try_from(left_out).unwrap_or(i32::MAX)),
+                Err(error) => mixtapes.refused(QString::from(&error)),
+            },
+            |mixtapes, error| mixtapes.refused(QString::from(&error)));
+    }
+}

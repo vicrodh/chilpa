@@ -1,0 +1,2 @@
+module app.chilpa.mixtapes
+singleton Mixtapes 1.0 Mixtapes.qml

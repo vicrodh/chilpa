@@ -648,6 +648,9 @@ msgstr "サーバー上のアルバムはここでは結合できません。"
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "ライブラリから外したアルバムです。ファイルには手を加えていないので、どれでも戻せます。"
 
+msgid "Albums, tracks and playlists from any source, in your own order."
+msgstr ""
+
 msgid "All"
 msgstr "すべて"
 
@@ -2266,6 +2269,9 @@ msgstr "すべて折りたたむ"
 msgid "Collapse sidebar"
 msgstr "サイドバーを折りたたむ"
 
+msgid "Collection"
+msgstr ""
+
 msgid "Collections"
 msgstr ""
 
@@ -2605,6 +2611,9 @@ msgstr "カバーコラージュ"
 msgid "Coverflow"
 msgstr "カバーフロー"
 
+msgid "Create"
+msgstr ""
+
 msgid "Create & Add"
 msgstr "作成して追加"
 
@@ -2850,6 +2859,9 @@ msgstr "削除"
 
 msgid "Delete album from server?"
 msgstr "サーバーからアルバムを削除しますか？"
+
+msgid "Delete collection?"
+msgstr ""
 
 msgid "Delete folder…"
 msgstr "フォルダーを削除…"
@@ -3276,6 +3288,9 @@ msgstr "テキストで編集"
 
 msgid "Edit biography…"
 msgstr "バイオグラフィーを編集…"
+
+msgid "Edit collection"
+msgstr ""
 
 msgid "Edit folder"
 msgstr "フォルダーを編集"
@@ -4787,6 +4802,9 @@ msgstr "イタリア語"
 msgid "Item"
 msgstr "項目"
 
+msgid "Items"
+msgstr ""
+
 msgid "Its connection"
 msgstr "接続"
 
@@ -5876,6 +5894,9 @@ msgstr "新しい解析の実行がここに表示されます。保存済みの
 msgid "New artists"
 msgstr "新しいアーティスト"
 
+msgid "New collection"
+msgstr ""
+
 msgid "New conditions go into this group"
 msgstr "新しい条件はこのグループに入ります"
 
@@ -6001,6 +6022,9 @@ msgstr "クラシックの作曲者はまだいません。「すべての作曲
 
 msgid "No classical compositions yet. Choose All compositions to see every work."
 msgstr "クラシックの作品はまだありません。「すべての作品」を選ぶと、すべての作品を表示します。"
+
+msgid "No collections yet"
+msgstr ""
 
 msgid "No composer"
 msgstr "作曲者なし"
@@ -7802,6 +7826,9 @@ msgstr "最近再生したプレイリスト"
 
 msgid "Recently played playlists in the library"
 msgstr "ライブラリで最近再生したプレイリスト"
+
+msgid "Recently updated"
+msgstr ""
 
 msgid "Recommend albums"
 msgstr "アルバムをおすすめしてもらう"
@@ -13767,6 +13794,10 @@ msgid "{} channel"
 msgid_plural "{} channels"
 msgstr[0] "{}チャンネル"
 
+msgid "{} collection"
+msgid_plural "{} collections"
+msgstr[0] ""
+
 msgid "{} composer"
 msgid_plural "{} composers"
 msgstr[0] "作曲家{}人"
@@ -14380,3 +14411,6 @@ msgstr "「{}」に追加できるのは {} のトラックだけです。ソー
 
 msgid "“{}” saved"
 msgstr "「{}」を保存しました"
+
+msgid "“{}” will be deleted. Your music stays as it is."
+msgstr ""

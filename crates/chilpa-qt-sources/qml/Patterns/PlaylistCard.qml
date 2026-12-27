@@ -24,6 +24,9 @@ Item {
     property var origin: ({})
     property bool folder: false
     property color folderColor: Theme.color.textSecondary
+    // What stands where the cover goes while there is none.
+    property string glyph: Icons.playlist
+    property int collageRadius: Metrics.radiusRow
     property bool canPlay: !folder
     property bool hasMenu: true
     signal activated()
@@ -46,6 +49,7 @@ Item {
         anchors.fill: cover
         visible: !card.folder && !cover.ready && card.covers.length > 0
         covers: card.covers
+        radius: card.collageRadius
     }
     Rectangle {
         anchors.fill: cover
@@ -54,7 +58,7 @@ Item {
         color: Theme.color.fillField
         Icon {
             anchors.centerIn: parent
-            glyph: card.folder ? Icons.folder : Icons.playlist
+            glyph: card.folder ? Icons.folder : card.glyph
             size: Metrics.iconPlay
             color: card.folder ? card.folderColor : Theme.color.textSecondary
         }

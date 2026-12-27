@@ -650,6 +650,9 @@ msgstr ""
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr ""
 
+msgid "Albums, tracks and playlists from any source, in your own order."
+msgstr ""
+
 msgid "All"
 msgstr ""
 
@@ -2269,6 +2272,9 @@ msgstr ""
 msgid "Collapse sidebar"
 msgstr ""
 
+msgid "Collection"
+msgstr ""
+
 msgid "Collections"
 msgstr ""
 
@@ -2608,6 +2614,9 @@ msgstr ""
 msgid "Coverflow"
 msgstr ""
 
+msgid "Create"
+msgstr ""
+
 msgid "Create & Add"
 msgstr ""
 
@@ -2853,6 +2862,9 @@ msgstr ""
 
 msgid "Delete album from server?"
 msgstr "Delete album from server?"
+
+msgid "Delete collection?"
+msgstr ""
 
 msgid "Delete folder…"
 msgstr "Delete folder…"
@@ -3278,6 +3290,9 @@ msgid "Edit as text"
 msgstr ""
 
 msgid "Edit biography…"
+msgstr ""
+
+msgid "Edit collection"
 msgstr ""
 
 msgid "Edit folder"
@@ -4797,6 +4812,9 @@ msgstr ""
 msgid "Item"
 msgstr ""
 
+msgid "Items"
+msgstr ""
+
 msgid "Its connection"
 msgstr ""
 
@@ -5886,6 +5904,9 @@ msgstr ""
 msgid "New artists"
 msgstr ""
 
+msgid "New collection"
+msgstr ""
+
 msgid "New conditions go into this group"
 msgstr ""
 
@@ -6010,6 +6031,9 @@ msgid "No classical composers yet. Choose All composers to see every composer cr
 msgstr ""
 
 msgid "No classical compositions yet. Choose All compositions to see every work."
+msgstr ""
+
+msgid "No collections yet"
 msgstr ""
 
 msgid "No composer"
@@ -7812,6 +7836,9 @@ msgid "Recently played playlists"
 msgstr ""
 
 msgid "Recently played playlists in the library"
+msgstr ""
+
+msgid "Recently updated"
 msgstr ""
 
 msgid "Recommend albums"
@@ -13805,6 +13832,11 @@ msgid_plural "{} channels"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} collection"
+msgid_plural "{} collections"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} composer"
 msgid_plural "{} composers"
 msgstr[0] ""
@@ -14482,4 +14514,7 @@ msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a 
 msgstr "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
 
 msgid "“{}” saved"
+msgstr ""
+
+msgid "“{}” will be deleted. Your music stays as it is."
 msgstr ""
