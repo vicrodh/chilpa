@@ -184,7 +184,7 @@ Compiled into `chilpa-qt`, nothing to install:
 - Icons and tray pixmaps ([read] `crates/chilpa-mpris/src/tray.rs:26-41`).
 - The plugin index, through
   `include_bytes!("../../../packaging/plugins/index.json")`
-  ([read] `crates/chilpa-api/src/plugin_repositories.rs:18`). The build
+  ([read] `crates/chilpa-plugin-catalogs/src/lib.rs:15`). The build
   therefore needs the whole repository, not only `crates/`.
 
 ## 6. License files
