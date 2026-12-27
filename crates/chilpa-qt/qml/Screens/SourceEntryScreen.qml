@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/LocalPaths.js" as LocalPaths
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Components"
 // The page of one entry of a source: a station, an episode. What it is,
@@ -55,7 +56,7 @@ Flickable {
             visible: page.known
             label: page.entry.name || ""
             name: page.entry.title || ""
-            art: page.entry.art ? "file://" + page.entry.art : page.entry.image || ""
+            art: page.entry.art ? LocalPaths.toUrl(page.entry.art) : page.entry.image || ""
             meta: [page.entry.finite && page.entry.meta ? page.entry.subtitle + " · " + page.entry.meta : page.entry.subtitle || "", page.entry.quality_label || ""].filter(Boolean).join(" · ")
             canPlay: page.entry.playable === true
             canShuffle: false

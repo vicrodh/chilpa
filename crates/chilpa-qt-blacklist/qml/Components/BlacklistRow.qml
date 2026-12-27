@@ -1,6 +1,7 @@
 import QtQuick
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/LocalPaths.js" as LocalPaths
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 
@@ -68,7 +69,7 @@ Rectangle {
                         anchors.fill: parent
                         radius: Metrics.radiusCard
                         edged: false
-                        source: card.art === "" ? "" : card.art.indexOf("://") >= 0 ? card.art : "file://" + card.art.split("/").map(encodeURIComponent).join("/")
+                        source: card.art === "" ? "" : card.art.indexOf("://") >= 0 ? card.art : LocalPaths.toUrl(card.art)
                     }
                 }
             }

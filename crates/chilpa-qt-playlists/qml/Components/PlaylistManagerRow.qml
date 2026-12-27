@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/LocalPaths.js" as LocalPaths
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // One folder or playlist in the manager's list: its cover or folder, its
@@ -63,7 +64,7 @@ Rectangle {
         radius: Metrics.radiusArtSmall
         // Only a picture the listener chose, a file on disk, is shown whole.
         contain: !!row.artwork && row.artwork.indexOf("://") < 0
-        source: !row.artwork ? "" : row.artwork.indexOf("://") >= 0 ? row.artwork : "file://" + row.artwork.split("/").map(encodeURIComponent).join("/")
+        source: !row.artwork ? "" : row.artwork.indexOf("://") >= 0 ? row.artwork : LocalPaths.toUrl(row.artwork)
         tint: row.index
     }
 

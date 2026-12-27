@@ -1,6 +1,7 @@
 // hot-path: drawn once per album card and per row that shows a cover.
 import QtQuick
 import "../Theme"
+import "../Theme/LocalPaths.js" as LocalPaths
 
 // A cover with rounded corners and a hairline edge, or the placeholder
 // color while it loads (design/03 ArtTile). A cover on disk is never decoded
@@ -19,7 +20,7 @@ Item {
     // A file on disk, as a path: it becomes the source, each part of it
     // escaped, so spaces, brackets and a '#' in a folder name survive.
     property string path
-    property url source: path === "" ? "" : "file://" + path.split("/").map(encodeURIComponent).join("/")
+    property url source: LocalPaths.toUrl(path)
     property int radius: Metrics.radiusCard
     // Top left, top right, bottom right, bottom left: a tile of a mosaic
     // rounds only the corner that is the mosaic's, and draws no hairline.

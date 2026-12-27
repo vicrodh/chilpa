@@ -3,6 +3,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.cover.maker
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/LocalPaths.js" as LocalPaths
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // A playlist's cover in its form: the picture, and what can be done with it.
@@ -26,7 +27,7 @@ Row {
         width: Metrics.playlistPickerRow
         height: width
         radius: Metrics.radiusArtSmall
-        source: root.kept ? root.shown : root.picked === "" ? "" : "file://" + root.picked.split("/").map(encodeURIComponent).join("/")
+        source: root.kept ? root.shown : LocalPaths.toUrl(root.picked)
         fallbackGlyph: Icons.photo
     }
     Flow {

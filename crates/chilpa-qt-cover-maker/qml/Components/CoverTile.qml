@@ -1,4 +1,5 @@
 import QtQuick
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/LocalPaths.js" as LocalPaths
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // One cover inside a made one: a square, a leaning strip, a card or a record
@@ -35,7 +36,7 @@ Item {
         readonly property int decode: Math.min(1024, Math.ceil(Math.max(root.width, root.height) * Screen.devicePixelRatio / 128) * 128)
         anchors.fill: parent
         visible: !effect.visible && status === Image.Ready
-        source: "image://cover/" + decode + "/" + encodeURIComponent("file://" + root.tile.cover.split("/").map(encodeURIComponent).join("/"))
+        source: "image://cover/" + decode + "/" + encodeURIComponent(LocalPaths.toUrl(root.tile.cover))
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         mipmap: true

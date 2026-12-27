@@ -27,6 +27,19 @@ TestCase {
         }
     }
 
+    // Two slashes before a drive would make it the name of a computer.
+    function test_a_path_with_a_drive_keeps_it_out_of_the_host() {
+        const tile = Qt.createQmlObject('import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"; ArtTile {}', this)
+        tile.path = "C:\\covers\\a b#1.jpg"
+        verify(tile.source.toString().startsWith("file:///C"), tile.source)
+        verify(tile.local)
+        tile.path = "/covers/a b#1.jpg"
+        compare(tile.source, Qt.url("file:///covers/a%20b%231.jpg"))
+        tile.path = ""
+        compare(tile.source.toString(), "")
+        tile.destroy()
+    }
+
     function test_a_cover_is_drawn_without_shaders() {
         compare(tile.GraphicsInfo.api, GraphicsInfo.Software, "the suite runs where no shader draws")
         waitForRendering(picture)
