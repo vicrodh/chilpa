@@ -73,6 +73,8 @@ Flickable {
         scope: (page.tabs.find(t => t.id === page.tab) || {}).scope || "page"
     }
     Connections { target: results; function onModelReset() { page.read() } }
+    // What it found while the page was still being built.
+    Component.onCompleted: read()
     Timer { interval: Motion.poll; repeat: true; running: page.visible; onTriggered: results.refresh() }
     SearchNavigation { id: navigation; search: results }
 

@@ -18,6 +18,14 @@ TestCase {
 
     SearchScreen { id: page; width: 1200; height: 900; query: "mora" }
 
+    // The window builds a page a piece at a time, and a search may be over
+    // before the page hears its model. Nothing is said of it again.
+    Component { id: pages; SearchScreen { width: 1200; height: 900 } }
+    function test_a_search_that_ends_before_the_page_is_built_is_shown() {
+        const early = createTemporaryObject(pages, this, {query: "answered early"})
+        compare(early.rows.map(row => row.title), ["Early"])
+    }
+
     function row(kind, section, title) { return {kind: kind, section: section, title: title, detail: "", art: "", duration: "", sourceIcon: "", sourceName: "", albumId: 0, artist: "", year: ""} }
     // Even records are the library's own, odd ones a source's, with a catalog id.
     function record(i) {
