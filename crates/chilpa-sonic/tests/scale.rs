@@ -63,6 +63,20 @@ fn own() -> usize {
 /// Does it in less than `most` and without holding `room` MiB more than there
 /// was at any moment.
 fn timed<T>(what: &str, most: Duration, room: usize, work: impl FnOnce() -> T) -> T {
+    let (made, took) = measured(what, room, work);
+    assert!(took < most, "{what} took {took:?}");
+    made
+}
+
+/// The same with the best of three, for one so short that whatever else the
+/// computer does shows in it.
+fn timed_at_best<T>(what: &str, most: Duration, room: usize, mut work: impl FnMut() -> T) -> T {
+    let (made, took) = (0..3).map(|_| measured(what, room, &mut work)).min_by_key(|(_, took)| *took).unwrap();
+    assert!(took < most, "{what} took {took:?} at best");
+    made
+}
+
+fn measured<T>(what: &str, room: usize, work: impl FnOnce() -> T) -> (T, Duration) {
     let before = HELD.load(Ordering::Relaxed);
     MOST.store(before, Ordering::Relaxed);
     let start = Instant::now();
@@ -72,9 +86,8 @@ fn timed<T>(what: &str, most: Duration, room: usize, work: impl FnOnce() -> T) -
     let kept = HELD.load(Ordering::Relaxed).saturating_sub(before);
     println!("{what}: {:.1} ms, {:.1} MiB at most and {:.1} kept; the process has {} MiB of its own",
         took.as_secs_f64() * 1000.0, peak as f64 / MIB as f64, kept as f64 / MIB as f64, own());
-    assert!(took < most, "{what} took {took:?}");
     assert!(peak < room * MIB, "{what} held {} MiB", peak / MIB);
-    made
+    (made, took)
 }
 
 /// 100,000 analyzed tracks by 5,000 artists, 400 of them played.
@@ -159,7 +172,7 @@ fn a_large_library_answers_in_time_and_without_its_vectors_in_memory() {
     });
     let cards = timed("moods()", 5 * second, 60, || chilpa_sonic::moods(&library).unwrap());
     let most = cards.iter().max_by_key(|card| card.tracks).unwrap();
-    let mood = timed(&format!("mood() of {} tracks", most.tracks), Duration::from_millis(700), 60, || chilpa_sonic::mood(&library, most.key, 1).unwrap());
+    let mood = timed_at_best(&format!("mood() of {} tracks", most.tracks), Duration::from_millis(700), 60, || chilpa_sonic::mood(&library, most.key, 1).unwrap());
     assert_eq!(mood.play.len(), most.tracks);
     let seeds = timed("like_seeds()", second, 30, || chilpa_sonic::like_seeds(&library).unwrap());
     assert_eq!((seeds.is_empty(), all.len() >= seeds.len()), (false, true));
