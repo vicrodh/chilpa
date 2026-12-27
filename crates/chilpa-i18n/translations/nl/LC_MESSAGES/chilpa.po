@@ -4,18 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
-msgstr "Als de map of server van een album een geanimeerde hoes heeft, beweegt die op de albumpagina. De eerste keer bereidt Chilpa de hoes op de achtergrond voor, wat even kan duren. Alle hoezen samen gebruiken ongeveer 512 MB schijfruimte. Standaard uit."
-
-msgid "Animated covers in the immersive view"
-msgstr "Geanimeerde hoezen in de immersieve weergave"
-
-msgid "Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."
-msgstr "Speelt de video in de map van een album af over de hoes. Gebruikt veel systeembronnen: de grafische kaart decodeert de video zolang die te zien is. Standaard uit."
-
-msgid "Animated covers"
-msgstr "Geanimeerde hoezen"
-
 msgid "\"{}\" brings nothing today"
 msgstr "‘{}' brengt vandaag niets"
 
@@ -818,6 +806,9 @@ msgstr "Een EQ-waarde ontbreekt of is ongeldig."
 msgid "An active EQ filter is missing Q."
 msgstr "Bij een actief EQ-filter ontbreekt Q."
 
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
+msgstr "Als de map of server van een album een geanimeerde hoes heeft, beweegt die op de albumpagina. De eerste keer bereidt Chilpa de hoes op de achtergrond voor, wat even kan duren. Alle hoezen samen gebruiken ongeveer 512 MB schijfruimte. Standaard uit."
+
 msgid "An announcement or driver query does not confirm opening or audible output."
 msgstr "Een aankondiging of driverquery bevestigt geen opening of hoorbare uitvoer."
 
@@ -865,6 +856,12 @@ msgstr "Animeer de markering van het huidige nummer met equalizerbalken. Standaa
 
 msgid "Animated album-art background behind the whole app. High resource use: GPU accelerated."
 msgstr "Geanimeerde achtergrond met albumhoes achter de hele app. Hoog resourcegebruik: GPU-versneld."
+
+msgid "Animated covers"
+msgstr "Geanimeerde hoezen"
+
+msgid "Animated covers in the immersive view"
+msgstr "Geanimeerde hoezen in de immersieve weergave"
 
 msgid "Another Chilpa is updating this library. Waiting for it…"
 msgstr "Een andere Chilpa werkt deze bibliotheek bij. Wachten…"
@@ -7381,6 +7378,9 @@ msgstr "Afspeelbeurten per dag"
 msgid "Plays four tracks at different bit-depths and sample rates through the selected DAC. Watch your DAC's display switch rates — and confirm it below."
 msgstr "Speelt vier nummers af met verschillende bitdieptes en samplefrequenties via de geselecteerde DAC. Kijk hoe het display van je DAC van frequentie wisselt — en bevestig het hieronder."
 
+msgid "Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."
+msgstr "Speelt de video in de map van een album af over de hoes. Gebruikt veel systeembronnen: de grafische kaart decodeert de video zolang die te zien is. Standaard uit."
+
 msgid "Plex did not accept the session; sign in again"
 msgstr "Plex heeft de sessie niet geaccepteerd; log opnieuw in"
 
@@ -10266,7 +10266,16 @@ msgstr "De plug-in-ZIP kon niet worden gelezen."
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "De plug-in antwoordde niet binnen 15 seconden. De accountstatus is onbekend."
 
+msgid "The plugin download stopped arriving."
+msgstr ""
+
+msgid "The plugin download was cut short."
+msgstr ""
+
 msgid "The plugin interface could not be opened."
+msgstr ""
+
+msgid "The plugin package is too large."
 msgstr ""
 
 msgid "The previous EQ is no longer available."
