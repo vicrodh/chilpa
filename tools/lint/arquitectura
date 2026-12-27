@@ -110,6 +110,9 @@ ALLOWED = {
     # What comes in when the queue runs out, chosen from the library. The
     # network is lent to it.
     "chilpa-infinite": {"chilpa-library", "chilpa-models", "chilpa-servers", "chilpa-sonic"},
+    # What the Tags page offers: moods worth a tag, tracks that sound like one,
+    # copies without it and records heard lately. It writes only what is taken.
+    "chilpa-tag-ideas": {"chilpa-library", "chilpa-sonic"},
     # What the network said of each artist, kept between runs.
     "chilpa-artist-notes": {"chilpa-meta"},
     # The form of the metadata editor: fields, drafts and joins. It reads no

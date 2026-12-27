@@ -1824,6 +1824,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-tag-ideas"
+version = "0.1.6"
+dependencies = [
+ "chilpa-collate",
+ "chilpa-library",
+ "chilpa-sonic",
+ "rusqlite",
+ "tempfile",
+]
+
+[[package]]
 name = "chilpa-tags"
 version = "0.1.6"
 dependencies = [
