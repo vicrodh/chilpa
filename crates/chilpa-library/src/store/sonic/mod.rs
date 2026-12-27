@@ -18,6 +18,11 @@ use rusqlite::{params, OptionalExtension};
 /// own.
 pub const ANALYZER: &str = "app.chilpa.mood";
 pub const VECTOR_LENGTH: usize = 1280;
+/// Bytes a result takes: a page of the database, where no two vectors fit,
+/// and its scores again in the index that spares reading them.
+const RESULT_BYTES: u64 = 4096 + 116;
+/// And a failure or a mood.
+const ROW_BYTES: u64 = 90;
 /// Rows deleted at a time, so nobody waits long for the library.
 const BATCH: usize = 500;
 
@@ -123,6 +128,13 @@ impl Library {
             concat!("SELECT count(*) FROM sonic_results r INDEXED BY sonic_results_scores CROSS JOIN tracks t ON t.id = r.track_id
                 WHERE r.model = ?1 AND r.version = ?2 AND ", playable!("t"), " AND ", same_music!("r", "t")),
             params![model.name, model.version], |row| row.get::<_, i64>(0)).map(|count| count as usize)
+    }
+
+    /// About how many bytes `forget_sonic` frees, of every model. It counts
+    /// rows and reads none, for the vectors take most of the library.
+    pub fn sonic_bytes(&self) -> rusqlite::Result<u64> {
+        let rows = |table: &str| self.db.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get::<_, i64>(0)).map(|rows| rows as u64);
+        Ok(rows("sonic_results INDEXED BY sonic_results_scores")? * RESULT_BYTES + (rows("sonic_failures")? + rows("sonic_moods")?) * ROW_BYTES)
     }
 
     /// The scores of those tracks, by track id. The vectors stay on disk.

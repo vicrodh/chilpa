@@ -92,7 +92,7 @@ fn a_track_that_failed_once_goes_last_and_twice_never_until_its_file_changes() {
     fail(&first());
     assert_eq!(pending(&lib, &first()), [2, 3]);
     assert_eq!(pending(&lib, &second()), [1, 2, 3], "another version may do better");
-    assert_eq!(lib.sonic_counts(Some(&first())).unwrap(), pending::Counts { done: 1, given_up: 1, total: 3, on_servers: 0 });
+    assert_eq!(lib.sonic_counts(Some(&first())).unwrap(), pending::Counts { done: 1, given_up: 1, total: 3, on_servers: 0, played: 1, played_done: 1 });
     sized(&lib, 1, 101);
     assert_eq!(pending(&lib, &first()), [1, 2, 3], "another file");
     fail(&first());
@@ -286,4 +286,49 @@ fn counting_and_reading_scores_do_not_pass_through_the_vectors() {
         let plan = plan(&sql);
         assert!(plan.contains("COVERING INDEX sonic_results_scores"), "{sql}\n{plan}");
     }
+}
+
+#[test]
+fn what_was_played_is_counted_apart() {
+    let lib = by(&["A", "B", "C", "D", "E"]);
+    let remote = lib.source_id("remote", "account").unwrap();
+    lib.db.execute_batch("INSERT INTO play_events (track_id, source_id, started_at, played_ms, duration_ms) SELECT id, source_id, id, duration_ms, duration_ms FROM tracks WHERE id > 1").unwrap();
+    lib.db.execute("UPDATE tracks SET source_id = ?1 WHERE id = 5", [remote]).unwrap();
+    let played = |model: Option<&Model>| lib.sonic_counts(model).map(|counts| (counts.played_done, counts.played)).unwrap();
+    assert_eq!(played(None), (0, 3), "neither the one never played nor the one of a server");
+    hear(&lib, 1, &first());
+    hear(&lib, 2, &first());
+    assert_eq!(played(Some(&first())), (1, 3));
+    let track = lib.sonic_waiting(3).unwrap().unwrap();
+    for attempt in 0..pending::ATTEMPTS {
+        assert_eq!(played(Some(&first())), (1, 3), "after {attempt} failures");
+        lib.save_sonic_failure(&track, &first(), Failure::Unreadable, "").unwrap();
+    }
+    assert_eq!(played(Some(&first())), (2, 3), "one given up on is not waited for");
+    assert_eq!(played(Some(&second())), (0, 3), "another model has heard nothing");
+    lasts(&lib, 2, 90_000);
+    assert_eq!(played(Some(&first())), (1, 3), "it has other music now");
+}
+
+#[test]
+fn the_space_it_takes_is_about_what_forgetting_it_frees() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("library.db");
+    let lib = Library::open(&path).unwrap();
+    let local = lib.source_id("local", "default").unwrap();
+    for id in 1..=600 {
+        lib.db.execute("INSERT INTO tracks (id, source_id, external_id, title, artist, duration_ms, added_at) VALUES (?1, ?2, ?3, ?3, 'A', 60000, 1)",
+            params![id, local, format!("/music/{id}.flac")]).unwrap();
+    }
+    assert_eq!(lib.sonic_bytes().unwrap(), 0);
+    let used = || {
+        let number = |pragma: &str| lib.db.query_row(pragma, [], |row| row.get::<_, i64>(0)).unwrap();
+        (number("PRAGMA page_count") - number("PRAGMA freelist_count")) * number("PRAGMA page_size")
+    };
+    let before = used();
+    (1..=600).for_each(|id| hear(&lib, id, &first()));
+    let (said, took) = (lib.sonic_bytes().unwrap() as f64, (used() - before) as f64);
+    assert!((0.9..1.1).contains(&(said / took)), "it says {said} and takes {took}");
+    lib.forget_sonic().unwrap();
+    assert_eq!(lib.sonic_bytes().unwrap(), 0);
 }

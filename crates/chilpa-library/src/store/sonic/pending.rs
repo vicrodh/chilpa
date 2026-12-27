@@ -84,6 +84,9 @@ pub struct Counts {
     pub total: usize,
     /// Tracks of servers, which are not analyzed.
     pub on_servers: usize,
+    /// Of `total`, those that were ever played, and of these the ones done.
+    pub played: usize,
+    pub played_done: usize,
 }
 
 /// An artist as told apart from another's, to take turns.
@@ -214,6 +217,7 @@ impl Library {
         let one = |sql: &str, args: &[&dyn rusqlite::ToSql]| self.db.query_row(sql, args, |row| row.get::<_, i64>(0)).map(|n| n as usize);
         let mut counts = Counts {
             total: one(concat!("SELECT count(*) FROM tracks t WHERE ", playable!("t")), &[])?,
+            played: one(concat!("SELECT count(*) FROM track_rollup p CROSS JOIN tracks t ON t.id = p.track_id WHERE p.plays > 0 AND ", playable!("t")), &[])?,
             on_servers: one("SELECT count(*) FROM tracks t WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE kind = 'server' AND enabled = 1)", &[])?,
             ..Counts::default()
         };
@@ -222,6 +226,10 @@ impl Library {
                 WHERE f.model = ?1 AND f.version = ?2 AND f.attempts >= ?3 AND ", playable!("t"), " AND ", same_file!("f", "t")),
                 &[&model.name, &model.version, &ATTEMPTS])?;
             counts.done = self.sonic_count(model)? + counts.given_up;
+            counts.played_done = one(concat!("SELECT count(*) FROM track_rollup p CROSS JOIN tracks t ON t.id = p.track_id WHERE p.plays > 0 AND ", playable!("t"), "
+                AND (EXISTS (SELECT 1 FROM sonic_results r INDEXED BY sonic_results_scores WHERE r.track_id = t.id AND r.model = ?1 AND r.version = ?2 AND ", same_music!("r", "t"), ")
+                  OR EXISTS (SELECT 1 FROM sonic_failures f WHERE f.track_id = t.id AND f.model = ?1 AND f.version = ?2 AND f.attempts >= ?3 AND ", same_file!("f", "t"), "))"),
+                &[&model.name, &model.version, &ATTEMPTS])?;
         }
         Ok(counts)
     }
