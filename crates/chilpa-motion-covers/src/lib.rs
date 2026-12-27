@@ -7,25 +7,29 @@
 mod convert;
 mod count;
 mod cover;
-#[cfg(target_os = "linux")]
+#[cfg_attr(not(target_os = "linux"), path = "no_film.rs")]
 mod film;
 #[cfg(all(test, target_os = "linux"))]
 mod film_tests;
 mod find;
 mod kept;
 mod mp4;
+mod places;
 mod reel;
 mod strip;
+pub mod tape;
+#[cfg(test)]
+mod tape_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(target_os = "linux")]
 pub mod wire;
 
-pub use cover::MovingCover;
-#[cfg(target_os = "linux")]
-pub use film::Film;
+pub use cover::{FilmCover, MovingCover};
+pub use film::{Film, Picture};
 pub use find::{pictures, video};
 pub use kept::Kept;
+pub use places::places;
 pub use reel::{Frame, Reel};
 pub use strip::Strip;
 

@@ -25,6 +25,7 @@ members = [
     "crates/chilpa-backdrops",
     "crates/chilpa-label-logos",
     "crates/chilpa-motion-covers",
+    "crates/chilpa-cover-film",
     "crates/chilpa-portraits",
     "crates/chilpa-artist-notes",
     "crates/chilpa-metadata-form",

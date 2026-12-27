@@ -2,7 +2,8 @@
 //! ends with it: what decoding needs stays loaded in whoever used it once,
 //! some hundred megabytes, and only the end of a process gives that back.
 use crate::reel::Alive;
-use crate::wire::{receive, Picture};
+use crate::wire::receive;
+pub use crate::wire::Picture;
 use crate::GoOn;
 use std::fs::File;
 use std::io::Write;

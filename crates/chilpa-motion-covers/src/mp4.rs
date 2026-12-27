@@ -15,7 +15,7 @@ pub(crate) fn plays<R: Read + Seek>(from: &mut R, length: u64, go_on: GoOn) -> b
     index(from, length, go_on).is_some_and(|index| boxes(&index).any(|(name, track)| &name == b"trak" && picture(track).is_some()))
 }
 
-fn index<R: Read + Seek>(from: &mut R, length: u64, go_on: GoOn) -> Option<Vec<u8>> {
+pub(crate) fn index<R: Read + Seek>(from: &mut R, length: u64, go_on: GoOn) -> Option<Vec<u8>> {
     let mut at = 0u64;
     for _ in 0..MAX_BOXES {
         if !go_on() {
@@ -49,7 +49,7 @@ fn index<R: Read + Seek>(from: &mut R, length: u64, go_on: GoOn) -> Option<Vec<u
 
 /// The size of `track`, when it is an H.264 one that hardware decodes. It is
 /// the size of its pictures; the track's own is the one they are shown at.
-fn picture(track: &[u8]) -> Option<(u16, u16)> {
+pub(crate) fn picture(track: &[u8]) -> Option<(u16, u16)> {
     let media = inside(track, b"mdia")?;
     if inside(media, b"hdlr")?.get(8..12)? != b"vide" {
         return None;
@@ -68,12 +68,12 @@ fn picture(track: &[u8]) -> Option<(u16, u16)> {
     (drawn(size.0) && drawn(size.1)).then_some(size)
 }
 
-fn inside<'a>(of: &'a [u8], wanted: &[u8; 4]) -> Option<&'a [u8]> {
+pub(crate) fn inside<'a>(of: &'a [u8], wanted: &[u8; 4]) -> Option<&'a [u8]> {
     boxes(of).find(|(name, _)| name == wanted).map(|(_, body)| body)
 }
 
 /// The boxes laid one after the other in `of`; one that does not fit ends them.
-fn boxes(mut of: &[u8]) -> impl Iterator<Item = ([u8; 4], &[u8])> {
+pub(crate) fn boxes(mut of: &[u8]) -> impl Iterator<Item = ([u8; 4], &[u8])> {
     std::iter::from_fn(move || {
         let name: [u8; 4] = of.get(4..8)?.try_into().ok()?;
         let (long, header) = match four(of, 0)? {
@@ -87,6 +87,6 @@ fn boxes(mut of: &[u8]) -> impl Iterator<Item = ([u8; 4], &[u8])> {
     })
 }
 
-fn four(of: &[u8], at: usize) -> Option<u32> {
+pub(crate) fn four(of: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_be_bytes(of.get(at..at + 4)?.try_into().ok()?))
 }

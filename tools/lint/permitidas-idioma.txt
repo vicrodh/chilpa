@@ -1369,3 +1369,22 @@ cmsg
 INTR
 scm
 cmsg_space
+# Decoding H.264 on the graphics card.
+libva
+cros_codecs
+cros
+codecs
+vaapi
+new_vaapi
+drm
+drm_format_modifier
+nal
+nalu
+NalIterator
+sps
+parse_sps
+vui
+vui_parameters
+colour
+colour_description_present_flag
+fourcc

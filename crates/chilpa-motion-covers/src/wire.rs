@@ -6,7 +6,7 @@ use crate::MAX_VIDEO_EDGE;
 use rustix::net::{recvmsg, sendmsg, RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, SendAncillaryBuffer, SendAncillaryMessage, SendFlags};
 use std::io::{Error, ErrorKind, IoSlice, IoSliceMut, Result};
 use std::mem::MaybeUninit;
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 
 const MARK: u32 = u32::from_le_bytes(*b"CFM1");
 const LONG: usize = 44;
@@ -33,6 +33,27 @@ pub struct Layout {
 pub struct Picture {
     pub layout: Layout,
     pub memory: OwnedFd,
+}
+
+/// As the window takes it.
+impl Picture {
+    /// The descriptor, which stays this picture's.
+    pub fn memory(&self) -> i32 {
+        self.memory.as_raw_fd()
+    }
+    /// The size, the two halves of the modifier with the high one first, the
+    /// offsets and the pitches.
+    pub fn shape(&self) -> [i32; 8] {
+        let of = &self.layout;
+        [of.width, of.height, (of.modifier >> 32) as u32, of.modifier as u32, of.offsets[0], of.offsets[1], of.pitches[0], of.pitches[1]]
+            .map(|word| word as i32)
+    }
+    pub fn modern(&self) -> bool {
+        self.layout.modern
+    }
+    pub fn full(&self) -> bool {
+        self.layout.full
+    }
 }
 
 impl Layout {
