@@ -9,7 +9,7 @@ pub use export::MixtapeTracks;
 use crate::navigation::{Route, Screen};
 use crate::queue_origin::QueueOrigin;
 use crate::source_catalog::{AlbumPaths, Remembered};
-use crate::{chosen_artwork, Chilpa, FoundRow, QueuePlacement, QueueWork, Reader};
+use crate::{chosen_artwork, Chilpa, FoundRow, QueuePlacement, QueueWork, Reader, SelectionHold};
 use chilpa_mixtapes::{chosen, command, document, on, steps, store, use_items, words, Action, Asked, Asker, Host, ItemRef, Mixer, NewItem, Offer, OpenMix, Place, Player, Sifted, Song, Sound, Standing, Step, Why};
 use std::path::{Path, PathBuf};
 use std::sync::Weak;
@@ -41,9 +41,12 @@ impl Reader {
         Offer::of(ids.len(), self.mixtape_items_of(kind, ids)).shown(&self.lib)
     }
 
-    /// The same of what `Chilpa::mixtape_offer_found` gave.
-    pub fn mixtape_offer_given(&self, found: &str) -> (String, String) {
-        Offer::of_found(found, |kind, id| self.mixtape_items_of(kind, &[id])).shown(&self.lib)
+    /// The same of what `Chilpa::mixtape_offer_found` gave. `held` keeps it
+    /// until it was read, or until nobody will read it.
+    pub fn mixtape_offer_given(&self, found: &str, held: Option<SelectionHold>) -> (String, String) {
+        let offer = Offer::of_found(found, |kind, id| self.mixtape_items_of(kind, &[id]));
+        drop(held);
+        offer.shown(&self.lib)
     }
 
     /// A collection's items as they are today, or only these of them, in its
@@ -82,9 +85,11 @@ impl Chilpa {
     }
 
     /// Rows of what a search found, on their way to a collection, as
-    /// `Reader::mixtape_offer_given` reads them. Here nothing is read.
+    /// `Reader::mixtape_offer_given` reads them. Here nothing is read, and
+    /// `mixtape_offer_held` gives what keeps them until then.
     pub fn mixtape_offer_found(&mut self, rows: &[FoundRow]) -> String {
         if !on() { return String::new(); }
+        self.search.offered = Some(self.hold_songs(rows));
         let picked: Vec<_> = rows.iter().map(|row| Some(match row {
             FoundRow::Album(album) => ("album", album.id),
             FoundRow::Playlist(playlist) => ("playlist", playlist.id),
@@ -96,6 +101,12 @@ impl Chilpa {
             _ => return None,
         })).collect();
         serde_json::json!(picked).to_string()
+    }
+
+    /// What keeps the last of those, given once. One that nobody takes goes
+    /// with the next.
+    pub fn mixtape_offer_held(&mut self) -> Option<SelectionHold> {
+        self.search.offered.take()
     }
 
     /// Does what the window says: `chilpa_mixtapes::command` tells how.

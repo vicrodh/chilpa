@@ -380,6 +380,8 @@ pub(crate) struct SearchState {
     /// taken when its answer arrives, so its card plays, marks and shows its
     /// quality as any record's does.
     pub records: HashMap<(String, String), i64>,
+    /// What keeps the songs on their way to a collection until they are read.
+    pub offered: Option<crate::SelectionHold>,
 }
 
 impl Chilpa {
@@ -420,6 +422,7 @@ impl Chilpa {
             hits: Vec::new(),
             changed: false,
             records: HashMap::new(),
+            offered: None,
             // What is already playing goes on playing even if something else
             // is searched for, so its card is kept.
             playing: self.search.playing.take(),

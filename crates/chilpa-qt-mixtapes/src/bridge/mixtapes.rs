@@ -342,8 +342,8 @@ impl qobject::Mixtapes {
     }
 
     pub fn offer(self: Pin<&mut Self>, found: &QString) {
-        let found = found.to_string();
-        self.request(move |reader| reader.mixtape_offer_given(&found));
+        let (found, held) = (found.to_string(), app::with(|api| api.mixtape_offer_held()));
+        self.request(move |reader| reader.mixtape_offer_given(&found, held));
     }
 
     fn request(mut self: Pin<&mut Self>, read: impl FnOnce(&chilpa_api::Reader) -> (String, String) + Send + 'static) {

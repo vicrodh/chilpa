@@ -6,6 +6,8 @@
 mod covers;
 #[path = "mixtapes/export.rs"]
 mod export;
+#[path = "mixtapes/offer.rs"]
+mod offer;
 #[path = "support/collections.rs"]
 mod support;
 #[path = "support/sacd.rs"]
@@ -946,7 +948,8 @@ fn a_plugin_record_with_a_library_id_is_kept_by_its_card_or_refused() {
 /// Rows of a search as the picker is told of them.
 fn found(world: &mut World, rows: &[FoundRow]) -> (String, String) {
     let given = world.api.mixtape_offer_found(rows);
-    world.api.reader().unwrap().mixtape_offer_given(&given)
+    let held = world.api.mixtape_offer_held();
+    world.api.reader().unwrap().mixtape_offer_given(&given, held)
 }
 
 /// How one of those rows would be kept, or why it would not be.
