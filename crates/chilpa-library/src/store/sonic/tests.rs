@@ -209,6 +209,19 @@ fn moods_worked_out_before_a_rejection_are_not_written() {
     assert!(lib.sonic_moods().unwrap().is_empty());
 }
 
+/// The one undone was the last, and its id would be the next one's.
+#[test]
+fn moods_worked_out_before_a_rejection_was_undone_and_another_made_are_not_written() {
+    let lib = by(&["A", "B"]);
+    [1, 2].iter().for_each(|track| hear(&lib, *track, &first()));
+    lib.reject_sonic("mood.sad", 1, &[1]).unwrap();
+    let before = lib.sonic_rejections().unwrap();
+    lib.restore_sonic(&[before[0].id], &first(), "mood.sad", &[1]).unwrap();
+    lib.reject_sonic("mood.sad", 2, &[2]).unwrap();
+    assert_ne!(lib.sonic_rejections().unwrap()[0].id, before[0].id);
+    assert_eq!(lib.set_sonic_moods(&first(), &HashMap::from([(2, "mood.sad")]), &before).unwrap(), None);
+}
+
 #[test]
 fn what_was_played_on_a_source_that_is_off_says_nothing() {
     let lib = by(&["Z", "A", "B", "A"]);

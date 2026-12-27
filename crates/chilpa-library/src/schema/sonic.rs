@@ -59,9 +59,10 @@ CREATE TABLE sonic_moods (
 );
 
 -- What the listener took out of a mood: the track, and what is known of its
--- recording, which outlives the track, its copies and the model.
+-- recording, which outlives the track, its copies and the model. An id is
+-- never used twice: the moods are told by them to be of these rejections.
 CREATE TABLE sonic_rejections (
-    id             INTEGER PRIMARY KEY,
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
     mood           TEXT NOT NULL,
     track_id       INTEGER REFERENCES tracks(id) ON DELETE SET NULL,
     isrc           TEXT,
