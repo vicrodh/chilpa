@@ -36,6 +36,12 @@ TitledFlow {
     CastAddress { id: castAddressPreview }
     StorageSettingsActions { current: false; visible: false }
     AlbumRecommendations { width: section.width; albumId: 0; shelves: [] }
+    Row {
+        spacing: Metrics.gridGap
+        CollageCard { name: "Melancholic"; detail: "165 tracks"; covers: ["", "", "", ""] }
+        CollageCard { name: "Everything that sounds like the last hour of a long drive"; detail: "Based on what you played"; covers: [""] }
+        CollageCard { name: "Party"; detail: "Not enough tracks yet"; canPlay: false }
+    }
 
     SystemControls {}
     NavMenu {}
