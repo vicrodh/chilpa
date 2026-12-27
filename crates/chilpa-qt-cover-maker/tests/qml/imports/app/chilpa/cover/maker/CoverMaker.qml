@@ -46,6 +46,7 @@ QtObject {
     }
     function withCovers(recipe, covers) { return JSON.stringify(Object.assign(read(recipe), { covers: JSON.parse(covers) })) }
     function draft() { return folder + "/cover.png" }
+    function discard(drawn) { calls = calls.concat([["discard", drawn]]) }
     function keep(kind, id, recipe, drawn) { calls = calls.concat([["keep", kind, id, JSON.parse(recipe), drawn]]) }
     function saveAs(drawn, title) { calls = calls.concat([["saveAs", drawn, title]]) }
     function editable(kind, id, rev) { return made.includes(id) }

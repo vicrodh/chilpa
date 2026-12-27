@@ -50,6 +50,9 @@ pub mod qobject {
         /// and the name `kept` and `saved` answer by.
         #[qinvokable]
         fn draft(self: &CoverMaker) -> QString;
+        /// Takes away what a drawing that failed left at `drawn`.
+        #[qinvokable]
+        fn discard(self: &CoverMaker, drawn: &QString);
         /// Keeps the cover drawn at `drawn`; `kept` says how that one went.
         #[qinvokable]
         fn keep(self: Pin<&mut CoverMaker>, kind: &QString, id: i64, recipe: &QString, drawn: &QString);
@@ -173,6 +176,10 @@ impl qobject::CoverMaker {
         static DRAWN: AtomicU64 = AtomicU64::new(0);
         let name = format!("chilpa-cover-{}-{}.png", std::process::id(), DRAWN.fetch_add(1, Ordering::Relaxed));
         QString::from(&std::env::temp_dir().join(name).display().to_string())
+    }
+
+    pub fn discard(&self, drawn: &QString) {
+        let _ = std::fs::remove_file(drawn.to_string());
     }
 
     pub fn keep(self: Pin<&mut Self>, kind: &QString, id: i64, recipe: &QString, drawn: &QString) {

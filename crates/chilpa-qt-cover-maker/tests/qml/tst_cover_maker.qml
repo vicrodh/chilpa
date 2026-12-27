@@ -157,6 +157,7 @@ TestCase {
         compare(use.enabled, false)
         tryCompare(studio, "task", "", 5000)
         compare(findChild(studio, "coverNotice").visible, true, "a drawing that could not be written is said")
+        compare(CoverMaker.calls[CoverMaker.calls.length - 1], ["discard", CoverMaker.draft()], "and leaves nothing behind")
         studio.task = "keep"
         CoverMaker.kept("/another.png", true)
         compare(kept.count, 0, "what became of another drawing is not its own")

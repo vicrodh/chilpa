@@ -52,8 +52,16 @@ pub fn palettes(covers: &[String], small: impl Fn(&Path) -> Option<PathBuf>) -> 
 pub fn finished(drawn: &Path) -> Option<PathBuf> {
     let picture = image::open(drawn).ok()?.to_rgb8();
     let done = drawn.with_extension("jpg");
-    let file = std::io::BufWriter::new(std::fs::File::create(&done).ok()?);
-    picture.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(file, 93)).ok()?;
+    let written = std::fs::File::create(&done).map_err(image::ImageError::from).and_then(|file| {
+        let mut file = std::io::BufWriter::new(file);
+        picture.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 93))?;
+        // Said here: dropped, a full disk would pass for a whole file.
+        Ok(std::io::Write::flush(&mut file)?)
+    });
+    if written.is_err() {
+        let _ = std::fs::remove_file(&done);
+        return None;
+    }
     Some(done)
 }
 

@@ -59,6 +59,30 @@ TestCase {
         tryCompare(place.item, "visible", false)
     }
 
+    function test_the_keyboard_reaches_the_cover_and_opens_its_menu() {
+        const cover = findChild(screen, "playlistHeaderCover"), button = findChild(cover, "playlistCoverButton")
+        const place = findChild(screen, "playlistCoverMenu")
+        verify(!findChild(lone, "playlistHeaderCover").activeFocusOnTab, "nothing to do there, no stop")
+        mouseMove(screen, screen.width - 1, screen.height - 1)
+        verify(cover.activeFocusOnTab)
+        tryCompare(button, "visible", false)
+        cover.forceActiveFocus(Qt.TabFocusReason)
+        tryCompare(button, "visible", true)
+        for (const key of [Qt.Key_Space, Qt.Key_Return, Qt.Key_Menu]) {
+            keyClick(key)
+            tryVerify(() => place.item !== null && place.item.opened)
+            keyClick(Qt.Key_Escape)
+            tryCompare(place.item, "visible", false)
+            tryCompare(cover, "activeFocus", true, 1000, "the menu gives the keyboard back")
+        }
+        keyClick(Qt.Key_Tab)
+        tryCompare(cover, "activeFocus", false)
+        keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
+        tryCompare(cover, "activeFocus", true, 1000, "Tab walks through it")
+        cover.focus = false
+        tryCompare(button, "visible", false)
+    }
+
     // White over the cover's darkened field; on the dynamic background the
     // header reads in the theme's colors, as QBZ's playlist page.
     function test_on_the_dynamic_background_the_header_reads_in_the_theme_s_colors() {

@@ -64,7 +64,7 @@ Column {
             if (root.task === "keep") CoverMaker.keep(root.kind, root.subjectId, root.written, path)
             else CoverMaker.saveAs(path, root.recipe.title.trim() || root.subject.title)
         }
-        onFailed: { root.task = ""; notice.visible = true }
+        onFailed: { CoverMaker.discard(root.draft); root.task = ""; notice.visible = true }
     }
     Connections {
         target: CoverMaker
