@@ -108,6 +108,20 @@ fn an_item_gives_the_cover_it_has_now_and_not_the_one_it_was_kept_with() {
 }
 
 #[test]
+fn a_playlist_gives_the_cover_chosen_for_it_over_its_own() {
+    let (lib, dir) = (library(), tempfile::tempdir().unwrap());
+    let [own, chosen] = files(dir.path(), ["own", "chosen"]);
+    let list = lib.create_playlist(lib.source_id("local", "default").unwrap(), "Evening", "").unwrap();
+    run(&lib, &format!("UPDATE playlists SET artwork_path = '{own}' WHERE id = {list};"));
+    let id = kept(&lib, &[of(&lib, Kind::Playlist, list)]);
+    lib.set_playlist_artwork(list, Some(&chosen)).unwrap();
+    assert_eq!(all(&lib, id, &Memory::default()), std::slice::from_ref(&chosen));
+    assert_eq!(of(&lib, Kind::Playlist, list).cover, chosen, "and is kept with it from now on");
+    lib.set_playlist_artwork(list, None).unwrap();
+    assert_eq!(all(&lib, id, &Memory::default()), [own]);
+}
+
+#[test]
 fn an_item_of_a_plugin_gives_what_the_plugin_showed_of_it() {
     let (lib, dir) = (library(), tempfile::tempdir().unwrap());
     let [then, now, track] = files(dir.path(), ["then", "now", "track"]);
