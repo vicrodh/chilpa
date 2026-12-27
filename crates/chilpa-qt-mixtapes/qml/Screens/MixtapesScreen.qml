@@ -71,7 +71,7 @@ Item {
         orders: [
             { value: "custom", text: I18n.tr("Custom", I18n.rev), fixed: true },
             { value: "name", text: I18n.tr("Name", I18n.rev) },
-            { value: "items", text: I18n.tr("Items", I18n.rev), descending: true },
+            { value: "items", text: I18n.tr("Number of items", I18n.rev), descending: true },
             { value: "updated", text: I18n.tr("Recently updated", I18n.rev), descending: true }
         ]
         onOrderPicked: value => { page.order = value; SettingsModel.keep("ui.collections.order", value) }

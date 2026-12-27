@@ -230,7 +230,7 @@ TestCase {
         copy.updating = true
         tryCompare(statusOf(page), "text", "Updating the library…")
         copy.error = "The collection could not be read."
-        tryCompare(statusOf(page), "text", "The collection could not be read.")
+        tryCompare(statusOf(page), "text", "This page could not be read.")
         copy.error = ""; copy.updating = false; copy.limited = false
         tryVerify(() => !statusOf(page).visible, 1000, "a whole copy needs no status line")
     }
@@ -262,7 +262,7 @@ TestCase {
         copy.error = "The collection copy could not be opened."
         tryVerify(() => trailOf(page).visible)
         laidOut(page)
-        compare(statusOf(page).text, "The collection copy could not be opened.")
+        compare(statusOf(page).text, "The copy of this page could not be opened.")
         const clear = findChild(trailOf(page), "tracksClearFilters")
         verify(clear.visible && clear.enabled)
         mouseClick(clear, clear.width / 2, clear.height / 2)

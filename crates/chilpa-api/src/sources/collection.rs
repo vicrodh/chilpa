@@ -77,7 +77,7 @@ impl Chilpa {
         if let Some(cursor) = document.listing.next.filter(|_| document.medium.is_empty()) {
             if c.document.listing.entries.len() > 10000 || c.cursors.len() >= 100 || !c.cursors.insert(cursor.clone()) {
                 c.loading = false;
-                c.error = chilpa_i18n::t("This collection exceeds the current page limit.");
+                c.error = chilpa_i18n::t("This page is too long to load whole.");
             } else { self.ask_collection(Some(cursor)); }
         } else {
             c.loading = false;

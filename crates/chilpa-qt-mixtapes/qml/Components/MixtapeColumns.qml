@@ -10,8 +10,11 @@ QtObject {
     readonly property real gap: Metrics.gap12
     // The least the title keeps before a column goes.
     readonly property real least: Metrics.playlistModalWidth / 2 // derived: half a modal reads as two words
+    // As wide as the longest thing an item can be is in the window's language.
+    readonly property FontMetrics letters: FontMetrics { font.pointSize: Type.meta }
+    readonly property real kind: ["Album", "Track", "Playlist", "Smart playlist"].reduce((most, name) => Math.max(most, Math.ceil(letters.advanceWidth(I18n.tr(name, I18n.rev)))), Metrics.colKind)
     readonly property var all: [
-        { name: "kind", width: Metrics.colKind, text: I18n.tr("Type", I18n.rev) },
+        { name: "kind", width: kind, text: I18n.tr("Type", I18n.rev) },
         { name: "source", width: Metrics.colSource, text: I18n.tr("Source", I18n.rev) },
         { name: "quality", width: Metrics.colQualityWide, text: I18n.tr("Quality", I18n.rev) },
         { name: "tracks", width: Metrics.colYear, text: I18n.tr("Tracks", I18n.rev), last: true },

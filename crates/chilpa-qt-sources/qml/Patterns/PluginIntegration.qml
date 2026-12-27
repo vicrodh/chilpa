@@ -99,7 +99,7 @@ Column {
     Text {
         width: parent.width
         visible: integration.plugin.native !== true
-        text: I18n.tr("Open a collection in the source and choose Add collection to library. Imported music appears in Albums and Tracks with its source.", I18n.rev)
+        text: I18n.tr("Open an album or playlist in the source and choose Add to library. Imported music appears in Albums and Tracks with its source.", I18n.rev)
         wrapMode: Text.WordWrap
         color: Theme.color.textSecondary
         font.pointSize: Type.small

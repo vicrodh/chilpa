@@ -43,13 +43,13 @@ Item {
     // catalogs carry it. Anything else is shown as it came.
     function said(text) {
         const known = {
-            "The collection changed while it was being read.": I18n.tr("The collection changed while it was being read.", I18n.rev),
-            "The collection keeps returning the same pages.": I18n.tr("The collection keeps returning the same pages.", I18n.rev),
-            "The collection copy was removed while it was being read.": I18n.tr("The collection copy was removed while it was being read.", I18n.rev),
-            "The collection could not be read.": I18n.tr("The collection could not be read.", I18n.rev),
-            "The collection address is invalid.": I18n.tr("The collection address is invalid.", I18n.rev),
-            "The collection copy could not be opened.": I18n.tr("The collection copy could not be opened.", I18n.rev),
-            "The collection copy could not be read.": I18n.tr("The collection copy could not be read.", I18n.rev),
+            "The collection changed while it was being read.": I18n.tr("This page changed while it was being read.", I18n.rev),
+            "The collection keeps returning the same pages.": I18n.tr("This page keeps returning the same items.", I18n.rev),
+            "The collection copy was removed while it was being read.": I18n.tr("The copy of this page was removed while it was being read.", I18n.rev),
+            "The collection could not be read.": I18n.tr("This page could not be read.", I18n.rev),
+            "The collection address is invalid.": I18n.tr("The address of this page is invalid.", I18n.rev),
+            "The collection copy could not be opened.": I18n.tr("The copy of this page could not be opened.", I18n.rev),
+            "The collection copy could not be read.": I18n.tr("The copy of this page could not be read.", I18n.rev),
             "The selected item is no longer available.": I18n.tr("The selected item is no longer available.", I18n.rev),
             "The source library is still loading. Please try again.": I18n.tr("The source library is still loading. Please try again.", I18n.rev),
             "This column cannot be filtered.": I18n.tr("This column cannot be filtered.", I18n.rev)

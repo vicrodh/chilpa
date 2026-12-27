@@ -10,7 +10,7 @@ MixtapeBar {
     id: bar
     readonly property var removed: Mixtapes.undo === "" ? [] : JSON.parse(Mixtapes.undo).removed
     visible: removed.length > 0
-    text: removed.length === 1 ? I18n.trArgs("Removed {}", [removed[0].item.title.replace(/\s+/g, " ")], I18n.rev)
+    text: removed.length === 1 ? I18n.trArgs("Removed “{}”", [removed[0].item.title.replace(/\s+/g, " ")], I18n.rev)
         : I18n.trCount("{} item removed", "{} items removed", removed.length, I18n.rev)
     PillButton { objectName: "mixtapeUndo"; kind: "ghost"; glyph: Icons.arrowBackUp; text: I18n.tr("Undo", I18n.rev); onClicked: Mixtapes.change(Mixtapes.undo) }
 }

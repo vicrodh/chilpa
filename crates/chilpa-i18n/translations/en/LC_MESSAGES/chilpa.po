@@ -4176,7 +4176,7 @@ msgstr ""
 msgid "Group album versions"
 msgstr ""
 
-msgid "Group collections"
+msgid "Group box sets"
 msgstr ""
 
 msgid "Group playlists by source"
@@ -4368,8 +4368,8 @@ msgstr ""
 msgid "How many tracks should be added to the queue?"
 msgstr "How many tracks should be added to the queue?"
 
-msgid "How many tracks should be shuffled from the whole collection?"
-msgstr "How many tracks should be shuffled from the whole collection?"
+msgid "How many tracks should be shuffled from the whole list?"
+msgstr ""
 
 msgid "How much of a track has to be heard before the server counts it. Your own history keeps its rule."
 msgstr ""
@@ -4867,9 +4867,6 @@ msgid "Italian"
 msgstr ""
 
 msgid "Item"
-msgstr ""
-
-msgid "Items"
 msgstr ""
 
 msgid "Its connection"
@@ -6591,6 +6588,9 @@ msgstr ""
 msgid "Now playing: {}"
 msgstr ""
 
+msgid "Number of items"
+msgstr ""
+
 msgid "Number of tracks"
 msgstr ""
 
@@ -6759,9 +6759,6 @@ msgstr "Open SACD…"
 msgid "Open Wizard"
 msgstr ""
 
-msgid "Open a collection in the source and choose Add collection to library. Imported music appears in Albums and Tracks with its source."
-msgstr ""
-
 msgid "Open a folder…"
 msgstr ""
 
@@ -6769,6 +6766,9 @@ msgid "Open account page"
 msgstr ""
 
 msgid "Open album"
+msgstr ""
+
+msgid "Open an album or playlist in the source and choose Add to library. Imported music appears in Albums and Tracks with its source."
 msgstr ""
 
 msgid "Open appearance"
@@ -8140,9 +8140,6 @@ msgstr ""
 msgid "Removed albums"
 msgstr ""
 
-msgid "Removed {}"
-msgstr ""
-
 msgid "Removed {} album from blacklist"
 msgid_plural "Removed {} albums from blacklist"
 msgstr[0] ""
@@ -8157,6 +8154,9 @@ msgid "Removed {} genre from blacklist"
 msgid_plural "Removed {} genres from blacklist"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "Removed “{}”"
+msgstr ""
 
 msgid "Remove…"
 msgstr ""
@@ -9820,6 +9820,9 @@ msgstr ""
 msgid "The address of a GNU FM server of your own, like https://gnufm.example.com."
 msgstr ""
 
+msgid "The address of this page is invalid."
+msgstr ""
+
 msgid "The address of your Koito server, like https://koito.example.com."
 msgstr ""
 
@@ -9865,34 +9868,13 @@ msgstr ""
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr ""
 
-msgid "The collection address is invalid."
-msgstr ""
-
-msgid "The collection changed while it was being read."
-msgstr ""
-
-msgid "The collection copy could not be opened."
-msgstr ""
-
-msgid "The collection copy could not be read."
-msgstr ""
-
-msgid "The collection copy was removed while it was being read."
-msgstr ""
-
 msgid "The collection could not be exported"
-msgstr ""
-
-msgid "The collection could not be read."
 msgstr ""
 
 msgid "The collection could not be read: {}"
 msgstr ""
 
 msgid "The collection could not be saved: {}"
-msgstr ""
-
-msgid "The collection keeps returning the same pages."
 msgstr ""
 
 msgid "The collections could not be read: {}"
@@ -9908,6 +9890,15 @@ msgid "The copy could not be put back: {}"
 msgstr ""
 
 msgid "The copy from before the update is at {}."
+msgstr ""
+
+msgid "The copy of this page could not be opened."
+msgstr ""
+
+msgid "The copy of this page could not be read."
+msgstr ""
+
+msgid "The copy of this page was removed while it was being read."
 msgstr ""
 
 msgid "The current track has no such destination."
@@ -10679,9 +10670,6 @@ msgstr ""
 msgid "This choice could not be kept: {}"
 msgstr ""
 
-msgid "This collection exceeds the current page limit."
-msgstr ""
-
 msgid "This column cannot be filtered."
 msgstr ""
 
@@ -10832,6 +10820,18 @@ msgstr ""
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr ""
 
+msgid "This page changed while it was being read."
+msgstr ""
+
+msgid "This page could not be read."
+msgstr ""
+
+msgid "This page is too long to load whole."
+msgstr ""
+
+msgid "This page keeps returning the same items."
+msgstr ""
+
 msgid "This permanently clears cached plugin data. Content may need to be downloaded again."
 msgstr "This permanently clears cached plugin data. Content may need to be downloaded again."
 
@@ -10973,7 +10973,7 @@ msgstr ""
 msgid "This source cannot accept these tracks right now."
 msgstr "This source cannot accept these tracks right now."
 
-msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgid "This source gives no permanent link to it, so it cannot be in a collection."
 msgstr ""
 
 msgid "This source owns the order."
@@ -14563,8 +14563,8 @@ msgid_plural "{} weeks"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "{} will not be added: its source keeps no lasting address for it"
-msgid_plural "{} will not be added: their sources keep no lasting address for them"
+msgid "{} will not be added: its source gives no permanent link to it"
+msgid_plural "{} will not be added: their sources give no permanent link to them"
 msgstr[0] ""
 msgstr[1] ""
 

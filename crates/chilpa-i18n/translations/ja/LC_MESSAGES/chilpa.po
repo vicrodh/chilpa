@@ -155,7 +155,7 @@ msgid "A click on a record opens"
 msgstr "アルバムをクリックしたときに開くもの"
 
 msgid "A collection needs a name."
-msgstr ""
+msgstr "コレクションには名前が必要です。"
 
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr ""
@@ -423,10 +423,10 @@ msgid "Add a tag"
 msgstr "タグを追加"
 
 msgid "Add again"
-msgstr ""
+msgstr "もう一度追加"
 
 msgid "Add all to collection…"
-msgstr ""
+msgstr "すべてをコレクションに追加…"
 
 msgid "Add all to playlist…"
 msgstr "すべてをプレイリストに追加…"
@@ -480,10 +480,10 @@ msgid "Add the folders where your music lives. Chilpa reads their tags and cover
 msgstr "音楽を保存しているフォルダーを追加してください。Chilpaはタグとカバーを読み取り、そこからライブラリを作ります。"
 
 msgid "Add to collection"
-msgstr ""
+msgstr "コレクションに追加"
 
 msgid "Add to collection…"
-msgstr ""
+msgstr "コレクションに追加…"
 
 msgid "Add to favorites"
 msgstr "お気に入りに追加"
@@ -522,7 +522,7 @@ msgid "Added in the last 30 days: d, w, m or y"
 msgstr "過去30日に追加：d、w、m、y"
 
 msgid "Added to “{}”"
-msgstr ""
+msgstr "「{}」に追加しました"
 
 msgid "Added {}"
 msgstr "{}に追加"
@@ -664,7 +664,7 @@ msgid "Albums taken out of the library. Their files were not touched; any of the
 msgstr "ライブラリから外したアルバムです。ファイルには手を加えていないので、どれでも戻せます。"
 
 msgid "Albums, tracks and playlists from any source, in your own order."
-msgstr ""
+msgstr "どのソースのアルバム、トラック、プレイリストも、好きな順番で並べられます。"
 
 msgid "All"
 msgstr "すべて"
@@ -790,13 +790,13 @@ msgid "Alphabetical"
 msgstr "アルファベット順"
 
 msgid "Already added"
-msgstr ""
+msgstr "追加済み"
 
 msgid "Already in"
 msgstr "追加済み"
 
 msgid "Already in “{}”"
-msgstr ""
+msgstr "「{}」に追加済みです"
 
 msgid "Already used by {}"
 msgstr "{}で使用済み"
@@ -2030,7 +2030,7 @@ msgid "Choose between 1 and 50,000 Library tracks."
 msgstr "ライブラリのトラックを1〜50,000件の範囲で選択してください。"
 
 msgid "Choose cover…"
-msgstr ""
+msgstr "カバーを選択…"
 
 msgid "Choose download folder"
 msgstr "ダウンロードフォルダーを選択"
@@ -2294,16 +2294,16 @@ msgid "Collapse sidebar"
 msgstr "サイドバーを折りたたむ"
 
 msgid "Collection"
-msgstr ""
+msgstr "コレクション"
 
 msgid "Collection exported"
-msgstr ""
+msgstr "コレクションをエクスポートしました"
 
 msgid "Collections"
-msgstr ""
+msgstr "コレクション"
 
 msgid "Collections in the sidebar"
-msgstr ""
+msgstr "サイドバーのコレクション"
 
 msgid "Color"
 msgstr "カラー"
@@ -2624,7 +2624,7 @@ msgid "Count plays on the server"
 msgstr "サーバーで再生回数を数える"
 
 msgid "Counting its songs…"
-msgstr ""
+msgstr "曲を数えています…"
 
 msgid "Counting tracks…"
 msgstr "トラックを数えています…"
@@ -2645,13 +2645,13 @@ msgid "Coverflow"
 msgstr "カバーフロー"
 
 msgid "Create"
-msgstr ""
+msgstr "作成"
 
 msgid "Create & Add"
 msgstr "作成して追加"
 
 msgid "Create cover…"
-msgstr ""
+msgstr "カバーを作成…"
 
 msgid "Create graphic EQ"
 msgstr "グラフィックEQを作成"
@@ -2738,7 +2738,7 @@ msgid "DISBANDED"
 msgstr "解散"
 
 msgid "DJ mix"
-msgstr ""
+msgstr "DJミックス"
 
 msgid "DSD converted to PCM"
 msgstr "DSDをPCMに変換"
@@ -2900,7 +2900,7 @@ msgid "Delete album from server?"
 msgstr "サーバーからアルバムを削除しますか？"
 
 msgid "Delete collection?"
-msgstr ""
+msgstr "コレクションを削除しますか？"
 
 msgid "Delete folder…"
 msgstr "フォルダーを削除…"
@@ -3329,13 +3329,13 @@ msgid "Edit biography…"
 msgstr "バイオグラフィーを編集…"
 
 msgid "Edit collection"
-msgstr ""
+msgstr "コレクションを編集"
 
 msgid "Edit cover…"
-msgstr ""
+msgstr "カバーを編集…"
 
 msgid "Edit description"
-msgstr ""
+msgstr "説明を編集"
 
 msgid "Edit folder"
 msgstr "フォルダーを編集"
@@ -3524,7 +3524,7 @@ msgid "Expand"
 msgstr "展開"
 
 msgid "Expandable list"
-msgstr ""
+msgstr "展開できるリスト"
 
 msgid "Expander ratio"
 msgstr ""
@@ -3548,7 +3548,7 @@ msgid "Export at most 64 presets at once."
 msgstr ""
 
 msgid "Export collection"
-msgstr ""
+msgstr "コレクションをエクスポート"
 
 msgid "Export diagnostics"
 msgstr "診断情報をエクスポート"
@@ -3569,7 +3569,7 @@ msgid "Export tags…"
 msgstr "タグを書き出す…"
 
 msgid "Exporting the collection"
-msgstr ""
+msgstr "コレクションをエクスポート中"
 
 msgid "Export…"
 msgstr "エクスポート…"
@@ -4172,8 +4172,8 @@ msgstr "グループ"
 msgid "Group album versions"
 msgstr "アルバムのバージョンをまとめる"
 
-msgid "Group collections"
-msgstr "コレクションをまとめる"
+msgid "Group box sets"
+msgstr "ボックスセットをまとめる"
 
 msgid "Group playlists by source"
 msgstr "プレイリストをソース別にまとめる"
@@ -4302,7 +4302,7 @@ msgid "Hide token"
 msgstr "トークンを非表示"
 
 msgid "Hide tracks"
-msgstr ""
+msgstr "トラックを非表示"
 
 msgid "Hide translation"
 msgstr "翻訳を非表示"
@@ -4364,8 +4364,8 @@ msgstr "数"
 msgid "How many tracks should be added to the queue?"
 msgstr ""
 
-msgid "How many tracks should be shuffled from the whole collection?"
-msgstr ""
+msgid "How many tracks should be shuffled from the whole list?"
+msgstr "リスト全体から何曲シャッフルしますか？"
 
 msgid "How much of a track has to be heard before the server counts it. Your own history keeps its rule."
 msgstr "サーバーが再生回数に数えるまでに聴く割合です。あなた自身の履歴は独自のルールのままです。"
@@ -4816,16 +4816,16 @@ msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr "アーティスト、作曲家、演奏者の不足している画像も探します。"
 
 msgid "It cannot be opened now."
-msgstr ""
+msgstr "現在は開けません。"
 
 msgid "It cannot be played now."
-msgstr ""
+msgstr "現在は再生できません。"
 
 msgid "It does not answer now; try again when it is back"
 msgstr "今は応答がありません。戻ってきたらもう一度お試しください"
 
 msgid "It is no longer in the library."
-msgstr ""
+msgstr "ライブラリにはもうありません。"
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "このフォルダーは読み取られず、保存時に除外されます。外して、曲が入っているフォルダーを選んでください。"
@@ -4859,9 +4859,6 @@ msgstr "イタリア語"
 msgid "Item"
 msgstr "項目"
 
-msgid "Items"
-msgstr ""
-
 msgid "Its connection"
 msgstr "接続"
 
@@ -4887,7 +4884,7 @@ msgid "Its songs, albums and playlists are leaving your library. This can take a
 msgstr "曲、アルバム、プレイリストをライブラリから取り除いています。しばらくかかることがありますが、その間も Chilpa を使えます。"
 
 msgid "Its source is turned off."
-msgstr ""
+msgstr "この項目のソースはオフになっています。"
 
 msgid "Its subgenres are hidden too: {}."
 msgstr "サブジャンルも非表示になります: {}。"
@@ -5229,7 +5226,7 @@ msgid "Lists and playback use each file's own tags. When off, Chilpa keeps readi
 msgstr "リストと再生には各ファイル自身のタグを使います。オフにすると、Chilpa は書き込み済みのサイドカーを引き続き読み込みます。"
 
 msgid "Lists your collections above your playlists, while those are in the sidebar."
-msgstr ""
+msgstr "サイドバーにプレイリストを表示しているとき、その上にコレクションを一覧表示します。"
 
 msgid "Lists your playlists, folders and sources in the sidebar. When off, a single Playlists entry opens them on their own page."
 msgstr "プレイリスト、フォルダー、ソースをサイドバーに一覧表示します。オフにすると、「プレイリスト」の項目ひとつから専用ページで開きます。"
@@ -5955,7 +5952,7 @@ msgid "New artists"
 msgstr "新しいアーティスト"
 
 msgid "New collection"
-msgstr ""
+msgstr "新規コレクション"
 
 msgid "New conditions go into this group"
 msgstr "新しい条件はこのグループに入ります"
@@ -6084,7 +6081,7 @@ msgid "No classical compositions yet. Choose All compositions to see every work.
 msgstr "クラシックの作品はまだありません。「すべての作品」を選ぶと、すべての作品を表示します。"
 
 msgid "No collections yet"
-msgstr ""
+msgstr "コレクションはまだありません"
 
 msgid "No composer"
 msgstr "作曲者なし"
@@ -6162,7 +6159,7 @@ msgid "No image found"
 msgstr "画像が見つかりません"
 
 msgid "No items yet. Add records, tracks and playlists from their menus."
-msgstr ""
+msgstr "項目はまだありません。アルバム、トラック、プレイリストはそれぞれのメニューから追加できます。"
 
 msgid "No label"
 msgstr "レーベルなし"
@@ -6327,7 +6324,7 @@ msgid "No track playing"
 msgstr "再生中のトラックがありません"
 
 msgid "No tracks"
-msgstr ""
+msgstr "トラックがありません"
 
 msgid "No tracks have been processed in this run yet."
 msgstr "この実行ではまだ処理されたトラックがありません。"
@@ -6510,7 +6507,7 @@ msgid "Nothing in these days."
 msgstr "この期間には何もありません。"
 
 msgid "Nothing in this collection can be played now."
-msgstr ""
+msgstr "このコレクションには現在再生できるものがありません。"
 
 msgid "Nothing in this period."
 msgstr "この期間には何もありません。"
@@ -6580,6 +6577,9 @@ msgstr "再生中"
 
 msgid "Now playing: {}"
 msgstr "再生中: {}"
+
+msgid "Number of items"
+msgstr "項目数"
 
 msgid "Number of tracks"
 msgstr "トラック数"
@@ -6749,9 +6749,6 @@ msgstr "SACDを開く…"
 msgid "Open Wizard"
 msgstr "ウィザードを開く"
 
-msgid "Open a collection in the source and choose Add collection to library. Imported music appears in Albums and Tracks with its source."
-msgstr "ソースでコレクションを開き、「ライブラリにコレクションを追加」を選択します。インポートした音楽は、ソース名とともに「アルバム」と「トラック」に表示されます。"
-
 msgid "Open a folder…"
 msgstr "フォルダーを開く…"
 
@@ -6760,6 +6757,9 @@ msgstr "アカウントのページを開く"
 
 msgid "Open album"
 msgstr "アルバムを開く"
+
+msgid "Open an album or playlist in the source and choose Add to library. Imported music appears in Albums and Tracks with its source."
+msgstr "ソースでアルバムまたはプレイリストを開き、「ライブラリに追加」を選択します。インポートした音楽は、ソース名とともに「アルバム」と「トラック」に表示されます。"
 
 msgid "Open appearance"
 msgstr "外観を開く"
@@ -7236,7 +7236,7 @@ msgid "Play later"
 msgstr "後で再生"
 
 msgid "Play mix"
-msgstr ""
+msgstr "ミックスを再生"
 
 msgid "Play next"
 msgstr "次に再生"
@@ -7834,7 +7834,7 @@ msgid "Reading the selected tracks timed out. Please try again."
 msgstr "選択したトラックの読み取りがタイムアウトしました。もう一度お試しください。"
 
 msgid "Reading what is in it…"
-msgstr ""
+msgstr "内容を読み込んでいます…"
 
 msgid "Reading {} of {} files"
 msgstr "{} / {}個のファイルを読み取り中"
@@ -7900,7 +7900,7 @@ msgid "Recently played playlists in the library"
 msgstr "ライブラリで最近再生したプレイリスト"
 
 msgid "Recently updated"
-msgstr ""
+msgstr "更新が新しい順"
 
 msgid "Recommend albums"
 msgstr "アルバムをおすすめしてもらう"
@@ -8050,7 +8050,7 @@ msgid "Remove filter"
 msgstr "フィルターを削除"
 
 msgid "Remove from collection"
-msgstr ""
+msgstr "コレクションから削除"
 
 msgid "Remove from device"
 msgstr "デバイスから削除"
@@ -8128,9 +8128,6 @@ msgstr "「{}」をライブラリから外しますか？"
 msgid "Removed albums"
 msgstr "外したアルバム"
 
-msgid "Removed {}"
-msgstr ""
-
 msgid "Removed {} album from blacklist"
 msgid_plural "Removed {} albums from blacklist"
 msgstr[0] "ブラックリストから{}枚のアルバムを削除しました"
@@ -8142,6 +8139,9 @@ msgstr[0] "ブラックリストから{}人のアーティストを削除しま�
 msgid "Removed {} genre from blacklist"
 msgid_plural "Removed {} genres from blacklist"
 msgstr[0] "ブラックリストから{}件のジャンルを削除しました"
+
+msgid "Removed “{}”"
+msgstr "「{}」を削除しました"
 
 msgid "Remove…"
 msgstr "削除…"
@@ -8836,7 +8836,7 @@ msgid "Select folders"
 msgstr "フォルダーを選択"
 
 msgid "Select items"
-msgstr ""
+msgstr "項目を選択"
 
 msgid "Select one album or prepare a consistent album proposal before looking up this group."
 msgstr ""
@@ -9106,7 +9106,7 @@ msgid "Show token"
 msgstr "トークンを表示"
 
 msgid "Show tracks"
-msgstr ""
+msgstr "トラックを表示"
 
 msgid "Show translation"
 msgstr "翻訳を表示"
@@ -9341,7 +9341,7 @@ msgid "Songs"
 msgstr "トラック"
 
 msgid "Songs in the mix"
-msgstr ""
+msgstr "ミックスの曲数"
 
 msgid "Songs that sound like early Portishead"
 msgstr "初期の Portishead のような曲"
@@ -9728,10 +9728,10 @@ msgid "That change is not a playlist edit."
 msgstr ""
 
 msgid "That collection is gone."
-msgstr ""
+msgstr "そのコレクションはもうありません。"
 
 msgid "That could not be done with this collection."
-msgstr ""
+msgstr "このコレクションではその操作を実行できませんでした。"
 
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "そのファイルはJPEG、PNG、WebPのいずれの画像でもありません"
@@ -9740,7 +9740,7 @@ msgid "That file is not a tags file."
 msgstr "このファイルはタグのファイルではありません。"
 
 msgid "That item is no longer in the collection."
-msgstr ""
+msgstr "その項目はもうコレクションにありません。"
 
 msgid "That saved query no longer exists."
 msgstr "この保存済みクエリはもう存在しません。"
@@ -9799,6 +9799,9 @@ msgstr "アドレスが変わったので、もう一度サインインしてく
 msgid "The address of a GNU FM server of your own, like https://gnufm.example.com."
 msgstr "自分のGNU FMサーバーのアドレス（例: https://gnufm.example.com）。"
 
+msgid "The address of this page is invalid."
+msgstr "このページのアドレスが無効です。"
+
 msgid "The address of your Koito server, like https://koito.example.com."
 msgstr "Koitoサーバーのアドレス（例: https://koito.example.com）。"
 
@@ -9806,7 +9809,7 @@ msgid "The address you open the server at in a browser, with its port, and the u
 msgstr "ブラウザでサーバーを開くときのアドレス（ポートを含む）と、Chilpa がサインインするユーザーです。"
 
 msgid "The album of this track is not known."
-msgstr ""
+msgstr "このトラックのアルバムは不明です。"
 
 msgid "The beets installer could not be downloaded. Try again."
 msgstr ""
@@ -9844,38 +9847,17 @@ msgstr "チェックは完了しましたが、以前の物理フォーマット
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr "チェックは完了しましたが、以前のサンプルレートを復元できませんでした。"
 
-msgid "The collection address is invalid."
-msgstr "コレクションのアドレスが無効です。"
-
-msgid "The collection changed while it was being read."
-msgstr "読み込み中にコレクションが変更されました。"
-
-msgid "The collection copy could not be opened."
-msgstr "コレクションのコピーを開けませんでした。"
-
-msgid "The collection copy could not be read."
-msgstr "コレクションのコピーを読み込めませんでした。"
-
-msgid "The collection copy was removed while it was being read."
-msgstr "読み込み中にコレクションのコピーが削除されました。"
-
 msgid "The collection could not be exported"
-msgstr ""
-
-msgid "The collection could not be read."
-msgstr "コレクションを読み込めませんでした。"
+msgstr "コレクションをエクスポートできませんでした"
 
 msgid "The collection could not be read: {}"
-msgstr ""
+msgstr "コレクションを読み込めませんでした: {}"
 
 msgid "The collection could not be saved: {}"
-msgstr ""
-
-msgid "The collection keeps returning the same pages."
-msgstr "コレクションが同じページを返し続けています。"
+msgstr "コレクションを保存できませんでした: {}"
 
 msgid "The collections could not be read: {}"
-msgstr ""
+msgstr "コレクションの一覧を読み込めませんでした: {}"
 
 msgid "The composers in your library on a timeline, the newest period first."
 msgstr "ライブラリの作曲家を年表で、新しい時代から順に表示します。"
@@ -9888,6 +9870,15 @@ msgstr "コピーを戻せませんでした: {}"
 
 msgid "The copy from before the update is at {}."
 msgstr "更新前のコピーは {} にあります。"
+
+msgid "The copy of this page could not be opened."
+msgstr "このページのコピーを開けませんでした。"
+
+msgid "The copy of this page could not be read."
+msgstr "このページのコピーを読み込めませんでした。"
+
+msgid "The copy of this page was removed while it was being read."
+msgstr "読み込み中にこのページのコピーが削除されました。"
 
 msgid "The current track has no such destination."
 msgstr "現在のトラックにはそのような移動先がありません。"
@@ -10564,7 +10555,7 @@ msgid "There are no tracks to choose from: no source with music is on, or none o
 msgstr "選べるトラックがありません。音楽のあるソースが有効になっていないか、ここで選んだソースが無効です。"
 
 msgid "There is a file called “{}” there already."
-msgstr ""
+msgstr "保存先には「{}」という名前のファイルがすでにあります。"
 
 msgid "There is no previous EQ to restore."
 msgstr "復元できる以前のEQがありません。"
@@ -10655,9 +10646,6 @@ msgstr "このチャプター形式には対応していません。"
 
 msgid "This choice could not be kept: {}"
 msgstr "この選択を保存できませんでした: {}"
-
-msgid "This collection exceeds the current page limit."
-msgstr "このコレクションは現在のページ上限を超えています。"
 
 msgid "This column cannot be filtered."
 msgstr "この列は絞り込めません。"
@@ -10809,6 +10797,18 @@ msgstr ""
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "この出力はDSDをPCMに変換して受け取ります。そのまま受け取るのはhwのカードだけです。カードに選んだ設定は保持されます。"
 
+msgid "This page changed while it was being read."
+msgstr "読み込み中にこのページが変更されました。"
+
+msgid "This page could not be read."
+msgstr "このページを読み込めませんでした。"
+
+msgid "This page is too long to load whole."
+msgstr "このページは長すぎるため、すべてを読み込めません。"
+
+msgid "This page keeps returning the same items."
+msgstr "このページが同じ項目を返し続けています。"
+
 msgid "This permanently clears cached plugin data. Content may need to be downloaded again."
 msgstr "プラグインのキャッシュデータを完全に消去します。コンテンツの再ダウンロードが必要になる場合があります。"
 
@@ -10894,7 +10894,7 @@ msgid "This replaces the plugin's saved settings. Review the affected settings b
 msgstr "プラグインの保存済み設定を置き換えます。続行する前に対象の設定を確認してください。"
 
 msgid "This replaces the queue."
-msgstr ""
+msgstr "現在のキューが置き換えられます。"
 
 msgid "This saved query catalog uses an unsupported version; I kept its original data."
 msgstr "このクエリ一覧のバージョンには対応していません。元のデータは保持しました。"
@@ -10950,8 +10950,8 @@ msgstr ""
 msgid "This source cannot accept these tracks right now."
 msgstr "このソースは現在これらのトラックを受け付けられません。"
 
-msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
-msgstr ""
+msgid "This source gives no permanent link to it, so it cannot be in a collection."
+msgstr "このソースはこの項目への固定リンクを提供しないため、コレクションに追加できません。"
 
 msgid "This source owns the order."
 msgstr "このソースが順序を管理します。"
@@ -13892,7 +13892,7 @@ msgstr[0] "{}チャンネル"
 
 msgid "{} collection"
 msgid_plural "{} collections"
-msgstr[0] ""
+msgstr[0] "{}件のコレクション"
 
 msgid "{} composer"
 msgid_plural "{} composers"
@@ -14022,7 +14022,7 @@ msgstr "{}個のファイル"
 
 msgid "{} filter"
 msgid_plural "{} filters"
-msgstr[0] ""
+msgstr[0] "フィルター{}件"
 
 msgid "{} folder"
 msgid_plural "{} folders"
@@ -14096,7 +14096,7 @@ msgid "{} is still syncing its library for the first time. Try again when it fin
 msgstr "{}はライブラリを初めて同期しています。終わってからもう一度お試しください。"
 
 msgid "{} is turned off."
-msgstr ""
+msgstr "{}はオフになっています。"
 
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
 msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"
@@ -14110,19 +14110,19 @@ msgstr "{}が{}を使用しています。そのプログラムを閉じてか�
 
 msgid "{} item"
 msgid_plural "{} items"
-msgstr[0] ""
+msgstr[0] "{}件の項目"
 
 msgid "{} item added"
 msgid_plural "{} items added"
-msgstr[0] ""
+msgstr[0] "{}件の項目を追加しました"
 
 msgid "{} item could not be read"
 msgid_plural "{} items could not be read"
-msgstr[0] ""
+msgstr[0] "{}件の項目を読み込めませんでした"
 
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
-msgstr[0] "{}個のアイテムがコレクションから取り除かれます。"
+msgstr[0] "{}件の項目がコレクションから取り除かれます。"
 
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
@@ -14130,7 +14130,7 @@ msgstr[0] "ビットパーフェクト再生を有効にするには{}項目の�
 
 msgid "{} item removed"
 msgid_plural "{} items removed"
-msgstr[0] ""
+msgstr[0] "{}件の項目を削除しました"
 
 msgid "{} kbps"
 msgstr "{} kbps"
@@ -14246,7 +14246,7 @@ msgid "{} of {} found"
 msgstr "見つかった数: {} / {}"
 
 msgid "{} of {} items could not be opened: {}"
-msgstr ""
+msgstr "開けなかった項目（{}/{}件）: {}"
 
 msgid "{} of {} tracks match this release"
 msgstr "{} / {}トラックがこのリリースに一致します"
@@ -14351,7 +14351,7 @@ msgstr[0] "{} 曲を追加"
 
 msgid "{} song to choose from"
 msgid_plural "{} songs to choose from"
-msgstr[0] ""
+msgstr[0] "候補は{}曲"
 
 msgid "{} star"
 msgid_plural "{} stars"
@@ -14440,7 +14440,7 @@ msgstr[0] "{} 件の値を変更しました"
 
 msgid "{} was already there"
 msgid_plural "{} were already there"
-msgstr[0] ""
+msgstr[0] "{}件はすでに追加されていました"
 
 msgid "{} was not allowed in time; connect again"
 msgstr "{}が時間内に許可されませんでした。もう一度接続してください"
@@ -14455,9 +14455,9 @@ msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{}週間"
 
-msgid "{} will not be added: its source keeps no lasting address for it"
-msgid_plural "{} will not be added: their sources keep no lasting address for them"
-msgstr[0] ""
+msgid "{} will not be added: its source gives no permanent link to it"
+msgid_plural "{} will not be added: their sources give no permanent link to them"
+msgstr[0] "ソースが固定リンクを提供しないため、{}件の項目は追加されません"
 
 msgid "{} work"
 msgid_plural "{} works"
@@ -14537,4 +14537,4 @@ msgid "“{}” saved"
 msgstr "「{}」を保存しました"
 
 msgid "“{}” will be deleted. Your music stays as it is."
-msgstr ""
+msgstr "「{}」を削除します。音楽はそのまま残ります。"

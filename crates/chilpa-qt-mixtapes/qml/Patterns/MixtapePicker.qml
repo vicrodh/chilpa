@@ -182,7 +182,7 @@ Modal {
         Said {
             objectName: "mixtapePickerLeftOut"
             text: picker.listing && picker.offer.left_out > 0
-                ? I18n.trCount("{} will not be added: its source keeps no lasting address for it", "{} will not be added: their sources keep no lasting address for them", picker.offer.left_out, I18n.rev) : ""
+                ? I18n.trCount("{} will not be added: its source gives no permanent link to it", "{} will not be added: their sources give no permanent link to them", picker.offer.left_out, I18n.rev) : ""
             font.pointSize: Type.small
         }
         Said { objectName: "mixtapePickerLoading"; text: picker.offer === null ? I18n.tr("Loading…", I18n.rev) : "" }

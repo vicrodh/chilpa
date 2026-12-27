@@ -561,7 +561,7 @@ impl Reader {
     }
 
     /// The same, with the discs of a box set side by side standing as the
-    /// box when `collections` asks for it (Folders' "Group collections").
+    /// box when `collections` asks for it (Folders' "Group box sets").
     pub fn folder_with(&self, dir: &str, collections: bool) -> FolderView {
         if chilpa_core::track_containers::holds_tracks(std::path::Path::new(dir)) {
             let mut tracks = crate::folders::image_rows(std::path::Path::new(dir));

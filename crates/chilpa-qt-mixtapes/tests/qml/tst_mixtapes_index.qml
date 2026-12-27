@@ -96,7 +96,7 @@ TestCase {
     function test_the_orders_and_their_direction() {
         const page = pageWith([road, b10, b2])
         const sort = findChild(page, "collectionSort"), menu = findChild(sort, "sortMenu")
-        compare(sort.options.map(one => one.text), ["Custom", "Name", "Items", "Recently updated"])
+        compare(sort.options.map(one => one.text), ["Custom", "Name", "Number of items", "Recently updated"])
         compare(names(page), ["Road", "B10", "B2"], "the listener's own")
         verify(!sort.turnable)
         const pick = index => menu.chosen(index)

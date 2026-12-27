@@ -266,7 +266,7 @@ TestCase {
         verify(!bar.visible)
         Mixtapes.undo = JSON.stringify({ do: "undo", id: 3, removed: [{ id: 3, position: 2, item: { title: "B2" } }] })
         verify(bar.visible)
-        compare(bar.text, "Removed B2")
+        compare(bar.text, "Removed “B2”")
         waitForRendering(page)
         mouseClick(findChild(bar, "mixtapeUndo"))
         compare(Mixtapes.noted, [Mixtapes.undo], "as it was given: " + findChild(bar, "mixtapeUndo").mapToItem(page, 0, 0) + bar.mapToItem(page, 0, 0) + bar.width)
@@ -784,7 +784,7 @@ TestCase {
         tell(many(60), { description: "One line\nand another\nand one more\nand one more\n".repeat(3), name: "A name that takes several lines of the heading ".repeat(8) })
         tryVerify(() => hero.height > height)
         tryVerify(() => hero.mapToItem(page, 0, 0).y === Metrics.contentTop, 1000, "it grew, and is still seen whole")
-        verify(row(page, "Number 1").mapToItem(page, 0, 0).y >= hero.height)
+        tryVerify(() => row(page, "Number 1").mapToItem(page, 0, 0).y >= hero.height)
     }
 
     function test_the_menu_of_its_page() {
@@ -852,6 +852,14 @@ TestCase {
 
     // The widths.
 
+    function test_what_an_item_is_fits_its_column_data() { return ["en", "es", "pt", "fr", "nl", "de", "ru", "ja", "zh_TW"].map(tag => ({ tag: tag })) }
+    function test_what_an_item_is_fits_its_column(data) {
+        I18n.choose(data.tag)
+        const page = pageWith(road.map(one => Object.assign({}, one, { label: I18n.tr(one.label) })))
+        const kinds = every(page, one => one.objectName === "mixtapeRowKind")
+        compare(kinds.length, 5)
+        for (const kind of kinds) verify(!kind.truncated, kind.text + " is cut")
+    }
     function test_the_columns_give_way_to_the_title_data() { return [420, 620, 760, 940, 1100, 1600].map(width => ({ tag: String(width), width: width })) }
     function test_the_columns_give_way_to_the_title(data) {
         const page = pageWith(road.concat([item(9, "A title much longer than any column would ever have room for, in several words ".repeat(3))]))

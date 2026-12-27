@@ -74,10 +74,10 @@ TestCase {
         offer({ count: 1, title: "<b>One</b>\ntwo", left_out: 1, collections: lists() })
         compare(part("mixtapePickerWhat").text, "<b>One</b> two", "as it is written, on one line")
         compare(part("mixtapePickerWhat").textFormat, Text.PlainText)
-        compare(part("mixtapePickerLeftOut").text, "1 will not be added: its source keeps no lasting address for it")
+        compare(part("mixtapePickerLeftOut").text, "1 will not be added: its source gives no permanent link to it")
         picker.close()
         offer({ count: 2, left_out: 3, collections: lists() })
-        compare(part("mixtapePickerLeftOut").text, "3 will not be added: their sources keep no lasting address for them")
+        compare(part("mixtapePickerLeftOut").text, "3 will not be added: their sources give no permanent link to them")
     }
 
     function test_one_that_lacks_it_gets_it_as_it_was_read() {
@@ -220,7 +220,7 @@ TestCase {
     }
 
     function test_what_cannot_be_kept_says_why_and_offers_nothing() {
-        const why = "This source does not keep a lasting address for it, so it cannot be in a collection."
+        const why = "This source gives no permanent link to it, so it cannot be in a collection."
         offer({ count: 0, collections: [], error: why }, "[]")
         compare(part("mixtapePickerError").text, why)
         compare(rows().length, 0)
