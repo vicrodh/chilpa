@@ -846,6 +846,7 @@ impl Chilpa {
                 self.servers.changed = true;
             }
             self.servers.changed |= look.changed;
+            if look.folders { self.moods.desk.look_again(); }
         }
     }
 }

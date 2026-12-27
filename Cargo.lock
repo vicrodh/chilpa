@@ -578,6 +578,7 @@ dependencies = [
  "chilpa-discord",
  "chilpa-genres",
  "chilpa-i18n",
+ "chilpa-infinite",
  "chilpa-kept-art",
  "chilpa-label-logos",
  "chilpa-library",
@@ -599,6 +600,7 @@ dependencies = [
  "chilpa-servers",
  "chilpa-sidebar",
  "chilpa-smart-lists",
+ "chilpa-sonic",
  "chilpa-stream",
  "chilpa-sync",
  "chilpa-tags",
@@ -923,6 +925,17 @@ dependencies = [
 [[package]]
 name = "chilpa-i18n"
 version = "0.1.6"
+
+[[package]]
+name = "chilpa-infinite"
+version = "0.1.6"
+dependencies = [
+ "chilpa-library",
+ "chilpa-models",
+ "chilpa-servers",
+ "chilpa-sonic",
+ "rusqlite",
+]
 
 [[package]]
 name = "chilpa-jack"
@@ -1770,6 +1783,18 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "chilpa-sonic"
+version = "0.1.6"
+dependencies = [
+ "base64 0.22.1",
+ "chilpa-i18n",
+ "chilpa-library",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

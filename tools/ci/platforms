@@ -40,6 +40,8 @@ ENGINE = [
     "chilpa-cover-maker",
     "chilpa-kept-art",
     "chilpa-motion-covers",
+    "chilpa-sonic",
+    "chilpa-infinite",
     "chilpa-artist-notes",
     "chilpa-metadata-form",
     "chilpa-discord",

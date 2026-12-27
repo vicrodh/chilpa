@@ -26,6 +26,8 @@ pub(crate) struct Watcher {
 pub(crate) struct Look {
     /// Something was written to the library.
     pub(crate) changed: bool,
+    /// A folder of the library came or went.
+    pub(crate) folders: bool,
     /// The servers that refused their credential, or whose credential could
     /// not be opened: they cannot play, and the row says why.
     pub(crate) refused: HashSet<i64>,
@@ -68,7 +70,7 @@ impl Watcher {
     /// What the looks since the last time this was asked found: whether
     /// anything changed, and the latest set of refusals.
     pub(crate) fn looked(&self) -> Option<Look> {
-        self.looked.try_iter().reduce(|a, b| Look { changed: a.changed || b.changed, refused: b.refused, sessions:b.sessions })
+        self.looked.try_iter().reduce(|a, b| Look { changed: a.changed || b.changed, folders: a.folders || b.folders, refused: b.refused, sessions:b.sessions })
     }
 }
 
@@ -118,7 +120,8 @@ fn invalidate_copy(lib:&chilpa_library::Library,snapshot:&chilpa_library::store:
 ///
 /// Availability combines authenticated reachability and verified downloads.
 pub(crate) fn look(lib: &chilpa_library::Library, net: &dyn chilpa_servers::Net, keys: &Keys, gate: &Mutex<()>) -> Look {
-    let mut changed = lib.refresh_roots().unwrap_or(false);
+    let folders = lib.refresh_roots().unwrap_or(false);
+    let mut changed = folders;
     let mut refused = HashSet::new();
     let mut sessions = HashMap::new();
     for stored in lib.servers().unwrap_or_default() {
@@ -160,7 +163,7 @@ pub(crate) fn look(lib: &chilpa_library::Library, net: &dyn chilpa_servers::Net,
         }
         changed |= lib.set_source_reachable(stored.source_id, answers).unwrap_or(false);
     }
-    Look { changed, refused, sessions }
+    Look { changed, folders, refused, sessions }
 }
 
 #[cfg(test)]
@@ -180,12 +183,13 @@ mod tests {
         let source = writer.source_id("local", "default").unwrap();
         let folder = directory.path().join("music");
         let root = writer.root_id(source, &folder).unwrap();
-        assert!(look(&watcher, &Network, &keys, &Mutex::new(())).changed);
+        let looked = look(&watcher, &Network, &keys, &Mutex::new(()));
+        assert!(looked.changed && looked.folders);
         assert!(!watcher.roots().unwrap()[0].reachable);
         assert!(!look(&watcher, &Network, &keys, &Mutex::new(())).changed);
 
         std::fs::create_dir(&folder).unwrap();
-        assert!(look(&watcher, &Network, &keys, &Mutex::new(())).changed);
+        assert!(look(&watcher, &Network, &keys, &Mutex::new(())).folders);
         assert!(watcher.roots().unwrap()[0].reachable);
         assert!(!look(&watcher, &Network, &keys, &Mutex::new(())).changed);
 

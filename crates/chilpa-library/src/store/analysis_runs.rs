@@ -23,11 +23,16 @@ pub struct AnalysisRunSummary {
 
 impl Library {
     pub fn begin_analysis_run(&self, analyzer: &str, version: i64, folder: Option<&str>, total: usize) -> rusqlite::Result<AnalysisRun<'_>> {
-        let table = if analyzer == super::mood::ANALYZER { "mood_features" } else { "audio_features" };
+        // The analyzer's results are by model and by file, the others by who
+        // made them.
+        let made = if analyzer == super::sonic::ANALYZER {
+            concat!("sonic_results f JOIN tracks t ON t.id = f.track_id AND f.version = ?2 AND ?1 <> '' AND ", super::sonic::same_music!("f", "t"))
+        } else {
+            "audio_features f JOIN tracks t ON t.id = f.track_id AND f.analyzer = ?1 AND f.version >= ?2"
+        };
         let under = folder.map(super::browse::folder_prefix);
-        let previous: i64 = self.db.query_row(&format!("SELECT count(*) FROM {table} f
-            JOIN tracks t ON t.id = f.track_id JOIN sources s ON s.id = t.source_id
-            WHERE f.analyzer = ?1 AND f.version >= ?2 AND s.kind = 'local'
+        let previous: i64 = self.db.query_row(&format!("SELECT count(DISTINCT f.track_id) FROM {made}
+            JOIN sources s ON s.id = t.source_id WHERE s.kind = 'local'
             AND t.present = 1 AND t.reachable = 1
             AND (?3 IS NULL OR substr(t.external_id, 1, length(?3)) = ?3)"),
             params![analyzer, version, under], |row| row.get(0))?;
@@ -56,9 +61,21 @@ impl Library {
     }
 }
 
+impl Library {
+    /// How the last pass of an analyzer ended, and the folder it was for.
+    /// One Chilpa was closed on is `running` or `interrupted`.
+    pub fn last_analysis_run(&self, analyzer: &str) -> rusqlite::Result<Option<(String, Option<String>, String)>> {
+        use rusqlite::OptionalExtension;
+        self.db.query_row("SELECT state, folder, error FROM analysis_runs WHERE analyzer = ?1 ORDER BY id DESC LIMIT 1",
+            [analyzer], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?))).optional()
+    }
+}
+
 impl AnalysisRun<'_> {
     pub fn record(&self, track: i64, saved: bool, write: impl FnOnce() -> rusqlite::Result<()>) -> rusqlite::Result<()> {
-        let transaction = self.library.db.unchecked_transaction()?;
+        // One that begins by reading is not given its turn to write: it fails
+        // at once while someone else does.
+        let transaction = self.library.write_transaction()?;
         write()?;
         transaction.execute("INSERT INTO analysis_results(run_id, track_id, state, analyzed_at) VALUES (?1, ?2, ?3, ?4)",
             params![self.id, track, if saved { "saved" } else { "failed" }, now_unix()])?;
@@ -86,6 +103,7 @@ impl Drop for AnalysisRun<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::sonic;
     #[test]
     fn results_and_progress_survive_reopening_without_a_manual_save() {
         let directory = tempfile::tempdir().unwrap();
@@ -126,9 +144,10 @@ mod tests {
     #[test]
     fn a_pass_keeps_previous_results_separate_from_its_new_results() {
         let library = super::super::fixtures::sample_library();
-        library.save_mood_features(1,1,[0.5;6],&[0.0;super::super::mood::VECTOR_LENGTH]).unwrap();
-        let mut run = library.begin_analysis_run(super::super::mood::ANALYZER,1,None,2).unwrap();
-        run.record(2,true,|| library.save_mood_features(2,1,[0.7;6],&[0.0;super::super::mood::VECTOR_LENGTH])).unwrap();
+        let model = sonic::Model::new("a", 1);
+        library.hear_now(1,&model,[0.5;6],&[0.0;sonic::VECTOR_LENGTH]).unwrap();
+        let mut run = library.begin_analysis_run(sonic::ANALYZER,1,None,2).unwrap();
+        run.record(2,true,|| library.hear_now(2,&model,[0.7;6],&[0.0;sonic::VECTOR_LENGTH]).map(|_| ())).unwrap();
         let page = library.analysis_inventory_for_run(2,"all","",0,run.id).unwrap();
         assert_eq!((page.total,page.mood,page.matched),(3,2,1));
         assert_eq!(page.tracks[0].id,2);
@@ -137,6 +156,6 @@ mod tests {
         let history = library.analysis_runs().unwrap();
         assert_eq!((history[0].previous,history[0].processed,history[0].saved),(1,1,1));
         run.finish("cancelled","").unwrap();
-        assert_eq!(library.tracks_pending_mood_under(1,None).unwrap().len(),1);
+        assert_eq!(library.sonic_pending(&model,&Default::default()).unwrap().len(),1);
     }
 }

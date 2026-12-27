@@ -1,0 +1,19 @@
+[package]
+name = "chilpa-infinite"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# What follows is looked for in the library and comes out of it.
+chilpa-library.workspace = true
+# A queue entry of a server or a source.
+chilpa-models.workspace = true
+# The songs a server holds alike.
+chilpa-servers.workspace = true
+# What the analysis says sounds alike.
+chilpa-sonic.workspace = true
+
+[dev-dependencies]
+rusqlite = "0.40"

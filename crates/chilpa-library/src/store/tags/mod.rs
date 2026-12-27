@@ -12,7 +12,7 @@ mod suggest;
 mod transfer;
 
 pub use lists::TagList;
-pub use suggest::{mood_suggestions, Suggestion, MOOD_WORDS};
+pub use suggest::{mood_score, Suggestion, MOOD_WORDS};
 pub use transfer::Imported;
 
 use super::{now_unix, Library};

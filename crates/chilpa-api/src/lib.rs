@@ -5,6 +5,7 @@
 //! not here, this API is widened first.
 pub use chilpa_core::queue_playback::Repeat;
 pub use chilpa_library::{store::catalog_facts::CatalogFacts, AlbumSort, Stats};
+pub use library::AnalysisStatus;
 pub use plugins::{NativeCaller, PluginInfo};
 pub use search::{Hit, KEYSTROKE_DEBOUNCE, SOURCE_COOLDOWN};
 mod ab_loop;
@@ -158,6 +159,7 @@ mod removed_albums;
 mod blacklist;
 mod listen;
 mod mood;
+pub use mood::{Alike, Download as MoodDownload, Entry as MoodEntry, Mood, MoodCard, MoodEditor, MoodModels, Pace as MoodPace, Readiness as MoodReadiness, Standing as MoodProgress, State as MoodState};
 pub mod discs;
 pub mod tray;
 pub mod ambient;
@@ -632,30 +634,6 @@ enum QueuePlacement {
     Later,
 }
 
-/// How the background analysis is going.
-#[derive(Clone, PartialEq, Debug, Default)]
-pub struct AnalysisStatus {
-    pub running: bool,
-    pub done: usize,
-    pub total: usize,
-    /// The last track looked at, so progress is visible.
-    pub last: String,
-    /// How many ended up analysed, without a pulse, and unreadable.
-    pub analyzed: usize,
-    pub without_pulse: usize,
-    pub failed: usize,
-    /// The background analyzer changed generated playlists.
-    pub playlists_updated: bool,
-    /// Mood analysis is running or supplied the latest analysis result.
-    pub mood_requested: bool,
-    /// Asked for while a scan runs, for that folder: it starts when the scan
-    /// ends.
-    pub waiting: Option<String>,
-    /// How many people were looked at for a picture, of how many, while the
-    /// search that goes with an analysis runs. It can outlive the analysis.
-    pub pictures: Option<(usize, usize)>,
-}
-
 /// The Chilpa instance a frontend talks to.
 pub struct Chilpa {
     core: chilpa_core::Core,
@@ -749,7 +727,7 @@ pub struct Chilpa {
     scan_status: ScanStatus,
     scan_runtime: scan_state::Runtime,
     analysis: Option<chilpa_core::analysis_job::AnalysisJob>,
-    mood_analysis: Option<mood::Job>,
+    moods: mood::Moods,
     analysis_folder: Option<String>,
     analysis_status: AnalysisStatus,
     picture_sweep: Option<portraits::Sweep>,
@@ -903,7 +881,7 @@ impl Chilpa {
             scan_status: ScanStatus::default(),
             scan_runtime: Default::default(),
             analysis: None,
-            mood_analysis: None,
+            moods: Default::default(),
             analysis_folder: None,
             analysis_status: AnalysisStatus::default(),
             picture_sweep: None,
@@ -1410,6 +1388,7 @@ impl Chilpa {
         self.advance_discord();
         self.advance_source_favorites();
         self.advance_plugins();
+        self.analysis_status();
         self.advance_dsp();
         self.advance_audio_output();
         self.advance_output_routing();
