@@ -1044,17 +1044,57 @@ fn a_cover_of_a_collection_goes_when_nothing_shows_it() {
     });
 }
 
+/// `chilpa_mixtapes::document::covers` has the rules. Here it meets the
+/// library, the memory of the sources and the choices of the listener.
+#[test]
+fn the_covers_of_today_are_the_ones_its_rows_show() {
+    isolated("the_covers_of_today_are_the_ones_its_rows_show", true, |mut world| {
+        let rows = world.search();
+        let mut found: Vec<NewItem> = [0, 1, 3].map(|at| world.api.mixtape_item_found(&rows[at]).unwrap()).into();
+        assert!(found.iter().all(|item| item.cover.is_empty()), "its image has not come");
+        let old = world.image("old.png", 1).display().to_string();
+        found[1].cover = old.clone();
+        let own = world.record("One", &["one"]);
+        world.library().connection().execute("UPDATE albums SET artwork_path = ?1", [&old]).unwrap();
+        let mut items = vec![chilpa_mixtapes::refs::of_album(&world.library(), own).unwrap().unwrap(), streamed(Kind::Album, "album:never")];
+        items.append(&mut found);
+        let id = world.collection(&items);
+        assert_eq!(world.api.mixtape_covers(id, 20), std::slice::from_ref(&old));
+
+        let picked = [2, 3, 4].map(|side| world.image(&format!("{side}.png"), side));
+        let list = card(&world, "playlist:one");
+        let record = card(&world, "album:one");
+        assert!(world.api.choose_album_art(own, Some(&picked[0])) && world.api.choose_album_art(record, Some(&picked[1])) && world.api.choose_album_art(list, Some(&picked[2])));
+        let before = world.asked();
+        let shown: Vec<String> = world.page(id)["items"].as_array().unwrap().iter().map(|item| item["cover"].as_str().unwrap().to_string()).collect();
+        assert_eq!((shown[1].as_str(), &shown[4]), ("", &shown[2]), "the track shows its record's");
+        let covers = [shown[0].clone(), shown[2].clone(), shown[3].clone()];
+        assert_eq!(world.api.mixtape_covers(id, 20), covers);
+        assert!(covers.iter().all(|cover| *cover != old && std::path::Path::new(cover).is_file()));
+        assert_eq!(world.api.mixtape_covers(id, 2), covers[..2]);
+        assert!(world.api.mixtape_covers(id, 0).is_empty() && world.api.mixtape_covers(id + 1, 20).is_empty());
+        for _ in 0..50 { world.turn(); std::thread::sleep(Duration::from_millis(10)); }
+        assert_eq!(world.asked(), before, "no source is asked");
+        assert_eq!(world.tell_it(json!({ "do": "delete", "id": id }))["error"], "");
+        assert!(world.api.mixtape_covers(id, 20).is_empty());
+        assert_eq!(world.api.now_playing().error, "");
+    });
+}
+
 #[test]
 fn off_answers_nothing() {
     isolated("off_answers_nothing", false, |mut world| {
         let record = world.record("One", &["one"]);
         let lib = world.library();
+        let picture = world.image("one.png", 1);
+        lib.set_album_artwork(record, picture.to_str()).unwrap();
         let own = chilpa_mixtapes::refs::of_album(&lib, record).unwrap().unwrap();
         let id = world.collection(std::slice::from_ref(&own));
         let item = store::items(&lib, id).unwrap()[0].id;
         assert_eq!(serde_json::from_str::<Value>(&world.api.mixtapes_json()).unwrap(), json!({ "collections": [], "error": "" }));
         assert_eq!(world.page(id), json!({ "id": 0, "items": [], "error": "" }));
         assert_eq!(world.api.mixtape_items_of("album", &[record]), Ok(Vec::new()));
+        assert!(world.api.mixtape_covers(id, 20).is_empty());
         let album = world.api.albums_by_ids(&[record]).remove(0);
         assert_eq!(world.api.mixtape_item_found(&FoundRow::Album(album)), Err(String::new()));
         assert_eq!(serde_json::from_str::<Value>(&world.api.mixtape_open(item)).unwrap(), json!({ "screen": "", "id": 0, "key": "", "error": "" }));

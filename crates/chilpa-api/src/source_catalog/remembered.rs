@@ -115,6 +115,11 @@ mod tests {
             record: app.catalog.lock().store.card_named("one", "album:1").unwrap().id, ..Song::default() }));
         assert_eq!((&songs[1], songs[2].as_ref().map(|song| song.record)), (&None, Some(0)), "one that no plugin named, and one of no record");
         assert_eq!(memory.now(&of(Kind::Playlist, "playlist:never")), None);
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let here = Some(file.path().display().to_string());
+        let card = app.catalog.lock().store.card_named("one", "album:1").unwrap().id;
+        app.catalog.lock().store.cards.get_mut(&card).unwrap().art = here.clone().unwrap();
+        assert_eq!((memory.now(&of(Kind::Album, "album:1")).unwrap().cover, memory.now(&of(Kind::Track, "track:3")).unwrap().cover), (here.clone(), here), "one that is on disk");
         let inner = app.catalog.lock();
         assert!(inner.queue.covers.is_empty() && inner.queue.queued.is_empty());
         assert_eq!(inner.store.cards.len(), 2, "looking for one makes none");

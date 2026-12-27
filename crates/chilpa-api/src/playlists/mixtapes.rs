@@ -171,6 +171,22 @@ impl Chilpa {
         self.library().map_or_else(|| document::nowhere(&words::no_library()), |lib| document::open(lib, item, &Remembered(&catalog))).to_string()
     }
 
+    /// The covers a collection's items show today: see
+    /// `chilpa_mixtapes::document::covers`. None while Collections is off, or
+    /// when they cannot be read.
+    ///
+    /// The window's thread can wait for a few. When there are fewer than
+    /// `most`, every item is looked at, and with thousands that is felt.
+    pub fn mixtape_covers(&mut self, id: i64, most: usize) -> Vec<String> {
+        if !on() { return Vec::new(); }
+        let catalog = self.catalog.clone();
+        let covers = self.library().map(|lib| document::covers(lib, id, most, &Remembered(&catalog)));
+        covers.unwrap_or_else(|| Ok(Vec::new())).unwrap_or_else(|error| {
+            eprintln!("collections: the covers could not be read: {error}");
+            Vec::new()
+        })
+    }
+
     /// Puts a collection's items where `action` says: "play", "shuffle",
     /// "queue", "next" or "later". What is known starts now, and the rest
     /// comes through `post`.
