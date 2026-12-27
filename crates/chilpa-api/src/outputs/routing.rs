@@ -230,6 +230,11 @@ impl crate::Chilpa {
         if self.casting.active() || self.queue.is_empty() || (!self.now.playing && !pause) {
             return;
         }
+        // It may have ended or failed unread. Ended, there is nothing to
+        // hold; failed, it waits where it stopped.
+        let played = self.now.playing;
+        self.catch_up();
+        if played && !self.now.playing && self.routing.failed_on().is_none() { return; }
         if self.now.playing && !self.now.paused {
             self.set_paused(true);
         }
@@ -240,14 +245,12 @@ impl crate::Chilpa {
         // No player to tell (one that failed, or not opened yet): the play
         // is kept paused where it stands all the same.
         if pause || self.now.playing {
-            if let Some(ahead) = self.track_asked_ahead() {
-                self.wait_at(ahead);
-                self.routing.play_cleared();
-                return;
-            }
             let seconds = self.now.seconds.max(0.0);
             self.now.playing = true;
             self.now.paused = true;
+            // The player of a play that failed is still there, and the
+            // window reads from it whether it is paused.
+            if let Some(player) = &self.player { player.set_paused(true); }
             self.restored_at = Some(seconds);
             self.routing.play_cleared();
         }

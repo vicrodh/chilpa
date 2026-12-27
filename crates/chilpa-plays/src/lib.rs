@@ -62,9 +62,10 @@ pub enum Relaunch {
     /// is where it was and it is coming out somewhere else, so the
     /// interrupted stretch is dropped rather than logged as its own listen.
     Output,
-    /// The track a Next went to, on another output: the output changed
-    /// before the window heard of that track. The one left is a skip, and
-    /// what was paused stays paused.
+    /// From the start or its place, on another output: the track a Next
+    /// goes to, asked before the window heard of it, or the one whose output
+    /// did not open. A listen on its way goes on if the track is its own,
+    /// and what was paused stays paused.
     Ahead,
 }
 
@@ -94,10 +95,45 @@ pub struct Play<L, C> {
     /// since the last one that started there: it opens another the window
     /// has not heard of.
     pub passed: bool,
+    /// How many times the listener pressed Next in it that the window has
+    /// seen nothing come of: what is shown is still the track they left.
+    pub unanswered: usize,
     pub fate: Fate,
     pub ledger: Ledger<L>,
     /// What names its tracks, as it was when the play was launched.
     pub cards: C,
+}
+
+impl<L, C> Play<L, C> {
+    /// A track of it started in front of the window. `went_on` is whether
+    /// that one is not the first the play was asked for, which the window
+    /// shows since then: that one is no answer to a Next. Started `paused`,
+    /// the play waits for the listener now.
+    pub fn began(&mut self, went_on: bool, paused: bool) {
+        if went_on { self.unanswered = self.unanswered.saturating_sub(1); }
+        self.started = true;
+        self.fresh = true;
+        self.sounded = false;
+        self.passed = false;
+        self.waiting &= !paused;
+    }
+
+    /// Audio of it went out in front of the window. Of a track that started
+    /// since the listener last asked, it is what they asked for: the player
+    /// holds no Next, as two may be taken as one.
+    pub fn sounds(&mut self) {
+        self.sounded = true;
+        self.waiting &= !self.fresh;
+        if self.fresh { self.unanswered = 0; }
+    }
+
+    /// The player passed over a track of it in front of the window. Going
+    /// past it is one of the Next asked for, and the player dropped the
+    /// others with it.
+    pub fn passed_over(&mut self) {
+        self.passed = true;
+        self.unanswered = self.unanswered.min(1);
+    }
 }
 
 /// The plays not yet seen to end, oldest first. At most one is in front of
@@ -134,6 +170,21 @@ impl<L: Heard, C> Plays<L, C> {
         if let Some(play) = self.current_mut() {
             play.waiting = true;
             play.fresh = false;
+            play.unanswered += 1;
+        }
+    }
+
+    /// The listener left the track in front of the window with a Next, and
+    /// the player goes away before it says so: the listen of that track is
+    /// not cut short. A play that took the output over and has started
+    /// nothing plays the track of the one it took it from.
+    pub fn leave_with_next(&mut self) {
+        let mut at = self.current().map(|play| play.id);
+        while let Some(id) = at {
+            let Some(play) = self.get_mut(id) else { return };
+            play.unanswered = 0;
+            if play.ledger.leave_with_next() { return; }
+            at = self.0.iter().find(|play| play.fate == Fate::Replaced(Replaced::Output { by: id })).map(|play| play.id);
         }
     }
 
@@ -174,7 +225,7 @@ impl<L: Heard, C> Plays<L, C> {
 
     /// A launch went out: it is the play in front of the window.
     pub fn push(&mut self, id: u64, from: usize, epoch: u64, cards: C) {
-        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, fresh: false, sounded: false, passed: false, fate: Fate::Current, ledger: Ledger::default(), cards });
+        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, fresh: false, sounded: false, passed: false, unanswered: 0, fate: Fate::Current, ledger: Ledger::default(), cards });
     }
 
     /// Takes the play out: it said its last.
@@ -196,4 +247,107 @@ pub enum Leaving {
     Drained,
     /// It goes on somewhere else, with what plays still playing.
     Abandoned,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::{Path, PathBuf};
+
+    struct Listen {
+        path: PathBuf,
+        left: bool,
+    }
+
+    impl Heard for Listen {
+        fn path(&self) -> &Path { &self.path }
+        fn set_frames(&mut self, _: u64) {}
+        fn leave_with_next(&mut self) { self.left = true; }
+        fn left_with_next(&self) -> bool { self.left }
+    }
+
+    /// Plays with `1` in front, its first track asked for.
+    fn asked() -> Plays<Listen, ()> {
+        let mut plays = Plays::default();
+        plays.push(1, 0, 1, ());
+        plays
+    }
+
+    /// The same with that track heard.
+    fn heard() -> Plays<Listen, ()> {
+        let mut plays = asked();
+        let play = plays.get_mut(1).unwrap();
+        play.began(false, false);
+        play.ledger.open(1, listen());
+        play.sounds();
+        plays
+    }
+
+    fn listen() -> Listen {
+        Listen { path: "/a".into(), left: false }
+    }
+
+    fn unanswered(plays: &Plays<Listen, ()>) -> usize {
+        plays.current().unwrap().unanswered
+    }
+
+    #[test]
+    fn a_next_is_answered_by_the_track_that_starts_and_two_by_its_audio() {
+        let mut plays = heard();
+        plays.skipped();
+        plays.skipped();
+        plays.get_mut(1).unwrap().sounds();
+        assert_eq!(unanswered(&plays), 2, "what sounds is the track they left");
+        plays.get_mut(1).unwrap().began(true, false);
+        assert_eq!(unanswered(&plays), 1);
+        plays.get_mut(1).unwrap().sounds();
+        assert_eq!(unanswered(&plays), 0, "the player took both as one");
+        plays.get_mut(1).unwrap().began(true, false);
+        assert_eq!(unanswered(&plays), 0, "one that comes by itself answers nothing");
+    }
+
+    #[test]
+    fn the_first_track_of_a_play_is_no_answer_until_it_sounds() {
+        let mut plays = asked();
+        plays.skipped();
+        plays.get_mut(1).unwrap().began(false, false);
+        assert_eq!(unanswered(&plays), 1);
+        plays.get_mut(1).unwrap().sounds();
+        assert_eq!(unanswered(&plays), 0, "the player dropped it");
+    }
+
+    #[test]
+    fn a_track_passed_over_leaves_one_next_at_most() {
+        let mut plays = asked();
+        plays.get_mut(1).unwrap().passed_over();
+        assert_eq!(unanswered(&plays), 0, "nobody asked");
+        for _ in 0..3 { plays.skipped(); }
+        plays.get_mut(1).unwrap().passed_over();
+        assert_eq!(unanswered(&plays), 1);
+    }
+
+    #[test]
+    fn a_next_marks_the_listen_of_the_track_moved_here_and_not_of_one_left_by_choice() {
+        for (fate, left) in [(Fate::Replaced(Replaced::Output { by: 2 }), true), (Fate::Replaced(Replaced::Track), false), (Fate::Stopped, false)] {
+            let mut plays = heard();
+            plays.retire(fate);
+            plays.push(2, 0, 1, ());
+            plays.skipped();
+            plays.leave_with_next();
+            assert_eq!(plays.get(1).unwrap().ledger.newest().unwrap().left, left, "{fate:?}");
+            assert_eq!(unanswered(&plays), 0);
+        }
+    }
+
+    #[test]
+    fn a_next_marks_the_newest_track_only() {
+        let mut plays = heard();
+        plays.retire(Fate::Replaced(Replaced::Output { by: 2 }));
+        plays.push(2, 0, 1, ());
+        plays.get_mut(2).unwrap().ledger.open(1, listen());
+        plays.skipped();
+        plays.leave_with_next();
+        assert!(plays.get(2).unwrap().ledger.newest().unwrap().left);
+        assert!(!plays.get(1).unwrap().ledger.newest().unwrap().left);
+    }
 }

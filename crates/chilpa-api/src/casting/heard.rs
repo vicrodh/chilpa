@@ -174,6 +174,7 @@ impl Chilpa {
             scrobbled: false,
             server_mark,
             server_counted: false,
+            left_with_next: false,
         };
         self.casting.listen.open = Some(Open::new(listen, 0));
     }
@@ -312,6 +313,7 @@ mod tests {
             scrobbled: false,
             server_mark: None,
             server_counted: false,
+            left_with_next: false,
         };
         Open::new(listen, 0)
     }

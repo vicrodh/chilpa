@@ -251,9 +251,8 @@ impl Chilpa {
             return false;
         }
         self.apply_playback_options(false);
-        let from = self.track_asked_ahead().unwrap_or(awaiting.from);
-        let start_at = (self.now.index == from).then(|| std::time::Duration::from_secs_f64(self.now.seconds.max(0.0)));
-        self.spawn_from(from, output, false, start_at, crate::Relaunch::Output);
+        let start_at = (self.now.index == awaiting.from).then(|| std::time::Duration::from_secs_f64(self.now.seconds.max(0.0)));
+        self.spawn_from(awaiting.from, output, false, start_at, crate::Relaunch::Output);
         true
     }
 
@@ -280,10 +279,11 @@ impl Chilpa {
         };
         chilpa_core::trace_playback("facade", "output_fell_back", format_args!("failed={failed:?} to={to:?}"));
         let said = self.stand_in_notice(&label);
-        // A Next pressed while it opened goes on too.
-        let from = self.track_asked_ahead().unwrap_or(from);
         let start_at = (self.now.index == from && self.now.seconds > 0.0).then(|| std::time::Duration::from_secs_f64(self.now.seconds));
-        self.spawn_from(from, &to, false, start_at, crate::Relaunch::Track);
+        // Another output may open what this one would not. A play that was
+        // paused goes on paused, and a listen on its way goes with it.
+        self.new_unavailable_run();
+        self.spawn_from(from, &to, false, start_at, crate::Relaunch::Ahead);
         if !self.now.playing {
             return false;
         }

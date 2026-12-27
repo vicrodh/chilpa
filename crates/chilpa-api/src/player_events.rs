@@ -22,6 +22,13 @@ impl Chilpa {
         started
     }
 
+    /// Reads what the player has said before something is decided about the
+    /// track in front of the window, or the player is taken away: the window
+    /// is as it plays. A track that started is saved as the poll saves it.
+    pub(crate) fn catch_up(&mut self) {
+        if self.read_player_events() { self.persist_progress(true); }
+    }
+
     /// Applies one event the player said, by the play that said it. The
     /// listens are that play's own and are kept whatever became of it; the
     /// window, the marks and the queue are touched only while it is the play
@@ -45,19 +52,16 @@ impl Chilpa {
                 let face = self.face_of(id, &path, tags.as_ref(), artwork.as_deref());
                 if shown {
                     *started = true;
+                    // The first track of a play is most often the one the
+                    // window has there since it was asked for.
+                    let went_on = had_started || self.base + index != self.now.index;
                     if let Some(play) = self.plays.get_mut(id) {
-                        play.started = true;
-                        play.fresh = true;
-                        play.sounded = false;
-                        play.passed = false;
-                        // Paused, it waits for the listener now.
-                        play.waiting &= !paused;
+                        play.began(went_on, paused);
                     }
-                    if self.rows.asked == Some(self.base + index) { self.rows.asked = None; }
                     if let Some(openers) = &self.sources.openers {
                         openers.started(&path.to_string_lossy());
                     }
-                    self.show_started(&path, &face, opened, route, music_channels, bits, bit_perfect, total_frames, index, queue_len, dsd_multiple, dsd_passthrough);
+                    self.show_started(&path, &face, opened, route, music_channels, bits, bit_perfect, total_frames, index, queue_len, dsd_multiple, dsd_passthrough, went_on);
                     if let Some(kbps) = converted {
                         self.now.format = chilpa_i18n::t_args("{} · converted by the server to Opus at {} kbps", &[&self.now.format, &kbps.to_string()]);
                     }
@@ -85,11 +89,7 @@ impl Chilpa {
             PlayerEvent::Progress { frames, played } => {
                 if shown && played > 0 {
                     if let Some(play) = self.plays.get_mut(id) {
-                        play.sounded = true;
-                        play.waiting &= !play.fresh;
-                        // Two asked for may be taken as one, and one be
-                        // dropped with a track that would not open.
-                        if !play.waiting { self.rows.asked = None; }
+                        play.sounds();
                     }
                 }
                 if let Some(listen) = self.plays.get_mut(id).and_then(|play| play.ledger.progress(played)) {
@@ -114,7 +114,7 @@ impl Chilpa {
                 chilpa_core::trace_playback("facade", "unavailable_passed", format_args!("play={id} index={index} shown={shown} why={message:?}"));
                 if shown {
                     if let Some(play) = self.plays.get_mut(id) {
-                        play.passed = true;
+                        play.passed_over();
                     }
                     // The open the listener waited for was passed over: the
                     // next one is what they wait for now.
@@ -269,17 +269,22 @@ impl Chilpa {
             scrobbled: false,
             server_mark,
             server_counted: false,
+            left_with_next: false,
         });
     }
 
     /// A track started in front of the window: what the window shows of it.
+    /// `went_on` is whether it is not the one the play was asked to start
+    /// with, whose place the window has already.
     #[allow(clippy::too_many_arguments)]
-    fn show_started(&mut self, path: &Path, face: &Face, opened: chilpa_core::output_evidence::StreamFormat, route: chilpa_core::output_evidence::Route, music_channels: u16, bits: Option<u8>, bit_perfect: bool, total_frames: Option<u64>, index: usize, queue_len: usize, dsd_multiple: Option<u32>, dsd_passthrough: bool) {
+    fn show_started(&mut self, path: &Path, face: &Face, opened: chilpa_core::output_evidence::StreamFormat, route: chilpa_core::output_evidence::Route, music_channels: u16, bits: Option<u8>, bit_perfect: bool, total_frames: Option<u64>, index: usize, queue_len: usize, dsd_multiple: Option<u32>, dsd_passthrough: bool, went_on: bool) {
         let requested_rate = route.delivery.requested.sample_rate_hz;
         self.audio_output.route = Some(route);
         self.dsp.passthrough = dsd_passthrough;
         // What was playing until now is left where it was.
         self.keep_place(true);
+        // The place shown is not this track's: it starts at its beginning.
+        if went_on { (self.now.seconds, self.now.frames) = (0.0, 0); }
         self.note_place(index, path);
         self.sample_rate = opened.sample_rate_hz;
         self.now.path = path.display().to_string();

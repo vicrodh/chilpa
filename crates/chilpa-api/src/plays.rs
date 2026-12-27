@@ -31,7 +31,6 @@ impl Chilpa {
         // The cards in front of the window now are this play's from here on.
         let cards = Cards { search: self.search.playing.clone(), entry: self.sounding_card() };
         self.plays.push(id, from, self.rows.epoch, cards);
-        self.rows.asked = None;
         self.launch_counted();
     }
 
@@ -47,6 +46,17 @@ impl Chilpa {
         if let Some(play) = self.plays.get_mut(id) {
             play.handle = Some(handle);
         }
+    }
+
+    /// The player is about to be taken away. The track the listener asked
+    /// for with Next and the window has not heard of, or none: what goes on
+    /// is that one, and the one in front was left with that Next, so an
+    /// episode keeps its place and the listen is not cut short.
+    pub(crate) fn leave_for_next(&mut self) -> Option<usize> {
+        let target = self.track_asked_for()?;
+        self.keep_place(true);
+        self.plays.leave_with_next();
+        Some(target)
     }
 
     /// The play in front of the window, as the player holds it: what is

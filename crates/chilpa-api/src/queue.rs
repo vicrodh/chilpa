@@ -377,10 +377,17 @@ impl Chilpa {
         if self.plays.current().is_none() || self.queue.is_empty() {
             return;
         }
+        self.catch_up();
+        // Read only now, a failure of the output being left stops nothing,
+        // and a queue that ended has nothing to move.
+        if self.plays.current().is_none() {
+            if self.routing.failed_on().is_none() { return; }
+            self.now.error.clear();
+        }
         // A Next the player had not answered went with the play it was asked
         // through: the track it goes to starts at the new output, not the
         // one the listener left.
-        if let Some(ahead) = self.track_asked_ahead() {
+        if let Some(ahead) = self.leave_for_next() {
             self.spawn_from(ahead, device, bit_perfect, None, Relaunch::Ahead);
             return;
         }

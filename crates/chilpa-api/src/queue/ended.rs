@@ -68,14 +68,21 @@ impl Chilpa {
     /// The queue waits at `index`, as a restored one does: the track on its
     /// face, paused at its start, and Play starts it.
     pub(crate) fn wait_at(&mut self, index: usize) {
-        let Some(path) = self.queue.get(index).cloned() else { return };
-        let lyrics_revision = self.now.lyrics_revision + 1;
-        self.now = NowPlaying { path, index, queue_len: self.queue.len(), playing: true, paused: true, lyrics_revision, ..NowPlaying::default() };
+        if index >= self.queue.len() { return; }
+        self.stand_at(index);
+        (self.now.playing, self.now.paused) = (true, true);
         // A player left from the play that ended would say it is not paused,
         // and the window reads it on every tick. The next launch resets it.
         if let Some(player) = &self.player { player.set_paused(true); }
         self.restored_at = Some(0.0);
-        self.rows.asked = None;
+    }
+
+    /// The window is at the start of the track at `index`, on its face, and
+    /// plays, waits or is stopped as it was.
+    pub(crate) fn stand_at(&mut self, index: usize) {
+        let Some(path) = self.queue.get(index).cloned() else { return };
+        let NowPlaying { playing, paused, lyrics_revision, .. } = self.now;
+        self.now = NowPlaying { path, index, queue_len: self.queue.len(), playing, paused, lyrics_revision: lyrics_revision + 1, ..NowPlaying::default() };
         self.describe_waiting();
     }
 

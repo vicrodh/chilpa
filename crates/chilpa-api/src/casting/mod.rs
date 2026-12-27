@@ -72,7 +72,10 @@ impl Chilpa {
         // listen with it.
         self.carry_cast_listen();
         self.cast_session_on(Some(&device));
-        let transfer = self.now.playing && !self.now.paused;
+        let sounded = self.now.playing && !self.now.paused;
+        self.catch_up();
+        // One its output failed unread goes on at the receiver all the same.
+        let transfer = sounded && (self.now.playing || self.routing.failed_on().is_some());
         self.casting.advance();
         if self.casting.worker.is_none() {
             let originals = self.servers.opener.clone().map(|opener| opener as std::sync::Arc<dyn Originals>);
@@ -86,7 +89,7 @@ impl Chilpa {
         // The player goes with the connection: its plays are settled here,
         // and the listen of the track it was playing is carried to the
         // receiver.
-        let ahead = self.track_asked_ahead();
+        let ahead = self.leave_for_next();
         let player = self.retire_player(crate::plays::Leaving::Abandoned);
         // The receiver takes the track a Next went to, not the one left.
         if let Some(ahead) = ahead { self.wait_at(ahead); }

@@ -317,7 +317,7 @@ mod tests {
         crate::InProgress {
             context: Default::default(), path: "x".into(), carried_ms: 0, started_at: 1_764_000_000,
             sample_rate_hz: 1000, bit_depth: None, bit_perfect: false, duration_ms: 200_000,
-            played_frames: heard_ms, listen: None, scrobbled: false, server_mark: mark, server_counted: false,
+            played_frames: heard_ms, listen: None, scrobbled: false, server_mark: mark, server_counted: false, left_with_next: false,
         }
     }
 

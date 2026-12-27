@@ -7,7 +7,9 @@
 //! moving to another output is neither: it is parked, handed to the play
 //! that takes over when this one ends, and picked up there by the same track
 //! starting, or written as interrupted. One whose player was handed to a
-//! receiver is parked and handed the same way, to the receiver.
+//! receiver is parked and handed the same way, to the receiver. One whose
+//! track the listener left with a Next is not moving: it is written, as the
+//! player would have closed it had it gone on.
 
 use std::collections::VecDeque;
 use std::path::Path;
@@ -21,6 +23,10 @@ pub trait Heard {
     fn path(&self) -> &Path;
     /// How many frames of it left the device in the play that holds it.
     fn set_frames(&mut self, frames: u64);
+    /// The listener left its track with a Next, and its player went away
+    /// before it said so.
+    fn leave_with_next(&mut self);
+    fn left_with_next(&self) -> bool;
 }
 
 /// What a close does with a listen.
@@ -92,7 +98,15 @@ impl<L: Heard> Ledger<L> {
     /// Takes the listen the play before this one left to be picked up.
     pub fn carry(&mut self, listen: L) -> Option<Written<L>> {
         // Two cannot wait at once; one that somehow did was cut short.
-        self.carried.replace(listen).map(|listen| Written { listen, skipped: true })
+        self.carried.replace(listen).map(|listen| Written { skipped: !listen.left_with_next(), listen })
+    }
+
+    /// The listener left the track in front with a Next, and the player goes
+    /// away before it says so: the listen of that track, the newest here, is
+    /// not cut short and goes on nowhere. Says whether there was one.
+    pub fn leave_with_next(&mut self) -> bool {
+        let front = self.open.back_mut().map(|open| &mut open.listen).or(self.parked.as_mut()).or(self.carried.as_mut());
+        front.map(L::leave_with_next).is_some()
     }
 
     /// A track started. A carried listen of the same track goes on as this
@@ -100,11 +114,11 @@ impl<L: Heard> Ledger<L> {
     /// caller opens a listen with `open`.
     pub fn started(&mut self, attempt: u64, path: &Path) -> Began<L> {
         match self.carried.take() {
-            Some(listen) if listen.path() == path => {
+            Some(listen) if listen.path() == path && !listen.left_with_next() => {
                 self.open.push_back(Open { attempt, listen, known: None });
                 Began { resumed: true, written: None }
             }
-            Some(listen) => Began { resumed: false, written: Some(Written { listen, skipped: true }) },
+            Some(listen) => Began { resumed: false, written: Some(Written { skipped: !listen.left_with_next(), listen }) },
             None => Began { resumed: false, written: None },
         }
     }
@@ -172,7 +186,11 @@ impl<L: Heard> Ledger<L> {
         }
         let moving = matches!(fate, Fate::Replaced(Replaced::Output { .. }) | Fate::Abandoned) && heir;
         let skipped = fate != Fate::Abandoned;
-        let (carried, parked) = (self.carried.take(), self.parked.take());
+        let (mut carried, mut parked) = (self.carried.take(), self.parked.take());
+        // What was left with a Next goes on nowhere.
+        for kept in [&mut carried, &mut parked] {
+            written.extend(kept.take_if(|listen| listen.left_with_next()).map(|listen| Written { listen, skipped: false }));
+        }
         let handed = match (parked, carried) {
             (Some(parked), carried) if moving => {
                 written.extend(carried.map(|listen| Written { listen, skipped }));
@@ -188,6 +206,9 @@ impl<L: Heard> Ledger<L> {
     }
 
     fn settle_one(&mut self, listen: L, how: How, fate: Fate) -> Vec<Written<L>> {
+        if how == How::Stopped && listen.left_with_next() {
+            return vec![Written { listen, skipped: false }];
+        }
         match verdict(how, fate) {
             Verdict::Write { skipped } => vec![Written { listen, skipped }],
             // One already parked was left behind by the one that follows it;
@@ -209,6 +230,7 @@ mod tests {
     struct Listen {
         path: PathBuf,
         frames: u64,
+        left: bool,
     }
 
     impl Heard for Listen {
@@ -218,14 +240,24 @@ mod tests {
         fn set_frames(&mut self, frames: u64) {
             self.frames = frames;
         }
+        fn leave_with_next(&mut self) {
+            self.left = true;
+        }
+        fn left_with_next(&self) -> bool {
+            self.left
+        }
+    }
+
+    fn heard(path: &str, frames: u64) -> Listen {
+        Listen { path: PathBuf::from(path), frames, left: false }
     }
 
     fn listen(path: &str) -> Listen {
-        Listen { path: PathBuf::from(path), frames: 0 }
+        heard(path, 0)
     }
 
     fn row(path: &str, frames: u64, skipped: bool) -> Written<Listen> {
-        Written { listen: Listen { path: PathBuf::from(path), frames }, skipped }
+        Written { listen: heard(path, frames), skipped }
     }
 
     const MOVED: Fate = Fate::Replaced(Replaced::Output { by: 2 });
@@ -321,7 +353,7 @@ mod tests {
         ledger.progress(40);
         let settled = ledger.terminal(MOVED, true);
         assert_eq!(settled.written, [row("/a", 100, true)], "the earlier one is not carried");
-        assert_eq!(settled.handed, Some(Listen { path: "/b".into(), frames: 40 }), "the last one goes on");
+        assert_eq!(settled.handed, Some(heard("/b", 40)), "the last one goes on");
     }
 
     #[test]
@@ -330,7 +362,7 @@ mod tests {
         assert_eq!(first.closed(1, 300, How::Stopped, MOVED), [], "kept, not written");
         assert!(!first.is_empty());
         let settled = first.terminal(MOVED, true);
-        assert_eq!(settled, Settled { written: vec![], handed: Some(Listen { path: "/a".into(), frames: 300 }) });
+        assert_eq!(settled, Settled { written: vec![], handed: Some(heard("/a", 300)) });
         let mut second = Ledger::default();
         assert_eq!(second.carry(settled.handed.unwrap()), None);
         assert_eq!(second.started(1, Path::new("/a")), Began { resumed: true, written: None });
@@ -344,11 +376,11 @@ mod tests {
         // Stopped as the player left, the close read in the cut.
         let mut closed = playing("/a");
         assert_eq!(closed.closed(1, 300, How::Stopped, Fate::Abandoned), [], "kept, not written");
-        assert_eq!(closed.terminal(Fate::Abandoned, true), Settled { written: vec![], handed: Some(Listen { path: "/a".into(), frames: 300 }) });
+        assert_eq!(closed.terminal(Fate::Abandoned, true), Settled { written: vec![], handed: Some(heard("/a", 300)) });
         // Its close never read: the last count goes.
         let mut unclosed = playing("/a");
         unclosed.progress(200);
-        assert_eq!(unclosed.terminal(Fate::Abandoned, true), Settled { written: vec![], handed: Some(Listen { path: "/a".into(), frames: 200 }) });
+        assert_eq!(unclosed.terminal(Fate::Abandoned, true), Settled { written: vec![], handed: Some(heard("/a", 200)) });
         // A track that ended before it, the next one already started, went on.
         let mut passed = playing("/a");
         passed.progress(100);
@@ -357,7 +389,7 @@ mod tests {
         passed.progress(40);
         let settled = passed.terminal(Fate::Abandoned, true);
         assert_eq!(settled.written, [row("/a", 100, false)], "not cut short: the music went on");
-        assert_eq!(settled.handed, Some(Listen { path: "/b".into(), frames: 40 }), "the last one goes to the receiver");
+        assert_eq!(settled.handed, Some(heard("/b", 40)), "the last one goes to the receiver");
     }
 
     #[test]
@@ -404,23 +436,68 @@ mod tests {
     #[test]
     fn a_successor_cancelled_before_starting_hands_on_or_writes_what_it_carried() {
         let mut moved_on = Ledger::default();
-        moved_on.carry(Listen { path: "/a".into(), frames: 300 });
-        assert_eq!(moved_on.terminal(MOVED, true).handed, Some(Listen { path: "/a".into(), frames: 300 }));
+        moved_on.carry(heard("/a", 300));
+        assert_eq!(moved_on.terminal(MOVED, true).handed, Some(heard("/a", 300)));
         let mut abandoned = Ledger::default();
-        abandoned.carry(Listen { path: "/a".into(), frames: 300 });
+        abandoned.carry(heard("/a", 300));
         assert_eq!(abandoned.terminal(Fate::Abandoned, false).written, [row("/a", 300, false)]);
     }
 
     #[test]
     fn a_carried_listen_is_not_picked_up_by_another_track() {
         let mut ledger = Ledger::default();
-        ledger.carry(Listen { path: "/a".into(), frames: 300 });
+        ledger.carry(heard("/a", 300));
         // The reopen failed and the queue went on to the next track.
         let began = ledger.started(1, Path::new("/b"));
         assert_eq!(began, Began { resumed: false, written: Some(row("/a", 300, true)) });
         ledger.open(1, listen("/b"));
         assert_eq!(ledger.closed(1, 20, How::Completed, Fate::Current), [row("/b", 20, false)]);
         assert!(ledger.is_empty());
+    }
+
+    fn left_row(path: &str, frames: u64, skipped: bool) -> Written<Listen> {
+        Written { listen: Listen { left: true, ..heard(path, frames) }, skipped }
+    }
+
+    /// Left with a Next as the player went away: written not cut short,
+    /// wherever it was, and picked up by nothing.
+    #[test]
+    fn a_track_left_with_a_next_is_not_cut_short_and_goes_on_nowhere() {
+        // Open, stopped by the move.
+        let mut open = playing("/a");
+        assert!(open.leave_with_next());
+        assert_eq!(open.closed(1, 300, How::Stopped, MOVED), [left_row("/a", 300, false)]);
+        assert!(open.is_empty(), "nothing is handed on");
+        // Open, its close never read.
+        let mut unclosed = playing("/a");
+        unclosed.progress(200);
+        unclosed.leave_with_next();
+        assert_eq!(unclosed.terminal(Fate::Abandoned, true), Settled { written: vec![left_row("/a", 200, false)], handed: None });
+        // Parked by a move, its play not over.
+        let mut parked = playing("/a");
+        parked.closed(1, 300, How::Stopped, MOVED);
+        assert!(parked.leave_with_next());
+        assert_eq!(parked.terminal(MOVED, true), Settled { written: vec![left_row("/a", 300, false)], handed: None });
+        // Carried in and never picked up.
+        let mut carried = Ledger::default();
+        carried.carry(heard("/a", 300));
+        assert!(carried.leave_with_next());
+        assert_eq!(carried.terminal(MOVED, true), Settled { written: vec![left_row("/a", 300, false)], handed: None });
+        // The same track again is a listen of its own.
+        let mut again = Ledger::default();
+        again.carry(heard("/a", 300));
+        again.leave_with_next();
+        assert_eq!(again.started(1, Path::new("/a")), Began { resumed: false, written: Some(left_row("/a", 300, false)) });
+        assert!(!Ledger::<Listen>::default().leave_with_next(), "there was none");
+    }
+
+    #[test]
+    fn a_track_that_broke_as_it_was_left_with_a_next_is_cut_short() {
+        for how in [How::Broken, How::Failed] {
+            let mut ledger = playing("/a");
+            ledger.leave_with_next();
+            assert_eq!(ledger.closed(1, 300, how, MOVED), [left_row("/a", 300, true)], "{how:?}");
+        }
     }
 
     #[test]

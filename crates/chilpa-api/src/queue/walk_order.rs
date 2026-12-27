@@ -42,34 +42,33 @@ impl Chilpa {
     /// no skip, and with nothing playing here. It can be the same track
     /// again, where that is all there is to repeat.
     pub(crate) fn track_after(&self) -> Option<usize> {
-        let at = self.now.index;
-        let casts = self.casting.active();
-        if !casts && (self.current_launch().is_none() || self.plays_a_stream() || self.stop_after == Some(at)) { return None; }
-        let gone = |index: usize| self.removed.get(index).copied().unwrap_or(false) || !casts && self.marked_at(index);
-        super::unavailable::walk(&self.full_queue_order(), at, false, self.repeat == crate::Repeat::All, None, gone, |_| false).target
-    }
-
-    /// The listener pressed Next, and the player will be told: the track it
-    /// goes to is kept until the window hears of it.
-    pub(crate) fn keep_asked(&mut self) {
-        let next = self.track_past(self.rows.asked.unwrap_or(self.now.index));
-        self.rows.asked = next.or(self.rows.asked);
+        let order = self.full_queue_order();
+        if self.casting.active() {
+            let gone = |index: usize| self.removed.get(index).copied().unwrap_or(false);
+            return super::unavailable::walk(&order, self.now.index, false, self.repeat == crate::Repeat::All, None, gone, |_| false).target;
+        }
+        if self.current_launch().is_none() || self.plays_a_stream() { return None; }
+        self.one_after(&order, self.now.index)
     }
 
     /// The track the listener asked for with Next and the window has not
-    /// heard of yet, or none: what goes on when the player is taken away.
-    pub(crate) fn track_asked_ahead(&self) -> Option<usize> {
-        let asked = self.rows.asked?;
-        if self.passed_over(asked) { self.track_past(asked) } else { Some(asked) }
+    /// heard of, or none: as many steps from the one in front as were asked,
+    /// by the queue as it stands now, or as far as they go. What an address
+    /// or a disc plays is no row to go to.
+    pub(crate) fn track_asked_for(&self) -> Option<usize> {
+        let play = self.plays.current().filter(|play| play.unanswered > 0)?;
+        if self.plays_a_stream() || self.queue.get(play.from).is_some_and(|entry| entry.starts_with("cdda:")) { return None; }
+        let order = self.full_queue_order();
+        std::iter::successors(Some(self.now.index), |&at| self.one_after(&order, at)).skip(1).take(play.unanswered).last()
     }
 
-    fn track_past(&self, at: usize) -> Option<usize> {
-        if self.stop_after == Some(at) { return None; }
-        super::unavailable::walk(&self.full_queue_order(), at, false, self.repeat == crate::Repeat::All, None, |index| self.passed_over(index), |_| false).target
-    }
-
-    fn passed_over(&self, index: usize) -> bool {
-        index >= self.queue.len() || self.removed.get(index).copied().unwrap_or(false) || self.marked_at(index)
+    /// The row the player goes to from `at`. None past the end, at a mark
+    /// to stop, also one on a row that is passed, and from a place that is
+    /// no row of the queue.
+    fn one_after(&self, order: &[usize], at: usize) -> Option<usize> {
+        if self.stop_after == Some(at) || !order.contains(&at) { return None; }
+        let gone = |index: usize| self.removed.get(index).copied().unwrap_or(false) || self.marked_at(index);
+        super::unavailable::walk(order, at, false, self.repeat == crate::Repeat::All, self.stop_after, |_| false, gone).target
     }
 
     /// The track a Previous goes to, or none, and then it only returns to
@@ -202,7 +201,15 @@ mod tests {
     fn a_next_or_a_previous_is_a_wish_only_with_another_track_to_go_to() {
         type Do = fn(&mut Chilpa);
         let counts = |at: usize, first: Do, press: Do| {
-            let mut api = playing(&["a", "b"], vec![0, 1]);
+            // Files that open, as above: one passed over is no longer a
+            // track to go to.
+            let music = tempfile::tempdir().unwrap();
+            let rows = ["a", "b"].iter().map(|name| {
+                let path = music.path().join(format!("{name}.wav"));
+                crate::test_support::wave(&path, 4_410);
+                path.display().to_string()
+            }).collect();
+            let mut api = playing_rows(rows, vec![0, 1]);
             (api.now.index, api.now.playing) = (at, true);
             first(&mut api);
             let (wishes, intent) = (api.rows.wishes, api.routing.intent());

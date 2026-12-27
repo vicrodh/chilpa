@@ -14,6 +14,8 @@ use crate::listening::{ListenFilter, ListenMetrics};
 use crate::plays::{Fate, Replaced};
 use crate::{Chilpa, InProgress, Relaunch, Repeat};
 
+mod next_tests;
+
 const RATE: u32 = 44_100;
 
 /// A facade with a queue in front of it and nothing playing.
@@ -65,6 +67,7 @@ fn open(api: &mut Chilpa, play: u64, path: &str, started_at: i64) {
         scrobbled: false,
         server_mark: None,
         server_counted: false,
+        left_with_next: false,
     };
     let play = api.plays.get_mut(play).unwrap();
     play.started = true;
@@ -1179,177 +1182,4 @@ fn a_skip_goes_to_the_next_track_that_stands() {
     assert_eq!(api.skip_target(), Some("/music/c.flac"), "a removed track is passed");
     api.now.index = 2;
     assert_eq!(api.skip_target(), None, "nothing stands after the last");
-}
-
-/// Three tracks on disk with the first one heard, as `play`, and their
-/// folder.
-fn three_with_the_first_heard(play: u64) -> (tempfile::TempDir, Chilpa) {
-    let folder = tempfile::tempdir().unwrap();
-    let mut api = facade();
-    api.now.paused = false;
-    api.queue = ["a.wav", "b.wav", "c.wav"].iter().map(|name| {
-        let path = folder.path().join(name);
-        silence(&path, 5);
-        path.display().to_string()
-    }).collect();
-    api.removed = vec![false; 3];
-    api.launched(play, 0, Relaunch::Track);
-    let first = api.queue[0].clone();
-    say(&mut api, play, started_at(&first, 0));
-    say(&mut api, play, PlayerEvent::Progress { frames: seconds(1), played: seconds(1) });
-    (folder, api)
-}
-
-fn started_at(path: &str, index: usize) -> PlayerEvent {
-    use chilpa_core::output_evidence::{Delivery, Route, SampleFormat, StreamFormat};
-    let opened = StreamFormat::new(SampleFormat::S16, RATE, 2);
-    PlayerEvent::Started {
-        path: path.into(), opened,
-        route: Route { revision: 1, device: "file:capture".into(), delivery: Delivery { requested: opened, opened, transforms: Vec::new() },
-            planned_processing: Vec::new(), exclusive_requested: false, observation: Default::default() },
-        channels: 2, bits: Some(16), bit_perfect: false, total_frames: None, tags: None, artwork: None,
-        attempt: index as u64 + 1, index, queue_len: 3, dsd_multiple: None, dsd_passthrough: false,
-    }
-}
-
-/// Where what plays was launched from, and the place the window shows.
-fn moved(api: &mut Chilpa) -> (usize, usize) {
-    api.move_output("file:capture", false);
-    (api.plays.current().expect("a play goes on").from, api.now.index)
-}
-
-#[test]
-fn a_next_asked_before_the_output_changes_is_not_lost() {
-    let (_folder, mut api) = three_with_the_first_heard(961);
-    api.skip_awaited();
-    assert_eq!(moved(&mut api), (1, 1), "the track the listener asked for, not the one they left");
-    assert_eq!(api.now.seconds, 0.0, "from its beginning");
-    assert!(!api.now.paused);
-}
-
-#[test]
-fn a_next_asked_twice_before_the_output_changes_counts_twice() {
-    let (_folder, mut api) = three_with_the_first_heard(962);
-    api.skip_awaited();
-    api.skip_awaited();
-    assert_eq!(moved(&mut api), (2, 2));
-}
-
-#[test]
-fn a_next_the_player_answered_is_not_asked_again_by_a_change_of_output() {
-    let (_folder, mut api) = three_with_the_first_heard(963);
-    api.skip_awaited();
-    let next = api.queue[1].clone();
-    say(&mut api, 963, started_at(&next, 1));
-    assert_eq!(moved(&mut api), (1, 1), "started and not yet heard, it is the one that moves");
-}
-
-#[test]
-fn a_next_asked_twice_and_taken_once_leaves_none_pending_when_a_track_is_heard() {
-    let (_folder, mut api) = three_with_the_first_heard(964);
-    api.skip_awaited();
-    api.skip_awaited();
-    let next = api.queue[1].clone();
-    say(&mut api, 964, started_at(&next, 1));
-    say(&mut api, 964, PlayerEvent::Progress { frames: seconds(1), played: seconds(1) });
-    assert_eq!(moved(&mut api), (1, 1));
-}
-
-#[test]
-fn a_next_asked_while_paused_moves_without_starting_to_sound() {
-    let (_folder, mut api) = three_with_the_first_heard(965);
-    api.now.paused = true;
-    api.skip_awaited();
-    assert_eq!(moved(&mut api), (1, 1));
-    assert!(api.now.paused, "the window still shows it paused");
-    assert!(api.player.as_ref().unwrap().is_paused(), "and nothing sounds until they ask");
-}
-
-#[test]
-fn a_next_with_nowhere_to_go_moves_what_plays_where_it_is() {
-    let (_folder, mut api) = three_with_the_first_heard(966);
-    api.removed = vec![false, true, true];
-    api.skip_awaited();
-    assert_eq!(moved(&mut api), (0, 0));
-    assert_eq!(api.now.seconds, 1.0);
-}
-
-#[test]
-fn a_next_survives_a_first_track_that_would_not_open_and_took_it() {
-    let (_folder, mut api) = three_with_the_first_heard(967);
-    relaunch(&mut api, Relaunch::Track, 968);
-    api.skip_awaited();
-    let (first, next) = (api.queue[0].clone(), api.queue[1].clone());
-    say(&mut api, 968, broke(&first));
-    say(&mut api, 968, started_at(&next, 1));
-    assert_eq!(moved(&mut api), (1, 1), "it is where the listener asked to be: no track further on");
-}
-
-/// What a device that comes or goes does to a play that sounds.
-#[test]
-fn a_next_asked_before_a_device_comes_or_goes_waits_paused_at_its_track() {
-    let (_folder, mut api) = three_with_the_first_heard(969);
-    api.player = Some(chilpa_core::spawn_player());
-    api.skip_awaited();
-    api.hold_for_switch(true);
-    assert!(api.player.is_none(), "the old output is let go of");
-    api.move_output("file:capture", false);
-    assert_eq!((api.now.index, api.now.path.clone(), api.now.seconds), (1, api.queue[1].clone(), 0.0));
-    assert!(api.now.playing && api.now.paused);
-    api.choose_output("file:capture");
-    api.set_paused(false);
-    assert_eq!(api.plays.current().expect("Play starts it").from, 1);
-}
-
-#[test]
-fn a_next_asked_of_a_play_its_device_failed_waits_at_its_track() {
-    let (_folder, mut api) = three_with_the_first_heard(970);
-    api.skip_awaited();
-    api.plays.retire(Fate::Stopped);
-    api.now.playing = false;
-    api.hold_for_switch(true);
-    assert_eq!((api.now.index, api.now.seconds, api.now.paused), (1, 0.0, true));
-}
-
-#[test]
-fn a_stop_and_another_queue_forget_a_next() {
-    let (_folder, mut api) = three_with_the_first_heard(971);
-    api.skip_awaited();
-    api.stop();
-    assert_eq!(api.track_asked_ahead(), None);
-    let (_other, mut api) = three_with_the_first_heard(972);
-    api.skip_awaited();
-    let rows = api.queue.clone();
-    api.swap_rows(rows);
-    assert_eq!(api.track_asked_ahead(), None);
-}
-
-#[test]
-fn a_next_to_a_track_taken_out_since_goes_to_the_one_after_it() {
-    let (_folder, mut api) = three_with_the_first_heard(973);
-    api.skip_awaited();
-    api.removed[1] = true;
-    assert_eq!(moved(&mut api), (2, 2));
-}
-
-/// The player had started the track, and the window had not read it, as the
-/// output changed: it is one listen, and so is the track that was left.
-#[test]
-fn a_track_that_started_unread_as_the_output_changed_is_logged_once() {
-    let (_folder, mut api) = three_with_the_first_heard(974);
-    let before = api.listening_summary(&ListenFilter::default()).unwrap();
-    let next = api.queue[1].clone();
-    api.skip_awaited();
-    assert_eq!(moved(&mut api), (1, 1));
-    let new = api.plays.current().unwrap().id;
-    let end = |attempt: u64, how: How| PlayerEvent::Closed { attempt, index: attempt as usize - 1, heard: seconds(1), how, processed: false };
-    say(&mut api, 974, end(1, How::Advanced));
-    say(&mut api, 974, started_at(&next, 1));
-    say(&mut api, 974, end(2, How::Stopped));
-    say(&mut api, 974, PlayerEvent::Stopped { frames: 0 });
-    say(&mut api, new, started_at(&next, 1));
-    say(&mut api, new, end(2, How::Completed));
-    say(&mut api, new, PlayerEvent::Stopped { frames: 0 });
-    let after = api.listening_summary(&ListenFilter::default()).unwrap();
-    assert_eq!(after.events - before.events, 2, "{after:?}");
 }

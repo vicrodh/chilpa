@@ -249,6 +249,7 @@ impl Chilpa {
         if why == Relaunch::Output {
             return Some(from);
         }
+        // Moved to another output, what this run found unavailable stands.
         if why != Relaunch::Ahead { self.new_unavailable_run(); }
         let walk = self.walk_unavailable(from, true);
         match walk.target {
@@ -334,6 +335,11 @@ impl Chilpa {
         self.now.playing = false;
         // A device that leaves now takes this play with it, paused.
         self.routing.play_failed();
+        // A Next the player had not answered goes with the play: what goes
+        // on, waits or stands there is the track it goes to.
+        let asked = self.leave_for_next();
+        if let Some(asked) = asked { self.stand_at(asked); }
+        let from = asked.unwrap_or(from);
         // The output would not open and is gone, or a listing is asked to
         // tell: the play goes on on another (`outputs/device_lock.rs`).
         if !started && self.fall_back_from_failure(from) {
@@ -380,7 +386,7 @@ impl Chilpa {
         !self.unavailable.marked.is_empty()
     }
 
-    fn new_unavailable_run(&mut self) {
+    pub(crate) fn new_unavailable_run(&mut self) {
         if !self.unavailable.marked.is_empty() {
             self.unavailable.marked.clear();
             self.unavailable.revision += 1;

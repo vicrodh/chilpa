@@ -481,6 +481,9 @@ struct InProgress {
     server_mark: Option<u8>,
     /// It was counted on its server already.
     server_counted: bool,
+    /// The listener left the track with a Next as its player went away: it
+    /// is written as one the player went on from, and picked up nowhere.
+    left_with_next: bool,
 }
 
 /// A playlist, ready to show.
@@ -1273,6 +1276,9 @@ impl Chilpa {
 
     /// Skips to the next track in the queue.
     pub fn next_track(&mut self) {
+        // The track it is asked from is the one that plays, which the
+        // window may not have heard of yet.
+        self.catch_up();
         // A play waiting for a listing does not go on after a Next.
         self.wish_to_move(self.track_after());
         if self.casting.active() { self.cast_next(false); return; }
@@ -1291,7 +1297,6 @@ impl Chilpa {
     /// plugin reading that track ahead is asked to play it now.
     fn skip_awaited(&mut self) {
         self.plays.skipped();
-        self.keep_asked();
         if let Some(openers) = &self.sources.openers {
             openers.listener_asked(false);
             if let Some(target) = self.skip_target() {
@@ -1356,7 +1361,6 @@ impl Chilpa {
         // what plays leaves the window, and what it says while it unwinds is
         // not about it any more.
         self.plays.retire(plays::Fate::Stopped);
-        self.rows.asked = None;
         self.routing.play_cleared();
         self.now.playing = false; self.now.paused = false;
         self.stop_after = None; self.sleep_until = None;
