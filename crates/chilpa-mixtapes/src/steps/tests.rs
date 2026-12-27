@@ -17,13 +17,15 @@ fn only_what_a_plugin_must_answer_for_is_left_to_be_asked() {
 }
 
 #[test]
-fn some_of_its_items_come_in_its_order_and_not_in_the_one_asked() {
+fn some_of_its_items_come_in_the_order_asked_and_all_of_them_in_its_own() {
     let lib = library();
     let id = store::create(&lib, "Mix", &["a", "b", "c"].map(plugin), NOW).unwrap();
     let ids: Vec<i64> = store::items(&lib, id).unwrap().iter().map(|item| item.id).collect();
     let titles = |only: &[i64]| steps(&lib, id, only, none).unwrap().into_iter().map(|step| step.title).collect::<Vec<_>>();
-    assert_eq!(titles(&[ids[2], ids[0]]), ["a", "c"]);
-    assert_eq!(titles(&[ids[2] + 1]), [""; 0], "one that is not there");
+    assert_eq!(titles(&[ids[2], ids[0]]), ["c", "a"]);
+    assert_eq!(titles(&[ids[1], ids[2] + 1, ids[0]]), ["b", "a"], "one that is not there is skipped");
+    assert_eq!(titles(&[ids[2] + 1]), [""; 0]);
+    assert_eq!(titles(&[]), ["a", "b", "c"]);
 }
 
 #[test]

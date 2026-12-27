@@ -49,8 +49,9 @@ impl Reader {
         offer.shown(&self.lib)
     }
 
-    /// A collection's items as they are today, or only these of them, in its
-    /// order. What only a plugin can answer for is left to be asked.
+    /// A collection's items as they are today, in its order, or only these of
+    /// them, in the order they are given. What only a plugin can answer for is
+    /// left to be asked.
     pub fn mixtape_steps(&self, id: i64, items: &[i64]) -> Vec<Step> {
         if !on() { return Vec::new(); }
         steps(&self.lib, id, items, |list| self.smart_tracks(list)).unwrap_or_else(|error| {
