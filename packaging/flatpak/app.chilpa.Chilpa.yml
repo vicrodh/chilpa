@@ -81,7 +81,7 @@ modules:
       # Plays the video covers of the immersive view with the runtime's libva.
       - >-
         set -a && . ./build-env && set +a &&
-        LIBCLANG_PATH=/usr/lib/sdk/llvm21/lib
+        LIBCLANG_PATH=/usr/lib/sdk/llvm21/lib PATH="$PATH:/usr/lib/sdk/llvm21/bin"
         cargo build --offline --locked --release -j "$FLATPAK_BUILDER_N_JOBS"
         -p chilpa-cover-film --features video
       - install -Dm755 target/release/chilpa-qt /app/bin/chilpa-qt

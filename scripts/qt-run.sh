@@ -141,11 +141,11 @@ fi
 # without it the setting is not offered and the cover stays still.
 film="${target_dir}/${profile}/chilpa-cover-film"
 rm -f "${film}"
-if [[ "$(uname -s)" == Linux ]] && pkg-config --exists libva libva-drm 2>/dev/null; then
+if [[ "$(uname -s)" == Linux ]] && pkg-config --exists libva libva-drm gbm 2>/dev/null; then
   say "building chilpa-cover-film"
   cargo build -p chilpa-cover-film --features video "${profile_args[@]}"
 else
-  warn "libva not found: the immersive view shows no video covers"
+  warn "libva or gbm not found: the immersive view shows no video covers"
 fi
 # The ASIO host (crates/chilpa-asio-host), on Windows only: a driver loads
 # into a process of its own width and most ship for 32 bits, so the host is

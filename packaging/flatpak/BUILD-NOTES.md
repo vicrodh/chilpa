@@ -36,7 +36,8 @@ a dependency of `chilpa-qt`, so building `chilpa-qt` alone leaves them out.
 - `chilpa-cover-film` runs bindgen over `vendor/libva-headers`, which needs
   libclang. The SDK and its Rust extension have none: the manifest adds
   `org.freedesktop.Sdk.Extension.llvm21` and sets `LIBCLANG_PATH` for that
-  command alone ([read] `app.chilpa.Chilpa.yml`).
+  command alone, with the extension's `clang` in its `PATH`: bindgen asks it
+  where `stddef.h` is ([read] `app.chilpa.Chilpa.yml`).
 - Toolchain: Rust 1.96.0 in CI ([read] `release-linux.yml:113-115`),
   `rust-version = "1.96"`, edition 2021 ([read] `Cargo.toml:67-69`). There is
   no `rust-toolchain` file and no `[profile.*]` section.
