@@ -174,9 +174,11 @@ fn a_collection_that_is_not_there_gives_none() {
     assert_eq!(covers(&lib, id, ALL, &Memory::default()).unwrap(), [""; 0], "deleted");
 }
 
-/// The time goes to whoever runs it with `--nocapture`: a shared machine is
-/// no place to assert one.
+/// The time goes to whoever runs it with `--ignored --nocapture`: a shared
+/// machine is no place to assert one. That a long one is read to its end is
+/// in `they_come_in_the_order_of_the_items_each_once`.
 #[test]
+#[ignore = "it measures: minutes under load, and nothing else is checked here"]
 fn a_collection_of_five_thousand_items() {
     let (lib, dir) = (library(), tempfile::tempdir().unwrap());
     let home = lib.source_id("local", "default").unwrap();

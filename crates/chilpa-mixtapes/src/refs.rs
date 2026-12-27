@@ -61,10 +61,14 @@ impl Found {
 /// It takes the item and not only its reference because the title tells a
 /// server's record from the part of it that was edited here.
 pub fn find(lib: &Library, item: &NewItem) -> rusqlite::Result<Found> {
+    if is_off(lib, &item.target)? { Ok(Found::Missing(Why::Off)) } else { find_on(lib, item) }
+}
+
+/// The same of one whose server is known to be on.
+pub(crate) fn find_on(lib: &Library, item: &NewItem) -> rusqlite::Result<Found> {
     let target = &item.target;
     if target.origin == Origin::Plugin || target.kind == Kind::Smart { return Ok(Found::Ask(target.clone())); }
     if target.origin == Origin::Local { return local::find(lib, target); }
-    if is_off(lib, target)? { return Ok(Found::Missing(Why::Off)); }
     let paths = match target.kind {
         Kind::Track => track_now(lib, target)?.map(|id| Ok(lib.playable_track_paths(&[id])?.into_values().collect())),
         Kind::Album => album_now(lib, item)?.map(|id| Ok(lib.playable_album_paths(&[id])?.remove(&id).unwrap_or_default())),

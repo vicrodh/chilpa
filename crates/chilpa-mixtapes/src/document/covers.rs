@@ -1,7 +1,7 @@
 //! The covers a collection shows, for whoever makes a picture out of them.
 
-use super::{cover, is_off, Shelf, Sources, State};
-use crate::refs::{self, Why};
+use super::{cover, Shelf, Sources, State};
+use crate::refs;
 use crate::store;
 use chilpa_library::Library;
 use std::collections::HashSet;
@@ -28,10 +28,7 @@ pub fn covers(lib: &Library, id: i64, most: usize, sources: &dyn Sources) -> rus
     let mut shelf = Shelf::default();
     let mut looked = HashSet::new();
     for items in store::items(lib, id)?.chunks(TOGETHER) {
-        let states = items.iter().map(|item| {
-            let off = is_off(lib, &item.item.target, sources)?;
-            Ok(State { missing: off.then_some(Why::Off), row: if off { None } else { refs::row_now(lib, &item.item)? } })
-        }).collect::<rusqlite::Result<Vec<_>>>()?;
+        let states = items.iter().map(|item| State::seen(lib, &item.item, sources)).collect::<rusqlite::Result<Vec<_>>>()?;
         shelf.add(lib, items, &states)?;
         for (item, state) in items.iter().zip(&states) {
             let now = shelf.seen(lib, &item.item.target, state, sources)?.unwrap_or_default();

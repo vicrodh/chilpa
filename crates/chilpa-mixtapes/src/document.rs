@@ -104,7 +104,7 @@ fn read(lib: &Library, id: i64, sources: &dyn Sources) -> rusqlite::Result<Optio
     let _snapshot = refs::snapshot(lib)?;
     let Some(mixtape) = store::get(lib, id)? else { return Ok(None) };
     let items = store::items(lib, id)?;
-    let states = items.iter().map(|item| state(lib, &item.item, sources)).collect::<rusqlite::Result<Vec<_>>>()?;
+    let states = items.iter().map(|item| State::of(lib, &item.item, sources)).collect::<rusqlite::Result<Vec<_>>>()?;
     let mut shelf = Shelf::default();
     shelf.add(lib, &items, &states)?;
     let mut origins = HashMap::new();
@@ -136,16 +136,25 @@ struct State {
     row: Option<i64>,
 }
 
-fn state(lib: &Library, item: &NewItem, sources: &dyn Sources) -> rusqlite::Result<State> {
-    let missing = match refs::find(lib, item)? {
-        Found::Tracks(_) => None,
-        Found::Missing(why) => Some(why),
-        Found::Ask(target) => (target.origin == Origin::Plugin && sources.is_off(&target.instance)).then_some(Why::Off),
-    };
-    if missing == Some(Why::Off) { return Ok(State { missing, row: None }); }
-    let row = refs::row_now(lib, item)?;
-    let gone = item.target.kind == Kind::Smart && row.is_none();
-    Ok(State { missing: if gone { Some(Why::Gone) } else { missing }, row })
+impl State {
+    /// Whether its source is off, and its row while it is not. Nothing else
+    /// that is missing is looked for, which takes longer.
+    fn seen(lib: &Library, item: &NewItem, sources: &dyn Sources) -> rusqlite::Result<Self> {
+        if is_off(lib, &item.target, sources)? { return Ok(Self { missing: Some(Why::Off), row: None }); }
+        Ok(Self { missing: None, row: refs::row_now(lib, item)? })
+    }
+
+    fn of(lib: &Library, item: &NewItem, sources: &dyn Sources) -> rusqlite::Result<Self> {
+        let mut state = Self::seen(lib, item, sources)?;
+        if state.missing.is_none() {
+            state.missing = match refs::find_on(lib, item)? {
+                Found::Tracks(_) => None,
+                Found::Missing(why) => Some(why),
+                Found::Ask(target) => (target.kind == Kind::Smart && state.row.is_none()).then_some(Why::Gone),
+            };
+        }
+        Ok(state)
+    }
 }
 
 /// The rows of the library that a page shows, read in a few statements
