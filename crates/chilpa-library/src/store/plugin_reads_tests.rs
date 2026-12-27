@@ -1,3 +1,4 @@
+use super::sonic::Model;
 use super::plugin_reads::{plugin_query, MatchItem};
 use super::Library;
 use rusqlite::params;
@@ -127,7 +128,7 @@ fn only_present_reachable_tracks_of_enabled_library_sources_are_available() {
 }
 
 fn vector(direction: usize, noise: f32) -> Vec<f32> {
-    (0..crate::store::mood::VECTOR_LENGTH).map(|i| if i == direction { 1.0 } else { noise * ((i % 7) as f32 - 3.0) / 3.0 }).collect()
+    (0..crate::store::sonic::VECTOR_LENGTH).map(|i| if i == direction { 1.0 } else { noise * ((i % 7) as f32 - 3.0) / 3.0 }).collect()
 }
 
 /// Twelve rock tracks pointing one way, eight jazz tracks another.
@@ -142,7 +143,7 @@ fn analyzed() -> Library {
         db.execute("INSERT INTO track_genres(track_id, genre_id) VALUES (?1, ?2)", params![id, if id <= 12 { 1 } else { 2 }]).unwrap();
         let direction = if id <= 12 { 0 } else { 5 };
         let noise = if id <= 12 { 0.01 * id as f32 } else { 0.02 };
-        lib.save_mood_features(id, 1, [0.1; 6], &vector(direction, noise)).unwrap();
+        assert!(lib.hear_now(id, &Model::new("a", 1), [0.1; 6], &vector(direction, noise)).unwrap());
     }
     lib
 }
@@ -152,6 +153,19 @@ fn fewer_than_five_analyzed_seeds_give_no_answer() {
     let lib = analyzed();
     assert!(lib.similar_to(&[1, 2, 3, 4], None, &HashSet::new(), 10).unwrap().is_none());
     assert!(lib.similar_to(&[1, 2, 3, 4, 900], None, &HashSet::new(), 10).unwrap().is_none(), "a track without a vector is not a seed");
+}
+
+#[test]
+fn seeds_and_neighbours_are_of_one_version_of_the_model() {
+    let lib = analyzed();
+    // The next version has heard three of them, and says they are jazz.
+    for id in [1, 2, 7] {
+        assert!(lib.hear_now(id, &Model::new("a", 2), [0.1; 6], &vector(5, 0.0)).unwrap());
+    }
+    let (seeds, found) = lib.similar_to(&[13, 14, 15, 16, 17], None, &HashSet::new(), 20).unwrap().unwrap();
+    assert_eq!((seeds, found.len()), (5, 15), "each track once");
+    let ids: Vec<i64> = found.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids[..3], [18, 19, 20], "the first version's jazz, and not what the second calls so");
 }
 
 #[test]
@@ -173,4 +187,15 @@ fn a_scope_keeps_the_neighbours_inside_it() {
     let (_, found) = lib.similar_to(&[1, 2, 3, 4, 5], Some(&jazz), &HashSet::new(), 4).unwrap().unwrap();
     assert_eq!(found.len(), 4);
     assert!(found.iter().all(|(id, _)| (13..=20).contains(id)), "closer rock tracks stay out: {found:?}");
+}
+
+#[test]
+fn a_recording_comes_once_and_not_as_a_copy_of_what_was_given_or_excluded() {
+    let lib = analyzed();
+    lib.connection().execute_batch("UPDATE tracks SET title = 'Track 1' WHERE id = 7; UPDATE tracks SET title = 'Track 6' WHERE id = 8;
+        UPDATE tracks SET title = 'Track 9' WHERE id = 10").unwrap();
+    let (_, found) = lib.similar_to(&[1, 2, 3, 4, 5], None, &HashSet::from([6]), 4).unwrap().unwrap();
+    let ids: Vec<i64> = found.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids[..3], [9, 11, 12], "7 is the seed 1, 8 the excluded 6 and 10 is 9 again: {ids:?}");
+    assert_eq!(ids.len(), 4, "and what is left out takes no place");
 }

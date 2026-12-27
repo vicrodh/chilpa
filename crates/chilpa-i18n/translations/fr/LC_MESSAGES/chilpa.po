@@ -842,14 +842,14 @@ msgstr "Inventaire des analyses"
 msgid "Analyze"
 msgstr "Analyser"
 
+msgid "Analyze moods"
+msgstr "Analyser les humeurs"
+
 msgid "Analyze the library"
 msgstr "Analyser la bibliothèque"
 
 msgid "Analyze the new music too?"
 msgstr "Analyser aussi la nouvelle musique ?"
-
-msgid "Analyzes local files and puts the results in Playlists > Mood."
-msgstr "Analyse les fichiers locaux et place les résultats dans Playlists > Humeur."
 
 msgid "Analyzing"
 msgstr "Analyse en cours"
@@ -4038,12 +4038,6 @@ msgstr ""
 msgid "Gate below threshold"
 msgstr ""
 
-msgid "Generate"
-msgstr "Générer"
-
-msgid "Generate Mood playlists"
-msgstr "Générer des playlists Humeur"
-
 msgid "Generate a color theme from your system wallpaper or a custom image"
 msgstr "Génère un thème de couleurs à partir de votre fond d'écran ou d'une image personnalisée"
 
@@ -5223,6 +5217,9 @@ msgstr "Statistiques d'écoute"
 msgid "Listening time"
 msgstr "Temps d'écoute"
 
+msgid "Listens to local files in the background. Tags and infinite play use what it hears."
+msgstr "Écoute les fichiers locaux en arrière-plan. Les tags et la lecture infinie utilisent ce qu'il entend."
+
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "Les listes et la lecture utilisent les étiquettes propres à chaque fichier. Désactivé, Chilpa continue de lire les fichiers annexes déjà écrits."
 
@@ -5709,8 +5706,13 @@ msgstr "Humeur en attente"
 msgid "Mood stored"
 msgstr "Humeur enregistrée"
 
-msgid "Mood: {} tracks analyzed, {} playlists updated"
-msgstr "Humeur : {} pistes analysées, {} playlists mises à jour"
+msgid "Mood was turned off or removed."
+msgstr "Le plugin Humeur a été désactivé ou supprimé."
+
+msgid "Mood: {} track analyzed"
+msgid_plural "Mood: {} tracks analyzed"
+msgstr[0] "Humeur : {} titre analysé"
+msgstr[1] "Humeur : {} titres analysés"
 
 msgid "More"
 msgstr "Plus"
@@ -9319,6 +9321,9 @@ msgstr "Certaines sources n’ont pas répondu"
 msgid "Some tracks come from your sources"
 msgstr "Certaines pistes viennent de vos sources"
 
+msgid "Something broke in the analysis. The log says what."
+msgstr "L'analyse a rencontré une erreur. Le journal dit laquelle."
+
 msgid "Sonata"
 msgstr "Sonate"
 
@@ -9769,8 +9774,20 @@ msgstr "L'ISO reste intact. Les métadonnées prises en charge vont dans le XML�
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "L'ISO reste intact ; les champs sans emplacement dans le XML et la pochette passent par un fichier annexe."
 
+msgid "The Mood models are not downloaded. Download them in Mood models first."
+msgstr "Les modèles d'humeur ne sont pas téléchargés. Téléchargez-les d'abord dans Modèles d'humeur."
+
 msgid "The Mood models are not ready. Finish the download in Mood models first."
 msgstr "Les modèles d'humeur ne sont pas prêts. Terminez d'abord le téléchargement dans Modèles d'humeur."
+
+msgid "The Mood models are still downloading. Analyze again when they are ready."
+msgstr "Les modèles d'humeur sont encore en cours de téléchargement. Relancez l'analyse quand ils seront prêts."
+
+msgid "The Mood models could not be downloaded: {}"
+msgstr "Impossible de télécharger les modèles d'humeur : {}"
+
+msgid "The Mood plugin keeps changing its model. Analyze again later."
+msgstr "Le plugin Humeur change sans cesse de modèle. Relancez l'analyse plus tard."
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "Le protocole PulseAudio mélange tous les programmes et rééchantillonne le résultat à une seule fréquence, si bien qu'une piste n'arrive jamais au périphérique telle qu'elle est dans le fichier. Aucun réglage ici n'y change rien. C'est la seule option qui fonctionne partout ; pour des échantillons transmis tels quels, choisissez directement la carte son ou PipeWire."
@@ -10062,6 +10079,9 @@ msgstr "Impossible de lire la bibliothèque : {}"
 
 msgid "The library could not be updated"
 msgstr "La bibliothèque n'a pas pu être mise à jour"
+
+msgid "The library could not be written: {}"
+msgstr "Impossible d'écrire dans la bibliothèque : {}"
 
 msgid "The library entry changed while metadata was being edited."
 msgstr ""
@@ -14447,6 +14467,11 @@ msgid "{} track"
 msgid_plural "{} tracks"
 msgstr[0] "{} piste"
 msgstr[1] "{} pistes"
+
+msgid "{} track cannot be reached now. Moods goes on when it is."
+msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
+msgstr[0] "{} titre est inaccessible pour le moment. L'analyse de l'humeur reprendra dès qu'il sera accessible."
+msgstr[1] "{} titres sont inaccessibles pour le moment. L'analyse de l'humeur reprendra dès qu'ils seront accessibles."
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."

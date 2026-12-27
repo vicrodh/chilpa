@@ -840,14 +840,14 @@ msgstr "解析一覧"
 msgid "Analyze"
 msgstr "解析"
 
+msgid "Analyze moods"
+msgstr "ムードを解析"
+
 msgid "Analyze the library"
 msgstr "ライブラリを解析"
 
 msgid "Analyze the new music too?"
 msgstr "新しい音楽も解析しますか？"
-
-msgid "Analyzes local files and puts the results in Playlists > Mood."
-msgstr "ローカルファイルを解析し、結果をプレイリスト > ムードに表示します。"
 
 msgid "Analyzing"
 msgstr "解析中"
@@ -4034,12 +4034,6 @@ msgstr ""
 msgid "Gate below threshold"
 msgstr ""
 
-msgid "Generate"
-msgstr "生成"
-
-msgid "Generate Mood playlists"
-msgstr "ムードプレイリストを生成"
-
 msgid "Generate a color theme from your system wallpaper or a custom image"
 msgstr "システムの壁紙またはカスタム画像からカラーテーマを生成します"
 
@@ -5213,6 +5207,9 @@ msgstr "再生統計"
 msgid "Listening time"
 msgstr "再生時間"
 
+msgid "Listens to local files in the background. Tags and infinite play use what it hears."
+msgstr "ローカルファイルをバックグラウンドで解析します。結果はタグと無限再生に使われます。"
+
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "リストと再生には各ファイル自身のタグを使います。オフにすると、Chilpa は書き込み済みのサイドカーを引き続き読み込みます。"
 
@@ -5699,8 +5696,12 @@ msgstr "ムード未処理"
 msgid "Mood stored"
 msgstr "ムード保存済み"
 
-msgid "Mood: {} tracks analyzed, {} playlists updated"
-msgstr "ムード: {}トラックを解析し、{}件のプレイリストを更新しました"
+msgid "Mood was turned off or removed."
+msgstr "ムードプラグインがオフにされたか、削除されました。"
+
+msgid "Mood: {} track analyzed"
+msgid_plural "Mood: {} tracks analyzed"
+msgstr[0] "ムード: {}曲を解析しました"
 
 msgid "More"
 msgstr "その他"
@@ -9301,6 +9302,9 @@ msgstr "一部のソースから応答がありません"
 msgid "Some tracks come from your sources"
 msgstr "一部のトラックはソースのものです"
 
+msgid "Something broke in the analysis. The log says what."
+msgstr "解析中に問題が発生しました。詳細はログにあります。"
+
 msgid "Sonata"
 msgstr "ソナタ"
 
@@ -9748,8 +9752,20 @@ msgstr "ISOは変更されません。対応するメタデータはXMLに書き
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "ISOは変更されません。XMLに置き場所のないフィールドとカバーはサイドカーファイルを使います。"
 
+msgid "The Mood models are not downloaded. Download them in Mood models first."
+msgstr "ムードモデルがダウンロードされていません。先にムードモデルでダウンロードしてください。"
+
 msgid "The Mood models are not ready. Finish the download in Mood models first."
 msgstr "ムードモデルの準備ができていません。先にムードモデルでダウンロードを完了してください。"
+
+msgid "The Mood models are still downloading. Analyze again when they are ready."
+msgstr "ムードモデルはまだダウンロード中です。準備ができたら、もう一度解析してください。"
+
+msgid "The Mood models could not be downloaded: {}"
+msgstr "ムードモデルをダウンロードできませんでした: {}"
+
+msgid "The Mood plugin keeps changing its model. Analyze again later."
+msgstr "ムードプラグインのモデルが何度も切り替わっています。後でもう一度解析してください。"
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "PulseAudioプロトコルはすべてのプログラムの音をミックスし、結果を1つのレートにリサンプリングするため、トラックがファイルのままデバイスに届くことはありません。ここで変更できる設定はありません。どこでも動作する方式です。サンプルをそのまま届けるには、カード自体かPipeWireを選んでください。"
@@ -10041,6 +10057,9 @@ msgstr "ライブラリを読み込めませんでした：{}"
 
 msgid "The library could not be updated"
 msgstr "ライブラリを更新できませんでした"
+
+msgid "The library could not be written: {}"
+msgstr "ライブラリに書き込めませんでした: {}"
 
 msgid "The library entry changed while metadata was being edited."
 msgstr ""
@@ -14356,6 +14375,10 @@ msgstr "入力 {} トークン · 出力 {} · {}"
 msgid "{} track"
 msgid_plural "{} tracks"
 msgstr[0] "{}トラック"
+
+msgid "{} track cannot be reached now. Moods goes on when it is."
+msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
+msgstr[0] "現在、{}曲にアクセスできません。アクセスできるようになると、ムードの解析を続けます。"
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."

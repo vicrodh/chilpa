@@ -36,11 +36,15 @@ TestCase {
         compare(LibraryFolders.analyzeAsked, [])
     }
 
-    function test_no_offer_while_an_analysis_runs_or_waits() {
+    // It waits for its turn, so nothing is left out for being added while
+    // another folder is read or analyzed.
+    function test_a_folder_added_during_an_analysis_is_offered_too() {
         LibraryFolders.busy = true
-        LibraryFolders.added("/music/New")
-        wait(50)
-        verify(!offer.opened)
+        LibraryFolders.added("/m/late")
+        tryCompare(offer, "opened", true)
+        compare(offer.folder, "/m/late")
+        offer.close()
+        tryCompare(offer, "opened", false)
         LibraryFolders.busy = false
     }
 }

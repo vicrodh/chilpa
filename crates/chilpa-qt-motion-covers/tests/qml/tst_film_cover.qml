@@ -96,4 +96,40 @@ TestCase {
         compare(last(cover), ["close"])
         tryVerify(() => last(cover)[0] === "open" && last(cover)[1] === 8)
     }
+
+    function opens(cover) { return part(cover, "filmFrames").asked.filter(one => one[0] === "open").length }
+
+    // On Wayland a minimized window says so for an instant and then that it is
+    // an ordinary one again: only that nobody sees it stays true.
+    function test_a_window_nobody_sees_ends_the_program_and_starts_no_other() {
+        const cover = make({ album: 7 }), surface = part(cover, "filmSurface")
+        opened(cover)
+        part(cover, "filmFrames").arrived(5, shape, true, false)
+        cover.visible = false
+        cover.visible = true
+        wait(400)
+        compare(opens(cover), 1, "an instant away does not start it again")
+        verify(surface.filled)
+        surface.exposed = false
+        tryCompare(surface, "filled", false)
+        compare(last(cover), ["close"])
+        wait(400)
+        compare(opens(cover), 1, "nothing starts while nobody sees it")
+        surface.exposed = true
+        tryVerify(() => opens(cover) === 2)
+    }
+
+    function test_what_changes_the_video_starts_it_again_data() {
+        return [
+            { tag: "another cover", change: cover => { cover.chosenRev++ } },
+            { tag: "the renderer went away", change: cover => { const s = part(cover, "filmSurface"), was = s.card; s.card = ""; s.card = was } },
+            { tag: "it had ended", change: cover => { part(cover, "filmFrames").ended(); cover.visible = false; cover.visible = true } },
+        ]
+    }
+    function test_what_changes_the_video_starts_it_again(data) {
+        const cover = make({ album: 7 })
+        opened(cover)
+        data.change(cover)
+        tryVerify(() => opens(cover) === 2)
+    }
 }

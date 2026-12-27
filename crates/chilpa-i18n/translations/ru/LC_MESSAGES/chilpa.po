@@ -844,14 +844,14 @@ msgstr "Перечень анализа"
 msgid "Analyze"
 msgstr "Анализировать"
 
+msgid "Analyze moods"
+msgstr "Анализировать настроения"
+
 msgid "Analyze the library"
 msgstr "Проанализировать библиотеку"
 
 msgid "Analyze the new music too?"
 msgstr "Проанализировать и новую музыку?"
-
-msgid "Analyzes local files and puts the results in Playlists > Mood."
-msgstr "Анализирует локальные файлы и помещает результаты в раздел «Плейлисты > Настроение»."
 
 msgid "Analyzing"
 msgstr "Анализируется"
@@ -4042,12 +4042,6 @@ msgstr ""
 msgid "Gate below threshold"
 msgstr ""
 
-msgid "Generate"
-msgstr "Создать"
-
-msgid "Generate Mood playlists"
-msgstr "Создать плейлисты настроения"
-
 msgid "Generate a color theme from your system wallpaper or a custom image"
 msgstr "Создать цветовую тему из системных обоев или своего изображения"
 
@@ -5233,6 +5227,9 @@ msgstr "Статистика прослушивания"
 msgid "Listening time"
 msgstr "Время прослушивания"
 
+msgid "Listens to local files in the background. Tags and infinite play use what it hears."
+msgstr "Прослушивает локальные файлы в фоне. Результат используют теги и бесконечное воспроизведение."
+
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "Списки и воспроизведение используют теги самих файлов. Если выключено, Chilpa продолжает читать уже записанные вспомогательные файлы."
 
@@ -5719,8 +5716,14 @@ msgstr "Настроение: ожидает"
 msgid "Mood stored"
 msgstr "Настроение: сохранено"
 
-msgid "Mood: {} tracks analyzed, {} playlists updated"
-msgstr "Настроение: проанализировано треков — {}, обновлено плейлистов — {}"
+msgid "Mood was turned off or removed."
+msgstr "Плагин настроения выключен или удалён."
+
+msgid "Mood: {} track analyzed"
+msgid_plural "Mood: {} tracks analyzed"
+msgstr[0] "Настроение: проанализирован {} трек"
+msgstr[1] "Настроение: проанализировано {} трека"
+msgstr[2] "Настроение: проанализировано {} треков"
 
 msgid "More"
 msgstr "Ещё"
@@ -9337,6 +9340,9 @@ msgstr "Некоторые источники не ответили"
 msgid "Some tracks come from your sources"
 msgstr "Часть треков из ваших источников"
 
+msgid "Something broke in the analysis. The log says what."
+msgstr "При анализе произошёл сбой. Подробности в журнале."
+
 msgid "Sonata"
 msgstr "Соната"
 
@@ -9790,8 +9796,20 @@ msgstr "ISO остаётся нетронутым. Поддерживаемые 
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "ISO остаётся нетронутым; поля, для которых в XML нет места, и обложка сохраняются во вспомогательном файле."
 
+msgid "The Mood models are not downloaded. Download them in Mood models first."
+msgstr "Модели настроения не загружены. Сначала загрузите их в разделе «Модели настроения»."
+
 msgid "The Mood models are not ready. Finish the download in Mood models first."
 msgstr "Модели настроения не готовы. Сначала завершите загрузку в разделе «Модели настроения»."
+
+msgid "The Mood models are still downloading. Analyze again when they are ready."
+msgstr "Модели настроения ещё загружаются. Запустите анализ снова, когда они будут готовы."
+
+msgid "The Mood models could not be downloaded: {}"
+msgstr "Не удалось загрузить модели настроения: {}"
+
+msgid "The Mood plugin keeps changing its model. Analyze again later."
+msgstr "Плагин настроения постоянно меняет модель. Запустите анализ позже."
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "Протокол PulseAudio смешивает все программы вместе и ресемплирует результат до одной частоты, поэтому трек никогда не попадает на устройство в том виде, в каком он был в файле. Изменить это здесь нельзя. Этот вариант работает везде; чтобы сэмплы приходили без изменений, выберите саму карту или PipeWire."
@@ -10083,6 +10101,9 @@ msgstr "Не удалось прочитать библиотеку: {}"
 
 msgid "The library could not be updated"
 msgstr "Не удалось обновить библиотеку"
+
+msgid "The library could not be written: {}"
+msgstr "Не удалось записать в библиотеку: {}"
 
 msgid "The library entry changed while metadata was being edited."
 msgstr ""
@@ -14538,6 +14559,12 @@ msgid_plural "{} tracks"
 msgstr[0] "{} трек"
 msgstr[1] "{} трека"
 msgstr[2] "{} треков"
+
+msgid "{} track cannot be reached now. Moods goes on when it is."
+msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
+msgstr[0] "{} трек сейчас недоступен. Анализ настроения продолжится, когда он станет доступен."
+msgstr[1] "{} трека сейчас недоступны. Анализ настроения продолжится, когда они станут доступны."
+msgstr[2] "{} треков сейчас недоступны. Анализ настроения продолжится, когда они станут доступны."
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."

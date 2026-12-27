@@ -56,6 +56,8 @@ TestCase {
         waitForRendering(view)
     }
 
+    function cleanup() { shown.visibility = Window.Windowed; view.window = test.Window.window; Player.albumId = 42; SettingsModel.preferences = ({}); Prefs.rev++ }
+
     function test_opening_shows_the_view_and_tells_the_controls() {
         verify(view.visible)
         compare(controls.immersiveOpen, true)
@@ -76,6 +78,40 @@ TestCase {
         verify(view.content !== null)
         compare(Immersive.viewMode, 0)
         compare(Immersive.mode, 1, "I reopen the selected panel")
+    }
+
+    // A record may have a video and no still cover at all.
+    function test_a_video_without_a_still_cover_plays_in_both_views_data() {
+        return [{ tag: "split", viewMode: 1, mode: 0 }, { tag: "static", viewMode: 0, mode: 1 }]
+    }
+    function test_a_video_without_a_still_cover_plays_in_both_views(data) {
+        Immersive.viewMode = data.viewMode
+        Immersive.mode = data.mode
+        SettingsModel.preferences = {"appearance.movingCoversImmersive": "true"}
+        Prefs.rev++
+        Player.albumId = 7
+        tryVerify(() => findChild(view, "filmCover") !== null)
+        const film = findChild(view, "filmCover")
+        tryVerify(() => film.wanted)
+        verify(film.width > 0 && film.width === film.height)
+    }
+
+    QtObject { id: shown; property int visibility: Window.Windowed; readonly property Item contentItem: test }
+    // Wayland says minimized and takes it back at once: the panels, and the
+    // video in them, are not to be built again for that.
+    function test_a_window_minimized_for_an_instant_keeps_its_panels() {
+        view.window = shown
+        const film = findChild(view, "filmCover")
+        verify(film !== null)
+        shown.visibility = Window.Minimized
+        wait(1) // Its own turn of the loop, as when no click asked for it.
+        shown.visibility = Window.Windowed
+        wait(150)
+        verify(findChild(view, "filmCover") === film, "the same panel stays")
+        shown.visibility = Window.Minimized
+        tryVerify(() => findChild(view, "filmCover") === null)
+        shown.visibility = Window.Windowed
+        tryVerify(() => findChild(view, "filmCover") !== null)
     }
 
     function test_escape_leaves_the_view() {

@@ -1,0 +1,124 @@
+//! What the listener chose about Moods, where it is kept and what it is until
+//! they choose.
+
+use std::sync::Arc;
+
+/// The switch. Only `Will` writes it.
+pub const ON: &str = "moods.on";
+pub const TRACKS: &str = "moods.tracks";
+pub const SPEED: &str = "moods.speed";
+pub const SUGGEST_TAGS: &str = "moods.suggestTags";
+
+/// Where preferences are kept, by dotted key. The window calls it through
+/// `Will`, so it does not wait for anything but the disk.
+pub trait Store: Send + Sync {
+    /// `None` when it was never written.
+    fn read(&self, key: &str) -> Option<String>;
+    fn write(&self, key: &str, value: &str) -> Result<(), String>;
+}
+
+/// Which tracks are listened to. Those played go first either way.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tracks {
+    #[default]
+    Everything,
+    Played,
+}
+
+impl Tracks {
+    pub const ALL: [Tracks; 2] = [Tracks::Everything, Tracks::Played];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Tracks::Everything => "everything",
+            Tracks::Played => "played",
+        }
+    }
+}
+
+/// How much of the computer listening takes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Speed {
+    #[default]
+    Quiet,
+    Faster,
+}
+
+impl Speed {
+    pub const ALL: [Speed; 2] = [Speed::Quiet, Speed::Faster];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Speed::Quiet => "quiet",
+            Speed::Faster => "faster",
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct Prefs {
+    store: Arc<dyn Store>,
+}
+
+impl Prefs {
+    pub fn new(store: Arc<dyn Store>) -> Self {
+        Self { store }
+    }
+
+    pub fn tracks(&self) -> Tracks {
+        let kept = self.store.read(TRACKS);
+        Tracks::ALL.into_iter().find(|tracks| kept.as_deref() == Some(tracks.key())).unwrap_or_default()
+    }
+
+    pub fn set_tracks(&self, tracks: Tracks) -> Result<(), String> {
+        self.store.write(TRACKS, tracks.key())
+    }
+
+    pub fn speed(&self) -> Speed {
+        let kept = self.store.read(SPEED);
+        Speed::ALL.into_iter().find(|speed| kept.as_deref() == Some(speed.key())).unwrap_or_default()
+    }
+
+    pub fn set_speed(&self, speed: Speed) -> Result<(), String> {
+        self.store.write(SPEED, speed.key())
+    }
+
+    pub fn suggest_tags(&self) -> bool {
+        self.flag(SUGGEST_TAGS).unwrap_or(true)
+    }
+
+    pub fn set_suggest_tags(&self, on: bool) -> Result<(), String> {
+        self.store.write(SUGGEST_TAGS, flag(on))
+    }
+
+    fn flag(&self, key: &str) -> Option<bool> {
+        match self.store.read(key)?.as_str() {
+            "true" => Some(true),
+            "false" => Some(false),
+            _ => None,
+        }
+    }
+}
+
+pub(crate) fn flag(on: bool) -> &'static str {
+    if on { "true" } else { "false" }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixtures::World;
+
+    #[test]
+    fn what_was_never_chosen_has_its_default_and_what_was_is_read_back() {
+        let store = World::new();
+        let prefs = Prefs::new(store.clone());
+        assert_eq!((prefs.tracks(), prefs.speed(), prefs.suggest_tags()), (Tracks::Everything, Speed::Quiet, true));
+        prefs.set_tracks(Tracks::Played).unwrap();
+        prefs.set_speed(Speed::Faster).unwrap();
+        prefs.set_suggest_tags(false).unwrap();
+        assert_eq!((prefs.tracks(), prefs.speed(), prefs.suggest_tags()), (Tracks::Played, Speed::Faster, false));
+        store.write(SPEED, "ludicrous").unwrap();
+        assert_eq!(prefs.speed(), Speed::Quiet, "a value of another version is the default");
+    }
+}

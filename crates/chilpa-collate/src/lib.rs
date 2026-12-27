@@ -228,6 +228,25 @@ pub fn natural_key(text: &str) -> String {
     key
 }
 
+/// The part of a [`natural_key`] that is the same for two texts that differ
+/// only in capitals, accents or the zeros before a number.
+pub fn folded_part(key: &str) -> &str {
+    key.find([ZEROS, TIE]).map_or(key, |end| &key[..end])
+}
+
+/// The same part, of a text.
+pub fn folded_text(text: &str) -> String {
+    let mut key = natural_key(text);
+    key.truncate(folded_part(&key).len());
+    key
+}
+
+/// The keys whose folded part is `folded`: from the first text, up to and
+/// without the second.
+pub fn folded_range(folded: &str) -> (String, String) {
+    (format!("{folded}{TIE}"), format!("{folded}{LOW}"))
+}
+
 /// A count that orders by value: how many digits it has, then the digits.
 fn push_count(key: &mut String, count: usize) {
     let digits = if count == 0 { String::new() } else { count.to_string() };
@@ -296,6 +315,20 @@ const FOLDS: &[(char, &str)] = &[
 mod tests {
     use super::*;
     use Ordering::{Equal, Greater, Less};
+
+    #[test]
+    fn one_range_holds_the_keys_of_every_way_to_write_a_text() {
+        let (from, to) = folded_range(&folded_text("Two Öf 7"));
+        let within = |text: &str| (from.as_str()..to.as_str()).contains(&natural_key(text).as_str());
+        for same in ["two of 7", "TWO OF 07", "Two of 007"] {
+            assert!(within(same), "{same}");
+            assert_eq!(folded_part(&natural_key(same)), folded_text("Two of 7"));
+        }
+        for other in ["two of", "two of 7 ", "two of 7\u{1}", "two of 7\u{2}x", "two of 70", "two of 7a", "two og 7", ""] {
+            assert!(!within(other), "{other:?}");
+        }
+        assert_eq!(folded_text(""), "");
+    }
 
     fn sorted(names: &[&str]) -> Vec<String> {
         let mut names: Vec<String> = names.iter().map(|name| name.to_string()).collect();

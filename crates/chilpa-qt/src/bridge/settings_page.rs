@@ -371,7 +371,7 @@ impl qobject::SettingsPage {
                 let Some(said) = app::with(|api| api.maintain(pressed)) else { return };
                 self.as_mut().rust_mut().said = (!said.is_empty()).then(|| (pressed.into(), said));
                 let status = app::with(|api| api.analysis_status().clone());
-                if !was_running && (status.running || status.playlists_updated) { self.as_mut().watch_analysis(); }
+                if !was_running && status.running { self.as_mut().watch_analysis(); }
                 // The feature's own objects read again: a button can open one.
                 chilpa_qt_kit::bridge::prefs::changed();
                 if let Some(route) = app::with(|api| api.take_route_request()) {
@@ -396,7 +396,6 @@ impl qobject::SettingsPage {
                     let look = app::with(|api| api.look_at_analysis(heard));
                     if page.section().to_string() == "library" { page.reload(); }
                     if look.ended {
-                        if look.playlists { registry::playlists(|mut playlists| playlists.as_mut().changed()); }
                         registry::player(|player| player.read_switches());
                     }
                     let _ = tell.send(look.again);

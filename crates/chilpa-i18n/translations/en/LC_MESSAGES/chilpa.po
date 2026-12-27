@@ -842,13 +842,13 @@ msgstr ""
 msgid "Analyze"
 msgstr ""
 
+msgid "Analyze moods"
+msgstr ""
+
 msgid "Analyze the library"
 msgstr ""
 
 msgid "Analyze the new music too?"
-msgstr ""
-
-msgid "Analyzes local files and puts the results in Playlists > Mood."
 msgstr ""
 
 msgid "Analyzing"
@@ -4038,12 +4038,6 @@ msgstr ""
 msgid "Gate below threshold"
 msgstr ""
 
-msgid "Generate"
-msgstr ""
-
-msgid "Generate Mood playlists"
-msgstr ""
-
 msgid "Generate a color theme from your system wallpaper or a custom image"
 msgstr ""
 
@@ -5223,6 +5217,9 @@ msgstr ""
 msgid "Listening time"
 msgstr ""
 
+msgid "Listens to local files in the background. Tags and infinite play use what it hears."
+msgstr ""
+
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr ""
 
@@ -5709,8 +5706,13 @@ msgstr ""
 msgid "Mood stored"
 msgstr ""
 
-msgid "Mood: {} tracks analyzed, {} playlists updated"
+msgid "Mood was turned off or removed."
 msgstr ""
+
+msgid "Mood: {} track analyzed"
+msgid_plural "Mood: {} tracks analyzed"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "More"
 msgstr ""
@@ -9319,6 +9321,9 @@ msgstr ""
 msgid "Some tracks come from your sources"
 msgstr ""
 
+msgid "Something broke in the analysis. The log says what."
+msgstr ""
+
 msgid "Sonata"
 msgstr ""
 
@@ -9769,7 +9774,19 @@ msgstr ""
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr ""
 
+msgid "The Mood models are not downloaded. Download them in Mood models first."
+msgstr ""
+
 msgid "The Mood models are not ready. Finish the download in Mood models first."
+msgstr ""
+
+msgid "The Mood models are still downloading. Analyze again when they are ready."
+msgstr ""
+
+msgid "The Mood models could not be downloaded: {}"
+msgstr ""
+
+msgid "The Mood plugin keeps changing its model. Analyze again later."
 msgstr ""
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
@@ -10061,6 +10078,9 @@ msgid "The library could not be read: {}"
 msgstr ""
 
 msgid "The library could not be updated"
+msgstr ""
+
+msgid "The library could not be written: {}"
 msgstr ""
 
 msgid "The library entry changed while metadata was being edited."
@@ -14445,6 +14465,11 @@ msgstr ""
 
 msgid "{} track"
 msgid_plural "{} tracks"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} track cannot be reached now. Moods goes on when it is."
+msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
 msgstr[0] ""
 msgstr[1] ""
 

@@ -319,6 +319,16 @@ pub struct Plugins {
     playlist_reads: BTreeMap<String, (u64, std::time::Instant, bool)>,
 }
 
+/// The plugin catalogs of the plugins folder `root`. This crate's tests are
+/// given a closed local port: they never reach the public ones.
+pub(crate) fn catalogs(root: &Path) -> Result<crate::PluginRepositories, String> {
+    #[cfg(not(test))]
+    let addresses = Default::default();
+    #[cfg(test)]
+    let addresses = chilpa_plugin_catalogs::Addresses { native: "http://127.0.0.1:9/native.json", third_party: "http://127.0.0.1:9/index.json" };
+    crate::PluginRepositories::load(root.join(".repositories"), addresses)
+}
+
 /// How many times a dead worker is started again on its own, and within
 /// what time, before it is left to the watchdog and the user.
 const REVIVALS: usize = 3;

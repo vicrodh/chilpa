@@ -23,12 +23,16 @@ members = [
     "crates/chilpa-meta",
     "crates/chilpa-repertoire",
     "crates/chilpa-album-details",
+    "crates/chilpa-moods",
+    "crates/chilpa-plugin-catalogs",
     "crates/chilpa-backdrops",
     "crates/chilpa-cover-maker",
     "crates/chilpa-kept-art",
     "crates/chilpa-label-logos",
     "crates/chilpa-motion-covers",
     "crates/chilpa-cover-film",
+    "crates/chilpa-sonic",
+    "crates/chilpa-infinite",
     "crates/chilpa-portraits",
     "crates/chilpa-artist-notes",
     "crates/chilpa-metadata-form",
@@ -134,6 +138,8 @@ chilpa-auth = { path = "crates/chilpa-auth" }
 chilpa-meta = { path = "crates/chilpa-meta" }
 chilpa-repertoire = { path = "crates/chilpa-repertoire" }
 chilpa-album-details = { path = "crates/chilpa-album-details" }
+chilpa-moods = { path = "crates/chilpa-moods" }
+chilpa-plugin-catalogs = { path = "crates/chilpa-plugin-catalogs" }
 chilpa-portraits = { path = "crates/chilpa-portraits" }
 chilpa-artist-notes = { path = "crates/chilpa-artist-notes" }
 chilpa-backdrops = { path = "crates/chilpa-backdrops" }
@@ -141,6 +147,8 @@ chilpa-cover-maker = { path = "crates/chilpa-cover-maker" }
 chilpa-kept-art = { path = "crates/chilpa-kept-art" }
 chilpa-label-logos = { path = "crates/chilpa-label-logos" }
 chilpa-motion-covers = { path = "crates/chilpa-motion-covers" }
+chilpa-sonic = { path = "crates/chilpa-sonic" }
+chilpa-infinite = { path = "crates/chilpa-infinite" }
 chilpa-metadata-form = { path = "crates/chilpa-metadata-form" }
 chilpa-discord = { path = "crates/chilpa-discord" }
 chilpa-bluos = { path = "crates/chilpa-bluos" }

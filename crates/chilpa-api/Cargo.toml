@@ -36,6 +36,7 @@ chilpa-tags.workspace = true
 chilpa-lyrics.workspace = true
 chilpa-plugin.workspace = true
 # What the plugin manager shows and how a plugin that waits is asked.
+chilpa-plugin-catalogs.workspace = true
 chilpa-plugin-center.workspace = true
 chilpa-revisions.workspace = true
 chilpa-secrets.workspace = true
@@ -60,6 +61,9 @@ chilpa-label-logos.workspace = true
 chilpa-cover-maker.workspace = true
 # The pictures the listener chose, as files.
 chilpa-kept-art.workspace = true
+chilpa-sonic.workspace = true
+# What comes in when the queue runs out.
+chilpa-infinite.workspace = true
 # My servers' protocols (ADR-017).
 chilpa-servers.workspace = true
 chilpa-i18n.workspace = true

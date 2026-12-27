@@ -848,14 +848,14 @@ msgstr "分析清單"
 msgid "Analyze"
 msgstr "分析"
 
+msgid "Analyze moods"
+msgstr "分析心情"
+
 msgid "Analyze the library"
 msgstr "分析音樂庫"
 
 msgid "Analyze the new music too?"
 msgstr "也要分析新音樂嗎？"
-
-msgid "Analyzes local files and puts the results in Playlists > Mood."
-msgstr "分析本機檔案，並將結果放在「播放清單 > 心情」。"
 
 msgid "Analyzing"
 msgstr "分析中"
@@ -4042,12 +4042,6 @@ msgstr "噪聲門／擴展器臨界值"
 msgid "Gate below threshold"
 msgstr "低於臨界值時啟用噪聲門"
 
-msgid "Generate"
-msgstr "產生"
-
-msgid "Generate Mood playlists"
-msgstr "產生心情播放清單"
-
 msgid "Generate a color theme from your system wallpaper or a custom image"
 msgstr "從您的系統桌布或自訂圖片產生色彩主題"
 
@@ -5221,6 +5215,9 @@ msgstr "聆聽統計"
 msgid "Listening time"
 msgstr "聆聽時間"
 
+msgid "Listens to local files in the background. Tags and infinite play use what it hears."
+msgstr "在背景聆聽本機檔案。標籤與無限播放會使用分析結果。"
+
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "清單與播放使用每個檔案本身的標籤。關閉時，Chilpa 會繼續讀取已寫入的附屬檔案。"
 
@@ -5707,8 +5704,12 @@ msgstr "心情分析待處理"
 msgid "Mood stored"
 msgstr "心情分析已儲存"
 
-msgid "Mood: {} tracks analyzed, {} playlists updated"
-msgstr "心情：已分析 {} 首曲目，已更新 {} 個播放清單"
+msgid "Mood was turned off or removed."
+msgstr "「心情」外掛已停用或移除。"
+
+msgid "Mood: {} track analyzed"
+msgid_plural "Mood: {} tracks analyzed"
+msgstr[0] "心情：已分析 {} 首曲目"
 
 msgid "More"
 msgstr "更多"
@@ -9309,6 +9310,9 @@ msgstr "部分來源沒有回應"
 msgid "Some tracks come from your sources"
 msgstr "部分曲目來自您的來源"
 
+msgid "Something broke in the analysis. The log says what."
+msgstr "分析時發生問題，詳情請見記錄。"
+
 msgid "Sonata"
 msgstr "奏鳴曲"
 
@@ -9756,8 +9760,20 @@ msgstr "ISO 保持不變。支援的中繼資料會寫入 XML；其他欄位與�
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "ISO 保持不變；在 XML 中無位置的欄位與封面圖會使用附屬檔案。"
 
+msgid "The Mood models are not downloaded. Download them in Mood models first."
+msgstr "尚未下載心情模型。請先在「心情模型」中下載。"
+
 msgid "The Mood models are not ready. Finish the download in Mood models first."
 msgstr "心情模型尚未就緒。請先在「心情模型」中完成下載。"
+
+msgid "The Mood models are still downloading. Analyze again when they are ready."
+msgstr "心情模型仍在下載中。就緒後請再分析一次。"
+
+msgid "The Mood models could not be downloaded: {}"
+msgstr "無法下載心情模型：{}"
+
+msgid "The Mood plugin keeps changing its model. Analyze again later."
+msgstr "「心情」外掛一直在更換模型。請稍後再分析。"
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "PulseAudio 協定會將所有程式的音訊混合在一起，並將結果重新取樣為單一取樣率，因此曲目無法以原始檔案狀態到達裝置。這裡沒有任何設定可以改變這一點。這是在所有地方都能運作的預設方式；若要傳送未經變更的取樣，請直接選擇音效卡本身或 PipeWire。"
@@ -10049,6 +10065,9 @@ msgstr "無法讀取音樂庫：{}"
 
 msgid "The library could not be updated"
 msgstr "無法更新音樂庫"
+
+msgid "The library could not be written: {}"
+msgstr "無法寫入音樂庫：{}"
 
 msgid "The library entry changed while metadata was being edited."
 msgstr "編輯中繼資料期間，音樂庫項目已發生變更。"
@@ -14364,6 +14383,10 @@ msgstr "輸入 {} token · 輸出 {} · {}"
 msgid "{} track"
 msgid_plural "{} tracks"
 msgstr[0] "{} 首曲目"
+
+msgid "{} track cannot be reached now. Moods goes on when it is."
+msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
+msgstr[0] "目前無法存取 {} 首曲目。可以存取後會繼續分析心情。"
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."

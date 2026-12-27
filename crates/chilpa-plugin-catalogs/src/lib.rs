@@ -1,6 +1,7 @@
 //! The native catalog and user-selected compatible plugin catalogs.
 
 use chilpa_plugin::catalog::{read_catalog, repository_url, CatalogEntry, MAX_CATALOG_BYTES};
+use chilpa_plugin::package::StagedPackage;
 use serde::{Deserialize, Serialize};
 use std::{io::{Read, Write}, path::{Path, PathBuf}, time::Duration};
 
@@ -9,12 +10,8 @@ const MAX_CACHE: usize = 4 * 1024 * 1024;
 const NATIVE_CATALOG: &str = "https://raw.githubusercontent.com/vicrodh/chilpa-plugins/main/index.json";
 /// The catalog of native plugins that others publish, offered in every
 /// profile beside the ones the listener adds. It is not saved in the list.
-/// Tests point it at a closed local port: they never reach the network.
-#[cfg(not(test))]
 const THIRD_PARTY_CATALOG: &str = "https://raw.githubusercontent.com/vicrodh/chilpa-3rd-party-plugins/main/index.json";
-#[cfg(test)]
-const THIRD_PARTY_CATALOG: &str = "http://127.0.0.1:9/index.json";
-pub(crate) const THIRD_PARTY: &str = "third-party";
+pub const THIRD_PARTY: &str = "third-party";
 const BUNDLED_CATALOG: &[u8] = include_bytes!("../../../packaging/plugins/index.json");
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,33 +21,40 @@ pub struct PluginRepository {
     pub url: String,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
-    #[serde(default = "default_native_catalog")] native_catalog: String,
+    #[serde(default)] native_catalog: String,
     #[serde(default)] compatible: Vec<PluginRepository>,
 }
 
-fn default_native_catalog() -> String { NATIVE_CATALOG.into() }
+/// Where Chilpa's own catalogs are. Whoever tests with them gives a closed
+/// local port instead, so no test reaches the network.
+#[derive(Clone, Copy)]
+pub struct Addresses {
+    pub native: &'static str,
+    pub third_party: &'static str,
+}
 
-impl Default for Saved {
-    fn default() -> Self { Self { native_catalog: default_native_catalog(), compatible: Vec::new() } }
+impl Default for Addresses {
+    fn default() -> Self { Self { native: NATIVE_CATALOG, third_party: THIRD_PARTY_CATALOG } }
 }
 
 pub struct PluginRepositories {
     root: PathBuf,
     saved: Saved,
+    addresses: Addresses,
 }
 
 impl PluginRepositories {
-    pub fn load(root: PathBuf) -> Result<Self, String> {
+    pub fn load(root: PathBuf, addresses: Addresses) -> Result<Self, String> {
         let path = root.join("repositories.json");
         let mut saved = match read_bounded(&path, MAX_CATALOG_BYTES) {
             Ok(bytes) => serde_json::from_slice::<Saved>(&bytes).map_err(|_| "The plugin repository list is invalid.")?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Saved::default(),
             Err(_) => return Err("The plugin repository list could not be read.".into()),
         };
-        if saved.native_catalog.is_empty() { saved.native_catalog = default_native_catalog(); }
+        if saved.native_catalog.is_empty() { saved.native_catalog = addresses.native.into(); }
         if saved.compatible.len() > MAX_REPOSITORIES { return Err("Too many plugin repositories.".into()); }
         let mut ids = std::collections::BTreeSet::new();
         for repository in &saved.compatible {
@@ -62,20 +66,20 @@ impl PluginRepositories {
         if !saved.native_catalog.is_empty() && repository_url(&saved.native_catalog).is_err() {
             return Err("The native plugin catalog URL is invalid.".into());
         }
-        Ok(Self { root, saved })
+        Ok(Self { root, saved, addresses })
     }
 
     pub fn compatible(&self) -> &[PluginRepository] { &self.saved.compatible }
     /// The third-party catalog's address, empty when the listener added it
     /// by hand and it is offered as one of theirs.
     pub fn third_party_catalog(&self) -> &str {
-        if self.saved.compatible.iter().any(|repository| repository.url == THIRD_PARTY_CATALOG) { "" } else { THIRD_PARTY_CATALOG }
+        if self.saved.compatible.iter().any(|repository| repository.url == self.addresses.third_party) { "" } else { self.addresses.third_party }
     }
     /// Every repository whose plugins are offered: the third-party catalog,
     /// unless the listener added it by hand, and the ones added.
     pub fn sources(&self) -> Vec<PluginRepository> {
         let offered = (!self.third_party_catalog().is_empty())
-            .then(|| PluginRepository { id: THIRD_PARTY.into(), url: THIRD_PARTY_CATALOG.into() });
+            .then(|| PluginRepository { id: THIRD_PARTY.into(), url: self.addresses.third_party.into() });
         offered.into_iter().chain(self.saved.compatible.iter().cloned()).collect()
     }
     pub fn native_catalog(&self) -> &str { &self.saved.native_catalog }
@@ -86,8 +90,8 @@ impl PluginRepositories {
         self.cached(&self.third_party_id()).unwrap_or_default().into_iter().map(|entry| entry.id).collect()
     }
     /// The id the third-party catalog is read under, however it is offered.
-    pub(crate) fn third_party_id(&self) -> String {
-        self.saved.compatible.iter().find(|repository| repository.url == THIRD_PARTY_CATALOG).map_or(THIRD_PARTY.into(), |repository| repository.id.clone())
+    pub fn third_party_id(&self) -> String {
+        self.saved.compatible.iter().find(|repository| repository.url == self.addresses.third_party).map_or(THIRD_PARTY.into(), |repository| repository.id.clone())
     }
 
     /// A local index may be loaded for offline development. Compatible
@@ -141,7 +145,7 @@ impl PluginRepositories {
         match read_bounded(&self.cache_path(id), MAX_CACHE) {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| "The cached catalog is invalid.".into()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                if id == "native" && self.saved.native_catalog == NATIVE_CATALOG {
+                if id == "native" && self.saved.native_catalog == self.addresses.native {
                     read_catalog(BUNDLED_CATALOG, "EN").map_err(|_| "The bundled catalog is invalid.".into())
                 } else { Ok(Vec::new()) }
             },
@@ -169,20 +173,20 @@ impl PluginRepositories {
 
     /// A selection must still exist in a configured repository. Downloading
     /// and staging never enables the plugin or modifies an installation.
-    pub fn stage(&self, repository: &str, plugin: &str) -> Result<crate::StagedPackage, String> {
+    pub fn stage(&self, repository: &str, plugin: &str) -> Result<StagedPackage, String> {
         let entries = self.cached(repository)?;
         let mut matches = entries.iter().filter(|entry| entry.id == plugin);
         let entry = matches.next().ok_or("The plugin is no longer in this catalog.")?;
         if matches.next().is_some() { return Err("The catalog contains an ambiguous plugin identity.".into()); }
         if !entry.problem.is_empty() { return Err(entry.problem.clone()); }
         let address = repository_url(&entry.package).map_err(|_| "The package URL is invalid.")?;
-        let bytes = fetch(&address, crate::plugin_package::MAX_PACKAGE_BYTES)?;
-        crate::StagedPackage::unpack(&self.root.join("staging"), &bytes, &entry.digest)
+        let bytes = fetch(&address, chilpa_plugin::package::MAX_PACKAGE_BYTES)?;
+        StagedPackage::unpack(&self.root.join("staging"), &bytes, &entry.digest)
     }
 
     fn source(&self, id: &str) -> Result<&str, String> {
         if id == "native" && !self.saved.native_catalog.is_empty() { return Ok(&self.saved.native_catalog); }
-        if id == THIRD_PARTY { return Ok(THIRD_PARTY_CATALOG); }
+        if id == THIRD_PARTY { return Ok(self.addresses.third_party); }
         self.saved.compatible.iter().find(|repository| repository.id == id).map(|repository| repository.url.as_str())
             .ok_or_else(|| "The plugin repository is not configured.".into())
     }
@@ -198,7 +202,7 @@ impl PluginRepositories {
 /// The GitHub account a plugin repository URL belongs to, for the label that
 /// says who publishes a third-party plugin. `None` for any other host or an
 /// owner GitHub would not accept.
-pub(crate) fn github_owner(repository: &str) -> Option<String> {
+pub fn github_owner(repository: &str) -> Option<String> {
     let url = url::Url::parse(repository).ok()?;
     if !matches!(url.host_str()?, "github.com" | "www.github.com") { return None; }
     let owner = url.path_segments()?.next()?;
@@ -254,12 +258,19 @@ mod tests {
 
     use super::*;
 
+    /// A closed local port: no test reads what others publish.
+    const CLOSED: &str = "http://127.0.0.1:9/index.json";
+
+    fn load(root: PathBuf) -> Result<PluginRepositories, String> {
+        PluginRepositories::load(root, Addresses { third_party: CLOSED, ..Addresses::default() })
+    }
+
     #[test]
     fn the_official_catalog_is_available_offline_on_new_and_existing_profiles() {
         let root = tempfile::tempdir().unwrap();
         for saved in [None, Some(br#"{"compatible":[]}"#.as_slice()), Some(br#"{"native_catalog":"","compatible":[]}"#.as_slice())] {
             if let Some(saved) = saved { std::fs::write(root.path().join("repositories.json"), saved).unwrap(); }
-            let repositories = PluginRepositories::load(root.path().into()).unwrap();
+            let repositories = load(root.path().into()).unwrap();
             assert_eq!(repositories.native_catalog(), NATIVE_CATALOG);
             let entries = repositories.cached("native").unwrap();
             let workers = if cfg!(all(target_os = "linux", target_arch = "x86_64")) { 2 }
@@ -273,14 +284,14 @@ mod tests {
     #[test]
     fn the_third_party_catalog_is_offered_once_and_never_saved() {
         let root = tempfile::tempdir().unwrap();
-        let mut repositories = PluginRepositories::load(root.path().into()).unwrap();
-        assert_eq!(repositories.sources(), [PluginRepository { id: THIRD_PARTY.into(), url: THIRD_PARTY_CATALOG.into() }]);
+        let mut repositories = load(root.path().into()).unwrap();
+        assert_eq!(repositories.sources(), [PluginRepository { id: THIRD_PARTY.into(), url: CLOSED.into() }]);
         assert!(repositories.cached(THIRD_PARTY).unwrap().is_empty(), "nothing is offered before it is read");
         assert!(repositories.remove(THIRD_PARTY).is_err(), "it cannot be removed");
         let added = repositories.add("https://example.org/repo.xml").unwrap();
         assert_eq!(repositories.sources().len(), 2);
         assert_eq!(repositories.compatible(), &[added]);
-        repositories.add(THIRD_PARTY_CATALOG).unwrap();
+        repositories.add(CLOSED).unwrap();
         let sources = repositories.sources();
         assert_eq!(sources.len(), 2, "added by hand, it is offered once");
         assert!(sources.iter().all(|repository| repository.id != THIRD_PARTY));
@@ -290,14 +301,14 @@ mod tests {
     #[test]
     fn the_third_party_catalog_names_its_plugins_however_it_is_offered() {
         let root = tempfile::tempdir().unwrap();
-        let mut repositories = PluginRepositories::load(root.path().into()).unwrap();
+        let mut repositories = load(root.path().into()).unwrap();
         let entry = |id: &str| CatalogEntry { id: id.into(), name: id.into(), version: "1.0.0".into(), description: String::new(),
             category: String::new(), author: String::new(), repository: String::new(), package: "https://example.org/one.zip".into(),
-            digest: chilpa_plugin::catalog::Digest { algorithm: "sha256".into(), value: "00".repeat(32) }, adapter: "native".into(), problem: String::new(), platform_build: false };
+            digest: chilpa_plugin::catalog::Digest { algorithm: "sha256".into(), value: "00".repeat(32) }, adapter: "native".into(), problem: String::new(), platform_build: false, ..Default::default() };
         assert!(repositories.third_party_ids().is_empty(), "nothing is named before it is read");
         repositories.cache(THIRD_PARTY, &[entry("app.example.stream")]).unwrap();
         assert!(repositories.third_party_ids().contains("app.example.stream"));
-        let added = repositories.add(THIRD_PARTY_CATALOG).unwrap();
+        let added = repositories.add(CLOSED).unwrap();
         repositories.cache(&added.id, &[entry("app.example.other")]).unwrap();
         assert_eq!(repositories.third_party_ids(), ["app.example.other".to_string()].into(), "added by hand, its own copy names them");
     }
@@ -307,7 +318,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let saved = br#"{"native_catalog":"https://native.example/index.json","compatible":[{"id":"0123456789abcdef","url":"https://compatible.example/index.json"}]}"#;
         std::fs::write(root.path().join("repositories.json"), saved).unwrap();
-        let repositories = PluginRepositories::load(root.path().into()).unwrap();
+        let repositories = load(root.path().into()).unwrap();
         assert_eq!(repositories.native_catalog(), "https://native.example/index.json");
         assert_eq!(repositories.compatible()[0].url, "https://compatible.example/index.json");
         assert!(repositories.cached("native").unwrap().is_empty());
@@ -319,7 +330,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("index.json");
         std::fs::write(&path, br#"{"version":1,"plugins":[]}"#).unwrap();
-        let repositories = PluginRepositories::load(root.path().join("repositories")).unwrap();
+        let repositories = load(root.path().join("repositories")).unwrap();
         assert!(repositories.load_native_file(&path, "EN").unwrap().is_empty());
         assert_eq!(repositories.native_catalog(), NATIVE_CATALOG);
         assert!(repositories.compatible().is_empty());
@@ -330,17 +341,17 @@ mod tests {
     #[test]
     fn compatible_repositories_are_empty_until_explicitly_added_and_remain_separate_from_native() {
         let root = tempfile::tempdir().unwrap();
-        let mut repositories = PluginRepositories::load(root.path().into()).unwrap();
+        let mut repositories = load(root.path().into()).unwrap();
         assert!(repositories.compatible().is_empty());
         repositories.set_native_catalog("https://native.example/index.json").unwrap();
         assert!(repositories.compatible().is_empty());
         let added = repositories.add("https://EXAMPLE.org/repo.xml#section").unwrap();
         assert_eq!(repositories.add("https://example.org/repo.xml").unwrap(), added);
-        let mut restored = PluginRepositories::load(root.path().into()).unwrap();
+        let mut restored = load(root.path().into()).unwrap();
         assert_eq!(restored.compatible(), &[added.clone()]);
         restored.remove(&added.id).unwrap();
         assert!(restored.cached(&added.id).is_err());
-        assert!(PluginRepositories::load(root.path().into()).unwrap().compatible().is_empty());
+        assert!(load(root.path().into()).unwrap().compatible().is_empty());
         assert_eq!(restored.native_catalog(), "https://native.example/index.json");
     }
 
@@ -348,7 +359,7 @@ mod tests {
     fn an_added_native_repository_does_not_cache_or_stage_an_unsupported_worker() {
         let root = tempfile::tempdir().unwrap();
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
-        let mut repositories = PluginRepositories::load(root.path().into()).unwrap();
+        let mut repositories = load(root.path().into()).unwrap();
         let added = repositories.add(&format!("http://{}/index.json", server.server_addr())).unwrap();
         let portable = serde_json::json!({"id":"app.example.portable","name":"Portable",
             "repository":"https://example.org/source","package":"https://example.org/portable.zip",
@@ -374,7 +385,7 @@ mod tests {
     fn a_catalog_cannot_add_its_own_repository_sources() {
         let root = tempfile::tempdir().unwrap();
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
-        let mut repositories = PluginRepositories::load(root.path().into()).unwrap();
+        let mut repositories = load(root.path().into()).unwrap();
         let added = repositories.add(&format!("http://{}/extensions.xml", server.server_addr())).unwrap();
         let thread = std::thread::spawn(move || {
             let request = server.recv_timeout(Duration::from_secs(3)).unwrap().unwrap();

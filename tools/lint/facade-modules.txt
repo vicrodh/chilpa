@@ -111,7 +111,6 @@ plugin_icons
 plugin_installation
 plugin_library
 plugin_notifications
-plugin_repositories
 plugin_runtimes
 plugins
 plugin_sidebar

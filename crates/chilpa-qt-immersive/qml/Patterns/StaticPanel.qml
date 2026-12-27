@@ -15,7 +15,8 @@ Item {
     id: panel
     property bool shaders: true
     Image { id: probe; visible: false; asynchronous: true; source: panel.visible ? Player.art : "" }
-    readonly property real ownWidth: probe.status === Image.Ready ? probe.implicitWidth : 0
+    // The video says it when there is no still cover.
+    readonly property real ownWidth: probe.status === Image.Ready ? probe.implicitWidth : probe.status === Image.Loading ? 0 : film.ownWidth
     readonly property real baseArt: Math.max(Stage.reactiveArtMin, Math.min(panel.height - Stage.staticHeightLess, panel.width * Stage.reactiveArtShare, Stage.staticArtMax, ownWidth))
 
     Item {
@@ -46,7 +47,7 @@ Item {
                     radius: Stage.artRound
                     edged: false
                     source: Player.art
-                    FilmCover { anchors.fill: parent; album: Player.albumId; chosenRev: Artwork.rev; corners: Qt.vector4d(Stage.artRound, Stage.artRound, Stage.artRound, Stage.artRound) }
+                    FilmCover { id: film; anchors.fill: parent; album: Player.albumId; chosenRev: Artwork.rev; corners: Qt.vector4d(Stage.artRound, Stage.artRound, Stage.artRound, Stage.artRound) }
                 }
             }
             TrackMeta { width: panel.width }

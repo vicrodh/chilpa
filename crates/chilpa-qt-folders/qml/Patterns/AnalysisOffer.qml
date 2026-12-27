@@ -22,8 +22,6 @@ ConfirmDialog {
     Connections {
         target: LibraryFolders
         function onAdded(path) {
-            if (!LibraryFolders.offersAnalysis())
-                return
             offer.folder = path
             offer.open()
         }
