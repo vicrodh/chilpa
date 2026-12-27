@@ -176,10 +176,7 @@ impl Playing {
     pub fn answered(&mut self, answers: Vec<(usize, Result<Vec<String>, Why>)>, player: &mut dyn Player) {
         if self.over() { return; }
         if self.given_up(player.standing()) { return self.leave(player); }
-        let answers: Vec<_> = answers.into_iter().filter(|(at, _)| self.run.waits(*at)).collect();
-        let paths: Vec<String> = answers.iter().filter_map(|(_, answer)| answer.as_ref().ok()).flatten().cloned().collect();
-        let sifted = if paths.is_empty() { Sifted::default() } else { player.sift(&paths) };
-        for (at, answer) in answers { self.run.settle_alike(at, answer.and_then(|paths| left_in(paths, &sifted))); }
+        settle(&mut self.run, answers, player);
         self.advance(player);
     }
 
@@ -274,7 +271,7 @@ impl Playing {
     /// Everything was answered: says what is missing.
     fn end(&mut self, went_in: bool, player: &mut dyn Player) {
         self.leave(player);
-        let missed: Vec<String> = self.run.missed().into_iter().filter(|(_, why)| *why != Why::Hidden).map(|(title, _)| title).collect();
+        let missed = not_opened(&self.run);
         if went_in && missed.is_empty() { return; }
         // What playback said since is more than a notice.
         let said = player.error();
@@ -286,7 +283,7 @@ impl Playing {
 /// Each thing once, a question for what is asked together: the item that keeps
 /// the sound waiting goes ahead alone, and then the others of each plugin,
 /// which costs only its own when it goes away.
-fn questions(asks: Vec<(usize, ItemRef)>) -> Vec<Vec<(usize, ItemRef)>> {
+pub(crate) fn questions(asks: Vec<(usize, ItemRef)>) -> Vec<Vec<(usize, ItemRef)>> {
     let (mut seen, mut questions) = (HashSet::new(), Vec::<Vec<(usize, ItemRef)>>::new());
     for ask in asks {
         if !seen.insert(ask.1.clone()) { continue; }
@@ -300,7 +297,7 @@ fn questions(asks: Vec<(usize, ItemRef)>) -> Vec<Vec<(usize, ItemRef)>> {
 
 /// Takes out of the items that are known what stays out of a queue, all of
 /// them with one question.
-fn sift_known(steps: &mut [Step], player: &mut dyn Player) {
+pub(crate) fn sift_known(steps: &mut [Step], player: &mut dyn Player) {
     let known: Vec<String> = steps.iter().flat_map(|step| match &step.found {
         Found::Tracks(paths) => paths.as_slice(),
         _ => &[],
@@ -312,6 +309,21 @@ fn sift_known(steps: &mut [Step], player: &mut dyn Player) {
     }
 }
 
+/// Puts in a run what was answered together, without what stays out of a
+/// queue, which is one question too.
+pub(crate) fn settle(run: &mut Run, answers: Vec<(usize, Result<Vec<String>, Why>)>, player: &mut dyn Player) {
+    let answers: Vec<_> = answers.into_iter().filter(|(at, _)| run.waits(*at)).collect();
+    let paths: Vec<String> = answers.iter().filter_map(|(_, answer)| answer.as_ref().ok()).flatten().cloned().collect();
+    let sifted = if paths.is_empty() { Sifted::default() } else { player.sift(&paths) };
+    for (at, answer) in answers { run.settle_alike(at, answer.and_then(|paths| left_in(paths, &sifted))); }
+}
+
+/// The items the listener is told did not play, by title. Of one the
+/// blacklist hides nothing is said.
+pub(crate) fn not_opened(run: &Run) -> Vec<String> {
+    run.missed().into_iter().filter(|(_, why)| *why != Why::Hidden).map(|(title, _)| title).collect()
+}
+
 /// What is left of an item. One with nothing left is hidden only if the
 /// blacklist alone emptied it.
 fn left_in(paths: Vec<String>, sifted: &Sifted) -> Result<Vec<String>, Why> {
@@ -321,4 +333,4 @@ fn left_in(paths: Vec<String>, sifted: &Sifted) -> Result<Vec<String>, Why> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

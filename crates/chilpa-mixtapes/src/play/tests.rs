@@ -5,17 +5,17 @@ use rand::SeedableRng;
 
 /// A queue that keeps what it was told, in the order it was told, and to
 /// which the listener does things too.
-struct Stand {
-    did: Vec<String>,
+pub(crate) struct Stand {
+    pub(crate) did: Vec<String>,
     /// The paths asked about, a call each.
-    sifted: Vec<Vec<String>>,
-    refused: HashSet<String>,
-    hidden: HashSet<String>,
-    shuffles: bool,
-    now: Standing,
+    pub(crate) sifted: Vec<Vec<String>>,
+    pub(crate) refused: HashSet<String>,
+    pub(crate) hidden: HashSet<String>,
+    pub(crate) shuffles: bool,
+    pub(crate) now: Standing,
     /// How many times each queue awaits more.
-    awaits: Vec<u64>,
-    error: String,
+    pub(crate) awaits: Vec<u64>,
+    pub(crate) error: String,
 }
 
 impl Default for Stand {
@@ -29,13 +29,13 @@ impl Default for Stand {
 
 impl Stand {
     fn refusing(paths: &[&str]) -> Self { Self { refused: set(paths), ..Self::default() } }
-    fn hiding(paths: &[&str]) -> Self { Self { hidden: set(paths), ..Self::default() } }
+    pub(crate) fn hiding(paths: &[&str]) -> Self { Self { hidden: set(paths), ..Self::default() } }
     fn put(&mut self, how: &str, place: Place, paths: &[String]) {
         let place = match place { Place::End => "at the end".to_string(), Place::Next => "next".into(), Place::Later(name) => format!("later [{name}]") };
         self.did.push(format!("{how} {place}: {}", paths.join(" ")));
     }
     /// What it was told since the last time this was asked.
-    fn told(&mut self) -> Vec<String> { std::mem::take(&mut self.did) }
+    pub(crate) fn told(&mut self) -> Vec<String> { std::mem::take(&mut self.did) }
 
     // What the listener does, and what happens by itself.
     fn plays_another(&mut self) { self.now = Standing { queue: Some(self.now.queue.unwrap_or(1) + 100), wishes: self.now.wishes + 1, sound: Sound::On, ..self.now }; }
@@ -81,16 +81,16 @@ impl Player for Stand {
     fn count_play(&mut self, mixtape: i64) { self.did.push(format!("count {mixtape}")); }
 }
 
-const NOTHING: &str = "say Nothing in this collection can be played now.";
+pub(crate) const NOTHING: &str = "say Nothing in this collection can be played now.";
 
-fn set(paths: &[&str]) -> HashSet<String> { paths.iter().map(|path| path.to_string()).collect() }
+pub(crate) fn set(paths: &[&str]) -> HashSet<String> { paths.iter().map(|path| path.to_string()).collect() }
 fn paths(names: &[&str]) -> Vec<String> { names.iter().map(|name| name.to_string()).collect() }
 fn target(reference: &str) -> ItemRef {
     ItemRef { kind: Kind::Album, origin: Origin::Plugin, provider: "plugin".into(), instance: "one".into(), reference: reference.into(), members: Vec::new() }
 }
-fn here(title: &str, names: &[&str]) -> Step { Step { title: title.into(), found: Found::Tracks(paths(names)) } }
-fn asked(title: &str) -> Step { Step { title: title.into(), found: Found::Ask(target(title)) } }
-fn missing(title: &str) -> Step { Step { title: title.into(), found: Found::Missing(Why::Gone) } }
+pub(crate) fn here(title: &str, names: &[&str]) -> Step { Step { title: title.into(), found: Found::Tracks(paths(names)) } }
+pub(crate) fn asked(title: &str) -> Step { Step { title: title.into(), found: Found::Ask(target(title)) } }
+pub(crate) fn missing(title: &str) -> Step { Step { title: title.into(), found: Found::Missing(Why::Gone) } }
 
 /// Begins a use of the mixtape 7. The places are those to ask for.
 fn begin(action: Action, steps: Vec<Step>, player: &mut Stand) -> (Playing, Vec<usize>) {

@@ -954,6 +954,7 @@ dependencies = [
 name = "chilpa-mixtapes"
 version = "0.1.6"
 dependencies = [
+ "chilpa-collate",
  "chilpa-i18n",
  "chilpa-library",
  "chilpa-models",

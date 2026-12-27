@@ -4,6 +4,8 @@
 
 #[path = "support/collections.rs"]
 mod support;
+#[path = "support/sacd.rs"]
+mod sacd;
 
 use chilpa_api::navigation::{Route, Screen};
 use chilpa_api::FoundRow;
@@ -1042,17 +1044,57 @@ fn a_cover_of_a_collection_goes_when_nothing_shows_it() {
     });
 }
 
+/// `chilpa_mixtapes::document::covers` has the rules. Here it meets the
+/// library, the memory of the sources and the choices of the listener.
+#[test]
+fn the_covers_of_today_are_the_ones_its_rows_show() {
+    isolated("the_covers_of_today_are_the_ones_its_rows_show", true, |mut world| {
+        let rows = world.search();
+        let mut found: Vec<NewItem> = [0, 1, 3].map(|at| world.api.mixtape_item_found(&rows[at]).unwrap()).into();
+        assert!(found.iter().all(|item| item.cover.is_empty()), "its image has not come");
+        let old = world.image("old.png", 1).display().to_string();
+        found[1].cover = old.clone();
+        let own = world.record("One", &["one"]);
+        world.library().connection().execute("UPDATE albums SET artwork_path = ?1", [&old]).unwrap();
+        let mut items = vec![chilpa_mixtapes::refs::of_album(&world.library(), own).unwrap().unwrap(), streamed(Kind::Album, "album:never")];
+        items.append(&mut found);
+        let id = world.collection(&items);
+        assert_eq!(world.api.mixtape_covers(id, 20), std::slice::from_ref(&old));
+
+        let picked = [2, 3, 4].map(|side| world.image(&format!("{side}.png"), side));
+        let list = card(&world, "playlist:one");
+        let record = card(&world, "album:one");
+        assert!(world.api.choose_album_art(own, Some(&picked[0])) && world.api.choose_album_art(record, Some(&picked[1])) && world.api.choose_album_art(list, Some(&picked[2])));
+        let before = world.asked();
+        let shown: Vec<String> = world.page(id)["items"].as_array().unwrap().iter().map(|item| item["cover"].as_str().unwrap().to_string()).collect();
+        assert_eq!((shown[1].as_str(), &shown[4]), ("", &shown[2]), "the track shows its record's");
+        let covers = [shown[0].clone(), shown[2].clone(), shown[3].clone()];
+        assert_eq!(world.api.mixtape_covers(id, 20), covers);
+        assert!(covers.iter().all(|cover| *cover != old && std::path::Path::new(cover).is_file()));
+        assert_eq!(world.api.mixtape_covers(id, 2), covers[..2]);
+        assert!(world.api.mixtape_covers(id, 0).is_empty() && world.api.mixtape_covers(id + 1, 20).is_empty());
+        for _ in 0..50 { world.turn(); std::thread::sleep(Duration::from_millis(10)); }
+        assert_eq!(world.asked(), before, "no source is asked");
+        assert_eq!(world.tell_it(json!({ "do": "delete", "id": id }))["error"], "");
+        assert!(world.api.mixtape_covers(id, 20).is_empty());
+        assert_eq!(world.api.now_playing().error, "");
+    });
+}
+
 #[test]
 fn off_answers_nothing() {
     isolated("off_answers_nothing", false, |mut world| {
         let record = world.record("One", &["one"]);
         let lib = world.library();
+        let picture = world.image("one.png", 1);
+        lib.set_album_artwork(record, picture.to_str()).unwrap();
         let own = chilpa_mixtapes::refs::of_album(&lib, record).unwrap().unwrap();
         let id = world.collection(std::slice::from_ref(&own));
         let item = store::items(&lib, id).unwrap()[0].id;
         assert_eq!(serde_json::from_str::<Value>(&world.api.mixtapes_json()).unwrap(), json!({ "collections": [], "error": "" }));
         assert_eq!(world.page(id), json!({ "id": 0, "items": [], "error": "" }));
         assert_eq!(world.api.mixtape_items_of("album", &[record]), Ok(Vec::new()));
+        assert!(world.api.mixtape_covers(id, 20).is_empty());
         let album = world.api.albums_by_ids(&[record]).remove(0);
         assert_eq!(world.api.mixtape_item_found(&FoundRow::Album(album)), Err(String::new()));
         assert_eq!(serde_json::from_str::<Value>(&world.api.mixtape_open(item)).unwrap(), json!({ "screen": "", "id": 0, "key": "", "error": "" }));
@@ -1060,5 +1102,279 @@ fn off_answers_nothing() {
             assert_eq!(world.tell_it(command), json!({ "id": 0, "added": 0, "already": 0, "left_out": 0, "removed": [], "error": "" }));
         }
         assert_eq!((store::list(&lib).unwrap().len(), store::items(&lib, id).unwrap().len()), (1, 1));
+    });
+}
+
+/// Opens a mix of a collection that has something to wait for.
+fn mix(world: &mut World, id: i64) -> u64 {
+    let (steps, post) = (world.api.reader().unwrap().mixtape_steps(id, &[]), world.post());
+    let ticket = world.api.mixtape_mix(id, steps, post);
+    assert!(world.api.queue_busy() && world.api.mix_answer().is_empty());
+    ticket
+}
+
+/// Opens one, and tells what the window reads when it is counted.
+fn counted(world: &mut World, id: i64) -> (u64, Value) {
+    let (steps, post) = (world.api.reader().unwrap().mixtape_steps(id, &[]), world.post());
+    let ticket = world.api.mixtape_mix(id, steps, post);
+    let before = world.answers;
+    let limit = std::time::Instant::now() + Duration::from_secs(20);
+    loop {
+        world.turn();
+        let answer = if world.answers > before { world.api.mix_answer() } else { String::new() };
+        if !answer.is_empty() {
+            assert_eq!(world.api.mix_answer(), "", "once");
+            return (ticket, serde_json::from_str(&answer).unwrap());
+        }
+        assert!(std::time::Instant::now() < limit, "it was not counted");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// So many short files, each in the library under its name.
+fn files(world: &World, prefix: &str, count: usize) -> Vec<NewItem> { (0..count).map(|at| world.track(&format!("{prefix}{at}"), "Ana", 0.1)).collect() }
+
+#[test]
+fn the_size_asked_is_the_size_queued() {
+    isolated("the_size_asked_is_the_size_queued", true, |mut world| {
+        let mut items = files(&world, "n", 57);
+        items.push(streamed(Kind::Album, "album:slow"));
+        items.push(streamed(Kind::Album, "album:down"));
+        // Again, and by two files of the same song.
+        items.push(streamed(Kind::Track, SLOW[0]));
+        for title in ["Same", "Same (2011 Remaster)"] {
+            items.push(world.track(title, "Ana", 0.1));
+        }
+        let id = world.collection(&items);
+        world.tell("go");
+        playing(&mut world, "other");
+        world.api.set_shuffle(true);
+        let (ticket, answer) = counted(&mut world, id);
+        assert_eq!(answer, json!({ "ticket": ticket, "distinct": 60, "sizes": [50, 60], "missed": 1, "error": "" }));
+        assert!(!world.api.queue_busy());
+        assert_eq!((world.names(), world.plays(id)), (vec!["other".into()], 0), "counting is not playing");
+        assert!(world.api.now_playing().error.is_empty(), "the window says what is missing");
+        assert_eq!(world.api.play_mixtape_mix(ticket, 50), 50);
+        world.api.set_paused(true);
+        assert_eq!(world.names().len(), 50);
+        assert_eq!(world.names().iter().collect::<std::collections::HashSet<_>>().len(), 50);
+        assert!(!world.api.shuffle() && world.api.now_playing().playing && world.plays(id) == 1);
+        assert_eq!(world.api.playing_origin().map(|origin| origin.id), Some(id));
+        let queued = world.names();
+        assert_eq!(world.api.play_mixtape_mix(ticket, 50), 0, "it is over");
+        assert_eq!((world.names(), world.plays(id)), (queued, 1));
+        let (ticket, _) = counted(&mut world, id);
+        assert_eq!((world.api.play_mixtape_mix(ticket, 60), world.names().len(), world.plays(id)), (60, 60, 2));
+    });
+}
+
+#[test]
+fn a_closed_mix_does_not_replace_the_queue() {
+    isolated("a_closed_mix_does_not_replace_the_queue", true, |mut world| {
+        let id = world.collection(&files(&world, "n", 3));
+        playing(&mut world, "other");
+        let (ticket, answer) = counted(&mut world, id);
+        assert_eq!(answer["sizes"], json!([3]));
+        world.api.close_mix(ticket);
+        assert_eq!(world.api.play_mixtape_mix(ticket, 3), 0);
+        // A newer one ends the older.
+        let (older, _) = counted(&mut world, id);
+        let (newer, _) = counted(&mut world, id);
+        assert_eq!(world.api.play_mixtape_mix(older, 3), 0);
+        world.api.close_mix(older);
+        assert_eq!((world.names(), world.plays(id)), (vec!["other".into()], 0));
+        assert_eq!(world.api.play_mixtape_mix(newer, 3), 3);
+        assert_eq!((world.names().len(), world.plays(id)), (3, 1));
+    });
+}
+
+#[test]
+fn a_mix_closed_while_it_is_counted_ends_with_its_wait() {
+    isolated("a_mix_closed_while_it_is_counted_ends_with_its_wait", true, |mut world| {
+        let id = world.collection(&[streamed(Kind::Album, "album:slow"), world.track("one", "Ana", 0.1)]);
+        playing(&mut world, "other");
+        let ticket = mix(&mut world, id);
+        world.wait(0.3);
+        assert!(world.api.queue_busy() && world.api.mix_answer().is_empty());
+        world.api.close_mix(ticket);
+        assert!(!world.api.queue_busy(), "the busy cursor goes with it");
+        world.tell("go");
+        world.answered(1);
+        assert_eq!((world.api.mix_answer(), world.api.play_mixtape_mix(ticket, 3)), (String::new(), 0));
+        assert_eq!((world.names(), world.plays(id)), (vec!["other".into()], 0));
+        // What answers late is not the answer of the one there is now.
+        let late = world.collection(&[streamed(Kind::Album, "album:late")]);
+        let older = mix(&mut world, late);
+        let (newer, answer) = counted(&mut world, id);
+        assert_eq!((&answer["distinct"], &answer["ticket"]), (&json!(3), &json!(newer)));
+        world.tell("late");
+        world.wait(0.3);
+        world.api.close_mix(older);
+        assert_eq!(world.api.play_mixtape_mix(newer, 3), 3);
+    });
+}
+
+#[test]
+fn a_mix_is_newer_than_a_collection_that_waits() {
+    isolated("a_mix_is_newer_than_a_collection_that_waits", true, |mut world| {
+        let waits = awaiting(&mut world, "play");
+        let id = world.collection(&files(&world, "n", 3));
+        let (ticket, _) = counted(&mut world, id);
+        assert_eq!(world.api.play_mixtape_mix(ticket, 3), 3);
+        world.tell("go");
+        world.settle();
+        assert_eq!((world.names().len(), world.plays(waits), world.plays(id)), (3, 0, 1));
+    });
+}
+
+#[test]
+fn opening_a_mix_does_not_cancel_a_press() {
+    isolated("opening_a_mix_does_not_cancel_a_press", true, |mut world| {
+        let waits = awaiting(&mut world, "play");
+        let id = world.collection(&files(&world, "n", 3));
+        counted(&mut world, id);
+        world.tell("go");
+        world.settle();
+        assert_eq!((world.names().len(), world.plays(waits)), (3, 1));
+        assert_eq!(world.names()[2], "two");
+    });
+}
+
+#[test]
+fn a_hidden_song_is_not_counted() {
+    isolated("a_hidden_song_is_not_counted", true, |mut world| {
+        let id = world.collection(&[world.track("one", "Blocked", 0.1), world.track("two", "Ana", 0.1), world.track("three", "Ana", 0.1)]);
+        assert_eq!(world.api.blacklist_toggle_artist("Blocked", "local"), Some(true));
+        let file = world.library();
+        world.until(|_| file.blacklist_hides_anything().unwrap());
+        let (ticket, answer) = counted(&mut world, id);
+        assert_eq!(answer, json!({ "ticket": ticket, "distinct": 2, "sizes": [2], "missed": 0, "error": "" }));
+        // Gone since: it is left out, and with nothing left the queue stays.
+        file.connection().execute("UPDATE tracks SET reachable = 0 WHERE external_id = ?1", [world.path("two")]).unwrap();
+        assert_eq!((world.api.play_mixtape_mix(ticket, 2), world.names()), (1, vec!["three".into()]));
+        let (ticket, _) = counted(&mut world, id);
+        file.connection().execute("UPDATE tracks SET reachable = 0", []).unwrap();
+        assert_eq!((world.api.play_mixtape_mix(ticket, 1), world.names(), world.plays(id)), (0, vec!["three".into()], 1));
+        assert_eq!(world.api.now_playing().error, "Nothing in this collection can be played now.");
+        let (ticket, answer) = counted(&mut world, id);
+        assert_eq!(answer, json!({ "ticket": ticket, "distinct": 0, "sizes": [], "missed": 3, "error": "Nothing in this collection can be played now." }));
+    });
+}
+
+#[test]
+fn a_record_is_told_from_another_of_its_name() {
+    isolated("a_record_is_told_from_another_of_its_name", true, |mut world| {
+        // Each in its folder: the library joins a record that is in one.
+        let records = ["Ana", "Bea"].map(|artist| {
+            std::fs::create_dir(std::path::Path::new(&world.path(artist)).with_extension("")).unwrap();
+            let names: Vec<_> = (0..20).map(|at| format!("{artist}/{at}")).collect();
+            let record = world.record(artist, &names.iter().map(String::as_str).collect::<Vec<_>>());
+            let lib = world.library();
+            lib.connection().execute("UPDATE albums SET title = 'Greatest Hits', album_artist = ?1 WHERE id = ?2", (artist, record)).unwrap();
+            chilpa_mixtapes::refs::of_album(&lib, record).unwrap().unwrap()
+        });
+        // Fifteen of each record at the most, which with fifteen others do
+        // not make fifty, and with twenty do.
+        let files = files(&world, "n", 20);
+        let few = world.collection(&[&records[..], &files[..15]].concat());
+        assert_eq!(counted(&mut world, few).1["sizes"], json!([55]));
+        let id = world.collection(&[&records[..], &files[..]].concat());
+        let (ticket, answer) = counted(&mut world, id);
+        assert_eq!(answer["sizes"], json!([50, 60]));
+        assert_eq!(world.api.play_mixtape_mix(ticket, 50), 50);
+        let queued = world.api.queue_paths();
+        for folder in ["/Ana/", "/Bea/"] {
+            assert_eq!(queued.iter().filter(|path| path.contains(folder)).count(), 15, "{folder}");
+        }
+    });
+}
+
+/// Two works by one orchestra, whose movements have the same names; and two
+/// settings of one text that last the same.
+#[test]
+fn what_the_library_knows_of_a_work_tells_its_songs() {
+    isolated("what_the_library_knows_of_a_work_tells_its_songs", true, |mut world| {
+        let names = ["a1", "a2", "b1", "b2", "ave", "maria", "waltz", "again"];
+        let mut items: Vec<NewItem> = names.iter().map(|name| world.track(name, "Orchestra", 0.1)).collect();
+        let longer = world.track("longer", "Orchestra", 2.0);
+        let lib = world.library();
+        let tell = |name: &str, title: &str, work: &str, composer: &str| {
+            let path = world.path(name);
+            lib.connection().execute("UPDATE tracks SET title = ?1, work = ?2 WHERE external_id = ?3", (title, work, &path)).unwrap();
+            let id = lib.connection().query_row("SELECT id FROM tracks WHERE external_id = ?1", [&path], |row| row.get(0)).unwrap();
+            lib.set_track_composers(id, &[composer.to_string()]).unwrap();
+        };
+        for (name, title, work, composer) in [
+            ("a1", "Menuet", "Symphony in D", "Cleo"), ("a2", "Slow and sad", "Symphony in D", "Cleo"),
+            ("b1", "Menuet", "Symphony in G", "Cleo"), ("b2", "Slow and sad", "Symphony in G", "Cleo"),
+            ("ave", "Ave Maria", "", "Cleo"), ("maria", "Ave Maria", "", "Dan"),
+            ("waltz", "The Long Waltz", "", "Cleo"), ("again", "The Long Waltz", "", "Cleo"),
+            ("longer", "The Long Waltz", "", "Cleo"),
+        ] { tell(name, title, work, composer); }
+        let id = world.collection(&items);
+        assert_eq!(counted(&mut world, id).1["distinct"], 7, "only the waltz is there twice");
+        items.push(longer);
+        let id = world.collection(&items);
+        assert_eq!(counted(&mut world, id).1["distinct"], 9, "one that lasts longer says that there are several by that name");
+    });
+}
+
+#[test]
+fn what_its_source_does_not_have_is_not_counted_or_played() {
+    isolated("what_its_source_does_not_have_is_not_counted_or_played", true, |mut world| {
+        // What the source says of its tracks is known once it was asked.
+        let record = world.collection(&[streamed(Kind::Album, "album:part")]);
+        assert_eq!(counted(&mut world, record).1["distinct"], 1);
+        let id = world.collection(&[world.track("one", "Ana", 0.1), streamed(Kind::Track, "track:part1"), streamed(Kind::Track, "track:part2")]);
+        let (ticket, answer) = counted(&mut world, id);
+        assert_eq!(answer, json!({ "ticket": ticket, "distinct": 2, "sizes": [2], "missed": 1, "error": "" }));
+        world.use_it(id, &[], "play");
+        world.api.set_paused(true);
+        assert_eq!(world.names(), ["one", "track:part1"]);
+    });
+}
+
+/// The image is one the library does not have.
+#[test]
+fn a_disc_image_counts_as_its_tracks() {
+    isolated("a_disc_image_counts_as_its_tracks", true, |mut world| {
+        let image = std::path::PathBuf::from(world.path("disc")).with_extension("iso");
+        sacd::image(&image);
+        let id = world.collection(&[world.track("one", "Ana", 0.1)]);
+        let steps = vec![Step { title: "Disc".into(), found: Found::Tracks(vec![image.display().to_string(), world.path("one")]) }];
+        let post = world.post();
+        let ticket = world.api.mixtape_mix(id, steps, post);
+        let answer: Value = serde_json::from_str(&world.api.mix_answer()).unwrap();
+        assert_eq!((&answer["distinct"], &answer["sizes"]), (&json!(3), &json!([3])));
+        assert_eq!((world.api.play_mixtape_mix(ticket, 3), world.api.queue_paths().len()), (3, 3));
+    });
+}
+
+#[test]
+fn counting_asks_a_source_for_nothing_it_was_not_asked_for() {
+    isolated("counting_asks_a_source_for_nothing_it_was_not_asked_for", true, |mut world| {
+        let id = world.collection(&[streamed(Kind::Track, "track:7"), streamed(Kind::Track, "track:8"), streamed(Kind::Album, "album:slow")]);
+        world.tell("go");
+        world.wait(0.3);
+        let asked = world.asked();
+        let (_, answer) = counted(&mut world, id);
+        assert_eq!(answer["distinct"], 4, "nobody named the first two, and neither repeats the other");
+        world.wait(0.5);
+        assert_eq!(world.asked() - asked, 1, "only for the record");
+    });
+}
+
+#[test]
+fn off_there_is_no_mix() {
+    isolated("off_there_is_no_mix", false, |mut world| {
+        let id = world.collection(&[world.track("one", "Ana", 0.1)]);
+        let steps = vec![Step { title: "one".into(), found: Found::Tracks(vec![world.path("one")]) }];
+        let post = world.post();
+        assert_eq!(world.api.mixtape_mix(id, steps, post), 0);
+        world.wait(0.2);
+        assert!(world.answers == 0 && !world.api.queue_busy());
+        assert_eq!((world.api.mix_answer(), world.api.play_mixtape_mix(0, 50), world.api.play_mixtape_mix(1, 50)), (String::new(), 0, 0));
+        world.api.close_mix(0);
+        assert_eq!((world.names().len(), world.plays(id)), (0, 0));
     });
 }
