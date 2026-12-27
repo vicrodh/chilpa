@@ -190,7 +190,7 @@ Item {
         function press(key) {
             if (key === "updates.check") Updates.check(false)
             else if (key === "updates.changelog") Onboarding.command("whatsNew")
-            else if (!storage.press(key)) SettingsActions.press(actions, rows, pluginManager, casting, adding, diagnosis, inventory, Navigation, Servers, Qt, key)
+            else if (!storage.press(key)) SettingsActions.press(actions, rows, casting, adding, diagnosis, inventory, Servers, key)
         }
     }
 

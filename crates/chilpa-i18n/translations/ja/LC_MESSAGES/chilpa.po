@@ -831,9 +831,6 @@ msgstr "解析一覧"
 msgid "Analyze"
 msgstr "解析"
 
-msgid "Analyze moods"
-msgstr "ムードを解析"
-
 msgid "Analyze the library"
 msgstr "ライブラリを解析"
 
@@ -842,9 +839,6 @@ msgstr "新しい音楽も解析しますか？"
 
 msgid "Analyzing"
 msgstr "解析中"
-
-msgid "Analyzing Mood"
-msgstr "ムードを解析中"
 
 msgid "Analyzing {} of {} tracks"
 msgstr "{}/{}トラックを解析中"
@@ -3394,9 +3388,6 @@ msgstr "音声処理を有効にします。バイパスにするにはオフに
 msgid "Enable lyrics"
 msgstr "歌詞を有効にする"
 
-msgid "Enable the optional Mood plugin and manage its model download."
-msgstr "オプションのムードプラグインを有効にして、そのモデルのダウンロードを管理します。"
-
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "このアルバムを再生するには、設定 › 音楽サーバーで{}を有効にしてください。"
 
@@ -3781,9 +3772,6 @@ msgstr "曲を探しています"
 
 msgid "Finish"
 msgstr "完了"
-
-msgid "Finish or cancel the current analysis first."
-msgstr "現在の解析を終えるか、キャンセルしてください。"
 
 msgid "Finish pending saves before preparing a disc plan."
 msgstr ""
@@ -4617,9 +4605,6 @@ msgstr "Mood をインストール"
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "設定 → プラグインで、プレイリストインポーターをインストールして有効にしてください。"
 
-msgid "Install and enable the Mood plugin first."
-msgstr "先にムードプラグインをインストールして有効にしてください。"
-
 msgid "Install beets"
 msgstr ""
 
@@ -5204,9 +5189,6 @@ msgstr "再生統計"
 msgid "Listening time"
 msgstr "再生時間"
 
-msgid "Listens to local files in the background. Tags and infinite play use what it hears."
-msgstr "ローカルファイルをバックグラウンドで解析します。結果はタグと無限再生に使われます。"
-
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "リストと再生には各ファイル自身のタグを使います。オフにすると、Chilpa は書き込み済みのサイドカーを引き続き読み込みます。"
 
@@ -5666,9 +5648,6 @@ msgstr "月別"
 msgid "Mood"
 msgstr "ムード"
 
-msgid "Mood analysis cancelled."
-msgstr "ムードの解析をキャンセルしました。"
-
 msgid "Mood analysis stopped: {}"
 msgstr "ムードの解析が停止しました: {}"
 
@@ -5678,14 +5657,8 @@ msgstr "ムード完了"
 msgid "Mood is installed but turned off. Turn it on to get mood suggestions."
 msgstr "Mood はインストール済みですが、オフになっています。オンにすると雰囲気の提案を受け取れます。"
 
-msgid "Mood is off. Enable it in Mood models."
-msgstr "ムードはオフです。ムードモデルで有効にしてください。"
-
 msgid "Mood is on. Download its models and analyze your library to get suggestions."
 msgstr "Mood はオンです。モデルをダウンロードしてライブラリを分析すると、提案を受け取れます。"
-
-msgid "Mood models"
-msgstr "ムードモデル"
 
 msgid "Mood pending"
 msgstr "ムード未処理"
@@ -5695,10 +5668,6 @@ msgstr "ムード保存済み"
 
 msgid "Mood was turned off or removed."
 msgstr "ムードプラグインがオフにされたか、削除されました。"
-
-msgid "Mood: {} track analyzed"
-msgid_plural "Mood: {} tracks analyzed"
-msgstr[0] "ムード: {}曲を解析しました"
 
 msgid "More"
 msgstr "その他"
@@ -7443,9 +7412,6 @@ msgstr "前奏曲"
 
 msgid "Prelude and fugue"
 msgstr "前奏曲とフーガ"
-
-msgid "Preparing Mood analysis"
-msgstr "ムード解析を準備しています"
 
 msgid "Preparing album covers"
 msgstr "アルバムのカバーを準備中"
@@ -9755,14 +9721,14 @@ msgstr "ISOは変更されません。対応するメタデータはXMLに書き
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "ISOは変更されません。XMLに置き場所のないフィールドとカバーはサイドカーファイルを使います。"
 
-msgid "The Mood models are not downloaded. Download them in Mood models first."
-msgstr "ムードモデルがダウンロードされていません。先にムードモデルでダウンロードしてください。"
+msgid "The Mood models are not downloaded."
+msgstr ""
 
-msgid "The Mood models are not ready. Finish the download in Mood models first."
-msgstr "ムードモデルの準備ができていません。先にムードモデルでダウンロードを完了してください。"
+msgid "The Mood models are not ready."
+msgstr ""
 
-msgid "The Mood models are still downloading. Analyze again when they are ready."
-msgstr "ムードモデルはまだダウンロード中です。準備ができたら、もう一度解析してください。"
+msgid "The Mood models are still downloading."
+msgstr ""
 
 msgid "The Mood models could not be downloaded: {}"
 msgstr "ムードモデルをダウンロードできませんでした: {}"
@@ -14387,10 +14353,6 @@ msgstr "入力 {} トークン · 出力 {} · {}"
 msgid "{} track"
 msgid_plural "{} tracks"
 msgstr[0] "{}トラック"
-
-msgid "{} track cannot be reached now. Moods goes on when it is."
-msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
-msgstr[0] "現在、{}曲にアクセスできません。アクセスできるようになると、ムードの解析を続けます。"
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."

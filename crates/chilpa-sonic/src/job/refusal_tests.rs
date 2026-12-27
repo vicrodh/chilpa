@@ -99,8 +99,8 @@ fn an_analyzer_that_cannot_work_any_more_ends_the_pass_and_says_which() {
         said
     };
     assert_eq!(said("disabled"), format!("failed {}", chilpa_i18n::t("Mood was turned off or removed.")));
-    assert_eq!(said("missing"), format!("failed {}", chilpa_i18n::t("The Mood models are not downloaded. Download them in Mood models first.")));
-    assert_eq!(said("downloading"), format!("failed {}", chilpa_i18n::t("The Mood models are still downloading. Analyze again when they are ready.")));
+    assert_eq!(said("missing"), format!("failed {}", chilpa_i18n::t("The Mood models are not downloaded.")));
+    assert_eq!(said("downloading"), format!("failed {}", chilpa_i18n::t("The Mood models are still downloading.")));
 }
 
 #[test]
@@ -118,12 +118,12 @@ fn an_analyzer_that_is_not_ready_says_whether_it_is_on_its_way() {
     let mut downloading = state("downloading");
     downloading["progress"] = json!({"file": "a.onnx", "index": 2, "done": 5, "total": 9});
     let mut missing = state("missing");
-    assert_eq!(ends(missing.clone()), format!("failed {}", chilpa_i18n::t("The Mood models are not downloaded. Download them in Mood models first.")));
+    assert_eq!(ends(missing.clone()), format!("failed {}", chilpa_i18n::t("The Mood models are not downloaded.")));
     missing["error"] = json!("no network");
     assert_eq!(ends(missing), format!("failed {}", chilpa_i18n::t_args("The Mood models could not be downloaded: {}", &["no network"])));
-    assert_eq!(ends(downloading.clone()), format!("failed {}", chilpa_i18n::t("The Mood models are still downloading. Analyze again when they are ready.")));
+    assert_eq!(ends(downloading.clone()), format!("failed {}", chilpa_i18n::t("The Mood models are still downloading.")));
     assert_eq!(ends(state("disabled")), "skipped");
-    assert_eq!(ends(json!({"enabled": true, "ready": false})), format!("failed {}", chilpa_i18n::t("The Mood models are not ready. Finish the download in Mood models first.")));
+    assert_eq!(ends(json!({"enabled": true, "ready": false})), format!("failed {}", chilpa_i18n::t("The Mood models are not ready.")));
     let there = crate::readiness(&Says(downloading)).unwrap();
     assert_eq!(there, Readiness::Downloading(Some(crate::Download { file: "a.onnx".into(), index: 2, done: 5, total: 9 })));
 }

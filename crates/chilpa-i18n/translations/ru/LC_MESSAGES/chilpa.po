@@ -835,9 +835,6 @@ msgstr "Перечень анализа"
 msgid "Analyze"
 msgstr "Анализировать"
 
-msgid "Analyze moods"
-msgstr "Анализировать настроения"
-
 msgid "Analyze the library"
 msgstr "Проанализировать библиотеку"
 
@@ -846,9 +843,6 @@ msgstr "Проанализировать и новую музыку?"
 
 msgid "Analyzing"
 msgstr "Анализируется"
-
-msgid "Analyzing Mood"
-msgstr "Анализ настроения"
 
 msgid "Analyzing {} of {} tracks"
 msgstr "Анализ треков: {} из {}"
@@ -3400,9 +3394,6 @@ msgstr "Включить обработку звука; выключите дл�
 msgid "Enable lyrics"
 msgstr "Включить тексты песен"
 
-msgid "Enable the optional Mood plugin and manage its model download."
-msgstr "Включите необязательный плагин настроения и управляйте загрузкой его модели."
-
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "Включите {} в разделе «Настройки › Музыкальные серверы», чтобы воспроизвести этот альбом."
 
@@ -3789,9 +3780,6 @@ msgstr "Подбор песен"
 
 msgid "Finish"
 msgstr "Завершить"
-
-msgid "Finish or cancel the current analysis first."
-msgstr "Сначала завершите или отмените текущий анализ."
 
 msgid "Finish pending saves before preparing a disc plan."
 msgstr ""
@@ -4633,9 +4621,6 @@ msgstr "Установить Mood"
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "Установите и включите импортёр плейлистов в разделе «Настройки → Плагины»."
 
-msgid "Install and enable the Mood plugin first."
-msgstr "Сначала установите и включите плагин настроения."
-
 msgid "Install beets"
 msgstr ""
 
@@ -5224,9 +5209,6 @@ msgstr "Статистика прослушивания"
 msgid "Listening time"
 msgstr "Время прослушивания"
 
-msgid "Listens to local files in the background. Tags and infinite play use what it hears."
-msgstr "Прослушивает локальные файлы в фоне. Результат используют теги и бесконечное воспроизведение."
-
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "Списки и воспроизведение используют теги самих файлов. Если выключено, Chilpa продолжает читать уже записанные вспомогательные файлы."
 
@@ -5686,9 +5668,6 @@ msgstr "По месяцам"
 msgid "Mood"
 msgstr "Настроение"
 
-msgid "Mood analysis cancelled."
-msgstr "Анализ настроения отменён."
-
 msgid "Mood analysis stopped: {}"
 msgstr "Анализ настроения остановлен: {}"
 
@@ -5698,14 +5677,8 @@ msgstr "Настроение: готово"
 msgid "Mood is installed but turned off. Turn it on to get mood suggestions."
 msgstr "Mood установлен, но выключен. Включите его, чтобы получать предложения настроений."
 
-msgid "Mood is off. Enable it in Mood models."
-msgstr "Настроение выключено. Включите его в разделе «Модели настроения»."
-
 msgid "Mood is on. Download its models and analyze your library to get suggestions."
 msgstr "Mood включён. Загрузите его модели и проанализируйте медиатеку, чтобы получать предложения."
-
-msgid "Mood models"
-msgstr "Модели настроения"
 
 msgid "Mood pending"
 msgstr "Настроение: ожидает"
@@ -5715,12 +5688,6 @@ msgstr "Настроение: сохранено"
 
 msgid "Mood was turned off or removed."
 msgstr "Плагин настроения выключен или удалён."
-
-msgid "Mood: {} track analyzed"
-msgid_plural "Mood: {} tracks analyzed"
-msgstr[0] "Настроение: проанализирован {} трек"
-msgstr[1] "Настроение: проанализировано {} трека"
-msgstr[2] "Настроение: проанализировано {} треков"
 
 msgid "More"
 msgstr "Ещё"
@@ -7467,9 +7434,6 @@ msgstr "Прелюдия"
 
 msgid "Prelude and fugue"
 msgstr "Прелюдия и фуга"
-
-msgid "Preparing Mood analysis"
-msgstr "Подготовка анализа настроения"
 
 msgid "Preparing album covers"
 msgstr "Подготовка обложек альбомов"
@@ -9799,14 +9763,14 @@ msgstr "ISO остаётся нетронутым. Поддерживаемые 
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "ISO остаётся нетронутым; поля, для которых в XML нет места, и обложка сохраняются во вспомогательном файле."
 
-msgid "The Mood models are not downloaded. Download them in Mood models first."
-msgstr "Модели настроения не загружены. Сначала загрузите их в разделе «Модели настроения»."
+msgid "The Mood models are not downloaded."
+msgstr ""
 
-msgid "The Mood models are not ready. Finish the download in Mood models first."
-msgstr "Модели настроения не готовы. Сначала завершите загрузку в разделе «Модели настроения»."
+msgid "The Mood models are not ready."
+msgstr ""
 
-msgid "The Mood models are still downloading. Analyze again when they are ready."
-msgstr "Модели настроения ещё загружаются. Запустите анализ снова, когда они будут готовы."
+msgid "The Mood models are still downloading."
+msgstr ""
 
 msgid "The Mood models could not be downloaded: {}"
 msgstr "Не удалось загрузить модели настроения: {}"
@@ -14571,12 +14535,6 @@ msgid_plural "{} tracks"
 msgstr[0] "{} трек"
 msgstr[1] "{} трека"
 msgstr[2] "{} треков"
-
-msgid "{} track cannot be reached now. Moods goes on when it is."
-msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
-msgstr[0] "{} трек сейчас недоступен. Анализ настроения продолжится, когда он станет доступен."
-msgstr[1] "{} трека сейчас недоступны. Анализ настроения продолжится, когда они станут доступны."
-msgstr[2] "{} треков сейчас недоступны. Анализ настроения продолжится, когда они станут доступны."
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."

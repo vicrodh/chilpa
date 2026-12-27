@@ -28,10 +28,6 @@ pub struct AnalysisStatus {
     pub analyzed: usize,
     pub without_pulse: usize,
     pub failed: usize,
-    /// The last thing that ended was a Mood pass, and `last` says how.
-    pub mood_done: bool,
-    /// Mood analysis is running or supplied the latest analysis result.
-    pub mood_requested: bool,
     /// Folders to be analyzed when what goes first ends: a scan, or the
     /// analysis of another one.
     pub waiting: Vec<String>,
@@ -52,8 +48,7 @@ impl Chilpa {
         self.analysis_status();
         let status = &self.analysis_status;
         let wait = std::time::Duration::from_millis(if status.running { 250 } else { 2_000 });
-        let going = status.going() || self.moods.desk.doing() != chilpa_sonic::Doing::Nothing;
-        AnalysisLook { ended: heard && !status.running, again: going.then_some(wait) }
+        AnalysisLook { ended: heard && !status.running, again: status.going().then_some(wait) }
     }
 
     /// A read-only, paged inventory of local tracks and their stored analyses.
@@ -62,7 +57,7 @@ impl Chilpa {
     }
 
     pub fn analysis_inventory_for_run(&mut self, filter: &str, search: &str, offset: usize, run: i64) -> serde_json::Value {
-        let running = self.analysis_status().running;
+        let running = self.analysis_status().running || self.moods.is_hearing();
         let active: Vec<i64> = self.analysis.as_ref().map(|job| job.run_id()).into_iter()
             .chain(self.moods.desk.run_id()).filter(|id| *id > 0).collect();
         let Some(lib) = self.library() else {
@@ -167,13 +162,12 @@ impl Chilpa {
         self.analysis_status.waiting.clear();
     }
 
-    /// Asks the analysis to stop, or not to start after the scan, and Mood
-    /// with it: to the listener they are one task and one button.
+    /// Asks the analysis to stop, or not to start after the scan. Moods has a
+    /// button of its own, and goes on.
     pub fn cancel_analysis(&mut self) {
         self.drop_waiting_folders();
         self.picture_sweep = None;
         if let Some(job) = &self.analysis { job.cancel(); }
-        self.moods.pause();
     }
 
     /// How the analysis is going.
@@ -262,17 +256,6 @@ impl Chilpa {
     /// row says afterwards.
     pub(crate) fn library_maintenance(&mut self, key: &str) -> Option<String> {
         match key {
-            "library.mood.generate" => {
-                if self.analysis.is_none() && self.moods.desk.busy() {
-                    self.cancel_analysis();
-                    Some(String::new())
-                } else if self.analysis.is_some() {
-                    Some(chilpa_i18n::t("Finish or cancel the current analysis first."))
-                } else {
-                    self.start_mood_analysis();
-                    Some(String::new())
-                }
-            }
             "library.repair" if self.repair_library() => Some(chilpa_i18n::t("Repaired. Nothing was lost.")),
             "library.repair" => Some(self.now.error.clone()),
             _ => None,

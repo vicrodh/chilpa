@@ -6,11 +6,10 @@ pub(crate) use system::{pressed, turned_off, System};
 
 use crate::natives::Natives;
 use crate::{Chilpa, Reader};
-use chilpa_library::store::sonic::pending::Scope;
 use chilpa_library::store::sonic::ANALYZER;
 use chilpa_library::Library;
 use chilpa_plugin::native::NativeError;
-use chilpa_sonic::{Doing, Fault, Job, Progress};
+use chilpa_sonic::{Fault, Job, Progress};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
@@ -56,25 +55,6 @@ impl Chilpa {
         &mut self.moods
     }
 
-    /// Has Mood hear the local tracks it has not, without the tempo analysis.
-    pub fn start_mood_analysis(&mut self) {
-        if self.analysis.is_some() || self.moods.desk.busy() {
-            self.now.error = chilpa_i18n::t("an analysis is already running");
-            return;
-        }
-        if !self.natives.is_native(ANALYZER) {
-            self.analysis_status = crate::AnalysisStatus {
-                mood_requested: true,
-                last: chilpa_i18n::t("Install and enable the Mood plugin first."),
-                ..Default::default()
-            };
-            return;
-        }
-        self.analysis_status = Default::default();
-        self.moods.desk.ask(&Library::default_path(), Scope::default());
-        self.advance_moods();
-    }
-
     /// Takes in what the pass said since the last look, and starts the next.
     pub(crate) fn advance_moods(&mut self) {
         let natives = &self.natives;
@@ -85,38 +65,11 @@ impl Chilpa {
         if said.began && self.preference(crate::infinite::KEY).is_none() {
             self.set_infinite(true);
         }
-        let status = &mut self.analysis_status;
         for event in said.events {
-            match &event {
-                Progress::Counted { total } => {
-                    (status.running, status.mood_requested) = (true, true);
-                    (status.done, status.total) = (0, *total);
-                }
-                Progress::Advanced { done, total, .. } => (status.done, status.total) = (*done, *total),
-                Progress::Done { failed, .. } | Progress::Away { failed, .. } => {
-                    status.failed += failed;
-                    status.mood_done = true;
-                }
-                _ => {}
+            // Of one that went on by itself, the page says it.
+            if let Progress::Failed { asked: true, reason, .. } = event {
+                self.now.error = chilpa_i18n::t_args("Mood analysis stopped: {}", &[&reason]);
             }
-            let Some(said) = chilpa_moods::line(&event) else { continue };
-            // Of one that went on by itself the line says it.
-            if matches!(event, Progress::Failed { asked: true, .. }) {
-                self.now.error = said.clone();
-            }
-            status.last = said;
-        }
-        if self.analysis.is_some() {
-            return;
-        }
-        match self.moods.desk.doing() {
-            Doing::Hearing => status.running = true,
-            Doing::Preparing { asked: true } => {
-                (status.running, status.mood_requested, status.mood_done) = (true, true, false);
-                (status.done, status.total) = (0, 0);
-                status.last = chilpa_i18n::t("Preparing Mood analysis");
-            }
-            Doing::Preparing { asked: false } | Doing::Nothing => status.running = false,
         }
     }
 }

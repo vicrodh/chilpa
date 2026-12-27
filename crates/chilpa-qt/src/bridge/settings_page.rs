@@ -367,11 +367,8 @@ impl qobject::SettingsPage {
             }
             // Any other button is the facade's; a new one needs nothing here.
             pressed => {
-                let was_running = app::with(|api| api.analysis_status().running);
                 let Some(said) = app::with(|api| api.maintain(pressed)) else { return };
                 self.as_mut().rust_mut().said = (!said.is_empty()).then(|| (pressed.into(), said));
-                let status = app::with(|api| api.analysis_status().clone());
-                if !was_running && status.running { self.as_mut().watch_analysis(); }
                 // The feature's own objects read again: a button can open one.
                 chilpa_qt_kit::bridge::prefs::changed();
                 if let Some(route) = app::with(|api| api.take_route_request()) {

@@ -833,9 +833,6 @@ msgstr "Analyse-overzicht"
 msgid "Analyze"
 msgstr "Analyseren"
 
-msgid "Analyze moods"
-msgstr "Stemmingen analyseren"
-
 msgid "Analyze the library"
 msgstr "De bibliotheek analyseren"
 
@@ -844,9 +841,6 @@ msgstr "Ook de nieuwe muziek analyseren?"
 
 msgid "Analyzing"
 msgstr "Bezig met analyseren"
-
-msgid "Analyzing Mood"
-msgstr "Stemming analyseren"
 
 msgid "Analyzing {} of {} tracks"
 msgstr "Analyseren: {} van {} nummers"
@@ -3397,9 +3391,6 @@ msgstr "Audioverwerking inschakelen; uitschakelen voor bypass"
 msgid "Enable lyrics"
 msgstr "Songteksten inschakelen"
 
-msgid "Enable the optional Mood plugin and manage its model download."
-msgstr "Schakel de optionele stemmingsplug-in in en beheer de download van het model."
-
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "Schakel {} in bij Instellingen › Muziekservers om dit album af te spelen."
 
@@ -3785,9 +3776,6 @@ msgstr "Op zoek naar nummers"
 
 msgid "Finish"
 msgstr "Voltooien"
-
-msgid "Finish or cancel the current analysis first."
-msgstr "Rond eerst de huidige analyse af of annuleer die."
 
 msgid "Finish pending saves before preparing a disc plan."
 msgstr ""
@@ -4625,9 +4613,6 @@ msgstr "Mood installeren"
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "Installeer en schakel een afspeellijstimporter in bij Instellingen → Plug-ins."
 
-msgid "Install and enable the Mood plugin first."
-msgstr "Installeer en schakel eerst de stemmingsplug-in in."
-
 msgid "Install beets"
 msgstr ""
 
@@ -5214,9 +5199,6 @@ msgstr "Luisterstatistieken"
 msgid "Listening time"
 msgstr "Luistertijd"
 
-msgid "Listens to local files in the background. Tags and infinite play use what it hears."
-msgstr "Luistert op de achtergrond naar lokale bestanden. Tags en oneindig afspelen gebruiken wat het hoort."
-
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "Lijsten en afspelen gebruiken de eigen tags van elk bestand. Uitgeschakeld blijft Chilpa de al geschreven sidecars lezen."
 
@@ -5676,9 +5658,6 @@ msgstr "Per maand"
 msgid "Mood"
 msgstr "Stemming"
 
-msgid "Mood analysis cancelled."
-msgstr "Stemmingsanalyse geannuleerd."
-
 msgid "Mood analysis stopped: {}"
 msgstr "Stemmingsanalyse gestopt: {}"
 
@@ -5688,14 +5667,8 @@ msgstr "Stemming klaar"
 msgid "Mood is installed but turned off. Turn it on to get mood suggestions."
 msgstr "Mood is geïnstalleerd maar uitgeschakeld. Zet het aan om suggesties voor sferen te krijgen."
 
-msgid "Mood is off. Enable it in Mood models."
-msgstr "Stemming staat uit. Schakel het in bij Stemmingsmodellen."
-
 msgid "Mood is on. Download its models and analyze your library to get suggestions."
 msgstr "Mood staat aan. Download de modellen en analyseer je bibliotheek om suggesties te krijgen."
-
-msgid "Mood models"
-msgstr "Stemmingsmodellen"
 
 msgid "Mood pending"
 msgstr "Stemming in afwachting"
@@ -5705,11 +5678,6 @@ msgstr "Stemming opgeslagen"
 
 msgid "Mood was turned off or removed."
 msgstr "De stemmingsplug-in is uitgeschakeld of verwijderd."
-
-msgid "Mood: {} track analyzed"
-msgid_plural "Mood: {} tracks analyzed"
-msgstr[0] "Stemming: {} nummer geanalyseerd"
-msgstr[1] "Stemming: {} nummers geanalyseerd"
 
 msgid "More"
 msgstr "Meer"
@@ -7455,9 +7423,6 @@ msgstr "Prelude"
 
 msgid "Prelude and fugue"
 msgstr "Prelude en fuga"
-
-msgid "Preparing Mood analysis"
-msgstr "Stemmingsanalyse voorbereiden"
 
 msgid "Preparing album covers"
 msgstr "Albumhoezen voorbereiden"
@@ -9777,14 +9742,14 @@ msgstr "De ISO blijft ongewijzigd. Ondersteunde metadata gaat in de XML; andere 
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "De ISO blijft ongewijzigd; velden zonder plek in de XML en hoezen gebruiken een sidecar."
 
-msgid "The Mood models are not downloaded. Download them in Mood models first."
-msgstr "De stemmingsmodellen zijn niet gedownload. Download ze eerst bij Stemmingsmodellen."
+msgid "The Mood models are not downloaded."
+msgstr ""
 
-msgid "The Mood models are not ready. Finish the download in Mood models first."
-msgstr "De stemmingsmodellen zijn niet gereed. Voltooi eerst de download bij Stemmingsmodellen."
+msgid "The Mood models are not ready."
+msgstr ""
 
-msgid "The Mood models are still downloading. Analyze again when they are ready."
-msgstr "De stemmingsmodellen worden nog gedownload. Analyseer opnieuw als ze klaar zijn."
+msgid "The Mood models are still downloading."
+msgstr ""
 
 msgid "The Mood models could not be downloaded: {}"
 msgstr "De stemmingsmodellen konden niet worden gedownload: {}"
@@ -14479,11 +14444,6 @@ msgid "{} track"
 msgid_plural "{} tracks"
 msgstr[0] "{} nummer"
 msgstr[1] "{} nummers"
-
-msgid "{} track cannot be reached now. Moods goes on when it is."
-msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
-msgstr[0] "{} nummer is nu niet bereikbaar. De stemmingsanalyse gaat verder zodra dat wel zo is."
-msgstr[1] "{} nummers zijn nu niet bereikbaar. De stemmingsanalyse gaat verder zodra dat wel zo is."
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."

@@ -833,9 +833,6 @@ msgstr ""
 msgid "Analyze"
 msgstr ""
 
-msgid "Analyze moods"
-msgstr ""
-
 msgid "Analyze the library"
 msgstr ""
 
@@ -843,9 +840,6 @@ msgid "Analyze the new music too?"
 msgstr ""
 
 msgid "Analyzing"
-msgstr ""
-
-msgid "Analyzing Mood"
 msgstr ""
 
 msgid "Analyzing {} of {} tracks"
@@ -3397,9 +3391,6 @@ msgstr "Enable audio processing; turn off for bypass"
 msgid "Enable lyrics"
 msgstr ""
 
-msgid "Enable the optional Mood plugin and manage its model download."
-msgstr ""
-
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "Enable {} in Settings › Music servers to play this record."
 
@@ -3784,9 +3775,6 @@ msgid "Finding songs"
 msgstr ""
 
 msgid "Finish"
-msgstr ""
-
-msgid "Finish or cancel the current analysis first."
 msgstr ""
 
 msgid "Finish pending saves before preparing a disc plan."
@@ -4625,9 +4613,6 @@ msgstr ""
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "Install and enable a playlist importer in Settings → Plugins."
 
-msgid "Install and enable the Mood plugin first."
-msgstr ""
-
 msgid "Install beets"
 msgstr ""
 
@@ -5214,9 +5199,6 @@ msgstr ""
 msgid "Listening time"
 msgstr ""
 
-msgid "Listens to local files in the background. Tags and infinite play use what it hears."
-msgstr ""
-
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr ""
 
@@ -5676,9 +5658,6 @@ msgstr ""
 msgid "Mood"
 msgstr ""
 
-msgid "Mood analysis cancelled."
-msgstr ""
-
 msgid "Mood analysis stopped: {}"
 msgstr ""
 
@@ -5688,13 +5667,7 @@ msgstr ""
 msgid "Mood is installed but turned off. Turn it on to get mood suggestions."
 msgstr ""
 
-msgid "Mood is off. Enable it in Mood models."
-msgstr ""
-
 msgid "Mood is on. Download its models and analyze your library to get suggestions."
-msgstr ""
-
-msgid "Mood models"
 msgstr ""
 
 msgid "Mood pending"
@@ -5705,11 +5678,6 @@ msgstr ""
 
 msgid "Mood was turned off or removed."
 msgstr ""
-
-msgid "Mood: {} track analyzed"
-msgid_plural "Mood: {} tracks analyzed"
-msgstr[0] ""
-msgstr[1] ""
 
 msgid "More"
 msgstr ""
@@ -7454,9 +7422,6 @@ msgid "Prelude"
 msgstr ""
 
 msgid "Prelude and fugue"
-msgstr ""
-
-msgid "Preparing Mood analysis"
 msgstr ""
 
 msgid "Preparing album covers"
@@ -9777,13 +9742,13 @@ msgstr ""
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr ""
 
-msgid "The Mood models are not downloaded. Download them in Mood models first."
+msgid "The Mood models are not downloaded."
 msgstr ""
 
-msgid "The Mood models are not ready. Finish the download in Mood models first."
+msgid "The Mood models are not ready."
 msgstr ""
 
-msgid "The Mood models are still downloading. Analyze again when they are ready."
+msgid "The Mood models are still downloading."
 msgstr ""
 
 msgid "The Mood models could not be downloaded: {}"
@@ -14477,11 +14442,6 @@ msgstr ""
 
 msgid "{} track"
 msgid_plural "{} tracks"
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "{} track cannot be reached now. Moods goes on when it is."
-msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
 msgstr[0] ""
 msgstr[1] ""
 

@@ -839,9 +839,6 @@ msgstr "分析清單"
 msgid "Analyze"
 msgstr "分析"
 
-msgid "Analyze moods"
-msgstr "分析心情"
-
 msgid "Analyze the library"
 msgstr "分析音樂庫"
 
@@ -850,9 +847,6 @@ msgstr "也要分析新音樂嗎？"
 
 msgid "Analyzing"
 msgstr "分析中"
-
-msgid "Analyzing Mood"
-msgstr "分析心情中"
 
 msgid "Analyzing {} of {} tracks"
 msgstr "正在分析第 {} 首曲目，全部有 {} 首"
@@ -3402,9 +3396,6 @@ msgstr "啟用音訊處理；關閉以略過"
 msgid "Enable lyrics"
 msgstr "啟用歌詞"
 
-msgid "Enable the optional Mood plugin and manage its model download."
-msgstr "啟用選用的「心情」外掛並管理其模型下載。"
-
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "請在「設定 › 音樂伺服器」中啟用 {} 以播放此項目。"
 
@@ -3789,9 +3780,6 @@ msgstr "正在尋找歌曲"
 
 msgid "Finish"
 msgstr "完成"
-
-msgid "Finish or cancel the current analysis first."
-msgstr "請先完成或取消目前的分析。"
 
 msgid "Finish pending saves before preparing a disc plan."
 msgstr "準備碟片編排前，請先完成待處理的儲存作業。"
@@ -4625,9 +4613,6 @@ msgstr "安裝 Mood"
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "請在「設定 → 外掛」中安裝並啟用播放清單匯入器。"
 
-msgid "Install and enable the Mood plugin first."
-msgstr "請先安裝並啟用「心情」外掛。"
-
 msgid "Install beets"
 msgstr "安裝 beets"
 
@@ -5212,9 +5197,6 @@ msgstr "聆聽統計"
 msgid "Listening time"
 msgstr "聆聽時間"
 
-msgid "Listens to local files in the background. Tags and infinite play use what it hears."
-msgstr "在背景聆聽本機檔案。標籤與無限播放會使用分析結果。"
-
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "清單與播放使用每個檔案本身的標籤。關閉時，Chilpa 會繼續讀取已寫入的附屬檔案。"
 
@@ -5674,9 +5656,6 @@ msgstr "按月"
 msgid "Mood"
 msgstr "心情"
 
-msgid "Mood analysis cancelled."
-msgstr "心情分析已取消。"
-
 msgid "Mood analysis stopped: {}"
 msgstr "心情分析已停止：{}"
 
@@ -5686,14 +5665,8 @@ msgstr "心情分析完成"
 msgid "Mood is installed but turned off. Turn it on to get mood suggestions."
 msgstr "Mood 已安裝但目前關閉。開啟後即可取得心情建議。"
 
-msgid "Mood is off. Enable it in Mood models."
-msgstr "心情功能已關閉。請在「心情模型」中啟用。"
-
 msgid "Mood is on. Download its models and analyze your library to get suggestions."
 msgstr "Mood 已開啟。下載其模型並分析你的資料庫，即可取得建議。"
-
-msgid "Mood models"
-msgstr "心情模型"
 
 msgid "Mood pending"
 msgstr "心情分析待處理"
@@ -5703,10 +5676,6 @@ msgstr "心情分析已儲存"
 
 msgid "Mood was turned off or removed."
 msgstr "「心情」外掛已停用或移除。"
-
-msgid "Mood: {} track analyzed"
-msgid_plural "Mood: {} tracks analyzed"
-msgstr[0] "心情：已分析 {} 首曲目"
 
 msgid "More"
 msgstr "更多"
@@ -7451,9 +7420,6 @@ msgstr "前奏曲"
 
 msgid "Prelude and fugue"
 msgstr "前奏曲與賦格"
-
-msgid "Preparing Mood analysis"
-msgstr "正在準備心情分析"
 
 msgid "Preparing album covers"
 msgstr "正在準備專輯封面"
@@ -9763,14 +9729,14 @@ msgstr "ISO 保持不變。支援的中繼資料會寫入 XML；其他欄位與�
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "ISO 保持不變；在 XML 中無位置的欄位與封面圖會使用附屬檔案。"
 
-msgid "The Mood models are not downloaded. Download them in Mood models first."
-msgstr "尚未下載心情模型。請先在「心情模型」中下載。"
+msgid "The Mood models are not downloaded."
+msgstr ""
 
-msgid "The Mood models are not ready. Finish the download in Mood models first."
-msgstr "心情模型尚未就緒。請先在「心情模型」中完成下載。"
+msgid "The Mood models are not ready."
+msgstr ""
 
-msgid "The Mood models are still downloading. Analyze again when they are ready."
-msgstr "心情模型仍在下載中。就緒後請再分析一次。"
+msgid "The Mood models are still downloading."
+msgstr ""
 
 msgid "The Mood models could not be downloaded: {}"
 msgstr "無法下載心情模型：{}"
@@ -14395,10 +14361,6 @@ msgstr "輸入 {} token · 輸出 {} · {}"
 msgid "{} track"
 msgid_plural "{} tracks"
 msgstr[0] "{} 首曲目"
-
-msgid "{} track cannot be reached now. Moods goes on when it is."
-msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
-msgstr[0] "目前無法存取 {} 首曲目。可以存取後會繼續分析心情。"
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."

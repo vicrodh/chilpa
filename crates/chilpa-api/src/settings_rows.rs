@@ -546,25 +546,11 @@ impl Chilpa {
                 } else if let Some((done, total)) = status.pictures {
                     row.description = chilpa_i18n::t_args("Looking for pictures of people: {} of {}", &[&done.to_string(), &total.to_string()]);
                     if total > 0 { row.value = (done as f64 / total as f64).to_string(); }
-                } else if status.mood_done {
-                    row.description = status.last;
                 } else if status.analyzed + status.without_pulse + status.failed > 0 {
                     let (analyzed, quiet, failed) = (status.analyzed.to_string(), status.without_pulse.to_string(), status.failed.to_string());
                     row.description = chilpa_i18n::t_args("{} analyzed, {} without pulse, {} unreadable", &[&analyzed, &quiet, &failed]);
                 } else {
                     row.description = format!("{} {}", row.description, chilpa_i18n::t("It also looks for missing pictures of artists, composers and musicians."));
-                }
-            }
-            "library.mood.generate" => {
-                let status = self.analysis_status().clone();
-                row.action = if status.running && status.mood_requested { chilpa_i18n::t("Cancel") } else { chilpa_i18n::t("Analyze") };
-                if status.mood_requested && !status.last.is_empty() {
-                    row.description = status.last;
-                } else if status.running {
-                    row.description = chilpa_i18n::t("Finish or cancel the current analysis first.");
-                }
-                if status.running && status.total > 0 {
-                    row.value = (status.done as f64 / status.total as f64).to_string();
                 }
             }
             key => {

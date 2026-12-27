@@ -833,9 +833,6 @@ msgstr "Inventaire des analyses"
 msgid "Analyze"
 msgstr "Analyser"
 
-msgid "Analyze moods"
-msgstr "Analyser les humeurs"
-
 msgid "Analyze the library"
 msgstr "Analyser la bibliothèque"
 
@@ -844,9 +841,6 @@ msgstr "Analyser aussi la nouvelle musique ?"
 
 msgid "Analyzing"
 msgstr "Analyse en cours"
-
-msgid "Analyzing Mood"
-msgstr "Analyse de l'humeur"
 
 msgid "Analyzing {} of {} tracks"
 msgstr "Analyse des pistes : {} sur {}"
@@ -3397,9 +3391,6 @@ msgstr "Active le traitement audio ; désactivez-le pour passer en bypass"
 msgid "Enable lyrics"
 msgstr "Activer les paroles"
 
-msgid "Enable the optional Mood plugin and manage its model download."
-msgstr "Active le plugin facultatif Humeur et gère le téléchargement de son modèle."
-
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "Activez {} dans Paramètres › Serveurs de musique pour lire ce disque."
 
@@ -3785,9 +3776,6 @@ msgstr "Recherche de morceaux"
 
 msgid "Finish"
 msgstr "Terminer"
-
-msgid "Finish or cancel the current analysis first."
-msgstr "Terminez ou annulez d'abord l'analyse en cours."
 
 msgid "Finish pending saves before preparing a disc plan."
 msgstr ""
@@ -4625,9 +4613,6 @@ msgstr "Installer Mood"
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "Installez et activez un importateur de playlists dans Paramètres → Plugins."
 
-msgid "Install and enable the Mood plugin first."
-msgstr "Installez et activez d'abord le plugin Humeur."
-
 msgid "Install beets"
 msgstr ""
 
@@ -5214,9 +5199,6 @@ msgstr "Statistiques d'écoute"
 msgid "Listening time"
 msgstr "Temps d'écoute"
 
-msgid "Listens to local files in the background. Tags and infinite play use what it hears."
-msgstr "Écoute les fichiers locaux en arrière-plan. Les tags et la lecture infinie utilisent ce qu'il entend."
-
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "Les listes et la lecture utilisent les étiquettes propres à chaque fichier. Désactivé, Chilpa continue de lire les fichiers annexes déjà écrits."
 
@@ -5676,9 +5658,6 @@ msgstr "Par mois"
 msgid "Mood"
 msgstr "Humeur"
 
-msgid "Mood analysis cancelled."
-msgstr "Analyse de l'humeur annulée."
-
 msgid "Mood analysis stopped: {}"
 msgstr "Analyse de l'humeur arrêtée : {}"
 
@@ -5688,14 +5667,8 @@ msgstr "Humeur terminée"
 msgid "Mood is installed but turned off. Turn it on to get mood suggestions."
 msgstr "Mood est installé mais désactivé. Activez-le pour recevoir des suggestions d’ambiance."
 
-msgid "Mood is off. Enable it in Mood models."
-msgstr "L'humeur est désactivée. Activez-la dans Modèles d'humeur."
-
 msgid "Mood is on. Download its models and analyze your library to get suggestions."
 msgstr "Mood est activé. Téléchargez ses modèles et analysez votre bibliothèque pour recevoir des suggestions."
-
-msgid "Mood models"
-msgstr "Modèles d'humeur"
 
 msgid "Mood pending"
 msgstr "Humeur en attente"
@@ -5705,11 +5678,6 @@ msgstr "Humeur enregistrée"
 
 msgid "Mood was turned off or removed."
 msgstr "Le plugin Humeur a été désactivé ou supprimé."
-
-msgid "Mood: {} track analyzed"
-msgid_plural "Mood: {} tracks analyzed"
-msgstr[0] "Humeur : {} titre analysé"
-msgstr[1] "Humeur : {} titres analysés"
 
 msgid "More"
 msgstr "Plus"
@@ -7455,9 +7423,6 @@ msgstr "Prélude"
 
 msgid "Prelude and fugue"
 msgstr "Prélude et fugue"
-
-msgid "Preparing Mood analysis"
-msgstr "Préparation de l'analyse d'humeur"
 
 msgid "Preparing album covers"
 msgstr "Préparation des pochettes d’album"
@@ -9777,14 +9742,14 @@ msgstr "L'ISO reste intact. Les métadonnées prises en charge vont dans le XML�
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "L'ISO reste intact ; les champs sans emplacement dans le XML et la pochette passent par un fichier annexe."
 
-msgid "The Mood models are not downloaded. Download them in Mood models first."
-msgstr "Les modèles d'humeur ne sont pas téléchargés. Téléchargez-les d'abord dans Modèles d'humeur."
+msgid "The Mood models are not downloaded."
+msgstr ""
 
-msgid "The Mood models are not ready. Finish the download in Mood models first."
-msgstr "Les modèles d'humeur ne sont pas prêts. Terminez d'abord le téléchargement dans Modèles d'humeur."
+msgid "The Mood models are not ready."
+msgstr ""
 
-msgid "The Mood models are still downloading. Analyze again when they are ready."
-msgstr "Les modèles d'humeur sont encore en cours de téléchargement. Relancez l'analyse quand ils seront prêts."
+msgid "The Mood models are still downloading."
+msgstr ""
 
 msgid "The Mood models could not be downloaded: {}"
 msgstr "Impossible de télécharger les modèles d'humeur : {}"
@@ -14479,11 +14444,6 @@ msgid "{} track"
 msgid_plural "{} tracks"
 msgstr[0] "{} piste"
 msgstr[1] "{} pistes"
-
-msgid "{} track cannot be reached now. Moods goes on when it is."
-msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
-msgstr[0] "{} titre est inaccessible pour le moment. L'analyse de l'humeur reprendra dès qu'il sera accessible."
-msgstr[1] "{} titres sont inaccessibles pour le moment. L'analyse de l'humeur reprendra dès qu'ils seront accessibles."
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."

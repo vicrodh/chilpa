@@ -17,7 +17,6 @@ mod face;
 #[cfg(test)]
 mod fixtures;
 mod host;
-mod line;
 mod pace;
 mod prefs;
 mod run;
@@ -29,7 +28,6 @@ mod work;
 pub use editor::Editor;
 pub use face::Face;
 pub use host::{bytes_under, Fault, Host, Installed};
-pub use line::line;
 pub use pace::Meter;
 pub use prefs::{Prefs, Speed, Store, Tracks, ON, SPEED, SUGGEST_TAGS, TRACKS};
 pub use run::{Moods, Said};
