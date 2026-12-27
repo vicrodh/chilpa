@@ -592,6 +592,7 @@ dependencies = [
  "chilpa-output-routing",
  "chilpa-playlist-files",
  "chilpa-plugin",
+ "chilpa-plugin-catalogs",
  "chilpa-plugin-center",
  "chilpa-portraits",
  "chilpa-repertoire",
@@ -1046,6 +1047,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-moods"
+version = "0.1.6"
+dependencies = [
+ "chilpa-plugin",
+ "serde_json",
+]
+
+[[package]]
 name = "chilpa-motion-covers"
 version = "0.1.6"
 dependencies = [
@@ -1131,6 +1140,20 @@ name = "chilpa-plugin-api"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "chilpa-plugin-catalogs"
+version = "0.1.6"
+dependencies = [
+ "chilpa-core",
+ "chilpa-plugin",
+ "rand 0.10.3",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tiny_http",
+ "url",
 ]
 
 [[package]]

@@ -218,7 +218,7 @@ mod tests {
         inbox.automatic = true;
         inbox.notices.push(Notice {id:"app.test.one".into(),repository:"native".into(),name:"One".into(),version:"2.0.0".into(),adapter:"native".into(),phase:"available".into(),message:String::new(),read:false,requested:false,third_party:false});
         let host = Arc::new(Mutex::new(Plugins::new(root.clone()).unwrap()));
-        let repositories = PluginRepositories::load(root.join(".repositories")).unwrap();
+        let repositories = crate::plugins::catalogs(&root).unwrap();
         let active = AtomicBool::new(true);
         assert!(inbox.apply(&root, &host, &repositories, &active, &mut json!({}), &mut Vec::new()).unwrap());
         assert_eq!(inbox.notices[0].phase, "deferred");

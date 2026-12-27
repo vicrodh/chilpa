@@ -1,0 +1,20 @@
+[package]
+name = "chilpa-plugin-catalogs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# What a catalog says of a plugin, and a package checked against it.
+chilpa-plugin.workspace = true
+# The requests, under the listener's network settings.
+chilpa-core.workspace = true
+rand = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+url = "2"
+
+[dev-dependencies]
+tiny_http = "0.12"

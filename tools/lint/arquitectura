@@ -69,6 +69,9 @@ ALLOWED = {
     # Lo que enseña el gestor de plugins y cómo se le pregunta a uno que espera.
     # No conoce plugins ni host.
     "chilpa-plugin-center": set(),
+    # The catalogs of plugins the listener has, what each offers and a package
+    # brought from one. It installs nothing and knows no host.
+    "chilpa-plugin-catalogs": {"chilpa-core", "chilpa-plugin"},
     # Cada cuánto se le dice a la ventana que cambió lo de las fuentes.
     "chilpa-revisions": set(),
     # Dónde se guarda un secreto sin dejarlo en claro. No depende de nadie:
@@ -90,6 +93,11 @@ ALLOWED = {
     # Who is in a record, its label and the sites that write about it. It
     # reads the library it is handed and asks nothing of the network.
     "chilpa-album-details": {"chilpa-library"},
+    # Having Moods on: what the listener chose, the way from off to on, when a
+    # pass over the library begins and what the window shows of it all. The
+    # plugin system and the preferences are lent to it through traits; of
+    # plugins it knows what a manifest asks for and a catalog says.
+    "chilpa-moods": {"chilpa-plugin"},
     # The picture behind a person's page: whose it is, the answers kept and
     # the queue. The network, the pictures and the policy are lent to it.
     "chilpa-backdrops": {"chilpa-meta"},
@@ -195,7 +203,7 @@ ALLOWED = {
     # stopped at the return address. The facade runs it; nothing links it.
     "chilpa-web-sign-in": set(),
     "chilpa-core": {"chilpa-models", "chilpa-audio", "chilpa-tags", "chilpa-library", "chilpa-analysis", "chilpa-decode", "chilpa-stream", "chilpa-dsd", "chilpa-sacd", "chilpa-cd", "chilpa-alsa", "chilpa-pipewire", "chilpa-pulse", "chilpa-jack", "chilpa-coreaudio", "chilpa-wasapi", "chilpa-asio"},
-    "chilpa-api": {"chilpa-infinite", "chilpa-sonic", "chilpa-motion-covers", "chilpa-metadata-form", "chilpa-artist-notes", "chilpa-portraits", "chilpa-label-logos", "chilpa-cover-maker", "chilpa-kept-art", "chilpa-backdrops", "chilpa-sync", "chilpa-smart-lists", "chilpa-playlist-files", "chilpa-mixtapes", "chilpa-sidebar", "chilpa-device-sources", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-output-routing", "chilpa-cast", "chilpa-models", "chilpa-diagnostics", "chilpa-genres", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-plugin-center", "chilpa-revisions", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-repertoire", "chilpa-album-details", "chilpa-discord", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
+    "chilpa-api": {"chilpa-infinite", "chilpa-sonic", "chilpa-motion-covers", "chilpa-metadata-form", "chilpa-artist-notes", "chilpa-portraits", "chilpa-label-logos", "chilpa-cover-maker", "chilpa-kept-art", "chilpa-backdrops", "chilpa-sync", "chilpa-smart-lists", "chilpa-playlist-files", "chilpa-mixtapes", "chilpa-sidebar", "chilpa-device-sources", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-output-routing", "chilpa-cast", "chilpa-models", "chilpa-diagnostics", "chilpa-genres", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-plugin-catalogs", "chilpa-plugin-center", "chilpa-revisions", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-repertoire", "chilpa-album-details", "chilpa-discord", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
     # El shell solo ve la fachada. Nunca el core ni los modelos.
     "chilpa-qt": {"chilpa-qt-motion-covers", "chilpa-qt-backdrops", "chilpa-qt-cover-maker", "chilpa-qt-repertoire", "chilpa-qt-details", "chilpa-qt-queues", "chilpa-qt-blacklist", "chilpa-qt-smart-lists", "chilpa-qt-drag", "chilpa-qt-pages", "chilpa-api", "chilpa-qt-kit", "chilpa-qt-sources", "chilpa-qt-discovery", "chilpa-qt-controls", "chilpa-qt-lyrics", "chilpa-qt-metadata", "chilpa-qt-gallery", "chilpa-qt-folders", "chilpa-qt-ambient", "chilpa-qt-mini", "chilpa-qt-dsp", "chilpa-qt-immersive", "chilpa-qt-waveform", "chilpa-qt-player", "chilpa-qt-artwork", "chilpa-qt-about", "chilpa-qt-stats", "chilpa-qt-tags", "chilpa-qt-slop-lists", "chilpa-qt-graphics", "chilpa-qt-link", "chilpa-qt-query", "chilpa-qt-wizard", "chilpa-qt-playlists", "chilpa-qt-devices", "chilpa-qt-offline", "chilpa-qt-server-playback", "chilpa-qt-servers", "chilpa-qt-themes"},
     # La segunda mitad del shell: lo que traen los sources, como su propio
