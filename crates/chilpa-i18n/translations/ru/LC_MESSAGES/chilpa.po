@@ -6619,6 +6619,9 @@ msgstr "октября"
 msgid "Off"
 msgstr "Выкл."
 
+msgid "Off in Settings › Moods"
+msgstr ""
+
 msgid "Offline"
 msgstr "Не в сети"
 

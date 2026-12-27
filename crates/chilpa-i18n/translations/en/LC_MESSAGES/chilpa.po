@@ -6608,6 +6608,9 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
+msgid "Off in Settings › Moods"
+msgstr ""
+
 msgid "Offline"
 msgstr ""
 

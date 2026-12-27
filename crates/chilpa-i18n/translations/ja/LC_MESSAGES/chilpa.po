@@ -6597,6 +6597,9 @@ msgstr "10月"
 msgid "Off"
 msgstr "オフ"
 
+msgid "Off in Settings › Moods"
+msgstr ""
+
 msgid "Offline"
 msgstr "オフライン"
 

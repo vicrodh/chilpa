@@ -6608,6 +6608,9 @@ msgstr "oktober"
 msgid "Off"
 msgstr "Uit"
 
+msgid "Off in Settings › Moods"
+msgstr ""
+
 msgid "Offline"
 msgstr "Offline"
 

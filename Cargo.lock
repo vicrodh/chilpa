@@ -587,6 +587,7 @@ dependencies = [
  "chilpa-metadata-form",
  "chilpa-mixtapes",
  "chilpa-models",
+ "chilpa-moods",
  "chilpa-motion-covers",
  "chilpa-mpris",
  "chilpa-output-routing",

@@ -6608,6 +6608,9 @@ msgstr "outubro"
 msgid "Off"
 msgstr "Desativado"
 
+msgid "Off in Settings › Moods"
+msgstr ""
+
 msgid "Offline"
 msgstr "Offline"
 

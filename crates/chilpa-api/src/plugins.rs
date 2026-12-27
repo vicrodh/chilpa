@@ -15,6 +15,7 @@ use crate::approvals::Approvals;
 use chilpa_plugin::{Host, HostServices, Limits, Level, Registry, Services};
 use chilpa_auth::Auth;
 use chilpa_secrets::{BackendKind, SecretBox};
+use chilpa_library::store::sonic::ANALYZER;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -317,6 +318,8 @@ pub struct Plugins {
     /// is only good for the epoch it was given in.
     epochs: BTreeMap<String, u64>,
     playlist_reads: BTreeMap<String, (u64, std::time::Instant, bool)>,
+    /// Whether the listener wants Moods, which taking its plugin back changes.
+    pub(crate) moods: Option<Arc<chilpa_moods::Will>>,
 }
 
 /// The plugin catalogs of the plugins folder `root`. This crate's tests are
@@ -345,9 +348,11 @@ impl Plugins {
         let approvals = Approvals::load(&root);
         let private = secrets.clone().map(|secrets| Arc::new(chilpa_secrets::PrivateStore::new(root.join(".worker-private"), secrets)));
         let (worker_launcher, compatibility_unavailable) = crate::plugin_runtimes::compatibility(&root.join(".runtime"));
+        let natives: Arc<crate::natives::Natives> = Arc::default();
+        if crate::mood::turned_off() { natives.hold(ANALYZER); }
         Some(Self { host, registry: Registry::new(), services, approvals, secrets, root, private, worker_launcher, compatibility_unavailable,
             layouts: BTreeMap::new(), network_requests: Arc::new(Mutex::new(BTreeMap::new())),
-            natives: Arc::default(), revived: BTreeMap::new(), epochs: BTreeMap::new(), playlist_reads: BTreeMap::new() })
+            natives, revived: BTreeMap::new(), epochs: BTreeMap::new(), playlist_reads: BTreeMap::new(), moods: None })
     }
 
     /// The application supplies a packaged, isolated runtime. Package
@@ -362,6 +367,12 @@ impl Plugins {
     pub(crate) fn reload_one(&mut self, id: &str) {
         if valid_id(id) { self.natives.stop(id); self.load_one(&self.root.join(id)); self.remember_auth(); }
     }
+    /// The same for one that failed before, whatever it failed at.
+    pub(crate) fn start_again(&mut self, id: &str) {
+        self.registry.reactivate(id);
+        self.reload_one(id);
+    }
+    pub(crate) fn covers(&self, manifest: &chilpa_plugin::Manifest) -> bool { self.approvals.covers(manifest) }
     pub(crate) fn stop_for_update(&mut self, id: &str) {
         self.natives.stop(id);
         self.registry.remove(id);
@@ -428,6 +439,7 @@ impl Plugins {
         // A plugin that does not start still has its place in a report, with
         // why. Its id is its folder's name.
         let id = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        if self.natives.holds(&id) { return; }
         if let chilpa_plugin::State::Quarantined { reason } | chilpa_plugin::State::Unavailable { reason } = self.registry.state(&id) {
             chilpa_diagnostics::failures::told(&id, "plugin.load", "not_started", &reason);
         }
@@ -438,21 +450,27 @@ impl Plugins {
             Ok(m) => m,
             // A folder with no manifest is not a broken plugin: it is not a
             // plugin. It is walked past without noting anything.
-            Err(_) => return,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+            Err(error) => return self.registry.unreadable(dir, &error.to_string()),
         };
-        if let Some(id) = serde_json::from_str::<serde_json::Value>(&manifest).ok().and_then(|value| value["id"].as_str().filter(|id| valid_id(id)).map(str::to_string)) {
-            let version = serde_json::from_str::<serde_json::Value>(&manifest).ok().and_then(|value| value["version"].as_str().map(str::to_string)).unwrap_or_default();
-            chilpa_diagnostics::plugins::starting(&id, &version);
-            self.layouts.insert(id.clone(), crate::source_layout::Layout::load(&self.root, &id));
-            *self.epochs.entry(id).or_default() += 1;
+        let said = serde_json::from_str::<serde_json::Value>(&manifest).unwrap_or_default();
+        let named = said["id"].as_str().unwrap_or_default().to_string();
+        // Without a name of its own to be listed and removed by, it has its folder's.
+        if named.is_empty() {
+            return self.registry.unreadable(dir, &chilpa_plugin::Manifest::parse(&manifest).err().map(|error| error.to_string()).unwrap_or_default());
         }
-        let runtime = serde_json::from_str::<serde_json::Value>(&manifest).ok().map(|value| value["runtime"].clone());
-        if runtime.as_ref().is_some_and(|runtime| runtime == "process") {
+        if valid_id(&named) {
+            chilpa_diagnostics::plugins::starting(&named, said["version"].as_str().unwrap_or_default());
+            self.layouts.insert(named.clone(), crate::source_layout::Layout::load(&self.root, &named));
+            *self.epochs.entry(named).or_default() += 1;
+        }
+        let runtime = &said["runtime"];
+        if runtime == "process" {
             let approvals = &self.approvals;
             crate::natives::install(&mut self.registry, &manifest, dir, &self.natives, |manifest| approvals.covers(manifest));
             return;
         }
-        if runtime.is_some_and(|runtime| runtime == "bridge") {
+        if runtime == "bridge" {
             let approvals = &self.approvals;
             crate::worker_install::install(&mut self.registry, &manifest, dir, self.worker_launcher.as_ref(), self.private.as_ref(),
                 self.network_requests.clone(),
@@ -615,6 +633,8 @@ impl Plugins {
     }
 
     pub(crate) fn update_healthy(&self, id: &str, was_enabled: bool) -> bool {
+        // One that is held is not to start: that it does not is no fault.
+        if self.natives.holds(id) && self.enabled(id) { return true; }
         self.list().iter().any(|plugin| plugin.id == id && plugin.problem.is_empty()
             && if was_enabled { plugin.state == "fine" } else { plugin.state == "awaiting approval" })
     }
@@ -644,6 +664,7 @@ impl Plugins {
     /// Withdraws the approval. The plugin stops loading and what it asks
     /// for is put to the user again.
     pub fn revoke(&mut self, id: &str) -> Result<(), String> {
+        if let Some(moods) = self.moods.as_ref().filter(|_| id == ANALYZER) { moods.take_back(); }
         self.approvals.revoke(id).map_err(|e| e.to_string())
     }
 
@@ -878,9 +899,17 @@ impl Chilpa {
     /// A sandbox for the plugins folder, sharing its process plugins with
     /// the facade so they are reached without its lock.
     fn new_host(&mut self) -> Option<Arc<Mutex<Plugins>>> {
-        let plugins = Plugins::new(Self::plugins_dir())?;
+        Some(self.lend(Plugins::new(Self::plugins_dir())?))
+    }
+
+    /// Shares the process plugins of `plugins` with the facade, and the whole
+    /// of it with Moods.
+    pub(crate) fn lend(&mut self, mut plugins: Plugins) -> Arc<Mutex<Plugins>> {
         self.natives = plugins.natives.clone();
-        Some(Arc::new(Mutex::new(plugins)))
+        plugins.moods = Some(self.moods.will().clone());
+        let plugins = Arc::new(Mutex::new(plugins));
+        self.mood_system.attach(plugins.clone());
+        plugins
     }
 
     /// A process plugin's channel, outside the sandbox lock: any thread can
@@ -974,6 +1003,7 @@ impl Chilpa {
         p.forget();
         let count = p.load_all();
         drop(p);
+        self.moods.plugin_changed();
         self.invalidate_source_menus();
         count
     }
