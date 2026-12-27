@@ -4,8 +4,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
-msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use up to 512 MB on disk. Off by default."
-msgstr "Если в папке или на сервере альбома есть анимированная обложка, она движется на его странице. В первый раз Chilpa готовит её в фоне, и это может занять некоторое время. Все вместе они занимают до 512 МБ на диске. По умолчанию выключено."
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
+msgstr "Если в папке или на сервере альбома есть анимированная обложка, она движется на его странице. В первый раз Chilpa готовит её в фоне, и это может занять некоторое время. Все вместе они занимают около 512 МБ на диске. По умолчанию выключено."
 
 msgid "Animated covers"
 msgstr "Анимированные обложки"

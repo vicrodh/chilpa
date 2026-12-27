@@ -1,5 +1,5 @@
 //! An animated picture into the frames that will be drawn.
-use crate::{count::count, GoOn, MAX_EDGE, MAX_FRAMES, MAX_PIXELS};
+use crate::{count::sound, GoOn, MAX_EDGE, MAX_FRAMES, MAX_PIXELS};
 use image::codecs::{gif::GifDecoder, webp::WebPDecoder};
 use image::{imageops, AnimationDecoder, Frames, ImageDecoder, Limits, RgbaImage};
 use std::io::{Cursor, Error, ErrorKind, Result, Write};
@@ -21,13 +21,13 @@ pub(crate) struct Moves {
 /// pixels, three bytes each, and fewer when so many frames would not fit in
 /// `room`. `None` when it does not move or is past a limit,
 /// and then what was written is of no use; an error when it was left halfway.
-pub(crate) fn convert(bytes: &[u8], side: u32, room: u64, out: &mut dyn Write, go_on: GoOn) -> Result<Option<Moves>> {
-    let Some(count) = count(bytes).filter(|count| (2..=MAX_FRAMES).contains(count)) else { return Ok(None) };
+pub(crate) fn convert(bytes: Vec<u8>, side: u32, room: u64, out: &mut dyn Write, go_on: GoOn) -> Result<Option<Moves>> {
+    let Some((bytes, count)) = sound(bytes).filter(|(_, count)| (2..=MAX_FRAMES).contains(count)) else { return Ok(None) };
     let side = side.min((room / 3 / count as u64).isqrt().min(MAX_EDGE.into()) as u32);
     if side == 0 {
         return Ok(None);
     }
-    let Some(mut frames) = guarded(|| frames(bytes)).flatten() else { return Ok(None) };
+    let Some(mut frames) = guarded(|| frames(&bytes)).flatten() else { return Ok(None) };
     let mut made = Moves { side: 0, delays: Vec::new() };
     let (mut pixels, mut written) = (0u64, 0u64);
     loop {

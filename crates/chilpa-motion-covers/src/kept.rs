@@ -20,8 +20,8 @@ pub struct Kept {
 }
 
 impl Kept {
-    /// At most `cap` bytes stay in `folder`, and those of one more cover
-    /// while it is being made.
+    /// About `cap` bytes stay in `folder`: room is made for each before it is
+    /// kept, and the ones being made at that moment do not count.
     pub fn new(folder: PathBuf, cap: u64) -> Self {
         Self { folder, cap }
     }
@@ -32,9 +32,10 @@ impl Kept {
     pub fn strip(&self, source: &Path, side: u32, go_on: GoOn) -> Option<Strip> {
         // Asked before opening: opening a pipe waits for somebody to write.
         let about = std::fs::metadata(source).ok()?;
-        if !about.is_file() || about.len() > MAX_FILE || !(1..=MAX_SIDE).contains(&side) {
+        if !about.is_file() || about.len() > MAX_FILE || side == 0 {
             return None;
         }
+        let side = side.min(MAX_SIDE);
         let place = self.folder.join(name(source, &about, side));
         if let Some(said) = strip::open(&place) {
             // The time says when it was last shown; the oldest go first.
@@ -45,7 +46,7 @@ impl Kept {
         std::fs::create_dir_all(&self.folder).ok()?;
         let mut making = tempfile::Builder::new().prefix(MAKING).tempfile_in(&self.folder).ok()?;
         let mut out = BufWriter::new(making.as_file_mut());
-        let made = convert(&bytes, side, MAX_STRIP.min(self.cap), &mut out, go_on).ok()?;
+        let made = convert(bytes, side, MAX_STRIP.min(self.cap), &mut out, go_on).ok()?;
         strip::finish(&mut out, made.as_ref()).ok()?;
         out.flush().ok()?;
         drop(out);
@@ -54,11 +55,12 @@ impl Kept {
             making = tempfile::Builder::new().prefix(MAKING).tempfile_in(&self.folder).ok()?;
             strip::finish(making.as_file_mut(), None).ok()?;
         }
-        // Somebody else may have made it meanwhile and be reading it, which
-        // Windows does not let be replaced: theirs is the same.
-        let _ = making.persist(&place);
-        self.trim(&place);
-        shown(strip::open(&place)?)
+        self.make_room(making.as_file().metadata().ok()?.len());
+        // It is read from here on, and not looked for by its name again:
+        // somebody may let it go meanwhile. Nor does it matter if it cannot
+        // be put there, as when Windows has the same one open.
+        let file = making.persist(&place).unwrap_or_else(|error| error.file.into_file());
+        shown(strip::whole(file)?)
     }
 
     /// Bytes the converted covers take.
@@ -82,8 +84,8 @@ impl Kept {
             .collect()
     }
 
-    /// Lets go of the ones shown longest ago until the rest fit, but `newest`.
-    fn trim(&self, newest: &Path) {
+    /// Lets go of the ones shown longest ago until `coming` bytes more fit.
+    fn make_room(&self, coming: u64) {
         let now = SystemTime::now();
         let time = |about: &Metadata| about.modified().unwrap_or(UNIX_EPOCH);
         let (making, mut done): (Vec<_>, Vec<_>) =
@@ -94,12 +96,12 @@ impl Kept {
             }
         }
         done.sort_by_key(|(_, about)| time(about));
-        let mut total: u64 = done.iter().map(|(_, about)| about.len()).sum();
+        let mut total = done.iter().map(|(_, about)| about.len()).sum::<u64>() + coming;
         for (path, about) in done {
             if total <= self.cap {
                 break;
             }
-            if path != newest && std::fs::remove_file(&path).is_ok() {
+            if std::fs::remove_file(&path).is_ok() {
                 total -= about.len();
             }
         }

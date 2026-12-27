@@ -4,8 +4,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use up to 512 MB on disk. Off by default."
-msgstr "Si le dossier ou le serveur d’un album contient une pochette animée, elle s’anime sur sa page. La première fois, Chilpa la prépare en arrière-plan, ce qui peut prendre un moment. Toutes ensemble, elles utilisent jusqu’à 512 Mo sur le disque. Désactivé par défaut."
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
+msgstr "Si le dossier ou le serveur d’un album contient une pochette animée, elle s’anime sur sa page. La première fois, Chilpa la prépare en arrière-plan, ce qui peut prendre un moment. Toutes ensemble, elles utilisent environ 512 Mo sur le disque. Désactivé par défaut."
 
 msgid "Animated covers"
 msgstr "Pochettes animées"

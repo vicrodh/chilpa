@@ -40,7 +40,11 @@ pub(crate) fn finish(out: &mut dyn Write, made: Option<&Moves>) -> Result<()> {
 
 /// `None` when there is no such file, or not a whole one.
 pub(crate) fn open(path: &Path) -> Option<Said> {
-    let mut file = File::open(path).ok()?;
+    whole(File::open(path).ok()?)
+}
+
+/// The same of a file that is already open.
+pub(crate) fn whole(mut file: File) -> Option<Said> {
     let length = file.metadata().ok()?.len();
     file.seek(SeekFrom::Start(length.checked_sub(END)?)).ok()?;
     let mut end = [0u8; END as usize];

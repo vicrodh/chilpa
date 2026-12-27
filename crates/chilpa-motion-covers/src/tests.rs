@@ -98,6 +98,11 @@ fn plays(bytes: &[u8]) -> bool {
     mp4::plays(&mut Cursor::new(bytes), bytes.len() as u64, ON)
 }
 
+/// The frames of `bytes` that the decoder is given.
+fn counted(bytes: &[u8]) -> Option<usize> {
+    count::sound(bytes.to_vec()).map(|(_, count)| count)
+}
+
 struct Folder(tempfile::TempDir);
 impl Folder {
     fn new() -> Self {
@@ -199,13 +204,11 @@ fn a_frame_with_no_time_of_its_own_stays_a_tenth_of_a_second() {
 
 #[test]
 fn a_picture_cut_anywhere_is_what_comes_before_the_cut() {
-    // A WebP cut within the head of a frame does not open at all, and then
-    // the still cover stays: that is no cover lost.
-    for (whole, may_refuse) in [(webp(16, 4), true), (gif(16, 4), false)] {
+    for whole in [webp(16, 4), gif(16, 4)] {
         let mut last = 0;
         for cut in 0..whole.len() {
             let frames = made(&whole[..cut], 16).map_or(0, |strip| strip.frames());
-            assert!(frames <= 4 && frames != 1 && (frames >= last || may_refuse && frames == 0), "{frames} after {last} at {cut}");
+            assert!(frames <= 4 && frames != 1 && frames >= last, "{frames} after {last} at {cut}");
             last = last.max(frames);
         }
         assert!(last >= 3, "only {last} of a file that lacks a byte");
@@ -272,15 +275,15 @@ fn a_long_cover_is_kept_smaller_until_it_fits() {
 #[test]
 fn frames_are_counted_without_drawing_them() {
     for count in [1, 2, 7] {
-        assert_eq!((count::count(&gif(8, count)), count::count(&webp(8, count))), (Some(count), Some(count)));
+        assert_eq!((counted(&gif(8, count)), counted(&webp(8, count))), (Some(count), Some(count)));
     }
     // One cut short has those that began before the cut, and never more.
     for whole in [gif(8, 5), webp(8, 5)] {
         for cut in 0..whole.len() {
-            assert!(count::count(&whole[..cut]).is_none_or(|count| count <= 5), "cut at {cut}");
+            assert!(counted(&whole[..cut]).is_none_or(|count| count <= 5), "cut at {cut}");
         }
     }
-    assert_eq!((count::count(b""), count::count(&film())), (None, None));
+    assert_eq!((counted(b""), counted(&film())), (None, None));
 }
 
 #[test]
@@ -289,21 +292,106 @@ fn too_many_pixels_are_refused_at_the_first_frame() {
     let most = (MAX_PIXELS / u64::from(side * side)) as usize;
     let steps = Cell::new(0);
     let go_on = || { steps.set(steps.get() + 1); true };
-    assert!(convert::convert(&webp(side, most + 1), 8, u64::MAX, &mut Vec::new(), &go_on).unwrap().is_none());
+    assert!(convert::convert(webp(side, most + 1), 8, u64::MAX, &mut Vec::new(), &go_on).unwrap().is_none());
     assert_eq!(steps.get(), 1);
 }
 
+/// The start of a lossy picture that says it is `edge` pixels wide.
+fn lossy(edge: u16) -> Vec<u8> {
+    let mut picture = LOSSY.to_vec();
+    picture[6..8].copy_from_slice(&edge.to_le_bytes());
+    picture
+}
+
+/// A frame of `side` by `side` pixels made of `parts`.
+fn framed(side: u32, parts: &[Vec<u8>]) -> Vec<u8> {
+    let three = |number: u32| number.to_le_bytes()[..3].to_vec();
+    [vec![0; 6], three(side - 1), three(side - 1), vec![40, 0, 0, 0], parts.concat()].concat()
+}
+
+/// Two good frames of 16 pixels and then `more`.
+fn followed(more: &[u8]) -> Vec<u8> {
+    [webp(16, 2), more.to_vec()].concat()
+}
+
+/// The decoder takes the memory a picture says it needs before it finds out
+/// that the frame is another size, so it is never given such a frame.
 #[test]
-fn a_frame_that_says_it_is_enormous_is_not_given_the_memory() {
-    let of = |edge: u16| {
-        let mut picture = LOSSY.to_vec();
-        picture[6..8].copy_from_slice(&edge.to_le_bytes());
-        let head = [vec![0; 6], vec![7, 0, 0, 7, 0, 0, 40, 0, 0, 0]].concat();
-        let mut whole = webp(8, 2);
-        whole.extend(chunk(b"ANMF", &[head, chunk(b"VP8 ", &picture)].concat()));
-        count::count(&whole)
-    };
-    assert_eq!((of(16), of(MAX_EDGE as u16), of(MAX_EDGE as u16 + 1), of(16_383)), (Some(3), Some(3), None, None));
+fn only_frames_of_the_exact_shape_reach_the_decoder() {
+    let alpha = || chunk(b"ALPH", &[0; 257]);
+    let lossless = |edge: u32| chunk(b"VP8L", &[vec![0x2F], ((edge - 1) | (edge - 1) << 14).to_le_bytes().to_vec(), vec![0; 5]].concat());
+    let frame = |parts: &[Vec<u8>]| chunk(b"ANMF", &framed(16, parts));
+    for (what, more, frames) in [
+        ("a picture", frame(&[chunk(b"VP8 ", &LOSSY)]), 3),
+        ("a picture with its alpha", frame(&[alpha(), chunk(b"VP8 ", &LOSSY)]), 3),
+        ("something after the picture", frame(&[chunk(b"VP8 ", &LOSSY), chunk(b"JUNK", &[0; 4])]), 3),
+        ("an enormous picture", frame(&[chunk(b"VP8 ", &lossy(16_383))]), 2),
+        ("one a pixel wider", frame(&[chunk(b"VP8 ", &lossy(17))]), 2),
+        ("an enormous one without loss", frame(&[lossless(16_384)]), 2),
+        ("an enormous one under another name after the alpha", frame(&[alpha(), chunk(b"JUNK", &lossy(16_383))]), 2),
+        ("an enormous picture after its alpha", frame(&[alpha(), chunk(b"VP8 ", &lossy(16_383))]), 2),
+        ("something before the picture", frame(&[chunk(b"JUNK", &[0; 4]), chunk(b"VP8 ", &LOSSY)]), 2),
+        ("a frame past the edge", chunk(b"ANMF", &framed(17, &[chunk(b"VP8 ", &lossy(17))])), 2),
+        ("an odd length, which hides what is at its end", chunk(b"ANMF", &[framed(16, &[chunk(b"VP8 ", &LOSSY)]), vec![0]].concat()), 2),
+        ("something between two frames", [chunk(b"JUNK", &[0; 4]), frame(&[chunk(b"VP8 ", &LOSSY)])].concat(), 2),
+    ] {
+        assert_eq!(counted(&followed(&more)), Some(frames), "{what}");
+        assert_eq!(made(&followed(&more), 16).map(|strip| strip.frames()), Some(frames), "{what}, decoded");
+    }
+}
+
+#[test]
+fn what_a_picture_says_after_its_frames_does_not_keep_it_still() {
+    let mut whole = followed(&[chunk(b"EXIF", &[7; 9]), chunk(b"XMP ", &[7; 4])].concat());
+    whole[20] |= 0x0C;
+    assert_eq!(made(&whole, 16).map(|strip| strip.frames()), Some(2));
+    // The same one cut before what it announces.
+    whole.truncate(whole.len() - 12);
+    assert_eq!(made(&whole, 16).map(|strip| strip.frames()), Some(2));
+}
+
+#[test]
+fn a_cover_drawn_larger_than_any_frame_kept_moves_too() {
+    let folder = Folder::new().with("cover.gif", &gif(8, 2));
+    assert_eq!(folder.kept(u64::MAX).strip(&folder.at("cover.gif"), MAX_SIDE + 1, ON).map(|strip| strip.side()), Some(8));
+    assert!(folder.kept(u64::MAX).strip(&folder.at("cover.gif"), 0, ON).is_none());
+}
+
+/// Another one may let it go between keeping it and showing it: what was
+/// made is shown anyway.
+#[test]
+fn a_cover_whose_file_cannot_be_kept_is_shown_all_the_same() {
+    let folder = Folder::new().with("cover.gif", &gif(8, 2));
+    let (kept, path) = (folder.kept(u64::MAX), folder.at("cover.gif"));
+    assert!(kept.strip(&path, 8, ON).is_some());
+    let place = folder.files().remove(0);
+    std::fs::remove_file(&place).unwrap();
+    // A folder in its place: nothing can be put there, nor read from there.
+    std::fs::create_dir(&place).unwrap();
+    std::fs::write(place.join("held"), b"").unwrap();
+    let mut strip = kept.strip(&path, 8, ON).expect("it was made");
+    assert_eq!((strip.frames(), pixel(&mut strip, 1, 4, 4)), (2, COLORS[1]));
+}
+
+#[test]
+fn many_at_once_make_the_same_cover_and_all_show_it() {
+    let folder = Folder::new().with("cover.gif", &gif(8, 5));
+    let (kept, path) = (folder.kept(u64::MAX), folder.at("cover.gif"));
+    std::thread::scope(|scope| {
+        let all: Vec<_> = (0..8).map(|_| scope.spawn(|| kept.strip(&path, 8, ON).map(|strip| strip.frames()))).collect();
+        assert!(all.into_iter().all(|one| one.join().unwrap() == Some(5)));
+    });
+    assert_eq!(folder.files().len(), 1);
+}
+
+#[test]
+fn room_is_made_before_a_cover_is_kept() {
+    let folder = Folder::new().with("a.gif", &gif(8, 2)).with("b.gif", &gif(8, 2));
+    let one = 8 * 8 * 3 * 2 + 2 * 4 + 12;
+    let kept = folder.kept(one * 2 - 1);
+    assert!(kept.strip(&folder.at("a.gif"), 8, ON).is_some() && kept.strip(&folder.at("b.gif"), 8, ON).is_some());
+    assert_eq!(kept.size(), one, "both do not fit");
+    assert!(kept.strip(&folder.at("b.gif"), 8, &|| false).is_some(), "the last one is the one that stays");
 }
 
 #[test]

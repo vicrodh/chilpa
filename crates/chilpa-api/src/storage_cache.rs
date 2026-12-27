@@ -121,17 +121,20 @@ pub(crate) fn clear(kind: &str) -> bool {
     let kind = kind.to_owned();
     std::thread::Builder::new().name("chilpa-cache-clear".into()).spawn(move || {
         if let Ok(_guard) = MAINTENANCE.lock() {
-            let root = chilpa_dirs::cache();
-            if kind == "remote" {
-                trim_remote(&root, &chilpa_library::Library::default_path(), 0);
-                prune(&[portrait_dir(&root)], 0, &Default::default());
-            } else {
-                prune(&derivative_dirs(&root), 0, &Default::default());
-                crate::chosen_artwork::moving::clear(&root);
-            }
+            clear_in(&chilpa_dirs::cache(), &chilpa_library::Library::default_path(), &kind);
         }
         request_scan();
     }).is_ok()
+}
+
+fn clear_in(root: &Path, database: &Path, kind: &str) {
+    if kind == "remote" {
+        trim_remote(root, database, 0);
+        prune(&[portrait_dir(root)], 0, &Default::default());
+    } else {
+        prune(&derivative_dirs(root), 0, &Default::default());
+        crate::chosen_artwork::moving::clear(root);
+    }
 }
 
 /// I read pins without running library migrations or whole-library release assembly.
@@ -329,7 +332,9 @@ mod tests {
         std::fs::write(dir.path().join("artwork").join("cover.jpg"), [1_u8; 7]).unwrap();
         let usage = || { let all = scan_usage(dir.path(), &dir.path().join("missing-library.db")); (all.derivatives.bytes, all.embedded.bytes) };
         assert_eq!(usage(), (10, 7));
-        crate::chosen_artwork::moving::clear(dir.path());
+        clear_in(dir.path(), &dir.path().join("missing-library.db"), "remote");
+        assert_eq!(usage(), (10, 7));
+        clear_in(dir.path(), &dir.path().join("missing-library.db"), "derivatives");
         assert_eq!(usage(), (0, 7));
     }
 
