@@ -266,7 +266,8 @@ fn tracks_of(paths: &[String]) -> Vec<PathBuf> {
 
 impl Player for Chilpa {
     fn sift(&mut self, paths: &[String]) -> Sifted {
-        let (refused, hidden) = self.kept_out(paths);
+        let (mut refused, hidden) = self.kept_out(paths);
+        refused.extend(Remembered(&self.catalog).unavailable(paths).into_iter().cloned());
         Sifted { refused, hidden }
     }
 
@@ -367,7 +368,10 @@ impl Mixer for Chilpa {
             let (said, kept) = (said.unwrap_or_default(), kept.unwrap_or_default());
             let known = |kept: String, said: String| if kept.is_empty() { said } else { kept };
             let record = if said.record != 0 { said.record } else { kept.album_id.unwrap_or_default() };
-            Song { path, title: known(kept.title, said.title), artist: known(kept.artist, said.artist), album: said.album, record }
+            Song { path, title: known(kept.title, said.title), artist: known(kept.artist, said.artist), album: said.album, record,
+                work: kept.work.unwrap_or_default(), composers: kept.composers,
+                length_ms: if kept.duration_ms != 0 { kept.duration_ms } else { said.length_ms },
+                explicit: kept.explicit.unwrap_or(said.explicit) }
         }).collect()
     }
 }

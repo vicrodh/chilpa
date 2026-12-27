@@ -21,13 +21,16 @@ pub struct ShuffleTrack {
     /// Who wrote it, joined with commas; empty when nobody is named.
     pub composers: String,
     pub work: Option<String>,
+    pub duration_ms: u64,
+    pub explicit: Option<bool>,
 }
 
 /// The columns, as `browse.rs` `ROW` reads them, followed by the list of
 /// addresses asked for.
 const SHUFFLE_ROW: &str = "SELECT t.external_id, t.id, t.title, t.artist, t.album_id,
         (SELECT group_concat(c.name, ', ') FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = t.id),
-        coalesce(nullif((SELECT rw.title FROM track_works tw JOIN works rw ON rw.id = tw.root_work_id WHERE tw.track_id = t.id AND tw.ordinal = 0), ''), t.work)
+        coalesce(nullif((SELECT rw.title FROM track_works tw JOIN works rw ON rw.id = tw.root_work_id WHERE tw.track_id = t.id AND tw.ordinal = 0), ''), t.work),
+        t.duration_ms, t.explicit
     FROM tracks t
     WHERE t.external_id IN";
 
@@ -50,6 +53,8 @@ impl Library {
                     album_id: r.get(4)?,
                     composers: r.get::<_, Option<String>>(5)?.unwrap_or_default(),
                     work: r.get(6)?,
+                    duration_ms: r.get::<_, i64>(7)? as u64,
+                    explicit: r.get(8)?,
                 }))
             })?;
             for row in rows {
@@ -78,7 +83,7 @@ mod tests {
         lib.settle_composers().unwrap();
         lib.db.execute_batch(
             "UPDATE tracks SET artist = 'Creedence', title = 'Symphony No. 5: I. Allegro con brio', work = 'Tagged work' WHERE id = 1;
-             UPDATE tracks SET artist = 'Tull', work = '  ' WHERE id = 2;
+             UPDATE tracks SET artist = 'Tull', work = '  ', explicit = 1 WHERE id = 2;
              UPDATE tracks SET work = 'Tag under the stored work' WHERE id = 3;
              INSERT INTO works (id, title, sort_title, work_key) VALUES (7, 'Symphony No. 5', 'Symphony No. 5', 'k7');
              INSERT INTO track_works (track_id, root_work_id, source, ordinal) VALUES (3, 7, 'tag', 0);",
@@ -97,9 +102,12 @@ mod tests {
                 album_id: t.album_id,
                 composers: t.composers.clone(),
                 work: t.work.clone(),
+                duration_ms: t.duration_ms,
+                explicit: t.explicit,
             });
             assert_eq!(light, &full);
         }
+        assert!(light[0].as_ref().unwrap().duration_ms > 0);
         assert_eq!(light[0].as_ref().unwrap().work.as_deref(), Some("Symphony No. 5"), "the stored work over the tag");
         assert_eq!(light[2].as_ref().unwrap().composers.split(", ").count(), 2);
         assert!(lib.shuffle_tracks_by_paths(&[]).unwrap().is_empty());

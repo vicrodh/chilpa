@@ -1097,14 +1097,14 @@ fn files(world: &World, prefix: &str, count: usize) -> Vec<NewItem> { (0..count)
 #[test]
 fn the_size_asked_is_the_size_queued() {
     isolated("the_size_asked_is_the_size_queued", true, |mut world| {
-        let mut items = files(&world, "n", 58);
+        let mut items = files(&world, "n", 57);
         items.push(streamed(Kind::Album, "album:slow"));
         items.push(streamed(Kind::Album, "album:down"));
-        // Again, and by a file that names the same song.
+        // Again, and by two files of the same song.
         items.push(streamed(Kind::Track, SLOW[0]));
-        let again = world.track("again", "Ana", 0.1);
-        world.library().connection().execute("UPDATE tracks SET title = 'N1 (2011 Remaster)' WHERE external_id = ?1", [world.path("again")]).unwrap();
-        items.push(again);
+        for title in ["Same", "Same (2011 Remaster)"] {
+            items.push(world.track(title, "Ana", 0.1));
+        }
         let id = world.collection(&items);
         world.tell("go");
         playing(&mut world, "other");
@@ -1233,15 +1233,64 @@ fn a_record_is_told_from_another_of_its_name() {
             lib.connection().execute("UPDATE albums SET title = 'Greatest Hits', album_artist = ?1 WHERE id = ?2", (artist, record)).unwrap();
             chilpa_mixtapes::refs::of_album(&lib, record).unwrap().unwrap()
         });
-        let id = world.collection(&[&records[..], &files(&world, "n", 15)].concat());
+        // Fifteen of each record at the most, which with fifteen others do
+        // not make fifty, and with twenty do.
+        let files = files(&world, "n", 20);
+        let few = world.collection(&[&records[..], &files[..15]].concat());
+        assert_eq!(counted(&mut world, few).1["sizes"], json!([55]));
+        let id = world.collection(&[&records[..], &files[..]].concat());
         let (ticket, answer) = counted(&mut world, id);
-        assert_eq!(answer["sizes"], json!([50, 55]));
-        // Fifteen of each record at the most, and there are fifteen others.
-        assert_eq!(world.api.play_mixtape_mix(ticket, 50), 45);
+        assert_eq!(answer["sizes"], json!([50, 60]));
+        assert_eq!(world.api.play_mixtape_mix(ticket, 50), 50);
         let queued = world.api.queue_paths();
         for folder in ["/Ana/", "/Bea/"] {
             assert_eq!(queued.iter().filter(|path| path.contains(folder)).count(), 15, "{folder}");
         }
+    });
+}
+
+/// Two works by one orchestra, whose movements have the same names; and two
+/// settings of one text that last the same.
+#[test]
+fn what_the_library_knows_of_a_work_tells_its_songs() {
+    isolated("what_the_library_knows_of_a_work_tells_its_songs", true, |mut world| {
+        let names = ["a1", "a2", "b1", "b2", "ave", "maria", "waltz", "again"];
+        let mut items: Vec<NewItem> = names.iter().map(|name| world.track(name, "Orchestra", 0.1)).collect();
+        let longer = world.track("longer", "Orchestra", 2.0);
+        let lib = world.library();
+        let tell = |name: &str, title: &str, work: &str, composer: &str| {
+            let path = world.path(name);
+            lib.connection().execute("UPDATE tracks SET title = ?1, work = ?2 WHERE external_id = ?3", (title, work, &path)).unwrap();
+            let id = lib.connection().query_row("SELECT id FROM tracks WHERE external_id = ?1", [&path], |row| row.get(0)).unwrap();
+            lib.set_track_composers(id, &[composer.to_string()]).unwrap();
+        };
+        for (name, title, work, composer) in [
+            ("a1", "Menuet", "Symphony in D", "Cleo"), ("a2", "Slow and sad", "Symphony in D", "Cleo"),
+            ("b1", "Menuet", "Symphony in G", "Cleo"), ("b2", "Slow and sad", "Symphony in G", "Cleo"),
+            ("ave", "Ave Maria", "", "Cleo"), ("maria", "Ave Maria", "", "Dan"),
+            ("waltz", "The Long Waltz", "", "Cleo"), ("again", "The Long Waltz", "", "Cleo"),
+            ("longer", "The Long Waltz", "", "Cleo"),
+        ] { tell(name, title, work, composer); }
+        let id = world.collection(&items);
+        assert_eq!(counted(&mut world, id).1["distinct"], 7, "only the waltz is there twice");
+        items.push(longer);
+        let id = world.collection(&items);
+        assert_eq!(counted(&mut world, id).1["distinct"], 9, "one that lasts longer says that there are several by that name");
+    });
+}
+
+#[test]
+fn what_its_source_does_not_have_is_not_counted_or_played() {
+    isolated("what_its_source_does_not_have_is_not_counted_or_played", true, |mut world| {
+        // What the source says of its tracks is known once it was asked.
+        let record = world.collection(&[streamed(Kind::Album, "album:part")]);
+        assert_eq!(counted(&mut world, record).1["distinct"], 1);
+        let id = world.collection(&[world.track("one", "Ana", 0.1), streamed(Kind::Track, "track:part1"), streamed(Kind::Track, "track:part2")]);
+        let (ticket, answer) = counted(&mut world, id);
+        assert_eq!(answer, json!({ "ticket": ticket, "distinct": 2, "sizes": [2], "missed": 1, "error": "" }));
+        world.use_it(id, &[], "play");
+        world.api.set_paused(true);
+        assert_eq!(world.names(), ["one", "track:part1"]);
     });
 }
 

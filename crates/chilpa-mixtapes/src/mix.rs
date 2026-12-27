@@ -6,8 +6,7 @@ use chilpa_library::is_various;
 use chilpa_models::inside::container_of;
 use rand::seq::{IndexedRandom, SliceRandom};
 use std::cmp::Ordering;
-use std::collections::HashMap;
-use std::ops::Range;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The sizes offered are this many songs apart.
 const STEP: usize = 50;
@@ -17,6 +16,10 @@ const STEP: usize = 50;
 const SHARE: usize = 3;
 const LEAST: usize = 2;
 
+/// How far apart, in milliseconds, the lengths of one recording may be: a
+/// source that counts whole seconds, and the silence a format adds.
+const APART: u64 = 1_000;
+
 /// A track with what is known of it. What nobody knows is empty, or 0.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Song {
@@ -24,6 +27,13 @@ pub struct Song {
     pub path: String,
     pub title: String,
     pub artist: String,
+    /// The work it is a part of, and who wrote it, with commas between them.
+    pub work: String,
+    pub composers: String,
+    pub length_ms: u64,
+    /// It is marked as explicit. The clean version of a song has its name and
+    /// its length.
+    pub explicit: bool,
     /// The name of its record, for one that has no `record`.
     pub album: String,
     /// Its record's id for whoever keeps it: the library's are above zero
@@ -34,44 +44,71 @@ pub struct Song {
 /// Each song once: of the tracks that are the same song, any one of them.
 /// They keep the order they had.
 ///
-/// They are the same when the artist and the title agree, in any case and
-/// with or without accents. Guests do not count, nor that it was remastered.
-/// Anything else does: a movement, a live take or a demo is another song.
-/// One that nobody named is only itself.
+/// Two songs taken for one would leave one out without a word, and one song
+/// taken for two only plays twice. So wherever there is a doubt, they are two:
+/// see `name_of` and `are_one`.
 pub fn distinct(songs: Vec<Song>, rng: &mut impl rand::Rng) -> Vec<Song> {
-    let names: Vec<_> = songs.iter().map(name_of).collect();
-    let compared = |a: usize, b: usize| match (&names[a], &names[b]) {
-        (Some((artist, title)), Some((other, another))) => natural_folded(artist, other).then_with(|| natural_folded(title, another)),
-        (None, None) => songs[a].path.cmp(&songs[b].path),
-        (None, Some(_)) => Ordering::Less,
-        (Some(_), None) => Ordering::Greater,
-    };
-    let mut order: Vec<usize> = (0..songs.len()).collect();
-    order.sort_by(|a, b| compared(*a, *b));
-    let mut stays = vec![false; songs.len()];
-    for same in order.chunk_by(|a, b| compared(*a, *b).is_eq()) {
-        if let Some(one) = same.choose(rng) { stays[*one] = true; }
+    let mut paths = HashSet::new();
+    let songs: Vec<Song> = songs.into_iter().filter(|song| paths.insert(song.path.clone())).collect();
+    let mut names: Vec<(usize, Name)> = songs.iter().enumerate().filter_map(|(at, song)| Some((at, name_of(song)?))).collect();
+    names.sort_by(|(_, a), (_, b)| a.against(b));
+    let mut stays = vec![true; songs.len()];
+    for alike in names.chunk_by(|(_, a), (_, b)| a.against(b).is_eq()) {
+        if !are_one(alike, &songs) { continue; }
+        let one = alike.choose(rng).map(|(at, _)| *at);
+        for (at, _) in alike { stays[*at] = Some(*at) == one; }
     }
     songs.into_iter().zip(stays).filter(|(_, stays)| *stays).map(|(song, _)| song).collect()
 }
 
-/// How many songs can be asked for, of so many: every fifty of them, and all.
-pub fn sizes(distinct: usize) -> Vec<usize> {
-    (1..=distinct / STEP).map(|times| times * STEP).chain((distinct % STEP > 0).then_some(distinct)).collect()
+/// Whether all the tracks of one name are the same recording. If any of them
+/// may be another, the name does not tell which is which, and all of them
+/// stay: a live album seldom says so in its titles, and any record has an
+/// "Allegro" or a "Dialogue".
+fn are_one(alike: &[(usize, Name)], songs: &[Song]) -> bool {
+    let lengths = || alike.iter().map(|(at, _)| songs[*at].length_ms);
+    let (Some(shortest), Some(longest)) = (lengths().min(), lengths().max()) else { return false };
+    // No record has the same song twice.
+    let mut records = HashSet::new();
+    shortest > 0 && longest - shortest <= APART
+        && alike.iter().all(|(at, _)| records.insert(Record::of(&songs[*at])))
+        && agree(alike.iter().map(|(_, name)| &name.guests))
+        && agree(alike.iter().map(|(_, name)| &name.year))
 }
+
+/// Whether those that say something say the same.
+fn agree<'s>(said: impl Iterator<Item = &'s String>) -> bool {
+    let mut said = said.filter(|said| !said.is_empty());
+    said.next().is_none_or(|first| said.all(|other| natural_folded(first, other).is_eq()))
+}
+
+/// How many songs can be asked for: every fifty that the records can fill
+/// with no more than the share of each, and all of them.
+pub fn sizes(songs: &[Song]) -> Vec<usize> {
+    let mut records = HashMap::<_, usize>::new();
+    for song in songs { *records.entry(Record::of(song)).or_default() += 1; }
+    // How many records have so many songs.
+    let mut alike = BTreeMap::<usize, usize>::new();
+    for songs in records.into_values() { *alike.entry(songs).or_default() += 1; }
+    let fills = |size: &usize| alike.iter().map(|(songs, records)| songs.min(&share(*size)) * records).sum::<usize>() >= *size;
+    (STEP..songs.len()).step_by(STEP).filter(fills).chain((!songs.is_empty()).then_some(songs.len())).collect()
+}
+
+/// How many songs one record may give to a mix of so many.
+fn share(size: usize) -> usize { (size * SHARE).div_ceil(10).max(LEAST) }
 
 /// So many of these songs in any order, or all of them.
 ///
 /// No record gives more than its share of what is asked for, and they take
-/// turns, so a long one does not fill the mix. Where few records are left
-/// with songs to give, that makes fewer songs than were asked for. All of
-/// them is all of them, whatever records they are in.
+/// turns, so a long one does not fill the mix. That fills any size `sizes`
+/// offers of these songs, and may leave another short. All of them is all of
+/// them, whatever records they are in.
 pub fn sample(mut songs: Vec<Song>, wanted: usize, rng: &mut impl rand::Rng) -> Vec<Song> {
     if wanted >= songs.len() {
         songs.shuffle(rng);
         return songs;
     }
-    let share = (wanted * SHARE).div_ceil(10).max(LEAST);
+    let share = share(wanted);
     let mut known = HashMap::new();
     let mut records = Vec::<Vec<usize>>::new();
     for (at, song) in songs.iter().enumerate() {
@@ -115,14 +152,42 @@ impl<'s> Record<'s> {
     }
 }
 
-/// The artist and the title a song is told by, or none where one of them is
-/// not known.
-fn name_of(song: &Song) -> Option<(String, String)> {
-    let artist = without_guests(plain(&song.artist));
-    let title = without_remaster(without_guests(plain(&song.title)));
+/// What a song is told by, and what was left out of it.
+struct Name {
+    artist: String,
+    title: String,
+    work: String,
+    composers: String,
+    explicit: bool,
+    /// Who else is in it, and the year it was remastered in.
+    guests: String,
+    year: String,
+}
+
+impl Name {
+    /// In any case, and with or without accents.
+    fn against(&self, other: &Self) -> Ordering {
+        natural_folded(&self.artist, &other.artist)
+            .then_with(|| natural_folded(&self.title, &other.title))
+            .then_with(|| natural_folded(&self.work, &other.work))
+            .then_with(|| natural_folded(&self.composers, &other.composers))
+            .then_with(|| self.explicit.cmp(&other.explicit))
+    }
+}
+
+/// `None` for a song that nobody named, or whose title is only its place in
+/// something: that one is only itself.
+fn name_of(song: &Song) -> Option<Name> {
+    let (artist, with) = without_guests(&plain(&song.artist));
+    let (title, mut guests, year) = without_endings(plain(&song.title));
     // What stands for an artist nobody knows says nothing of the song.
     let unknown = is_various(&artist) || artist.trim_matches(['[', ']', '<', '>']) == "unknown artist";
-    (!artist.is_empty() && !title.is_empty() && !unknown).then_some((artist, title))
+    if artist.is_empty() || unknown || title.is_empty() || is_a_place(&title) { return None; }
+    if guests.is_empty() { guests = with; }
+    let composers = plain(&song.composers);
+    let mut composers: Vec<&str> = composers.split(", ").collect();
+    composers.sort_unstable();
+    Some(Name { artist, title, work: plain(&song.work), composers: composers.join(", "), explicit: song.explicit, guests, year })
 }
 
 /// In small letters, with single spaces, and with the quotes and dashes a
@@ -134,93 +199,89 @@ fn plain(text: &str) -> String {
         '\u{2010}' | '\u{2011}' | '\u{2013}' | '\u{2014}' => '-',
         c => c,
     }).collect();
-    spaced(&written)
+    written.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn spaced(text: &str) -> String { text.split_whitespace().collect::<Vec<_>>().join(" ") }
+/// The first words of titles that many tracks have.
+const PLACES: [&str; 48] = [
+    "act", "chapter", "disc", "movement", "part", "scene", "side", "track",
+    "bonus", "closing", "coda", "credits", "end", "ending", "epilogue", "finale", "hidden", "interlude", "intermezzo", "intro",
+    "introduction", "opening", "outro", "overture", "prelude", "prologue", "reprise", "skit", "theme", "untitled",
+    "adagio", "allegretto", "allegro", "andante", "aria", "chorus", "largo", "lento", "menuetto", "minuet", "presto", "recitative",
+    "recitativo", "rondo", "scherzo", "vivace", "kyrie", "gloria",
+];
 
-const OPEN: [char; 3] = ['(', '[', '{'];
-const CLOSE: [char; 3] = [')', ']', '}'];
-
-fn without_guests(mut text: String) -> String {
-    while let Some(guests) = guests(&text) { text.replace_range(guests, ""); }
-    spaced(&text)
+/// Whether a title says where a track goes, and not which song it is: it
+/// begins as many others do, or it has a number. A number may be that of a
+/// movement, a chapter, a take or a year.
+fn is_a_place(title: &str) -> bool {
+    let mut words = title.split(' ').peekable();
+    let bare = |word: &str| word.trim_matches(|c: char| !c.is_alphanumeric()).to_string();
+    if title.chars().any(char::is_numeric) || words.peek().is_some_and(|first| PLACES.contains(&bare(first).as_str())) { return true; }
+    while let Some(word) = words.next() {
+        let numeral = bare(word);
+        if numeral.is_empty() || !numeral.chars().all(|c| "ivxlc".contains(c)) { continue; }
+        // A letter with a word after it is that letter, or whoever sings.
+        let alone = word.ends_with(char::is_alphanumeric) && words.peek().is_some_and(|next| next.starts_with(char::is_alphanumeric));
+        if numeral.len() > 1 || !alone { return true; }
+    }
+    false
 }
 
-/// Where a text names its guests: from "feat." to the end of its bracket, or
-/// outside of one to the next bracket or dash. What comes after them says
-/// something else, as that it is live.
-fn guests(text: &str) -> Option<Range<usize>> {
-    let words = text.char_indices().filter(|(_, c)| *c == ' ' || OPEN.contains(c)).map(|(at, c)| at + c.len_utf8());
-    for at in words {
-        let (before, rest) = (text[..at].trim_end(), &text[at..]);
-        let opened = before.ends_with(OPEN);
-        // Without its dot it is also a word, unless a bracket begins with it.
-        let names = ["feat.", "ft.", "featuring "].iter().any(|mark| rest.starts_with(mark))
-            || opened && ["feat ", "ft "].iter().any(|mark| rest.starts_with(mark));
-        if !names || before.is_empty() { continue; }
-        let inside = before.chars().fold(0, |depth, c| depth + i32::from(OPEN.contains(&c)) - i32::from(CLOSE.contains(&c))) > 0;
+/// An artist without the guests, and the guests.
+fn without_guests(artist: &str) -> (String, String) {
+    let mark = ["feat. ", "ft. ", "featuring "].iter().filter_map(|mark| {
+        artist.match_indices(mark).map(|(at, _)| at).find(|at| *at > 0 && artist[..*at].ends_with([' ', '(', '['])).map(|at| (at, mark.len()))
+    }).min();
+    let Some((at, mark)) = mark else { return (artist.to_string(), String::new()) };
+    let left = artist[..at].trim_end_matches([' ', '(', '[', ',']);
+    (left.to_string(), artist[at + mark..].trim_end_matches([')', ']']).to_string())
+}
+
+/// A title without the endings that only name its guests or say that it was
+/// remastered; then those guests, and the year. Such an ending is all of a
+/// bracket, or what follows the last dash. Where a guest's name ends outside
+/// of a bracket nobody can tell, so that stays in the title.
+fn without_endings(mut title: String) -> (String, String, String) {
+    let (mut guests, mut year) = (String::new(), String::new());
+    while let Some((at, ending)) = ending(&title) {
+        if let Some(said) = remastered(ending) { if year.is_empty() { year = said.to_string(); } }
+        else if let Some(named) = ["feat. ", "featuring "].iter().find_map(|mark| ending.strip_prefix(mark)).filter(|names| !names.contains([',', ';', ':', '/'])) {
+            if guests.is_empty() { guests = named.to_string(); }
+        } else { break; }
+        title.truncate(at);
+    }
+    (title, guests, year)
+}
+
+/// The last bracket of a title that ends with one, or what follows its last
+/// dash, and where the title ends without it.
+fn ending(title: &str) -> Option<(usize, &str)> {
+    let (at, ending) = if title.ends_with([')', ']']) {
         let mut depth = 0;
-        let end = rest.char_indices().find(|(at, c)| {
-            if !inside && (OPEN.contains(c) || rest[*at..].starts_with(" - ")) { return true; }
-            depth += i32::from(OPEN.contains(c)) - i32::from(CLOSE.contains(c));
-            depth < 0
-        }).map_or(rest.len(), |(end, _)| end);
-        // A bracket with nothing else in it goes too.
-        if opened { return Some(before.len() - 1..(at + end + 1).min(text.len())); }
-        return Some(before.len()..at + rest[..end].trim_end().len());
-    }
-    None
+        let (open, _) = title.char_indices().rev().find(|(_, c)| {
+            depth += i32::from(matches!(c, ')' | ']')) - i32::from(matches!(c, '(' | '['));
+            depth == 0
+        })?;
+        (open, &title[open + 1..title.len() - 1])
+    } else {
+        let dash = title.rfind(" - ")?;
+        (dash, &title[dash + 3..])
+    };
+    let left = title[..at].trim_end().len();
+    (left > 0).then_some((left, ending.trim()))
 }
 
-/// A title without the endings that say it was remastered, in brackets or
-/// not. Whatever else an ending says stays: that it is live, or a movement.
-fn without_remaster(mut text: String) -> String {
-    // A title can begin with a bracket, and that is no ending.
-    let mut from = text.chars().next().map_or(0, char::len_utf8);
-    while let Some(open) = text.get(from..).and_then(|rest| rest.find(OPEN)).map(|at| from + at) {
-        let Some(close) = text[open..].find(CLOSE).map(|at| open + at) else { break };
-        let kept = before_remaster(&text[open + 1..close]).to_string();
-        if kept.is_empty() {
-            text.replace_range(open..=close, "");
-            from = open;
-        } else {
-            text.replace_range(open + 1..close, &kept);
-            from = open + 1;
-        }
-    }
-    let kept = before_remaster(&text);
-    // A song can be called that.
-    if kept.is_empty() { spaced(&text) } else { spaced(kept) }
-}
-
-/// What comes before the words that say it was remastered, and when or how.
-/// All of it when it does not end so.
-fn before_remaster(text: &str) -> &str {
-    let (mut cut, mut says, mut after) = (text.len(), false, "");
-    while cut > 0 {
-        let left = text[..cut].trim_end();
-        let at = left.rfind(' ').map_or(0, |at| at + 1);
-        let word = &left[at..];
-        let bare = word.trim_matches(|c: char| !c.is_alphanumeric());
-        // Nothing before a dash is part of how it was done.
-        if says && (bare.is_empty() || word.ends_with([',', ';', ':', '/'])) { break; }
-        let remaster = bare.starts_with("remast");
-        if !(remaster || bare.is_empty() || tells_which(bare, after)) { break; }
-        says |= remaster;
-        (cut, after) = (at, bare);
-    }
-    if says { text[..cut].trim_end_matches([' ', '-', ',', ';', ':', '/']) } else { text }
-}
-
-/// Whether a word beside "remaster" only tells which one it is. A number
-/// does when it is a year, or says so by the word `after` it.
-fn tells_which(word: &str, after: &str) -> bool {
-    let digits = |word: &str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
-    word.len() == 4 && digits(word) && (word.starts_with("19") || word.starts_with("20"))
-        || matches!(word, "digital" | "digitally" | "version" | "edition" | "mono" | "stereo" | "anniversary" | "24-bit" | "bit")
-        || after == "bit" && digits(word)
-        || after == "anniversary" && ["st", "nd", "rd", "th"].iter().any(|end| word.strip_suffix(end).is_some_and(digits))
+/// The year, if these words only say that it was remastered, or an empty one
+/// if they do not tell it. "1968 version remastered" says which take it is.
+fn remastered(words: &str) -> Option<&str> {
+    let is_year = |word: &&str| word.len() == 4 && word.bytes().all(|b| b.is_ascii_digit());
+    let mut said: Vec<&str> = words.split(' ').filter(|word| !is_year(word)).collect();
+    if said.len() > 1 && matches!(said[0], "digital" | "digitally") { said.remove(0); }
+    if said.len() > 1 && said[1] == "version" { said.remove(1); }
+    let mut years = words.split(' ').filter(is_year);
+    let year = years.next().unwrap_or_default();
+    (said.len() == 1 && said[0].starts_with("remast") && years.next().is_none()).then_some(year)
 }
 
 #[cfg(test)]

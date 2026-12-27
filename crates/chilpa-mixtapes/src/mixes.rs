@@ -75,7 +75,7 @@ impl Mixes {
         paths.extend(run.rest().unwrap_or_default());
         let songs = distinct(mixer.songs(paths), rng);
         let error = if songs.is_empty() { words::nothing_plays() } else { String::new() };
-        let answer = json!({ "ticket": mix.ticket, "distinct": songs.len(), "sizes": sizes(songs.len()), "missed": not_opened(run).len(), "error": error });
+        let answer = json!({ "ticket": mix.ticket, "distinct": songs.len(), "sizes": sizes(&songs), "missed": not_opened(run).len(), "error": error });
         mix.stage = Stage::Counted { songs, answer: Some(answer) };
     }
 

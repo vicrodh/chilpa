@@ -1421,20 +1421,42 @@ mod retry_tests {
         assert!(!catalog.actions_pending(), "a disabled source cannot perpetually defer its missing card");
     }
 
+    /// Two that wait for the same records, and one of them is given up.
     #[test]
     fn what_nobody_wants_any_more_is_not_asked_for() {
         let catalog = Catalog::new();
+        for id in 1..=20 { catalog.lock().store.cards.insert(-id, store::Card { id: -id, ..Default::default() }); }
+        let queued = || { let inner = catalog.lock(); (1..=20i64).filter(|id| inner.queue.queued.contains(&Job::Tracks(-*id))).count() };
+        let (given_up, wanted) = (Arc::new(()), Arc::new(()));
+        let waits = |held: &Arc<()>, albums: Vec<i64>| {
+            let (said, heard) = std::sync::mpsc::channel();
+            catalog.with_album_paths_while(Some(Arc::downgrade(held)), albums, Box::new(move |paths| said.send(paths.len()).unwrap()));
+            heard
+        };
+        let dropped = waits(&given_up, (1..=20).map(|id| -id).collect());
+        let answered = waits(&wanted, vec![-1]);
+        assert!(catalog.ready().0.is_empty());
+        assert_eq!(queued(), 16);
+        drop(given_up);
+        // The first record comes, which makes room to ask for another.
+        catalog.lock().store.cards.get_mut(&-1).unwrap().tracks = Some(Vec::new());
+        let (mut ready, _) = catalog.ready();
+        assert_eq!((ready.len(), queued()), (1, 16), "only the other goes on, and no more is asked for");
+        assert_eq!(dropped.try_recv(), Err(std::sync::mpsc::TryRecvError::Disconnected), "it is dropped without a call");
+        (ready.pop().unwrap().paths_ready.unwrap())(catalog.playable_album_paths(&[-1]));
+        assert_eq!(answered.try_recv(), Ok(1));
+        assert!(!catalog.actions_pending());
+    }
+
+    #[test]
+    fn what_nobody_wants_any_more_is_not_pending() {
+        let catalog = Catalog::new();
         catalog.lock().store.cards.insert(-1, store::Card { id: -1, ..Default::default() });
         let wanted = Arc::new(());
-        let (said, heard) = std::sync::mpsc::channel();
-        catalog.with_album_paths_while(Some(Arc::downgrade(&wanted)), vec![-1], Box::new(move |paths| said.send(paths).unwrap()));
+        catalog.with_album_paths_while(Some(Arc::downgrade(&wanted)), vec![-1], Box::new(|_| ()));
         assert!(catalog.ready().0.is_empty() && catalog.actions_pending());
         drop(wanted);
-        assert!(!catalog.actions_pending());
-        // Even when its answer came meanwhile.
-        catalog.lock().store.cards.get_mut(&-1).unwrap().tracks = Some(Vec::new());
-        assert!(catalog.ready().0.is_empty() && catalog.lock().deferred.is_empty());
-        assert_eq!(heard.try_recv(), Err(std::sync::mpsc::TryRecvError::Disconnected), "it is dropped without a call");
+        assert!(!catalog.actions_pending(), "before anything else is read");
     }
 }
 

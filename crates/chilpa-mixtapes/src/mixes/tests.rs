@@ -106,4 +106,5 @@ fn nothing_that_plays_is_told_in_the_answer() {
     let (ticket, _) = open(&mut mixes, vec![here("A", &["a1"])], &mut player);
     player.refused = set(&["a1"]);
     assert_eq!((mixes.play(ticket, 1, &mut rng(), &mut player), player.told()), (0, vec![NOTHING.to_string()]), "gone since it was counted");
+    assert_eq!(player.now.wishes, 1, "it was a press all the same");
 }
