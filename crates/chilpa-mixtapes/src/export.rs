@@ -80,11 +80,13 @@ impl Sheet {
 
 /// That of the mixtape `tracks` are of, or why it cannot be written.
 pub fn sheet(lib: &Library, id: i64, tracks: &[String]) -> Result<Sheet, String> {
-    if !crate::on() || tracks.is_empty() { return Err(words::nothing_plays()); }
+    if !crate::on() { return Err(words::nothing_plays()); }
     let mixtape = store::get(lib, id).map_err(|error| words::unread(&error))?.ok_or_else(|| words::store_error(&StoreError::Gone))?;
     let kept = store::items(lib, id).map_err(|error| words::unread(&error))?.into_iter().map(|item| item.item)
         .filter(|item| item.target.kind == Kind::Track && item.target.origin == Origin::Plugin)
         .map(|item| (refs::entry_of(&item.target), (item.title, item.artist))).collect();
+    // Only now: one that is gone has no tracks either.
+    if tracks.is_empty() { return Err(words::nothing_plays()); }
     Ok(Sheet { name: mixtape.name, description: mixtape.description, kept })
 }
 

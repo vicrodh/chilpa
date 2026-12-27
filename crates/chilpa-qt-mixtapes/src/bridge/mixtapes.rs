@@ -93,6 +93,8 @@ pub mod qobject {
         #[qinvokable]
         fn export_to(self: &Mixtapes, id: i64, plain: bool);
         /// Gives up the one there is: nothing more is asked for or written.
+        /// There is none until a path was chosen, so it does not close the
+        /// dialog, and what is chosen there afterwards is written.
         #[qinvokable]
         fn cancel_export(self: Pin<&mut Mixtapes>);
         #[qsignal]

@@ -134,6 +134,25 @@ fn an_export_that_fails_leaves_the_file_there_was() {
     });
 }
 
+// Its items are read once the file was chosen, and it can be gone by then.
+#[test]
+fn an_export_of_one_that_is_gone_or_cannot_be_read_says_so() {
+    isolated("export::an_export_of_one_that_is_gone_or_cannot_be_read_says_so", true, |mut world| {
+        std::fs::create_dir(folder()).unwrap();
+        let (gone, locked) = (world.collection(&[world.track("one", "Ana", 0.1)]), world.collection(&[world.track("two", "Ana", 0.1)]));
+        world.tell_it(json!({ "do": "delete", "id": gone }));
+        assert_eq!(exported(&mut world, gone, "a.m3u8", false).0.error, words::store_error(&StoreError::Gone));
+        world.library().connection().execute_batch("ALTER TABLE mixtape_items RENAME TO away").unwrap();
+        let error = exported(&mut world, locked, "a.m3u8", false).0.error;
+        world.library().connection().execute_batch("ALTER TABLE away RENAME TO mixtape_items").unwrap();
+        assert!(error.starts_with("The collection could not be read: "), "{error}");
+        // One that is there and holds nothing is still that.
+        let empty = world.collection(&[]);
+        assert_eq!(exported(&mut world, empty, "a.m3u8", false).0.error, "Nothing in this collection can be played now.");
+        assert_eq!(files_in(&folder()), Vec::<String>::new());
+    });
+}
+
 #[test]
 fn a_file_is_named_as_its_collection() {
     isolated("export::a_file_is_named_as_its_collection", true, |mut world| {
