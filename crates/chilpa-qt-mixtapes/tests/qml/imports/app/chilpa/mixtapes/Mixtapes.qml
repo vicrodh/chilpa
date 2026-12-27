@@ -10,6 +10,7 @@ QtObject {
     property bool loading: false
     property string page: ""
     property string undo: ""
+    property bool exporting: false
 
     property var noted: []
     property var lists: []
@@ -25,6 +26,7 @@ QtObject {
 
     signal asking(int request)
     signal asked(int request, string items, string shown)
+    signal exported(string result)
     signal editAsked(double id)
     signal deleteAsked(double id, string name)
     signal itemOpened(string screen, double id, string key)
@@ -39,7 +41,7 @@ QtObject {
             visible: true, play_count: 0, last_played_at: null, created_at: 1800000000, updated_at: 1800000000 + id }, more || {})
     }
     function keep(next) { lists = next; rev++ }
-    function reset() { lists = []; noted = []; failure = ""; answer = ({}); unread = ""; page = ""; shown = 0; undo = ""; rev++; tally.catalog = 0 }
+    function reset() { lists = []; noted = []; failure = ""; answer = ({}); unread = ""; page = ""; shown = 0; undo = ""; exporting = false; rev++; tally.catalog = 0 }
 
     function catalog(at) { tally.catalog++; return JSON.stringify(unread ? { collections: [], error: unread } : { collections: lists, error: "" }) }
     function open(id) { note("open:" + id); shown = id; page = ""; return ++visits }
@@ -67,5 +69,7 @@ QtObject {
     function mix(id) { note("mix:" + id) }
     function playMix(ticket, size) { note("playMix:" + ticket + ":" + size); return size }
     function dropMix(ticket) { note("dropMix:" + ticket) }
+    function exportTo(id, plain) { note("export:" + id + ":" + plain) }
+    function cancelExport() { note("cancelExport"); exporting = false }
     function chooseCover(id) { note("cover:" + id) }
 }

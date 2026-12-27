@@ -3,13 +3,14 @@
 //! plugins, which answer when they can.
 
 mod covers;
+mod export;
+pub use export::MixtapeTracks;
 
 use crate::navigation::{Route, Screen};
 use crate::queue_origin::QueueOrigin;
 use crate::source_catalog::{AlbumPaths, Remembered};
-use crate::source_opener::entry_of;
 use crate::{chosen_artwork, Chilpa, FoundRow, QueuePlacement, QueueWork, Reader};
-use chilpa_mixtapes::{chosen, command, document, on, refs, store, use_items, words, Action, Asked, Asker, Found, Host, ItemRef, Kind, Mixer, NewItem, Offer, OpenMix, Origin, Place, Player, Sifted, Song, Sound, Standing, Step, Why};
+use chilpa_mixtapes::{chosen, command, document, on, steps, store, use_items, words, Action, Asked, Asker, Host, ItemRef, Mixer, NewItem, Offer, OpenMix, Place, Player, Sifted, Song, Sound, Standing, Step, Why};
 use std::path::{Path, PathBuf};
 use std::sync::Weak;
 
@@ -47,35 +48,19 @@ impl Reader {
     /// order. What only a plugin can answer for is left to be asked.
     pub fn mixtape_steps(&self, id: i64, items: &[i64]) -> Vec<Step> {
         if !on() { return Vec::new(); }
-        let kept = store::items(&self.lib, id).unwrap_or_else(|error| {
+        steps(&self.lib, id, items, |list| self.smart_tracks(list)).unwrap_or_else(|error| {
             eprintln!("collections: the items could not be read: {error}");
             Vec::new()
-        });
-        kept.into_iter().filter(|item| items.is_empty() || items.contains(&item.id)).map(|item| {
-            let found = match refs::find(&self.lib, &item.item) {
-                Ok(Found::Ask(target)) => self.read_here(target),
-                Ok(found) => found,
-                Err(error) => Found::Missing(Why::Failed(error.to_string())),
-            };
-            Step { title: item.item.title, found }
-        }).collect()
+        })
     }
 
-    /// What the library leaves to others and nobody has to be asked for.
-    fn read_here(&self, target: ItemRef) -> Found {
-        match (target.kind, target.origin) {
-            (Kind::Track, Origin::Plugin) => Found::Tracks(vec![entry_of(&target.instance, &target.reference)]),
-            (Kind::Smart, _) => {
-                let (page, rows) = self.smart_list_page(target.reference.parse().unwrap_or_default());
-                let page: serde_json::Value = serde_json::from_str(&page).unwrap_or_default();
-                match page["error"].as_str().filter(|error| !error.is_empty()) {
-                    Some(error) => Found::Missing(Why::Failed(error.into())),
-                    None if page["id"] == 0 => Found::Missing(Why::Gone),
-                    None if rows.is_empty() => Found::Missing(Why::Empty),
-                    None => Found::Tracks(rows.into_iter().map(|row| row.path).collect()),
-                }
-            }
-            _ => Found::Ask(target),
+    fn smart_tracks(&self, list: i64) -> Result<Vec<String>, Why> {
+        let (page, rows) = self.smart_list_page(list);
+        let page: serde_json::Value = serde_json::from_str(&page).unwrap_or_default();
+        match page["error"].as_str().filter(|error| !error.is_empty()) {
+            Some(error) => Err(Why::Failed(error.into())),
+            None if page["id"] == 0 => Err(Why::Gone),
+            None => Ok(rows.into_iter().map(|row| row.path).collect()),
         }
     }
 }

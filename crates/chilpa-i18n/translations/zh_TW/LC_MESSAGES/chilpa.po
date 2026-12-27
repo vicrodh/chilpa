@@ -2301,6 +2301,9 @@ msgstr "收合側邊欄"
 msgid "Collection"
 msgstr ""
 
+msgid "Collection exported"
+msgstr ""
+
 msgid "Collections"
 msgstr ""
 
@@ -3531,6 +3534,9 @@ msgstr "匯出"
 msgid "Export at most 64 presets at once."
 msgstr "單次最多只能匯出 64 組預設。"
 
+msgid "Export collection"
+msgstr ""
+
 msgid "Export diagnostics"
 msgstr "匯出診斷資訊"
 
@@ -3548,6 +3554,9 @@ msgstr "匯出標籤"
 
 msgid "Export tags…"
 msgstr "匯出標籤…"
+
+msgid "Exporting the collection"
+msgstr ""
 
 msgid "Export…"
 msgstr "匯出…"
@@ -7799,6 +7808,9 @@ msgstr "正在讀取播放器…"
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "讀取選取的曲目逾時。請再試一次。"
 
+msgid "Reading what is in it…"
+msgstr ""
+
 msgid "Reading {} of {} files"
 msgstr "正在讀取第 {} 個檔案，共 {} 個"
 
@@ -9807,6 +9819,9 @@ msgstr "無法讀取收藏的副本。"
 msgid "The collection copy was removed while it was being read."
 msgstr "讀取時收藏的副本已被移除。"
 
+msgid "The collection could not be exported"
+msgstr ""
+
 msgid "The collection could not be read."
 msgstr "無法讀取收藏。"
 
@@ -10507,6 +10522,9 @@ msgstr "沒有已選取的變更可儲存。"
 
 msgid "There are no tracks to choose from: no source with music is on, or none of those chosen here."
 msgstr "沒有可選的曲目：沒有啟用任何含音樂的來源，或此處選擇的來源皆未啟用。"
+
+msgid "There is a file called “{}” there already."
+msgstr ""
 
 msgid "There is no previous EQ to restore."
 msgstr "沒有可還原的先前 EQ。"

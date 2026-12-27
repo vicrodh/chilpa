@@ -35,6 +35,9 @@ Menu {
             { text: I18n.tr("Move down", I18n.rev), act: "down", enabled: !place.last }
         ] : []).concat([
             { separator: true },
+            { text: I18n.tr("Export…", I18n.rev), act: "export", enabled: holds },
+            { text: I18n.tr("Export plain data…", I18n.rev), act: "exportPlain", enabled: holds },
+            { separator: true },
             { text: I18n.tr("Delete…", I18n.rev), act: "delete" }
         ])
         x = left
@@ -50,6 +53,8 @@ Menu {
         case "visible": change({ do: "visible", visible: !mixtape.visible }); break
         case "up": change({ do: "move", step: place.up || -1 }); break
         case "down": change({ do: "move", step: place.down || 1 }); break
+        case "export": Mixtapes.exportTo(mixtape.id, false); break
+        case "exportPlain": Mixtapes.exportTo(mixtape.id, true); break
         case "delete": Mixtapes.deleteAsked(mixtape.id, mixtape.name); break
         default: Mixtapes.use(mixtape.id, "[]", act)
         }

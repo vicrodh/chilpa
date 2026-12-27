@@ -81,7 +81,7 @@ mod playlists;
 mod playlist_export;
 pub use playlist_export::{name_is_unusual as playlist_name_is_unusual, Exported as PlaylistExport};
 pub use playlists::PlaylistTarget;
-pub use playlists::{smart_list_editor_json, Post};
+pub use playlists::{smart_list_editor_json, MixtapeTracks, Post};
 mod preferences;
 pub use preferences::settle_preferences;
 pub mod saved_queries;

@@ -5,7 +5,7 @@ use chilpa_plugin::messages;
 
 mod mixtapes;
 mod smart;
-pub use mixtapes::Post;
+pub use mixtapes::{MixtapeTracks, Post};
 pub use smart::smart_list_editor_json;
 
 /// What the add-to-playlist picker says about one target.

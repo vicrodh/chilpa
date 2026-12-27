@@ -4,6 +4,8 @@
 
 #[path = "mixtapes/covers.rs"]
 mod covers;
+#[path = "mixtapes/export.rs"]
+mod export;
 #[path = "support/collections.rs"]
 mod support;
 #[path = "support/sacd.rs"]

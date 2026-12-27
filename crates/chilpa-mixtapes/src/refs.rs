@@ -127,9 +127,14 @@ pub(crate) fn server_named(lib: &Library, target: &ItemRef) -> rusqlite::Result<
         [&target.provider, &target.instance], |row| Ok((row.get(0)?, row.get(1)?))).optional()
 }
 
+/// How a queue names a track of a server's or of a plugin's.
+pub(crate) fn entry_of(target: &ItemRef) -> String {
+    RemoteEntry::new(SourceId::new(target.provider.clone(), target.instance.clone()), target.reference.clone()).to_entry()
+}
+
 /// The library's row for a track of a server's, or of a plugin's that is in it.
 fn track_now(lib: &Library, target: &ItemRef) -> rusqlite::Result<Option<i64>> {
-    let entry = RemoteEntry::new(SourceId::new(target.provider.clone(), target.instance.clone()), target.reference.clone()).to_entry();
+    let entry = entry_of(target);
     match target.origin {
         Origin::Server => Ok(lib.track_by_entry(&entry)?.map(|(id, _)| id)),
         Origin::Plugin => first_id(lib, "SELECT t.id FROM sources s JOIN tracks t ON t.source_id = s.id AND t.external_id = ?2

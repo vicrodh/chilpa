@@ -7,7 +7,7 @@
 use crate::navigation::Screen;
 use crate::settings_rows::SettingsRow;
 use crate::Chilpa;
-use chilpa_mixtapes::sidebar::{asked_for, listed};
+use chilpa_mixtapes::sidebar::{absent, asked_for, listed};
 use chilpa_sidebar::{encoded, Layout, Sidebar, PLAYLISTS as PLAYLISTS_ENTRY};
 
 /// The preference: the layout, as `chilpa-sidebar` writes it.
@@ -26,10 +26,6 @@ pub(crate) fn current() -> Sidebar {
     let optional = [(Screen::Mixtapes, chilpa_mixtapes::on())];
     Sidebar::with(optional.into_iter().filter(|(_, on)| *on).map(|(screen, _)| screen.name()))
 }
-
-/// A setting of something that is not there in this run: Settings has no row
-/// for it, and nothing finds it.
-pub(crate) fn absent(key: &str) -> bool { key == COLLECTIONS && !chilpa_mixtapes::on() }
 
 /// The layout as kept. Before it was ever kept: every entry in order, with
 /// Devices off when its old switch was.

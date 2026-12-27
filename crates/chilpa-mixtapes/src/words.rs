@@ -18,6 +18,7 @@ pub fn store_error(error: &StoreError) -> String {
 
 pub fn unread(error: &rusqlite::Error) -> String { i18n::t_args(i18n::mark("The collection could not be read: {}"), &[&error.to_string()]) }
 pub(crate) fn unlisted(error: &rusqlite::Error) -> String { i18n::t_args(i18n::mark("The collections could not be read: {}"), &[&error.to_string()]) }
+pub(crate) fn in_the_way(name: &str) -> String { i18n::t_args(i18n::mark("There is a file called “{}” there already."), &[name]) }
 pub fn no_library() -> String { i18n::t(i18n::mark("the library is not open")) }
 pub fn not_understood() -> String { i18n::t(i18n::mark("That could not be done with this collection.")) }
 pub(crate) fn not_opened_now() -> String { i18n::t(i18n::mark("It cannot be opened now.")) }

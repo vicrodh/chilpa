@@ -36,6 +36,13 @@ impl Remembered<'_> {
         paths.iter().filter(|path| inner.store.track_named(path).is_some_and(|track| !track.playable)).collect()
     }
 
+    /// The track of an entry as a list shows it, without its cover.
+    pub(crate) fn row(&self, path: &str) -> Option<crate::TrackRow> {
+        let inner = self.0.lock();
+        let track = inner.listed(inner.store.track_named(path)?.clone());
+        Some(super::view::row_of(&track, String::new()))
+    }
+
     /// `None` for one that is known only by its reference.
     fn record(&self, id: i64) -> Option<Now> {
         let card = self.0.cards(&[id]).pop().filter(|card| !card.title.is_empty())?;

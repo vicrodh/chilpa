@@ -3,6 +3,10 @@
 /// The preference that asks for them.
 pub const KEY: &str = "navigation.collectionsInSidebar";
 
+/// A setting that is not there in this run: Settings has no row for it, and
+/// nothing finds it.
+pub fn absent(key: &str) -> bool { key == KEY && !crate::on() }
+
 /// Whether the listener asked for them, by what was kept: not until then.
 pub fn asked_for(kept: Option<&str>) -> bool { kept == Some("true") }
 
@@ -18,6 +22,7 @@ mod tests {
         for kept in [None, Some(""), Some("false"), Some("1")] { assert!(!asked_for(kept), "{kept:?}"); }
         assert!(asked_for(Some("true")));
         assert_eq!(listed(Some("true"), true), crate::on());
+        assert_eq!((absent(KEY), absent("navigation.playlistsInSidebar")), (!crate::on(), false));
         assert!(!listed(Some("true"), false) && !listed(None, true));
     }
 }

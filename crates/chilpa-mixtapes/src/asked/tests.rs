@@ -73,3 +73,51 @@ fn a_mix_is_wanted_until_it_is_counted_or_closed() {
     OpenMix::open(&mut host, 8, vec![here("A", &["a1"])], &post);
     assert!(!waits(&host) && jobs.try_recv().is_ok());
 }
+
+/// Where an export leaves its tracks.
+fn given() -> (Arc<Mutex<Vec<Resolved>>>, Ready) {
+    let given = Arc::new(Mutex::new(Vec::new()));
+    let slot = given.clone();
+    (given, Box::new(move |found| slot.lock().unwrap().push(found)))
+}
+
+#[test]
+fn an_export_gives_its_tracks_once_and_through_the_window() {
+    let (mut host, (post, jobs)) = (Stand::default(), post());
+    let (found, ready) = given();
+    // All of it known, it is heard of as if it had been asked for.
+    let _wanted = resolve(&mut host, vec![here("A", &["a1"])], &post, ready);
+    assert!(host.questions.is_empty() && found.lock().unwrap().is_empty(), "never before it returns");
+    jobs.try_recv().unwrap()(&mut host);
+    assert_eq!(found.lock().unwrap().as_slice(), [Resolved { paths: vec!["a1".into()], missed: String::new() }]);
+
+    let (found, ready) = given();
+    let _wanted = resolve(&mut host, vec![asked("A"), here("B", &["b1"]), asked("C")], &post, ready);
+    assert_eq!(host.questions.len(), 2);
+    host.questions[1].0.answer(vec![(2, Ok(vec!["c1".into()]))]);
+    jobs.try_recv().unwrap()(&mut host);
+    assert!(found.lock().unwrap().is_empty(), "one is still to be answered");
+    // Its plugin goes away with the question.
+    host.questions.clear();
+    jobs.try_recv().unwrap()(&mut host);
+    assert!(jobs.try_recv().is_err());
+    assert_eq!(found.lock().unwrap().as_slice(), [Resolved { paths: vec!["b1".into(), "c1".into()], missed: "1 of 3 items could not be opened: A".into() }]);
+    assert!(host.told().is_empty() && !waits(&host), "nothing plays, and no cursor is busy");
+}
+
+#[test]
+fn an_export_given_up_is_not_asked_for_nor_given() {
+    let (mut host, (post, jobs)) = (Stand::default(), post());
+    let (found, ready) = given();
+    let wanted = resolve(&mut host, vec![asked("A")], &post, ready);
+    let asking = |host: &Stand| host.questions[0].1.as_ref().unwrap().upgrade().is_some();
+    assert!(asking(&host));
+    host.questions[0].0.answer(vec![(0, Ok(vec!["a1".into()]))]);
+    drop(wanted);
+    assert!(!asking(&host));
+    jobs.try_recv().unwrap()(&mut host);
+    // The same when nothing had to be asked for.
+    drop(resolve(&mut host, vec![here("A", &["a1"])], &post, given().1));
+    jobs.try_recv().unwrap()(&mut host);
+    assert!(found.lock().unwrap().is_empty());
+}

@@ -129,7 +129,7 @@ TestCase {
         const menu = findChild(page, "mixtapeMenu")
         tryCompare(menu, "opened", true)
         compare(menu.entries.filter(entry => !entry.separator).map(entry => entry.text),
-            ["Open", "Play now", "Shuffle", "Add to queue", "Play next", "Play later", "Rename", "Hide from sidebar", "Move up", "Move down", "Delete…"])
+            ["Open", "Play now", "Shuffle", "Add to queue", "Play next", "Play later", "Rename", "Hide from sidebar", "Move up", "Move down", "Export…", "Export plain data…", "Delete…"])
         const choose = act => menu.chosen(menu.entries.findIndex(entry => entry.act === act))
         Mixtapes.noted = []
         for (const act of ["shuffle", "queue", "next", "later"]) choose(act)
@@ -140,7 +140,7 @@ TestCase {
         compare(Mixtapes.noted.map(said => JSON.parse(said)), [{ id: 1, do: "move", step: 1 }, { id: 1, do: "visible", visible: false }])
         menu.close()
         cards[1].menuAsked(10, 10)
-        compare(menu.entries.filter(entry => entry.enabled === false).map(entry => entry.act), ["play", "shuffle", "queue", "next", "later", "down"])
+        compare(menu.entries.filter(entry => entry.enabled === false).map(entry => entry.act), ["play", "shuffle", "queue", "next", "later", "down", "export", "exportPlain"])
         menu.close()
     }
 
@@ -421,7 +421,7 @@ TestCase {
         mouseClick(more)
         tryCompare(menu, "opened", true)
         const lines = menu.entries.filter(entry => !entry.separator).map(entry => entry.act)
-        compare(lines, ["play", "shuffle", "queue", "next", "later", "edit", "visible", "delete"])
+        compare(lines, ["play", "shuffle", "queue", "next", "later", "edit", "visible", "export", "exportPlain", "delete"])
         menu.choose(menu.entries.findIndex(entry => entry.act === "visible"), 0)
         compare(JSON.parse(Mixtapes.noted[Mixtapes.noted.length - 1]), { id: 3, do: "visible", visible: false })
     }

@@ -2296,6 +2296,9 @@ msgstr "Contraer barra lateral"
 msgid "Collection"
 msgstr ""
 
+msgid "Collection exported"
+msgstr ""
+
 msgid "Collections"
 msgstr ""
 
@@ -3526,6 +3529,9 @@ msgstr "Exportar"
 msgid "Export at most 64 presets at once."
 msgstr "Exporta hasta 64 presets a la vez."
 
+msgid "Export collection"
+msgstr ""
+
 msgid "Export diagnostics"
 msgstr "Exportar diagnóstico"
 
@@ -3543,6 +3549,9 @@ msgstr "Exportar etiquetas"
 
 msgid "Export tags…"
 msgstr "Exportar etiquetas…"
+
+msgid "Exporting the collection"
+msgstr ""
 
 msgid "Export…"
 msgstr "Exportar…"
@@ -7802,6 +7811,9 @@ msgstr "Leyendo el reproductor…"
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "Se agotó el tiempo para leer las pistas seleccionadas. Inténtalo de nuevo."
 
+msgid "Reading what is in it…"
+msgstr ""
+
 msgid "Reading {} of {} files"
 msgstr "Leyendo {} de {} archivos"
 
@@ -9820,6 +9832,9 @@ msgstr "No se pudo leer la copia de la colección."
 msgid "The collection copy was removed while it was being read."
 msgstr "La copia de la colección se borró mientras se leía."
 
+msgid "The collection could not be exported"
+msgstr ""
+
 msgid "The collection could not be read."
 msgstr "No se pudo leer la colección."
 
@@ -10522,6 +10537,9 @@ msgstr "No hay cambios seleccionados que guardar."
 
 msgid "There are no tracks to choose from: no source with music is on, or none of those chosen here."
 msgstr "No hay pistas para elegir: ninguna fuente con música está activa, o ninguna de las elegidas aquí."
+
+msgid "There is a file called “{}” there already."
+msgstr ""
 
 msgid "There is no previous EQ to restore."
 msgstr "No hay un EQ anterior que recuperar."

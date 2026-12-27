@@ -28,7 +28,7 @@ pub struct Album {
 }
 
 /// A track as a list draws it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TrackRow {
     pub id: i64,
     pub path: String,

@@ -12,10 +12,10 @@ pub const SOURCE: &str = "com.test.slow";
 /// Another that is the same in everything but its name.
 pub const OTHER: &str = "com.test.other";
 
-/// `album:slow` waits for a file called `go`, `album:late` for one called
-/// `late`, and `album:down` fails until there is one called `up`. The second
-/// track of `album:part` is not available. Its tracks have no address to play from. What it is asked is written in a file called
-/// `asked`.
+/// `album:slow` waits for a file called `go`, `album:late` and any that begins
+/// so for one called `late`, and `album:down` fails until there is one called
+/// `up`. The second track of `album:part` is not available. Its tracks have no
+/// address to play from. What it is asked is written in a file called `asked`.
 const PLUGIN: &str = r#"#!/usr/bin/bash
 while IFS= read -r line; do
   printf '%s\n' "$line" >> /data/asked
@@ -26,7 +26,7 @@ while IFS= read -r line; do
       *'"method":"initialize"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"protocol":1,"capabilities":{"pages":true,"search":true}}}\n' "$id" ;;
       *'"method":"search"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"albums":[{"kind":"album","ref":"album:one","title":"Found","artist":"Someone","year":1999,"tracks":8,"release_type":"live","image":"https://cdn.test/one.jpg"}],"playlists":[{"kind":"playlist","ref":"playlist:one","title":"Listed","tracks":30}],"artists":[{"kind":"artist","ref":"artist:one","title":"Someone"}],"tracks":[{"kind":"track","ref":"track:one","title":"Song","artist":"Someone","album":"Found","album_ref":"album:one"}]}}\n' "$id" ;;
       *'"ref":"album:slow"'*) while [[ ! -f /data/go ]]; do sleep 0.05; done; tracks slow ;;
-      *'"ref":"album:late"'*) while [[ ! -f /data/late ]]; do sleep 0.05; done; tracks late ;;
+      *'"ref":"album:late'*) while [[ ! -f /data/late ]]; do sleep 0.05; done; tracks late ;;
       *'"ref":"album:part"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"tracks":[{"kind":"track","ref":"track:part1","title":"part one"},{"kind":"track","ref":"track:part2","title":"part two","available":false}]}}\n' "$id" ;;
       *'"ref":"album:down"'*)
         if [[ -f /data/up ]]; then tracks down

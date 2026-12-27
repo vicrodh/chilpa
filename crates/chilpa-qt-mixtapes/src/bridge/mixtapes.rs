@@ -20,6 +20,8 @@ pub mod qobject {
         /// The command that puts back what was just taken out of the page's
         /// collection, for `write`; empty when there is nothing to put back.
         #[qproperty(QString, undo, READ, NOTIFY)]
+        /// A collection is being written to a file.
+        #[qproperty(bool, exporting, READ, NOTIFY)]
         type Mixtapes = super::MixtapesRust;
 
         /// Every collection, as JSON.
@@ -85,6 +87,17 @@ pub mod qobject {
         #[qsignal]
         fn asked(self: Pin<&mut Mixtapes>, request: i32, items: QString, shown: QString);
 
+        /// Asks for a file and writes a collection's tracks to it, which
+        /// `exported` tells of: `{written, left_out, missed, error}`. "Plain"
+        /// leaves every file out.
+        #[qinvokable]
+        fn export_to(self: &Mixtapes, id: i64, plain: bool);
+        /// Gives up the one there is: nothing more is asked for or written.
+        #[qinvokable]
+        fn cancel_export(self: Pin<&mut Mixtapes>);
+        #[qsignal]
+        fn exported(self: Pin<&mut Mixtapes>, result: QString);
+
         /// A menu anywhere asks for the editor; zero is a new one.
         #[qsignal]
         fn edit_asked(self: Pin<&mut Mixtapes>, id: i64);
@@ -108,6 +121,7 @@ use chilpa_qt_kit::{app, page_query};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use serde_json::{json, Value};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -129,6 +143,11 @@ pub struct MixtapesRust {
     requests: i32,
     /// The ticket of the mix the facade has open, zero when none is.
     mixed: u64,
+    exporting: bool,
+    /// The last file asked for, as those above.
+    writing: u64,
+    /// Held while that file is wanted.
+    wanted: Option<Arc<()>>,
 }
 
 fn parsed(text: &str) -> Value { serde_json::from_str(text).unwrap_or_default() }
@@ -331,5 +350,59 @@ impl qobject::Mixtapes {
         self.as_mut().asking(request);
         let answer = move |mixtapes: Pin<&mut Self>, (items, shown): (String, String)| mixtapes.asked(request, QString::from(&items), QString::from(&shown));
         page_query::query(self.qt_thread(), read, answer, move |mixtapes, error| answer(mixtapes, ("[]".into(), json!({ "error": error }).to_string())));
+    }
+
+    pub fn export_to(&self, id: i64, plain: bool) {
+        let (name, filters) = app::with(|api| (api.mixtape_export_name(id, plain), api.export_filters(1, plain)));
+        let ask = Ask::Save { suggested: dialogs::file_name(&name), filters };
+        dialogs::ask(self.qt_thread(), app::t("Export collection"), ask, move |mixtapes, path| mixtapes.export_file(id, plain, path));
+    }
+
+    fn export_file(mut self: Pin<&mut Self>, id: i64, plain: bool, path: PathBuf) {
+        self.as_mut().cancel_export();
+        self.as_mut().set_exporting(true);
+        let asked = self.rust().writing;
+        page_query::query(self.qt_thread(), move |reader| reader.mixtape_steps(id, &[]),
+            move |mut mixtapes, steps| {
+                // It was given up while they were read.
+                if asked != mixtapes.rust().writing { return; }
+                let thread = mixtapes.qt_thread();
+                let ready = Box::new(move |found: chilpa_api::MixtapeTracks| { let _ = thread.queue(move |mixtapes| mixtapes.write_file(asked, id, plain, path, found)); });
+                let wanted = app::with(|api| api.export_mixtape(steps, posting(|| ()), ready));
+                mixtapes.as_mut().rust_mut().wanted = wanted;
+            },
+            move |mixtapes, error| mixtapes.end_export(asked, &json!({ "error": error })));
+    }
+
+    fn write_file(self: Pin<&mut Self>, asked: u64, id: i64, plain: bool, path: PathBuf, found: chilpa_api::MixtapeTracks) {
+        let Some(wanted) = self.rust().wanted.as_ref().filter(|_| asked == self.rust().writing).map(Arc::downgrade) else { return };
+        page_query::query(self.qt_thread(),
+            move |reader| {
+                let mut answer = parsed(&reader.write_mixtape_file(id, &found.paths, &path, plain, &wanted).json());
+                answer["missed"] = json!(found.missed);
+                answer
+            },
+            move |mixtapes, answer| mixtapes.end_export(asked, &answer),
+            move |mixtapes, error| mixtapes.end_export(asked, &json!({ "error": error })));
+    }
+
+    fn end_export(mut self: Pin<&mut Self>, asked: u64, answer: &Value) {
+        if asked != self.rust().writing { return; }
+        self.as_mut().cancel_export();
+        self.exported(QString::from(&answer.to_string()));
+    }
+
+    pub fn cancel_export(mut self: Pin<&mut Self>) {
+        let next = self.rust().writing.wrapping_add(1);
+        self.as_mut().rust_mut().writing = next;
+        self.as_mut().rust_mut().wanted = None;
+        self.set_exporting(false);
+    }
+
+    fn set_exporting(mut self: Pin<&mut Self>, exporting: bool) {
+        if self.rust().exporting != exporting {
+            self.as_mut().rust_mut().exporting = exporting;
+            self.exporting_changed();
+        }
     }
 }

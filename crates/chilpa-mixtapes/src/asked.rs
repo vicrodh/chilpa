@@ -1,6 +1,7 @@
-//! What a collection asks others for while it is used or mixed, who takes
-//! the answers, and how long they are wanted.
+//! What a collection asks others for while it is used, mixed or written to
+//! a file, who takes the answers, and how long they are wanted.
 
+use crate::export::{Export, Resolved};
 use crate::mixes::{Mixer, Mixes};
 use crate::model::ItemRef;
 use crate::play::{Action, Playing};
@@ -92,6 +93,52 @@ pub fn use_items<H: Asker>(host: &mut H, mixtape: i64, name: String, action: Act
         let asked = Asked::new(&asks, post, Box::new(move |host, answers| InUse::answered(&using, answers, host)));
         host.ask(asks, asked, None);
     }
+}
+
+/// Takes the tracks of an export, on the window's thread and with whoever
+/// holds the queue still borrowed.
+pub type Ready = Box<dyn FnOnce(Resolved) + Send>;
+
+/// An export while its items are asked for.
+struct Exporting {
+    export: Export,
+    ready: Ready,
+    wanted: Weak<()>,
+}
+
+impl Exporting {
+    fn answered<H: Asker>(exporting: &Mutex<Option<Self>>, answers: Vec<(usize, Answer)>, host: &mut H) {
+        let mut exporting = exporting.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(Self { export, wanted, .. }) = exporting.as_mut() else { return };
+        if wanted.strong_count() == 0 { return; }
+        export.answered(answers, host);
+        let Some(resolved) = export.resolved() else { return };
+        let done = exporting.take();
+        drop(exporting);
+        if let Some(Self { ready, .. }) = done { ready(resolved); }
+    }
+}
+
+/// Resolves these items of a collection for a file, and gives `ready` its
+/// tracks through `post`, once, when every one was answered. Whoever wants
+/// them holds what this returns: dropped, nothing more is asked for and
+/// `ready` is not called.
+pub fn resolve<H: Asker>(host: &mut H, steps: Vec<Step>, post: &Post<H>, ready: Ready) -> Arc<()> {
+    let holder = Arc::new(());
+    let wanted = Arc::downgrade(&holder);
+    let (export, questions) = Export::begin(steps, host);
+    let exporting = Arc::new(Mutex::new(Some(Exporting { export, ready, wanted: wanted.clone() })));
+    if questions.is_empty() {
+        // All of it was known, and whoever asked hears of it the same way.
+        post(Box::new(move |host| Exporting::answered(&exporting, Vec::new(), host)));
+        return holder;
+    }
+    for asks in questions {
+        let exporting = exporting.clone();
+        let asked = Asked::new(&asks, post, Box::new(move |host, answers| Exporting::answered(&exporting, answers, host)));
+        host.ask(asks, asked, Some(wanted.clone()));
+    }
+    holder
 }
 
 /// The random mix the window has open.

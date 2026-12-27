@@ -507,7 +507,7 @@ impl Chilpa {
         for section in SECTIONS {
             for group in section.groups {
                 for setting in group.settings {
-                    if crate::sidebar_entries::absent(setting.key) { continue; }
+                    if chilpa_mixtapes::sidebar::absent(setting.key) { continue; }
                     let title = self.t(setting.title);
                     let description = self.t(setting.description);
                     let place = format!("{} › {}", self.t(section.label), self.t(group.title));

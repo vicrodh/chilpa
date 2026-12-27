@@ -89,31 +89,36 @@ impl crate::Chilpa {
     }
 
     /// Writes a list's name, description and rows to `path`.
-    pub(crate) fn export_rows(&mut self, (name, description, rows): (String, String, Vec<TrackRow>), path: &Path, plain: bool) -> Exported {
-        let path = with_extension(path, plain);
-        let lines: Vec<Line> = rows.iter().map(line_of).collect();
-        let (text, left_out) = match format_of(&path, plain) {
-            Format::Xspf => (xspf(&name, &description, &lines, plain), 0),
-            Format::Json => {
-                let ids: Vec<i64> = rows.iter().map(|row| row.id).filter(|id| *id > 0).collect();
-                let mut isrcs = HashMap::new();
-                if let Some(lib) = self.library() {
-                    for chunk in ids.chunks(500) {
-                        for (id, (isrc, _)) in lib.fingerprints_for(chunk).unwrap_or_default() {
-                            if let Some(isrc) = isrc.filter(|isrc| !isrc.is_empty()) {
-                                isrcs.insert(id, isrc);
-                            }
+    pub(crate) fn export_rows(&mut self, list: (String, String, Vec<TrackRow>), path: &Path, plain: bool) -> Exported {
+        write_rows(self.library(), list, path, plain)
+    }
+}
+
+/// The same for whoever has the library in hand, on any thread.
+pub(crate) fn write_rows(lib: Option<&chilpa_library::Library>, (name, description, rows): (String, String, Vec<TrackRow>), path: &Path, plain: bool) -> Exported {
+    let path = with_extension(path, plain);
+    let lines: Vec<Line> = rows.iter().map(line_of).collect();
+    let (text, left_out) = match format_of(&path, plain) {
+        Format::Xspf => (xspf(&name, &description, &lines, plain), 0),
+        Format::Json => {
+            let ids: Vec<i64> = rows.iter().map(|row| row.id).filter(|id| *id > 0).collect();
+            let mut isrcs = HashMap::new();
+            if let Some(lib) = lib {
+                for chunk in ids.chunks(500) {
+                    for (id, (isrc, _)) in lib.fingerprints_for(chunk).unwrap_or_default() {
+                        if let Some(isrc) = isrc.filter(|isrc| !isrc.is_empty()) {
+                            isrcs.insert(id, isrc);
                         }
                     }
                 }
-                (json(&name, &description, &lines, &isrcs), 0)
             }
-            Format::M3u | Format::M3u8 => m3u8(&name, &lines, path.parent().unwrap_or(Path::new("."))),
-        };
-        match write_whole(&path, &text) {
-            Ok(()) => Exported { written: rows.len() - left_out, left_out, error: String::new() },
-            Err(error) => Exported { error: chilpa_i18n::t_args("the list could not be saved: {}", &[&error.to_string()]), ..Default::default() },
+            (json(&name, &description, &lines, &isrcs), 0)
         }
+        Format::M3u | Format::M3u8 => m3u8(&name, &lines, path.parent().unwrap_or(Path::new("."))),
+    };
+    match write_whole(&path, &text) {
+        Ok(()) => Exported { written: rows.len() - left_out, left_out, error: String::new() },
+        Err(error) => Exported { error: chilpa_i18n::t_args("the list could not be saved: {}", &[&error.to_string()]), ..Default::default() },
     }
 }
 

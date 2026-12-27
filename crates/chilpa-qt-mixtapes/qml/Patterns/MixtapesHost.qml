@@ -31,6 +31,12 @@ Item {
         source: "MixtapePicker.qml"
     }
     Loader {
+        id: outcome
+        objectName: "mixtapeExportLoader"
+        active: false
+        source: "MixtapeExport.qml"
+    }
+    Loader {
         id: notice
         active: false
         sourceComponent: Modal {
@@ -51,6 +57,8 @@ Item {
         function onDeleteAsked(id, name) { deletion.active = true; deletion.item.ask(id, name) }
         function onAsking(request) { picker.active = true; picker.item.wait(request) }
         function onAsked(request, items, shown) { if (picker.item) picker.item.show(request, items, shown) }
+        function onExportingChanged() { if (Mixtapes.exporting) { outcome.active = true; outcome.item.begin() } }
+        function onExported(result) { if (outcome.item) outcome.item.result = JSON.parse(result) }
         function onRefused(reason) { notice.active = true; notice.item.reason = reason; notice.item.open() }
         function onItemOpened(screen, id, key) { if (key !== "") Navigation.goKey(screen, key); else Navigation.go(screen, id) }
         // Its name is on a tab, and a page of one that is gone goes too.
