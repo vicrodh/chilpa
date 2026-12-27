@@ -49,6 +49,22 @@ impl Chilpa {
         super::unavailable::walk(&self.full_queue_order(), at, false, self.repeat == crate::Repeat::All, None, gone, |_| false).target
     }
 
+    /// The track the listener asked for with Next and the window has not
+    /// heard of yet, or none: what a change of output starts.
+    pub(crate) fn track_asked_ahead(&self) -> Option<usize> {
+        if self.plays_a_stream() { return None; }
+        let gone = |index: usize| self.removed.get(index).copied().unwrap_or(false) || self.marked_at(index);
+        let order = self.full_queue_order();
+        let mut target = None;
+        for _ in 0..self.plays.ahead().min(order.len()) {
+            let at = target.unwrap_or(self.now.index);
+            if self.stop_after == Some(at) { break; }
+            let Some(next) = super::unavailable::walk(&order, at, false, self.repeat == crate::Repeat::All, None, gone, |_| false).target else { break };
+            target = Some(next);
+        }
+        target
+    }
+
     /// The track a Previous goes to, or none, and then it only returns to
     /// the start of the one in front.
     pub(crate) fn track_before(&self) -> Option<usize> {

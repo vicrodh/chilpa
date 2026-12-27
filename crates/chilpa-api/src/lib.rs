@@ -232,6 +232,7 @@ pub use folders::audio_files_in;
 pub use quality::{Quality, Tier};
 pub use scrobble::ScrobbleStatus;
 use chilpa_models::{AudioQuality, SourceId, TrackRef};
+use plays::Relaunch;
 use std::path::PathBuf;
 
 /// What a frontend asks Chilpa for.
@@ -801,18 +802,6 @@ pub struct Chilpa {
     grouping: album_versions::Writes,
     /// Queue entries this run found it cannot play (`queue/unavailable.rs`).
     unavailable: queue::unavailable::State,
-}
-
-/// Why the player was told to stop, when it was us who told it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Relaunch {
-    /// Another track of the same queue: going back is the case. The one that
-    /// was interrupted is a skip, because somebody chose to leave it.
-    Track,
-    /// The same track, on another output. Nobody skipped anything: the music
-    /// is where it was and it is coming out somewhere else, so the
-    /// interrupted stretch is dropped rather than logged as its own listen.
-    Output,
 }
 
 impl Default for Chilpa {
