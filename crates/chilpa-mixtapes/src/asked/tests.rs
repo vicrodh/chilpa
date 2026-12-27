@@ -51,6 +51,22 @@ fn an_answer_is_given_once_and_goes_in_from_its_page() {
     assert_eq!(host.told(), ["from 7", "start a1", "count 7", "from 7", "add at the end: b1"]);
 }
 
+/// The busy cursor goes with the use, not with the last of its questions.
+#[test]
+fn a_use_that_is_over_waits_for_nobody_else() {
+    let (mut host, (post, jobs)) = (Stand::default(), post());
+    use_items(&mut host, 7, String::new(), Action::Play, vec![asked("A"), asked("B")], &post);
+    assert_eq!((host.questions.len(), waits(&host)), (2, true));
+    // The listener plays something else, and then the first one answers.
+    host.now.wishes += 1;
+    host.questions[0].0.answer(vec![(0, Ok(vec!["a1".into()]))]);
+    jobs.try_recv().unwrap()(&mut host);
+    assert!(!waits(&host), "the other is still out");
+    host.questions[1].0.answer(vec![(1, Ok(vec!["b1".into()]))]);
+    jobs.try_recv().unwrap()(&mut host);
+    assert_eq!(host.told(), ["from 7", "from 7"], "neither goes in");
+}
+
 #[test]
 fn a_mix_is_wanted_until_it_is_counted_or_closed() {
     let (mut host, (post, jobs)) = (Stand::default(), post());
