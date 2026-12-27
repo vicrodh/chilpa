@@ -79,7 +79,7 @@ impl Chilpa {
     /// known not to be. Nothing is said of it until there is something to go
     /// on with.
     pub(crate) fn resume_moods(&mut self) {
-        self.moods.desk.go_on();
+        self.moods.desk.go_on(&Library::default_path());
     }
 
     /// How much of the computer Mood takes, from the next pass on.
@@ -123,9 +123,12 @@ impl Chilpa {
                     chilpa_i18n::tf("{} track cannot be reached now. Moods goes on when it is.", "{} tracks cannot be reached now. Moods goes on when they are.",
                         away as i64, &[&away.to_string()])
                 }
-                Progress::Failed(reason) => {
+                Progress::Failed { asked, reason, .. } => {
                     let said = chilpa_i18n::t_args("Mood analysis stopped: {}", &[&reason]);
-                    self.now.error = said.clone();
+                    // Of one that went on by itself the line says it.
+                    if asked {
+                        self.now.error = said.clone();
+                    }
                     said
                 }
             };
@@ -149,6 +152,11 @@ impl Chilpa {
     /// shows them compares it when it opens; one that is open stays as it is.
     pub fn moods_revision(&self) -> u64 {
         self.moods.revision.load(Ordering::Relaxed)
+    }
+
+    /// Whether a pass has the library open, for `Reader::mood_progress`.
+    pub fn mood_is_running(&self) -> bool {
+        self.moods.desk.is_open()
     }
 
     /// Whether Mood can work, to be asked on a thread that may wait.
@@ -241,9 +249,10 @@ impl Reader {
         chilpa_sonic::like(&self.lib, track, limit).map_err(|error| error.to_string())
     }
 
-    /// How far the analysis is, and how the last pass ended.
-    pub fn mood_progress(&self) -> Result<Standing, String> {
-        chilpa_sonic::progress(&self.lib).map_err(|error| error.to_string())
+    /// How far the analysis is, and how the last pass ended. `running` is
+    /// `Chilpa::mood_is_running`.
+    pub fn mood_progress(&self, running: bool) -> Result<Standing, String> {
+        chilpa_sonic::progress(&self.lib, running).map_err(|error| error.to_string())
     }
 }
 

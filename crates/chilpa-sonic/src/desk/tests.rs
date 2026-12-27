@@ -42,7 +42,7 @@ pub(super) fn follow(desk: &mut Desk, path: &Path, until: impl Fn(&Desk) -> bool
                 Progress::Away { analyzed, away, .. } => ended.push(format!("away {analyzed} {away}")),
                 Progress::Done { analyzed, .. } => ended.push(format!("done {analyzed}")),
                 Progress::Cancelled => ended.push("cancelled".into()),
-                Progress::Failed(reason) => ended.push(format!("failed {reason}")),
+                Progress::Failed { reason, .. } => ended.push(format!("failed {reason}")),
                 _ => {}
             }
         }
@@ -63,7 +63,7 @@ pub(super) fn begin(desk: &mut Desk, start: impl FnOnce(Ask) -> Job) {
 }
 
 pub(super) fn standing(path: &Path) -> State {
-    progress(&Library::open(path).unwrap()).unwrap().state
+    progress(&Library::open(path).unwrap(), false).unwrap().state
 }
 
 /// A library of nine, a pass over it stopped at the fourth track, and what
@@ -127,8 +127,8 @@ fn one_that_goes_on_by_itself_gives_way_to_what_the_listener_asks() {
     let library = Library::open(&path).unwrap();
     library.ask_sonic_pass(&under(&folder.path().join("m"))).unwrap();
     let mut desk = Desk::default();
-    desk.go_on();
-    desk.advance(true, start(&path, away()));
+    desk.go_on(&path);
+    begin(&mut desk, start(&path, away()));
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(desk.doing(), Doing::Preparing { asked: false });
     assert!(desk.ask(&path, Scope { folder: None, only_played: true }));
@@ -151,8 +151,8 @@ fn what_the_listener_stops_waits_for_them_even_before_its_turn() {
     let library = Library::open(&path).unwrap();
     let mut desk = Desk::default();
     library.ask_sonic_pass(&under(folder.path())).unwrap();
-    desk.go_on();
-    desk.advance(true, start(&path, away()));
+    desk.go_on(&path);
+    begin(&mut desk, start(&path, away()));
     assert!(desk.ask(&path, Scope::default()));
     desk.cancel(&path);
     assert_eq!(desk.doing(), NOTHING);

@@ -9,7 +9,11 @@ use rusqlite::params;
 /// What a scan leaves written: a file that is there can play, one whose
 /// folder is not there cannot be reached, and any other is gone.
 pub(crate) fn scan(path: &Path) {
-    let library = Library::open_existing(path).unwrap();
+    scan_in(&Library::open_existing(path).unwrap());
+}
+
+/// The same by whoever has the library.
+pub(crate) fn scan_in(library: &Library) {
     let files: Vec<(i64, String)> = library.connection().prepare("SELECT id, external_id FROM tracks").unwrap()
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().map(Result::unwrap).collect();
     for (id, file) in files {
@@ -45,7 +49,7 @@ fn a_disk_that_goes_and_comes_back(scanned: bool) {
     }
     for _ in 0..2 {
         assert_eq!(goes_on(&path), "away 0 0 5");
-        let standing = progress(&Library::open(&path).unwrap()).unwrap();
+        let standing = progress(&Library::open(&path).unwrap(), false).unwrap();
         assert_eq!((standing.state, standing.away), (State::Away, 5));
         assert_eq!(last_run(&path).2, "interrupted");
     }
@@ -178,15 +182,15 @@ fn a_track_two_passes_wait_for_is_counted_once() {
     let waits = |scope: Scope, away| {
         library.ask_sonic_pass(&scope).unwrap();
         library.leave_sonic_pass(&scope, away).unwrap();
-        progress(&library).unwrap().away
+        progress(&library, false).unwrap().away
     };
     assert_eq!(waits(under("/a/b"), 2), 2);
     assert_eq!(waits(under("/a"), 5), 5);
     assert_eq!(waits(under("/ab"), 3), 8);
     assert_eq!(waits(Scope::default(), 9), 9);
     library.ask_sonic_pass(&under("/c")).unwrap();
-    let standing = progress(&library).unwrap();
+    let standing = progress(&library, false).unwrap();
     assert_eq!((standing.state, standing.away), (State::Interrupted, 0), "one of them can go on");
     library.pause_sonic_passes().unwrap();
-    assert_eq!(progress(&library).unwrap().state, State::Paused);
+    assert_eq!(progress(&library, false).unwrap().state, State::Paused);
 }

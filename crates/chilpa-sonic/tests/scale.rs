@@ -152,7 +152,7 @@ fn a_large_library_answers_in_time_and_without_its_vectors_in_memory() {
         loop {
             match job.poll().pop() {
                 Some(Progress::Done { .. }) => break,
-                Some(Progress::Failed(reason)) => panic!("{reason}"),
+                Some(Progress::Failed { reason, .. }) => panic!("{reason}"),
                 _ => std::thread::sleep(Duration::from_millis(1)),
             }
         }
@@ -170,7 +170,7 @@ fn a_large_library_answers_in_time_and_without_its_vectors_in_memory() {
     timed("like() for 500", 2 * second, 30, || chilpa_sonic::like(&library, seed, 500).unwrap().unwrap());
     timed("reject()", second, 30, || chilpa_sonic::reject(&library, most.key, mood.play[0]).unwrap());
     timed("undo()", second, 30, || chilpa_sonic::undo(&library, most.key, mood.play[0]).unwrap());
-    timed("progress()", 2 * second, 30, || chilpa_sonic::progress(&library).unwrap());
+    timed("progress()", 2 * second, 30, || chilpa_sonic::progress(&library, false).unwrap());
 }
 
 #[test]

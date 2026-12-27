@@ -1,5 +1,6 @@
 //! How the analysis of the library stands, for a line that says it.
 
+use crate::desk::mark::Mark;
 use crate::Result;
 use chilpa_library::store::sonic::passes::Asked;
 use chilpa_library::store::sonic::ANALYZER;
@@ -53,7 +54,9 @@ fn away(asked: &[&Asked]) -> usize {
     asked.iter().filter(|one| !asked.iter().any(|other| other.scope != one.scope && holds(other, one))).map(|one| one.away).sum()
 }
 
-pub fn progress(library: &Library) -> Result<Standing> {
+/// How it stands. `running` says whether a pass has the library open: the
+/// history of one that Chilpa was closed on says so for ever.
+pub fn progress(library: &Library, running: bool) -> Result<Standing> {
     let latest = library.sonic_latest()?;
     let counts = library.sonic_counts(latest.as_ref())?;
     let asked = library.sonic_passes()?;
@@ -61,9 +64,12 @@ pub fn progress(library: &Library) -> Result<Standing> {
     // A pass that ended says nothing of another that did not.
     let left: Vec<&Asked> = asked.iter().filter(|asked| !asked.paused).collect();
     let goes_on = !left.is_empty();
+    // The library may not say of a stop yet.
+    let stopped = !asked.is_empty() && library.file().is_some_and(|file| Mark::beside(file).stands());
     let mut waits = 0;
     let (state, reason) = match last.as_str() {
-        "running" if goes_on => (State::Running, String::new()),
+        _ if stopped => (State::Paused, String::new()),
+        "running" if goes_on && running => (State::Running, String::new()),
         _ if goes_on && left.iter().all(|asked| asked.away > 0) => {
             waits = away(&left);
             (State::Away, String::new())
@@ -82,4 +88,32 @@ pub fn progress(library: &Library) -> Result<Standing> {
 /// asked for, so nothing starts by itself. What the listener turned down stays. A pass has to be stopped first.
 pub fn forget(library: &Library) -> Result<()> {
     library.forget_sonic()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::job::tests::{asked, library};
+    use chilpa_library::store::sonic::pending::Scope;
+
+    /// Minor 2, and a stop the library does not hold yet.
+    #[test]
+    fn the_history_alone_does_not_say_that_a_pass_runs() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = library(folder.path(), 3);
+        let library = Library::open(&path).unwrap();
+        let state = |running| progress(&library, running).unwrap().state;
+        let mark = Mark::beside(&path);
+        mark.put().unwrap();
+        assert_eq!(state(false), State::Never, "nothing was asked for that is stopped");
+        mark.lift().unwrap();
+        asked(&path, &Scope::default());
+        std::mem::forget(library.begin_analysis_run(ANALYZER, 1, None, 3).unwrap());
+        assert_eq!((state(true), state(false)), (State::Running, State::Interrupted));
+        mark.put().unwrap();
+        assert_eq!((state(true), state(false)), (State::Paused, State::Paused));
+        mark.lift().unwrap();
+        library.pause_sonic_passes().unwrap();
+        assert_eq!((state(true), state(false)), (State::Paused, State::Paused));
+    }
 }

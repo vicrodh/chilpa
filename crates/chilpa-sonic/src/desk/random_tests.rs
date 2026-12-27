@@ -198,7 +198,7 @@ impl Story {
         self.close();
         self.world.scanned.store(false, Ordering::SeqCst);
         let runs = self.world.runs();
-        self.desk.go_on();
+        self.desk.go_on(&self.world.path);
         self.until_still();
         let asked = self.world.asked();
         if asked.iter().any(|(_, paused)| !paused) {
@@ -224,7 +224,7 @@ impl Story {
             1 => {
                 self.log.push("close".into());
                 self.close();
-                self.desk.go_on();
+                self.desk.go_on(&self.world.path);
             }
             2 => {
                 self.log.push(format!("ask {:?}", scope.folder));
@@ -278,7 +278,7 @@ fn whatever_happens_no_track_is_left_out_and_nothing_stopped_goes_on() {
             }
         }
         world.scan();
-        story.desk.go_on();
+        story.desk.go_on(&world.path);
         story.until_still();
         let left = world.asked();
         if left.iter().any(|(_, paused)| !paused) {

@@ -17,7 +17,7 @@ pub(super) fn ends(desk: &mut Desk, path: &Path) -> Vec<String> {
             match event {
                 Progress::Done { analyzed, .. } => ended.push(format!("done {analyzed}")),
                 Progress::Away { analyzed, away, .. } => ended.push(format!("away {analyzed} {away}")),
-                Progress::Failed(reason) => ended.push(reason),
+                Progress::Failed { reason, .. } => ended.push(reason),
                 _ => {}
             }
         }
@@ -32,7 +32,7 @@ fn a_pass_that_waits_for_a_disk_holds_no_other_back_and_goes_on_after_a_scan() {
     let (there, gone) = (folder.path().join("m"), folder.path().join("gone"));
     std::fs::rename(&there, &gone).unwrap();
     let mut desk = Desk::default();
-    desk.go_on();
+    desk.go_on(&path);
     assert_eq!(ends(&mut desk, &path), ["away 0 4", "done 4"]);
     assert_eq!((analyzed(&path), standing(&path)), (vec![5, 6, 7, 8], State::Away));
     // Another scan that finds nothing new asks once, and does not go round.
@@ -96,6 +96,6 @@ fn what_waits_is_tried_again_when_the_listener_asks_and_when_chilpa_opens() {
     }
     std::fs::rename(&gone, &there).unwrap();
     let mut desk = Desk::default();
-    desk.go_on();
+    desk.go_on(&path);
     assert_eq!(ends(&mut desk, &path), ["done 4"]);
 }

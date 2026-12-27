@@ -9,7 +9,7 @@ pub(super) fn resume(path: &Path) -> Job {
 }
 
 pub(super) fn state(path: &Path) -> State {
-    progress(&Library::open(path).unwrap()).unwrap().state
+    progress(&Library::open(path).unwrap(), false).unwrap().state
 }
 
 /// Stops a pass at its fourth track, as Chilpa does when it closes.
@@ -71,6 +71,6 @@ fn a_library_with_nothing_but_failures_was_done() {
     let deaf = || Job::start(path.clone(), Ask::default(), fake(|_, _| Answer::Hears), |_: &Path| None);
     assert_eq!((ending(&deaf()), state(&path)), ("done 0 2".into(), State::Finished));
     assert_eq!(ending(&deaf()), "done 0 2");
-    let standing = progress(&Library::open(&path).unwrap()).unwrap();
+    let standing = progress(&Library::open(&path).unwrap(), false).unwrap();
     assert_eq!((standing.state, standing.done, standing.given_up), (State::Finished, 2, 2));
 }

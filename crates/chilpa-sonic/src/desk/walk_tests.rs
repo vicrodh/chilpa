@@ -1,7 +1,9 @@
 //! Every order of what can happen around the passes, up to a length, from
 //! nothing asked for, from a pass in the middle and from one that waits for a
-//! disk. After each thing, and once everything is well again, the library is
-//! asked whether what the listener said is what it holds.
+//! disk. Somebody else may take the library at any point, and what is said
+//! meanwhile waits for it. After each thing, and once everything is well
+//! again, the library is asked whether what the listener said is what it
+//! holds.
 //!
 //! By default the walk is as long as a few seconds allow. For all of it up to
 //! four, and long stories from more seeds:
@@ -16,8 +18,8 @@
 
 use super::tests::{under, NOTHING};
 use super::*;
-use crate::job::left_tests::{reads, scan};
-use crate::job::tests::{add, fake, library, Answer, Fake};
+use crate::job::left_tests::{reads, scan_in};
+use crate::job::tests::{add, add_in, fake, library, Answer, Fake, Taken};
 use crate::{Analyzer, Fault};
 use chilpa_library::store::sonic::{Model, ANALYZER};
 use chilpa_library::Library;
@@ -46,12 +48,14 @@ enum Event {
     Scan,
     /// The analyzer is turned off, or on.
     Switch,
+    /// Somebody else takes the library, a scan say, or lets go of it.
+    Hold,
     /// The tempo that is analyzed ends. With none, the reads that take long
     /// end, and everything goes on until there is nothing to do.
     Advance,
 }
 
-const EVENTS: [Event; 9] = [Event::Ask, Event::Stop, Event::Tempo, Event::Folder, Event::Reopen, Event::Disk, Event::Scan, Event::Switch, Event::Advance];
+const EVENTS: [Event; 10] = [Event::Ask, Event::Stop, Event::Tempo, Event::Folder, Event::Reopen, Event::Disk, Event::Scan, Event::Switch, Event::Hold, Event::Advance];
 
 #[derive(Clone, Copy, Debug)]
 enum From {
@@ -139,11 +143,17 @@ impl Template {
     }
 }
 
+/// How long whatever waits for a library that is taken is looked at.
+const HELD: Duration = Duration::from_millis(4);
+
 struct Story {
     folder: tempfile::TempDir,
     path: PathBuf,
     library: Library,
     desk: Desk,
+    /// Whoever has the library, and whether a scan ended meanwhile.
+    taken: Option<Taken>,
+    scanned: bool,
     /// The tempo analysis that runs, and what it is of.
     tempo: Option<Option<String>>,
     /// The plugins are not up yet, so nothing was told to go on.
@@ -169,7 +179,7 @@ impl Story {
         let folder = tempfile::tempdir().unwrap();
         let path = template.copy(folder.path());
         let mut story = Self {
-            library: Library::open_existing(&path).unwrap(), folder, path, desk: Desk::default(), tempo: None, starting: false,
+            library: Library::open_existing(&path).unwrap(), folder, path, desk: Desk::default(), taken: None, scanned: false, tempo: None, starting: false,
             on: Arc::new(AtomicBool::new(true)), gate: Gate::new(true, 0), flows: false, free: 0, next: 4,
             wanted: Vec::new(), run: 0, log: Vec::new(), bad: Vec::new(),
         };
@@ -217,13 +227,21 @@ impl Story {
     }
 
     /// Until nothing changes without something else happening: a read takes
-    /// long, the tempo is analyzed, or there is nothing to do.
+    /// long, the tempo is analyzed, or there is nothing to do. With the library
+    /// taken, what is still to be written changes nothing either, but what was
+    /// told to leave does.
     fn settle(&mut self) {
-        let limit = Instant::now() + Duration::from_secs(30);
+        let start = Instant::now();
+        let limit = start + Duration::from_secs(30);
         loop {
             self.look();
-            let still = if self.desk.is_open() { self.gate.holds() } else { self.tempo.is_some() || self.desk.doing() == NOTHING };
+            let reads = self.desk.is_open() && self.gate.holds();
+            let still = reads || !self.desk.is_open() && (self.tempo.is_some() || self.desk.doing() == NOTHING);
             if still && self.desk.ledger.is_written() {
+                return;
+            }
+            let leaves = self.desk.now.as_ref().is_some_and(|now| now.leaving || now.stopped);
+            if self.taken.is_some() && (reads || !leaves) && start.elapsed() > HELD {
                 return;
             }
             if Instant::now() > limit {
@@ -235,15 +253,40 @@ impl Story {
 
     fn goes_on(&mut self) {
         if std::mem::take(&mut self.starting) {
-            self.desk.go_on();
+            self.desk.go_on(&self.path);
             self.settle();
             self.check();
         }
     }
 
+    /// Whoever has the library is who scans, and what they found is known when
+    /// they let go of it.
     fn scan(&mut self) {
-        scan(&self.path);
-        self.desk.look_again();
+        scan_in(self.taken.as_deref().unwrap_or(&self.library));
+        self.scanned = true;
+        if self.taken.is_none() {
+            self.scan_ends();
+        }
+    }
+
+    fn scan_ends(&mut self) {
+        if std::mem::take(&mut self.scanned) {
+            self.desk.look_again();
+        }
+    }
+
+    fn release(&mut self) {
+        if self.taken.take().is_some() {
+            self.scan_ends();
+        }
+    }
+
+    /// Chilpa closed with the library taken: what was asked for meanwhile is
+    /// lost, and what was stopped is not.
+    fn closed_meanwhile(&mut self) {
+        let asked = self.library.sonic_passes().unwrap();
+        let stopped = mark::Mark::beside(&self.path).stands();
+        self.wanted.retain(|scope| !stopped && asked.iter().any(|row| row.scope == *scope && !row.paused));
     }
 
     fn happens(&mut self, event: Event) {
@@ -276,7 +319,7 @@ impl Story {
             Event::Folder => {
                 let folder = self.disk().0.join("n");
                 if folder.exists() {
-                    add(&self.path, &folder, self.next);
+                    add_in(self.taken.as_deref().unwrap_or(&self.library), &folder, self.next);
                     self.next += 1;
                 }
                 self.desk.add_folder(folder.to_str().unwrap());
@@ -291,6 +334,9 @@ impl Story {
                 self.desk = Desk::default();
                 opens.join().unwrap();
                 (self.tempo, self.starting) = (None, true);
+                if self.taken.is_some() {
+                    self.closed_meanwhile();
+                }
             }
             Event::Disk => {
                 let (there, gone) = self.disk();
@@ -302,11 +348,19 @@ impl Story {
                 }
             }
             Event::Scan => self.scan(),
-            Event::Switch => self.on.store(!self.on.load(Ordering::SeqCst), Ordering::SeqCst),
+            Event::Switch => self.switch(!self.on.load(Ordering::SeqCst)),
+            Event::Hold if self.taken.is_some() => self.release(),
+            Event::Hold => self.taken = Some(Taken::of(&self.path)),
             Event::Advance => self.advance(),
         }
         self.settle();
         self.check();
+    }
+
+    fn switch(&mut self, on: bool) {
+        if !self.on.swap(on, Ordering::SeqCst) && on {
+            self.desk.go_on(&self.path);
+        }
     }
 
     fn want(&mut self, scope: Scope) {
@@ -329,6 +383,17 @@ impl Story {
 
     /// What the library holds is what the listener said last.
     fn check(&mut self) {
+        // It does not hold yet what waits for it.
+        if self.taken.is_some() {
+            return;
+        }
+        // Closed before a stop was written: it is as soon as Chilpa is up.
+        if mark::Mark::beside(&self.path).stands() {
+            if !self.starting {
+                self.blame("a stop was never written", String::new());
+            }
+            return;
+        }
         let asked = self.library.sonic_passes().unwrap();
         for row in &asked {
             match (row.paused, self.wanted.contains(&row.scope)) {
@@ -365,8 +430,10 @@ impl Story {
     /// Nothing is in the way any more, the folders are looked at once, and
     /// the listener stops nothing.
     fn ends(&mut self) {
+        self.release();
+        self.settle();
         self.goes_on();
-        self.on.store(true, Ordering::SeqCst);
+        self.switch(true);
         // One folder may wait for the tempo of another.
         while self.tempo.is_some() {
             self.advance();

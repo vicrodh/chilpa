@@ -8,12 +8,14 @@
 //!
 //! One that waits for tracks that cannot be reached holds back no other. It
 //! goes on when Chilpa opens, when whoever has the scan says that what can be
-//! reached may be other (`look_again`), or when the listener asks.
+//! reached may be other (`look_again`), or when the listener asks. One that
+//! failed is set aside the same, and no scan brings it back.
 //!
 //! What was asked for and what was stopped is what the library says. What is
 //! remembered of it here only saves asking: it is written down as soon as the
 //! listener says it, and forgotten when the library answers that there is
-//! nothing left.
+//! nothing left. Nothing begins before that is written, however long somebody
+//! else has the library.
 //!
 //! The tempo analysis is not here: whoever has it says when it runs, and
 //! starts it when `next_folder` gives one.
@@ -25,6 +27,7 @@ use std::collections::VecDeque;
 use std::path::Path;
 
 mod ledger;
+pub(crate) mod mark;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Doing {
@@ -45,13 +48,25 @@ struct Current {
     stopped: bool,
     /// What can be reached may have changed since it began.
     outdated: bool,
+    /// Everything was told to go on since it began, whatever comes of it.
+    renewed: bool,
 }
 
-/// A pass that waits for tracks that could not be reached.
+/// A pass set aside until something else happens.
 struct Waiting {
     scope: Scope,
-    /// They may be by now.
+    why: Why,
+    /// It has by now.
     again: bool,
+}
+
+#[derive(PartialEq)]
+enum Why {
+    /// Tracks that could not be reached, and may be after a scan.
+    Away,
+    /// It failed. A scan mends nothing of that, and each time it is tried it
+    /// gives up on more tracks.
+    Failed,
 }
 
 #[derive(Default)]
@@ -66,8 +81,8 @@ pub struct Desk {
     /// The library may hold something that was left. Only its own answer says
     /// that it does not.
     left: bool,
-    /// The passes that wait, as far as is known now.
-    away: Vec<Waiting>,
+    /// The passes set aside, as far as is known now.
+    aside: Vec<Waiting>,
     ledger: Ledger,
     /// The listener stopped what had not begun, and is to be told so.
     called_off: bool,
@@ -130,7 +145,7 @@ impl Desk {
     }
 
     fn want(&mut self, path: &Path, scope: Scope) {
-        self.away.retain(|away| away.scope.folder != scope.folder);
+        self.aside.retain(|aside| aside.scope.folder != scope.folder);
         self.left = true;
         self.ledger.asked(path, scope.clone());
         if !self.wanted.contains(&scope) {
@@ -138,10 +153,16 @@ impl Desk {
         }
     }
 
-    /// Goes on with what was left in the middle, when nothing else is to be
-    /// done.
-    pub fn go_on(&mut self) {
+    /// Goes on with what was left in the middle of the library at `path`, when
+    /// nothing else is to be done, and with what failed too: Chilpa opened, or
+    /// Moods was turned on.
+    pub fn go_on(&mut self, path: &Path) {
         (self.goes_on, self.left) = (true, true);
+        self.aside.iter_mut().for_each(|aside| aside.again = true);
+        if let Some(now) = &mut self.now {
+            now.renewed = true;
+        }
+        self.ledger.look(path);
     }
 
     /// The pass that runs leaves, to go on later.
@@ -160,7 +181,7 @@ impl Desk {
     pub fn cancel(&mut self, path: &Path) {
         self.called_off |= !self.wanted.is_empty();
         (self.goes_on, self.left) = (false, false);
-        self.away.clear();
+        self.aside.clear();
         self.wanted.clear();
         if let Some(now) = &mut self.now {
             now.job.cancel();
@@ -175,9 +196,12 @@ impl Desk {
         if let Some(now) = &mut self.now {
             now.outdated = true;
         }
-        self.away.iter_mut().for_each(|away| away.again = true);
+        self.aside.iter_mut().filter(|aside| aside.why == Why::Away).for_each(|aside| aside.again = true);
         // While one runs, what it leaves by failing is for the next look.
-        self.goes_on |= self.left && (self.now.is_none() || !self.away.is_empty());
+        self.goes_on |= self.left && (self.now.is_none() || !self.aside.is_empty());
+        if self.goes_on {
+            self.ledger.look_again();
+        }
     }
 
     /// A folder to be analyzed as soon as it can be.
@@ -229,14 +253,21 @@ impl Desk {
                         over = true;
                         self.goes_on |= !now.stopped;
                         if !now.stopped {
-                            self.away.retain(|away| away.scope != *scope);
-                            self.away.push(Waiting { scope: scope.clone(), again: now.outdated });
+                            self.aside.retain(|aside| aside.scope != *scope);
+                            self.aside.push(Waiting { scope: scope.clone(), why: Why::Away, again: now.outdated || now.renewed });
+                        }
+                    }
+                    Progress::Failed { ref scope, .. } => {
+                        over = true;
+                        if let Some(scope) = scope.as_ref().filter(|_| !now.stopped) {
+                            self.aside.retain(|aside| aside.scope != *scope);
+                            self.aside.push(Waiting { scope: scope.clone(), why: Why::Failed, again: now.renewed });
                         }
                     }
                     Progress::NothingToResume => {
                         over = true;
                         self.left = self.goes_on || !self.wanted.is_empty();
-                        self.away.clear();
+                        self.aside.clear();
                     }
                     _ => over = true,
                 }
@@ -253,31 +284,30 @@ impl Desk {
         }
         // What was asked for begins once the library has it, after any stop
         // that came before.
-        match self.ledger.settled() {
-            None => return said,
-            Some(Ok(())) => {}
-            Some(Err(reason)) => {
-                self.wanted.clear();
-                said.push(Progress::Failed(reason));
-                return said;
-            }
+        let Some(unwritten) = self.ledger.settled() else { return said };
+        for (scope, reason) in unwritten {
+            self.wanted.retain(|wanted| *wanted != scope);
+            said.push(Progress::Failed { scope: Some(scope), asked: true, reason });
         }
         let ask = match self.wanted.pop_front() {
             Some(scope) => Ask { scope, pace: self.pace, ..Ask::default() },
-            None if std::mem::take(&mut self.goes_on) => Ask { pace: self.pace, resume: true, skip: self.waiting(), ..Ask::default() },
+            // Of what was stopped nothing goes on before the library says so.
+            None if std::mem::take(&mut self.goes_on) && !self.ledger.is_marked() => Ask { pace: self.pace, resume: true, skip: self.waiting(), ..Ask::default() },
             None => return said,
         };
         let asked = !ask.resume;
-        self.now = Some(Current { job: start(ask), asked, hearing: false, leaving: false, stopped: false, outdated: false });
+        self.now = Some(Current { job: start(ask), asked, hearing: false, leaving: false, stopped: false, outdated: false, renewed: false });
         said
     }
 
-    /// The passes that would find what they found the last time.
+    /// The passes for which nothing is other than the last time.
     fn waiting(&self) -> Vec<Scope> {
-        self.away.iter().filter(|away| !away.again).map(|away| away.scope.clone()).collect()
+        self.aside.iter().filter(|aside| !aside.again).map(|aside| aside.scope.clone()).collect()
     }
 }
 
+#[cfg(test)]
+mod held_tests;
 #[cfg(test)]
 mod left_tests;
 #[cfg(test)]

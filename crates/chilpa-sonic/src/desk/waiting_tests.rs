@@ -75,7 +75,7 @@ fn stopped_while_it_waits_for_a_disk_it_does_not_begin_when_chilpa_opens() {
     let mut waiting = Waiting::new();
     waiting.desk.cancel(&waiting.path);
     waiting.desk = Desk::default();
-    waiting.desk.go_on();
+    waiting.desk.go_on(&waiting.path);
     waiting.back();
     assert!(ends(&mut waiting.desk, &waiting.path).is_empty());
     assert_eq!((analyzed(&waiting.path), standing(&waiting.path)), (vec![], State::Paused));
@@ -87,7 +87,7 @@ fn stopped_before_anything_was_told_to_go_on_it_waits_for_the_listener() {
     let (_folder, path) = two_folders();
     let mut desk = Desk::default();
     desk.cancel(&path);
-    desk.go_on();
+    desk.go_on(&path);
     assert!(follow(&mut desk, &path, |_| false).is_empty());
     assert_eq!((analyzed(&path), paused(&path)), (vec![], vec![1, 1]));
 }
@@ -110,7 +110,7 @@ fn tries(desk: &mut Desk, path: &Path) -> usize {
             tries += 1;
             Job::start(path.to_path_buf(), ask, Off, reads)
         });
-        assert!(!said.iter().any(|event| matches!(event, Progress::Failed(_) | Progress::Skipped | Progress::Cancelled)), "nobody asked now");
+        assert!(!said.iter().any(|event| matches!(event, Progress::Failed { .. } | Progress::Skipped | Progress::Cancelled)), "nobody asked now");
         std::thread::sleep(Duration::from_millis(2));
     }
     tries
@@ -133,7 +133,7 @@ fn a_look_while_the_analyzer_is_off_does_not_forget_what_waits() {
 fn what_could_not_go_on_with_the_analyzer_off_does_at_the_next_look() {
     let (_folder, path) = two_folders();
     let mut desk = Desk::default();
-    desk.go_on();
+    desk.go_on(&path);
     assert_eq!(tries(&mut desk, &path), 1);
     desk.look_again();
     assert_eq!(ends(&mut desk, &path), ["done 4", "done 4"]);
@@ -148,17 +148,20 @@ fn one_that_fails_at_a_look_does_not_lose_the_other_that_waits() {
         std::fs::rename(folder.path().join(name), folder.path().join(format!("{name}.gone"))).unwrap();
     }
     let mut desk = Desk::default();
-    desk.go_on();
+    desk.go_on(&path);
     assert_eq!(ends(&mut desk, &path), ["away 0 4", "away 0 4"]);
     for name in ["m", "n"] {
         std::fs::rename(folder.path().join(format!("{name}.gone")), folder.path().join(name)).unwrap();
     }
     scan(&path);
     desk.look_again();
-    desk.advance(true, |ask| Job::start(path.clone(), ask, fake(|_, _| Answer::TurnsOff), reads));
+    begin(&mut desk, |ask| Job::start(path.clone(), ask, fake(|_, _| Answer::TurnsOff), reads));
     assert_eq!(ends(&mut desk, &path), [chilpa_i18n::t("Mood was turned off or removed.")]);
     desk.look_again();
-    assert_eq!(ends(&mut desk, &path), ["done 4", "done 4"]);
+    assert_eq!(ends(&mut desk, &path), ["done 4"], "the other");
+    // A scan does not turn the analyzer on, and whoever does says so.
+    desk.go_on(&path);
+    assert_eq!(ends(&mut desk, &path), ["done 4"]);
     assert_eq!((analyzed(&path).len(), standing(&path)), (8, State::Finished));
 }
 
@@ -256,4 +259,59 @@ fn what_waits_for_its_turn_is_still_asked_for_after_a_pass_over_everything() {
     begin(&mut desk, start(&path, away()));
     let asked: Vec<Scope> = Library::open(&path).unwrap().sonic_passes().unwrap().into_iter().map(|asked| asked.scope).collect();
     assert_eq!(asked, [added]);
+}
+
+/// Another runs meanwhile, and leaves for the next look what it does not end.
+#[test]
+fn a_look_while_another_runs_is_of_what_waits_as_well() {
+    let mut waiting = Waiting::new();
+    let (path, desk) = (waiting.path.clone(), &mut waiting.desk);
+    let other = waiting.folder.path().join("n");
+    std::fs::create_dir(&other).unwrap();
+    (5..=9).for_each(|id| crate::job::tests::add(&path, &other, id));
+    assert!(desk.ask(&path, under(&other)));
+    let (reached, stopped) = std::sync::mpsc::channel();
+    let (go, gate) = std::sync::mpsc::channel::<()>();
+    let (reached, gate) = (std::sync::Mutex::new(reached), std::sync::Mutex::new(gate));
+    begin(desk, start(&path, fake(move |_, _| {
+        reached.lock().unwrap().send(()).unwrap();
+        let _ = gate.lock().unwrap().recv();
+        Answer::TurnsOff
+    })));
+    stopped.recv_timeout(Duration::from_secs(20)).unwrap();
+    waiting.back();
+    go.send(()).unwrap();
+    let ended = ends(&mut waiting.desk, &path);
+    assert_eq!(ended.len(), 2, "{ended:?}");
+    assert_eq!(ended[1], "done 9", "the whole library, that waited");
+}
+
+/// The disk is back, and the listener asks before a scan knows.
+#[test]
+fn what_the_listener_asks_for_does_not_wait_any_more() {
+    let mut waiting = Waiting::new();
+    std::fs::rename(waiting.folder.path().join("gone"), waiting.folder.path().join("m")).unwrap();
+    let (path, desk) = (waiting.path.clone(), &mut waiting.desk);
+    assert!(desk.ask(&path, Scope::default()));
+    let (analyzer, reached, go) = gated(1);
+    begin(desk, start(&path, analyzer));
+    reached.recv_timeout(Duration::from_secs(20)).unwrap();
+    // A folder goes first.
+    desk.make_way();
+    go.send(()).unwrap();
+    assert_eq!(ends(desk, &path), ["done 2"]);
+    assert_eq!((analyzed(&path).len(), standing(&path)), (4, State::Finished));
+}
+
+/// Nobody comes back from where that analyzer is, for a minute.
+#[test]
+fn what_follows_the_tempo_does_not_wait_for_one_that_nobody_asked_for() {
+    let (folder, path) = two_folders();
+    let mut desk = Desk::default();
+    desk.go_on(&path);
+    begin(&mut desk, start(&path, away()));
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(desk.doing(), Doing::Preparing { asked: false });
+    desk.follow(&path, under(&folder.path().join("n")));
+    assert_eq!(ends(&mut desk, &path), ["done 4", "done 4"]);
 }

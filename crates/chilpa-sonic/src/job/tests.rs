@@ -146,9 +146,13 @@ pub(crate) fn sound(file: &Path) -> Option<(Vec<f32>, u32)> {
 
 /// One more file of the library, as a scan adds it.
 pub(crate) fn add(path: &Path, folder: &Path, id: i64) {
+    add_in(&Library::open_existing(path).unwrap(), folder, id);
+}
+
+/// The same by whoever has the library.
+pub(crate) fn add_in(library: &Library, folder: &Path, id: i64) {
     let file = folder.join(format!("{id}.flac"));
     std::fs::write(&file, b"").unwrap();
-    let library = Library::open_existing(path).unwrap();
     let local = library.source_id("local", "default").unwrap();
     library.connection().execute("INSERT INTO tracks (id, source_id, external_id, title, artist, duration_ms, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?1 * 10000, 1)",
         params![id, local, file.to_str().unwrap(), format!("Track {id}"), format!("Artist {id}")]).unwrap();
@@ -181,7 +185,7 @@ pub(crate) fn ending(job: &Job) -> String {
     match heard(job).pop() {
         Some(Progress::Done { analyzed, failed }) => format!("done {analyzed} {failed}"),
         Some(Progress::Away { analyzed, failed, away, .. }) => format!("away {analyzed} {failed} {away}"),
-        Some(Progress::Failed(reason)) => format!("failed {reason}"),
+        Some(Progress::Failed { reason, .. }) => format!("failed {reason}"),
         Some(Progress::Cancelled) => "cancelled".into(),
         Some(Progress::Skipped) => "skipped".into(),
         Some(Progress::NothingToResume) => "nothing".into(),
@@ -399,58 +403,58 @@ fn a_track_that_leaves_the_library_while_it_is_heard_is_not_a_failure() {
 }
 
 /// Keeps the library for itself while it lives.
-struct Taken(Library);
+pub(crate) struct Taken(Library);
 
 impl Taken {
-    fn of(path: &Path) -> Self {
+    pub(crate) fn of(path: &Path) -> Self {
         let library = Library::open(path).unwrap();
         library.connection().execute_batch("BEGIN IMMEDIATE").unwrap();
         Self(library)
     }
 }
 
-impl Drop for Taken {
-    fn drop(&mut self) {
-        let _ = self.0.connection().execute_batch("ROLLBACK");
+impl std::ops::Deref for Taken {
+    type Target = Library;
+
+    fn deref(&self) -> &Library {
+        &self.0
     }
 }
 
-/// Finding 7, the library: SQLite gives up on its turn after five seconds.
+/// What was written meanwhile stays.
+impl Drop for Taken {
+    fn drop(&mut self) {
+        let _ = self.0.connection().execute_batch("COMMIT");
+    }
+}
+
+/// Finding 7, the library: taken for longer than SQLite waits, it is nobody's
+/// failure. One that cannot be written for another reason is told of after two
+/// tries, and is not the track's either.
 #[test]
-fn a_busy_library_is_tried_twice_and_blamed_on_nobody() {
-    // Free again after the first try.
+fn a_busy_library_is_waited_for_and_a_broken_one_is_blamed_on_no_track() {
     let folder = tempfile::tempdir().unwrap();
     let path = library(folder.path(), 3);
     let base = path.clone();
-    let analyzer = fake(move |_, at| {
+    let first = start(&path, fake(move |_, at| {
         if at == 1 {
             let taken = Taken::of(&base);
             std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(6_500));
+                std::thread::sleep(Duration::from_millis(400));
                 drop(taken);
             });
         }
         Answer::Hears
-    });
-    let first = start(&path, analyzer);
-    // Never free.
-    let other = tempfile::tempdir().unwrap();
-    let held = library(other.path(), 3);
-    let taken: Arc<Mutex<Option<Taken>>> = Arc::default();
-    let (base, hold) = (held.clone(), taken.clone());
-    let second = start(&held, fake(move |_, at| {
-        if at == 1 {
-            *hold.lock().unwrap() = Some(Taken::of(&base));
-        }
-        Answer::Hears
     }));
     assert_eq!(ending(&first), "done 3 0");
-    let said = ending(&second);
-    let reason = chilpa_i18n::t_args("The library could not be written: {}", &["database is locked"]);
-    assert_eq!(said, format!("failed {reason}"));
-    drop(taken.lock().unwrap().take());
-    assert_eq!(analyzed(&held), [1]);
-    assert!(numbers(&held, "SELECT track_id FROM sonic_failures").is_empty(), "nothing against the track");
+    let other = tempfile::tempdir().unwrap();
+    let broken = library(other.path(), 3);
+    Library::open(&broken).unwrap().connection().execute_batch(
+        "CREATE TRIGGER full BEFORE INSERT ON sonic_results WHEN (SELECT count(*) FROM sonic_results) = 1 BEGIN SELECT RAISE(ABORT, 'no room'); END").unwrap();
+    let reason = chilpa_i18n::t_args("The library could not be written: {}", &["no room"]);
+    assert_eq!(ending(&start(&broken, fake(|_, _| Answer::Hears))), format!("failed {reason}"));
+    assert_eq!(analyzed(&broken), [1]);
+    assert!(numbers(&broken, "SELECT track_id FROM sonic_failures").is_empty(), "nothing against the track");
 }
 
 /// Turned off in the middle.
@@ -659,7 +663,7 @@ fn a_stopped_pass_waits_for_the_listener_and_a_closed_one_goes_on_by_itself() {
     let folder = tempfile::tempdir().unwrap();
     let path = library(folder.path(), 12);
     let resume = || Job::start(path.clone(), Ask { resume: true, ..Ask::default() }, fake(|_, _| Answer::Hears), sound);
-    let state = || progress(&Library::open(&path).unwrap()).unwrap().state;
+    let state = || progress(&Library::open(&path).unwrap(), false).unwrap().state;
     assert_eq!((ending(&resume()), state()), ("nothing".into(), State::Never), "nobody ever asked for one");
     let stop = |how: fn(Job)| {
         let (analyzer, waiting, go) = gated(3);

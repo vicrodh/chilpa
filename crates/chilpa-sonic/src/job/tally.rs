@@ -1,7 +1,7 @@
 //! Whether a pass is over. The library says it, not the line: a track leaves
 //! the line for many reasons that are not having been heard.
 
-use super::{keep, unwritten, Going, Pass, Stop, STRIKES};
+use super::{unwritten, Going, Pass, Stop, STRIKES};
 use chilpa_library::store::sonic::pending::Left;
 use std::collections::HashSet;
 
@@ -50,7 +50,7 @@ impl Pass {
     /// pass is over, with `going.away` tracks to wait for.
     pub(super) fn has_more(&self, going: &mut Going) -> Result<bool, Stop> {
         let (library, scope) = (going.library, going.scope);
-        let left = keep(|| library.sonic_left(&going.model, scope)).map_err(|error| unwritten(&error))?;
+        let left = self.keep(|| library.sonic_left(&going.model, scope)).map_err(|error| unwritten(&error))?;
         let (more, away) = going.tally.sort(left);
         if more.is_empty() {
             // The moods take a while, and a scan may add something meanwhile.
@@ -78,7 +78,7 @@ impl Pass {
     /// left the library is not to be done any more either.
     pub(super) fn pass_over(&self, going: &mut Going, track: i64) -> Result<(), Stop> {
         let library = going.library;
-        if keep(|| library.sonic_holds(track)).map_err(|error| unwritten(&error))? {
+        if self.keep(|| library.sonic_holds(track)).map_err(|error| unwritten(&error))? {
             going.tally.passed_over.insert(track);
         } else {
             going.total = going.total.saturating_sub(1);

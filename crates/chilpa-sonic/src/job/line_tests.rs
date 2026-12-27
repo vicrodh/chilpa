@@ -207,7 +207,7 @@ fn an_analyzer_that_keeps_changing_its_version_ends_the_pass() {
     asked(&path, &Scope::default());
     assert_eq!(ending(&faster(&path, &stage)), format!("failed {reason}"));
     assert!(stage.state.lock().unwrap().turns <= 4);
-    assert_eq!(progress(&Library::open(&path).unwrap()).unwrap().reason, reason);
+    assert_eq!(progress(&Library::open(&path).unwrap(), false).unwrap().reason, reason);
 }
 
 /// Whatever happens to them, no track is lost and none is counted twice.

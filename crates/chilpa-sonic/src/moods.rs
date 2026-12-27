@@ -5,6 +5,7 @@
 //! relaxed from end to end, and relaxed and melancholic rise together, so the
 //! same music would fill both.
 
+use crate::turn::Turn;
 use crate::{order, Result};
 use chilpa_library::store::recordings::{RecordingId, Recordings};
 use chilpa_library::store::sonic::moods::Rejection;
@@ -153,8 +154,9 @@ fn percentile(ladder: &[f32], value: f32) -> f32 {
 
 /// What each track is in, worked out again and kept. Shows `model` in place
 /// of the one shown until now once it has heard as many tracks, or has none
-/// left to hear, and lets the other go. Says whether anything changed.
-pub(crate) fn settle(library: &Library, model: &Model, only_played: bool) -> Result<bool> {
+/// left to hear, and lets the other go. Says whether anything changed. What
+/// was worked out waits for its `turn` to be written, and is not again.
+pub(crate) fn settle(library: &Library, model: &Model, only_played: bool, turn: &Turn) -> Result<bool> {
     let mut shown = library.sonic_shown()?;
     if shown.as_ref().is_some_and(|shown| shown != model) {
         let heard = library.sonic_count(model)?;
@@ -164,23 +166,27 @@ pub(crate) fn settle(library: &Library, model: &Model, only_played: bool) -> Res
         }
     }
     let Some(shown) = shown else { return Ok(false) };
-    let changed = work_out(library, &shown)?;
+    let changed = work_out(library, &shown, turn)?;
     if shown == *model {
-        library.drop_other_sonic_models(model)?;
+        // The moods are what they are now. What is left of it goes the next
+        // time they are worked out.
+        if let Err(error) = turn.wait(|| library.drop_other_sonic_models(model)) {
+            eprintln!("chilpa-sonic: the models before were not let go of: {error}");
+        }
     }
     Ok(changed)
 }
 
 /// The same for a library that was analyzed before there were moods to keep,
 /// so that nothing has to wait for the next track heard.
-pub(crate) fn settle_first(library: &Library) -> Result<bool> {
+pub(crate) fn settle_first(library: &Library, turn: &Turn) -> Result<bool> {
     if library.sonic_shelf()?.is_some() {
         return Ok(false);
     }
-    library.sonic_shown()?.map_or(Ok(false), |shown| work_out(library, &shown))
+    library.sonic_shown()?.map_or(Ok(false), |shown| work_out(library, &shown, turn))
 }
 
-fn work_out(library: &Library, shown: &Model) -> Result<bool> {
+fn work_out(library: &Library, shown: &Model, turn: &Turn) -> Result<bool> {
     loop {
         let rejections = library.sonic_rejections()?;
         let recordings = library.recordings()?;
@@ -193,7 +199,7 @@ fn work_out(library: &Library, shown: &Model) -> Result<bool> {
             }
         }
         // One turned down meanwhile starts it over.
-        if let Some(changed) = library.set_sonic_moods(shown, &moods, &rejections)? {
+        if let Some(changed) = turn.wait(|| library.set_sonic_moods(shown, &moods, &rejections))? {
             return Ok(changed);
         }
     }
@@ -296,7 +302,7 @@ pub fn reject(library: &Library, key: &str, track: i64) -> Result<bool> {
 pub fn undo(library: &Library, key: &str, track: i64) -> Result<bool> {
     let Some(recording) = library.recording_of(track)? else { return Ok(false) };
     // What is put back joins the others, so they have to be there.
-    settle_first(library)?;
+    settle_first(library, &Turn::at_once())?;
     let rejections: Vec<i64> = library.sonic_rejections()?.into_iter()
         .filter(|rejection| rejection.mood == key && (rejection.track.is_some_and(|track| recording.holds(track)) || recording.is_marked(&rejection.marks)))
         .map(|rejection| rejection.id).collect();

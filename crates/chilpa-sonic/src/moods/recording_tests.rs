@@ -5,7 +5,7 @@ use crate::fixtures::{high_in, model, Shelf};
 use crate::like;
 
 fn settled(shelf: &Shelf) {
-    settle(&shelf.library, &model(1), false).unwrap();
+    settle(&shelf.library, &model(1), false, &Turn::at_once()).unwrap();
 }
 
 fn sad(shelf: &Shelf) -> Vec<Entry> {
@@ -180,5 +180,5 @@ fn a_library_with_everything_turned_down_is_not_worked_out_again() {
     assert_eq!(shelf.number("SELECT count(*) FROM sonic_moods"), 0);
     shelf.set("DROP INDEX sonic_results_scores");
     assert!(moods_of(&shelf.library, &rows).unwrap().is_empty(), "a second menu only reads");
-    assert!(!settle_first(&shelf.library).unwrap(), "it was worked out, and this is what came of it");
+    assert!(!settle_first(&shelf.library, &Turn::at_once()).unwrap(), "it was worked out, and this is what came of it");
 }

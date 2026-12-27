@@ -211,3 +211,36 @@ fn stopping_the_tempo_stops_the_moods_that_wait_for_a_disk() {
     let left: Vec<bool> = library.sonic_passes().unwrap().into_iter().map(|asked| asked.paused).collect();
     assert_eq!(left, [true], "it waits for the listener");
 }
+
+/// One that nobody asked for says how it went in its line, and nowhere the
+/// listener has to look.
+#[test]
+fn what_went_on_by_itself_and_failed_is_no_error_of_the_window() {
+    if !in_own_profile("mood::line_tests::what_went_on_by_itself_and_failed_is_no_error_of_the_window") { return }
+    struct Breaks;
+    impl Analyzer for Breaks {
+        fn call(&self, method: &str, _: Value, _: Duration) -> Result<Value, Fault> {
+            match method {
+                "analysis.status" => Ok(json!({"enabled": true, "ready": true, "model": "model", "version": 1})),
+                _ => Err(Fault::Off),
+            }
+        }
+    }
+    let library = Library::open(&Library::default_path()).unwrap();
+    track(&library, 1);
+    let mut api = Chilpa::new();
+    for asked in [false, true] {
+        if asked {
+            assert!(api.moods.desk.ask(&Library::default_path(), Scope::default()));
+        } else {
+            library.ask_sonic_pass(&Scope::default()).unwrap();
+            api.resume_moods();
+        }
+        begin(&mut api, Breaks, |_| Some((vec![0.1; 10], 8_000)));
+        assert!(api.mood_is_running());
+        until(&mut api, "it fails", |api| !api.mood_is_running());
+        assert_eq!(api.analysis_status().last, "Mood analysis stopped: Mood was turned off or removed.");
+        assert_eq!(api.now.error.is_empty(), !asked, "{}", api.now.error);
+        assert_eq!(library.sonic_passes().unwrap().len(), 1);
+    }
+}

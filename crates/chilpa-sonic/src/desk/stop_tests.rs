@@ -12,7 +12,7 @@ use std::time::Duration;
 fn nothing_goes_on(path: &Path) {
     let runs = numbers(path, "SELECT count(*) FROM analysis_runs");
     let mut desk = Desk::default();
-    desk.go_on();
+    desk.go_on(&path);
     assert!(follow(&mut desk, path, |_| false).is_empty());
     assert_eq!((numbers(path, "SELECT count(*) FROM analysis_runs"), standing(path)), (runs, State::Paused));
     assert!(numbers(path, "SELECT paused FROM sonic_passes").iter().all(|paused| *paused == 1));
@@ -70,7 +70,7 @@ fn stopped_while_a_folder_goes_first_it_waits_for_the_listener() {
 fn a_stop_is_of_everything_that_was_to_go_on() {
     let (_folder, path) = two_folders();
     let mut desk = Desk::default();
-    desk.go_on();
+    desk.go_on(&path);
     desk.cancel(&path);
     assert!(follow(&mut desk, &path, |_| false).is_empty());
     drop(desk);
@@ -78,7 +78,7 @@ fn a_stop_is_of_everything_that_was_to_go_on() {
     assert!(analyzed(&path).is_empty());
     // What is asked for after a stop is not stopped by it.
     let mut desk = Desk::default();
-    desk.go_on();
+    desk.go_on(&path);
     desk.cancel(&path);
     assert!(desk.ask(&path, Scope::default()));
     assert_eq!(follow(&mut desk, &path, |_| false), ["done 8"]);
@@ -133,7 +133,7 @@ fn asked_for_right_before_chilpa_closes_it_goes_on_when_it_opens() {
     go.send(()).unwrap();
     drop(desk);
     let mut desk = Desk::default();
-    desk.go_on();
+    desk.go_on(&path);
     assert_eq!(follow(&mut desk, &path, |_| false).len(), 1);
     assert_eq!((analyzed(&path).len(), standing(&path)), (9, State::Finished));
 }
