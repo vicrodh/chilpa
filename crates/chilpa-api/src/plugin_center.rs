@@ -300,11 +300,16 @@ impl Chilpa {
         if self.casting.active() || !(self.now.playing && self.now.paused) || self.player.is_none() { return; }
         if self.queue.is_empty() { self.halt(); return; }
         self.keep_place(true);
+        // What it said and nobody read yet may be the start of the track a
+        // Next went to.
+        self.read_player_events();
+        let ahead = self.track_asked_ahead();
         let kept = std::mem::take(&mut self.now);
         let seconds = kept.seconds.max(0.0);
         self.retire_player(crate::plays::Leaving::Drained);
         self.now = crate::NowPlaying { playing: true, paused: true, seconds, ..kept };
         self.restored_at = Some(seconds);
+        if let Some(ahead) = ahead { self.wait_at(ahead); }
     }
     /// Advances pending plugin work and returns a document only after a visible change.
     /// Keep the returned revision with the receiving view and pass `None` on its first read.

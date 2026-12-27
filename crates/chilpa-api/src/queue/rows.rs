@@ -37,6 +37,10 @@ pub(crate) struct Identity {
     /// The sleep timer that was left running when this queue ended, for what
     /// was still to come to it. One set since is another.
     pub timer_left: Option<std::time::Instant>,
+    /// The track the listener went to with Next, until the window hears of
+    /// it: what is shown is still the one they left, and whatever takes the
+    /// player away meanwhile goes on from this one.
+    pub asked: Option<usize>,
     /// The queues more is still to come to, by their line, once for each
     /// thing that is to come.
     pub awaited: Vec<u64>,
@@ -45,7 +49,7 @@ pub(crate) struct Identity {
 /// The queue there is before any rows were put in it is one like the others.
 impl Default for Identity {
     fn default() -> Self {
-        Self { epoch: 1, line: 1, wishes: 0, begun: 0, ran_out: false, timer_left: None, awaited: Vec::new() }
+        Self { epoch: 1, line: 1, wishes: 0, begun: 0, ran_out: false, timer_left: None, asked: None, awaited: Vec::new() }
     }
 }
 
@@ -59,6 +63,7 @@ impl Chilpa {
         self.rows.epoch = self.rows.epoch.wrapping_add(1);
         self.rows.line = self.rows.epoch;
         self.rows.ran_out = false;
+        self.rows.asked = None;
         if let Some(play) = self.plays.retire(Fate::Replaced(Replaced::Track)) {
             chilpa_core::trace_playback("facade", "rows_swapped_under_play", format_args!("play={play} epoch={}", self.rows.epoch));
             // As for a hand-off: a launch on the new rows most often follows.

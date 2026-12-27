@@ -233,6 +233,7 @@ pub use folders::audio_files_in;
 pub use quality::{Quality, Tier};
 pub use scrobble::ScrobbleStatus;
 use chilpa_models::{AudioQuality, SourceId, TrackRef};
+use plays::Relaunch;
 use std::path::PathBuf;
 
 /// What a frontend asks Chilpa for.
@@ -780,18 +781,6 @@ pub struct Chilpa {
     unavailable: queue::unavailable::State,
 }
 
-/// Why the player was told to stop, when it was us who told it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Relaunch {
-    /// Another track of the same queue: going back is the case. The one that
-    /// was interrupted is a skip, because somebody chose to leave it.
-    Track,
-    /// The same track, on another output. Nobody skipped anything: the music
-    /// is where it was and it is coming out somewhere else, so the
-    /// interrupted stretch is dropped rather than logged as its own listen.
-    Output,
-}
-
 impl Default for Chilpa {
     fn default() -> Self {
         Self::new()
@@ -1303,6 +1292,7 @@ impl Chilpa {
     /// plugin reading that track ahead is asked to play it now.
     fn skip_awaited(&mut self) {
         self.plays.skipped();
+        self.keep_asked();
         if let Some(openers) = &self.sources.openers {
             openers.listener_asked(false);
             if let Some(target) = self.skip_target() {
@@ -1367,6 +1357,7 @@ impl Chilpa {
         // what plays leaves the window, and what it says while it unwinds is
         // not about it any more.
         self.plays.retire(plays::Fate::Stopped);
+        self.rows.asked = None;
         self.routing.play_cleared();
         self.now.playing = false; self.now.paused = false;
         self.stop_after = None; self.sleep_until = None;

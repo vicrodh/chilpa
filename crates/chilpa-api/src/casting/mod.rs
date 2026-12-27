@@ -86,7 +86,10 @@ impl Chilpa {
         // The player goes with the connection: its plays are settled here,
         // and the listen of the track it was playing is carried to the
         // receiver.
+        let ahead = self.track_asked_ahead();
         let player = self.retire_player(crate::plays::Leaving::Abandoned);
+        // The receiver takes the track a Next went to, not the one left.
+        if let Some(ahead) = ahead { self.wait_at(ahead); }
         self.casting.selected = Some(device.clone()); self.casting.connected = false;
         self.casting.status = Status::default(); self.casting.error.clear(); self.casting.loaded = false;
         self.now.bit_perfect = false;

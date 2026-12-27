@@ -50,6 +50,8 @@ TestCase {
     LyricsFeed { id: lyricFeed; live: false }
     Component { id: deckMaker; CoverFlowDeck { width: test.width; height: 460; ahead: queueRows; behind: historyRows; artSize: 300; currentPath: "/one"; shaders: false } }
     Component { id: lyricsMaker; LyricsFocusPanel { width: test.width; height: test.height; feed: lyricFeed } }
+    Component { id: staticMaker; StaticPanel { width: 1600; height: 1000; shaders: false } }
+    Component { id: splitMaker; SplitLayout { width: 1600; height: 1000; shaders: false } }
     function art(id) {
         return "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="hsl(' + id * 70 + ',70%,50%)"/></svg>')
     }
@@ -75,6 +77,35 @@ TestCase {
     }
     function cleanup() { Motion.reduced = false; SettingsModel.preferences = ({}); Prefs.changed(); if (deck) deck.destroy(); if (lyrics) lyrics.destroy(); deck = null; lyrics = null; wait(0) }
     function makeDeck() { deck = deckMaker.createObject(test); tryVerify(() => cover(2) !== undefined && cover(2).ready); return deck }
+    function still(side) { return "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + side + '" height="' + side + '"><rect width="9" height="9"/></svg>') }
+    function test_a_video_without_a_still_cover_is_as_large_as_a_still_one_would_be_data() {
+        return [
+            { tag: "static, small", maker: staticMaker, side: 400 }, { tag: "static, large", maker: staticMaker, side: 1080 },
+            { tag: "split, small", maker: splitMaker, side: 400 }, { tag: "split, large", maker: splitMaker, side: 1080 },
+        ]
+    }
+    function test_a_video_without_a_still_cover_is_as_large_as_a_still_one_would_be(data) {
+        const album = Player.albumId, art = Player.art
+        Player.art = ""
+        const panel = createTemporaryObject(data.maker, test), film = findChild(panel, "filmCover")
+        const frames = Array.from(film.resources).find(one => one.objectName === "filmFrames"), least = film.width
+        frames.arrived(5, [data.side, data.side, 0, 0, 0, 409600, 640, 640], true, false)
+        const large = film.width
+        verify(large > least && large <= data.side)
+        if (data.side === 400) compare(large, 400)
+        film.stop()
+        compare(film.width, large, "it does not shrink while the window is away")
+        Player.art = still(data.side)
+        tryVerify(() => Array.from(panel.data).some(one => one.status === Image.Ready && one.implicitWidth === data.side))
+        compare(film.width, large, "the same as a still cover of that size")
+        Player.art = still(300)
+        tryCompare(film, "width", 300)
+        Player.art = ""
+        Player.albumId = album + 1
+        compare(film.width, least, "nothing is known of the next one yet")
+        Player.albumId = album
+        Player.art = art
+    }
     function test_cover_instances_and_decode_survive_the_next_track_and_model_reset() {
         makeDeck()
         const first = cover(1), next = cover(2)

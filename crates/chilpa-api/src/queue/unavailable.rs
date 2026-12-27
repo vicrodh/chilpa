@@ -249,7 +249,7 @@ impl Chilpa {
         if why == Relaunch::Output {
             return Some(from);
         }
-        self.new_unavailable_run();
+        if why != Relaunch::Ahead { self.new_unavailable_run(); }
         let walk = self.walk_unavailable(from, true);
         match walk.target {
             Some(target) if !walk.reached_mark => Some(target),

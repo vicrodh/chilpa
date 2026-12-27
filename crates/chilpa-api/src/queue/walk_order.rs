@@ -49,6 +49,29 @@ impl Chilpa {
         super::unavailable::walk(&self.full_queue_order(), at, false, self.repeat == crate::Repeat::All, None, gone, |_| false).target
     }
 
+    /// The listener pressed Next, and the player will be told: the track it
+    /// goes to is kept until the window hears of it.
+    pub(crate) fn keep_asked(&mut self) {
+        let next = self.track_past(self.rows.asked.unwrap_or(self.now.index));
+        self.rows.asked = next.or(self.rows.asked);
+    }
+
+    /// The track the listener asked for with Next and the window has not
+    /// heard of yet, or none: what goes on when the player is taken away.
+    pub(crate) fn track_asked_ahead(&self) -> Option<usize> {
+        let asked = self.rows.asked?;
+        if self.passed_over(asked) { self.track_past(asked) } else { Some(asked) }
+    }
+
+    fn track_past(&self, at: usize) -> Option<usize> {
+        if self.stop_after == Some(at) { return None; }
+        super::unavailable::walk(&self.full_queue_order(), at, false, self.repeat == crate::Repeat::All, None, |index| self.passed_over(index), |_| false).target
+    }
+
+    fn passed_over(&self, index: usize) -> bool {
+        index >= self.queue.len() || self.removed.get(index).copied().unwrap_or(false) || self.marked_at(index)
+    }
+
     /// The track a Previous goes to, or none, and then it only returns to
     /// the start of the one in front.
     pub(crate) fn track_before(&self) -> Option<usize> {
@@ -84,6 +107,11 @@ mod tests {
 
     fn playing_rows(rows: Vec<String>, order: Vec<usize>) -> Chilpa {
         let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+        // The tests of a process share a profile: a session an earlier one
+        // left there is not this one's.
+        api.listen = Default::default();
+        api.listen.active = 1;
+        api.now = Default::default();
         api.player = Some(chilpa_core::spawn_player());
         ask_rows(&mut api, rows, order);
         api

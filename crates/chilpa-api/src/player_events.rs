@@ -53,6 +53,7 @@ impl Chilpa {
                         // Paused, it waits for the listener now.
                         play.waiting &= !paused;
                     }
+                    if self.rows.asked == Some(self.base + index) { self.rows.asked = None; }
                     if let Some(openers) = &self.sources.openers {
                         openers.started(&path.to_string_lossy());
                     }
@@ -86,6 +87,9 @@ impl Chilpa {
                     if let Some(play) = self.plays.get_mut(id) {
                         play.sounded = true;
                         play.waiting &= !play.fresh;
+                        // Two asked for may be taken as one, and one be
+                        // dropped with a track that would not open.
+                        if !play.waiting { self.rows.asked = None; }
                     }
                 }
                 if let Some(listen) = self.plays.get_mut(id).and_then(|play| play.ledger.progress(played)) {

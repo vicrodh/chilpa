@@ -16,12 +16,16 @@ class FilmSurface : public QQuickItem {
     // The card that draws the window, once known. Empty while it is not, and
     // where a picture cannot be taken from the card's memory.
     Q_PROPERTY(QString card READ card NOTIFY cardChanged)
+    // Whether anybody can see the window, as the compositor tells it.
+    Q_PROPERTY(bool exposed READ exposed NOTIFY exposedChanged)
 public:
     class Provider;
     explicit FilmSurface(QQuickItem *parent = nullptr);
     ~FilmSurface() override;
     bool filled() const { return m_filled; }
     QString card() const { return m_card; }
+    bool exposed() const { return m_exposed; }
+    bool eventFilter(QObject *of, QEvent *event) override;
     // `memory` stays the caller's. The shape is the width, the height, the
     // two halves of the modifier, the two offsets and the two pitches.
     Q_INVOKABLE void show(int memory, const QList<qint32> &shape);
@@ -32,6 +36,7 @@ public:
 signals:
     void filledChanged();
     void cardChanged();
+    void exposedChanged();
     // The picture went to the renderer.
     void drawn();
     // The renderer could not take it.
@@ -42,12 +47,16 @@ public slots:
 protected:
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override;
     void releaseResources() override;
+    void itemChange(ItemChange change, const ItemChangeData &value) override;
 private:
+    void look(const QWindow *at);
     void setFilled(bool filled);
     void learn(const QString &card);
     struct Waiting;
     std::unique_ptr<Waiting> m_waiting;
     QString m_card;
+    QPointer<QQuickWindow> m_watched;
+    bool m_exposed = false;
     bool m_filled = false;
     bool m_empty = false;
     bool m_asked = false;

@@ -27,7 +27,13 @@ Item {
     clip: true
     focus: Immersive.open
     property bool shaders: true
-    readonly property bool windowShowing: window === null || (window.visibility !== Window.Minimized && window.visibility !== Window.Hidden)
+    // Taken once it rests: Wayland says minimized and takes it back at once,
+    // and every panel would be built again for that instant.
+    readonly property bool windowSays: window === null || (window.visibility !== Window.Minimized && window.visibility !== Window.Hidden)
+    property bool windowShowing: true
+    function settleWindow() { windowShowing = windowSays }
+    onWindowSaysChanged: settling.restart()
+    Timer { id: settling; interval: 50; onTriggered: view.settleWindow() }
     readonly property bool presented: visible && windowShowing
     readonly property bool focusMode: Immersive.viewMode === 0
     readonly property int mode: Immersive.mode
@@ -37,7 +43,7 @@ Item {
     // The cover's atmosphere, as the album header and the mini draw it.
     readonly property url atmosphere: Player.art.toString().startsWith("file:") ? "image://atmosphere/" + encodeURIComponent(Player.art.toString()) : ""
 
-    Component.onCompleted: { view.wake(); grab.restart() }
+    Component.onCompleted: { view.settleWindow(); view.wake(); grab.restart() }
     Timer { id: grab; interval: Stage.focusDelay; onTriggered: view.forceActiveFocus() }
 
     MouseArea {

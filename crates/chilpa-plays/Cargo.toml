@@ -1,0 +1,10 @@
+[package]
+name = "chilpa-plays"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# What reaches a play in the player, and how a track of it ended.
+chilpa-core.workspace = true
