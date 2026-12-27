@@ -26,16 +26,16 @@ pub(crate) enum Answer {
 /// and by its place from 0 among those that got that far.
 pub(crate) struct Fake {
     finish: Box<dyn Fn(i64, usize) -> Answer + Send + Sync>,
-    version: AtomicI64,
+    pub(crate) version: AtomicI64,
     /// The version it comes back with after it ends.
     next: Option<i64>,
     /// Whether an answer says which version heard it.
     says: bool,
-    concurrency: usize,
+    pub(crate) concurrency: usize,
     asked: AtomicUsize,
     pub(crate) away: Mutex<usize>,
     off: AtomicBool,
-    order: Arc<Mutex<Vec<i64>>>,
+    pub(crate) order: Arc<Mutex<Vec<i64>>>,
     /// Tracks on their way through it now, and the most there were.
     inside: Arc<(AtomicUsize, AtomicUsize)>,
 }
@@ -174,6 +174,7 @@ pub(crate) fn heard(job: &Job) -> Vec<Progress> {
 pub(crate) fn ending(job: &Job) -> String {
     match heard(job).pop() {
         Some(Progress::Done { analyzed, failed }) => format!("done {analyzed} {failed}"),
+        Some(Progress::Away { analyzed, failed, away, .. }) => format!("away {analyzed} {failed} {away}"),
         Some(Progress::Failed(reason)) => format!("failed {reason}"),
         Some(Progress::Cancelled) => "cancelled".into(),
         Some(Progress::Skipped) => "skipped".into(),
@@ -360,8 +361,8 @@ fn a_folder_taken_away_in_the_middle_counts_no_failure() {
     let folder = tempfile::tempdir().unwrap();
     let path = library(folder.path(), 12);
     let (files, base) = (folder.path().join("m"), path.clone());
-    // On the third track, 4 to 9 leave: some from the disk, and some from the
-    // library as well.
+    // On the third track, 4 to 9 leave: some from the disk only, and some from
+    // the library as well.
     let reads = move |file: &Path| {
         if id_of(file) == 3 {
             (4..=9).for_each(|id| std::fs::remove_file(files.join(format!("{id}.flac"))).unwrap());
@@ -370,7 +371,7 @@ fn a_folder_taken_away_in_the_middle_counts_no_failure() {
         std::fs::metadata(file).ok().and_then(|_| sound(file))
     };
     let job = Job::start(path.clone(), Ask::default(), fake(|_, _| Answer::Hears), reads);
-    assert_eq!(ending(&job), "done 6 0");
+    assert_eq!(ending(&job), "away 6 0 3", "it waits for the ones the library still has");
     assert_eq!(analyzed(&path), [1, 2, 3, 10, 11, 12]);
     assert!(numbers(&path, "SELECT track_id FROM sonic_failures").is_empty());
 }
@@ -713,7 +714,7 @@ fn resuming_says_nothing_when_the_analyzer_cannot_work() {
 #[test]
 fn the_moods_are_made_by_tracks_or_by_time_and_never_take_over_the_pass() {
     let start = Instant::now();
-    let after = |heard, took, seconds| Rounds { heard, ended: start, took: Duration::from_millis(took) }.due(start + Duration::from_secs(seconds));
+    let after = |heard, took, seconds| Rounds { heard, ended: start, took: Duration::from_millis(took), stale: true }.due(start + Duration::from_secs(seconds));
     assert!(!after(49, 0, 59) && after(50, 0, 0) && after(1, 0, 60));
     assert!(!after(0, 0, 600), "nothing new was heard");
     assert!(!after(50, 2_000, 39) && after(50, 2_000, 40), "two seconds of making are made up for with forty");

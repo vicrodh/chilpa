@@ -12,6 +12,9 @@ pub struct Asked {
     pub scope: Scope,
     /// The listener stopped it, so it waits for them.
     pub paused: bool,
+    /// Tracks that could not be reached the last time it ran, when they are
+    /// all it has left. 0 otherwise.
+    pub away: usize,
 }
 
 fn folder_of(scope: &Scope) -> &str {
@@ -33,6 +36,17 @@ impl Library {
         Ok(())
     }
 
+    /// It is heard now, so what it waited for is told again when it ends.
+    pub fn begin_sonic_pass(&self, scope: &Scope) -> rusqlite::Result<()> {
+        self.leave_sonic_pass(scope, 0)
+    }
+
+    /// It heard what it could, and waits for `away` tracks.
+    pub fn leave_sonic_pass(&self, scope: &Scope, away: usize) -> rusqlite::Result<()> {
+        self.db.execute("UPDATE sonic_passes SET away = ?2 WHERE folder = ?1", params![folder_of(scope), away as i64])?;
+        Ok(())
+    }
+
     /// It went through everything. One over the whole library went through
     /// what any other was asked for as well.
     pub fn end_sonic_pass(&self, scope: &Scope) -> rusqlite::Result<()> {
@@ -43,10 +57,10 @@ impl Library {
 
     /// Each one, the first asked for first.
     pub fn sonic_passes(&self) -> rusqlite::Result<Vec<Asked>> {
-        let mut stmt = self.db.prepare("SELECT folder, only_played, paused FROM sonic_passes ORDER BY asked_at, folder")?;
+        let mut stmt = self.db.prepare("SELECT folder, only_played, paused, away FROM sonic_passes ORDER BY asked_at, folder")?;
         let rows = stmt.query_map([], |row| {
             let folder: String = row.get(0)?;
-            Ok(Asked { scope: Scope { folder: (!folder.is_empty()).then_some(folder), only_played: row.get(1)? }, paused: row.get(2)? })
+            Ok(Asked { scope: Scope { folder: (!folder.is_empty()).then_some(folder), only_played: row.get(1)? }, paused: row.get(2)?, away: row.get::<_, i64>(3)? as usize })
         })?;
         rows.collect()
     }
@@ -85,12 +99,13 @@ mod tests {
     fn what_a_pass_waits_for_is_told_until_it_runs_again() {
         let lib = Library::in_memory().unwrap();
         let away = |lib: &Library| lib.sonic_passes().unwrap()[0].away;
-        lib.end_sonic_pass(&under("/b")).unwrap();
-        lib.end_sonic_pass(&played).unwrap();
-        assert_eq!(of(&lib), [(under("/a"), true)], "only what was played says nothing of a folder");
-        lib.ask_sonic_pass(&under("/a")).unwrap();
-        assert_eq!(of(&lib), [(under("/a"), false)], "asked for again");
-        lib.end_sonic_pass(&Scope::default()).unwrap();
-        assert!(of(&lib).is_empty());
+        lib.ask_sonic_pass(&Scope::default()).unwrap();
+        lib.leave_sonic_pass(&Scope::default(), 5).unwrap();
+        assert_eq!(away(&lib), 5);
+        lib.begin_sonic_pass(&Scope::default()).unwrap();
+        assert_eq!(away(&lib), 0);
+        lib.leave_sonic_pass(&Scope::default(), 5).unwrap();
+        lib.ask_sonic_pass(&Scope::default()).unwrap();
+        assert_eq!(away(&lib), 0, "asked for again");
     }
 }

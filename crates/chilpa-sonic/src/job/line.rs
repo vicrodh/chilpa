@@ -67,6 +67,11 @@ impl Line {
         self.waiting = pending.into_iter().filter(|track| !held(track)).collect();
     }
 
+    /// More tracks, that it does not hold.
+    pub fn add(&mut self, tracks: Vec<i64>) {
+        self.waiting.extend(tracks);
+    }
+
     /// Back in the line, at its end.
     pub fn again(&mut self, track: i64) {
         if !self.waiting.contains(&track) {

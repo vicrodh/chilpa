@@ -14301,6 +14301,11 @@ msgid_plural "{} tracks"
 msgstr[0] "{} Titel"
 msgstr[1] "{} Titel"
 
+msgid "{} track cannot be reached now. Moods goes on when it is."
+msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
+msgstr[0] "{} Titel ist gerade nicht erreichbar. Die Stimmungsanalyse geht weiter, sobald er es ist."
+msgstr[1] "{} Titel sind gerade nicht erreichbar. Die Stimmungsanalyse geht weiter, sobald sie es sind."
+
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
 msgstr[0] "{} Titel ist keine Datei auf diesem Computer und wurde ausgelassen; eine XSPF- oder JSON-Datei behält ihn mit Namen."

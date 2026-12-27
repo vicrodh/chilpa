@@ -225,6 +225,20 @@ fn moods_worked_out_before_a_rejection_was_undone_and_another_made_are_not_writt
 }
 
 #[test]
+fn what_is_left_says_what_cannot_be_reached_and_what_failed() {
+    let lib = by(&["A", "B", "C", "D"]);
+    hear(&lib, 1, &first());
+    let fail = |track: i64| lib.save_sonic_failure(&lib.sonic_waiting(track).unwrap().unwrap(), &first(), Failure::Answered, "no").unwrap();
+    fail(3);
+    lib.db.execute_batch("UPDATE tracks SET reachable = 0 WHERE id = 4; UPDATE tracks SET present = 0 WHERE id = 2").unwrap();
+    let left = || lib.sonic_left(&first(), &Scope::default()).unwrap().iter().map(|left| (left.track, left.reachable, left.failed)).collect::<Vec<_>>();
+    assert_eq!(left(), [(4, false, false), (3, true, true)]);
+    assert_eq!([1, 2, 4].map(|track| lib.sonic_holds(track).unwrap()), [true, false, true]);
+    fail(3);
+    assert_eq!(left(), [(4, false, false)], "given up");
+}
+
+#[test]
 fn what_was_played_on_a_source_that_is_off_says_nothing() {
     let lib = by(&["Z", "A", "B", "A"]);
     let server = lib.source_id("subsonic", "home").unwrap();

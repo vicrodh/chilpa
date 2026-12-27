@@ -154,6 +154,8 @@ impl Chilpa {
         let events = self.scan.as_ref().map(|job| job.poll()).unwrap_or_default();
         for event in events {
             use chilpa_library::ScanProgress;
+            // However it ended, it may have found what Mood waits for.
+            if matches!(event, ScanProgress::Done(_) | ScanProgress::Interrupted(_) | ScanProgress::Failed(_)) { self.moods.desk.look_again(); }
             match event {
                 ScanProgress::Discovered { found } => self.scan_status.found = found,
                 ScanProgress::Counted { total } => self.scan_status.total = total,

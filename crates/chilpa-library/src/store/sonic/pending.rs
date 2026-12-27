@@ -35,6 +35,16 @@ impl Waiting {
     }
 }
 
+/// A track that no result counts for yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Left {
+    pub track: i64,
+    /// Whether it can play now.
+    pub reachable: bool,
+    /// Whether it failed already, with the file it has now.
+    pub failed: bool,
+}
+
 /// Which tracks a pass is asked for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Scope {
@@ -89,16 +99,28 @@ impl Library {
     /// with its most played first, so an early stop leaves a varied set and
     /// not one discography.
     pub fn sonic_pending(&self, model: &Model, scope: &Scope) -> rusqlite::Result<Vec<i64>> {
-        self.waiting_for(model, scope, true)
+        Ok(self.waiting_for(model, scope, true)?.into_iter().map(|left| left.track).collect())
+    }
+
+    /// The same with what cannot be reached now: only when this is empty has
+    /// `model` nothing left to hear in there.
+    pub fn sonic_left(&self, model: &Model, scope: &Scope) -> rusqlite::Result<Vec<Left>> {
+        self.waiting_for(model, scope, false)
+    }
+
+    /// Whether a track is a file of the library, even one that cannot be
+    /// reached.
+    pub fn sonic_holds(&self, track: i64) -> rusqlite::Result<bool> {
+        self.db.prepare_cached("SELECT 1 FROM tracks WHERE id = ?1 AND present = 1 AND source_id IN (SELECT id FROM sources WHERE kind = 'local')")?.exists([track])
     }
 
     /// Whether `model` has nothing left to hear in the whole library, with
     /// the folders that cannot be reached now counted in.
     pub fn sonic_finished(&self, model: &Model, only_played: bool) -> rusqlite::Result<bool> {
-        Ok(self.waiting_for(model, &Scope { folder: None, only_played }, false)?.is_empty())
+        Ok(self.sonic_left(model, &Scope { folder: None, only_played })?.is_empty())
     }
 
-    fn waiting_for(&self, model: &Model, scope: &Scope, reachable: bool) -> rusqlite::Result<Vec<i64>> {
+    fn waiting_for(&self, model: &Model, scope: &Scope, reachable: bool) -> rusqlite::Result<Vec<Left>> {
         let under = scope.folder.as_deref().map(crate::store::browse::folder_prefix);
         let mut played: HashMap<i64, i64> = HashMap::new();
         let mut stmt = self.db.prepare("SELECT track_id, plays FROM track_rollup WHERE plays > 0")?;
@@ -119,7 +141,7 @@ impl Library {
         }
         artists.remove("");
         let mut stmt = self.db.prepare(concat!(
-            "SELECT t.id, COALESCE(t.artist, ''), COALESCE(f.attempts, 0)
+            "SELECT t.id, COALESCE(t.artist, ''), COALESCE(f.attempts, 0), t.reachable = 1
              FROM tracks t LEFT JOIN sonic_failures f ON f.track_id = t.id AND f.model = ?1 AND f.version = ?2 AND ", same_file!("f", "t"), "
              WHERE t.present = 1 AND (t.reachable = 1 OR NOT ?5)
                AND t.source_id IN (SELECT id FROM sources WHERE kind = 'local')
@@ -128,10 +150,10 @@ impl Library {
                AND (?3 IS NULL OR substr(t.external_id, 1, length(?3)) = ?3)"))?;
         let mut waiting = Vec::new();
         let rows = stmt.query_map(params![model.name, model.version, under, ATTEMPTS, reachable], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?))
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?, row.get(3)?))
         })?;
         for row in rows {
-            let (track, artist, attempts) = row?;
+            let (track, artist, attempts, reachable) = row?;
             let artist = name_key(&artist);
             let plays = played.get(&track).copied().unwrap_or(0);
             let group: u8 = if plays > 0 {
@@ -145,21 +167,22 @@ impl Library {
             } else {
                 3
             };
-            waiting.push((if attempts > 0 { 4 } else { group }, Reverse(plays), track, artist));
+            let left = Left { track, reachable, failed: attempts > 0 };
+            waiting.push((if left.failed { 4 } else { group }, Reverse(plays), track, artist, left));
         }
-        waiting.sort_unstable_by_key(|(group, plays, track, _)| (*group, *plays, *track));
+        waiting.sort_unstable_by_key(|(group, plays, track, ..)| (*group, *plays, *track));
         // Which of its artist's tracks each one is, in that order.
         let mut turns: HashMap<(u8, String), usize> = HashMap::new();
         let mut ordered: Vec<_> = waiting
             .into_iter()
-            .map(|(group, plays, track, artist)| {
+            .map(|(group, plays, track, artist, left)| {
                 let turn = turns.entry((group, artist)).or_default();
                 *turn += 1;
-                (group, *turn, plays, track)
+                ((group, *turn, plays, track), left)
             })
             .collect();
-        ordered.sort_unstable();
-        Ok(ordered.into_iter().map(|(.., track)| track).collect())
+        ordered.sort_unstable_by_key(|(place, _)| *place);
+        Ok(ordered.into_iter().map(|(_, left)| left).collect())
     }
 
     /// The file a track has now, or `None` when it cannot play.

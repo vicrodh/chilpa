@@ -13,7 +13,7 @@ pub(super) fn state(path: &Path) -> State {
 }
 
 /// Stops a pass at its fourth track, as Chilpa does when it closes.
-fn closed_at_four(path: &Path, scope: Scope) {
+pub(super) fn closed_at_four(path: &Path, scope: Scope) {
     let (analyzer, waiting, go) = gated(3);
     let job = Job::start(path.to_path_buf(), Ask { scope, ..Ask::default() }, analyzer, sound);
     waiting.recv_timeout(Duration::from_secs(20)).unwrap();

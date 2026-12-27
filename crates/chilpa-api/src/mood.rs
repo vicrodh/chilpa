@@ -124,6 +124,12 @@ impl Chilpa {
                     status.mood_done = true;
                     chilpa_i18n::tf("Mood: {} track analyzed", "Mood: {} tracks analyzed", analyzed as i64, &[&analyzed.to_string()])
                 }
+                Progress::Away { failed, away, .. } => {
+                    status.failed += failed;
+                    status.mood_done = true;
+                    chilpa_i18n::tf("{} track cannot be reached now. Moods goes on when it is.", "{} tracks cannot be reached now. Moods goes on when they are.",
+                        away as i64, &[&away.to_string()])
+                }
                 Progress::Failed(reason) => {
                     let said = chilpa_i18n::t_args("Mood analysis stopped: {}", &[&reason]);
                     self.now.error = said.clone();

@@ -121,6 +121,46 @@ fn the_first_moods_need_no_plugin() {
     assert_eq!(api.now.error, "");
 }
 
+/// One that is there and has nothing to hear.
+struct Idle;
+
+impl Analyzer for Idle {
+    fn call(&self, _: &str, _: Value, _: Duration) -> Result<Value, Fault> {
+        Ok(json!({"enabled": true, "ready": true, "model": "model", "version": 1}))
+    }
+}
+
+/// A pass over a file that is not there, that the facade is told of.
+fn waits_for_a_file(api: &mut Chilpa) {
+    api.moods.desk.advance(true, |ask| Job::start(Library::default_path(), ask, Idle, |_| None));
+    until(api, "it waits for the file", |api| api.moods.desk.doing() == chilpa_sonic::Doing::Nothing);
+}
+
+/// The listener is told what is missing, and a scan or the look at the folders
+/// that finds it again has it heard.
+#[test]
+fn a_file_that_cannot_be_reached_is_told_of_and_waited_for() {
+    if !in_own_profile("mood::line_tests::a_file_that_cannot_be_reached_is_told_of_and_waited_for") { return }
+    track(&Library::open(&Library::default_path()).unwrap(), 1);
+    let mut api = Chilpa::new();
+    assert!(api.moods.desk.ask(Scope::default()));
+    waits_for_a_file(&mut api);
+    assert_eq!(api.analysis_status().last, "1 track cannot be reached now. Moods goes on when it is.");
+    assert!(!api.analysis_status().running);
+    assert_eq!(api.now.error, "");
+    let music = tempfile::tempdir().unwrap();
+    crate::test_support::wave(&music.path().join("track.wav"), 100);
+    assert!(api.start_scan(music.path()), "{}", api.now.error);
+    let limit = Instant::now() + Duration::from_secs(20);
+    while api.scan.is_some() {
+        assert!(Instant::now() < limit);
+        // Not `poll`, which would start the pass with the plugin.
+        api.scan_status();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(api.moods.desk.doing(), chilpa_sonic::Doing::Preparing { asked: false }, "it has another look");
+}
+
 /// m2: one button stops both, the tempo analysis that runs and the pass that
 /// made way for it.
 #[test]

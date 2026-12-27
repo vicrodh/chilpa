@@ -39,6 +39,7 @@ pub(super) fn follow(desk: &mut Desk, path: &Path, until: impl Fn(&Desk) -> bool
         assert!(Instant::now() < limit, "it never ended: {:?}", desk.doing());
         for event in desk.advance(true, start(path, hears())) {
             match event {
+                Progress::Away { analyzed, away, .. } => ended.push(format!("away {analyzed} {away}")),
                 Progress::Done { analyzed, .. } => ended.push(format!("done {analyzed}")),
                 Progress::Cancelled => ended.push("cancelled".into()),
                 Progress::Failed(reason) => ended.push(format!("failed {reason}")),

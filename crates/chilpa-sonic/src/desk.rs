@@ -6,6 +6,10 @@
 //! the rest goes on. One that nobody asked for, which only goes on with what
 //! was left, gives way to anything.
 //!
+//! One that waits for tracks that cannot be reached holds back no other. It
+//! goes on when Chilpa opens, when whoever has the scan says that what can be
+//! reached may be other (`look_again`), or when the listener asks.
+//!
 //! The tempo analysis is not here: whoever has it says when it runs, and
 //! starts it when `next_folder` gives one.
 
@@ -34,6 +38,8 @@ struct Current {
     leaving: bool,
     /// The listener stopped it.
     stopped: bool,
+    /// What can be reached may have changed since it began.
+    outdated: bool,
 }
 
 #[derive(Default)]
@@ -45,6 +51,9 @@ pub struct Desk {
     folders: Vec<String>,
     /// Something may have been left in the middle.
     goes_on: bool,
+    /// The passes that wait for tracks that cannot be reached, as far as is
+    /// known now.
+    away: Vec<Scope>,
     pause: Option<Pause>,
     /// The listener stopped what had not begun, and is to be told so.
     called_off: bool,
@@ -87,6 +96,7 @@ impl Desk {
             return false;
         }
         self.make_way();
+        self.away.retain(|away| away.folder != scope.folder);
         self.wanted.push_back(scope);
         true
     }
@@ -97,6 +107,7 @@ impl Desk {
         if self.doing() == (Doing::Preparing { asked: false }) {
             self.make_way();
         }
+        self.away.retain(|away| away.folder != scope.folder);
         if !self.wanted.contains(&scope) {
             self.wanted.push_back(scope);
         }
@@ -127,11 +138,24 @@ impl Desk {
         }
         self.called_off |= !self.wanted.is_empty();
         self.goes_on = false;
+        self.away.clear();
         if let Some(now) = &mut self.now {
             now.job.cancel();
             now.stopped = true;
         }
         self.pause = Some(Pause::everything(path, self.wanted.drain(..).collect(), self.pause.take()));
+    }
+
+    /// A scan ended, or a folder came or went: the passes that wait for tracks
+    /// that could not be reached have another look.
+    pub fn look_again(&mut self) {
+        if let Some(now) = &mut self.now {
+            now.outdated = true;
+        }
+        if !self.away.is_empty() {
+            self.away.clear();
+            self.goes_on = true;
+        }
     }
 
     /// A folder to be analyzed as soon as it can be.
@@ -178,6 +202,13 @@ impl Desk {
                         over = true;
                         self.goes_on |= !now.stopped;
                     }
+                    Progress::Away { ref scope, .. } => {
+                        over = true;
+                        self.goes_on |= !now.stopped;
+                        if !now.stopped && !now.outdated {
+                            self.away.push(scope.clone());
+                        }
+                    }
                     _ => over = true,
                 }
                 if !now.leaving || matches!(event, Progress::Moods) {
@@ -195,15 +226,19 @@ impl Desk {
         self.pause = None;
         let ask = match self.wanted.pop_front() {
             Some(scope) => Ask { scope, pace: self.pace, ..Ask::default() },
-            None if std::mem::take(&mut self.goes_on) => Ask { pace: self.pace, resume: true, ..Ask::default() },
+            None if std::mem::take(&mut self.goes_on) => Ask { pace: self.pace, resume: true, skip: self.away.clone(), ..Ask::default() },
             None => return said,
         };
         let asked = !ask.resume;
-        self.now = Some(Current { job: start(ask), asked, hearing: false, leaving: false, stopped: false });
+        self.now = Some(Current { job: start(ask), asked, hearing: false, leaving: false, stopped: false, outdated: false });
         said
     }
 }
 
+#[cfg(test)]
+mod left_tests;
+#[cfg(test)]
+mod random_tests;
 #[cfg(test)]
 mod stop_tests;
 #[cfg(test)]

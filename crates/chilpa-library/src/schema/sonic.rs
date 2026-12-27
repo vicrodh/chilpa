@@ -88,6 +88,7 @@ CREATE TABLE sonic_passes (
     folder      TEXT PRIMARY KEY, -- '' is the whole library
     only_played INTEGER NOT NULL,
     paused      INTEGER NOT NULL DEFAULT 0,
+    away        INTEGER NOT NULL DEFAULT 0, -- tracks it waits for, when nothing else is left
     asked_at    INTEGER NOT NULL
 );
 
