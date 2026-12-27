@@ -1082,7 +1082,10 @@ impl Catalog {
         let inner = self.lock();
         let Some(card) = inner.store.cards.get(&id) else { return Vec::new() };
         let own = Some(card.art.clone()).filter(|art| !art.is_empty()).or_else(|| crate::pictures::kept(&card.image));
-        let tracks = card.tracks.iter().flatten().filter_map(|track| inner.store.tracks.get(track)).map(|track| inner.store.art_of(track));
+        // The tracks of one record share its cover: the disk is asked once.
+        let mut asked = HashSet::new();
+        let tracks = card.tracks.iter().flatten().filter_map(|track| inner.store.tracks.get(track))
+            .filter(|track| asked.insert((track.album_id, track.image.as_str()))).map(|track| inner.store.art_of(track));
         own.into_iter().chain(Some(inner.store.shown_art(card))).chain(tracks).collect()
     }
 

@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.details
 import app.chilpa.sources
+import app.chilpa.artwork
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/TextLinks.js" as TextLinks
@@ -14,6 +15,7 @@ TestCase {
     SourcePageHeader { id:header; width:parent.width; info:({kind:"album",title:"Album",quality_label:"WAV 24/96",quality_tier:3}) }
     SourceShelf { id:shelf; y:header.height; width:parent.width; wrap:true; section:({title:"Releases",key:"fixture native:artist:1|albums",more:"page:2",error:"Loading"}) }
     SourceRecordDetails { id:details; y:600; width:900; cardId:-5; record:({title:"List",art:"file:///covers/list.jpg"}) }
+    SignalSpy { id: reread; target: details; signalName: "infoChanged" }
     SignalSpy { id: information; target: header; signalName: "information" }
     Text { id: plain; visible: false; textFormat: Text.PlainText }
     function init() { header.record = undefined; header.info = {kind:"album",title:"Album",quality_label:"WAV 24/96",quality_tier:3} }
@@ -34,6 +36,11 @@ TestCase {
             header.info = {kind:"album",title:"Album",ai_generated:value}
             tryVerify(() => findChild(header, "aiBadge") === null)
         }
+    }
+    function test_a_chosen_cover_is_read_again_by_the_page_of_a_plugin_s_record() {
+        reread.clear()
+        Artwork.follow()
+        compare(reread.count, 1)
     }
     function findText(item,text) {
         if(item.text===text) return item

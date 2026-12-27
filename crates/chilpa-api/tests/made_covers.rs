@@ -91,6 +91,23 @@ fn a_record_offers_its_own_cover_and_not_the_one_made_of_it() {
     assert!(!Path::new(&made).exists(), "the file goes");
 }
 
+/// The last thing done is what is seen: a cover made over one that moves
+/// takes its place, and the moving one is back when it is taken off.
+#[test]
+fn a_cover_made_for_a_record_stands_over_its_moving_one_until_it_is_taken_off() {
+    let mut f = Fixture::new();
+    f.lib.connection().execute("UPDATE tracks SET external_id = '/one/track-1.flac' WHERE id = 1", []).unwrap();
+    assert!(f.api.adjust("appearance.movingCovers", "true"));
+    assert!(f.api.moving_cover(1).is_some(), "its own folder is looked in");
+    let rev = f.api.artwork_rev();
+    f.make(CoverOf::Album(1), 80);
+    assert!(f.api.moving_cover(1).is_none());
+    assert!(f.api.artwork_rev() > rev, "and whatever shows it asks again");
+    let rev = f.api.artwork_rev();
+    assert!(f.api.choose_album_art(1, None));
+    assert!(f.api.moving_cover(1).is_some() && f.api.artwork_rev() > rev);
+}
+
 #[test]
 fn editing_a_playlist_leaves_its_cover_and_does_not_write_it_as_its_own() {
     let mut f = Fixture::new();

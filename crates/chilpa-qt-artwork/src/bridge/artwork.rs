@@ -20,6 +20,9 @@ pub mod qobject {
         #[qproperty(i32, rev)]
         type Artwork = super::ArtworkRust;
 
+        /// Takes up the revision the facade is at: a cover was chosen elsewhere.
+        #[qinvokable]
+        fn follow(self: Pin<&mut Artwork>);
         /// Whether the record shows a cover the listener chose.
         #[qinvokable]
         fn album_chosen(self: &Artwork, album_id: i64, rev: i32) -> bool;
@@ -196,7 +199,7 @@ impl qobject::Artwork {
     }
 
     /// The revision the facade is at, so whatever reads it asks again.
-    fn follow(self: Pin<&mut Self>) {
+    pub fn follow(self: Pin<&mut Self>) {
         let rev = app::with(|api| api.artwork_rev());
         self.set_rev(rev);
     }

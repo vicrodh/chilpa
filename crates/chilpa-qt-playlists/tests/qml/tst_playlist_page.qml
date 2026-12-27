@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.playlists
 import app.chilpa.cover.maker
+import app.chilpa.artwork
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Screens"
 import "../../qml/Patterns"
@@ -222,6 +223,9 @@ TestCase {
         compare(screen.covers.length, 0, "a change of the library reads the covers again")
         Playlists.rev++
         compare(screen.covers, ["file:///covers/playlist.jpg"])
+        rows[screen.playlistId] = ["file:///covers/made.jpg"]
+        Artwork.follow()
+        compare(screen.covers, ["file:///covers/made.jpg"], "a cover chosen for one of its records is among them")
         Playlists.coverRows = {}
         Playlists.rev++
     }

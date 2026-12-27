@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import QtCore
+import app.chilpa.artwork
 import app.chilpa.cover.maker
 import "../../qml/Components"
 import "../../qml/Patterns"
@@ -161,11 +162,16 @@ TestCase {
         studio.task = "keep"
         CoverMaker.kept("/another.png", true)
         compare(kept.count, 0, "what became of another drawing is not its own")
+        const shown = Artwork.rev
         CoverMaker.kept(CoverMaker.draft(), false)
+        compare(Artwork.rev, shown, "nothing was kept, nothing is read again")
         compare([dialog.visible, use.enabled], [true, true])
         CoverMaker.kept(CoverMaker.draft(), true)
         compare(kept.count, 1)
+        compare(Artwork.rev, shown + 1, "whatever shows a record's cover reads it again")
         tryCompare(dialog, "visible", false)
+        CoverMaker.kept("/late.png", true)
+        compare([Artwork.rev, kept.count], [shown + 2, 1], "also one kept after the dialog closed")
     }
     function test_the_window_builds_its_dialog_when_it_is_asked_for() {
         const place = findChild(host, "coverMakerPlace")

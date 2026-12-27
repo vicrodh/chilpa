@@ -3,6 +3,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.artwork
+import app.chilpa.cover.maker
 import app.chilpa.details
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -42,13 +43,17 @@ Item {
     }
     function toggleSelection() { selectionMode = !selectionMode; tracks.clearSelection() }
     function showActions(item, left, top) { const at = item.mapToItem(page, left, top); albumMenu.active = true; albumMenu.item.show(detail.selectedId, detail.title, detail.artist, -1, at.x, at.y) }
-    // The cover's own menu, with what it offers now.
+    // A source's playlist is shown here too, and its cover is a playlist's.
+    readonly property string coverKind: sourcePlaylist ? "playlist" : "album"
+    // The cover's own menu, with what it offers now. One that is gone, as a
+    // record of a plugin taken out, has nothing to make a cover for.
     function showCoverMenu(item, left, top) {
         const at = item.mapToItem(page, left, top)
         coverMenu.active = true
         coverMenu.item.custom = Artwork.albumChosen(detail.selectedId, Artwork.rev)
         coverMenu.item.showing = detail.art.toString() !== ""
         coverMenu.item.address = Artwork.albumAddress(detail.selectedId, Artwork.rev)
+        coverMenu.item.leads = detail.found === false ? [] : [{ id: "make", glyph: Icons.layoutGrid, text: CoverMaker.editable(coverKind, detail.selectedId, CoverMaker.rev) ? I18n.tr("Edit cover…", I18n.rev) : I18n.tr("Create cover…", I18n.rev) }]
         coverMenu.item.popupAt(at.x, at.y)
     }
     function showArtwork() { lightbox.active = true; lightbox.item.show(detail.art) }
@@ -202,8 +207,10 @@ Item {
     }
     Loader {
         id: coverMenu
+        objectName: "albumCoverMenuLoader"
         active: false
         sourceComponent: CoverMenu {
+            onExtra: CoverMaker.request(page.coverKind, detail.selectedId)
             onPictureAsked: Artwork.chooseAlbum(detail.selectedId)
             onForget: Artwork.forgetAlbum(detail.selectedId)
             onView: page.showArtwork()

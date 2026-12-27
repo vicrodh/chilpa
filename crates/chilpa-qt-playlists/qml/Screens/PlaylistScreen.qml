@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.playlists
 import app.chilpa.devices
+import app.chilpa.artwork
 import "qrc:/qt/qml/app/chilpa/offline/qml/Components" as OfflineParts
 import "qrc:/qt/qml/app/chilpa/cover/maker/qml/Patterns" as Covers
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -37,8 +38,9 @@ Item {
     readonly property bool followsTags: PlaylistManager.followsTags(playlistId, page.rev)
     readonly property bool changeable: (editable && !followsTags) || (ofServer && server.writable === true && server.pending !== true && !server.held)
     // A server playlist's cover comes in with `Playlists.rev`: a sync's
-    // changes of the library read none of them again.
-    readonly property var covers: Playlists.covers(playlistId, Playlists.rev)
+    // changes of the library read none of them again. A cover chosen for one
+    // of its records does.
+    readonly property var covers: Playlists.covers(playlistId, Playlists.rev + Artwork.rev)
     // The order the playlist keeps for its tracks, chosen with its sort button.
     readonly property string order: sort.order
     readonly property bool ascending: sort.ascending

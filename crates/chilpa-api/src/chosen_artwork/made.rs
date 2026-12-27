@@ -49,11 +49,7 @@ impl crate::Chilpa {
     /// Gives a playlist the image picked, or with `None` takes the chosen
     /// one away. Says whether it changed; why not goes to the toast.
     pub fn choose_playlist_art(&mut self, id: i64, picked: Option<&Path>) -> bool {
-        if id < 0 {
-            let changed = self.choose_album_art(id, picked);
-            if changed { self.mark_playlists_changed(); }
-            return changed;
-        }
+        if id < 0 { return self.choose_album_art(id, picked); }
         let before = self.chosen_playlist_art(id);
         let held = chilpa_kept_art::held();
         let path = match picked.map(|p| keep(p, &folder())).transpose() {
@@ -139,6 +135,18 @@ mod tests {
         assert!(api.server_playlist_covers_changed(), "its page reads its cover again");
         assert!(api.playlist_art_chosen(id) && api.album_art_chosen(id));
         assert_eq!(api.cover_subject(CoverOf::Playlist(id)).title, "Mix");
-        assert!(api.choose_playlist_art(id, None) && !api.playlist_art_chosen(id));
+        assert!(api.choose_album_art(id, None) && !api.playlist_art_chosen(id));
+        assert!(api.server_playlist_covers_changed(), "also when its page takes it away, which knows it as a record");
+    }
+
+    #[test]
+    fn the_tracks_of_one_record_ask_for_its_cover_once() {
+        let api = crate::Chilpa::new();
+        let track = |index: usize, album: &str| serde_json::json!({"kind": "track", "ref": format!("track:{index}"), "title": "Track", "album_ref": album, "album": album});
+        let (id, _) = api.catalog.seed_playlist_card("native", "mix", false, &[track(1, "a"), track(2, "a"), track(3, "b"), track(4, "a")]);
+        let chosen = |album: &str| (("native".to_string(), album.to_string()), format!("/covers/{album}.jpg"));
+        api.catalog.choose_art([chosen("a"), chosen("b")].into());
+        let found: Vec<_> = api.catalog.pictures_of(id).into_iter().filter(|path| !path.is_empty()).collect();
+        assert_eq!(found, ["/covers/a.jpg", "/covers/b.jpg"], "in the order of the list");
     }
 }
