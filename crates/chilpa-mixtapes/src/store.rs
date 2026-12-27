@@ -144,10 +144,14 @@ fn address_of(target: &ItemRef) -> Address {
     Address::Reference(target.kind, target.origin, target.provider.clone(), target.instance.clone(), target.reference.clone())
 }
 
-/// Those of `items` that the mixtape does not have yet, each once.
-fn not_there<'i>(db: &Connection, id: i64, items: &'i [NewItem]) -> rusqlite::Result<Vec<&'i NewItem>> {
+/// Those of `items` that the mixtape does not have yet, each once, and how
+/// many of them it has.
+fn not_there<'i>(db: &Connection, id: i64, items: &'i [NewItem]) -> rusqlite::Result<(Vec<&'i NewItem>, usize)> {
     let mut there: HashSet<Address> = items_of(db, id)?.iter().map(|item| address_of(&item.item.target)).collect();
-    Ok(items.iter().filter(|item| there.insert(address_of(&item.target))).collect())
+    let mut new: Vec<&NewItem> = items.iter().filter(|item| !there.contains(&address_of(&item.target))).collect();
+    let already = items.len() - new.len();
+    new.retain(|item| there.insert(address_of(&item.target)));
+    Ok((new, already))
 }
 
 fn items_of(db: &Connection, id: i64) -> rusqlite::Result<Vec<Item>> {
@@ -294,22 +298,23 @@ pub fn delete(lib: &Library, id: i64) -> Result<(), StoreError> {
     found(lib.connection().execute("DELETE FROM mixtapes WHERE id = ?1", [id])?)
 }
 
-/// How many of these `add` would leave out without `repeats`.
+/// How many of these it has.
 pub fn already(lib: &Library, id: i64, items: &[NewItem]) -> rusqlite::Result<usize> {
-    Ok(items.len() - not_there(lib.connection(), id, items)?.len())
+    Ok(not_there(lib.connection(), id, items)?.1)
 }
 
-/// Adds them at the end, in the order given. Without `repeats`, one that is
-/// there, or that came earlier in `items`, is left out and counted.
+/// Adds them at the end, in the order given. Without `repeats`, one that was
+/// there is left out and counted, and one that comes twice in `items` goes in
+/// once.
 pub fn add(lib: &Library, id: i64, items: &[NewItem], repeats: bool, now: i64) -> Result<Added, StoreError> {
     check(items)?;
     write(lib, id, |db| {
-        let new: Vec<&NewItem> = if repeats { items.iter().collect() } else { not_there(db, id, items)? };
+        let (new, already) = if repeats { (items.iter().collect(), 0) } else { not_there(db, id, items)? };
         if !new.is_empty() {
             append(db, id, &new, now)?;
             touch(db, id, now)?;
         }
-        Ok(Added { added: new.len(), already: items.len() - new.len() })
+        Ok(Added { added: new.len(), already })
     })
 }
 

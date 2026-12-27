@@ -173,10 +173,13 @@ fn one_given_twice_goes_in_once_unless_repeats_are_wanted() {
     let lib = library();
     let id = store::create(&lib, "Mine", &[], NOW).unwrap();
     let twice = ["a", "a"].map(plugin);
-    assert_eq!(store::already(&lib, id, &twice).unwrap(), 1);
-    assert_eq!(store::add(&lib, id, &twice, false, NOW).unwrap(), Added { added: 1, already: 1 });
+    assert_eq!(store::already(&lib, id, &twice).unwrap(), 0, "neither was there before");
+    assert_eq!(store::add(&lib, id, &twice, false, NOW).unwrap(), Added { added: 1, already: 0 });
+    assert_eq!(store::already(&lib, id, &twice).unwrap(), 2, "now both are");
+    let more = ["b", "a", "b"].map(plugin);
+    assert_eq!(store::add(&lib, id, &more, false, NOW).unwrap(), Added { added: 1, already: 1 });
     assert_eq!(store::add(&lib, id, &twice, true, NOW).unwrap(), Added { added: 2, already: 0 });
-    assert_eq!(titles(&lib, id), ["a", "a", "a"]);
+    assert_eq!(titles(&lib, id), ["a", "b", "a", "a"]);
 }
 
 #[test]
