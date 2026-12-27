@@ -347,3 +347,18 @@ fn stopped_while_it_waits_for_the_library_it_says_that_it_was_stopped() {
     drop(desk);
     waits_for_them(&path);
 }
+
+/// By whoever lets nobody read either.
+#[test]
+fn closed_while_the_library_cannot_even_be_opened_it_does_not_wait_for_it() {
+    let (_folder, path) = two_folders();
+    let other = rusqlite::Connection::open(&path).unwrap();
+    other.execute_batch("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE").unwrap();
+    let mut desk = Desk::default();
+    desk.cancel(&path);
+    let closing = Instant::now();
+    drop(desk);
+    assert!(closing.elapsed() < crate::job::LEAVE / 2, "{:?}", closing.elapsed());
+    drop(other);
+    waits_for_them(&path);
+}

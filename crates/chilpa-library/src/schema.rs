@@ -146,7 +146,6 @@ pub(crate) fn refuse_interrupted(library: &Path) -> rusqlite::Result<()> {
 /// under the startup cover; an opener only creates a new library or opens a
 /// current one.
 pub(crate) fn refuse_older(db: &Connection) -> rusqlite::Result<()> {
-    db.busy_timeout(std::time::Duration::from_secs(5))?;
     let actual: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if actual == 0 || actual >= VERSION { return Ok(()); }
     Err(rusqlite::Error::SqliteFailure(
@@ -355,12 +354,17 @@ pub(crate) fn believed_tracks(db: &Connection) -> i64 {
 pub(crate) const BUSY: std::time::Duration = std::time::Duration::from_secs(5);
 
 pub fn apply_pragmas(db: &Connection) -> rusqlite::Result<()> {
+    apply_pragmas_waiting(db, BUSY)
+}
+
+/// The same for whoever says how long it waits, for these as well.
+pub(crate) fn apply_pragmas_waiting(db: &Connection, wait: std::time::Duration) -> rusqlite::Result<()> {
+    // A wait before giving up: a long scan must not knock over a read
+    // from the interface.
+    db.busy_timeout(wait)?;
     db.pragma_update(None, "journal_mode", "WAL")?;
     db.pragma_update(None, "synchronous", "NORMAL")?;
     db.pragma_update(None, "foreign_keys", "ON")?;
-    // A wait before giving up: a long scan must not knock over a read
-    // from the interface.
-    db.busy_timeout(BUSY)?;
     // Room for every statement a scan repeats per file. The default keeps
     // sixteen, and the scan's loop runs more than that, so the ones it
     // needed most were thrown out and compiled again each time.

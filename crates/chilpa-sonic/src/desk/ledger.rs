@@ -50,8 +50,7 @@ impl Shared {
         if self.closed.load(Ordering::SeqCst) {
             return Err(rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY), None));
         }
-        let library = Library::open_existing(path)?;
-        library.wait_at_most(WAIT)?;
+        let library = Library::open_existing_waiting(path, WAIT)?;
         let stopped = matches!(entry, Entry::Stopped);
         if stopped || mark.stands() {
             library.pause_sonic_passes()?;
