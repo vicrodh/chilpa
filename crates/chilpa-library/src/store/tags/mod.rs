@@ -14,7 +14,7 @@ mod transfer;
 
 pub use lists::TagList;
 pub use offers::{Accepted, HeardAlbum, Offered, TurnedDown};
-pub use suggest::{mood_score, Suggestion, MOOD_WORDS};
+pub use suggest::{mood_score, MOOD_WORDS};
 pub use transfer::Imported;
 
 use super::{now_unix, Library};

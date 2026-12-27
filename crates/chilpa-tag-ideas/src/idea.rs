@@ -44,10 +44,24 @@ pub struct Idea {
     pub covers: Vec<String>,
 }
 
+impl Reason {
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::Mood => "mood",
+            Self::Similar => "similar",
+            Self::Copy => "copy",
+        }
+    }
+}
+
 impl Idea {
+    /// Its name as the listener reads it.
+    pub fn label(&self) -> String {
+        crate::shown(self.word.as_deref(), &self.name)
+    }
+
     pub(crate) fn of(library: &Library, tag: &Tag, reason: Reason, tracks: Vec<i64>) -> Result<Self> {
-        let what = if reason == Reason::Copy { "copy" } else { "similar" };
-        let key = format!("{what}:{}", tag.id);
+        let key = format!("{}:{}", reason.key(), tag.id);
         let covers = covers(library, &tracks)?;
         Ok(Self { key, tag: Some(tag.which()), name: tag.name.clone(), word: tag.word_key.clone(), reason, tracks, covers })
     }

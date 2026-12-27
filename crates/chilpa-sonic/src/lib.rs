@@ -30,7 +30,7 @@ pub use analyzer::{readiness, Analyzer, Download, Fault, Readiness};
 pub use chilpa_library::store::sonic::pending::Scope;
 pub use desk::{Desk, Doing};
 pub use job::{Ask, Job, Pace, Progress};
-pub use moods::{mood, moods, moods_of, reject, shelves, shuffled, suggestions, undo, Entry, Learned, Mood, MoodCard, Shelf, FEWEST, MOODS};
+pub use moods::{mood, moods, moods_of, reject, shelves, shuffled, undo, Entry, Learned, Mood, MoodCard, Shelf, FEWEST, MOODS};
 pub use standing::{forget, progress, space, Standing, State};
 
 /// What an answer fails with: the library's own error.

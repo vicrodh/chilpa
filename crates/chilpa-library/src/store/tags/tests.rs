@@ -1,6 +1,5 @@
 use super::*;
 use crate::store::Library;
-use std::collections::HashSet;
 
 fn library() -> Library {
     Library::in_memory().unwrap()
@@ -192,7 +191,7 @@ fn deleting_a_tag_takes_it_off_everything() {
     lib.tag_tracks(night, &[10], true, "hand").unwrap();
     lib.tag_albums(night, &[1], true, "hand").unwrap();
     lib.tag_source_items(night, &[SourceItem { source: "p", kind: "album", identity: "r", isrc: None }], true, "hand").unwrap();
-    lib.dismiss_suggestion(&format!("tag:{night}"), "track:10").unwrap();
+    lib.turn_down_offer(None, &format!("tag:{night}"), &[10]).unwrap();
     lib.delete_tag(night).unwrap();
     for table in ["track_tags", "album_tags", "source_tags", "tag_dismissed"] {
         let left: i64 = lib.db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap();
@@ -275,53 +274,6 @@ fn a_list_may_hold_source_tracks() {
     assert_eq!((external, provider.as_str()), (entry, "local"), "kept as a queue entry, the way a playlist keeps one");
 }
 
-fn vector(direction: usize, noise: f32) -> Vec<f32> {
-    (0..crate::store::sonic::VECTOR_LENGTH).map(|i| if i == direction { 1.0 } else { noise * ((i % 7) as f32 - 3.0) / 3.0 }).collect()
-}
-
-#[test]
-fn tracks_that_sound_like_a_tag_are_offered_it() {
-    let lib = library();
-    for id in 1..=20 {
-        track(&lib, id, None, "A", 1000);
-        let direction = if id <= 12 { 0 } else { 5 };
-        assert!(lib.hear_now(id, &crate::store::sonic::Model::new("a", 1), [0.1; 6], &vector(direction, 0.01 * (id % 3) as f32)).unwrap());
-    }
-    let night = lib.create_tag("Night", "mine").unwrap();
-    lib.tag_tracks(night, &[1, 2, 3, 4, 5, 6], true, "hand").unwrap();
-    let found = lib.similar_suggestions(&[night]).unwrap();
-    let offered: Vec<i64> = found.iter().map(|s| s.track).collect();
-    assert!(!offered.is_empty());
-    assert!(offered.iter().all(|id| (7..=12).contains(id)), "only the ones pointing the same way, not tagged yet: {offered:?}");
-    let few = lib.create_tag("Few", "mine").unwrap();
-    lib.tag_tracks(few, &[13, 14], true, "hand").unwrap();
-    assert!(lib.similar_suggestions(&[few]).unwrap().is_empty(), "two tracks teach nothing");
-}
-
-#[test]
-fn another_copy_of_a_recording_is_offered_its_tag() {
-    let lib = library();
-    track(&lib, 10, None, "A", 1000);
-    track(&lib, 11, None, "A", 1000);
-    track(&lib, 12, None, "A", 1000);
-    lib.db.execute_batch("UPDATE tracks SET isrc = 'USAAA0000001' WHERE id IN (10, 11); UPDATE tracks SET isrc = 'USAAA0000002' WHERE id = 12;").unwrap();
-    let night = lib.create_tag("Night", "mine").unwrap();
-    lib.tag_tracks(night, &[10], true, "hand").unwrap();
-    let drive = lib.create_tag("Drive", "mine").unwrap();
-    lib.tag_source_items(drive, &[SourceItem { source: "p", kind: "track", identity: "s", isrc: Some("USAAA0000002") }], true, "hand").unwrap();
-    let mut found: Vec<(String, i64)> = lib.recording_suggestions().unwrap().into_iter().map(|s| (s.tag_key, s.track)).collect();
-    found.sort();
-    assert_eq!(found, vec![(format!("tag:{night}"), 11), (format!("tag:{drive}"), 12)]);
-}
-
-#[test]
-fn a_dismissed_suggestion_is_remembered() {
-    let lib = library();
-    lib.dismiss_suggestion("mood.relaxed", "track:10").unwrap();
-    lib.dismiss_suggestion("mood.relaxed", "track:10").unwrap();
-    assert_eq!(lib.dismissed_suggestions().unwrap(), HashSet::from([("mood.relaxed".to_string(), "track:10".to_string())]));
-}
-
 #[test]
 fn tags_go_to_a_file_and_back() {
     let from = library();
@@ -344,62 +296,6 @@ fn tags_go_to_a_file_and_back() {
     assert_eq!((tag.name.as_str(), tag.group.as_str(), tag.uses), ("Night", "occasion", 2));
     assert_eq!(to.tag_lists().unwrap().len(), 1);
     assert!(to.import_tags(&serde_json::json!({"tags": []})).is_err(), "not a tags file");
-}
-
-/// 2 and N4: another copy of what carries the tag is not a find, and of the
-/// copies of one recording one is enough.
-#[test]
-fn what_sounds_like_a_tag_is_offered_once_whatever_its_copies() {
-    let lib = library();
-    for id in 1..=20 {
-        track(&lib, id, None, "A", 1000);
-        assert!(lib.hear_now(id, &crate::store::sonic::Model::new("a", 1), [0.1; 6], &vector(if id <= 12 { 0 } else { 5 }, 0.01 * (id % 3) as f32)).unwrap());
-    }
-    lib.db.execute_batch("UPDATE tracks SET title = 'T1' WHERE id = 7; UPDATE tracks SET title = 'T9' WHERE id IN (10, 11)").unwrap();
-    let night = lib.create_tag("Night", "mine").unwrap();
-    lib.tag_tracks(night, &[1, 2, 3, 4, 5, 6], true, "hand").unwrap();
-    let mut offered: Vec<i64> = lib.similar_suggestions(&[night]).unwrap().iter().map(|s| s.track).collect();
-    offered.sort_unstable();
-    assert_eq!(offered.len(), 3, "one of 9, 10 and 11, and not 7: {offered:?}");
-    assert!(offered.contains(&8) && offered.contains(&12), "{offered:?}");
-}
-
-/// 2: one code on two songs, or none that is one, joins nothing.
-#[test]
-fn a_code_alone_does_not_make_another_copy() {
-    let lib = library();
-    for (id, ms) in [(10, 100_000), (11, 101_000), (12, 300_000), (13, 50_000), (14, 51_000)] {
-        track(&lib, id, None, "A", ms);
-    }
-    lib.db.execute_batch("UPDATE tracks SET isrc = 'USAAA0000001' WHERE id IN (10, 11, 12); UPDATE tracks SET isrc = 'PMEDIA' WHERE id IN (13, 14)").unwrap();
-    let offered = || lib.recording_suggestions().unwrap().into_iter().map(|s| (s.tag_key, s.track)).collect::<Vec<_>>();
-    let night = lib.create_tag("Night", "mine").unwrap();
-    lib.tag_tracks(night, &[10, 13], true, "hand").unwrap();
-    assert_eq!(offered(), [(format!("tag:{night}"), 11)]);
-    lib.tag_tracks(night, &[10, 13], false, "hand").unwrap();
-    let item = |identity: &'static str, isrc: &'static str| SourceItem { source: "p", kind: "track", identity, isrc: Some(isrc) };
-    lib.tag_source_items(night, &[item("s", "USAAA0000001"), item("t", "PMEDIA")], true, "hand").unwrap();
-    assert_eq!(offered(), [], "it may be any of the two songs");
-    lib.db.execute("UPDATE tracks SET isrc = NULL WHERE id = 12", []).unwrap();
-    assert_eq!(offered(), [(format!("tag:{night}"), 10), (format!("tag:{night}"), 11)]);
-    lib.db.execute("UPDATE tracks SET isrc = 'us-aaa-00-00001' WHERE id = 11", []).unwrap();
-    assert_eq!(offered().len(), 2, "however it is written");
-}
-
-#[test]
-fn the_code_of_a_track_of_a_source_that_is_off_says_nothing() {
-    let lib = library();
-    track(&lib, 10, None, "A", 100_000);
-    track(&lib, 11, None, "A", 300_000);
-    let server = lib.source_id("subsonic", "home").unwrap();
-    lib.db.execute_batch(&format!("UPDATE sources SET kind = 'server' WHERE id = {server}; UPDATE tracks SET isrc = 'USAAA0000001' WHERE id IN (10, 11);
-        UPDATE tracks SET source_id = {server} WHERE id = 11")).unwrap();
-    let night = lib.create_tag("Night", "mine").unwrap();
-    lib.tag_source_items(night, &[SourceItem { source: "p", kind: "track", identity: "s", isrc: Some("USAAA0000001") }], true, "hand").unwrap();
-    let offered = || lib.recording_suggestions().unwrap().into_iter().map(|s| s.track).collect::<Vec<_>>();
-    assert!(offered().is_empty(), "it may be any of the two songs");
-    lib.db.execute("UPDATE sources SET enabled = 0 WHERE id = ?1", [server]).unwrap();
-    assert_eq!(offered(), [10]);
 }
 
 /// The number of a tag is given again, so nothing may keep it when it goes.

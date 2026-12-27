@@ -282,6 +282,9 @@ msgstr "A source's own cover, or the front cover the Cover Art Archive has of a 
 msgid "A sync operation still uses this profile."
 msgstr ""
 
+msgid "A tag is a word you put on tracks or albums, like “For driving”. Combine a few and you get a list that keeps itself up to date."
+msgstr ""
+
 msgid "A to Z"
 msgstr ""
 
@@ -512,6 +515,11 @@ msgstr ""
 
 msgid "Added {}"
 msgstr ""
+
+msgid "Added {} track"
+msgid_plural "Added {} tracks"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Adding storage…"
 msgstr "Adding storage…"
@@ -3175,6 +3183,9 @@ msgstr ""
 msgid "Don't group with other versions"
 msgstr ""
 
+msgid "Don't show again"
+msgstr ""
+
 msgid "Don't worry about the AI slop in the image, it won't happen again. But día de muertos is a special occasion in Mexico, and here we pay tribute to our late QBZ."
 msgstr ""
 
@@ -3936,9 +3947,6 @@ msgstr ""
 msgid "From"
 msgstr ""
 
-msgid "From Mood"
-msgstr ""
-
 msgid "From catalog"
 msgstr ""
 
@@ -4619,9 +4627,6 @@ msgstr "Inspection passed"
 msgid "Install"
 msgstr ""
 
-msgid "Install Mood"
-msgstr ""
-
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "Install and enable a playlist importer in Settings → Plugins."
 
@@ -4650,9 +4655,6 @@ msgid "Install the AI Lists plugin in Settings › Plugins."
 msgstr ""
 
 msgid "Install the ALSA bridge so playback can reach PipeWire"
-msgstr ""
-
-msgid "Install the Mood plugin and its models, and Chilpa suggests moods for your tracks and tags that sound like the ones you use. It all runs on this computer."
 msgstr ""
 
 msgid "Install the PipeWire audio stack"
@@ -4921,6 +4923,9 @@ msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr ""
 
 msgid "Keep all on the player"
+msgstr ""
+
+msgid "Keep as tag"
 msgstr ""
 
 msgid "Keep at most 64 DSP output assignments."
@@ -5685,13 +5690,7 @@ msgstr ""
 msgid "Mood done"
 msgstr ""
 
-msgid "Mood is installed but turned off. Turn it on to get mood suggestions."
-msgstr ""
-
 msgid "Mood is off. Enable it in Mood models."
-msgstr ""
-
-msgid "Mood is on. Download its models and analyze your library to get suggestions."
 msgstr ""
 
 msgid "Mood models"
@@ -5711,10 +5710,16 @@ msgid_plural "Mood: {} tracks analyzed"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Moods can suggest tags by how your music sounds."
+msgstr ""
+
 msgid "More"
 msgstr ""
 
 msgid "More actions"
+msgstr ""
+
+msgid "More for {}"
 msgstr ""
 
 msgid "More genres"
@@ -5882,6 +5887,9 @@ msgstr ""
 msgid "Name this preset."
 msgstr ""
 
+msgid "Name your music your way"
+msgstr ""
+
 msgid "Native DSD"
 msgstr ""
 
@@ -5962,9 +5970,6 @@ msgstr ""
 
 msgid "New in {}"
 msgstr "New in {}"
-
-msgid "New list"
-msgstr ""
 
 msgid "New occasion list"
 msgstr ""
@@ -6311,9 +6316,6 @@ msgstr ""
 msgid "No tag"
 msgstr ""
 
-msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
-msgstr ""
-
 msgid "No track meets this rule by itself: {}"
 msgstr ""
 
@@ -6534,9 +6536,6 @@ msgid "Nothing queued."
 msgstr ""
 
 msgid "Nothing saved yet."
-msgstr ""
-
-msgid "Nothing to suggest right now."
 msgstr ""
 
 msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
@@ -6899,6 +6898,9 @@ msgstr ""
 msgid "Opus track gain"
 msgstr ""
 
+msgid "Or with what you've been playing"
+msgstr ""
+
 msgid "Oratorio"
 msgstr ""
 
@@ -7245,6 +7247,9 @@ msgid "Play on"
 msgstr ""
 
 msgid "Play on an album or a playlist you left halfway asks whether to go on from the last track or start over."
+msgstr ""
+
+msgid "Play one first. It becomes a tag only if you keep it."
 msgstr ""
 
 msgid "Play random"
@@ -7855,6 +7860,9 @@ msgstr ""
 msgid "Ready to add it"
 msgstr ""
 
+msgid "Ready to become tags"
+msgstr ""
+
 msgid "Ready to sync"
 msgstr "Ready to sync"
 
@@ -8364,9 +8372,6 @@ msgstr "Review diagnostics"
 msgid "Review proposal"
 msgstr ""
 
-msgid "Review suggestions"
-msgstr ""
-
 msgid "Review the current proposal before applying it."
 msgstr ""
 
@@ -8446,6 +8451,9 @@ msgid "SURFACES"
 msgstr ""
 
 msgid "Same DSD bits repackaged as DSF · no transcoding by Chilpa · receiver processing unknown"
+msgstr ""
+
+msgid "Same recording, no tag yet"
 msgstr ""
 
 msgid "Sample format"
@@ -8765,6 +8773,9 @@ msgstr ""
 msgid "Section"
 msgstr ""
 
+msgid "See Moods"
+msgstr ""
+
 msgid "See all"
 msgstr ""
 
@@ -8960,9 +8971,6 @@ msgid "Set preference"
 msgstr ""
 
 msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
-msgstr ""
-
-msgid "Set up Mood"
 msgstr ""
 
 msgid "Set up beets in Settings to look up metadata."
@@ -9345,12 +9353,6 @@ msgstr ""
 msgid "Songs that sound like early Portishead"
 msgstr ""
 
-msgid "Sounds like the tracks you gave it"
-msgstr ""
-
-msgid "Sounds like your {}"
-msgstr ""
-
 msgid "Soundtrack"
 msgstr ""
 
@@ -9424,6 +9426,12 @@ msgid "Start over"
 msgstr ""
 
 msgid "Start silent check"
+msgstr ""
+
+msgid "Start with what you've been playing"
+msgstr ""
+
+msgid "Start with your moods"
 msgstr ""
 
 msgid "Starting plugins…"
@@ -9561,9 +9569,6 @@ msgstr ""
 msgid "Suggested by Mood"
 msgstr ""
 
-msgid "Suggestions"
-msgstr ""
-
 msgid "Suite"
 msgstr ""
 
@@ -9655,11 +9660,6 @@ msgstr ""
 msgid "Tag"
 msgstr ""
 
-msgid "Tag {} checked"
-msgid_plural "Tag {} checked"
-msgstr[0] ""
-msgstr[1] ""
-
 msgid "Tags"
 msgstr ""
 
@@ -9670,6 +9670,9 @@ msgid "Tags, separated by commas"
 msgstr ""
 
 msgid "Tags: {}"
+msgstr ""
+
+msgid "Tag…"
 msgstr ""
 
 msgid "Take it out"
@@ -9729,6 +9732,9 @@ msgstr ""
 msgid "That answer does not belong to this window."
 msgstr ""
 
+msgid "That change couldn't be saved."
+msgstr ""
+
 msgid "That change is not a playlist edit."
 msgstr ""
 
@@ -9749,6 +9755,9 @@ msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "That saved query no longer exists."
+
+msgid "That tag is gone."
+msgstr ""
 
 msgid "The 50 best pop songs of all time"
 msgstr ""
@@ -10368,9 +10377,6 @@ msgid "The rules are too long to keep."
 msgstr ""
 
 msgid "The rules cannot be read."
-msgstr ""
-
-msgid "The same recording, tagged elsewhere"
 msgstr ""
 
 msgid "The same rule as ListenBrainz: half of a track, or four minutes."
@@ -11317,9 +11323,6 @@ msgstr ""
 msgid "Turn entries on or off and change their order. At least one stays on."
 msgstr "Turn entries on or off and change their order. At least one stays on."
 
-msgid "Turn on Mood"
-msgstr ""
-
 msgid "Turn the network on to change a server's playlist."
 msgstr ""
 
@@ -12071,6 +12074,9 @@ msgid "Yesterday"
 msgstr ""
 
 msgid "You are responsible for your own backups. This is a helper, not a system recovery tool."
+msgstr ""
+
+msgid "You can also tag from the menu of any track or album."
 msgstr ""
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
@@ -14251,9 +14257,6 @@ msgstr[1] ""
 msgid "{} more"
 msgstr "{} more"
 
-msgid "{} more not shown"
-msgstr ""
-
 msgid "{} more playlist..."
 msgid_plural "{} more playlists..."
 msgstr[0] ""
@@ -14485,6 +14488,11 @@ msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} track from Moods"
+msgid_plural "{} tracks from Moods"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
 msgstr[0] ""
@@ -14515,8 +14523,18 @@ msgid_plural "{} tracks selected"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} track that sounds like it"
+msgid_plural "{} tracks that sound like it"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} track was written."
 msgid_plural "{} tracks were written."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} track you tagged on another album"
+msgid_plural "{} tracks you tagged on another album"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -14591,9 +14609,6 @@ msgid "{} · {} Hz · {} · {} channels"
 msgstr ""
 
 msgid "{} · {} Hz · {}/{} bits · {} channels"
-msgstr ""
-
-msgid "{}, on another copy"
 msgstr ""
 
 msgid "{}, {}, {} blocked"

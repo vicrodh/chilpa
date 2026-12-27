@@ -4,10 +4,11 @@
 //! most used, up to `SHOWN`. A check means every item carries it; "2 of 3"
 //! that some do. A tag a track carries only through its record cannot be
 //! taken off the track, so its toggle is off. Chilpa's mood words come
-//! after, when the analyzer is ready; everything else is in the editor.
+//! after, when Moods is on; everything else is in the editor.
 
-use super::{ids_of, label, word_label};
+use super::ids_of;
 use crate::Chilpa;
+use chilpa_tag_ideas::{label, word_label, words_for};
 use serde_json::{json, Value};
 
 /// How many tags the menu shows before "Find or add a tag".
@@ -23,8 +24,9 @@ impl Chilpa {
         }
         let total = selection.len();
         let counts = self.tag_counts(&selection);
-        let words = if self.tags_mood_ready() { self.mood_words_for(&selection.tracks) } else { Vec::new() };
+        let suggest = self.moods.on() == Some(true) && self.moods.prefs().suggest_tags();
         let Some(lib) = self.library() else { return "[]".into() };
+        let words = if suggest { words_for(lib, &selection.tracks).unwrap_or_default() } else { Vec::new() };
         let mut tags = lib.tags().unwrap_or_default();
         tags.sort_by(|a, b| b.uses.cmp(&a.uses).then_with(|| chilpa_collate::natural(&a.name, &b.name)));
         let (on, rest): (Vec<_>, Vec<_>) = tags.into_iter().partition(|tag| counts.contains_key(&tag.id));

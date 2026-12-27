@@ -13,19 +13,9 @@ mod reader;
 use pack::{pack, Word};
 
 use crate::Chilpa;
-use chilpa_library::store::sonic::ANALYZER;
-use chilpa_library::store::tags::{SourceItem, Tag, TagRule, GROUPS, MOOD_WORDS};
+use chilpa_library::store::tags::{SourceItem, TagRule, GROUPS, MOOD_WORDS};
+use chilpa_tag_ideas::{length, tag_json, Given};
 use serde_json::{json, Value};
-
-/// Chilpa's mood words, as the listener reads them. The order is
-/// `MOOD_WORDS`'s.
-pub(crate) const MOOD_LABELS: [&str; 5] = [
-    chilpa_i18n::mark("Relaxed"),
-    chilpa_i18n::mark("Happy"),
-    chilpa_i18n::mark("Melancholic"),
-    chilpa_i18n::mark("Party"),
-    chilpa_i18n::mark("Intense"),
-];
 
 /// What the window selected, split into what the library holds and what a
 /// source lists.
@@ -53,44 +43,12 @@ pub(crate) fn ids_of(json: &str) -> Vec<i64> {
     list.iter().filter_map(|value| value.as_i64().or_else(|| value.as_str().and_then(|text| text.parse().ok()))).collect()
 }
 
-/// A tag's name as the listener reads it: Chilpa's own words in the
-/// listener's language, unless the listener renamed them.
-pub(crate) fn label(tag: &Tag) -> String {
-    let own = tag.word_key.as_deref().and_then(|key| MOOD_WORDS.iter().position(|(known, _, _)| *known == key));
-    match own {
-        Some(at) if tag.name == MOOD_WORDS[at].1 => chilpa_i18n::t(MOOD_LABELS[at]),
-        _ => tag.name.clone(),
-    }
-}
-
 /// An entry of the Library's tag column, named as [`label`] names its tag:
 /// Chilpa's own words in the listener's language. The key stays the stored
 /// name, the one a query reads.
 pub(crate) fn column_entry((mut entry, word): (crate::FacetEntry, Option<String>)) -> crate::FacetEntry {
-    let own = word.as_deref().and_then(|key| MOOD_WORDS.iter().position(|(known, _, _)| *known == key));
-    if let Some(at) = own.filter(|at| entry.key == MOOD_WORDS[*at].1) {
-        entry.label = chilpa_i18n::t(MOOD_LABELS[at]);
-    }
+    entry.label = if word.is_some() { chilpa_tag_ideas::shown(word.as_deref(), &entry.key) } else { entry.label };
     entry
-}
-
-/// The label of a vocabulary key, for a suggestion not yet a tag.
-pub(crate) fn word_label(key: &str) -> String {
-    MOOD_WORDS.iter().position(|(known, _, _)| *known == key).map(|at| chilpa_i18n::t(MOOD_LABELS[at])).unwrap_or_else(|| key.to_string())
-}
-
-fn tag_json(tag: &Tag) -> Value {
-    json!({"id": tag.id, "label": label(tag), "name": tag.name, "group": tag.group, "uses": tag.uses, "word": tag.word_key})
-}
-
-/// How long something runs, as the listener reads it: "2 h 05 min".
-pub(crate) fn length_text(ms: i64) -> String {
-    let minutes = (ms.max(0) + 30_000) / 60_000;
-    if minutes >= 60 {
-        chilpa_i18n::t_args("{} h {} min", &[&(minutes / 60).to_string(), &format!("{:02}", minutes % 60)])
-    } else {
-        chilpa_i18n::t_args("{} min", &[&minutes.to_string()])
-    }
 }
 
 fn error_json(error: impl std::fmt::Display) -> String {
@@ -172,30 +130,6 @@ impl Chilpa {
         Value::Array(lib.tags().unwrap_or_default().iter().map(tag_json).collect()).to_string()
     }
 
-    /// The cloud: every tag with its weight, which is its use with nothing
-    /// picked and the tracks it shares with what is picked otherwise, and
-    /// what the pick selects.
-    pub fn tags_cloud_json(&mut self, picked_json: &str) -> String {
-        let picked = ids_of(picked_json);
-        let Some(lib) = self.library() else { return "{}".into() };
-        let tags = lib.tags().unwrap_or_default();
-        let shared = if picked.is_empty() { None } else { Some(lib.tag_co_counts(&picked).unwrap_or_default()) };
-        let rule = TagRule { all_of: picked.clone(), ..Default::default() };
-        let (count, ms) = lib.tagged_duration(&rule).unwrap_or((0, 0));
-        let listed = lib.tagged_source_tracks(&rule).map(|items| items.len()).unwrap_or(0) as i64;
-        let words: Vec<Value> = tags
-            .iter()
-            .map(|tag| {
-                let value = shared.as_ref().map_or(tag.uses, |shared| shared.get(&tag.id).copied().unwrap_or(0));
-                let mut word = tag_json(tag);
-                word["value"] = json!(value);
-                word["picked"] = json!(picked.contains(&tag.id));
-                word
-            })
-            .collect();
-        json!({"tags": words, "count": count + listed, "ms": ms, "listed": listed, "length": length_text(ms)}).to_string()
-    }
-
     /// Lays the words out; see `pack`.
     pub fn tags_pack_json(&self, words_json: &str, width: f64, height: f64) -> String {
         let words: Vec<Word> = serde_json::from_str(words_json).unwrap_or_default();
@@ -223,12 +157,10 @@ impl Chilpa {
     }
 
     /// The editor's view of a selection: the tags on it, every tag to pick
-    /// from, and Chilpa's mood words the analyzer would give it.
+    /// from, and Chilpa's five words.
     pub fn tags_editor_json(&mut self, kind: &str, ids_json: &str) -> String {
         let selection = self.tag_selection(kind, &ids_of(ids_json));
         let counts = self.tag_counts(&selection);
-        let mood = self.tags_mood_ready();
-        let suggested = if mood { self.mood_words_for(&selection.tracks) } else { Vec::new() };
         let Some(lib) = self.library() else { return "{}".into() };
         let tags = lib.tags().unwrap_or_default();
         let on: Vec<Value> = tags
@@ -241,8 +173,9 @@ impl Chilpa {
             }))
             .collect();
         let all: Vec<Value> = tags.iter().map(tag_json).collect();
-        let suggested: Vec<Value> = suggested.into_iter().map(|key| json!({"key": key, "label": word_label(&key)})).collect();
-        json!({"kind": kind, "total": selection.len(), "tags": on, "all": all, "suggested": suggested, "mood": mood}).to_string()
+        let everywhere: Vec<i64> = counts.iter().filter(|(_, (have, _))| *have == selection.len()).map(|(tag, _)| *tag).collect();
+        let words = chilpa_tag_ideas::words(lib, &everywhere).unwrap_or_default();
+        json!({"kind": kind, "total": selection.len(), "tags": on, "all": all, "words": words}).to_string()
     }
 
     /// Puts a tag on the selection, or takes it off. A `tag` of zero means
@@ -294,27 +227,12 @@ impl Chilpa {
         }
     }
 
-    /// The occasion lists, with their rules and how many tracks they hold.
-    pub fn tag_lists_json(&mut self) -> String {
-        let Some(lib) = self.library() else { return "[]".into() };
-        let lists = lib.tag_lists().unwrap_or_default();
-        let rows: Vec<Value> = lists
-            .into_iter()
-            .map(|list| {
-                let held = lib.playlist_entries(list.playlist_id).map(|entries| entries.len()).unwrap_or(0);
-                json!({"playlist": list.playlist_id, "name": list.name, "count": held, "all_of": list.rule.all_of,
-                       "any_of": list.rule.any_of, "none_of": list.rule.none_of, "minutes": list.minutes, "per_artist": list.per_artist})
-            })
-            .collect();
-        Value::Array(rows).to_string()
-    }
-
     /// What a rule would hold: `{"matched", "picked", "ms"}`.
     pub fn tag_list_preview_json(&mut self, doc: &str) -> String {
         let doc: Value = serde_json::from_str(doc).unwrap_or_default();
         let Some(lib) = self.library() else { return "{}".into() };
         match lib.tag_list_preview(&rule_of(&doc), doc["minutes"].as_i64(), doc["per_artist"].as_i64()) {
-            Ok((matched, picked, ms)) => json!({"matched": matched, "picked": picked, "ms": ms, "length": length_text(ms)}).to_string(),
+            Ok((matched, picked, ms)) => json!({"matched": matched, "picked": picked, "ms": ms, "length": length(ms)}).to_string(),
             Err(error) => error_json(error),
         }
     }
@@ -377,105 +295,13 @@ impl Chilpa {
         }
     }
 
-    /// Where the analyzer stands, for what depends on it:
-    /// - `absent`: not installed, so its suggestions are hidden and the
-    ///   window offers to install it;
-    /// - `off`: installed but turned off;
-    /// - `setup`: on, with nothing analyzed yet (models to download or a
-    ///   first analysis to run);
-    /// - `ready`: tracks analyzed, so its suggestions are shown.
-    pub fn tags_mood_state_json(&mut self) -> String {
-        let (state, analyzed) = self.tags_mood_state();
-        json!({"state": state, "analyzed": analyzed}).to_string()
+    /// Where the library is and what the listener chose, for the ideas of the
+    /// Tags page: `Moods::on` as its switch says it, whatever its plugin does.
+    pub fn tag_ideas_given(&mut self) -> (std::path::PathBuf, Given) {
+        let mention = self.preference("ui.tags.mentionMoods").as_deref() != Some("false") && !matches!(self.moods.face(), chilpa_moods::Face::Unavailable { .. });
+        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |now| now.as_nanos() as u64);
+        (chilpa_library::Library::default_path(), Given { moods: self.moods.on() == Some(true), suggest: self.moods.prefs().suggest_tags(), mention, seed })
     }
-
-    pub(crate) fn tags_mood_ready(&mut self) -> bool {
-        self.tags_mood_state().0 == "ready"
-    }
-
-    fn tags_mood_state(&mut self) -> (&'static str, i64) {
-        let installed = self
-            .plugins
-            .as_ref()
-            .and_then(|plugins| plugins.lock().ok().map(|plugins| plugins.catalog_states()))
-            .unwrap_or_default()
-            .into_iter()
-            .find(|(id, _)| id == ANALYZER);
-        let running = self.natives.is_native(ANALYZER) || analyzer_running_in_tests();
-        let analyzed = self.library().and_then(|lib| lib.sonic_shown().ok().flatten().and_then(|model| lib.sonic_count(&model).ok())).unwrap_or(0) as i64;
-        let state = match installed {
-            None if !running => "absent",
-            Some((_, false)) => "off",
-            _ if !running => "off",
-            _ if analyzed == 0 => "setup",
-            _ => "ready",
-        };
-        (state, analyzed)
-    }
-
-    /// The words of the moods the tracks are in, that not all of them carry
-    /// yet.
-    pub(crate) fn mood_words_for(&mut self, tracks: &[i64]) -> Vec<String> {
-        if tracks.is_empty() {
-            return Vec::new();
-        }
-        let Some(lib) = self.library() else { return Vec::new() };
-        let moods = chilpa_sonic::moods_of(lib, tracks).unwrap_or_default();
-        let members = lib.word_members().unwrap_or_default();
-        let mut keys: Vec<String> = moods
-            .into_iter()
-            .filter(|(track, key)| !members.get(*key).is_some_and(|tagged| tagged.contains(track)))
-            .map(|(_, key)| key.to_string())
-            .collect();
-        keys.sort_by_key(|key| MOOD_WORDS.iter().position(|(known, _, _)| known == key));
-        keys.dedup();
-        keys.truncate(3);
-        keys
-    }
-
-    /// Takes suggestions: `{"key": "mood.relaxed" | "tag:<id>", "tracks": [...]}`.
-    pub fn tags_accept_json(&mut self, doc: &str) -> String {
-        let doc: Value = serde_json::from_str(doc).unwrap_or_default();
-        let key = doc["key"].as_str().unwrap_or("");
-        let tracks: Vec<i64> = doc["tracks"].as_array().into_iter().flatten().filter_map(Value::as_i64).filter(|id| *id > 0).collect();
-        let selection = Selection { tracks, ..Default::default() };
-        if let Some(id) = key.strip_prefix("tag:").and_then(|id| id.parse::<i64>().ok()) {
-            let changed = self.tag_apply(id, &selection, true, "accepted");
-            return json!({"tag": id, "changed": changed}).to_string();
-        }
-        self.tags_accept_word("tracks", &serde_json::to_string(&selection.tracks).unwrap_or_default(), key)
-    }
-
-    /// Turns suggestions down so they do not come back.
-    pub fn tags_dismiss_json(&mut self, doc: &str) -> String {
-        let doc: Value = serde_json::from_str(doc).unwrap_or_default();
-        let key = doc["key"].as_str().unwrap_or("").to_string();
-        let tracks: Vec<i64> = doc["tracks"].as_array().into_iter().flatten().filter_map(Value::as_i64).collect();
-        let Some(lib) = self.library() else { return error_json("no library") };
-        for track in &tracks {
-            if let Err(error) = lib.dismiss_suggestion(&key, &format!("track:{track}")) {
-                return error_json(error);
-            }
-        }
-        json!({"dismissed": tracks.len()}).to_string()
-    }
-}
-
-/// Tests stand in for the analyzer's process: the ready path cannot start
-/// a plugin there.
-#[cfg(test)]
-thread_local! {
-    pub(crate) static ANALYZER_RUNNING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-#[cfg(test)]
-fn analyzer_running_in_tests() -> bool {
-    ANALYZER_RUNNING.with(std::cell::Cell::get)
-}
-
-#[cfg(not(test))]
-fn analyzer_running_in_tests() -> bool {
-    false
 }
 
 #[cfg(test)]

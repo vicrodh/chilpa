@@ -1,6 +1,7 @@
 mod ideas;
 mod page;
 mod taken;
+mod visit;
 
 use crate::{dismiss, take, undo, Accepted, Given, Idea, Page, Section};
 use chilpa_library::store::blacklist::{BlacklistEntry, BlacklistKind};

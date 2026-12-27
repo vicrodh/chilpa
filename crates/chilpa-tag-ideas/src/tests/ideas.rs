@@ -73,7 +73,7 @@ fn a_no_said_of_one_copy_covers_the_mood_and_what_sounds_alike() {
     let mut shelf = Shelf::new();
     let sad = shelf.mood("mood.sad", 25);
     let copy = shelf.copy(sad[0]);
-    shelf.library.dismiss_suggestion("mood.sad", &format!("track:{copy}")).unwrap();
+    shelf.library.turn_down_offer(None, "mood.sad", &[copy]).unwrap();
     assert_eq!(sorted(&shelf.ideas(WITH)[0].tracks), sad[1..]);
     let mut shelf = Shelf::new();
     let tag = shelf.learned("Night", 0.0);
@@ -81,7 +81,7 @@ fn a_no_said_of_one_copy_covers_the_mood_and_what_sounds_alike() {
     shelf.hear(near, 0.02);
     shelf.hear(other, 0.03);
     let copy = shelf.copy(near);
-    shelf.library.dismiss_suggestion(&format!("tag:{tag}"), &format!("track:{copy}")).unwrap();
+    shelf.library.turn_down_offer(None, &format!("tag:{tag}"), &[copy]).unwrap();
     assert_eq!(shelf.ideas(WITH)[0].tracks, [other]);
 }
 
@@ -247,7 +247,7 @@ fn what_is_turned_down_by_mistake_is_offered_again() {
     let track = shelf.track();
     let copies = [shelf.copy(track), shelf.copy(track)];
     let tag = shelf.tag("Night", &[track]);
-    shelf.library.dismiss_suggestion(&format!("tag:{tag}"), "track:900").unwrap();
+    shelf.library.turn_down_offer(None, &format!("tag:{tag}"), &[900]).unwrap();
     let idea = shelf.ideas(WITHOUT).remove(0);
     let refused = dismiss(&shelf.library, &idea).unwrap().unwrap();
     assert!(shelf.ideas(WITHOUT).is_empty());

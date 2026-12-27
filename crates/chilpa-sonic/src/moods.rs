@@ -11,7 +11,7 @@ use chilpa_library::store::recordings::{RecordingId, Recordings};
 use chilpa_library::store::sonic::at_once::HeardIn;
 use chilpa_library::store::sonic::moods::Rejection;
 use chilpa_library::store::sonic::{Model, Scored};
-use chilpa_library::store::tags::{mood_score, Suggestion, MOOD_WORDS};
+use chilpa_library::store::tags::{mood_score, MOOD_WORDS};
 use chilpa_library::Library;
 use std::collections::{HashMap, HashSet};
 
@@ -328,23 +328,6 @@ pub fn shuffled(recordings: &Recordings, tracks: impl IntoIterator<Item = i64>, 
 pub fn moods_of(library: &Library, tracks: &[i64]) -> Result<HashMap<i64, &'static str>> {
     let kept = library.sonic_moods_of(tracks)?;
     Ok(kept.into_iter().filter_map(|(track, key)| Some((track, MOODS[place_of(&key)?].0))).collect())
-}
-
-/// Every analyzed track that is in a mood and does not carry its word yet,
-/// for Tags to offer.
-pub fn suggestions(library: &Library) -> Result<Vec<Suggestion>> {
-    let already = library.word_members()?;
-    let mut found = Vec::new();
-    for group in shelf(library)?.1 {
-        let Some(mood) = group.mood else { continue };
-        let key = MOODS[mood].0;
-        for (track, scores) in group.copies {
-            if !already.get(key).is_some_and(|tracks| tracks.contains(&track)) {
-                found.push(Suggestion { tag_key: key.to_string(), reason: "mood", track, score: level(&scores, mood) });
-            }
-        }
-    }
-    Ok(found)
 }
 
 /// "Not this one": takes a track's recording out of a mood for good, every

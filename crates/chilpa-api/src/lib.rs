@@ -48,6 +48,7 @@ mod commands;
 mod vi_keys;
 mod home;
 pub use home::HomeRows;
+pub use chilpa_tag_ideas as tag_ideas;
 pub use hotkeys::{Pressed, Scope};
 pub mod format;
 pub mod paths;

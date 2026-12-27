@@ -605,6 +605,7 @@ dependencies = [
  "chilpa-sonic",
  "chilpa-stream",
  "chilpa-sync",
+ "chilpa-tag-ideas",
  "chilpa-tags",
  "chilpa-theme",
  "chilpa-winshell",
@@ -1862,6 +1863,7 @@ dependencies = [
  "chilpa-library",
  "chilpa-sonic",
  "rusqlite",
+ "serde_json",
  "tempfile",
 ]
 

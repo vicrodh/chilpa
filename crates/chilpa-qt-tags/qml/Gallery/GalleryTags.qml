@@ -8,9 +8,9 @@ import "../Components"
 import "../Patterns"
 
 // The tags screen's pieces with made-up tags: the chips, the record's line,
-// the cloud picked and not, View all, the pick bar, the lists, the
-// suggestions card with and without the analyzer, the review, and the two
-// dialogs.
+// the cloud picked and not, View all, the pick bar, the lists, the ideas on
+// lines and on cards with each thing they can be answered, what was heard,
+// the line about Moods, and the two dialogs.
 TitledFlow {
     id: gallery
     title: "Tags"
@@ -23,10 +23,13 @@ TitledFlow {
         { id: 6, label: "Guitar", name: "Guitar", group: "mine", uses: 133, value: 133, picked: false }
     ]
     readonly property var picked: words.map(word => Object.assign({}, word, { picked: word.id === 1, value: word.id === 1 ? 312 : word.id === 5 ? 0 : Math.round(word.uses / 2) })) // derived: half shared
-    readonly property var groups: [
-        { key: "mood.relaxed", label: "Relaxed", group: "mood", reason: "mood", count: 18, tracks: [{ id: 1, title: "Angel", artist: "Massive Attack", score: 0.9 }, { id: 2, title: "Roads", artist: "Portishead", score: 0.8 }] },
-        { key: "tag:2", label: "Night drive", group: "occasion", reason: "similar", count: 6, tracks: [{ id: 3, title: "Nightcall", artist: "Kavinsky", score: 0.95 }] }
+    readonly property var ideas: [
+        { key: "mood.relaxed", label: "Relaxed", tag: false, reason: "mood", count: 186, covers: [] },
+        { key: "similar:2", label: "Night drive", tag: true, reason: "similar", count: 18, covers: [] },
+        { key: "copy:1", label: "Night", tag: true, reason: "copy", count: 6, covers: [] },
+        { key: "copy:4", label: "Shoegaze", tag: true, reason: "copy", count: 3, covers: [] }
     ]
+    readonly property var answers: ({ "similar:2": { state: "taken", count: 18 }, "copy:1": { state: "refused", count: 6 }, "copy:4": { state: "gone", count: 0 } })
 
     Row {
         spacing: Metrics.gap8
@@ -41,13 +44,24 @@ TitledFlow {
     TagBars { width: Metrics.settingsMaxWidth; tags: gallery.picked }
     TagPickBar { width: Metrics.settingsMaxWidth; picked: [gallery.words[0]]; count: 81; length: "5 h 08 min" }
     OccasionShelf { width: Metrics.settingsMaxWidth; lists: [{ playlist: 1, name: "Late drive", count: 81 }, { playlist: 2, name: "Slow Sunday", count: 96 }] }
-    Row {
-        spacing: Metrics.gap16
-        TagSuggestionsCard { width: TagsTheme.reviewSide; groups: gallery.groups; mood: "ready" }
-        TagSuggestionsCard { width: TagsTheme.reviewSide; groups: []; mood: "absent" }
-        TagSuggestionsCard { width: TagsTheme.reviewSide; groups: []; mood: "setup" }
+    IdeaRows { width: Metrics.settingsMaxWidth; title: "Ready to become tags"; ideas: gallery.ideas; answers: gallery.answers }
+    IdeaCards { width: Metrics.settingsMaxWidth; ideas: gallery.ideas; answers: gallery.answers }
+    HeardCards { width: Metrics.settingsMaxWidth; albums: [{ id: 1, title: "Night songs", artist: "A band", covers: [] }] }
+    MoodsLine { width: Metrics.settingsMaxWidth }
+    TagsHead { width: Metrics.settingsMaxWidth; total: 28 }
+    TagsWelcome { width: TagsTheme.reading }
+    SectionTitle { width: Metrics.settingsMaxWidth; text: "Occasion lists"; detail: "A line about them" }
+    CardGrid {
+        width: Metrics.settingsMaxWidth
+        Repeater { model: gallery.words.length; IdeaRow { width: parent.card; idea: gallery.ideas[0] } }
     }
-    TagReview { width: Metrics.settingsMaxWidth; groups: gallery.groups }
+    Row {
+        spacing: Metrics.gap8
+        ToolButton { glyph: Icons.x; tip: "Not for me" }
+        PagePill { text: "Undo"; kind: "ghost"; subject: "Night" }
+        IdeaAnswer { idea: gallery.ideas[0] }
+        TagPickRow { width: TagsTheme.card; text: "Night" }
+    }
     Row {
         spacing: Metrics.gap8
         PillButton { text: "Tag editor"; onClicked: editor.show("tracks", "[]", true) }
