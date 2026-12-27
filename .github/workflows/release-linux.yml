@@ -91,7 +91,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config cmake clang libclang-dev nasm \
             libasound2-dev libjack-jackd2-dev libpulse-dev libpipewire-0.3-dev \
-            libdbus-1-dev libssl-dev bubblewrap libgl1-mesa-dev libegl1-mesa-dev appstream \
+            libdbus-1-dev libssl-dev bubblewrap libgl1-mesa-dev libegl1-mesa-dev libva-dev appstream \
             libxkbcommon-dev libwayland-dev libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1 libxcb-shape0 \
@@ -152,6 +152,8 @@ jobs:
           [[ -n "$CHILPA_SERVICE_KEY" ]] || echo "::notice::this build does not sign its requests to Chilpa's services"
           export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=. --remap-path-prefix=$HOME/.cargo=/cargo"
           cargo build --locked --release -p chilpa-qt
+          # Plays the video covers of the immersive view, beside the application.
+          cargo build --locked --release -p chilpa-cover-film --features video
           # The binary carries the key masked; its text must not be in it.
           if [[ -n "$CHILPA_SERVICE_KEY" ]] && LC_ALL=C grep -q -a -i -F -f <(printf '%s\n' "$CHILPA_SERVICE_KEY") target/release/chilpa-qt; then
             echo "::error::the binary carries the service key's text"
@@ -173,7 +175,7 @@ jobs:
       - name: Package Linux tarball, DEB, RPM and AppImage
         run: |
           python3 scripts/package-linux.py \
-            --binary target/release/chilpa-qt --version "$RELEASE_VERSION" \
+            --binary target/release/chilpa-qt --film target/release/chilpa-cover-film --version "$RELEASE_VERSION" \
             --repository "$GITHUB_REPOSITORY" --tools "$RUNNER_TEMP/release-tools" --arch "${{ matrix.arch }}" \
             --output dist --glibc-max 2.39
       - name: Smoke the AppImage in an isolated profile

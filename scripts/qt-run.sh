@@ -136,6 +136,17 @@ if [[ "$(uname -s)" =~ ^(Linux|Darwin)$ ]] && pkg-config --atleast-version=6.9 Q
 else
   warn "Qt6WebEngineWidgets 6.9 or later not found: plugin sign-in pages open in the browser"
 fi
+# The program that plays the video covers of the immersive view
+# (crates/chilpa-cover-film), on Linux only and where libva is installed;
+# without it the setting is not offered and the cover stays still.
+film="${target_dir}/${profile}/chilpa-cover-film"
+rm -f "${film}"
+if [[ "$(uname -s)" == Linux ]] && pkg-config --exists libva libva-drm 2>/dev/null; then
+  say "building chilpa-cover-film"
+  cargo build -p chilpa-cover-film --features video "${profile_args[@]}"
+else
+  warn "libva not found: the immersive view shows no video covers"
+fi
 # The ASIO host (crates/chilpa-asio-host), on Windows only: a driver loads
 # into a process of its own width and most ship for 32 bits, so the host is
 # built for both and each is put beside Chilpa under its width's name.
@@ -203,6 +214,7 @@ if [[ "${profile}" == release ]]; then
       die "windeployqt failed; see ${artifact_dir}/windeployqt.log"
   fi
   [[ -x "${sign_in}" ]] && install -m 0755 "${sign_in}" "${artifact_dir}/chilpa-web-sign-in"
+  [[ -x "${film}" ]] && install -m 0755 "${film}" "${artifact_dir}/chilpa-cover-film"
   for host in ${asio_hosts[@]+"${asio_hosts[@]}"}; do
     install -m 0755 "${target_dir}/${profile}/${host}" "${artifact_dir}/${host}"
   done
@@ -214,6 +226,9 @@ if [[ "${profile}" == release ]]; then
   printf '%s  %s\n' "${artifact_sha256}" chilpa-qt > "${artifact_dir}/SHA256SUMS"
   if [[ -x "${artifact_dir}/chilpa-web-sign-in" ]]; then
     printf '%s  %s\n' "$(sha256_file "${artifact_dir}/chilpa-web-sign-in")" chilpa-web-sign-in >> "${artifact_dir}/SHA256SUMS"
+  fi
+  if [[ -x "${artifact_dir}/chilpa-cover-film" ]]; then
+    printf '%s  %s\n' "$(sha256_file "${artifact_dir}/chilpa-cover-film")" chilpa-cover-film >> "${artifact_dir}/SHA256SUMS"
   fi
   for host in ${asio_hosts[@]+"${asio_hosts[@]}"}; do
     printf '%s  %s\n' "$(sha256_file "${artifact_dir}/${host}")" "${host}" >> "${artifact_dir}/SHA256SUMS"

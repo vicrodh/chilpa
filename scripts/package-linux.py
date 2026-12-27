@@ -33,6 +33,7 @@ def check_glibc(path, maximum):
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--binary", type=Path, required=True)
+parser.add_argument("--film", type=Path, help="The program that plays video covers, put beside the application.")
 parser.add_argument("--version", required=True)
 parser.add_argument("--repository", required=True)
 parser.add_argument("--tools", type=Path, required=True)
@@ -54,8 +55,12 @@ header = subprocess.check_output(["readelf", "-h", str(args.binary)], text=True)
 machine = "Advanced Micro Devices X86-64" if args.arch == "x86_64" else "AArch64"
 if machine not in header:
     parser.error("The executable architecture differs from the requested package.")
+if args.film:
+    args.film = args.film.resolve(strict=True)
 if args.glibc_max:
     check_glibc(args.binary, args.glibc_max)
+    if args.film:
+        check_glibc(args.film, args.glibc_max)
 locked = json.loads((root / "packaging/linux/tools.lock.json").read_text())[args.arch]
 for tool in locked.values():
     path = args.tools / tool["asset"]
@@ -79,6 +84,8 @@ with tempfile.TemporaryDirectory(prefix="chilpa-package-", dir=args.output.paren
     plain = work / f"chilpa-{args.version}"
     plain.mkdir()
     shutil.copy2(args.binary, plain / "chilpa-qt")
+    if args.film:
+        shutil.copy2(args.film, plain / "chilpa-cover-film")
     shutil.copy2(root / "LICENSE", plain / "LICENSE")
     shutil.copy2(root / "packaging/linux/app.chilpa.Chilpa.desktop", plain / "app.chilpa.Chilpa.desktop")
     plain_icons = plain / "icons/hicolor/512x512/apps"
@@ -145,6 +152,10 @@ with tempfile.TemporaryDirectory(prefix="chilpa-package-", dir=args.output.paren
         raise SystemExit("The Wayland XDG shell integration is missing.")
     subprocess.run([str(args.tools / locked["linuxdeploy"]["asset"]), "--appimage-extract-and-run", "--appdir", str(appdir),
                     *wayland], cwd=work, env=environment, check=True)
+    # Only now, so that no copy of libva comes with it: the graphics driver it
+    # loads is the system's and wants the system's own.
+    if args.film:
+        shutil.copy2(args.film, bin_dir / "chilpa-cover-film")
     updater = bin_dir / "chilpa-appimage-updater.AppImage"
     shutil.copy2(args.tools / locked["updater"]["asset"], updater)
     shutil.copy2(root / "packaging/linux/chilpa-restart", bin_dir / "chilpa-restart")

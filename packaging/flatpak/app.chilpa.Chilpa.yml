@@ -76,8 +76,14 @@ modules:
         PKG_CONFIG_PATH="/app/lib/${FLATPAK_ARCH}-linux-gnu/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
         cargo build --offline --locked --release -j "$FLATPAK_BUILDER_N_JOBS"
         -p chilpa-web-sign-in --features webengine
+      # Plays the video covers of the immersive view with the runtime's libva.
+      - >-
+        set -a && . ./build-env && set +a &&
+        cargo build --offline --locked --release -j "$FLATPAK_BUILDER_N_JOBS"
+        -p chilpa-cover-film --features video
       - install -Dm755 target/release/chilpa-qt /app/bin/chilpa-qt
       - install -Dm755 target/release/chilpa-web-sign-in /app/bin/chilpa-web-sign-in
+      - install -Dm755 target/release/chilpa-cover-film /app/bin/chilpa-cover-film
       - install -Dm755 target/release/chilpa-plugin-runner /app/libexec/chilpa-plugin-runner
       # The compatibility worker's adapter beside its modules, at
       # /app/bin/compat-runtime, where the worker looks beside chilpa-qt.
