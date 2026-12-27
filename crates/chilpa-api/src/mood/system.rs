@@ -119,7 +119,7 @@ impl chilpa_moods::Host for System {
         Ok(Some(Installed { manifest, revision, approved }))
     }
 
-    fn install(&self, offer: &CatalogEntry, told: &mut dyn FnMut(u64) -> bool) -> Result<String, Fault> {
+    fn install(&self, offer: &CatalogEntry, told: &mut dyn FnMut(Option<u64>) -> bool) -> Result<String, Fault> {
         let plugins = self.loaded()?;
         let package = self.repositories()?.stage_entry(offer, told).map_err(|halt| match halt {
             Halt::Left => Fault::Left,

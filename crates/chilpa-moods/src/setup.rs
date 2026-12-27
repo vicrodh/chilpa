@@ -676,7 +676,7 @@ impl Setup {
         let will = &self.will;
         let done = self.host.install(offer, &mut |bytes| {
             if will.stands(attempt.click) {
-                tell(&State::Installing { share: part(bytes, size) });
+                tell(&State::Installing { share: bytes.and_then(|bytes| part(bytes, size)) });
             }
             will.stands(attempt.click)
         });

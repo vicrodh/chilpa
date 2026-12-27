@@ -1163,6 +1163,7 @@ dependencies = [
  "chilpa-core",
  "chilpa-plugin",
  "rand 0.10.3",
+ "rustls",
  "serde",
  "serde_json",
  "tempfile",

@@ -63,7 +63,7 @@ pub trait Host: Send + Sync {
     /// of the manifest it put there. It approves nothing and starts nothing,
     /// even where an approval was left from before. `told` is given the bytes
     /// that have come, where the host can tell, and answers whether to go on.
-    fn install(&self, offer: &CatalogEntry, told: &mut dyn FnMut(u64) -> bool) -> Result<String, Fault>;
+    fn install(&self, offer: &CatalogEntry, told: &mut dyn FnMut(Option<u64>) -> bool) -> Result<String, Fault>;
 
     /// Approves the installed plugin, under one lock from beginning to end:
     /// it reads the bytes of the manifest on disk once, checks that their

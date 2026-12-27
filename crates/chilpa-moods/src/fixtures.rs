@@ -583,7 +583,7 @@ impl Host for World {
         answer
     }
 
-    fn install(&self, offer: &CatalogEntry, told: &mut dyn FnMut(u64) -> bool) -> Result<String, Fault> {
+    fn install(&self, offer: &CatalogEntry, told: &mut dyn FnMut(Option<u64>) -> bool) -> Result<String, Fault> {
         {
             let mut facts = self.facts();
             let asks = offer.asks_for().unwrap();
@@ -594,7 +594,7 @@ impl Host for World {
         self.at("install", true);
         for bytes in [PACKAGE / 2, PACKAGE] {
             // Not under the lock: the listener may do anything meanwhile.
-            if !told(bytes) {
+            if !told(Some(bytes)) {
                 return Err(Fault::Left);
             }
         }

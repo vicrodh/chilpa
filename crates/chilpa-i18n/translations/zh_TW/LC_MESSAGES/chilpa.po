@@ -10255,10 +10255,10 @@ msgstr "無法讀取外掛 ZIP 檔案。"
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "外掛未於 15 秒內回應。其帳號狀態未知。"
 
-msgid "The plugin download stopped arriving."
+msgid "The plugin download is too slow to go on."
 msgstr ""
 
-msgid "The plugin download was cut short."
+msgid "The plugin download took too long."
 msgstr ""
 
 msgid "The plugin interface could not be opened."

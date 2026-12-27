@@ -254,7 +254,7 @@ fn a_package_is_put_in_place_and_waits_for_a_yes_to_exactly_what_it_asks() {
     assert_eq!((offer.version.as_str(), offer.extra_bytes), ("0.1.4", Some(1000)));
 
     let mut come = 0;
-    let revision = system.install(&offer, &mut |bytes| { come = come.max(bytes); true }).unwrap();
+    let revision = system.install(&offer, &mut |bytes| { come = come.max(bytes.unwrap_or(0)); true }).unwrap();
     assert_eq!(Some(come), offer.package_bytes);
     let installed = system.installed().unwrap().unwrap();
     assert_eq!((installed.manifest.version.as_str(), &installed.revision), ("0.1.4", &revision));
