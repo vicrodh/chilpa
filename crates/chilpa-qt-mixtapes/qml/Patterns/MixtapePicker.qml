@@ -113,7 +113,7 @@ Modal {
         return written ? did : null
     }
     function finish(did, named) {
-        if (did.already === 0 && did.left_out === 0) return close()
+        if (did.already === 0) return close()
         done = Object.assign({ name: named }, did)
         step = "done"
         pane.forceActiveFocus()
@@ -181,7 +181,8 @@ Modal {
         }
         Said {
             objectName: "mixtapePickerLeftOut"
-            text: picker.listing && picker.offer.left_out > 0 ? picker.lost(picker.offer.left_out) : ""
+            text: picker.listing && picker.offer.left_out > 0
+                ? I18n.trCount("{} will not be added: its source keeps no lasting address for it", "{} will not be added: their sources keep no lasting address for them", picker.offer.left_out, I18n.rev) : ""
             font.pointSize: Type.small
         }
         Said { objectName: "mixtapePickerLoading"; text: picker.offer === null ? I18n.tr("Loading…", I18n.rev) : "" }
@@ -247,7 +248,6 @@ Modal {
         Said { objectName: "mixtapePickerDone"; text: picker.step === "done" ? I18n.trArgs("Added to “{}”", [picker.done.name], I18n.rev) : ""; color: Theme.color.textPrimary }
         Said { objectName: "mixtapePickerAdded"; text: picker.step === "done" ? I18n.trCount("{} item added", "{} items added", picker.done.added, I18n.rev) : "" }
         Said { objectName: "mixtapePickerAlready"; text: picker.done.already > 0 ? I18n.trCount("{} was already there", "{} were already there", picker.done.already, I18n.rev) : "" }
-        Said { text: picker.done.left_out > 0 ? picker.lost(picker.done.left_out) : "" }
         Said { objectName: "mixtapePickerError"; text: picker.error || picker.offer?.error || ""; color: Theme.color.statusNegative }
 
         Flow {
@@ -263,9 +263,6 @@ Modal {
         }
     }
 
-    function lost(count) {
-        return I18n.trCount("{} will not be added: its source keeps no lasting address for it", "{} will not be added: their sources keep no lasting address for them", count, I18n.rev)
-    }
     // A sentence of the picker's, gone while it has nothing to say.
     component Said: Text {
         visible: text !== ""

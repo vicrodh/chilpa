@@ -256,19 +256,24 @@ TestCase {
         const page = createTemporaryObject(pageOf, test)
         SmartLists.page = JSON.stringify(Object.assign({ at: 1, count: 2, matched: 2, duration_ms: 1000, empty: "", covers: [] }, evening))
         const menu = page.data.find(child => child instanceof QueueMenu)
-        const off = menu.extras.map(entry => entry.act || "")
-        compare(off, ["", "delete"])
+        const queueing = JSON.parse(menu.model.menuJson(-1)).map(entry => entry.act || "")
+        menu.show(0, 0)
+        const off = acts(menu)
+        compare(off, queueing.concat(["", "export", "exportPlain", "", "delete"]))
+        menu.close()
         Prefs.collectionsOn = true
-        compare(menu.extras.map(entry => entry.act || ""), ["", "collect", "delete"])
+        menu.show(0, 0)
+        compare(acts(menu), queueing.concat(["collect"], off.slice(queueing.length)), "after those that queue, and nothing else moved")
         const deleting = createTemporaryObject(deletingOf, test)
-        menu.extraChosen(menu.extras[1])
+        menu.actionChosen(menu.entries[acts(menu).indexOf("collect")])
         compare(Mixtapes.noted, ["ask:smart:[3]"])
         compare(deleting.count, 0)
-        menu.extraChosen(menu.extras[2])
+        menu.actionChosen(menu.entries[acts(menu).indexOf("delete")])
         compare(deleting.count, 1)
         // The week's are made again on Monday: nothing keeps them.
         const weekly = createTemporaryObject(weeklyOf, test)
-        compare(weekly.data.find(child => child instanceof QueueMenu).extras.length, 0)
+        const theirs = weekly.data.find(child => child instanceof QueueMenu)
+        compare([theirs.beside.length, theirs.extras.length], [0, 0])
     }
     Component { id: deletingOf; SignalSpy { target: SmartLists; signalName: "deleteAsked" } }
 }

@@ -76,6 +76,7 @@ TestCase {
     function test_from_its_page() {
         const menu = page.data.find(child => child.extras !== undefined)
         const at = entered(menu, "act", () => menu.show(0, 0), "")
+        compare(at, JSON.parse(menu.model.menuJson(-1)).length, "right after those that queue")
         menu.actionChosen(menu.entries[at])
         compare(Mixtapes.noted, ["ask:playlist:[21]"])
         compare(Navigation.page === "deviceSync", false, "the entry beside it is another")

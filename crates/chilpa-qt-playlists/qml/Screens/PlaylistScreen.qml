@@ -192,9 +192,9 @@ Item {
         offlinePlaylistId: page.playlistId
         onRemove: { deletion.targetId = page.playlistId; deletion.open() }
         onExportList: plain => PlaylistManager.exportList(page.playlistId, plain)
+        beside: Prefs.collectionsOn && page.playlistId !== 0 ? [{text: I18n.tr("Add to collection…", I18n.rev), act: "collect", glyph: Icons.stack2, extra: true}] : []
         // A streaming service's playlist has no files to copy: it stays greyed.
-        extras: page.playlistId !== 0 ? [{separator: true}].concat(Prefs.collectionsOn ? [{text: I18n.tr("Add to collection…", I18n.rev), act: "collect", glyph: Icons.stack2, extra: true}] : [],
-            [{text: I18n.tr("Sync to device…", I18n.rev), act: "sync", extra: true, enabled: page.editable || page.ofServer}]) : []
+        extras: page.playlistId !== 0 ? [{separator: true}, {text: I18n.tr("Sync to device…", I18n.rev), act: "sync", extra: true, enabled: page.editable || page.ofServer}] : []
         onExtraChosen: entry => { if (entry.act === "collect") Mixtapes.ask("playlist", JSON.stringify([page.playlistId])); else if (DeviceSync.usePlaylist(page.playlistId)) Navigation.go("deviceSync", 0) }
     }
 
