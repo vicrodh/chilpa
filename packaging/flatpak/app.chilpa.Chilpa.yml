@@ -13,6 +13,8 @@ runtime-version: '6.11'
 sdk: org.kde.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
+  # libclang, which reads libva's headers while chilpa-cover-film is built.
+  - org.freedesktop.Sdk.Extension.llvm21
 # Qt WebEngine, for the plugin sign-in window (chilpa-web-sign-in).
 base: io.qt.qtwebengine.BaseApp
 base-version: '6.11'
@@ -79,6 +81,7 @@ modules:
       # Plays the video covers of the immersive view with the runtime's libva.
       - >-
         set -a && . ./build-env && set +a &&
+        LIBCLANG_PATH=/usr/lib/sdk/llvm21/lib
         cargo build --offline --locked --release -j "$FLATPAK_BUILDER_N_JOBS"
         -p chilpa-cover-film --features video
       - install -Dm755 target/release/chilpa-qt /app/bin/chilpa-qt

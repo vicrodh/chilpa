@@ -33,6 +33,10 @@ a dependency of `chilpa-qt`, so building `chilpa-qt` alone leaves them out.
 | `chilpa-cover-film` | `cargo build -p chilpa-cover-film --features video --release`, only on Linux when `pkg-config --exists libva libva-drm` succeeds; release CI always builds it | [read] `scripts/qt-run.sh`, `.github/workflows/release-linux.yml` |
 | `chilpa-plugin-runner` | not built by `qt-run.sh` nor by the release workflow; binary name `chilpa-plugin-runner` | [read] `crates/chilpa-plugin-runner/Cargo.toml:9-11` |
 
+- `chilpa-cover-film` runs bindgen over `vendor/libva-headers`, which needs
+  libclang. The SDK and its Rust extension have none: the manifest adds
+  `org.freedesktop.Sdk.Extension.llvm21` and sets `LIBCLANG_PATH` for that
+  command alone ([read] `app.chilpa.Chilpa.yml`).
 - Toolchain: Rust 1.96.0 in CI ([read] `release-linux.yml:113-115`),
   `rust-version = "1.96"`, edition 2021 ([read] `Cargo.toml:67-69`). There is
   no `rust-toolchain` file and no `[profile.*]` section.
