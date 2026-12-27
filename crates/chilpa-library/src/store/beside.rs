@@ -6,11 +6,15 @@
 use super::Library;
 use std::ops::RangeInclusive;
 use std::path::Path;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 /// A table whose ids go no further apart than this is read before the threads
 /// would have started.
 const LARGE: i64 = 20_000;
-const PARTS: i64 = 6;
+const READERS: i64 = 6;
+/// Many more than readers: some processors have slow cores, and one with a
+/// sixth of the library would keep the others waiting.
+const PARTS: i64 = 48;
 
 impl Library {
     /// Another reader of the same library, for a thread of its own. `None`
@@ -32,26 +36,38 @@ impl Library {
         self.db.query_row(&format!("SELECT COALESCE((SELECT min(rowid) FROM {table}), 0), COALESCE((SELECT max(rowid) FROM {table}), 0)"), [], |row| Ok((row.get(0)?, row.get(1)?)))
     }
 
-    /// Does the work for every row of a table, a stretch of them in each
-    /// thread, and gives what came of it in their order. All in this thread
-    /// for a small one, or when there can be no other reader.
+    /// Does the work for every row of a table, each thread taking the next
+    /// stretch of them when it is done with one, and gives what came of it in
+    /// their order. All in this thread for a small one, or when there can be
+    /// no other reader.
     pub(crate) fn in_parts<T: Send>(&self, table: &str, work: impl Fn(&Library, RangeInclusive<i64>) -> rusqlite::Result<T> + Sync) -> rusqlite::Result<Vec<T>> {
         let (first, last) = self.ends(table)?;
         let Some(path) = self.shared().filter(|_| last - first > LARGE) else { return Ok(vec![work(self, i64::MIN..=i64::MAX)?]) };
         let long = (last - first) / PARTS + 1;
-        let work = &work;
-        std::thread::scope(|scope| {
-            let others: Vec<_> = (0..PARTS - 1).map(|at| {
+        let next = AtomicI64::new(0);
+        let read = |library: &Library| -> rusqlite::Result<Vec<(i64, T)>> {
+            let mut done = Vec::new();
+            loop {
+                let at = next.fetch_add(1, Ordering::Relaxed);
+                if at >= PARTS {
+                    return Ok(done);
+                }
+                // The first and the last take whatever has come since.
                 let from = if at == 0 { i64::MIN } else { first + at * long };
-                scope.spawn(move || work(&Self::open_read_only(path)?, from..=first + (at + 1) * long - 1))
-            }).collect();
-            let rest = work(self, first + (PARTS - 1) * long..=i64::MAX);
-            let mut found: Vec<T> = others.into_iter()
-                .map(|other| other.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
-                .collect::<rusqlite::Result<_>>()?;
-            found.push(rest?);
-            Ok(found)
-        })
+                let to = if at == PARTS - 1 { i64::MAX } else { first + (at + 1) * long - 1 };
+                done.push((at, work(library, from..=to)?));
+            }
+        };
+        let mut found = std::thread::scope(|scope| {
+            let others: Vec<_> = (1..READERS).map(|_| scope.spawn(|| read(&Self::open_read_only(path)?))).collect();
+            let mut found = read(self)?;
+            for other in others {
+                found.extend(other.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))?);
+            }
+            Ok::<_, rusqlite::Error>(found)
+        })?;
+        found.sort_unstable_by_key(|(at, _)| *at);
+        Ok(found.into_iter().map(|(_, part)| part).collect())
     }
 }
 
@@ -81,7 +97,7 @@ mod tests {
         let ids = |library: &Library, of: RangeInclusive<i64>| -> rusqlite::Result<Vec<i64>> {
             library.db.prepare("SELECT id FROM tracks WHERE id BETWEEN ?1 AND ?2 ORDER BY id")?.query_map([of.start(), of.end()], |row| row.get(0))?.collect()
         };
-        for (last, parts) in [(LARGE, 1), (LARGE + 2_000, 6), (LARGE * 9, 6)] {
+        for (last, parts) in [(LARGE, 1), (LARGE + 2_000, 48), (LARGE * 9, 48)] {
             let library = library(&folder.path().join(format!("{last}.db")), last);
             let found = library.in_parts("tracks", ids).unwrap();
             assert_eq!((found.len(), found.concat()), (parts, ids(&library, i64::MIN..=i64::MAX).unwrap()));
