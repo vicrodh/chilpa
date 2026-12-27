@@ -11,16 +11,28 @@ Item {
     id: opened
     property var entry: ({})
     property Flickable viewport: null
-    readonly property var place: JSON.parse(Mixtapes.place(entry.id) || "{}")
+    // Asked again when what was there leaves the library: it has no tracks to
+    // wait for then, and this tells why.
+    property int asked: 0
+    readonly property var place: { asked; return JSON.parse(Mixtapes.place(entry.id) || "{}") }
+    // The next turn: a place that changes loses the record it had too, and is
+    // still being told.
+    Timer { id: lost; interval: 0; onTriggered: opened.asked++ }
     readonly property bool ofPlaylist: place.screen === "playlist"
     // One of a plugin opens as its records do, and is still a playlist.
     readonly property bool mixed: entry.kind === "playlist"
     // How high it was when it had its tracks: until they are back it is still
-    // that, and what is around it does not jump.
+    // that, and what is around it does not jump. Once it is known that there
+    // are none, or why they do not come, it is as high as what it says.
     property real before: 0
     signal laid(real height)
     implicitHeight: said.visible ? Math.max(before, said.height + Metrics.gap8 * 2) : list.height + Metrics.gap8 * 2 // derived: a gap above and below
     onImplicitHeightChanged: if (tracks.count > 0) laid(implicitHeight)
+    readonly property string why: place.error || detail.info
+    readonly property bool none: tracks.count === 0 && tracks.ready && (ofPlaylist || detail.found)
+    // The record is found a turn before its tracks are read, and for that
+    // long it looks like one that has none.
+    Timer { interval: 0; running: said.visible && opened.before > 0 && (opened.none || opened.why !== ""); onTriggered: { opened.before = 0; opened.laid(0) } }
 
     // On any key the tracks leave, the list they are in would move.
     readonly property var steps: ({ [Qt.Key_Home]: "first", [Qt.Key_End]: "last", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down" })
@@ -38,6 +50,7 @@ Item {
         albumId: opened.place.screen === "album" ? opened.place.id : 0
         contentRev: Library.contentRev + I18n.rev
         remoteRev: Library.remoteRev + Library.remoteArtRev
+        onFoundChanged: if (!found) lost.restart()
     }
     TrackListModel {
         id: tracks
@@ -72,7 +85,7 @@ Item {
         y: Metrics.gap8
         width: opened.width - x
         // The detail tells what its source is doing, or why it did not.
-        text: opened.place.error || detail.info || (tracks.ready && (opened.ofPlaylist || detail.found) ? I18n.tr("No tracks", I18n.rev) : I18n.tr("Loading…", I18n.rev))
+        text: opened.why || (opened.none ? I18n.tr("No tracks", I18n.rev) : I18n.tr("Loading…", I18n.rev))
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         font.pointSize: Type.meta

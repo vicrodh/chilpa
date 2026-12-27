@@ -526,6 +526,51 @@ TestCase {
         verify(back.height < height, "opened again it is new")
     }
 
+    function test_an_opened_one_that_comes_back_with_none_lets_its_height_go_data() {
+        return [
+            { tag: "its source failed", what: "The radio could not be reached", then: (one, detail) => detail.info = "The radio could not be reached" },
+            { tag: "it has none now", what: "No tracks", then: () => {} },
+            { tag: "it is turned off", what: "The radio is turned off", off: true, then: () => {} }
+        ]
+    }
+    function test_an_opened_one_that_comes_back_with_none_lets_its_height_go(data) {
+        Mixtapes.places = { 3: { screen: "album", id: -91, key: "", error: "" } }
+        const page = pageWith(road.concat(many(80).map(one => Object.assign(one, { id: one.id + 100 }))), {}, { view: "expanded" }), view = page.scrollView
+        fill(unfold(page, "B2"), 12)
+        waitForRendering(page)
+        const height = row(page, "B2").height, away = () => {
+            view.contentY = view.originY + 3500
+            tryVerify(() => !row(page, "B2"), 1000, "it is far away")
+            wait(50)
+            if (data.off) Mixtapes.places = { 3: { screen: "", id: 0, key: "", error: data.what } }
+            view.contentY = view.originY
+            tryVerify(() => row(page, "B2"))
+            return row(page, "B2")
+        }
+        const back = away(), detail = findChild(back, "mixtapeDetail"), said = findChild(back, "mixtapeExpandedSaid")
+        if (!data.off) compare(back.height, height, "nobody said anything yet")
+        data.then(back, detail)
+        detail.found = true
+        tryCompare(back, "height", Metrics.rowPlaylist + said.height + Metrics.gap8 * 2)
+        compare(said.text, data.what)
+        const low = back.height
+        compare(away().height, low, "and it does not come back high")
+    }
+
+    function test_one_that_leaves_the_library_while_it_is_open_says_so() {
+        // The library changes and nobody tells: where it opens is asked again.
+        const places = { 1: { screen: "album", id: 91, key: "", error: "" } }
+        Mixtapes.places = places
+        const page = pageWith(road, {}, { view: "expanded" }), one = unfold(page, "B10"), detail = findChild(one, "mixtapeDetail"), said = findChild(one, "mixtapeExpandedSaid")
+        detail.found = true
+        fill(one, 2)
+        places[1] = { screen: "", id: 0, key: "", error: "It is not in your library now" }
+        findChild(one, "mixtapeTracks").clear()
+        detail.found = false
+        tryCompare(said, "text", "It is not in your library now")
+        tryCompare(one, "height", Metrics.rowPlaylist + said.height + Metrics.gap8 * 2)
+    }
+
     function test_tab_goes_as_the_page_is_seen_data() { return [{ tag: "list" }, { tag: "grid" }] }
     function test_tab_goes_as_the_page_is_seen(data) {
         const page = pageWith(road, {}, { view: data.tag }), view = page.scrollView, names = []
