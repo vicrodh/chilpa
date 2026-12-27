@@ -112,6 +112,8 @@ impl Shared {
                     eprintln!("chilpa-sonic: that the passes were stopped was not written, and is to be: {error}");
                 }
                 if matches!(entry, Entry::Stopped) {
+                    // Nobody waits for what was asked for before it.
+                    unwritten.clear();
                     *self.stops() -= 1;
                 }
             }
