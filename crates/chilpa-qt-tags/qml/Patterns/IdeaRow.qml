@@ -72,7 +72,7 @@ Item {
         Text {
             objectName: "ideaDetail"
             width: parent.width
-            text: row.detail; elide: Text.ElideRight
+            text: row.detail; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
             color: Theme.color.textSecondary
             font.pointSize: Type.meta
         }
