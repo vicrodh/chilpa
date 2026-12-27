@@ -3,7 +3,6 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
-import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/LocalPaths.js" as LocalPaths
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Patterns"
 import "../Components"
 
@@ -20,7 +19,6 @@ Item {
     property int visit: -1
     readonly property var said: Mixtapes.shown === mixtapeId ? JSON.parse(Mixtapes.page || "{}") : ({})
     readonly property bool read: (said.id || 0) > 0
-    readonly property var covers: (said.cover ? [said.cover] : said.covers || []).map(path => LocalPaths.toUrl(path))
 
     property bool made: false
     function arrive() { if (made && mixtapeId !== 0) visit = Mixtapes.open(mixtapeId) }
@@ -36,7 +34,8 @@ Item {
         width: page.width - Metrics.contentHorizontalMargins
         name: page.said.name || ""
         sourceName: I18n.tr("Collection", I18n.rev)
-        covers: page.covers
+        art: MixtapeArt { radius: Metrics.radiusCard; glyphSize: Metrics.iconPlay; own: page.said.cover || ""; covers: page.said.covers || [] }
+        actionsTip: I18n.tr("More actions", I18n.rev)
         meta: page.said.counted || ""
         description: page.said.description || ""
         canPlay: (page.said.count || 0) > 0
@@ -54,5 +53,5 @@ Item {
         font.pointSize: Type.body
         color: Theme.color.textSecondary
     }
-    MixtapeMenu { id: actions }
+    MixtapeMenu { id: actions; onItsPage: true }
 }

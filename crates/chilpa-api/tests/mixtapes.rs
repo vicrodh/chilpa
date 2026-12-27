@@ -1218,6 +1218,39 @@ fn a_mix_closed_while_it_is_counted_ends_with_its_wait() {
     });
 }
 
+/// The answer is given once, to whoever asks first. What an older mix was
+/// waiting for comes after a newer one is open, and before the window hears
+/// of the newer: who is told of the older must not ask.
+#[test]
+fn an_older_mix_is_heard_of_after_a_newer_one_was_counted() {
+    isolated("an_older_mix_is_heard_of_after_a_newer_one_was_counted", true, |mut world| {
+        type Job = Box<dyn FnOnce(&mut chilpa_api::Chilpa) + Send>;
+        let late = world.collection(&[streamed(Kind::Album, "album:late")]);
+        let id = world.collection(&files(&world, "n", 3));
+        let (jobs, came) = std::sync::mpsc::channel::<Job>();
+        let open = |world: &mut World, id: i64| {
+            let (steps, jobs) = (world.api.reader().unwrap().mixtape_steps(id, &[]), jobs.clone());
+            world.api.mixtape_mix(id, steps, std::sync::Arc::new(move |job| jobs.send(job).unwrap()))
+        };
+        let older = open(&mut world, late);
+        world.wait(0.3);
+        world.api.close_mix(older);
+        let limit = std::time::Instant::now() + Duration::from_secs(20);
+        let of_the_older = loop {
+            world.api.poll();
+            if let Ok(job) = came.try_recv() { break job; }
+            assert!(std::time::Instant::now() < limit, "nothing came of the older one");
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        let newer = open(&mut world, id);
+        of_the_older(&mut world.api);
+        let answer: Value = serde_json::from_str(&world.api.mix_answer()).unwrap();
+        assert_eq!((&answer["ticket"], &answer["distinct"]), (&json!(newer), &json!(3)), "it is the newer one's");
+        came.try_recv().unwrap()(&mut world.api);
+        assert_eq!(world.api.mix_answer(), "", "and it was taken from who waits for it");
+    });
+}
+
 #[test]
 fn a_mix_is_newer_than_a_collection_that_waits() {
     isolated("a_mix_is_newer_than_a_collection_that_waits", true, |mut world| {

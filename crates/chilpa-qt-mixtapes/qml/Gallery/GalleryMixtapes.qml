@@ -7,18 +7,21 @@ import "../Components"
 import "../Patterns"
 
 // The pieces of collections with made-up ones: a line of the list, a cover,
-// the page before there is any, and the questions.
+// the page before there is any, and the questions. What is chosen here acts
+// on the listener's library, so the sample has an id that none of theirs has.
 TitledFlow {
+    id: page
     title: "Collections"
-    readonly property var road: ({ id: 1, name: "Road", description: "Long ones, for the car", cover: "", covers: [], count: 7, counted: "7 items", visible: true })
+    readonly property var road: ({ id: Number.MAX_SAFE_INTEGER, name: "Road", description: "Long ones, for the car", cover: "", covers: [], count: 7, counted: "7 items", visible: true })
 
-    MixtapeLine { width: Metrics.playlistModalWidth; mixtape: parent.road }
+    MixtapeLine { width: Metrics.playlistModalWidth; mixtape: page.road }
     MixtapeLine { width: Metrics.playlistModalWidth; rowIndex: 1; mixtape: ({ name: "Nothing in it", counted: "0 items" }) }
     MixtapeArt {}
     MixtapesEmpty { width: Metrics.playlistModalWidth }
-    PillButton { text: "Play next…"; onClicked: menu.show(parent.road, 0, height, { first: true, last: false }) }
+    PillButton { text: "Play next…"; onClicked: menu.show(page.road, 0, height, { first: true, last: false }) }
     MixtapeMenu { id: menu }
     MixtapeEditor { visible: false }
     MixtapeDeletion { visible: false }
-    MixtapesHost {}
+    // Named and not made: it would answer, for the window, what any menu asks.
+    Component { MixtapesHost {} }
 }

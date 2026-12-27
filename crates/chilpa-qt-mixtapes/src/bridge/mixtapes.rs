@@ -92,7 +92,7 @@ pub mod qobject {
     impl cxx_qt::Threading for Mixtapes {}
 }
 
-use chilpa_api::Post;
+use chilpa_api::{Chilpa, Post};
 use chilpa_qt_kit::bridge::queue_activity;
 use chilpa_qt_kit::dialogs::{self, Ask};
 use chilpa_qt_kit::{app, page_query};
@@ -199,19 +199,15 @@ impl qobject::Mixtapes {
     pub fn write(mut self: Pin<&mut Self>, command: &QString) -> QString {
         let command = command.to_string();
         let text = app::with(|api| api.write_mixtape(&command));
-        let answer = parsed(&text);
-        let id = answer["id"].as_i64().unwrap_or_default();
-        if id != 0 && said(&answer, "error").is_empty() {
-            let act = parsed(&command);
+        let changed = Chilpa::mixtape_changed(&command, &text);
+        if changed.id != 0 {
             let next = self.rust().rev.wrapping_add(1);
             self.as_mut().rust_mut().rev = next;
             self.as_mut().rev_changed();
-            if said(&act, "do") == "delete" {
-                self.as_mut().removed(id);
-            } else if id == self.rust().shown {
-                let taken = said(&act, "do") == "remove" && answer["removed"].as_array().is_some_and(|removed| !removed.is_empty());
-                let undo = if taken { json!({ "do": "undo", "id": id, "removed": answer["removed"] }).to_string() } else { String::new() };
-                self.as_mut().set_undo(QString::from(&undo));
+            if changed.deleted {
+                self.as_mut().removed(changed.id);
+            } else if changed.id == self.rust().shown {
+                self.as_mut().set_undo(QString::from(&changed.undo));
                 self.read();
             }
         }
@@ -266,8 +262,13 @@ impl qobject::Mixtapes {
                 if asked == mixtapes.rust().mixing {
                     let thread = mixtapes.qt_thread();
                     let post = posting(move || {
-                        let answer = app::with(|api| api.mix_answer());
-                        if !answer.is_empty() { let _ = thread.queue(move |mixtapes| if asked == mixtapes.rust().mixing { mixtapes.mix_ready(QString::from(&answer)); }); }
+                        let _ = thread.queue(move |mixtapes| {
+                            // An older one is heard of after it was closed, and
+                            // the answer is given once: it is not for it to take.
+                            if asked != mixtapes.rust().mixing { return; }
+                            let answer = app::with(|api| api.mix_answer());
+                            if !answer.is_empty() { mixtapes.mix_ready(QString::from(&answer)); }
+                        });
                     });
                     let ticket = app::with(|api| api.mixtape_mix(id, steps, post));
                     mixtapes.as_mut().rust_mut().mixed = ticket;

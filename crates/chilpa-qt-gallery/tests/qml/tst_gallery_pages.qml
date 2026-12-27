@@ -1,5 +1,8 @@
 import QtQuick
 import QtTest
+import app.chilpa
+import app.chilpa.kit
+import app.chilpa.mixtapes
 
 // Every page of the Gallery loads: each type it names is found where the
 // page looks for it. A page that does not load shows nothing, and says so
@@ -47,5 +50,34 @@ TestCase {
         const order = findChild(controls, "sourceOrder"), grouping = findChild(controls, "sourceGrouping")
         compare([order.options.map(o => o.value), grouping.options.map(o => o.value)],
             [["default", "added", "title", "artist", "label", "genre", "release-date", "duration"], ["", "letter", "artist", "year", "decade"]])
+    }
+
+    // The Gallery opens on the listener's own library.
+    function test_the_samples_of_collections_are_nobodys() {
+        Mixtapes.reset()
+        Mixtapes.keep([1, 2, 3].map(id => Mixtapes.mixtape(id, "Real " + id)))
+        const page = createTemporaryObject(Qt.createComponent(Qt.resolvedUrl("../../../chilpa-qt-mixtapes/qml/Gallery/GalleryMixtapes.qml")), this)
+        const menu = findChild(page, "mixtapeMenu"), before = JSON.stringify(Mixtapes.lists)
+        const find = (item, ok) => ok(item) ? item : Array.from(item.children || []).reduce((found, child) => found || find(child, ok), null)
+        find(page, item => item.text === "Play next…").clicked()
+        const sample = menu.mixtape.id
+        verify(sample > 0 && !Mixtapes.lists.some(one => one.id === sample) && sample > 2 ** 40, "no collection gets that id: " + sample)
+        for (let at = 0; at < menu.entries.length; ++at) if (menu.entries[at].act) menu.chosen(at)
+        compare(JSON.stringify(Mixtapes.lists), before)
+        compare(find(page, item => item.objectName === "mixtapeEditorLoader"), null, "no host here answers what the window's menus ask")
+        Mixtapes.reset()
+    }
+
+    function test_the_page_of_collections_is_there_while_they_are_on() {
+        const page = "qrc:/qt/qml/app/chilpa/mixtapes/qml/Gallery/GalleryMixtapes.qml"
+        const all = ["qrc:/qt/qml/app/chilpa/tags/qml/Gallery/GalleryTags.qml", page]
+        const pieces = Qt.createComponent(Qt.resolvedUrl("../../qml/Gallery/CratePages.qml"))
+        compare(pieces.status, Component.Ready, pieces.errorString())
+        const shown = createTemporaryObject(pieces, this, { all: all })
+        Prefs.collectionsOn = false
+        compare(shown.pages, [all[0]])
+        Prefs.collectionsOn = true
+        compare(shown.pages, all)
+        Prefs.collectionsOn = false
     }
 }

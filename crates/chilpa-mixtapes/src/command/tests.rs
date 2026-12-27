@@ -230,3 +230,33 @@ fn a_cover_that_could_not_be_written_leaves_no_file() {
 fn doing_nothing_is_no_error() {
     assert_eq!(serde_json::from_str::<Value>(&nothing()).unwrap(), answer(0, 0, 0, 0));
 }
+
+#[test]
+fn what_changed_is_told_with_what_puts_it_back() {
+    let mut window = Window::new();
+    let mut told = |command: Value| {
+        let command = command.to_string();
+        let answer = run(&mut window, &Memory::default(), &command, NOW);
+        (changed(&command, &answer), serde_json::from_str::<Value>(&answer).unwrap())
+    };
+    let plain = |id| Change { id, ..Change::default() };
+    let (made, _) = told(json!({ "do": "create", "name": "Road", "kind": "tracks", "ids": [1, 2] }));
+    let id = made.id;
+    assert!(id > 0 && made == plain(id));
+    assert_eq!(told(json!({ "do": "edit", "id": id, "name": "Long road", "description": "remove" })).0, plain(id));
+    assert_eq!(told(json!({ "do": "remove", "id": id, "items": [99] })).0, plain(id), "nothing came out");
+    // Taken out, put back by what is told, and that has nothing to put back.
+    let items = |told: &mut dyn FnMut(Value) -> (Change, Value)| told(json!({ "do": "remove", "id": id, "items": (1..9).collect::<Vec<_>>() }));
+    let (change, answer) = items(&mut told);
+    assert_eq!((change.id, change.deleted, answer["removed"].as_array().unwrap().len()), (id, false, 2));
+    let undo: Value = serde_json::from_str(&change.undo).unwrap();
+    assert_eq!(undo, json!({ "do": "undo", "id": id, "removed": answer["removed"] }));
+    assert_eq!(told(undo).0, plain(id));
+    assert_eq!(items(&mut told).1["removed"], answer["removed"], "they were back as they had been");
+    // What failed changed nothing.
+    assert_eq!(told(json!({ "do": "edit", "id": id, "name": " ", "description": "" })).0, Change::default());
+    assert_eq!(told(json!({ "do": "delete", "id": 99 })).0, Change::default());
+    assert_eq!(told(json!({ "do": "delete", "id": id })).0, Change { id, deleted: true, ..Change::default() });
+    let command = json!({ "do": "delete", "id": id }).to_string();
+    assert_eq!(changed(&command, &nothing()), Change::default(), "nor what was not done, with Collections off");
+}

@@ -18,6 +18,9 @@ QtObject {
     property string unread: ""
     property int made: 9
     property int visits: 0
+    // How many times the list was read. Counted aside: a reading is part of a
+    // binding, which would follow it.
+    readonly property var tally: ({ catalog: 0 })
 
     signal asked(string items, int leftOut)
     signal editAsked(double id)
@@ -34,9 +37,9 @@ QtObject {
             visible: true, play_count: 0, last_played_at: null, created_at: 1800000000, updated_at: 1800000000 + id }, more || {})
     }
     function keep(next) { lists = next; rev++ }
-    function reset() { lists = []; noted = []; failure = ""; unread = ""; page = ""; shown = 0; undo = ""; rev++ }
+    function reset() { lists = []; noted = []; failure = ""; unread = ""; page = ""; shown = 0; undo = ""; rev++; tally.catalog = 0 }
 
-    function catalog(at) { return JSON.stringify(unread ? { collections: [], error: unread } : { collections: lists, error: "" }) }
+    function catalog(at) { tally.catalog++; return JSON.stringify(unread ? { collections: [], error: unread } : { collections: lists, error: "" }) }
     function open(id) { note("open:" + id); shown = id; page = ""; return ++visits }
     function leave(visit) { note("leave:" + visit) }
     function use(id, itemsJson, action) { note(action + ":" + id + ":" + itemsJson) }

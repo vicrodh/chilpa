@@ -115,6 +115,9 @@ impl Chilpa {
         command::run(self, &Remembered(&catalog), command, crate::now_unix())
     }
 
+    /// What that command did, for whoever shows it.
+    pub fn mixtape_changed(command: &str, answer: &str) -> command::Change { command::changed(command, answer) }
+
     /// Where an item opens: `{screen, id, key, error}`.
     pub fn mixtape_open(&mut self, item: i64) -> String {
         if !on() { return document::nowhere("").to_string(); }

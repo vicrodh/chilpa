@@ -9,14 +9,15 @@ Menu {
     id: menu
     objectName: "mixtapeMenu"
     property var mixtape: ({})
+    // Where that page is open already, there is nothing to open.
+    property bool onItsPage: false
 
     // `place` says where it stands in the listener's own order, as { first,
     // last }; without it the menu does not move it.
     function show(mixtape, left, top, place) {
         menu.mixtape = mixtape
         const holds = mixtape.count > 0
-        entries = [
-            { text: I18n.tr("Open", I18n.rev), act: "open" },
+        entries = (onItsPage ? [] : [{ text: I18n.tr("Open", I18n.rev), act: "open" }]).concat([
             { text: I18n.tr("Play now", I18n.rev), act: "play", enabled: holds },
             { text: I18n.tr("Shuffle", I18n.rev), act: "shuffle", enabled: holds },
             { text: I18n.tr("Add to queue", I18n.rev), act: "queue", enabled: holds },
@@ -25,7 +26,7 @@ Menu {
             { separator: true },
             { text: I18n.tr("Rename", I18n.rev), act: "edit" },
             { text: mixtape.visible ? I18n.tr("Hide from sidebar", I18n.rev) : I18n.tr("Show in sidebar", I18n.rev), act: "visible" }
-        ].concat(place ? [
+        ]).concat(place ? [
             { text: I18n.tr("Move up", I18n.rev), act: "up", enabled: !place.first },
             { text: I18n.tr("Move down", I18n.rev), act: "down", enabled: !place.last }
         ] : []).concat([

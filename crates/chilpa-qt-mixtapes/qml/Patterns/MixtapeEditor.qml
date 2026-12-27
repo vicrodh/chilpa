@@ -12,19 +12,20 @@ Modal {
     preferredWidth: Metrics.playlistModalWidth
     property int mixtapeId: 0
     property string error
-    // It was deleted meanwhile: there is nothing to save.
+    // It was deleted meanwhile, or could not be read: there is nothing to save.
     property bool gone: false
     readonly property bool valid: !gone && title.text.trim() !== ""
     signal made(int id)
 
     // Zero is a new one.
     function show(id) {
-        const kept = id > 0 ? (JSON.parse(Mixtapes.catalog(Mixtapes.rev)).collections || []).find(mixtape => mixtape.id === id) : ({})
+        const read = id > 0 ? JSON.parse(Mixtapes.catalog(Mixtapes.rev)) : ({})
+        const kept = id > 0 ? (read.collections || []).find(mixtape => mixtape.id === id) : ({})
         mixtapeId = id
         gone = !kept
         title.text = kept?.name || ""
         about.text = kept?.description || ""
-        error = gone ? I18n.tr("That collection is gone.", I18n.rev) : ""
+        error = read.error ? read.error : gone ? I18n.tr("That collection is gone.", I18n.rev) : ""
         open()
         title.focusInput()
     }

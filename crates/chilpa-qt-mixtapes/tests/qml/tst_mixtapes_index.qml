@@ -199,9 +199,54 @@ TestCase {
 
     function test_opening_the_page_reads_and_asks_for_nothing_else() {
         const page = pageWith([road])
+        const read = Mixtapes.tally.catalog
+        verify(read > 0 && read < 3, "read as it opens: " + read)
         wait(50)
-        compare(Mixtapes.noted, [])
-        page.destroy()
+        head(page).text = "road"
+        head(page).orderPicked("name")
+        findChild(page, "mixtapesView").activated(0)
+        tryCompare(page.scrollView, "objectName", "mixtapesList")
+        page.visible = false
+        page.visible = true
+        wait(50)
+        compare([Mixtapes.noted, Mixtapes.tally.catalog], [[], read], "neither a search, an order nor a view reads again")
+        Mixtapes.rev++
+        compare(Mixtapes.tally.catalog, read + 1, "one that changed does, once")
+        findChild(page, "mixtapesNew").clicked()
+        compare(Mixtapes.tally.catalog, read + 1)
+    }
+
+    function test_the_toolbar_makes_a_new_one() {
+        const page = pageWith([road])
+        const asked = createTemporaryObject(spyOf, test, { signalName: "editAsked" })
+        const make = findChild(page, "mixtapesNew")
+        verify(make.visible)
+        mouseClick(make)
+        compare(asked.count, 1)
+        compare(asked.signalArguments[0][0], 0, "a new one")
+    }
+
+    // What each line of the menu does, from the page of them all.
+    function test_each_line_of_the_menu_data() {
+        return [{ tag: "open", went: ["collection", 1] }, { tag: "play", noted: "play:1:[]" }, { tag: "shuffle", noted: "shuffle:1:[]" },
+            { tag: "queue", noted: "queue:1:[]" }, { tag: "next", noted: "next:1:[]" }, { tag: "later", noted: "later:1:[]" },
+            { tag: "edit", signal: "editAsked", said: [1] }, { tag: "delete", signal: "deleteAsked", said: [1, "Road"] },
+            { tag: "visible", wrote: { id: 1, do: "visible", visible: false } },
+            { tag: "up", wrote: { id: 1, do: "move", step: -1 } }, { tag: "down", wrote: { id: 1, do: "move", step: 1 } }]
+    }
+    function test_each_line_of_the_menu(data) {
+        const page = pageWith([b10, road, b2]), menu = findChild(page, "mixtapeMenu")
+        const asked = data.signal ? createTemporaryObject(spyOf, test, { signalName: data.signal }) : null
+        every(page.scrollView.contentItem, item => item.entry?.id === 1)[0].menuAsked(10, 10)
+        tryCompare(menu, "opened", true)
+        const at = menu.entries.findIndex(entry => entry.act === data.tag)
+        verify(at >= 0 && menu.entries[at].enabled !== false)
+        menu.choose(at, 0)
+        tryCompare(menu, "opened", false)
+        compare([Navigation.page, Navigation.selectedId], data.went || ["", 0])
+        compare(Mixtapes.noted.map(said => said.startsWith("{") ? JSON.parse(said) : said), data.wrote ? [data.wrote] : data.noted ? [data.noted] : [])
+        if (asked) compare(asked.count, 1)
+        if (asked) compare(Array.from(asked.signalArguments[0]), data.said)
     }
 
     // The questions.
@@ -254,6 +299,22 @@ TestCase {
         compare(findChild(editor.contentItem, "mixtapeEditorError").text, "That collection is gone.")
         findChild(editor.contentItem, "mixtapeName").text = "Road"
         verify(!findChild(editor.contentItem, "mixtapeSave").enabled, "nor under another name")
+        editor.close()
+    }
+
+    function test_a_list_that_could_not_be_read_is_not_one_that_is_gone() {
+        Mixtapes.keep([road])
+        Mixtapes.unread = "The collections could not be read: it is locked"
+        const host = createTemporaryObject(hostOf, test)
+        Mixtapes.editAsked(1)
+        const editor = findChild(host, "mixtapeEditorLoader").item
+        tryCompare(editor, "opened", true)
+        compare(findChild(editor.contentItem, "mixtapeEditorError").text, "The collections could not be read: it is locked")
+        verify(!findChild(editor.contentItem, "mixtapeSave").enabled, "what it had is not known, and would be lost")
+        editor.close()
+        Mixtapes.unread = ""
+        Mixtapes.editAsked(1)
+        compare([findChild(editor.contentItem, "mixtapeName").text, findChild(editor.contentItem, "mixtapeEditorError").text], ["Road", ""])
         editor.close()
     }
 
@@ -310,17 +371,58 @@ TestCase {
         const route = createTemporaryObject(oneOf, test), page = findChild(route, "one")
         compare(Mixtapes.noted, ["open:3"])
         verify(!findChild(page, "mixtapeHero").visible, "nothing is made up while it is read")
-        Mixtapes.page = JSON.stringify(Object.assign({ items: [], error: "" }, b2, { counted: "9 items · 40 tracks", covers: ["/music/a b.jpg"] }))
+        Mixtapes.page = JSON.stringify(Object.assign({ items: [], error: "" }, b2, { counted: "9 items · 40 tracks", covers: [] }))
         const hero = findChild(page, "mixtapeHero")
         verify(hero.visible)
         compare([hero.name, hero.sourceName, hero.meta], ["B2", "Collection", "9 items · 40 tracks"])
-        compare(String(hero.covers[0]), "file:///music/a%20b.jpg")
         hero.play()
         hero.shuffle()
         const visit = page.visit
         page.destroy()
         tryVerify(() => Mixtapes.noted.length === 4)
         compare(Mixtapes.noted, ["open:3", "play:3:[]", "shuffle:3:[]", "leave:" + visit])
+    }
+
+    function heading(said) {
+        const page = findChild(createTemporaryObject(oneOf, test), "one")
+        Mixtapes.page = JSON.stringify(Object.assign({ items: [], error: "" }, b2, said))
+        return page
+    }
+
+    // A card and the page it opens show one cover.
+    function test_the_heading_shows_what_the_card_does_data() {
+        const covers = ["/music/a b.jpg", "/b.png", "/c.png", "/d.png"]
+        return [0, 1, 2, 3, 4].map(count => ({ tag: String(count), covers: covers.slice(0, count), drawn: count === 4 ? 4 : Math.min(count, 1) }))
+    }
+    function test_the_heading_shows_what_the_card_does(data) {
+        const cover = findChild(findChild(heading({ covers: data.covers }), "mixtapeHero"), "playlistHeaderCover")
+        const tiles = every(cover, item => item.visible && item.corners !== undefined)
+        compare(tiles.map(tile => tile.path), data.covers.slice(0, data.drawn))
+        for (const tile of tiles) {
+            const corners = [tile.corners.x, tile.corners.y, tile.corners.z, tile.corners.w]
+            compare(corners.filter(corner => corner === Metrics.radiusCard).length, data.drawn === 4 ? 1 : 4, "its corners are a card's: " + corners)
+            if (data.drawn === 1) compare([tile.width, tile.height], [cover.width, cover.height])
+        }
+        compare(every(cover, item => item.visible && item.glyph === Icons.stack2).length, data.covers.length ? 0 : 1, "with none, the glyph of its card")
+    }
+
+    function test_the_heading_shows_a_chosen_cover_whole() {
+        const page = heading({ cover: "/music/a wide one.jpg", covers: ["/a.png", "/b.png", "/c.png", "/d.png"] })
+        const cover = findChild(findChild(page, "mixtapeHero"), "playlistHeaderCover")
+        const chosen = every(cover, item => item.corners !== undefined && decodeURIComponent(item.source) === "file:///music/a wide one.jpg")
+        compare(chosen.length, 1)
+        compare([chosen[0].contain, chosen[0].radius, chosen[0].width], [true, Metrics.radiusCard, cover.width])
+    }
+
+    function test_its_own_menu_does_not_open_it_again() {
+        const page = heading({ covers: [] }), menu = findChild(page, "mixtapeMenu"), more = findChild(page, "playlistActions")
+        compare(more.tip, "More actions", "it is no playlist")
+        mouseClick(more)
+        tryCompare(menu, "opened", true)
+        const lines = menu.entries.filter(entry => !entry.separator).map(entry => entry.act)
+        compare(lines, ["play", "shuffle", "queue", "next", "later", "edit", "visible", "delete"])
+        menu.choose(menu.entries.findIndex(entry => entry.act === "visible"), 0)
+        compare(JSON.parse(Mixtapes.noted[Mixtapes.noted.length - 1]), { id: 3, do: "visible", visible: false })
     }
 
     function test_a_page_of_one_that_is_gone_says_so() {

@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import app.chilpa
 import app.chilpa.kit
-import app.chilpa.gallery
 import "qrc:/qt/qml/app/chilpa/player/qml/Patterns"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -53,15 +52,7 @@ Window {
             GalleryArticles { width: parent.width }
             GalleryPatterns { id: patterns; width: parent.width }
             GalleryCollectionPlayback { width: parent.width }
-            // The pages the other shell crates bring.
-            Repeater {
-                model: GalleryPages.pages()
-                Loader {
-                    required property string modelData
-                    width: sections.width
-                    source: modelData
-                }
-            }
+            CratePages {}
         }
     }
 
