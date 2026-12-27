@@ -47,6 +47,7 @@ TestCase {
     function init() {
         SmartLists.asked = []
         SmartLists.lists = []
+        SmartLists.library.away = false
         SmartLists.page = ""
         SmartLists.loading = false
         Navigation.went = []
@@ -189,6 +190,22 @@ TestCase {
         block.query = "tuck"
         compare(block.shown.map(list => list.name), ["Tucked"])
         compare(SmartLists.asked, [])
+    }
+
+    function test_the_sidebar_has_them_once_the_library_is_upgraded() {
+        SmartLists.lists = [evening]
+        SmartLists.library.away = true
+        const sidebar = createTemporaryObject(sidebarOf, test)
+        waitForRendering(sidebar)
+        compare(findChild(sidebar, "smartListRow"), null)
+        SmartLists.library.away = false
+        Library.rev++
+        tryVerify(() => findChild(sidebar, "smartListRow") !== null, 2000, "read again with the library")
+        // A scan moves the library too: the same lists keep their rows.
+        const row = findChild(sidebar, "smartListRow")
+        Library.rev++
+        wait(20)
+        compare(findChild(sidebar, "smartListRow"), row)
     }
 
     function test_the_sidebar_opens_one_and_its_menu_acts_on_it() {

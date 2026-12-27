@@ -17,7 +17,7 @@ use chilpa_core::attempts::How;
 use super::{Fate, Replaced};
 
 /// What the ledger needs of a listen.
-pub(crate) trait Heard {
+pub trait Heard {
     fn path(&self) -> &Path;
     /// How many frames of it left the device in the play that holds it.
     fn set_frames(&mut self, frames: u64);
@@ -25,14 +25,14 @@ pub(crate) trait Heard {
 
 /// What a close does with a listen.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Verdict {
+pub enum Verdict {
     Write { skipped: bool },
     /// Kept for the play that takes over at another output.
     Park,
 }
 
 /// How a listen ends, from how its track ended and what became of its play.
-pub(crate) fn verdict(how: How, fate: Fate) -> Verdict {
+pub fn verdict(how: How, fate: Fate) -> Verdict {
     match (how, fate) {
         (How::Completed | How::Advanced, _) => Verdict::Write { skipped: false },
         (How::Broken | How::Failed, _) => Verdict::Write { skipped: true },
@@ -45,14 +45,14 @@ pub(crate) fn verdict(how: How, fate: Fate) -> Verdict {
 
 /// A listen to write.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Written<L> {
+pub struct Written<L> {
     pub listen: L,
     pub skipped: bool,
 }
 
 /// What a track starting did to the listen carried in from another output.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Began<L> {
+pub struct Began<L> {
     /// The carried listen was of this track and goes on as this attempt:
     /// no new one is opened.
     pub resumed: bool,
@@ -62,7 +62,7 @@ pub(crate) struct Began<L> {
 
 /// What the end of a play leaves.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Settled<L> {
+pub struct Settled<L> {
     pub written: Vec<Written<L>>,
     /// The listen that goes on in the play that took over.
     pub handed: Option<L>,
@@ -75,7 +75,7 @@ struct Open<L> {
     known: Option<How>,
 }
 
-pub(crate) struct Ledger<L> {
+pub struct Ledger<L> {
     /// Handed over by the play this one took the output from.
     carried: Option<L>,
     open: VecDeque<Open<L>>,
@@ -138,8 +138,7 @@ impl<L: Heard> Ledger<L> {
     }
 
     /// The listen kept for another output, or the one carried in and not
-    /// picked up yet.
-    #[cfg(test)]
+    /// picked up yet. For the tests of who uses this.
     pub fn waiting_mut(&mut self) -> Option<&mut L> {
         self.parked.as_mut().or(self.carried.as_mut())
     }

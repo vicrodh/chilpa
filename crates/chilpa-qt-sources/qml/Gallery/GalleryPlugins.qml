@@ -131,5 +131,10 @@ TitledFlow {
     PluginRepositories { manager: preview }
     PluginNativeTab { width: Metrics.settingsMaxWidth; height: Metrics.panesHeight; controller: preview }
     PluginCompatibleTab { width: Metrics.settingsMaxWidth; height: Metrics.panesHeight; controller: preview }
+    QtObject {
+        id: sample
+        function pluginsJson() { return JSON.stringify({installed: [], available: [], repositories: []}) }
+        function pluginCommand() {}
+    }
     PluginManager { id: preview; width: Metrics.confirmWidth; height: Metrics.panesHeight; page: sample }
 }

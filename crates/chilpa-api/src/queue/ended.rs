@@ -75,6 +75,7 @@ impl Chilpa {
         // and the window reads it on every tick. The next launch resets it.
         if let Some(player) = &self.player { player.set_paused(true); }
         self.restored_at = Some(0.0);
+        self.rows.asked = None;
         self.describe_waiting();
     }
 

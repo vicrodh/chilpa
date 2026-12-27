@@ -144,6 +144,7 @@ jobs:
           cargo test --locked -q -p chilpa-album-details
           cargo test --locked -q -p chilpa-motion-covers
           cargo test --locked -q -p chilpa-moods
+          cargo test --locked -q -p chilpa-plays --lib
           cargo test --locked -q -p chilpa-plugin-catalogs --lib
       - name: Build Linux binary
         env:
@@ -278,6 +279,7 @@ jobs:
           cargo test --locked -q -p chilpa-album-details
           cargo test --locked -q -p chilpa-motion-covers
           cargo test --locked -q -p chilpa-moods
+          cargo test --locked -q -p chilpa-plays --lib
           cargo test --locked -q -p chilpa-plugin-catalogs --lib
       - name: Build macOS binary
         env:

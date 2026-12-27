@@ -268,7 +268,7 @@ impl Chilpa {
     /// A play went out at this computer from the queue's row `from`, at
     /// `start_at`. The listen left on a receiver goes on in it when it
     /// resumes that track from a place, as one carried in from another
-    /// output does (`plays/ledger.rs`); it is written as it was left
+    /// output does (`chilpa_plays::ledger`); it is written as it was left
     /// otherwise.
     pub(crate) fn listen_back_from_receiver(&mut self, from: usize, start_at: Option<Duration>) {
         let Some(Left { written: left, .. }) = self.casting.listen.left.take() else { return };

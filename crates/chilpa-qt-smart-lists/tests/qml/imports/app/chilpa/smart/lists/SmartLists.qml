@@ -42,7 +42,10 @@ QtObject {
     function open(id) { note("open:" + id); shown = id; page = ""; return ++visits }
     function leave(visit) { note("leave:" + visit) }
     function refresh() { note("refresh") }
-    function catalog(at) { return JSON.stringify(lists) }
+    // While the library is upgraded there is none to read, and nobody is told
+    // when there is: changed in place, as the real one changes.
+    readonly property var library: ({ away: false })
+    function catalog(at) { if (library.away) return "[]"; return JSON.stringify(lists) }
     function stored(id) { return JSON.stringify(kept[id] || { id: 0 }) }
     function editor() { return JSON.stringify(parts) }
     property var tried: ({})

@@ -315,6 +315,8 @@ mod random_tests;
 #[cfg(test)]
 mod stop_tests;
 #[cfg(test)]
+mod stuck_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod waiting_tests;

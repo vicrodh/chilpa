@@ -1,4 +1,5 @@
 import QtQuick
+import app.chilpa
 import app.chilpa.smart.lists
 
 // The lists that are their rules, above the ones made by hand. The block is
@@ -12,7 +13,8 @@ Loader {
     readonly property bool showing: !!item && item.shown.length > 0
     signal listOpened()
 
-    active: SmartLists.catalog(SmartLists.rev) !== "[]"
+    // Read again with the library too: while it is upgraded there is none.
+    active: SmartLists.catalog(SmartLists.rev + Library.rev) !== "[]"
     source: "qrc:/qt/qml/app/chilpa/smart/lists/qml/Components/SmartListBlock.qml"
     Binding { target: smart.item; property: "query"; value: smart.query }
     Binding { target: smart.item; property: "room"; value: smart.room }

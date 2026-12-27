@@ -85,6 +85,7 @@ jobs:
           # The program that plays video covers, with its decoder: Linux only.
           if [ "$RUNNER_OS" = Linux ]; then cargo test --locked -q -p chilpa-cover-film --features video; fi
           cargo test --locked -q -p chilpa-moods
+          cargo test --locked -q -p chilpa-plays --lib
           cargo test --locked -q -p chilpa-plugin-catalogs --lib
           cargo test --locked -q -p chilpa-plugin-center --lib
           cargo test --locked -q -p chilpa-revisions --lib
