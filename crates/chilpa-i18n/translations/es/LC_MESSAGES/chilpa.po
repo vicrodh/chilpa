@@ -4,18 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
-msgstr "Si la carpeta o el servidor de un álbum tiene una portada animada, se ve en movimiento en su página. La primera vez, Chilpa la prepara en segundo plano y puede tardar un poco. Todas juntas usan alrededor de 512 MB en disco. Desactivado de forma predeterminada."
-
-msgid "Animated covers in the immersive view"
-msgstr "Portadas animadas en la vista inmersiva"
-
-msgid "Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."
-msgstr "Reproduce el video de la carpeta de un álbum sobre su portada. Usa muchos recursos: la tarjeta gráfica lo decodifica mientras se ve. Desactivado de forma predeterminada."
-
-msgid "Animated covers"
-msgstr "Portadas animadas"
-
 msgid "\"{}\" brings nothing today"
 msgstr "\"{}\" no trae nada hoy"
 
@@ -818,6 +806,9 @@ msgstr "Falta un valor del EQ o no es válido."
 msgid "An active EQ filter is missing Q."
 msgstr "Un filtro activo del EQ no tiene valor Q."
 
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
+msgstr "Si la carpeta o el servidor de un álbum tiene una portada animada, se ve en movimiento en su página. La primera vez, Chilpa la prepara en segundo plano y puede tardar un poco. Todas juntas usan alrededor de 512 MB en disco. Desactivado de forma predeterminada."
+
 msgid "An announcement or driver query does not confirm opening or audible output."
 msgstr "Un anuncio o una consulta al driver no confirma la apertura ni la salida audible."
 
@@ -865,6 +856,12 @@ msgstr "Anima la marca de la pista que suena con barras de ecualizador. Apagada 
 
 msgid "Animated album-art background behind the whole app. High resource use: GPU accelerated."
 msgstr "Fondo animado con los colores de la portada detrás de toda la app. Usa bastantes recursos: va por la GPU."
+
+msgid "Animated covers"
+msgstr "Portadas animadas"
+
+msgid "Animated covers in the immersive view"
+msgstr "Portadas animadas en la vista inmersiva"
 
 msgid "Another Chilpa is updating this library. Waiting for it…"
 msgstr "Otro Chilpa está actualizando esta biblioteca. Esperando…"
@@ -6611,6 +6608,9 @@ msgstr "octubre"
 msgid "Off"
 msgstr "Apagado"
 
+msgid "Off in Settings › Moods"
+msgstr ""
+
 msgid "Offline"
 msgstr "Sin conexión"
 
@@ -7380,6 +7380,9 @@ msgstr "Reproducciones al día"
 
 msgid "Plays four tracks at different bit-depths and sample rates through the selected DAC. Watch your DAC's display switch rates — and confirm it below."
 msgstr "Reproduce cuatro pistas con distintas profundidades de bits y frecuencias en el DAC elegido. Fíjate cómo cambia la frecuencia en la pantalla de tu DAC, y confírmalo abajo."
+
+msgid "Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."
+msgstr "Reproduce el video de la carpeta de un álbum sobre su portada. Usa muchos recursos: la tarjeta gráfica lo decodifica mientras se ve. Desactivado de forma predeterminada."
 
 msgid "Plex did not accept the session; sign in again"
 msgstr "Plex no aceptó la sesión; vuelve a iniciar sesión"
@@ -10266,8 +10269,17 @@ msgstr "No se pudo leer el ZIP del plugin."
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "El plugin no respondió en 15 segundos. No se pudo comprobar el estado de la cuenta."
 
+msgid "The plugin download stopped arriving."
+msgstr ""
+
+msgid "The plugin download was cut short."
+msgstr ""
+
 msgid "The plugin interface could not be opened."
 msgstr "No se pudo abrir la interfaz del plugin."
+
+msgid "The plugin package is too large."
+msgstr ""
 
 msgid "The previous EQ is no longer available."
 msgstr "El EQ anterior ya no está disponible."

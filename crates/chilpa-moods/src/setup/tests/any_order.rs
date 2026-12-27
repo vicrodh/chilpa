@@ -151,8 +151,7 @@ fn play(seed: u64, seen: &mut Seen, log: &Arc<Mutex<Vec<String>>>) {
                 told.lock().unwrap().push(format!("  closed: {moment:?}"));
                 resume_unwind(Box::new(Closed));
             }
-            // The switch is saved under the lock a click needs.
-            if moment.call != "write" && inner.once_in(often) {
+            if inner.once_in(often) {
                 told.lock().unwrap().push(format!("  during {moment:?}"));
                 happen(&mut inner, &window, &sent, last_question, &mut told.lock().unwrap());
             }
@@ -192,7 +191,16 @@ fn play(seed: u64, seen: &mut Seen, log: &Arc<Mutex<Vec<String>>>) {
             _ => {}
         }
     }
-    world.facts().fail_saving = false;
+    // With everything mended, one click and a yes are enough, whatever came
+    // before.
+    world.mend();
+    let mut state = chilpa.on();
+    if let State::Confirming(consent) = &state {
+        last_question = consent.revision;
+        let press = chilpa.window.click();
+        state = chilpa.accept(press, last_question, &mut |_| {});
+    }
+    assert_eq!(state, State::Ready, "with nothing wrong any more");
     assert_eq!(chilpa.off(), State::Off);
     assert_eq!(Chilpa::reopen(&world).1, State::Off);
 }

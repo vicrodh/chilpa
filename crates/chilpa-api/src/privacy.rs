@@ -37,6 +37,7 @@ impl crate::Chilpa {
                     || chilpa_models::RemoteEntry::parse(&self.now.path).is_some() { self.halt(); }
             } else { self.cast_online(); }
             self.natives.network_changed(self.catalog.clone());
+            self.moods.plugin_changed();
         }
     }
 }

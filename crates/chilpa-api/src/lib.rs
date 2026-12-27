@@ -158,7 +158,7 @@ mod removed_albums;
 mod blacklist;
 mod listen;
 mod mood;
-pub use mood::{Alike, Download as MoodDownload, Entry as MoodEntry, Mood, MoodCard, MoodEditor, MoodModels, Pace as MoodPace, Readiness as MoodReadiness, Standing as MoodProgress, State as MoodState};
+pub use mood::{Alike, Download as MoodDownload, Entry as MoodEntry, Mood, MoodCard, MoodEditor, Moods, Pace as MoodPace, Speed as MoodSpeed, Tracks as MoodTracks, Readiness as MoodReadiness, Standing as MoodProgress, State as MoodState};
 pub mod discs;
 pub mod tray;
 pub mod ambient;
@@ -726,8 +726,8 @@ pub struct Chilpa {
     scan_status: ScanStatus,
     scan_runtime: scan_state::Runtime,
     analysis: Option<chilpa_core::analysis_job::AnalysisJob>,
-    moods: mood::Moods,
-    analysis_folder: Option<String>,
+    moods: chilpa_moods::Moods,
+    mood_system: std::sync::Arc<mood::System>,
     analysis_status: AnalysisStatus,
     picture_sweep: Option<portraits::Sweep>,
     player: Option<chilpa_core::player::Player>,
@@ -823,6 +823,7 @@ impl Chilpa {
         let catalog = source_catalog::Catalog::new();
         library_query::refine::access::attach(&catalog);
         let tap = chilpa_core::tap::Tap::new();
+        let mood_system = std::sync::Arc::new(mood::System::new(Self::plugins_dir()));
         let mut chilpa = Self {
             core: chilpa_core::Core::new(),
             pending_volume: None,
@@ -880,8 +881,8 @@ impl Chilpa {
             scan_status: ScanStatus::default(),
             scan_runtime: Default::default(),
             analysis: None,
-            moods: Default::default(),
-            analysis_folder: None,
+            moods: mood::moods(&mood_system),
+            mood_system,
             analysis_status: AnalysisStatus::default(),
             picture_sweep: None,
             player: None,

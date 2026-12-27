@@ -587,6 +587,7 @@ dependencies = [
  "chilpa-metadata-form",
  "chilpa-mixtapes",
  "chilpa-models",
+ "chilpa-moods",
  "chilpa-motion-covers",
  "chilpa-mpris",
  "chilpa-output-routing",
@@ -1050,8 +1051,13 @@ dependencies = [
 name = "chilpa-moods"
 version = "0.1.6"
 dependencies = [
+ "chilpa-i18n",
+ "chilpa-library",
  "chilpa-plugin",
+ "chilpa-sonic",
+ "rusqlite",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1153,6 +1159,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tiny_http",
+ "ureq",
  "url",
 ]
 

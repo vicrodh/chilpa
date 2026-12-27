@@ -204,6 +204,15 @@ impl Registry {
         }
     }
 
+    /// Notes a plugin whose manifest says nothing that can be read, by the
+    /// name of its folder: it is how it can be seen, and removed.
+    pub fn unreadable(&mut self, folder: &std::path::Path, why: &str) {
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        self.watchdog.quarantine(&name, why);
+        self.plugins.insert(name.to_string(), Installed { id: name.to_string(), name: name.to_string(), manifest: None, plugin: None,
+            problem: Some(why.into()), pending: false, unavailable: false });
+    }
+
     /// What a plugin asks for, for asking the user. Empty if it is not there
     /// or its manifest could not be read.
     pub fn asks(&self, id: &str) -> Vec<String> {

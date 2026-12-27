@@ -125,8 +125,8 @@ fn the_first_moods_need_no_plugin() {
         library.hear_now(id, &Model::new("model", 1), [0.1, id as f32 / 10.0, 0.1, 0.1, 0.1, 0.1], &vec![0.5; VECTOR_LENGTH]).unwrap();
     }
     let mut api = Chilpa::new();
-    api.resume_moods();
-    until(&mut api, "the moods", |api| api.moods_revision() == 1);
+    api.moods.desk.go_on(&Library::default_path());
+    until(&mut api, "the moods", |api| api.moods.revision() == 1);
     assert_eq!(chilpa_sonic::moods_of(&library, &[10]).unwrap().get(&10).copied(), Some("mood.sad"));
     until(&mut api, "it has nothing else to do", |api| api.moods.desk.doing() == chilpa_sonic::Doing::Nothing);
     assert_eq!(api.analysis_status().last, "", "nobody asked, so nobody is told");
@@ -234,11 +234,11 @@ fn what_went_on_by_itself_and_failed_is_no_error_of_the_window() {
             assert!(api.moods.desk.ask(&Library::default_path(), Scope::default()));
         } else {
             library.ask_sonic_pass(&Scope::default()).unwrap();
-            api.resume_moods();
+            api.moods.desk.go_on(&Library::default_path());
         }
         begin(&mut api, Breaks, |_| Some((vec![0.1; 10], 8_000)));
-        assert!(api.mood_is_running());
-        until(&mut api, "it fails", |api| !api.mood_is_running());
+        assert!(api.moods.is_hearing());
+        until(&mut api, "it fails", |api| !api.moods.is_hearing());
         assert_eq!(api.analysis_status().last, "Mood analysis stopped: Mood was turned off or removed.");
         assert_eq!(api.now.error.is_empty(), !asked, "{}", api.now.error);
         assert_eq!(library.sonic_passes().unwrap().len(), 1);

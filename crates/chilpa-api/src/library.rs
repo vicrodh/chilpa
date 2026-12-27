@@ -122,7 +122,7 @@ impl Chilpa {
 
     /// The same, only for what is missing under `folder` when one is given.
     pub(crate) fn start_analysis_under(&mut self, folder: Option<String>) {
-        if self.analysis.is_some() || self.moods.desk.busy() {
+        if self.analysis.is_some() {
             self.now.error = chilpa_i18n::t("an analysis is already running");
             return;
         }
@@ -140,8 +140,7 @@ impl Chilpa {
         // One already on its way gives way to one of the whole library, so
         // what it had left is not dropped.
         let looking = self.picture_sweep.as_ref().is_some_and(|sweep| sweep.progress().running);
-        self.picture_sweep = crate::portraits::sweep(folder.clone().filter(|_| !looking));
-        self.analysis_folder = folder;
+        self.picture_sweep = crate::portraits::sweep(folder.filter(|_| !looking));
         self.analysis_status = AnalysisStatus { running: true, waiting: self.moods.desk.folders().to_vec(), ..AnalysisStatus::default() };
     }
 
@@ -174,7 +173,7 @@ impl Chilpa {
         self.drop_waiting_folders();
         self.picture_sweep = None;
         if let Some(job) = &self.analysis { job.cancel(); }
-        self.moods.desk.cancel(&chilpa_library::Library::default_path());
+        self.moods.pause();
     }
 
     /// How the analysis is going.
@@ -182,7 +181,6 @@ impl Chilpa {
         use chilpa_core::analysis_job::AnalysisProgress;
         let events = self.analysis.as_ref().map(|j| j.poll()).unwrap_or_default();
         let mut finished = false;
-        let mut standard_done = false;
         for event in events {
             match event {
                 AnalysisProgress::Counted { total } => self.analysis_status.total = total,
@@ -204,7 +202,6 @@ impl Chilpa {
                     self.analysis_status.without_pulse = without_pulse;
                     self.analysis_status.failed = failed;
                     finished = true;
-                    standard_done = true;
                 }
                 AnalysisProgress::Failed(e) => {
                     self.analysis_status.running = false;
@@ -214,12 +211,7 @@ impl Chilpa {
             }
         }
         if finished {
-            let cancelled = self.analysis.as_ref().is_some_and(|job| job.is_cancelled());
             self.analysis = None;
-            let folder = self.analysis_folder.take();
-            if standard_done && !cancelled {
-                self.follow_with_moods(folder);
-            }
         }
         self.advance_folders();
         self.advance_moods();

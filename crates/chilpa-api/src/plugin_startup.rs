@@ -64,8 +64,7 @@ impl Chilpa {
         self.advance_plugin_changes();
         let Some(result) = self.plugin_startup.take() else { return };
         if let Some(plugins) = result {
-            self.natives = plugins.natives.clone();
-            self.plugins = Some(Arc::new(Mutex::new(plugins)));
+            self.plugins = Some(self.lend(plugins));
             self.install_openers();
             for id in self.natives.ids() {
                 if self.natives.library_kinds(&id).iter().any(|kind| kind == "playlists") {
@@ -74,7 +73,7 @@ impl Chilpa {
             }
             self.mark_library_changed();
         } else { self.now.error = "The plugin host could not start.".into(); }
-        self.resume_moods();
+        self.moods.opened();
     }
 }
 #[cfg(test)]

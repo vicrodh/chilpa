@@ -155,7 +155,11 @@ impl Chilpa {
         for event in events {
             use chilpa_library::ScanProgress;
             // However it ended, it may have found what Mood waits for.
-            if matches!(event, ScanProgress::Done(_) | ScanProgress::Interrupted(_) | ScanProgress::Failed(_)) { self.moods.desk.look_again(); }
+            match &event {
+                ScanProgress::Done(report) | ScanProgress::Interrupted(report) => self.moods.scanned(report.changed || report.read > 0),
+                ScanProgress::Failed(_) => self.moods.scanned(false),
+                _ => {}
+            }
             match event {
                 ScanProgress::Discovered { found } => self.scan_status.found = found,
                 ScanProgress::Counted { total } => self.scan_status.total = total,

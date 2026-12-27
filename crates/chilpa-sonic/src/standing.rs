@@ -34,6 +34,10 @@ pub struct Standing {
     pub done: usize,
     pub given_up: usize,
     pub total: usize,
+    /// Of `total`, those that were ever played, which go first, and of these
+    /// the ones done.
+    pub played: usize,
+    pub played_done: usize,
     /// Tracks of servers, which are not analyzed.
     pub on_servers: usize,
     /// Tracks that `State::Away` waits for. 0 in any other.
@@ -81,7 +85,22 @@ pub fn progress(library: &Library, running: bool) -> Result<Standing> {
         _ if latest.is_none() && counts.total > 0 => (State::Never, String::new()),
         _ => (State::Finished, String::new()),
     };
-    Ok(Standing { state, reason, done: counts.done, given_up: counts.given_up, total: counts.total, on_servers: counts.on_servers, away: waits })
+    Ok(Standing {
+        state,
+        reason,
+        done: counts.done,
+        given_up: counts.given_up,
+        total: counts.total,
+        played: counts.played,
+        played_done: counts.played_done,
+        on_servers: counts.on_servers,
+        away: waits,
+    })
+}
+
+/// About how many bytes `forget` frees.
+pub fn space(library: &Library) -> Result<u64> {
+    library.sonic_bytes()
 }
 
 /// Forgets what was heard, what failed, the moods of every model and what was
