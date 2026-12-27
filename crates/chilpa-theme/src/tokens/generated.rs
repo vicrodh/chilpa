@@ -18,10 +18,10 @@
 //! are the files' constants in both.
 
 use super::{Rgba, Theme};
-use chilpa_theme::auto::PaletteColor;
-use chilpa_theme::{base_from_theme, relative_luminance, CustomThemeBase, ThemeColors};
+use crate::auto::PaletteColor;
+use crate::{base_from_theme, relative_luminance, CustomThemeBase, ThemeColors};
 
-type Rgba8 = chilpa_theme::Rgba;
+type Rgba8 = crate::Rgba;
 
 /// The theme file whose Chilpa-only tokens a palette of each polarity takes.
 const DARK_TEMPLATE: &str = "dark-oled";
@@ -226,7 +226,7 @@ impl Theme {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chilpa_theme::{palette, ThemeId};
+    use crate::{palette, ThemeId};
 
     fn close(a: Rgba, b: Rgba) -> bool {
         (a.r - b.r).abs() < 0.002 && (a.g - b.g).abs() < 0.002 && (a.b - b.b).abs() < 0.002 && (a.a - b.a).abs() < 0.002
@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn every_registry_theme_resolves_every_token() {
-        for id in chilpa_theme::ALL {
+        for id in crate::ALL {
             let theme = Theme::from_palette(id.slug(), &palette(*id));
             for token in super::super::TOKENS {
                 assert!(theme.color(token).is_some(), "{}: {token}", id.slug());
@@ -247,7 +247,7 @@ mod tests {
     fn the_surfaces_sit_where_qbz_paints_them() {
         let nord = palette(ThemeId::Nord);
         let theme = Theme::from_palette("nord", &nord);
-        assert!(!theme.dark == chilpa_theme::is_light(ThemeId::Nord));
+        assert!(!theme.dark == crate::is_light(ThemeId::Nord));
         assert!(close(theme.color("surface.window").unwrap(), wide(nord.surface_main)));
         assert!(close(theme.color("surface.sidebar").unwrap(), wide(nord.surface_card)));
         assert!(close(theme.color("surface.player").unwrap(), wide(nord.surface_card)));
@@ -324,7 +324,7 @@ mod tests {
         assert!(!base.is_dark);
         assert_eq!(base.surface_main, "#fcfcfc");
         for hex in [&base.border, &base.surface_card, &base.favorite] {
-            assert!(chilpa_theme::Rgba::from_hex(hex).is_some_and(|c| c.a == 255), "{hex}");
+            assert!(crate::Rgba::from_hex(hex).is_some_and(|c| c.a == 255), "{hex}");
         }
     }
 }
