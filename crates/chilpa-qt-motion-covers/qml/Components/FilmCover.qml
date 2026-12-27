@@ -10,23 +10,30 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 // when this closes, which is what gives its memory back.
 Item {
     id: cover
+    objectName: "filmCover"
     property int album: 0
     property vector4d corners: Qt.vector4d(Metrics.radiusCard, Metrics.radiusCard, Metrics.radiusCard, Metrics.radiusCard)
     // Moves on whenever the listener chooses a cover or takes one away.
     property int chosenRev: 0
 
     readonly property bool turnedOn: Prefs.rev >= 0 && SettingsModel.kept("appearance.movingCoversImmersive") === "true"
-    readonly property bool onScreen: Window.window !== null && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
+    // The visibility alone is not enough: Wayland never tells a window that it
+    // is minimized, only that nobody sees it.
+    readonly property bool onScreen: surface.exposed && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
     // The surface learns the card only where a picture can be taken from it.
     readonly property bool wanted: turnedOn && onScreen && visible && !Motion.reduced && album > 0 && surface.card !== ""
     readonly property bool moving: surface.filled && Window.active
+
+    // What the program was started for, while it is this one's to end.
+    property string playing: ""
+    readonly property string asked: album + " " + chosenRev + " " + surface.card
 
     onWantedChanged: again.restart()
     onAlbumChanged: { stop(); again.restart() }
     onChosenRevChanged: again.restart()
     Component.onCompleted: again.restart()
 
-    function stop() { frames.close(); surface.clear() }
+    function stop() { playing = ""; frames.close(); surface.clear() }
 
     // Several of them change together when the view opens, and the record at
     // every step through a queue: it opens once they rest.
@@ -35,8 +42,11 @@ Item {
         interval: 250
         onTriggered: {
             later.stop()
-            if (cover.wanted) { if (!frames.open(cover.album, surface.card)) later.start(); return }
-            cover.stop()
+            if (!cover.wanted) { cover.stop(); return }
+            // Away for an instant and back: it never stopped.
+            if (cover.playing === cover.asked) return
+            cover.playing = cover.asked
+            if (!frames.open(cover.album, surface.card)) { cover.playing = ""; later.start() }
         }
     }
 
@@ -52,7 +62,7 @@ Item {
             picture.sourceDims = Qt.size(shape[0], shape[1])
             surface.show(memory, shape)
         }
-        onEnded: surface.clear()
+        onEnded: { cover.playing = ""; surface.clear() }
     }
     Binding { target: holder; property: "held"; value: !cover.Window.active }
     QtObject { id: holder; property bool held: false; onHeldChanged: frames.hold(held) }
@@ -61,6 +71,8 @@ Item {
         id: surface
         objectName: "filmSurface"
         anchors.fill: parent
+        // The renderer went away, with whatever picture it had not drawn.
+        onCardChanged: if (card === "") cover.playing = ""
         onDrawn: frames.taken()
         onRefused: cover.stop()
     }

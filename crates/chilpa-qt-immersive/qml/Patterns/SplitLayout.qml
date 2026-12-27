@@ -53,7 +53,9 @@ Item {
                         layer.effect: MultiEffect { blurEnabled: true; blurMax: Stage.blurReach; blur: 0.625 }
                     }
                     Rectangle { visible: Player.art.toString() === ""; x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; radius: Stage.splitArtRound; color: Theme.color.immersivePlaceholder } // derived: centered
-                    ArtTile { visible: Player.art.toString() !== ""; x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; radius: Stage.splitArtRound; edged: false; source: Player.art; FilmCover { anchors.fill: parent; album: Player.albumId; chosenRev: Artwork.rev; corners: Qt.vector4d(Stage.splitArtRound, Stage.splitArtRound, Stage.splitArtRound, Stage.splitArtRound) } } // derived: centered
+                    ArtTile { visible: Player.art.toString() !== ""; x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; radius: Stage.splitArtRound; edged: false; source: Player.art } // derived: centered
+                    // Beside the tile, which goes when there is no still cover.
+                    FilmCover { x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; album: Player.albumId; chosenRev: Artwork.rev; corners: Qt.vector4d(Stage.splitArtRound, Stage.splitArtRound, Stage.splitArtRound, Stage.splitArtRound) } // derived: centered
                 }
                 TrackMeta { anchors.horizontalCenter: parent.horizontalCenter; width: parent.width - Stage.splitMetaLess }
             }
