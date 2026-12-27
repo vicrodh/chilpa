@@ -1,4 +1,5 @@
 import QtQuick
+import app.chilpa.artwork
 import app.chilpa.cover.maker
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -22,6 +23,9 @@ Modal {
         CoverMaker.begin(what, id)
     }
     onClosed: CoverMaker.finish()
+    // A record's cover is read by `Artwork.rev` wherever it shows, even when
+    // the dialog closed before the cover was kept.
+    Connections { target: CoverMaker; function onKept(drawn, done) { if (done) Artwork.follow() } }
 
     Loader {
         width: parent.width

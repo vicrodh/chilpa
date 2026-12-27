@@ -13,6 +13,7 @@ QtObject {
     property var genres: ({})
     property var genreHeaders: ({})
     property var asked: []
+    function follow() { rev++ }
     function albumChosen(albumId, rev) { return chosenAlbums[albumId] === true }
     function albumAddress(albumId, rev) { return addresses[albumId] || "" }
     function chooseAlbum(albumId) { asked = asked.concat(["choose " + albumId]) }

@@ -49,11 +49,7 @@ impl crate::Chilpa {
     /// Gives a playlist the image picked, or with `None` takes the chosen
     /// one away. Says whether it changed; why not goes to the toast.
     pub fn choose_playlist_art(&mut self, id: i64, picked: Option<&Path>) -> bool {
-        if id < 0 {
-            let changed = self.choose_album_art(id, picked);
-            if changed { self.mark_playlists_changed(); }
-            return changed;
-        }
+        if id < 0 { return self.choose_album_art(id, picked); }
         let before = self.chosen_playlist_art(id);
         let held = chilpa_kept_art::held();
         let path = match picked.map(|p| keep(p, &folder())).transpose() {
@@ -139,6 +135,7 @@ mod tests {
         assert!(api.server_playlist_covers_changed(), "its page reads its cover again");
         assert!(api.playlist_art_chosen(id) && api.album_art_chosen(id));
         assert_eq!(api.cover_subject(CoverOf::Playlist(id)).title, "Mix");
-        assert!(api.choose_playlist_art(id, None) && !api.playlist_art_chosen(id));
+        assert!(api.choose_album_art(id, None) && !api.playlist_art_chosen(id));
+        assert!(api.server_playlist_covers_changed(), "also when its page takes it away, which knows it as a record");
     }
 }

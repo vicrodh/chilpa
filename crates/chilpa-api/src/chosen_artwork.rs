@@ -82,7 +82,10 @@ impl crate::Chilpa {
             }
         };
         drop(files);
-        self.settled(changed, before, path)
+        let changed = self.settled(changed, before, path);
+        // A plugin's playlist is kept as its records are, and the lists show it.
+        if changed && album_id < 0 && self.catalog.card(album_id).is_some_and(|card| card.kind == crate::source_catalog::store::CardKind::Playlist) { self.mark_playlists_changed(); }
+        changed
     }
 
     /// What follows a choice: whatever shows it reads again, or the copy of
