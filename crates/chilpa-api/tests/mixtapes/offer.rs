@@ -32,7 +32,7 @@ fn gone(world: &mut World, given: &str) {
 #[test]
 fn the_songs_of_a_search_are_there_until_they_were_read() {
     isolated("offer::the_songs_of_a_search_are_there_until_they_were_read", true, |mut world| {
-        let rows = songs(&mut world, &["a", "b", "c", "d", "e"]);
+        let rows = songs(&mut world, &["a", "b", "c", "d", "e", "f"]);
         let given = world.api.mixtape_offer_found(&rows[..2]);
         let held = world.api.mixtape_offer_held();
         assert!(held.is_some() && world.api.mixtape_offer_held().is_none(), "it is given once");
@@ -42,6 +42,8 @@ fn the_songs_of_a_search_are_there_until_they_were_read() {
         let left = world.api.mixtape_offer_found(&rows[2..3]);
         let closed = world.api.mixtape_offer_found(&rows[3..4]);
         drop(world.api.mixtape_offer_held());
+        // It could have been saved just before: another one has it saved again.
+        world.api.mixtape_offer_found(&rows[4..5]);
         gone(&mut world, &left);
         gone(&mut world, &closed);
 
@@ -51,7 +53,7 @@ fn the_songs_of_a_search_are_there_until_they_were_read() {
         assert_eq!([&items[0]["title"], &items[1]["title"]], ["a", "b"]);
 
         // Read, they are kept by their references, and the catalog is free.
-        world.api.mixtape_offer_found(&rows[4..]);
+        world.api.mixtape_offer_found(&rows[5..]);
         gone(&mut world, &given);
     });
 }
