@@ -22,7 +22,8 @@ Item {
     readonly property real halfWide: (split.width - Stage.splitColumnsLess) / 2 // derived: two halves
     readonly property real columnTall: split.height - Stage.splitPadTop - Stage.splitPadBottom
     Image { id: probe; visible: false; asynchronous: true; source: split.visible ? Player.art : "" }
-    readonly property real ownWidth: probe.status === Image.Ready ? probe.implicitWidth : 0
+    // The video says it when there is no still cover.
+    readonly property real ownWidth: probe.status === Image.Ready ? probe.implicitWidth : probe.status === Image.Loading ? 0 : film.ownWidth
     readonly property real artSize: Math.max(Stage.splitArtMin, Math.min(halfWide, columnTall - Stage.splitArtLess, ownWidth))
 
     Row {
@@ -55,7 +56,7 @@ Item {
                     Rectangle { visible: Player.art.toString() === ""; x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; radius: Stage.splitArtRound; color: Theme.color.immersivePlaceholder } // derived: centered
                     ArtTile { visible: Player.art.toString() !== ""; x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; radius: Stage.splitArtRound; edged: false; source: Player.art } // derived: centered
                     // Beside the tile, which goes when there is no still cover.
-                    FilmCover { x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; album: Player.albumId; chosenRev: Artwork.rev; corners: Qt.vector4d(Stage.splitArtRound, Stage.splitArtRound, Stage.splitArtRound, Stage.splitArtRound) } // derived: centered
+                    FilmCover { id: film; x: (parent.width - width) / 2; width: split.artSize; height: split.artSize; album: Player.albumId; chosenRev: Artwork.rev; corners: Qt.vector4d(Stage.splitArtRound, Stage.splitArtRound, Stage.splitArtRound, Stage.splitArtRound) } // derived: centered
                 }
                 TrackMeta { anchors.horizontalCenter: parent.horizontalCenter; width: parent.width - Stage.splitMetaLess }
             }

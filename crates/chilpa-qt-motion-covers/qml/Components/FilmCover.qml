@@ -28,8 +28,12 @@ Item {
     property string playing: ""
     readonly property string asked: album + " " + chosenRev + " " + surface.card
 
+    // How wide the record's video is, once seen, for whoever has no still
+    // cover to take a size from. It stays while the video is away.
+    property int ownWidth: 0
+
     onWantedChanged: again.restart()
-    onAlbumChanged: { stop(); again.restart() }
+    onAlbumChanged: { ownWidth = 0; stop(); again.restart() }
     onChosenRevChanged: again.restart()
     Component.onCompleted: again.restart()
 
@@ -60,9 +64,10 @@ Item {
             picture.modern = modern ? 1 : 0
             picture.full = full ? 1 : 0
             picture.sourceDims = Qt.size(shape[0], shape[1])
+            cover.ownWidth = shape[0]
             surface.show(memory, shape)
         }
-        onEnded: { cover.playing = ""; surface.clear() }
+        onEnded: { cover.playing = ""; cover.ownWidth = 0; surface.clear() }
     }
     Binding { target: holder; property: "held"; value: !cover.Window.active }
     QtObject { id: holder; property bool held: false; onHeldChanged: frames.hold(held) }
@@ -74,7 +79,7 @@ Item {
         // The renderer went away, with whatever picture it had not drawn.
         onCardChanged: if (card === "") cover.playing = ""
         onDrawn: frames.taken()
-        onRefused: cover.stop()
+        onRefused: { cover.ownWidth = 0; cover.stop() }
     }
     FilmTint { id: tinted; of: surface; anchors.fill: parent }
     ShaderEffect {
