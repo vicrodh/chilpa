@@ -145,7 +145,7 @@ impl Chilpa {
     fn change_unsent_playlist(&mut self, stored: &chilpa_library::StoredPlaylist, change: Change) -> bool {
         let Some(lib) = self.library() else { return false };
         let done = match change {
-            Change::Delete => lib.delete_playlist(stored.id).is_ok(),
+            Change::Delete => crate::chosen_artwork::with_covers_of(lib, stored.source_id, || lib.delete_playlist(stored.id)).is_ok(),
             Change::Edit { name, description } => {
                 let edit = chilpa_library::PlaylistEdit {
                     name: name.unwrap_or_else(|| stored.name.clone()),

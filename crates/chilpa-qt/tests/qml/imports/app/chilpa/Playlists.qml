@@ -46,7 +46,7 @@ QtObject {
     function description(id, revision) { return "Stored description" }
     function tags(id, revision) { return "night, jazz" }
     function artwork(id, revision) { return "cover.png" }
-    function update(id, name, description, artwork, tags, folder) { created = [name, description, artwork, tags, folder, id]; return !fail }
+    function update(id, name, description, tags, folder) { created = [name, description, tags, folder, id]; return !fail }
     function createFolder(name, color) { created = [name, color]; return fail ? 0 : 4 }
     function updateFolder(id, name, color) { created = [name, color, id]; return !fail }
     property var catalog: ({folders: [], playlists: []})

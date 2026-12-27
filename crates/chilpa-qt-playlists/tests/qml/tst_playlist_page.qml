@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.playlists
+import app.chilpa.cover.maker
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Screens"
 import "../../qml/Patterns"
@@ -33,6 +34,53 @@ TestCase {
         const four = tiles(findChild(several, "playlistHeaderCover"))
         compare(four.length, 4)
         compare(String(four[1].source), "file:///covers/two.jpg")
+    }
+
+    // A right click on the cover, or its button, offers to make one first.
+    function test_its_cover_is_made_or_chosen_from_the_header() {
+        const cover = findChild(screen, "playlistHeaderCover")
+        verify(!findChild(findChild(lone, "playlistHeaderCover"), "playlistCoverButton").visible, "a header that does not offer it shows nothing new")
+        const place = findChild(screen, "playlistCoverMenu")
+        mouseClick(cover, 40, 60, Qt.RightButton)
+        tryVerify(() => place.item !== null && place.item.opened)
+        compare(place.item.entries[0].text, "Create cover…")
+        place.item.chosen(0)
+        compare(CoverMaker.calls[CoverMaker.calls.length - 1], ["request", "playlist", screen.playlistId])
+        place.item.close()
+        tryCompare(place.item, "visible", false)
+        CoverMaker.made = [screen.playlistId]
+        mouseMove(cover, 50, 70)
+        const button = findChild(cover, "playlistCoverButton")
+        tryCompare(button, "visible", true)
+        mouseClick(button)
+        tryCompare(place.item, "opened", true)
+        compare(place.item.entries[0].text, "Edit cover…")
+        place.item.close(); CoverMaker.made = []
+        tryCompare(place.item, "visible", false)
+    }
+
+    function test_the_keyboard_reaches_the_cover_and_opens_its_menu() {
+        const cover = findChild(screen, "playlistHeaderCover"), button = findChild(cover, "playlistCoverButton")
+        const place = findChild(screen, "playlistCoverMenu")
+        verify(!findChild(lone, "playlistHeaderCover").activeFocusOnTab, "nothing to do there, no stop")
+        mouseMove(screen, screen.width - 1, screen.height - 1)
+        verify(cover.activeFocusOnTab)
+        tryCompare(button, "visible", false)
+        cover.forceActiveFocus(Qt.TabFocusReason)
+        tryCompare(button, "visible", true)
+        for (const key of [Qt.Key_Space, Qt.Key_Return, Qt.Key_Menu]) {
+            keyClick(key)
+            tryVerify(() => place.item !== null && place.item.opened)
+            keyClick(Qt.Key_Escape)
+            tryCompare(place.item, "visible", false)
+            tryCompare(cover, "activeFocus", true, 1000, "the menu gives the keyboard back")
+        }
+        keyClick(Qt.Key_Tab)
+        tryCompare(cover, "activeFocus", false)
+        keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
+        tryCompare(cover, "activeFocus", true, 1000, "Tab walks through it")
+        cover.focus = false
+        tryCompare(button, "visible", false)
     }
 
     // White over the cover's darkened field; on the dynamic background the

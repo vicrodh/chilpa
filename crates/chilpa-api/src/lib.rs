@@ -38,6 +38,7 @@ pub use tracks_view::{group_of, reload_withdraws_ready, section_at, FoundTracks,
 mod queries;
 pub use queries::QueryWorker;
 mod chosen_artwork;
+pub use chosen_artwork::{cover_maker, cover_palettes, finish_cover, CoverOf, CoverSubject};
 mod covers;
 mod folders;
 mod hotkeys;

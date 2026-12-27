@@ -98,12 +98,12 @@ fn the_edit_dialog_sends_name_and_description_to_the_server_and_files_it_here() 
     let (mut api, id, _, _, _) = with_a_server_playlist();
     let folder = api.create_playlist_folder("Servers", "accent").unwrap();
     // Only the folder changed: it is the library's own, and nothing goes out.
-    assert!(api.update_playlist(id, "Road Trip", "", None, &[], Some(folder)));
+    assert!(api.update_playlist(id, "Road Trip", "", &[], Some(folder)));
     assert_eq!(api.playlist(id).unwrap().folder_id, Some(folder));
     assert!(api.now_playing().error.is_empty(), "{}", api.now_playing().error);
     // A new name goes to the server's door, which is closed here: nothing
     // changes in the library before the server answers.
-    assert!(!api.update_playlist(id, "Night drive", "For the night", None, &[], Some(folder)));
+    assert!(!api.update_playlist(id, "Night drive", "For the night", &[], Some(folder)));
     let kept = api.playlist(id).unwrap();
     assert_eq!((kept.name.as_str(), kept.description.as_str()), ("Road Trip", ""));
     assert!(!api.now_playing().error.is_empty(), "the window is told why");
@@ -181,7 +181,7 @@ fn a_playlist_waiting_here_is_renamed_and_deleted_here_even_in_a_first_sync() {
     api.rename_playlist(id, "Night drive");
     assert_eq!(api.now_playing().error, "", "renamed here, not held");
     assert_eq!(api.playlist(id).unwrap().name, "Night drive");
-    assert_eq!(api.update_playlist(id, "Night drive", "Home late", None, &[], None), true);
+    assert_eq!(api.update_playlist(id, "Night drive", "Home late", &[], None), true);
     assert_eq!(api.playlist(id).unwrap().description, "Home late");
     api.delete_playlist(id);
     assert_eq!(api.now_playing().error, "");

@@ -573,6 +573,9 @@ msgstr ""
 msgid "Album contains"
 msgstr "アルバム名に含む"
 
+msgid "Album cover, discs and artist"
+msgstr "アルバムのカバー、ディスク、アーティスト"
+
 msgid "Album gain"
 msgstr "アルバムゲイン"
 
@@ -1338,6 +1341,9 @@ msgstr "境界線"
 msgid "Both"
 msgstr ""
 
+msgid "Bottom"
+msgstr "下"
+
 msgid "Bring back"
 msgstr "戻す"
 
@@ -1530,6 +1536,9 @@ msgstr "チェレスタ"
 
 msgid "Cello"
 msgstr "チェロ"
+
+msgid "Center"
+msgstr "中央"
 
 msgid "Chaconne"
 msgstr "シャコンヌ"
@@ -1852,9 +1861,6 @@ msgstr "合唱指揮"
 msgid "Choirs"
 msgstr "合唱団"
 
-msgid "Choose"
-msgstr "選択"
-
 msgid "Choose DSP on or bypass."
 msgstr "DSPのオンまたはバイパスを選択してください。"
 
@@ -2017,6 +2023,9 @@ msgstr ""
 msgid "Choose fewer offline files for this action."
 msgstr "この操作では選択するオフラインファイルを減らしてください。"
 
+msgid "Choose file"
+msgstr "ファイルを選択"
+
 msgid "Choose files from the current metadata selection."
 msgstr ""
 
@@ -2040,9 +2049,6 @@ msgstr "画像を選択…"
 
 msgid "Choose playlist"
 msgstr "プレイリストを選択"
-
-msgid "Choose playlist artwork"
-msgstr "プレイリストのアートワークを選択"
 
 msgid "Choose playlist file"
 msgstr "プレイリストファイルを選択"
@@ -2275,11 +2281,20 @@ msgstr "カラー"
 msgid "Color by group"
 msgstr "グループで色分け"
 
+msgid "Color finish"
+msgstr "色の仕上げ"
+
 msgid "Color group"
 msgstr ""
 
 msgid "Colors"
 msgstr "色"
+
+msgid "Colors {}"
+msgstr "配色 {}"
+
+msgid "Colors, from the covers"
+msgstr "カバーから取った配色"
 
 msgid "Columns"
 msgstr "列"
@@ -2599,14 +2614,26 @@ msgstr "国"
 msgid "Counts as a play at"
 msgstr "再生回数に数える位置"
 
+msgid "Cover"
+msgstr "カバー"
+
 msgid "Cover collage"
 msgstr "カバーコラージュ"
 
 msgid "Coverflow"
 msgstr "カバーフロー"
 
+msgid "Covers in this playlist"
+msgstr "このプレイリストのカバー"
+
 msgid "Create & Add"
 msgstr "作成して追加"
+
+msgid "Create cover"
+msgstr "カバーを作成"
+
+msgid "Create cover…"
+msgstr "カバーを作成…"
 
 msgid "Create graphic EQ"
 msgstr "グラフィックEQを作成"
@@ -2661,9 +2688,6 @@ msgstr "カスタム画像"
 
 msgid "Custom Python executable"
 msgstr ""
-
-msgid "Custom image"
-msgstr "カスタム画像"
 
 msgid "Customize"
 msgstr "カスタマイズ"
@@ -3214,6 +3238,9 @@ msgstr "ドライバーへの問い合わせ。再生は未テストです"
 msgid "Duet"
 msgstr "二重奏曲"
 
+msgid "Duotone"
+msgstr "ダブルトーン"
+
 msgid "Duplicate"
 msgstr "重複"
 
@@ -3276,6 +3303,12 @@ msgstr "テキストで編集"
 
 msgid "Edit biography…"
 msgstr "バイオグラフィーを編集…"
+
+msgid "Edit cover"
+msgstr "カバーを編集"
+
+msgid "Edit cover…"
+msgstr "カバーを編集…"
 
 msgid "Edit folder"
 msgstr "フォルダーを編集"
@@ -3535,6 +3568,9 @@ msgstr "結成"
 msgid "FOUNDED IN"
 msgstr "結成地"
 
+msgid "Faded"
+msgstr "色あせ"
+
 msgid "Failed"
 msgstr "失敗"
 
@@ -3573,6 +3609,9 @@ msgstr "アーティストの表示設定の変更に失敗しました"
 
 msgid "Failed to update genre visibility"
 msgstr "ジャンルの表示設定の変更に失敗しました"
+
+msgid "Fan"
+msgstr "扇形"
 
 msgid "Fantasia"
 msgstr "幻想曲"
@@ -5018,6 +5057,12 @@ msgstr "最新リリース"
 msgid "Latest run"
 msgstr "直近の実行"
 
+msgid "Layout"
+msgstr "レイアウト"
+
+msgid "Lead"
+msgstr "メイン"
+
 msgid "Least first"
 msgstr "少ない順"
 
@@ -5029,6 +5074,9 @@ msgstr "タグを除外"
 
 msgid "Leave one empty for an open end. Both ends included."
 msgstr "片方を空にすると上限・下限なし。両端を含みます。"
+
+msgid "Leave this cover out"
+msgstr "このカバーを使わない"
 
 msgid "Leave view"
 msgstr "ビューを閉じる"
@@ -5450,6 +5498,9 @@ msgstr "先に :loop a で開始点を指定してください。"
 msgid "Mark works and credits"
 msgstr "作品とクレジットを選択"
 
+msgid "Marker"
+msgstr "マーカー"
+
 msgid "Mass"
 msgstr "ミサ曲"
 
@@ -5587,6 +5638,9 @@ msgstr "近代"
 
 msgid "Mon"
 msgstr "月"
+
+msgid "Mono"
+msgstr "モノクロ"
 
 msgid "Mono dark"
 msgstr "モノ・ダーク"
@@ -6848,6 +6902,9 @@ msgstr "取り込み元"
 msgid "Origin: {}"
 msgstr "取り込み元: {}"
 
+msgid "Original"
+msgstr "オリジナル"
+
 msgid "Original audio"
 msgstr "元のオーディオ"
 
@@ -7096,6 +7153,9 @@ msgstr "PipeWireのグラフは{} Hzでしか動作しないため、{} Hzはリ
 
 msgid "PipeWire's own socket, which Chilpa plays through, cannot be reached from here; inside a Flatpak, allow it with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "Chilpaが再生に使うPipeWire自身のソケットに、ここからは接続できません。Flatpak内では次のコマンドで許可してください: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
+
+msgid "Plain"
+msgstr "シンプル"
 
 msgid "Plain seek bar"
 msgstr "シンプルなシークバー"
@@ -7347,6 +7407,9 @@ msgstr "位置"
 msgid "Position in Streaming"
 msgstr "ストリーミングでの位置"
 
+msgid "Poster"
+msgstr "ポスター"
+
 msgid "Pre-gain"
 msgstr ""
 
@@ -7418,6 +7481,9 @@ msgstr "前へ"
 
 msgid "Previous Track"
 msgstr "前のトラック"
+
+msgid "Previous cover"
+msgstr "前のカバー"
 
 msgid "Previous month"
 msgstr "前の月"
@@ -8814,6 +8880,9 @@ msgstr "9月"
 msgid "Serenade"
 msgstr "セレナード"
 
+msgid "Serif"
+msgstr "セリフ"
+
 msgid "Server"
 msgstr "サーバー"
 
@@ -9418,6 +9487,9 @@ msgstr "ストリームアドレス"
 msgid "Streaming"
 msgstr "ストリーミング"
 
+msgid "Strips"
+msgstr "ストライプ"
+
 msgid "Strong"
 msgstr "強"
 
@@ -9777,6 +9849,9 @@ msgstr "コピーを戻せませんでした: {}"
 
 msgid "The copy from before the update is at {}."
 msgstr "更新前のコピーは {} にあります。"
+
+msgid "The cover could not be saved. Please try again."
+msgstr "カバーを保存できませんでした。もう一度お試しください。"
 
 msgid "The current track has no such destination."
 msgstr "現在のトラックにはそのような移動先がありません。"
@@ -10929,6 +11004,9 @@ msgstr "タイトル"
 msgid "Title contains"
 msgstr "曲名に含む"
 
+msgid "Title only"
+msgstr "タイトルのみ"
+
 msgid "To"
 msgstr "終了"
 
@@ -10994,6 +11072,9 @@ msgstr ""
 
 msgid "Tools"
 msgstr "ツール"
+
+msgid "Top"
+msgstr "上"
 
 msgid "Top album"
 msgstr "トップアルバム"
@@ -11453,6 +11534,9 @@ msgstr "トークンを使う"
 msgid "Use at most 64 DSP filters."
 msgstr ""
 
+msgid "Use cover"
+msgstr "カバーを使う"
+
 msgid "Use current colors"
 msgstr "現在の色を使用"
 
@@ -11482,6 +11566,9 @@ msgstr "プレイリストアイコンまたはカバーのコラージュを使
 
 msgid "Use the system language or choose a language."
 msgstr "システムの言語を使うか、言語を選びます。"
+
+msgid "Use this cover"
+msgstr "このカバーを使う"
 
 msgid "Use this output"
 msgstr "この出力を使用"
@@ -11624,6 +11711,9 @@ msgstr[0] "{}の復帰を待っています…（{}トラックを読み取り�
 
 msgid "Waiting in the offline queue"
 msgstr "オフラインの順番待ち"
+
+msgid "Wall"
+msgstr "ウォール"
 
 msgid "Wallpaper"
 msgstr "壁紙"
@@ -11768,6 +11858,9 @@ msgstr "費用の負担"
 
 msgid "Who the records are credited to"
 msgstr "アルバムのクレジット先"
+
+msgid "Wide"
+msgstr "ワイド"
 
 msgid "Wikipedia has no article for this artist."
 msgstr "このアーティストの記事は Wikipedia にありません。"
@@ -14116,6 +14209,9 @@ msgstr "{} / {}トラックがこのリリースに一致します"
 
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
 msgstr "{} / {}トラックを並び順で対応付けました。リリース側の番号が異なります。適用する前にタイトルを確認してください。"
+
+msgid "{} of {} used"
+msgstr "{} / {} 使用中"
 
 msgid "{} part"
 msgid_plural "{} parts"

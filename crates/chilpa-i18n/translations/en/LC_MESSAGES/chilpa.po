@@ -575,6 +575,9 @@ msgstr ""
 msgid "Album contains"
 msgstr ""
 
+msgid "Album cover, discs and artist"
+msgstr ""
+
 msgid "Album gain"
 msgstr ""
 
@@ -1340,6 +1343,9 @@ msgstr ""
 msgid "Both"
 msgstr ""
 
+msgid "Bottom"
+msgstr ""
+
 msgid "Bring back"
 msgstr ""
 
@@ -1532,6 +1538,9 @@ msgid "Celesta"
 msgstr ""
 
 msgid "Cello"
+msgstr ""
+
+msgid "Center"
 msgstr ""
 
 msgid "Chaconne"
@@ -1855,9 +1864,6 @@ msgstr ""
 msgid "Choirs"
 msgstr ""
 
-msgid "Choose"
-msgstr ""
-
 msgid "Choose DSP on or bypass."
 msgstr ""
 
@@ -2020,6 +2026,9 @@ msgstr ""
 msgid "Choose fewer offline files for this action."
 msgstr "Choose fewer offline files for this action."
 
+msgid "Choose file"
+msgstr ""
+
 msgid "Choose files from the current metadata selection."
 msgstr ""
 
@@ -2042,9 +2051,6 @@ msgid "Choose picture…"
 msgstr ""
 
 msgid "Choose playlist"
-msgstr ""
-
-msgid "Choose playlist artwork"
 msgstr ""
 
 msgid "Choose playlist file"
@@ -2278,10 +2284,19 @@ msgstr ""
 msgid "Color by group"
 msgstr ""
 
+msgid "Color finish"
+msgstr ""
+
 msgid "Color group"
 msgstr ""
 
 msgid "Colors"
+msgstr ""
+
+msgid "Colors {}"
+msgstr ""
+
+msgid "Colors, from the covers"
 msgstr ""
 
 msgid "Columns"
@@ -2602,13 +2617,25 @@ msgstr "Country"
 msgid "Counts as a play at"
 msgstr ""
 
+msgid "Cover"
+msgstr ""
+
 msgid "Cover collage"
 msgstr ""
 
 msgid "Coverflow"
 msgstr ""
 
+msgid "Covers in this playlist"
+msgstr ""
+
 msgid "Create & Add"
+msgstr ""
+
+msgid "Create cover"
+msgstr ""
+
+msgid "Create cover…"
 msgstr ""
 
 msgid "Create graphic EQ"
@@ -2663,9 +2690,6 @@ msgid "Custom Image"
 msgstr ""
 
 msgid "Custom Python executable"
-msgstr ""
-
-msgid "Custom image"
 msgstr ""
 
 msgid "Customize"
@@ -3217,6 +3241,9 @@ msgstr ""
 msgid "Duet"
 msgstr ""
 
+msgid "Duotone"
+msgstr ""
+
 msgid "Duplicate"
 msgstr ""
 
@@ -3278,6 +3305,12 @@ msgid "Edit as text"
 msgstr ""
 
 msgid "Edit biography…"
+msgstr ""
+
+msgid "Edit cover"
+msgstr ""
+
+msgid "Edit cover…"
 msgstr ""
 
 msgid "Edit folder"
@@ -3538,6 +3571,9 @@ msgstr ""
 msgid "FOUNDED IN"
 msgstr ""
 
+msgid "Faded"
+msgstr ""
+
 msgid "Failed"
 msgstr ""
 
@@ -3575,6 +3611,9 @@ msgid "Failed to update artist visibility"
 msgstr ""
 
 msgid "Failed to update genre visibility"
+msgstr ""
+
+msgid "Fan"
 msgstr ""
 
 msgid "Fantasia"
@@ -5028,6 +5067,12 @@ msgstr ""
 msgid "Latest run"
 msgstr ""
 
+msgid "Layout"
+msgstr ""
+
+msgid "Lead"
+msgstr ""
+
 msgid "Least first"
 msgstr ""
 
@@ -5038,6 +5083,9 @@ msgid "Leave a tag out"
 msgstr ""
 
 msgid "Leave one empty for an open end. Both ends included."
+msgstr ""
+
+msgid "Leave this cover out"
 msgstr ""
 
 msgid "Leave view"
@@ -5460,6 +5508,9 @@ msgstr ""
 msgid "Mark works and credits"
 msgstr ""
 
+msgid "Marker"
+msgstr ""
+
 msgid "Mass"
 msgstr ""
 
@@ -5596,6 +5647,9 @@ msgid "Modern"
 msgstr ""
 
 msgid "Mon"
+msgstr ""
+
+msgid "Mono"
 msgstr ""
 
 msgid "Mono dark"
@@ -6858,6 +6912,9 @@ msgstr "Origin"
 msgid "Origin: {}"
 msgstr ""
 
+msgid "Original"
+msgstr ""
+
 msgid "Original audio"
 msgstr "Original audio"
 
@@ -7105,6 +7162,9 @@ msgid "PipeWire's graph only runs at {} Hz, so {} Hz would be resampled; add it 
 msgstr ""
 
 msgid "PipeWire's own socket, which Chilpa plays through, cannot be reached from here; inside a Flatpak, allow it with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
+msgstr ""
+
+msgid "Plain"
 msgstr ""
 
 msgid "Plain seek bar"
@@ -7358,6 +7418,9 @@ msgstr "Position"
 msgid "Position in Streaming"
 msgstr "Position in Streaming"
 
+msgid "Poster"
+msgstr ""
+
 msgid "Pre-gain"
 msgstr ""
 
@@ -7428,6 +7491,9 @@ msgid "Previous"
 msgstr ""
 
 msgid "Previous Track"
+msgstr ""
+
+msgid "Previous cover"
 msgstr ""
 
 msgid "Previous month"
@@ -8831,6 +8897,9 @@ msgstr ""
 msgid "Serenade"
 msgstr ""
 
+msgid "Serif"
+msgstr ""
+
 msgid "Server"
 msgstr ""
 
@@ -9436,6 +9505,9 @@ msgstr ""
 msgid "Streaming"
 msgstr "Streaming"
 
+msgid "Strips"
+msgstr ""
+
 msgid "Strong"
 msgstr ""
 
@@ -9797,6 +9869,9 @@ msgid "The copy could not be put back: {}"
 msgstr ""
 
 msgid "The copy from before the update is at {}."
+msgstr ""
+
+msgid "The cover could not be saved. Please try again."
 msgstr ""
 
 msgid "The current track has no such destination."
@@ -10952,6 +11027,9 @@ msgstr ""
 msgid "Title contains"
 msgstr ""
 
+msgid "Title only"
+msgstr ""
+
 msgid "To"
 msgstr ""
 
@@ -11017,6 +11095,9 @@ msgstr ""
 
 msgid "Tools"
 msgstr "Tools"
+
+msgid "Top"
+msgstr ""
 
 msgid "Top album"
 msgstr ""
@@ -11478,6 +11559,9 @@ msgstr "Use a token"
 msgid "Use at most 64 DSP filters."
 msgstr ""
 
+msgid "Use cover"
+msgstr ""
+
 msgid "Use current colors"
 msgstr ""
 
@@ -11506,6 +11590,9 @@ msgid "Use the playlist icon or a cover collage."
 msgstr ""
 
 msgid "Use the system language or choose a language."
+msgstr ""
+
+msgid "Use this cover"
 msgstr ""
 
 msgid "Use this output"
@@ -11651,6 +11738,9 @@ msgstr[1] ""
 msgid "Waiting in the offline queue"
 msgstr ""
 
+msgid "Wall"
+msgstr ""
+
 msgid "Wallpaper"
 msgstr ""
 
@@ -11793,6 +11883,9 @@ msgid "Who pays"
 msgstr ""
 
 msgid "Who the records are credited to"
+msgstr ""
+
+msgid "Wide"
 msgstr ""
 
 msgid "Wikipedia has no article for this artist."
@@ -14188,6 +14281,9 @@ msgid "{} of {} tracks match this release"
 msgstr ""
 
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
+msgstr ""
+
+msgid "{} of {} used"
 msgstr ""
 
 msgid "{} part"

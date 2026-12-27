@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import app.chilpa
+import app.chilpa.cover.maker
 import "../../qml/Components"
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Components"
 
@@ -36,8 +37,29 @@ TestCase {
         compare(field(editor).text, "Stored playlist")
         field(editor).text = "Renamed playlist"
         editor.save()
-        compare(Playlists.created, ["Renamed playlist", "Stored description", "cover.png", "night, jazz", 4, 7])
+        compare(Playlists.created, ["Renamed playlist", "Stored description", "night, jazz", 4, 7])
         tryCompare(editor, "visible", false)
+    }
+
+    // The cover changes at once, a server's playlist's too: the rest waits for Save.
+    function test_the_cover_of_one_that_is_there_changes_by_its_own_buttons() {
+        CoverMaker.calls = []
+        CoverMaker.chosen = [7]
+        editor.show(7)
+        tryCompare(editor, "opened", true)
+        waitForRendering(editor.contentItem)
+        const button = name => findChild(editor.contentItem, name)
+        compare(button("coverFieldMake").text, "Create cover")
+        mouseClick(button("coverFieldChoose"))
+        mouseClick(button("coverFieldForget"))
+        compare(CoverMaker.calls, [["choosePlaylist", 7], ["forgetPlaylist", 7]])
+        CoverMaker.made = [7]; CoverMaker.rev++
+        compare(button("coverFieldMake").text, "Edit cover")
+        mouseClick(button("coverFieldMake"))
+        compare(CoverMaker.calls[CoverMaker.calls.length - 1], ["request", "playlist", 7])
+        compare(Playlists.created, [], "nothing else was saved")
+        CoverMaker.chosen = []; CoverMaker.made = []; CoverMaker.rev++
+        compare(button("coverFieldForget").visible, false)
     }
 
     function test_folder_create_edit_and_failure_keep_the_same_geometry() {

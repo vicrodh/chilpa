@@ -24,6 +24,8 @@ members = [
     "crates/chilpa-repertoire",
     "crates/chilpa-album-details",
     "crates/chilpa-backdrops",
+    "crates/chilpa-cover-maker",
+    "crates/chilpa-kept-art",
     "crates/chilpa-label-logos",
     "crates/chilpa-portraits",
     "crates/chilpa-artist-notes",
@@ -78,6 +80,7 @@ members = [
     "crates/chilpa-qt-repertoire",
     "crates/chilpa-qt-details",
     "crates/chilpa-qt-backdrops",
+    "crates/chilpa-qt-cover-maker",
     "crates/chilpa-qt-link",
     "crates/chilpa-qt-query",
     "crates/chilpa-qt-playlists",
@@ -131,6 +134,8 @@ chilpa-album-details = { path = "crates/chilpa-album-details" }
 chilpa-portraits = { path = "crates/chilpa-portraits" }
 chilpa-artist-notes = { path = "crates/chilpa-artist-notes" }
 chilpa-backdrops = { path = "crates/chilpa-backdrops" }
+chilpa-cover-maker = { path = "crates/chilpa-cover-maker" }
+chilpa-kept-art = { path = "crates/chilpa-kept-art" }
 chilpa-label-logos = { path = "crates/chilpa-label-logos" }
 chilpa-metadata-form = { path = "crates/chilpa-metadata-form" }
 chilpa-discord = { path = "crates/chilpa-discord" }
@@ -186,6 +191,7 @@ chilpa-qt-graphics = { path = "crates/chilpa-qt-graphics" }
 chilpa-qt-repertoire = { path = "crates/chilpa-qt-repertoire" }
 chilpa-qt-details = { path = "crates/chilpa-qt-details" }
 chilpa-qt-backdrops = { path = "crates/chilpa-qt-backdrops" }
+chilpa-qt-cover-maker = { path = "crates/chilpa-qt-cover-maker" }
 chilpa-qt-link = { path = "crates/chilpa-qt-link" }
 chilpa-qt-query = { path = "crates/chilpa-qt-query" }
 chilpa-qt-playlists = { path = "crates/chilpa-qt-playlists" }
@@ -265,6 +271,8 @@ opt-level = "s"
 [profile.release.package.chilpa-qt-details]
 opt-level = "s"
 [profile.release.package.chilpa-qt-backdrops]
+opt-level = "s"
+[profile.release.package.chilpa-qt-cover-maker]
 opt-level = "s"
 [profile.release.package.chilpa-qt-link]
 opt-level = "s"

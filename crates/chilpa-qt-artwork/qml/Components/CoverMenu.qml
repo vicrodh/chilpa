@@ -20,6 +20,8 @@ Menu {
     property bool findable: false
     // What the page adds after the picture's rows: `{ text, glyph, id }`.
     property var extras: []
+    // And before them, first in the menu, in the same shape.
+    property var leads: []
     signal extra(string id)
     signal pictureAsked()
     signal find()
@@ -28,7 +30,8 @@ Menu {
     signal save()
     readonly property bool record: kind === "album"
     function offer() {
-        const rows = []
+        const added = row => ({ text: row.text, act: "extra", id: row.id, glyph: row.glyph })
+        const rows = leads.map(added)
         if (findable)
             rows.push({ text: I18n.tr("Find image", I18n.rev), act: "find", glyph: Icons.search })
         if (custom) {
@@ -44,7 +47,7 @@ Menu {
         if (showing)
             rows.push({ text: I18n.tr("Save as…", I18n.rev), act: "save", glyph: Icons.cloudDownload })
         if (extras.length > 0)
-            rows.push({ separator: true }, ...extras.map(row => ({ text: row.text, act: "extra", id: row.id, glyph: row.glyph })))
+            rows.push({ separator: true }, ...extras.map(added))
         entries = rows
     }
     // Opens where the pointer asked, with the rows of now.

@@ -28,6 +28,10 @@ Item {
     signal shuffle()
     signal selectToggle()
     signal context(real left, real top)
+    // Whether its cover can be chosen here: a right click on it, or its
+    // button, asks for the cover's menu where the pointer is.
+    property bool coverEditable: false
+    signal artworkMenu(real left, real top)
 
     readonly property color ink: contrasted ? Theme.color.backdropText : Theme.color.textSecondary
     readonly property string tone: contrasted ? "overlay" : "secondary"
@@ -40,6 +44,23 @@ Item {
         objectName: "playlistHeaderCover"
         width: Math.min(Metrics.heroArt, header.width / 3); height: width // derived: keep room for the text on narrow windows
         readonly property bool mosaic: header.covers.length > 1
+        // Tab reaches the cover, as a device's picture, and its button shows with it.
+        activeFocusOnTab: header.coverEditable
+        readonly property real radius: Metrics.radiusCard
+        Accessible.role: header.coverEditable ? Accessible.Button : Accessible.Graphic
+        Accessible.name: I18n.tr("Cover", I18n.rev)
+        Accessible.onPressAction: cover.offer()
+        Keys.onPressed: event => {
+            const asked = [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Menu].includes(event.key) || event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)
+            if (event.isAutoRepeat || !asked) return
+            cover.offer()
+            event.accepted = true
+        }
+        function offer() {
+            if (!header.coverEditable) return
+            const at = coverButton.mapToItem(header, 0, coverButton.height + Metrics.gap4)
+            header.artworkMenu(at.x, at.y)
+        }
         ArtTile { anchors.fill: parent; visible: !cover.mosaic; radius: Metrics.radiusCard; source: header.covers.length === 1 ? header.covers[0] : "" }
         Grid {
             anchors.fill: parent
@@ -56,6 +77,17 @@ Item {
                 }
             }
         }
+        HoverHandler { id: coverHover; enabled: header.coverEditable }
+        TapHandler { enabled: header.coverEditable; acceptedButtons: Qt.RightButton; onTapped: point => { const at = cover.mapToItem(header, point.position.x, point.position.y); header.artworkMenu(at.x, at.y) } }
+        IconButton {
+            id: coverButton; objectName: "playlistCoverButton"
+            anchors { right: parent.right; top: parent.top; margins: Metrics.gap8 }
+            visible: header.coverEditable && (coverHover.hovered || cover.activeFocus)
+            round: true; tone: "overlay"; glyph: Icons.pencil; tip: I18n.tr("Cover", I18n.rev)
+            onClicked: cover.offer()
+        }
+        // On its own edge: the list the header scrolls in clips what is outside.
+        FocusRing { z: 1 }
     }
     Column {
         id: body

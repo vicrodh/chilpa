@@ -22,7 +22,11 @@ pub struct StoredPlaylist {
     pub external_id: String,
     pub name: String,
     pub description: String,
+    /// The picture its source gives it. What is written back to the row is
+    /// this one, never the chosen one.
     pub artwork_path: Option<String>,
+    /// The one the listener chose, shown over it (`shown_artwork`).
+    pub chosen_artwork: Option<String>,
     pub tags: Vec<String>,
     pub track_count: usize,
     pub play_count: u64,
@@ -41,6 +45,13 @@ pub struct StoredPlaylist {
     /// A server's playlist made here and not sent yet: its server makes one
     /// only with tracks in it, and it goes there with its first ones.
     pub unsent: bool,
+}
+
+impl StoredPlaylist {
+    /// The picture it shows, if it has one of its own.
+    pub fn shown_artwork(&self) -> Option<&str> {
+        self.chosen_artwork.as_deref().or(self.artwork_path.as_deref()).filter(|path| !path.is_empty())
+    }
 }
 
 /// A folder that organises local and source-owned playlists.
@@ -306,7 +317,8 @@ impl Library {
                                 FROM playlist_tags WHERE playlist_id = p.id), ''),
                     count(pt.position), p.play_count, p.folder_id,
                     p.custom_position, p.visible_sidebar, p.writable, p.updated_at, p.last_played_at,
-                    s.kind = 'server', p.left_out, p.unsent
+                    s.kind = 'server', p.left_out, p.unsent,
+                    (SELECT path FROM playlist_artwork WHERE playlist_id = p.id)
              FROM playlists p
              JOIN sources s ON s.id = p.source_id
              LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
@@ -336,6 +348,7 @@ impl Library {
                 server: r.get::<_, i64>(18)? != 0,
                 left_out: r.get::<_, i64>(19)? as usize,
                 unsent: r.get::<_, i64>(20)? != 0,
+                chosen_artwork: r.get(21)?,
             })
         })?;
         rows.collect()

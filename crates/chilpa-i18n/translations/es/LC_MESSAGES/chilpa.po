@@ -575,6 +575,9 @@ msgstr ""
 msgid "Album contains"
 msgstr "El disco contiene"
 
+msgid "Album cover, discs and artist"
+msgstr "Carátula del álbum, discos y artista"
+
 msgid "Album gain"
 msgstr "Ganancia del álbum"
 
@@ -1340,6 +1343,9 @@ msgstr "Borde"
 msgid "Both"
 msgstr "Ambos"
 
+msgid "Bottom"
+msgstr "Abajo"
+
 msgid "Bring back"
 msgstr "Recuperar"
 
@@ -1533,6 +1539,9 @@ msgstr "Celesta"
 
 msgid "Cello"
 msgstr "Violonchelo"
+
+msgid "Center"
+msgstr "Centro"
 
 msgid "Chaconne"
 msgstr "Chacona"
@@ -1855,9 +1864,6 @@ msgstr "Director de coro"
 msgid "Choirs"
 msgstr "Coros"
 
-msgid "Choose"
-msgstr "Elegir"
-
 msgid "Choose DSP on or bypass."
 msgstr "Elige entre activar el DSP o dejarlo en bypass."
 
@@ -2020,6 +2026,9 @@ msgstr "Elegir ejecutable…"
 msgid "Choose fewer offline files for this action."
 msgstr "Selecciona menos archivos sin conexión para esta acción."
 
+msgid "Choose file"
+msgstr "Elegir archivo"
+
 msgid "Choose files from the current metadata selection."
 msgstr "Elige archivos de la selección de metadata actual."
 
@@ -2043,9 +2052,6 @@ msgstr "Elegir imagen…"
 
 msgid "Choose playlist"
 msgstr "Elige una playlist"
-
-msgid "Choose playlist artwork"
-msgstr "Elegir imagen de la playlist"
 
 msgid "Choose playlist file"
 msgstr "Elegir archivo de playlist"
@@ -2278,11 +2284,20 @@ msgstr "Color"
 msgid "Color by group"
 msgstr "Color por grupo"
 
+msgid "Color finish"
+msgstr "Acabado de color"
+
 msgid "Color group"
 msgstr "Grupo de color"
 
 msgid "Colors"
 msgstr "Colores"
+
+msgid "Colors {}"
+msgstr "Colores {}"
+
+msgid "Colors, from the covers"
+msgstr "Colores, tomados de las carátulas"
 
 msgid "Columns"
 msgstr "Columnas"
@@ -2602,14 +2617,26 @@ msgstr "País"
 msgid "Counts as a play at"
 msgstr "Cuenta como reproducción al"
 
+msgid "Cover"
+msgstr "Carátula"
+
 msgid "Cover collage"
 msgstr "Collage de portadas"
 
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Covers in this playlist"
+msgstr "Carátulas de esta playlist"
+
 msgid "Create & Add"
 msgstr "Crear y agregar"
+
+msgid "Create cover"
+msgstr "Crear carátula"
+
+msgid "Create cover…"
+msgstr "Crear carátula…"
 
 msgid "Create graphic EQ"
 msgstr "Crear EQ gráfico"
@@ -2664,9 +2691,6 @@ msgstr "Imagen personalizada"
 
 msgid "Custom Python executable"
 msgstr "Ejecutable de Python personalizado"
-
-msgid "Custom image"
-msgstr "Imagen personalizada"
 
 msgid "Customize"
 msgstr "Personalizar"
@@ -3217,6 +3241,9 @@ msgstr "Consulta al driver; no se ha probado la reproducción"
 msgid "Duet"
 msgstr "Dueto"
 
+msgid "Duotone"
+msgstr "Duotono"
+
 msgid "Duplicate"
 msgstr "Duplicado"
 
@@ -3279,6 +3306,12 @@ msgstr "Editar como texto"
 
 msgid "Edit biography…"
 msgstr "Editar biografía…"
+
+msgid "Edit cover"
+msgstr "Editar carátula"
+
+msgid "Edit cover…"
+msgstr "Editar carátula…"
 
 msgid "Edit folder"
 msgstr "Editar folder"
@@ -3538,6 +3571,9 @@ msgstr "SE FORMÓ"
 msgid "FOUNDED IN"
 msgstr "SE FORMÓ EN"
 
+msgid "Faded"
+msgstr "Deslavado"
+
 msgid "Failed"
 msgstr "Falló"
 
@@ -3576,6 +3612,9 @@ msgstr "No se pudo cambiar la visibilidad del artista"
 
 msgid "Failed to update genre visibility"
 msgstr "No se pudo cambiar la visibilidad del género"
+
+msgid "Fan"
+msgstr "Abanico"
 
 msgid "Fantasia"
 msgstr "Fantasía"
@@ -5028,6 +5067,12 @@ msgstr "Último lanzamiento"
 msgid "Latest run"
 msgstr "Última sesión"
 
+msgid "Layout"
+msgstr "Diseño"
+
+msgid "Lead"
+msgstr "Principal"
+
 msgid "Least first"
 msgstr "De menos a más"
 
@@ -5039,6 +5084,9 @@ msgstr "Dejar fuera una etiqueta"
 
 msgid "Leave one empty for an open end. Both ends included."
 msgstr "Deja uno vacío para un extremo abierto. Ambos extremos cuentan."
+
+msgid "Leave this cover out"
+msgstr "Dejar fuera esta carátula"
 
 msgid "Leave view"
 msgstr "Salir de la vista"
@@ -5460,6 +5508,9 @@ msgstr "Marca primero el inicio con :loop a."
 msgid "Mark works and credits"
 msgstr "Marcar obras y créditos"
 
+msgid "Marker"
+msgstr "Marcador"
+
 msgid "Mass"
 msgstr "Misa"
 
@@ -5597,6 +5648,9 @@ msgstr "Moderno"
 
 msgid "Mon"
 msgstr "lun"
+
+msgid "Mono"
+msgstr "Monocromo"
 
 msgid "Mono dark"
 msgstr "Mono oscuro"
@@ -6858,6 +6912,9 @@ msgstr "Origen"
 msgid "Origin: {}"
 msgstr "Origen: {}"
 
+msgid "Original"
+msgstr "Original"
+
 msgid "Original audio"
 msgstr "Audio original"
 
@@ -7106,6 +7163,9 @@ msgstr "el grafo de PipeWire solo corre a {} Hz, así que {} Hz se remuestrearí
 
 msgid "PipeWire's own socket, which Chilpa plays through, cannot be reached from here; inside a Flatpak, allow it with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "desde aquí no se llega al socket propio de PipeWire, por el que reproduce Chilpa; dentro de un Flatpak, permítelo con: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
+
+msgid "Plain"
+msgstr "Sencilla"
 
 msgid "Plain seek bar"
 msgstr "Barra de avance simple"
@@ -7358,6 +7418,9 @@ msgstr "Posición"
 msgid "Position in Streaming"
 msgstr "Posición en Streaming"
 
+msgid "Poster"
+msgstr "Póster"
+
 msgid "Pre-gain"
 msgstr "Ganancia previa"
 
@@ -7429,6 +7492,9 @@ msgstr "Anterior"
 
 msgid "Previous Track"
 msgstr "Pista anterior"
+
+msgid "Previous cover"
+msgstr "Carátula anterior"
 
 msgid "Previous month"
 msgstr "Mes anterior"
@@ -8831,6 +8897,9 @@ msgstr "septiembre"
 msgid "Serenade"
 msgstr "Serenata"
 
+msgid "Serif"
+msgstr "Serif"
+
 msgid "Server"
 msgstr "Servidor"
 
@@ -9436,6 +9505,9 @@ msgstr "Dirección de stream"
 msgid "Streaming"
 msgstr "Streaming"
 
+msgid "Strips"
+msgstr "Franjas"
+
 msgid "Strong"
 msgstr "Fuerte"
 
@@ -9798,6 +9870,9 @@ msgstr "No se pudo restaurar la copia: {}"
 
 msgid "The copy from before the update is at {}."
 msgstr "La copia de antes de la actualización está en {}."
+
+msgid "The cover could not be saved. Please try again."
+msgstr "No se pudo guardar la carátula. Inténtalo de nuevo."
 
 msgid "The current track has no such destination."
 msgstr "No hay una pista actual con ese destino."
@@ -10952,6 +11027,9 @@ msgstr "Título"
 msgid "Title contains"
 msgstr "El título contiene"
 
+msgid "Title only"
+msgstr "Solo título"
+
 msgid "To"
 msgstr "Hasta"
 
@@ -11017,6 +11095,9 @@ msgstr "Se alcanzó el límite de salidas con conversión a estéreo guardada. O
 
 msgid "Tools"
 msgstr "Herramientas"
+
+msgid "Top"
+msgstr "Arriba"
 
 msgid "Top album"
 msgstr "Álbum principal"
@@ -11478,6 +11559,9 @@ msgstr "Usar un token"
 msgid "Use at most 64 DSP filters."
 msgstr "Usa hasta 64 filtros DSP."
 
+msgid "Use cover"
+msgstr "Usar carátula"
+
 msgid "Use current colors"
 msgstr "Usar los colores actuales"
 
@@ -11507,6 +11591,9 @@ msgstr "Usa el icono de playlist o un collage de portadas."
 
 msgid "Use the system language or choose a language."
 msgstr "Usa el idioma del sistema o elige uno."
+
+msgid "Use this cover"
+msgstr "Usar esta carátula"
 
 msgid "Use this output"
 msgstr "Usar esta salida"
@@ -11651,6 +11738,9 @@ msgstr[1] "Esperando a que {} vuelva… ({} pistas leídas)"
 msgid "Waiting in the offline queue"
 msgstr "Esperando en la cola de música sin conexión"
 
+msgid "Wall"
+msgstr "Mural"
+
 msgid "Wallpaper"
 msgstr "Fondo de pantalla"
 
@@ -11794,6 +11884,9 @@ msgstr "Quién paga"
 
 msgid "Who the records are credited to"
 msgstr "A quién se acreditan los discos"
+
+msgid "Wide"
+msgstr "Ancha"
 
 msgid "Wikipedia has no article for this artist."
 msgstr "Wikipedia no tiene artículo de este artista."
@@ -14189,6 +14282,9 @@ msgstr "{} de {} pistas coinciden con este release"
 
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
 msgstr "{} de {} pistas se emparejaron por su orden: el release las numera distinto. Revisa los títulos antes de aplicar."
+
+msgid "{} of {} used"
+msgstr "{} de {} en uso"
 
 msgid "{} part"
 msgid_plural "{} parts"

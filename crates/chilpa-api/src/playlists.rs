@@ -59,12 +59,13 @@ pub(crate) fn playlist_of(p: chilpa_library::StoredPlaylist) -> Playlist {
     } else {
         p.provider.clone()
     };
+    let artwork_path = p.shown_artwork().unwrap_or_default().to_string();
     Playlist {
         id: p.id,
         source_id: p.source_id,
         name: p.name,
         description: p.description,
-        artwork_path: p.artwork_path.unwrap_or_default(),
+        artwork_path,
         covers: Vec::new(),
         tags: p.tags,
         provider: if p.source_label.is_empty() { p.provider.clone() } else { p.source_label },
@@ -330,16 +331,24 @@ impl Chilpa {
         let lib = self.library()?;
         let source = lib.source_id("local", "default").ok()?;
         let entries: Vec<chilpa_library::PlaylistEntry> = paths.iter().map(|r| entry_of(lib, source, r)).collect();
+        let picture = edit.artwork_path.clone();
         let edit = chilpa_library::PlaylistEdit {
             name: name.to_string(),
             description: edit.description.trim().to_string(),
-            artwork_path: edit.artwork_path.clone().filter(|path| !path.is_empty()),
+            artwork_path: None,
             tags: edit.tags.clone(),
             folder_id: edit.folder_id.filter(|id| *id > 0),
         };
         let id = lib.create_playlist_with(source, &edit).ok()?;
         lib.set_playlist_entries(id, &entries).ok()?;
+        self.give_picture(id, picture.as_deref());
         Some(id)
+    }
+
+    /// A new playlist's picture, as one chosen for it. One that cannot be
+    /// read is said in the toast, and the playlist is made all the same.
+    fn give_picture(&mut self, id: i64, picked: Option<&str>) {
+        if let Some(picked) = picked.filter(|path| !path.is_empty()) { self.choose_playlist_art(id, Some(std::path::Path::new(picked))); }
     }
 
     /// Starts a saved list playing.
@@ -378,7 +387,9 @@ impl Chilpa {
         }
         let lib = self.library()?;
         let source = lib.source_id("local", "default").ok()?;
-        lib.create_playlist_with(source, &chilpa_library::PlaylistEdit { name: name.to_string(), description: description.trim().to_string(), artwork_path: artwork_path.filter(|path| !path.is_empty()).map(str::to_string), tags: tags.to_vec(), folder_id }).ok()
+        let id = lib.create_playlist_with(source, &chilpa_library::PlaylistEdit { name: name.to_string(), description: description.trim().to_string(), artwork_path: None, tags: tags.to_vec(), folder_id }).ok()?;
+        self.give_picture(id, artwork_path);
+        Some(id)
     }
 
     /// Adds files to the end of a list, leaving out what it already
@@ -630,7 +641,9 @@ impl Chilpa {
             return;
         }
         if let Some(lib) = self.library() {
+            let chosen = lib.playlist_artwork(playlist_id).ok().flatten();
             let _ = lib.delete_playlist(playlist_id);
+            if let Some(chosen) = chosen { crate::chosen_artwork::let_go(lib, &chosen); }
         }
         self.refresh_playlist_roots(playlist_id);
     }
@@ -664,8 +677,8 @@ impl Chilpa {
     /// Changes a local playlist's metadata. Source-owned metadata belongs to
     /// its source and is therefore left alone; a server's name and
     /// description go to the server, and its folder here stays the
-    /// library's own.
-    pub fn update_playlist(&mut self, playlist_id: i64, name: &str, description: &str, artwork_path: Option<&str>, tags: &[String], folder_id: Option<i64>) -> bool {
+    /// library's own. Its cover is `choose_playlist_art`'s.
+    pub fn update_playlist(&mut self, playlist_id: i64, name: &str, description: &str, tags: &[String], folder_id: Option<i64>) -> bool {
         if let Some(sent) = self.edit_server_playlist(playlist_id, name, description, folder_id) {
             return sent;
         }
@@ -675,8 +688,12 @@ impl Chilpa {
         if !playlist.mixed || name.trim().is_empty() {
             return false;
         }
-        self.library()
-            .is_some_and(|lib| lib.update_playlist(playlist_id, &chilpa_library::PlaylistEdit { name: name.trim().to_string(), description: description.trim().to_string(), artwork_path: artwork_path.filter(|path| !path.is_empty()).map(str::to_string), tags: tags.to_vec(), folder_id }).is_ok())
+        self.library().is_some_and(|lib| {
+            // The row's own picture stays as it is: the one shown may be the chosen one.
+            let artwork_path = lib.playlists().ok().and_then(|all| all.into_iter().find(|p| p.id == playlist_id)).and_then(|p| p.artwork_path);
+            let edit = chilpa_library::PlaylistEdit { name: name.trim().to_string(), description: description.trim().to_string(), artwork_path, tags: tags.to_vec(), folder_id };
+            lib.update_playlist(playlist_id, &edit).is_ok()
+        })
     }
 
     pub fn playlist_folders(&mut self) -> Vec<PlaylistFolder> {

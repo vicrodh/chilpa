@@ -102,7 +102,7 @@ impl Drop for Asked {
 impl Host for Chilpa {
     fn library(&mut self) -> Option<&chilpa_library::Library> { Chilpa::library(self) }
     fn keep_cover(&mut self, picked: &Path) -> Result<String, String> { chosen_artwork::keep(picked, &chosen_artwork::folder()) }
-    fn release_cover(&mut self, path: &str) { self.release_art(path); }
+    fn release_cover(&mut self, path: &str) { if let Some(lib) = self.library() { chosen_artwork::let_go(lib, path); } }
 }
 
 impl Chilpa {

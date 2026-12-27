@@ -124,7 +124,7 @@ PageTransition {
     // The one add-to-playlist picker; the menus only ask for it.
     PlaylistGive { anchors.fill: parent }
     AnalysisOffer {}
-    // The one tag editor and the one of smart playlists; the menus only ask for them.
+    // The one tag editor, the one of smart playlists and the one of covers; the menus only ask for them.
     TagEditorHost {}
-    Loader { source: "qrc:/qt/qml/app/chilpa/smart/lists/qml/Patterns/SmartListsHost.qml" }
+    Repeater { model: ["smart/lists/qml/Patterns/SmartListsHost.qml", "cover/maker/qml/Patterns/CoverMakerHost.qml"]; Loader { required property string modelData; source: "qrc:/qt/qml/app/chilpa/" + modelData } }
 }

@@ -235,7 +235,7 @@ impl Chilpa {
             row.provider = name;
             row.name = card.title;
             row.description = card.description;
-            row.artwork_path = card.art;
+            row.artwork_path = self.catalog.chosen_art_reference(&row.source, &card.identity).unwrap_or(card.art);
             row.track_count = card.track_count;
             row.updated_at = card.updated_at.unwrap_or(row.updated_at);
             row.writable = writable;

@@ -25,6 +25,9 @@ use crate::text::{encode, id, string};
 /// start to refuse.
 const LONGEST: usize = 8_000;
 
+/// The most playlists of one name read to find the one just made.
+const ALIKE: usize = 4;
+
 /// What an error code means for a playlist: 50 is "not yours to change",
 /// 70 "not there".
 fn playlist_error(error: &Value) -> Failure {
@@ -105,16 +108,32 @@ pub fn playlist_tracks(net: &dyn Net, server: &Server, key: &Credential, playlis
     Ok(tracks)
 }
 
+/// The id of a playlist just made on a server that did not say it: the one
+/// of that name with those tracks. Two alike cannot be told apart.
+fn just_made(net: &dyn Net, server: &Server, key: &Credential, name: &str, tracks: &[String]) -> Option<String> {
+    let listed = playlists(net, server, key, "").ok()?;
+    let named: Vec<Playlist> = listed.found.into_iter().filter(|p| p.name == name).take(ALIKE + 1).collect();
+    if named.len() > ALIKE {
+        return None;
+    }
+    let mut same = named.into_iter().filter(|p| {
+        playlist_tracks(net, server, key, &p.id).is_ok_and(|read| read.entries.iter().map(|entry| &entry.id).eq(tracks))
+    });
+    let one = same.next()?;
+    same.next().is_none().then_some(one.id)
+}
+
 /// Asks the server for one change of `playlist`, read just before as
-/// `as_read`. Returns the id of a playlist it created, when it says it:
-/// before 1.14 the answer carries nothing.
+/// `as_read`. Returns the id of a playlist it created. Before 1.14 the
+/// answer carries nothing, and it is looked for among the server's.
 pub fn change_playlist(net: &dyn Net, server: &Server, key: &Credential, playlist: &str, as_read: &PlaylistTracks, change: &Change) -> Result<Option<String>, Failure> {
     let ask = |endpoint: &str, params: String| send(net, request(server, key, endpoint, &params)?, playlist_error);
     let list = format!("&playlistId={}", encode(playlist));
     match change {
         Change::Create { name, tracks } => {
             let made = ask("createPlaylist", format!("&name={}{}", encode(name), each("songId", tracks)))?;
-            return Ok(made.get("playlist").and_then(|p| id(p, "id")));
+            let said = made.get("playlist").and_then(|p| id(p, "id"));
+            return Ok(said.or_else(|| just_made(net, server, key, name, tracks)));
         }
         Change::Edit { name, description } => {
             let name = name.as_deref().map(|name| format!("&name={}", encode(name))).unwrap_or_default();

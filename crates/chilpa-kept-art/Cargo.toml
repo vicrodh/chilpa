@@ -1,0 +1,19 @@
+[package]
+name = "chilpa-kept-art"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Why an image was not kept, as the listener reads it.
+chilpa-i18n.workspace = true
+# Which choice names which file, and the recipe of a cover made here.
+chilpa-library.workspace = true
+chilpa-cover-maker.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
+rusqlite = "0.40"

@@ -29,7 +29,7 @@ impl Library {
         let mut paths = HashSet::new();
         let mut stmt = self.db.prepare(
             "SELECT artwork_path FROM albums UNION SELECT release_artwork FROM tracks
-             UNION SELECT artwork_path FROM playlists UNION SELECT path FROM album_artwork
+             UNION SELECT artwork_path FROM playlists UNION SELECT path FROM playlist_artwork UNION SELECT path FROM album_artwork
              UNION SELECT path FROM artist_artwork UNION SELECT path FROM remote_artwork
              UNION SELECT artwork_path FROM play_context
              UNION SELECT cover FROM mixtapes
@@ -132,16 +132,23 @@ impl Library {
             .optional()
     }
 
-    /// Whether any choice still names that file, so the facade knows when
-    /// the file can go. A collection and its items show copies of what was
-    /// chosen for others.
+    /// Whether anything still names that file, so the facade knows when the
+    /// file can go: a choice, a row that took the chosen cover of a plugin's
+    /// record as its own, or a collection and its items, which show copies of
+    /// what was chosen for others.
     pub fn artwork_in_use(&self, path: &str) -> rusqlite::Result<bool> {
+        if path.is_empty() { return Ok(false); }
         self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM album_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM artist_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM remote_artwork WHERE path = ?1)
-                 OR EXISTS(SELECT 1 FROM mixtapes WHERE cover = ?1 AND cover <> '')
-                 OR EXISTS(SELECT 1 FROM mixtape_items WHERE cover = ?1 AND cover <> '')",
+                 OR EXISTS(SELECT 1 FROM playlist_artwork WHERE path = ?1)
+                 OR EXISTS(SELECT 1 FROM playlists WHERE artwork_path = ?1)
+                 OR EXISTS(SELECT 1 FROM albums WHERE artwork_path = ?1)
+                 OR EXISTS(SELECT 1 FROM play_context WHERE artwork_path = ?1)
+                 OR EXISTS(SELECT 1 FROM tracks WHERE release_artwork = ?1)
+                 OR EXISTS(SELECT 1 FROM mixtapes WHERE cover = ?1)
+                 OR EXISTS(SELECT 1 FROM mixtape_items WHERE cover = ?1)",
             params![path],
             |r| r.get(0),
         )
@@ -180,6 +187,15 @@ mod tests {
         assert!(lib.set_album_artwork(id, None).unwrap());
         assert_eq!(cover(&lib, id), original);
         assert!(!lib.artwork_in_use("/chosen.png").unwrap());
+    }
+
+    #[test]
+    fn a_file_a_row_took_as_its_own_is_still_in_use() {
+        let lib = fixtures::sample_library();
+        lib.db.execute("UPDATE albums SET artwork_path = '/album.png' WHERE id = 1", []).unwrap();
+        lib.db.execute("UPDATE tracks SET release_artwork = '/track.png' WHERE id = (SELECT min(id) FROM tracks)", []).unwrap();
+        assert!(lib.artwork_in_use("/album.png").unwrap() && lib.artwork_in_use("/track.png").unwrap());
+        assert!(!lib.artwork_in_use("/other.png").unwrap());
     }
 
     #[test]

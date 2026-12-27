@@ -64,7 +64,7 @@ pub mod qobject {
         fn folder_id(self: &Playlists, id: i64, rev: i32) -> i64;
 
         #[qinvokable]
-        fn update(self: Pin<&mut Playlists>, id: i64, name: &QString, description: &QString, artwork: &QString, tags: &QString, folder_id: i64) -> bool;
+        fn update(self: Pin<&mut Playlists>, id: i64, name: &QString, description: &QString, tags: &QString, folder_id: i64) -> bool;
 
         #[qinvokable]
         fn covers(self: &Playlists, id: i64, rev: i32) -> QStringList;
@@ -198,10 +198,9 @@ impl qobject::Playlists {
 
     pub fn folder_id(&self, id: i64, _rev: i32) -> i64 { app::with(|api| api.playlist(id).and_then(|playlist| playlist.folder_id)).unwrap_or_default() }
 
-    pub fn update(mut self: Pin<&mut Self>, id: i64, name: &QString, description: &QString, artwork: &QString, tags: &QString, folder_id: i64) -> bool {
+    pub fn update(mut self: Pin<&mut Self>, id: i64, name: &QString, description: &QString, tags: &QString, folder_id: i64) -> bool {
         let tags = tags_from(tags);
-        let artwork = artwork.to_string();
-        let changed = app::with(|api| api.update_playlist(id, &name.to_string(), &description.to_string(), (!artwork.is_empty()).then_some(artwork.as_str()), &tags, (folder_id > 0).then_some(folder_id)));
+        let changed = app::with(|api| api.update_playlist(id, &name.to_string(), &description.to_string(), &tags, (folder_id > 0).then_some(folder_id)));
         if changed {
             self.as_mut().changed();
             registry::navigation(|nav| nav.refresh_labels());

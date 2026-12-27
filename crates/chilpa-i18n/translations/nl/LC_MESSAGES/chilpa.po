@@ -575,6 +575,9 @@ msgstr ""
 msgid "Album contains"
 msgstr "Album bevat"
 
+msgid "Album cover, discs and artist"
+msgstr "Albumhoes, schijven en artiest"
+
 msgid "Album gain"
 msgstr "Albumgain"
 
@@ -1340,6 +1343,9 @@ msgstr "Rand"
 msgid "Both"
 msgstr ""
 
+msgid "Bottom"
+msgstr "Onder"
+
 msgid "Bring back"
 msgstr "Terugzetten"
 
@@ -1533,6 +1539,9 @@ msgstr "Celesta"
 
 msgid "Cello"
 msgstr "Cello"
+
+msgid "Center"
+msgstr "Midden"
 
 msgid "Chaconne"
 msgstr "Chaconne"
@@ -1855,9 +1864,6 @@ msgstr "Koordirigent"
 msgid "Choirs"
 msgstr "Koren"
 
-msgid "Choose"
-msgstr "Kiezen"
-
 msgid "Choose DSP on or bypass."
 msgstr "Kies DSP aan of bypass."
 
@@ -2020,6 +2026,9 @@ msgstr ""
 msgid "Choose fewer offline files for this action."
 msgstr "Selecteer minder offlinebestanden voor deze actie."
 
+msgid "Choose file"
+msgstr "Bestand kiezen"
+
 msgid "Choose files from the current metadata selection."
 msgstr ""
 
@@ -2043,9 +2052,6 @@ msgstr "Afbeelding kiezen…"
 
 msgid "Choose playlist"
 msgstr "Afspeellijst kiezen"
-
-msgid "Choose playlist artwork"
-msgstr "Afspeellijsthoes kiezen"
 
 msgid "Choose playlist file"
 msgstr "Afspeellijstbestand kiezen"
@@ -2278,11 +2284,20 @@ msgstr "Kleur"
 msgid "Color by group"
 msgstr "Kleur per groep"
 
+msgid "Color finish"
+msgstr "Kleurafwerking"
+
 msgid "Color group"
 msgstr ""
 
 msgid "Colors"
 msgstr "Kleuren"
+
+msgid "Colors {}"
+msgstr "Kleuren {}"
+
+msgid "Colors, from the covers"
+msgstr "Kleuren uit de hoezen"
 
 msgid "Columns"
 msgstr "Kolommen"
@@ -2602,14 +2617,26 @@ msgstr "Land"
 msgid "Counts as a play at"
 msgstr "Telt als afspeelbeurt bij"
 
+msgid "Cover"
+msgstr "Hoes"
+
 msgid "Cover collage"
 msgstr "Hoescollage"
 
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Covers in this playlist"
+msgstr "Hoezen in deze afspeellijst"
+
 msgid "Create & Add"
 msgstr "Maken en toevoegen"
+
+msgid "Create cover"
+msgstr "Hoes maken"
+
+msgid "Create cover…"
+msgstr "Hoes maken…"
 
 msgid "Create graphic EQ"
 msgstr "Grafische EQ maken"
@@ -2664,9 +2691,6 @@ msgstr "Eigen afbeelding"
 
 msgid "Custom Python executable"
 msgstr ""
-
-msgid "Custom image"
-msgstr "Eigen afbeelding"
 
 msgid "Customize"
 msgstr "Aanpassen"
@@ -3217,6 +3241,9 @@ msgstr "Driverquery; afspelen is niet getest"
 msgid "Duet"
 msgstr "Duet"
 
+msgid "Duotone"
+msgstr "Duotoon"
+
 msgid "Duplicate"
 msgstr "Dubbel"
 
@@ -3279,6 +3306,12 @@ msgstr "Als tekst bewerken"
 
 msgid "Edit biography…"
 msgstr "Biografie bewerken…"
+
+msgid "Edit cover"
+msgstr "Hoes bewerken"
+
+msgid "Edit cover…"
+msgstr "Hoes bewerken…"
 
 msgid "Edit folder"
 msgstr "Map bewerken"
@@ -3538,6 +3571,9 @@ msgstr "OPGERICHT"
 msgid "FOUNDED IN"
 msgstr "OPGERICHT IN"
 
+msgid "Faded"
+msgstr "Vervaagd"
+
 msgid "Failed"
 msgstr "Mislukt"
 
@@ -3576,6 +3612,9 @@ msgstr "Wijzigen van zichtbaarheid van artiest mislukt"
 
 msgid "Failed to update genre visibility"
 msgstr "Wijzigen van zichtbaarheid van genre mislukt"
+
+msgid "Fan"
+msgstr "Waaier"
 
 msgid "Fantasia"
 msgstr "Fantasie"
@@ -5028,6 +5067,12 @@ msgstr "Nieuwste uitgave"
 msgid "Latest run"
 msgstr "Laatste uitvoering"
 
+msgid "Layout"
+msgstr "Indeling"
+
+msgid "Lead"
+msgstr "Blikvanger"
+
 msgid "Least first"
 msgstr "Minste eerst"
 
@@ -5039,6 +5084,9 @@ msgstr "Een tag uitsluiten"
 
 msgid "Leave one empty for an open end. Both ends included."
 msgstr "Laat er één leeg voor een open einde. Beide grenzen tellen mee."
+
+msgid "Leave this cover out"
+msgstr "Deze hoes weglaten"
 
 msgid "Leave view"
 msgstr "Weergave verlaten"
@@ -5460,6 +5508,9 @@ msgstr "Markeer eerst het begin met :loop a."
 msgid "Mark works and credits"
 msgstr "Werken en credits markeren"
 
+msgid "Marker"
+msgstr "Stift"
+
 msgid "Mass"
 msgstr "Mis"
 
@@ -5597,6 +5648,9 @@ msgstr "Modern"
 
 msgid "Mon"
 msgstr "ma"
+
+msgid "Mono"
+msgstr "Zwart-wit"
 
 msgid "Mono dark"
 msgstr "Mono donker"
@@ -6858,6 +6912,9 @@ msgstr "Herkomst"
 msgid "Origin: {}"
 msgstr "Herkomst: {}"
 
+msgid "Original"
+msgstr "Origineel"
+
 msgid "Original audio"
 msgstr "Originele audio"
 
@@ -7106,6 +7163,9 @@ msgstr "De graph van PipeWire draait alleen op {} Hz, dus {} Hz zou worden geres
 
 msgid "PipeWire's own socket, which Chilpa plays through, cannot be reached from here; inside a Flatpak, allow it with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "de eigen socket van PipeWire, waarlangs Chilpa afspeelt, is van hieruit niet bereikbaar; sta hem in een Flatpak toe met: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
+
+msgid "Plain"
+msgstr "Strak"
 
 msgid "Plain seek bar"
 msgstr "Eenvoudige voortgangsbalk"
@@ -7358,6 +7418,9 @@ msgstr "Positie"
 msgid "Position in Streaming"
 msgstr "Positie in Streaming"
 
+msgid "Poster"
+msgstr "Poster"
+
 msgid "Pre-gain"
 msgstr ""
 
@@ -7429,6 +7492,9 @@ msgstr "Vorige"
 
 msgid "Previous Track"
 msgstr "Vorig nummer"
+
+msgid "Previous cover"
+msgstr "Vorige hoes"
 
 msgid "Previous month"
 msgstr "Vorige maand"
@@ -8831,6 +8897,9 @@ msgstr "september"
 msgid "Serenade"
 msgstr "Serenade"
 
+msgid "Serif"
+msgstr "Schreef"
+
 msgid "Server"
 msgstr "Server"
 
@@ -9436,6 +9505,9 @@ msgstr "Streamadres"
 msgid "Streaming"
 msgstr "Streaming"
 
+msgid "Strips"
+msgstr "Stroken"
+
 msgid "Strong"
 msgstr "Sterk"
 
@@ -9798,6 +9870,9 @@ msgstr "De kopie kon niet worden teruggezet: {}"
 
 msgid "The copy from before the update is at {}."
 msgstr "De kopie van vóór de update staat in {}."
+
+msgid "The cover could not be saved. Please try again."
+msgstr "De hoes kon niet worden opgeslagen. Probeer het opnieuw."
 
 msgid "The current track has no such destination."
 msgstr "Het huidige nummer heeft zo'n bestemming niet."
@@ -10952,6 +11027,9 @@ msgstr "Titel"
 msgid "Title contains"
 msgstr "Titel bevat"
 
+msgid "Title only"
+msgstr "Alleen titel"
+
 msgid "To"
 msgstr "Tot"
 
@@ -11017,6 +11095,9 @@ msgstr ""
 
 msgid "Tools"
 msgstr "Hulpmiddelen"
+
+msgid "Top"
+msgstr "Boven"
 
 msgid "Top album"
 msgstr "Topalbum"
@@ -11478,6 +11559,9 @@ msgstr "Een token gebruiken"
 msgid "Use at most 64 DSP filters."
 msgstr ""
 
+msgid "Use cover"
+msgstr "Hoes gebruiken"
+
 msgid "Use current colors"
 msgstr "Huidige kleuren gebruiken"
 
@@ -11507,6 +11591,9 @@ msgstr "Gebruik het afspeellijstpictogram of een hoescollage."
 
 msgid "Use the system language or choose a language."
 msgstr "Gebruik de systeemtaal of kies een taal."
+
+msgid "Use this cover"
+msgstr "Deze hoes gebruiken"
 
 msgid "Use this output"
 msgstr "Deze uitvoer gebruiken"
@@ -11651,6 +11738,9 @@ msgstr[1] "Wachten tot {} terug is… ({} nummers gelezen)"
 msgid "Waiting in the offline queue"
 msgstr "Wacht in de offline wachtrij"
 
+msgid "Wall"
+msgstr "Muur"
+
 msgid "Wallpaper"
 msgstr "Bureaubladachtergrond"
 
@@ -11794,6 +11884,9 @@ msgstr "Wie betaalt"
 
 msgid "Who the records are credited to"
 msgstr "Aan wie de albums worden toegeschreven"
+
+msgid "Wide"
+msgstr "Breed"
 
 msgid "Wikipedia has no article for this artist."
 msgstr "Wikipedia heeft geen artikel over deze artiest."
@@ -14189,6 +14282,9 @@ msgstr "{} van {} nummers komen overeen met deze uitgave"
 
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
 msgstr "{} van {} nummers zijn op volgorde gekoppeld: de uitgave nummert ze anders. Controleer de titels voordat je ze toepast."
+
+msgid "{} of {} used"
+msgstr "{} van {} gebruikt"
 
 msgid "{} part"
 msgid_plural "{} parts"

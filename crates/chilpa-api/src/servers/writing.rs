@@ -199,7 +199,7 @@ pub(crate) fn apply(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, g
         }
         (Change::Delete, Ok(_)) => {
             if let Some(p) = &kept {
-                let _ = lib.delete_playlist(p.id);
+                let _ = crate::chosen_artwork::with_covers_of(lib, stored.source_id, || lib.delete_playlist(p.id));
                 // Its cover goes with it.
                 sweep(lib, &covers_dir(&stored.instance));
             }
@@ -215,7 +215,7 @@ pub(crate) fn apply(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, g
         // way to it instead of being a second one.
         (Change::Create { .. }, None, _) => {
             if let Some(p) = kept.as_ref().filter(|_| unsent) {
-                let _ = lib.delete_playlist(p.id);
+                let _ = crate::chosen_artwork::with_covers_of(lib, stored.source_id, || lib.delete_playlist(p.id));
             }
             return Written { playlist: 0, missing: true, ..failed(String::new()) };
         }
@@ -261,7 +261,7 @@ fn lost(lib: &chilpa_library::Library, write: &Write, playlist: i64, stored: &ch
     if !matches!(failure, Failure::Gone(_)) {
         return refused(write, chilpa_i18n::t_args("{} did not take the change to the playlist: {}", &[server, &failure.to_string()]));
     }
-    let _ = lib.delete_playlist(playlist);
+    let _ = crate::chosen_artwork::with_covers_of(lib, stored.source_id, || lib.delete_playlist(playlist));
     sweep(lib, &covers_dir(&stored.instance));
     let why = if matches!(write.change, Change::Delete) { String::new() } else { chilpa_i18n::t_args("{} no longer has this playlist; it left your playlists here too.", &[server]) };
     Written { playlist: 0, ..refused(write, why) }

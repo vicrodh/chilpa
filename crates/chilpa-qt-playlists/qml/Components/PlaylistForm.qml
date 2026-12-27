@@ -13,7 +13,11 @@ Column {
     property alias name: nameField.text
     property alias description: descriptionField.text
     property alias tags: tagsField.text
-    property alias artwork: artworkField.text
+    // The image picked for a playlist that is not made yet.
+    property string artwork
+    // One that is there already: its cover changes at once, not with the rest.
+    property int coverId: 0
+    signal coverAsked()
     // Local folders organize the sidebar, so any playlist can sit in one.
     // The host says whether its playlist can, and hands the folders over.
     property bool offersFolder: true
@@ -42,20 +46,17 @@ Column {
     TextField { id: descriptionField; visible: form.described; width: parent.width; placeholder: I18n.tr("Description", I18n.rev) }
     Text { visible: form.localMetadata; text: I18n.tr("Tags, separated by commas", I18n.rev); font.pointSize: Type.small; color: Theme.color.textSecondary }
     TextField { id: tagsField; visible: form.localMetadata; width: parent.width; placeholder: I18n.tr("Tags, separated by commas", I18n.rev) }
-    Text { visible: form.localMetadata; text: I18n.tr("Custom image", I18n.rev); font.pointSize: Type.small; color: Theme.color.textSecondary }
-    Row {
-        visible: form.localMetadata
+    Text { visible: cover.visible; text: I18n.tr("Cover", I18n.rev); font.pointSize: Type.small; color: Theme.color.textSecondary }
+    CoverField {
+        id: cover
+        visible: form.localMetadata || form.coverId !== 0
         width: parent.width
-        spacing: Metrics.gap8
-        TextField { id: artworkField; width: parent.width - choose.width - parent.spacing; placeholder: I18n.tr("Custom image", I18n.rev) }
-        PillButton {
-            id: choose
-            text: I18n.tr("Choose", I18n.rev)
-            onClicked: {
-                SystemDialogs.pickFile(form.asker, I18n.tr("Choose playlist artwork", I18n.rev),
-                    JSON.stringify([{name: I18n.tr("Images", I18n.rev), extensions: ["png", "jpg", "jpeg", "webp"]}]))
-            }
-        }
+        playlistId: form.coverId
+        picked: form.artwork
+        onMakeAsked: form.coverAsked()
+        onChooseAsked: SystemDialogs.pickFile(form.asker, I18n.tr("Choose a cover", I18n.rev),
+            JSON.stringify([{name: I18n.tr("Images", I18n.rev), extensions: ["png", "jpg", "jpeg", "webp"]}]))
+        onForgotten: form.artwork = ""
     }
     Text { visible: form.offersFolder && form.folders.length > 0; text: I18n.tr("Folder", I18n.rev); font.pointSize: Type.small; color: Theme.color.textSecondary }
     SelectField {

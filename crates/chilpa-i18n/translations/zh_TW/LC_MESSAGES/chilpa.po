@@ -581,6 +581,9 @@ msgstr ""
 msgid "Album contains"
 msgstr "專輯包含"
 
+msgid "Album cover, discs and artist"
+msgstr "專輯封面、碟片與藝人"
+
 msgid "Album gain"
 msgstr "專輯增益"
 
@@ -1346,6 +1349,9 @@ msgstr "邊框"
 msgid "Both"
 msgstr "兩者皆可"
 
+msgid "Bottom"
+msgstr "下方"
+
 msgid "Bring back"
 msgstr "找回"
 
@@ -1538,6 +1544,9 @@ msgstr "鋼片琴"
 
 msgid "Cello"
 msgstr "大提琴"
+
+msgid "Center"
+msgstr "置中"
 
 msgid "Chaconne"
 msgstr "夏康舞曲"
@@ -1860,9 +1869,6 @@ msgstr "合唱指揮"
 msgid "Choirs"
 msgstr "合唱團"
 
-msgid "Choose"
-msgstr "選擇"
-
 msgid "Choose DSP on or bypass."
 msgstr "選擇啟用 DSP 或略過。"
 
@@ -2025,6 +2031,9 @@ msgstr "選擇執行檔…"
 msgid "Choose fewer offline files for this action."
 msgstr "此操作請選取較少的離線檔案。"
 
+msgid "Choose file"
+msgstr "選擇檔案"
+
 msgid "Choose files from the current metadata selection."
 msgstr "從目前的中繼資料選取範圍中選擇檔案。"
 
@@ -2048,9 +2057,6 @@ msgstr "選擇圖片…"
 
 msgid "Choose playlist"
 msgstr "選擇播放清單"
-
-msgid "Choose playlist artwork"
-msgstr "選擇播放清單封面"
 
 msgid "Choose playlist file"
 msgstr "選擇播放清單檔案"
@@ -2283,11 +2289,20 @@ msgstr "顏色"
 msgid "Color by group"
 msgstr "依群組上色"
 
+msgid "Color finish"
+msgstr "色彩效果"
+
 msgid "Color group"
 msgstr "色彩群組"
 
 msgid "Colors"
 msgstr "顏色"
+
+msgid "Colors {}"
+msgstr "配色 {}"
+
+msgid "Colors, from the covers"
+msgstr "取自封面的配色"
 
 msgid "Columns"
 msgstr "欄"
@@ -2607,14 +2622,26 @@ msgstr "國家/地區"
 msgid "Counts as a play at"
 msgstr "計為播放的位置"
 
+msgid "Cover"
+msgstr "封面"
+
 msgid "Cover collage"
 msgstr "封面拼貼"
 
 msgid "Coverflow"
 msgstr "封面流（Coverflow）"
 
+msgid "Covers in this playlist"
+msgstr "此播放清單中的封面"
+
 msgid "Create & Add"
 msgstr "建立並新增"
+
+msgid "Create cover"
+msgstr "製作封面"
+
+msgid "Create cover…"
+msgstr "製作封面…"
 
 msgid "Create graphic EQ"
 msgstr "建立圖形 EQ"
@@ -2669,9 +2696,6 @@ msgstr "自訂圖片"
 
 msgid "Custom Python executable"
 msgstr "自訂 Python 執行檔"
-
-msgid "Custom image"
-msgstr "自訂圖片"
 
 msgid "Customize"
 msgstr "自訂"
@@ -3222,6 +3246,9 @@ msgstr "驅動程式查詢；尚未測試播放"
 msgid "Duet"
 msgstr "二重奏"
 
+msgid "Duotone"
+msgstr "雙色調"
+
 msgid "Duplicate"
 msgstr "重複"
 
@@ -3284,6 +3311,12 @@ msgstr "以純文字編輯"
 
 msgid "Edit biography…"
 msgstr "編輯簡介…"
+
+msgid "Edit cover"
+msgstr "編輯封面"
+
+msgid "Edit cover…"
+msgstr "編輯封面…"
 
 msgid "Edit folder"
 msgstr "編輯資料夾"
@@ -3543,6 +3576,9 @@ msgstr "創立於"
 msgid "FOUNDED IN"
 msgstr "創立於"
 
+msgid "Faded"
+msgstr "褪色"
+
 msgid "Failed"
 msgstr "失敗"
 
@@ -3581,6 +3617,9 @@ msgstr "無法變更演出者的顯示狀態"
 
 msgid "Failed to update genre visibility"
 msgstr "無法變更類型的顯示狀態"
+
+msgid "Fan"
+msgstr "扇形"
 
 msgid "Fantasia"
 msgstr "幻想曲"
@@ -5026,6 +5065,12 @@ msgstr "最新發行"
 msgid "Latest run"
 msgstr "最近一次執行"
 
+msgid "Layout"
+msgstr "版面"
+
+msgid "Lead"
+msgstr "主圖"
+
 msgid "Least first"
 msgstr "最少優先"
 
@@ -5037,6 +5082,9 @@ msgstr "排除標籤"
 
 msgid "Leave one empty for an open end. Both ends included."
 msgstr "留空表示不限邊界。包含邊界年份。"
+
+msgid "Leave this cover out"
+msgstr "不使用此封面"
 
 msgid "Leave view"
 msgstr "離開檢視"
@@ -5458,6 +5506,9 @@ msgstr "請先使用 :loop a 標記起點。"
 msgid "Mark works and credits"
 msgstr "勾選作品與製作人員"
 
+msgid "Marker"
+msgstr "麥克筆"
+
 msgid "Mass"
 msgstr "彌撒曲"
 
@@ -5595,6 +5646,9 @@ msgstr "現代"
 
 msgid "Mon"
 msgstr "週一"
+
+msgid "Mono"
+msgstr "黑白"
 
 msgid "Mono dark"
 msgstr "單色深色"
@@ -6856,6 +6910,9 @@ msgstr "來源"
 msgid "Origin: {}"
 msgstr "來源：{}"
 
+msgid "Original"
+msgstr "原色"
+
 msgid "Original audio"
 msgstr "原始音訊"
 
@@ -7104,6 +7161,9 @@ msgstr "PipeWire 的架構圖僅以 {} Hz 運行，因此 {} Hz 會被重新取�
 
 msgid "PipeWire's own socket, which Chilpa plays through, cannot be reached from here; inside a Flatpak, allow it with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "目前無法存取 Chilpa 播放所需的 PipeWire socket；若在 Flatpak 環境中，請執行以下指令允許存取：flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
+
+msgid "Plain"
+msgstr "簡潔"
 
 msgid "Plain seek bar"
 msgstr "簡約進度列"
@@ -7355,6 +7415,9 @@ msgstr "位置"
 msgid "Position in Streaming"
 msgstr "串流中的位置"
 
+msgid "Poster"
+msgstr "海報"
+
 msgid "Pre-gain"
 msgstr "前級增益"
 
@@ -7426,6 +7489,9 @@ msgstr "上一步"
 
 msgid "Previous Track"
 msgstr "上一首曲目"
+
+msgid "Previous cover"
+msgstr "上一個封面"
 
 msgid "Previous month"
 msgstr "上個月"
@@ -8822,6 +8888,9 @@ msgstr "九月"
 msgid "Serenade"
 msgstr "小夜曲"
 
+msgid "Serif"
+msgstr "襯線"
+
 msgid "Server"
 msgstr "伺服器"
 
@@ -9426,6 +9495,9 @@ msgstr "串流網址"
 msgid "Streaming"
 msgstr "串流"
 
+msgid "Strips"
+msgstr "斜條"
+
 msgid "Strong"
 msgstr "強烈"
 
@@ -9785,6 +9857,9 @@ msgstr "無法還原副本：{}"
 
 msgid "The copy from before the update is at {}."
 msgstr "更新前的副本位於 {}。"
+
+msgid "The cover could not be saved. Please try again."
+msgstr "無法儲存封面，請再試一次。"
 
 msgid "The current track has no such destination."
 msgstr "目前曲目沒有此目的地。"
@@ -10937,6 +11012,9 @@ msgstr "標題"
 msgid "Title contains"
 msgstr "標題包含"
 
+msgid "Title only"
+msgstr "僅標題"
+
 msgid "To"
 msgstr "至"
 
@@ -11002,6 +11080,9 @@ msgstr "已記住立體聲轉換設定的輸出裝置過多，請在「音訊設
 
 msgid "Tools"
 msgstr "工具"
+
+msgid "Top"
+msgstr "上方"
 
 msgid "Top album"
 msgstr "最常聽的專輯"
@@ -11461,6 +11542,9 @@ msgstr "使用權杖"
 msgid "Use at most 64 DSP filters."
 msgstr "最多只能使用 64 個 DSP 濾波器。"
 
+msgid "Use cover"
+msgstr "使用封面"
+
 msgid "Use current colors"
 msgstr "使用目前色彩"
 
@@ -11490,6 +11574,9 @@ msgstr "使用播放清單圖示或封面拼貼。"
 
 msgid "Use the system language or choose a language."
 msgstr "使用系統語言或選擇語言。"
+
+msgid "Use this cover"
+msgstr "使用此封面"
 
 msgid "Use this output"
 msgstr "使用此輸出"
@@ -11632,6 +11719,9 @@ msgstr[0] "正在等待 {} 恢復連線…（已讀取 {} 首曲目）"
 
 msgid "Waiting in the offline queue"
 msgstr "正在離線下載佇列中等候"
+
+msgid "Wall"
+msgstr "拼貼牆"
 
 msgid "Wallpaper"
 msgstr "桌布"
@@ -11776,6 +11866,9 @@ msgstr "誰付費"
 
 msgid "Who the records are credited to"
 msgstr "紀錄歸屬的製作人員"
+
+msgid "Wide"
+msgstr "寬體"
 
 msgid "Wikipedia has no article for this artist."
 msgstr "維基百科沒有這位藝人的條目。"
@@ -14124,6 +14217,9 @@ msgstr "{} / {} 首曲目符合此發行版本"
 
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
 msgstr "{} / {} 首曲目依順序配對：此發行版本的編號不同。套用前請先確認曲名。"
+
+msgid "{} of {} used"
+msgstr "已使用 {} / {}"
 
 msgid "{} part"
 msgid_plural "{} parts"

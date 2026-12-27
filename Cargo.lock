@@ -521,6 +521,7 @@ dependencies = [
  "chilpa-cast",
  "chilpa-collate",
  "chilpa-core",
+ "chilpa-cover-maker",
  "chilpa-device-sources",
  "chilpa-devices",
  "chilpa-diagnostics",
@@ -528,6 +529,7 @@ dependencies = [
  "chilpa-discord",
  "chilpa-genres",
  "chilpa-i18n",
+ "chilpa-kept-art",
  "chilpa-label-logos",
  "chilpa-library",
  "chilpa-lyrics",
@@ -749,6 +751,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-cover-maker"
+version = "0.1.6"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "chilpa-decode"
 version = "0.1.6"
 dependencies = [
@@ -862,6 +873,19 @@ dependencies = [
  "chilpa-i18n",
  "jack",
  "libc",
+]
+
+[[package]]
+name = "chilpa-kept-art"
+version = "0.1.6"
+dependencies = [
+ "chilpa-cover-maker",
+ "chilpa-i18n",
+ "chilpa-library",
+ "image",
+ "rusqlite",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]
@@ -1074,6 +1098,7 @@ dependencies = [
  "chilpa-qt-backdrops",
  "chilpa-qt-blacklist",
  "chilpa-qt-controls",
+ "chilpa-qt-cover-maker",
  "chilpa-qt-details",
  "chilpa-qt-devices",
  "chilpa-qt-discovery",
@@ -1183,6 +1208,20 @@ dependencies = [
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
+ "serde_json",
+]
+
+[[package]]
+name = "chilpa-qt-cover-maker"
+version = "0.1.6"
+dependencies = [
+ "chilpa-api",
+ "chilpa-qt-kit",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "serde",
  "serde_json",
 ]
 

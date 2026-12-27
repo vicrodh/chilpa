@@ -677,7 +677,7 @@ impl Plugins {
         }
         if let Ok(library) = chilpa_core::open_library() {
             for (provider, instance) in [(crate::source_opener::PROVIDER, id), (id, "default")] {
-                if let Ok(Some(source)) = library.find_source(provider, instance) { if library.remove_plugin_source(source).is_err() { return false; } }
+                if let Ok(Some(source)) = library.find_source(provider, instance) { if crate::chosen_artwork::with_covers_of(&library, source, || library.remove_plugin_source(source)).is_err() { return false; } }
             }
         }
         // The container's profile outlives the plugin's folders otherwise.

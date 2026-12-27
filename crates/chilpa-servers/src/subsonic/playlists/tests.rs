@@ -106,6 +106,21 @@ fn every_change_is_asked_by_its_endpoint_in_the_address() {
 }
 
 #[test]
+fn a_playlist_made_on_a_server_that_does_not_say_its_id_is_found_by_its_name_and_tracks() {
+    let (server, key) = lab(&[]);
+    let listed = br#"{"subsonic-response":{"status":"ok","version":"1.13.0","playlists":{"playlist":[{"id":"1","name":"Night drive"},{"id":"2","name":"Morning"},{"id":"3","name":"Night drive"}]}}}"#;
+    let other = br#"{"subsonic-response":{"status":"ok","version":"1.13.0","playlist":{"id":"1","entry":[{"id":"z"}]}}}"#;
+    let same = br#"{"subsonic-response":{"status":"ok","version":"1.13.0","playlist":{"id":"3","entry":[{"id":"a"},{"id":"b"}]}}}"#;
+    let create = || Change::Create { name: "Night drive".into(), tracks: vec!["a".into(), "b".into()] };
+    let made = |first: &'static [u8]| {
+        let net = Canned::new().answer(200, OK).answer(200, listed).answer(200, first).answer(200, same);
+        change_playlist(&net, &server, &key, "", &PlaylistTracks::default(), &create()).unwrap()
+    };
+    assert_eq!(made(other).as_deref(), Some("3"));
+    assert_eq!(made(same), None, "two alike cannot be told apart");
+}
+
+#[test]
 fn a_long_list_goes_in_a_form_when_the_server_takes_one_and_is_refused_otherwise() {
     let many: Vec<String> = (0..400).map(|n| format!("song-{n:016}")).collect();
     let (plain, key) = lab(&[]);
