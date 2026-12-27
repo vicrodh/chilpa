@@ -1,6 +1,6 @@
 //! The mixtapes a listener keeps, in the library's own database.
 
-use crate::local;
+use crate::{local, removed};
 use crate::model::{Added, Item, ItemRef, Kind, Member, Mixtape, NewItem, Origin};
 use chilpa_library::Library;
 use rusqlite::types::Type;
@@ -320,7 +320,10 @@ pub fn remove(lib: &Library, id: i64, items: &[i64], now: i64) -> Result<Vec<Ite
     write(lib, id, |db| {
         let (gone, stay): (Vec<Item>, Vec<Item>) = items_of(db, id)?.into_iter().partition(|item| chosen.contains(&item.id));
         if gone.is_empty() { return Ok(gone); }
-        for item in &gone { db.prepare_cached("DELETE FROM mixtape_items WHERE id = ?1")?.execute([item.id])?; }
+        for item in &gone {
+            db.prepare_cached("DELETE FROM mixtape_items WHERE id = ?1")?.execute([item.id])?;
+            removed::keep(db, item)?;
+        }
         arrange(db, &stay.iter().map(|item| item.id).collect::<Vec<_>>())?;
         touch(db, id, now)?;
         Ok(gone)
@@ -340,6 +343,7 @@ pub fn restore(lib: &Library, id: i64, items: &[Item], now: i64) -> Result<(), S
         for item in back {
             if !there.insert(item.id) { continue; }
             insert(db, id, Some(item.id), item.position, &item.item, item.added_at)?;
+            removed::came_back(db, item.id)?;
             ids.insert((item.position.max(0) as usize).min(ids.len()), item.id);
         }
         if ids.len() == before { return Ok(()); }

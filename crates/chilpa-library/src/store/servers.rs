@@ -865,6 +865,12 @@ impl Library {
                 &format!("UPDATE mixtapes SET updated_at = ?2 WHERE id IN (SELECT mixtape_id FROM mixtape_items WHERE {COLLECTED_FROM})"),
                 params![source_id, now_unix()],
             )?;
+            // Their covers may be files of the facade's, which lets them go at
+            // a start, once it has taken these rows away.
+            tx.execute(
+                &format!("INSERT OR REPLACE INTO mixtape_removed_covers(item_id, cover) SELECT id, cover FROM mixtape_items WHERE {COLLECTED_FROM} AND cover <> ''"),
+                params![source_id],
+            )?;
             tx.execute(&format!("DELETE FROM mixtape_items WHERE {COLLECTED_FROM}"), params![source_id])?;
         }
         tx.execute("DELETE FROM playlists WHERE source_id = ?1", params![source_id])?;

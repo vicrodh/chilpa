@@ -2,6 +2,8 @@
 //! plays, and here they meet the library's readers, the queue and the
 //! plugins, which answer when they can.
 
+mod covers;
+
 use crate::navigation::{Route, Screen};
 use crate::queue_origin::QueueOrigin;
 use crate::source_catalog::{AlbumPaths, Remembered};
@@ -62,6 +64,7 @@ impl Reader {
 
 impl Host for Chilpa {
     fn library(&mut self) -> Option<&chilpa_library::Library> { Chilpa::library(self) }
+    fn hold_covers(&self) -> std::sync::MutexGuard<'static, ()> { chosen_artwork::held() }
     fn keep_cover(&mut self, picked: &Path) -> Result<String, String> { chosen_artwork::keep(picked, &chosen_artwork::folder()) }
     fn release_cover(&mut self, path: &str) { self.release_art(path); }
 }

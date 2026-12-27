@@ -11,10 +11,14 @@ use crate::words;
 use chilpa_library::Library;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::sync::MutexGuard;
 
 /// What a command needs of whoever has the library and the covers.
 pub trait Host {
     fn library(&mut self) -> Option<&Library>;
+    /// While this is held no picture is removed. It is let go before
+    /// `release_cover` is called, which takes it.
+    fn hold_covers(&self) -> MutexGuard<'static, ()>;
     /// Copies a picture where the listener's own are.
     fn keep_cover(&mut self, picked: &Path) -> Result<String, String>;
     /// Removes that copy, unless something still shows it.
@@ -98,8 +102,11 @@ fn perform(host: &mut dyn Host, sources: &dyn Sources, command: Command, now: i6
         }
         Command::Cover { id, path } => {
             let before = on(host, |lib| store::get(lib, id)?.map(|mixtape| mixtape.cover).ok_or(StoreError::Gone))?;
+            // The copy may be a file that was there and that nobody shows yet.
+            let held = host.hold_covers();
             let new = if path.is_empty() { String::new() } else { host.keep_cover(Path::new(&path))? };
             let written = on(host, |lib| store::set_cover(lib, id, &new, now));
+            drop(held);
             release(host, if written.is_ok() { &before } else { &new });
             written.map(|()| done(id))
         }
@@ -113,7 +120,7 @@ fn perform(host: &mut dyn Host, sources: &dyn Sources, command: Command, now: i6
             for cover in covers { release(host, &cover); }
             Ok(done(id))
         }
-        // The covers of what is removed stay: it can come back.
+        // The covers of what is removed stay, as it can come back: `removed`.
         Command::Remove { id, items } => on(host, |lib| store::remove(lib, id, &items, now)).map(|removed| Answer { removed, ..done(id) }),
         Command::Undo { id, removed } => on(host, |lib| store::restore(lib, id, &removed, now)).map(|()| done(id)),
         Command::Edit { id, name, description } => on(host, |lib| store::edit(lib, id, &name, &description, now)).map(|()| done(id)),

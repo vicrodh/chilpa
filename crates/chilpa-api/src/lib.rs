@@ -970,6 +970,7 @@ impl Chilpa {
                     self.library = Some(lib);
                     self.load_chosen_remote_art();
                     self.refresh_blacklist();
+                    self.release_removed_covers();
                 }
                 Err(e) => {
                     // Said even when it is older: an upgrade under way never

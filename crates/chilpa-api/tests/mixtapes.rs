@@ -2,6 +2,8 @@
 //! answers late, into a file and never a device.
 #![cfg(target_os = "linux")]
 
+#[path = "mixtapes/covers.rs"]
+mod covers;
 #[path = "support/collections.rs"]
 mod support;
 #[path = "support/sacd.rs"]

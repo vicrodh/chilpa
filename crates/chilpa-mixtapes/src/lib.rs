@@ -14,6 +14,7 @@ pub mod mixes;
 pub mod model;
 pub mod play;
 pub mod refs;
+pub mod removed;
 pub mod run;
 pub mod store;
 mod switch;

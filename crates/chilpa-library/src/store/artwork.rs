@@ -33,7 +33,8 @@ impl Library {
              UNION SELECT path FROM artist_artwork UNION SELECT path FROM remote_artwork
              UNION SELECT artwork_path FROM play_context
              UNION SELECT cover FROM mixtapes
-             UNION SELECT cover FROM mixtape_items",
+             UNION SELECT cover FROM mixtape_items
+             UNION SELECT cover FROM mixtape_removed_covers",
         )?;
         let rows = stmt.query_map([], |row| row.get::<_, Option<String>>(0))?;
         for path in rows {
@@ -134,14 +135,16 @@ impl Library {
 
     /// Whether any choice still names that file, so the facade knows when
     /// the file can go. A collection and its items show copies of what was
-    /// chosen for others.
+    /// chosen for others, and an item that was removed may come back with its
+    /// own.
     pub fn artwork_in_use(&self, path: &str) -> rusqlite::Result<bool> {
         self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM album_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM artist_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM remote_artwork WHERE path = ?1)
                  OR EXISTS(SELECT 1 FROM mixtapes WHERE cover = ?1 AND cover <> '')
-                 OR EXISTS(SELECT 1 FROM mixtape_items WHERE cover = ?1 AND cover <> '')",
+                 OR EXISTS(SELECT 1 FROM mixtape_items WHERE cover = ?1 AND cover <> '')
+                 OR EXISTS(SELECT 1 FROM mixtape_removed_covers WHERE cover = ?1 AND cover <> '')",
             params![path],
             |r| r.get(0),
         )
@@ -255,6 +258,20 @@ mod tests {
         assert!(lib.artwork_in_use("/of-item.png").unwrap());
         lib.db.execute("DELETE FROM mixtape_items", []).unwrap();
         assert!(!lib.artwork_in_use("/of-item.png").unwrap());
+    }
+
+    #[test]
+    fn the_cover_of_a_removed_item_is_in_use_and_cache_cleanup_keeps_it() {
+        let lib = fixtures::sample_library();
+        let root = std::path::Path::new("/cache/remote");
+        lib.db.execute_batch("INSERT INTO mixtape_removed_covers(item_id, cover) VALUES (1, '/cache/remote/shared.webp'), (2, '/cache/remote/shared.webp')").unwrap();
+        for item in [1, 2] {
+            assert!(lib.artwork_in_use("/cache/remote/shared.webp").unwrap(), "until both are gone");
+            assert_eq!(lib.protected_cache_artwork(root).unwrap(), [root.join("shared.webp")].into());
+            lib.db.execute("DELETE FROM mixtape_removed_covers WHERE item_id = ?1", [item]).unwrap();
+        }
+        assert!(!lib.artwork_in_use("/cache/remote/shared.webp").unwrap());
+        assert!(lib.protected_cache_artwork(root).unwrap().is_empty());
     }
 
     #[test]

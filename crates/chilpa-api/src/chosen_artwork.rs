@@ -9,12 +9,29 @@
 
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
 /// A cover is a picture; past this it is something else.
 const LARGEST: u64 = 64 * 1024 * 1024;
 
 pub(crate) fn folder() -> PathBuf {
     chilpa_dirs::data().join("artwork")
+}
+
+/// Held while a file is kept and named, and while one nobody names goes:
+/// some are let go off the window's thread, and the image picked may be one
+/// of those.
+static FILES: Mutex<()> = Mutex::new(());
+
+pub(crate) fn held() -> MutexGuard<'static, ()> { FILES.lock().unwrap_or_else(|error| error.into_inner()) }
+
+/// Removes a file of `folder` once nothing names it. One the listener keeps
+/// elsewhere is never touched.
+pub(crate) fn let_go(lib: &chilpa_library::Library, folder: &Path, path: &str) {
+    let _held = held();
+    if Path::new(path).starts_with(folder) && !lib.artwork_in_use(path).unwrap_or(true) {
+        let _ = std::fs::remove_file(path);
+    }
 }
 
 /// What is playing and the cover chosen for it.
@@ -103,6 +120,7 @@ impl crate::Chilpa {
     /// Gives a record the image picked, or with `None` takes the chosen one
     /// away. Says whether it changed; why not goes to the toast.
     pub fn choose_album_art(&mut self, album_id: i64, picked: Option<&Path>) -> bool {
+        let files = held();
         let path = match picked.map(|p| keep(p, &folder())).transpose() {
             Ok(path) => path,
             Err(why) => {
@@ -117,6 +135,7 @@ impl crate::Chilpa {
             let Some((plugin, identity)) = self.catalog.identity_of(album_id) else { return false };
             self.library().is_some_and(|lib| lib.set_remote_artwork(&plugin, &identity, path.as_deref()).unwrap_or(false))
         };
+        drop(files);
         if changed {
             self.chosen_art_changed(before);
         }
@@ -130,6 +149,7 @@ impl crate::Chilpa {
 
     /// Gives an artist the image picked, or with `None` takes it away.
     pub fn choose_artist_art(&mut self, name: &str, picked: Option<&Path>) -> bool {
+        let files = held();
         let path = match picked.map(|p| keep(p, &folder())).transpose() {
             Ok(path) => path,
             Err(why) => {
@@ -139,6 +159,7 @@ impl crate::Chilpa {
         };
         let before = self.library().and_then(|lib| lib.artist_artwork(name).ok().flatten());
         let changed = self.library().is_some_and(|lib| lib.set_artist_artwork(name, path.as_deref()).unwrap_or(false));
+        drop(files);
         if changed {
             self.invalidate_artist_collections();
             self.chosen_art_changed(before);
@@ -200,11 +221,7 @@ impl crate::Chilpa {
 
     /// Removes a file of the folder that no choice names any more.
     pub(crate) fn release_art(&mut self, path: &str) {
-        let ours = Path::new(path).starts_with(folder());
-        let named = self.library().is_none_or(|lib| lib.artwork_in_use(path).unwrap_or(true));
-        if ours && !named {
-            let _ = std::fs::remove_file(path);
-        }
+        if let Some(lib) = self.library() { let_go(lib, &folder(), path); }
     }
 
     /// The last of a tick, after the player's events: the listen's own
@@ -266,6 +283,31 @@ mod tests {
         assert_eq!(keep(&picked, &dir.path().join("kept")).unwrap(), kept, "the same bytes, the same file");
         std::fs::remove_file(&picked).unwrap();
         assert!(Path::new(&kept).is_file(), "the copy does not depend on the one picked");
+    }
+
+    #[test]
+    fn a_file_picked_again_is_not_let_go_before_it_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let (picked, folder, database) = (dir.path().join("cover.png"), dir.path().join("kept"), dir.path().join("library.db"));
+        std::fs::write(&picked, png()).unwrap();
+        let lib = chilpa_library::Library::open(&database).unwrap();
+        let files = held();
+        let path = keep(&picked, &folder).unwrap();
+        let other = std::thread::spawn({
+            let (folder, path) = (folder.clone(), path.clone());
+            move || let_go(&chilpa_library::Library::open_existing(&database).unwrap(), &folder, &path)
+        });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(lib.set_artist_artwork("Ana", Some(&path)).unwrap());
+        drop(files);
+        other.join().unwrap();
+        assert!(Path::new(&path).is_file());
+
+        assert!(lib.set_artist_artwork("Ana", None).unwrap());
+        let_go(&lib, &dir.path().join("elsewhere"), &path);
+        assert!(Path::new(&path).is_file(), "only a file of the folder");
+        let_go(&lib, &folder, &path);
+        assert!(!Path::new(&path).exists());
     }
 
     #[test]

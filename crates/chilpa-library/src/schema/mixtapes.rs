@@ -14,6 +14,11 @@
 //! length is not known, and is 0 for the rest. No local track is ever deleted,
 //! and no id is given out twice.
 //!
+//! `mixtape_removed_covers` holds the cover of each item that was taken out:
+//! its file has to be there if the item comes back. It goes by the item, as
+//! two of them may share a cover, and names files for
+//! `Library::artwork_in_use`; it never says that one can go.
+//!
 //! Nothing is seeded, and no existing table is touched.
 pub(super) const MIGRATION_V73: &str = r#"
 CREATE TABLE IF NOT EXISTS mixtapes (
@@ -47,6 +52,10 @@ CREATE TABLE IF NOT EXISTS mixtape_items (
     added_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS mixtape_items_order ON mixtape_items(mixtape_id, position);
+CREATE TABLE IF NOT EXISTS mixtape_removed_covers (
+    item_id INTEGER PRIMARY KEY,
+    cover TEXT NOT NULL
+);
 "#;
 
 #[cfg(test)]
@@ -85,6 +94,7 @@ mod tests {
         assert_eq!(count(&db, "SELECT count(*) FROM smart_playlists WHERE id = 9 AND name = 'Rules'"), 1);
         assert_eq!(count(&db, "SELECT count(*) FROM mixtapes"), 0, "nothing is seeded");
         assert_eq!(count(&db, "SELECT count(*) FROM mixtape_items"), 0, "nothing is seeded");
+        assert_eq!(count(&db, "SELECT count(*) FROM mixtape_removed_covers"), 0, "nothing is seeded");
     }
 
     /// Every table a library had, as it was made, with its rows.
