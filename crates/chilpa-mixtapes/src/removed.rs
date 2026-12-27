@@ -9,6 +9,7 @@ use crate::model::Item;
 use chilpa_library::Library;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use std::collections::HashSet;
+use std::time::Instant;
 
 /// Keeps the cover of an item, in the transaction that takes it out.
 pub(crate) fn keep(db: &Connection, item: &Item) -> rusqlite::Result<()> {
@@ -48,6 +49,28 @@ pub fn release(lib: &Library, items: &[i64], mut let_go: impl FnMut(&str)) -> ru
     tx.commit()?;
     for cover in covers { let_go(&cover); }
     Ok(())
+}
+
+/// `release` for all there are at a start. Which items those are is read
+/// here; the rest happens on a thread of its own.
+pub fn release_aside(lib: &Library, let_go: impl Fn(&Library, &str) + Send + 'static) {
+    let gone = match items(lib) {
+        Ok(gone) if gone.is_empty() => return,
+        Ok(gone) => gone,
+        Err(error) => return eprintln!("collections: the covers of what was removed could not be read: {error}"),
+    };
+    let spawned = std::thread::Builder::new().name("chilpa-removed-covers".into()).spawn(move || {
+        let released = Library::open_existing(&Library::default_path()).and_then(|lib| release(&lib, &gone, |cover| {
+            let began = Instant::now();
+            let_go(&lib, cover);
+            // As long again with the files free: taken and left without a
+            // pause, a cover chosen in the window could wait for them all.
+            std::thread::sleep(began.elapsed());
+        }));
+        // What was not forgotten waits for the next start.
+        if let Err(error) = released { eprintln!("collections: the covers of what was removed were not let go: {error}"); }
+    });
+    if let Err(error) = spawned { eprintln!("collections: the covers of what was removed were not let go: {error}"); }
 }
 
 #[cfg(test)]

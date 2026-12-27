@@ -12,7 +12,9 @@ use std::sync::Arc;
 
 impl Chilpa {
     /// The name the save dialog suggests for a collection.
-    pub fn mixtape_export_name(&mut self, id: i64, plain: bool) -> String { file_name(self.library(), id, plain) }
+    pub fn mixtape_export_name(&mut self, id: i64, plain: bool) -> String {
+        file_name(self.library(), id, plain)
+    }
 
     /// Resolves a collection's items for a file: `chilpa_mixtapes::resolve`
     /// tells how. `None` while Collections is off.
@@ -48,7 +50,9 @@ impl Reader {
                 Some(row) => crate::browse::row_of(row),
                 None => self.catalog.as_ref().and_then(|catalog| Remembered(catalog).row(&path)).unwrap_or_else(|| bare(&path)),
             };
-            if let Some((title, artist)) = sheet.named(&path, &row.title) { (row.title, row.artist) = (title.clone(), artist.clone()); }
+            if let Some((title, artist)) = sheet.named(&path, &row.title) {
+                (row.title, row.artist) = (title.clone(), artist.clone());
+            }
             row
         }).collect())
     }
