@@ -1,22 +1,22 @@
 use super::*;
-use crate::job::tests::{analyzed, fake, gated, library, sound, Answer, Fake};
+use crate::job::tests::{add, analyzed, fake, gated, library, sound, Answer, Fake};
 use crate::{progress, State};
 use chilpa_library::Library;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-const NOTHING: Doing = Doing::Nothing;
+pub(super) const NOTHING: Doing = Doing::Nothing;
 
-fn under(folder: &Path) -> Scope {
+pub(super) fn under(folder: &Path) -> Scope {
     Scope { folder: Some(folder.to_str().unwrap().into()), only_played: false }
 }
 
-fn start(path: &Path, analyzer: Fake) -> impl FnOnce(Ask) -> Job {
+pub(super) fn start(path: &Path, analyzer: Fake) -> impl FnOnce(Ask) -> Job {
     let path = path.to_path_buf();
     move |ask| Job::start(path, ask, analyzer, sound)
 }
 
-fn hears() -> Fake {
+pub(super) fn hears() -> Fake {
     fake(|_, _| Answer::Hears)
 }
 
@@ -29,7 +29,7 @@ fn away() -> Fake {
 
 /// Follows it, free, until it has nothing to do or `until` says so. Gives how
 /// each pass ended.
-fn follow(desk: &mut Desk, path: &Path, until: impl Fn(&Desk) -> bool) -> Vec<String> {
+pub(super) fn follow(desk: &mut Desk, path: &Path, until: impl Fn(&Desk) -> bool) -> Vec<String> {
     let limit = Instant::now() + Duration::from_secs(30);
     let mut ended = Vec::new();
     while desk.doing() != NOTHING || desk.is_open() {
@@ -50,13 +50,13 @@ fn follow(desk: &mut Desk, path: &Path, until: impl Fn(&Desk) -> bool) -> Vec<St
     ended
 }
 
-fn standing(path: &Path) -> State {
+pub(super) fn standing(path: &Path) -> State {
     progress(&Library::open(path).unwrap()).unwrap().state
 }
 
 /// A library of nine, a pass over it stopped at the fourth track, and what
 /// lets that one go.
-fn hearing() -> (tempfile::TempDir, PathBuf, Desk, std::sync::mpsc::Sender<()>) {
+pub(super) fn hearing() -> (tempfile::TempDir, PathBuf, Desk, std::sync::mpsc::Sender<()>) {
     let folder = tempfile::tempdir().unwrap();
     let path = library(folder.path(), 9);
     let (analyzer, waiting, go) = gated(3);
@@ -129,7 +129,7 @@ fn one_that_goes_on_by_itself_gives_way_to_what_the_listener_asks() {
 fn what_the_listener_stops_waits_for_them_even_before_its_turn() {
     // While it hears.
     let (_folder, path, mut desk, go) = hearing();
-    desk.cancel();
+    desk.cancel(&path);
     go.send(()).unwrap();
     assert_eq!(follow(&mut desk, &path, |_| false), ["cancelled"]);
     assert_eq!((standing(&path), desk.doing()), (State::Paused, NOTHING));
@@ -142,10 +142,26 @@ fn what_the_listener_stops_waits_for_them_even_before_its_turn() {
     desk.go_on();
     desk.advance(true, start(&path, away()));
     assert!(desk.ask(Scope::default()));
-    desk.cancel();
+    desk.cancel(&path);
     assert_eq!(desk.doing(), NOTHING);
-    follow(&mut desk, &path, |_| false);
+    assert_eq!(follow(&mut desk, &path, |_| false), ["cancelled"], "it is told once");
+    drop(desk);
     let left: Vec<(bool, bool)> = library.sonic_passes().unwrap().iter().map(|asked| (asked.scope == Scope::default(), asked.paused)).collect();
     assert!(left.contains(&(true, true)), "it was asked for, and waits: {left:?}");
     assert!(analyzed(&path).is_empty());
+}
+
+/// Two folders of four tracks, `m` and `n`, and a pass asked for over each.
+pub(super) fn two_folders() -> (tempfile::TempDir, PathBuf) {
+    let folder = tempfile::tempdir().unwrap();
+    let path = library(folder.path(), 4);
+    let other = folder.path().join("n");
+    std::fs::create_dir(&other).unwrap();
+    (5..=8).for_each(|id| add(&path, &other, id));
+    let library = Library::open(&path).unwrap();
+    for (at, name) in ["m", "n"].into_iter().enumerate() {
+        library.ask_sonic_pass(&under(&folder.path().join(name))).unwrap();
+        library.connection().execute("UPDATE sonic_passes SET asked_at = ?1 WHERE folder LIKE '%' || ?2", rusqlite::params![at as i64, format!("/{name}")]).unwrap();
+    }
+    (folder, path)
 }

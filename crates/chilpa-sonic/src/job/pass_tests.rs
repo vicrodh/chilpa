@@ -4,11 +4,11 @@ use super::tests::*;
 use super::*;
 use crate::{progress, State};
 
-fn resume(path: &Path) -> Job {
+pub(super) fn resume(path: &Path) -> Job {
     Job::start(path.to_path_buf(), Ask { resume: true, ..Ask::default() }, fake(|_, _| Answer::Hears), sound)
 }
 
-fn state(path: &Path) -> State {
+pub(super) fn state(path: &Path) -> State {
     progress(&Library::open(path).unwrap()).unwrap().state
 }
 

@@ -27,8 +27,9 @@ impl Library {
         Ok(())
     }
 
-    pub fn pause_sonic_pass(&self, scope: &Scope) -> rusqlite::Result<()> {
-        self.db.execute("UPDATE sonic_passes SET paused = 1 WHERE folder = ?1", [folder_of(scope)])?;
+    /// The listener stops them all: to them it is one task.
+    pub fn pause_sonic_passes(&self) -> rusqlite::Result<()> {
+        self.db.execute("UPDATE sonic_passes SET paused = 1 WHERE paused = 0", [])?;
         Ok(())
     }
 
@@ -65,8 +66,25 @@ mod tests {
             lib.ask_sonic_pass(scope).unwrap();
         }
         lib.db.execute("UPDATE sonic_passes SET asked_at = 7", []).unwrap();
-        lib.pause_sonic_pass(&under("/a")).unwrap();
-        assert_eq!(of(&lib), [(played.clone(), false), (under("/a"), true), (under("/b"), false)]);
+        assert_eq!(of(&lib), [(played.clone(), false), (under("/a"), false), (under("/b"), false)]);
+        lib.end_sonic_pass(&under("/b")).unwrap();
+        lib.pause_sonic_passes().unwrap();
+        lib.ask_sonic_pass(&under("/b")).unwrap();
+        lib.db.execute("UPDATE sonic_passes SET asked_at = 7", []).unwrap();
+        assert_eq!(of(&lib), [(played.clone(), true), (under("/a"), true), (under("/b"), false)]);
+        lib.end_sonic_pass(&under("/b")).unwrap();
+        lib.end_sonic_pass(&played).unwrap();
+        assert_eq!(of(&lib), [(under("/a"), true)], "only what was played says nothing of a folder");
+        lib.ask_sonic_pass(&under("/a")).unwrap();
+        assert_eq!(of(&lib), [(under("/a"), false)], "asked for again");
+        lib.end_sonic_pass(&Scope::default()).unwrap();
+        assert!(of(&lib).is_empty());
+    }
+
+    #[test]
+    fn what_a_pass_waits_for_is_told_until_it_runs_again() {
+        let lib = Library::in_memory().unwrap();
+        let away = |lib: &Library| lib.sonic_passes().unwrap()[0].away;
         lib.end_sonic_pass(&under("/b")).unwrap();
         lib.end_sonic_pass(&played).unwrap();
         assert_eq!(of(&lib), [(under("/a"), true)], "only what was played says nothing of a folder");

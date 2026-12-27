@@ -11,7 +11,11 @@
 
 use crate::job::{Ask, Job, Pace, Progress};
 use chilpa_library::store::sonic::pending::Scope;
+use pause::Pause;
 use std::collections::VecDeque;
+use std::path::Path;
+
+mod pause;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Doing {
@@ -28,18 +32,22 @@ struct Current {
     hearing: bool,
     /// It was told to make way and is on its way out.
     leaving: bool,
+    /// The listener stopped it.
+    stopped: bool,
 }
 
 #[derive(Default)]
 pub struct Desk {
     now: Option<Current>,
-    /// What waits for its turn, and whether the listener stopped it before it
-    /// came.
-    wanted: VecDeque<(Scope, bool)>,
+    /// What waits for its turn.
+    wanted: VecDeque<Scope>,
     /// Folders just added, to be analyzed whole.
     folders: Vec<String>,
     /// Something may have been left in the middle.
     goes_on: bool,
+    pause: Option<Pause>,
+    /// The listener stopped what had not begun, and is to be told so.
+    called_off: bool,
     pace: Pace,
 }
 
@@ -48,7 +56,7 @@ impl Desk {
         let now = self.now.as_ref().filter(|now| !now.leaving);
         if now.is_some_and(|now| now.hearing) {
             Doing::Hearing
-        } else if now.is_some_and(|now| now.asked) || self.wanted.iter().any(|(_, stopped)| !stopped) {
+        } else if now.is_some_and(|now| now.asked) || !self.wanted.is_empty() {
             Doing::Preparing { asked: true }
         } else if now.is_some() || self.goes_on {
             Doing::Preparing { asked: false }
@@ -79,7 +87,7 @@ impl Desk {
             return false;
         }
         self.make_way();
-        self.wanted.push_back((scope, false));
+        self.wanted.push_back(scope);
         true
     }
 
@@ -89,8 +97,8 @@ impl Desk {
         if self.doing() == (Doing::Preparing { asked: false }) {
             self.make_way();
         }
-        if !self.wanted.contains(&(scope.clone(), false)) {
-            self.wanted.push_back((scope, false));
+        if !self.wanted.contains(&scope) {
+            self.wanted.push_back(scope);
         }
     }
 
@@ -105,18 +113,25 @@ impl Desk {
         if let Some(now) = self.now.as_mut().filter(|now| !now.leaving) {
             now.job.interrupt();
             now.leaving = true;
-            self.goes_on = true;
+            self.goes_on |= !now.stopped;
         }
     }
 
-    /// The listener stops the passes, asked for or not, and they wait for
-    /// them.
-    pub fn cancel(&mut self) {
-        self.goes_on = false;
-        self.wanted.iter_mut().for_each(|(_, stopped)| *stopped = true);
-        if let Some(now) = self.now.as_ref().filter(|now| !now.leaving) {
-            now.job.cancel();
+    /// The listener stops the passes over the library at `path`, asked for or
+    /// not: the one that runs, even on its way out, and all that would go on
+    /// after it. They wait for them. With nothing of that going it does
+    /// nothing.
+    pub fn cancel(&mut self, path: &Path) {
+        if self.now.is_none() && !self.goes_on && self.wanted.is_empty() {
+            return;
         }
+        self.called_off |= !self.wanted.is_empty();
+        self.goes_on = false;
+        if let Some(now) = &mut self.now {
+            now.job.cancel();
+            now.stopped = true;
+        }
+        self.pause = Some(Pause::everything(path, self.wanted.drain(..).collect(), self.pause.take()));
     }
 
     /// A folder to be analyzed as soon as it can be.
@@ -149,6 +164,9 @@ impl Desk {
     /// says of itself is of no interest any more.
     pub fn advance(&mut self, free: bool, start: impl FnOnce(Ask) -> Job) -> Vec<Progress> {
         let mut said = Vec::new();
+        if std::mem::take(&mut self.called_off) {
+            said.push(Progress::Cancelled);
+        }
         if let Some(now) = &mut self.now {
             let mut over = false;
             for event in now.job.poll() {
@@ -156,7 +174,10 @@ impl Desk {
                     Progress::Counted { .. } => now.hearing = true,
                     Progress::Advanced { .. } | Progress::Moods => {}
                     // There may be another that was left.
-                    Progress::Done { .. } => (over, self.goes_on) = (true, true),
+                    Progress::Done { .. } => {
+                        over = true;
+                        self.goes_on |= !now.stopped;
+                    }
                     _ => over = true,
                 }
                 if !now.leaving || matches!(event, Progress::Moods) {
@@ -167,24 +188,23 @@ impl Desk {
                 self.now = None;
             }
         }
-        if self.now.is_some() || !free {
+        // What is asked for from now on is not to be paused by it.
+        if self.now.is_some() || !free || self.pause.as_ref().is_some_and(|pause| !pause.is_written()) {
             return said;
         }
-        let (ask, stopped) = match self.wanted.pop_front() {
-            Some((scope, stopped)) => (Ask { scope, pace: self.pace, resume: false }, stopped),
-            None if std::mem::take(&mut self.goes_on) => (Ask { scope: Scope::default(), pace: self.pace, resume: true }, false),
+        self.pause = None;
+        let ask = match self.wanted.pop_front() {
+            Some(scope) => Ask { scope, pace: self.pace, ..Ask::default() },
+            None if std::mem::take(&mut self.goes_on) => Ask { pace: self.pace, resume: true, ..Ask::default() },
             None => return said,
         };
         let asked = !ask.resume;
-        let job = start(ask);
-        if stopped {
-            // It writes down that it was asked for and waits.
-            job.cancel();
-        }
-        self.now = Some(Current { job, asked, hearing: false, leaving: false });
+        self.now = Some(Current { job: start(ask), asked, hearing: false, leaving: false, stopped: false });
         said
     }
 }
 
+#[cfg(test)]
+mod stop_tests;
 #[cfg(test)]
 mod tests;

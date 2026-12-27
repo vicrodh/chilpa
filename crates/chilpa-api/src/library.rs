@@ -168,15 +168,13 @@ impl Chilpa {
         self.analysis_status.waiting.clear();
     }
 
-    /// Asks the analysis to stop, or not to start after the scan. With the
-    /// tempo analyzed, the Mood pass that made way for it goes on.
+    /// Asks the analysis to stop, or not to start after the scan, and Mood
+    /// with it: to the listener they are one task and one button.
     pub fn cancel_analysis(&mut self) {
         self.drop_waiting_folders();
         self.picture_sweep = None;
-        match &self.analysis {
-            Some(job) => job.cancel(),
-            None => self.moods.desk.cancel(),
-        }
+        if let Some(job) = &self.analysis { job.cancel(); }
+        self.moods.desk.cancel(&chilpa_library::Library::default_path());
     }
 
     /// How the analysis is going.

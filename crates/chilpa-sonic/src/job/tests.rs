@@ -5,7 +5,7 @@ use base64::Engine as _;
 use chilpa_library::store::sonic::VECTOR_LENGTH;
 use rusqlite::params;
 use serde_json::Value;
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::mpsc::RecvTimeoutError;
 
 /// How the analyzer answers for one track.
@@ -142,6 +142,16 @@ fn id_of(file: &Path) -> i64 {
 
 pub(crate) fn sound(file: &Path) -> Option<(Vec<f32>, u32)> {
     Some((vec![0.1; 800], 8_000 + id_of(file) as u32))
+}
+
+/// One more file of the library, as a scan adds it.
+pub(crate) fn add(path: &Path, folder: &Path, id: i64) {
+    let file = folder.join(format!("{id}.flac"));
+    std::fs::write(&file, b"").unwrap();
+    let library = Library::open_existing(path).unwrap();
+    let local = library.source_id("local", "default").unwrap();
+    library.connection().execute("INSERT INTO tracks (id, source_id, external_id, title, artist, duration_ms, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?1 * 10000, 1)",
+        params![id, local, file.to_str().unwrap(), format!("Track {id}"), format!("Artist {id}")]).unwrap();
 }
 
 pub(crate) fn start(path: &Path, analyzer: Fake) -> Job {

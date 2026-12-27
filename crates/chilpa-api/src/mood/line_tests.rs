@@ -120,3 +120,24 @@ fn the_first_moods_need_no_plugin() {
     assert_eq!(api.analysis_status().last, "", "nobody asked, so nobody is told");
     assert_eq!(api.now.error, "");
 }
+
+/// m2: one button stops both, the tempo analysis that runs and the pass that
+/// made way for it.
+#[test]
+fn stopping_the_analysis_of_a_folder_stops_the_moods_as_well() {
+    if !in_own_profile("mood::line_tests::stopping_the_analysis_of_a_folder_stops_the_moods_as_well") { return }
+    let library = Library::open(&Library::default_path()).unwrap();
+    track(&library, 1);
+    let mut api = Chilpa::new();
+    let (go, gate) = std::sync::mpsc::channel();
+    hearing(&mut api, Slow(std::sync::Mutex::new(gate)));
+    until(&mut api, "Mood", |api| api.analysis_status().total == 1);
+    api.analyze_after_scan("/m/new");
+    assert!(api.analysis.is_some());
+    api.cancel_analysis();
+    drop(go);
+    until(&mut api, "both", |api| api.analysis.is_none() && !api.moods.desk.is_open());
+    drop(api);
+    let left: Vec<bool> = library.sonic_passes().unwrap().into_iter().map(|asked| asked.paused).collect();
+    assert_eq!(left, [true], "it waits for the listener");
+}

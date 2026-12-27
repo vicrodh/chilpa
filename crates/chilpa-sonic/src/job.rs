@@ -5,6 +5,7 @@
 //! with the library are three things, and only the first is held against a
 //! track: see `Pass::judge`.
 
+mod halt;
 mod line;
 
 use crate::analyzer::{listen, Analyzer, Fault, Heard, Readiness, Status, CALL};
@@ -13,13 +14,14 @@ use chilpa_library::store::analysis_runs::AnalysisRun;
 use chilpa_library::store::sonic::pending::{Failure, Scope, Waiting};
 use chilpa_library::store::sonic::{Model, ANALYZER};
 use chilpa_library::Library;
+use halt::{By, Halt};
 use line::{Handed, Line};
 use serde_json::json;
 use std::any::Any;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -44,14 +46,14 @@ const SPACING: u32 = 20;
 /// How long an analyzer that ended is waited for. Its host starts it again
 /// after 1, 2, 5 and then 30 seconds, and it may take 15 to answer.
 const RETURN: Duration = Duration::from_secs(60);
-/// Between two looks at whether it is back.
+/// Between two looks at whether it is back, or at whether the pass has to stop.
 const LOOK: Duration = Duration::from_millis(100);
 /// Before the library is written a second time. SQLite has waited five
 /// seconds for its turn by then.
 const AGAIN: Duration = Duration::from_millis(250);
 /// How long closing Chilpa waits for a pass to leave. One in the middle of a
 /// call to the analyzer is left behind, with what it saved saved.
-const LEAVE: Duration = Duration::from_secs(2);
+pub(crate) const LEAVE: Duration = Duration::from_secs(2);
 
 /// How much of the computer a pass takes, in tracks at a time. The analyzer
 /// may take fewer.
@@ -99,10 +101,7 @@ pub enum Progress {
 
 pub struct Job {
     events: Receiver<Progress>,
-    cancel: Arc<AtomicBool>,
-    /// It leaves to go on another time: something else goes first, or Chilpa
-    /// is closing.
-    interrupted: Arc<AtomicBool>,
+    halt: Arc<Halt>,
     thread: Option<JoinHandle<()>>,
     run_id: Arc<AtomicI64>,
 }
@@ -139,8 +138,7 @@ struct Pass {
     /// How long an analyzer that ended is waited for.
     patience: Duration,
     sender: Sender<Progress>,
-    cancel: Arc<AtomicBool>,
-    interrupted: Arc<AtomicBool>,
+    halt: Arc<Halt>,
     run_id: Arc<AtomicI64>,
 }
 
@@ -177,6 +175,8 @@ struct Going<'a> {
     analyzed: usize,
     failed: usize,
     strikes: usize,
+    /// The listener's stop is written down.
+    paused: bool,
     rounds: Rounds,
 }
 
@@ -193,8 +193,7 @@ impl Job {
 
     fn start_with(db_path: PathBuf, ask: Ask, analyzer: Box<dyn Analyzer>, excerpt: Excerpt, patience: Duration) -> Self {
         let (sender, events) = channel();
-        let cancel = Arc::new(AtomicBool::new(false));
-        let interrupted = Arc::new(AtomicBool::new(false));
+        let halt = Arc::new(Halt::new());
         let run_id = Arc::new(AtomicI64::new(0));
         let pass = Pass {
             db_path,
@@ -203,8 +202,7 @@ impl Job {
             excerpt,
             patience,
             sender,
-            cancel: cancel.clone(),
-            interrupted: interrupted.clone(),
+            halt: halt.clone(),
             run_id: run_id.clone(),
         };
         let thread = std::thread::Builder::new()
@@ -214,7 +212,7 @@ impl Job {
                 pass.say(ended);
             })
             .expect("the mood analysis thread starts");
-        Self { events, cancel, interrupted, thread: Some(thread), run_id }
+        Self { events, halt, thread: Some(thread), run_id }
     }
 
     pub fn poll(&self) -> Vec<Progress> {
@@ -223,13 +221,13 @@ impl Job {
 
     /// Stops it, with what was heard kept. It waits for the listener.
     pub fn cancel(&self) {
-        self.cancel.store(true, Ordering::Relaxed);
+        self.halt.raise(By::Listener);
     }
 
-    /// Stops it the same, to go on by itself another time.
+    /// Stops it the same, to go on by itself another time, unless the listener
+    /// stops it as well.
     pub fn interrupt(&self) {
-        self.interrupted.store(true, Ordering::Relaxed);
-        self.cancel();
+        self.halt.raise(By::Chilpa);
     }
 
     /// The pass in the analysis history, 0 until it begins.
@@ -258,7 +256,7 @@ impl Pass {
     }
 
     fn cancelled(&self) -> bool {
-        self.cancel.load(Ordering::Relaxed)
+        self.halt.by() != By::Nobody
     }
 
     fn status(&self) -> Result<Status, Fault> {
@@ -306,10 +304,11 @@ impl Pass {
         };
         let said = self.prepare(&library, &scope);
         let noted = match &said {
-            Progress::Cancelled if !self.interrupted.load(Ordering::Relaxed) => keep(|| library.pause_sonic_pass(&scope)),
             Progress::Done { .. } => keep(|| library.end_sonic_pass(&scope)),
             _ => Ok(()),
         };
+        // However it ended: they stopped everything that was asked for.
+        let noted = noted.and(if self.halt.by() == By::Listener { keep(|| library.pause_sonic_passes()) } else { Ok(()) });
         if let Err(error) = noted {
             eprintln!("chilpa-sonic: how the pass ended was not written: {error}");
         }
@@ -354,7 +353,7 @@ impl Pass {
         self.say(Progress::Counted { total });
         let mut going = Going {
             library, run, scope, model, line, total, turns: 0, refused: None,
-            done: 0, analyzed: 0, failed: 0, strikes: 0,
+            done: 0, analyzed: 0, failed: 0, strikes: 0, paused: false,
             rounds: Rounds { heard: 0, ended: Instant::now(), took: Duration::ZERO },
         };
         // What was heard before this pass may have no moods yet.
@@ -388,6 +387,7 @@ impl Pass {
     fn conduct(&self, going: &mut Going, helpers: usize, give: &Sender<Waiting>, brought: &Receiver<(Waiting, Outcome)>) -> Option<Stop> {
         let mut stop: Option<Stop> = None;
         loop {
+            self.note_stop(going);
             while stop.is_none() {
                 if self.cancelled() {
                     stop = Some(Stop::Cancelled);
@@ -409,7 +409,11 @@ impl Pass {
             if !going.line.is_out() {
                 return stop;
             }
-            let Ok((track, outcome)) = brought.recv() else { return Some(Stop::Because(internal())) };
+            let (track, outcome) = match brought.recv_timeout(LOOK) {
+                Ok(back) => back,
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => return Some(Stop::Because(internal())),
+            };
             let title = track.title.clone();
             let before = going.done;
             let judged = match going.line.back(track) {
@@ -425,6 +429,18 @@ impl Pass {
             if stop.is_none() && going.rounds.due(Instant::now()) {
                 self.round(going);
             }
+        }
+    }
+
+    /// Writes down that the listener stopped it as soon as that is seen: what
+    /// the helpers are at may take longer than Chilpa waits to close.
+    fn note_stop(&self, going: &mut Going) {
+        if going.paused || self.halt.by() != By::Listener {
+            return;
+        }
+        match keep(|| going.library.pause_sonic_passes()) {
+            Ok(()) => going.paused = true,
+            Err(error) => eprintln!("chilpa-sonic: that the pass was stopped was not written: {error}"),
         }
     }
 
@@ -640,7 +656,7 @@ impl Pass {
     }
 
     fn end(&self, mut going: Going, stop: Option<Stop>) -> Progress {
-        let interrupted = self.interrupted.load(Ordering::Relaxed);
+        let interrupted = self.halt.by() == By::Chilpa;
         if !interrupted && !matches!(stop, Some(Stop::Library(_))) {
             self.round(&mut going);
         }
@@ -689,6 +705,8 @@ fn broke(panic: &(dyn Any + Send)) -> String {
     internal()
 }
 
+#[cfg(test)]
+mod halt_tests;
 #[cfg(test)]
 mod line_tests;
 #[cfg(test)]
