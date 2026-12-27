@@ -1,12 +1,15 @@
 import QtQuick
 import app.chilpa
+import app.chilpa.artwork
 import app.chilpa.details
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/details/qml/Components"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/Viewport.js" as Viewport
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/qml/Components"
+import "qrc:/qt/qml/app/chilpa/motion/covers/qml/Components"
 
 // The head of a record's page (design/06 Album): cover, kind and year,
 // title, artist, the line of facts, a row of small chips (genres, label and
@@ -35,6 +38,19 @@ Item {
     signal information()
     signal genresRequested()
 
+    // What the page scrolls the head in, if anything, and whether a part of
+    // the cover is left in it: one out of view has nothing to move.
+    readonly property Flickable viewport: {
+        let at = hero.parent
+        while (at && !(at instanceof Flickable)) at = at.parent
+        return at
+    }
+    readonly property bool coverInView: {
+        if (!viewport) return true
+        const top = Viewport.topIn(cover, viewport.contentItem) - viewport.contentY
+        return top + cover.height > 0 && top < viewport.height
+    }
+
     implicitHeight: Math.max(cover.height, body.implicitHeight)
     // How wide a Flow's first row is when it has the whole room.
     function firstRow(flow, room) {
@@ -53,6 +69,17 @@ Item {
         objectName: "albumCover"
         width: Math.floor(Math.min(Metrics.heroArt, hero.width / 3)); height: width // derived: keep room for the text on narrow windows, on whole pixels
         source: hero.detail.art
+        // Drawn below, over what moves too.
+        edged: false
+        MovingCover {
+            objectName: "albumMovingCover"
+            anchors.fill: parent
+            visible: hero.coverInView
+            corners: cover.corners
+            album: hero.detail.selectedId
+            chosenRev: Artwork.rev
+        }
+        Edge {}
     }
     HoverHandler { id: coverHover; parent: cover; cursorShape: Qt.PointingHandCursor }
     TapHandler { parent: cover; onTapped: hero.artwork() }
