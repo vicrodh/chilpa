@@ -235,4 +235,53 @@ mod tests {
         assert!(write(&mut ledger).is_empty());
         assert_eq!((numbers(&path, "SELECT paused FROM sonic_passes"), mark.stands()), (vec![1], false));
     }
+
+    /// Why it cannot be written is another each time.
+    #[test]
+    fn of_what_could_not_be_written_twice_the_last_reason_is_told() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = library(folder.path(), 1);
+        let run = |sql: &str| Library::open_existing(&path).unwrap().connection().execute_batch(sql).unwrap();
+        let mut ledger = Ledger::default();
+        for reason in ["first", "last"] {
+            run(&format!("DROP TRIGGER IF EXISTS refuses; CREATE TRIGGER refuses BEFORE INSERT ON sonic_passes BEGIN SELECT RAISE(ABORT, '{reason}'); END"));
+            ledger.asked(&path, Scope::default());
+            while !ledger.is_written() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        let unwritten = write(&mut ledger);
+        assert!(unwritten.len() == 1 && unwritten[0].0 == Scope::default() && unwritten[0].1.contains("last"), "{unwritten:?}");
+        ledger.asked(&path, Scope::default());
+        while !ledger.is_written() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        run("DROP TRIGGER refuses");
+        ledger.asked(&path, Scope::default());
+        assert!(write(&mut ledger).is_empty());
+    }
+
+    /// The one before it takes longer than closing waits, and another Chilpa
+    /// may have the library by then.
+    #[test]
+    fn what_was_not_written_when_it_closed_never_is() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = library(folder.path(), 1);
+        let (go, gate) = std::sync::mpsc::channel::<()>();
+        let mut ledger = Ledger::default();
+        ledger.last = Some(std::thread::spawn(move || {
+            let _ = gate.recv();
+            Vec::new()
+        }));
+        let shared = ledger.shared.clone();
+        ledger.asked(&path, Scope::default());
+        drop(ledger);
+        go.send(()).unwrap();
+        let limit = Instant::now() + Duration::from_secs(20);
+        while Arc::strong_count(&shared) > 1 {
+            assert!(Instant::now() < limit);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(numbers(&path, "SELECT count(*) FROM sonic_passes"), [0]);
+    }
 }
