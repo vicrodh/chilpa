@@ -44,6 +44,8 @@ TrackRowSlot {
     property string qualityDetail: ""
     property int bitDepth: 0; property int sampleRate: 0
     property string composer: ""
+    // What its list says of it, after who is credited.
+    property string note: ""
     property bool explicitContent: false
     property bool aiGenerated: false
     property var sourceInfo: ({})
@@ -159,6 +161,7 @@ TrackRowSlot {
                     aiGenerated: row.aiGenerated
                     credit: row.credits.featured_html || ""
                     composer: !Prefs.trackComposers || row.cols.composer > 0 ? "" : row.credits.links ? row.credits.composer_html || "" : row.composer || ""
+                    note: row.note
                     richCredits: !!row.credits.links
                     titleSize: row.rich ? Type.bodyLarge : Type.row
                     titleWeight: row.rich ? Type.medium : Type.regular
@@ -223,6 +226,7 @@ TrackRowSlot {
                 columns: row.cols
                 inViewport: row.immediate
                 hovered: row.actionHovered
+                rowHovered: row.hovered
             }
         }
     }

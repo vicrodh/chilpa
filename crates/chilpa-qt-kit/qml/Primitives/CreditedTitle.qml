@@ -10,6 +10,9 @@ Item {
     property string title
     property string credit
     property string composer
+    // What a list says of the track, last.
+    property string note
+    readonly property string beside: [credit, composer, note].filter(Boolean).join(" · ")
     property bool richCredits: false
     function linkAt(from, x, y) {
         const point = creditText.mapFromItem(from, x, y)
@@ -47,12 +50,12 @@ Item {
         id: creditText
         x: titleText.width + line.advisoryWidth + line.spacing
         objectName: "titleCredit"
-        visible: line.credit !== "" || line.composer !== ""
+        visible: line.beside !== ""
         width: Math.max(0, line.width - x)
         anchors.baseline: titleText.baseline
         // Rich text takes the color of each anchor from its markup, not from linkColor, and does
         // not elide: the markup carries the row's color and the text is cut at its column.
-        text: line.richCredits ? TextLinks.render([line.credit, line.composer].filter(Boolean).join(" · "), "", color, color) : [line.credit, line.composer].filter(Boolean).join(" · ")
+        text: line.richCredits ? TextLinks.render(line.beside, "", color, color) : line.beside
         textFormat: line.richCredits ? Text.RichText : Text.PlainText
         clip: line.richCredits && contentWidth > width
         elide: Text.ElideRight

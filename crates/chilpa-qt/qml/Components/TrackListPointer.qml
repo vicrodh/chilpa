@@ -170,8 +170,8 @@ MouseArea {
             host.model.select(row, 4)
             menu.show(row, at.x, at.y)
         }
-        if (action > 0) // 3 takes the row out of a list that allows it
-            return action === 3 ? host.model.listAction("remove", row, -1) : rows.itemAtIndex(row).end.act()
+        if (action > 0) // 3 is the screen's own, or takes the row out of a list that allows it
+            return action === 3 && host.rowAction ? host.rowActed(row) : action === 3 ? host.model.listAction("remove", row, -1) : rows.itemAtIndex(row).end.act()
         const star = ratingAt(row, mouse.x, mouse.y)
         if (pressedRating && star === 0)
             return
