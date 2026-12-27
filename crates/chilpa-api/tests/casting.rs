@@ -347,6 +347,47 @@ fn a_queue_that_ran_out_at_a_receiver_does_not_go_on_without_it() {
 
 #[cfg(target_os = "linux")]
 #[test]
+fn what_plays_again_at_a_receiver_is_not_cut_off_by_the_rest() {
+    collections::isolated("what_plays_again_at_a_receiver_is_not_cut_off_by_the_rest", true, |mut world| {
+        let renderer = Renderer::new();
+        let loads = || renderer.state.lock().unwrap().loads;
+        world.api.cast_connect_device(renderer.device.clone());
+        paused_at_the_first(&mut world);
+        wait(&mut world.api, |now| now.playing && now.title == "one" && renderer.state.lock().unwrap().playing_polls > 0);
+        renderer.state.lock().unwrap().finish = true;
+        world.until(|api| collections::ran_out(api.now_playing()));
+        world.api.set_paused(false);
+        wait(&mut world.api, |now| now.playing && now.title == "one" && loads() == 2);
+        world.tell("go");
+        world.settle();
+        world.wait(0.5);
+        assert_eq!(world.names(), WHOLE);
+        assert_eq!((world.api.now_playing().playing, world.api.now_playing().index, loads()), (true, 0, 2), "it goes on, and the rest is behind it");
+    });
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_press_with_nowhere_to_go_at_a_receiver_does_not_cancel_a_collection() {
+    collections::isolated("a_press_with_nowhere_to_go_at_a_receiver_does_not_cancel_a_collection", true, |mut world| {
+        let renderer = Renderer::new();
+        world.api.cast_connect_device(renderer.device.clone());
+        world.track("other", "Ana", 1.0);
+        world.api.play_list(&[world.path("other")], false);
+        wait(&mut world.api, |now| now.playing && now.title == "other" && renderer.state.lock().unwrap().playing_polls > 0);
+        let id = world.collection(&[collections::streamed(chilpa_mixtapes::Kind::Album, "album:slow"), world.track("two", "Ana", 1.0)]);
+        world.use_it(id, &[], "play");
+        world.api.previous_track("file:capture", false);
+        world.api.next_track();
+        world.until(|api| collections::ran_out(api.now_playing()));
+        world.tell("go");
+        world.settle();
+        assert_eq!(world.names(), WHOLE[1..]);
+    });
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn a_queue_that_ran_out_at_a_receiver_goes_on_there() {
     collections::isolated("a_queue_that_ran_out_at_a_receiver_goes_on_there", true, |mut world| {
         let renderer = Renderer::new();

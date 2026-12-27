@@ -476,7 +476,7 @@ impl Chilpa {
         }
         self.plays.retire(Fate::Stopped);
         self.set_stop_after(None);
-        self.sleep_until = timer;
+        (self.sleep_until, self.rows.timer_left) = (timer, timer);
         let lyrics_revision = self.now.lyrics_revision + 1;
         self.now = NowPlaying { index: from, queue_len: self.queue.len(), lyrics_revision, ..NowPlaying::default() };
         self.rows.ran_out = true;

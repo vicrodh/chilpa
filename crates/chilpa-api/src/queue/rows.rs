@@ -12,12 +12,11 @@ use crate::Chilpa;
 
 /// What tells the rows, and the queue, from any others, and what was asked
 /// of the queue since a moment somebody noted.
-#[derive(Default)]
 pub(crate) struct Identity {
     /// Counts the times the queue's rows were put in the place of others: a
     /// play is about the rows it was launched on.
     pub epoch: u64,
-    /// The count the rows had when this queue began, or none for one that
+    /// The count the rows had when this queue began, or zero for one that
     /// was never in front. Rows added to it leave it the same, and so does
     /// what the listener queues once it ran out, which starts as new rows.
     /// It goes with the queue when another is put in front (`Buffer::line`).
@@ -32,11 +31,22 @@ pub(crate) struct Identity {
     /// Counts the times something queued began to play, as nothing did.
     pub begun: u64,
     /// This queue played to its end, and nothing since says that it should
-    /// stay silent: it goes on by itself if more of it comes.
+    /// stay silent: it goes on by itself if more of it comes. Shuffled
+    /// since, it waits at a track nobody heard, and goes on from there.
     pub ran_out: bool,
+    /// The sleep timer that was left running when this queue ended, for what
+    /// was still to come to it. One set since is another.
+    pub timer_left: Option<std::time::Instant>,
     /// The queues more is still to come to, by their line, once for each
     /// thing that is to come.
     pub awaited: Vec<u64>,
+}
+
+/// The queue there is before any rows were put in it is one like the others.
+impl Default for Identity {
+    fn default() -> Self {
+        Self { epoch: 1, line: 1, wishes: 0, begun: 0, ran_out: false, timer_left: None, awaited: Vec::new() }
+    }
 }
 
 impl Chilpa {
@@ -98,11 +108,12 @@ impl Chilpa {
     /// Whether more is still to come to the queue in front.
     pub(crate) fn more_to_come(&self) -> bool { self.rows.awaited.contains(&self.rows.line) }
 
-    /// The listener goes to another track of the queue. With nothing playing
-    /// here there is none to go to; a receiver takes it either way.
-    pub(crate) fn wish_to_move(&mut self) {
+    /// The listener pressed Next or Previous, which goes to that track of
+    /// the queue. With none to go to, or only the same one again, nothing
+    /// else was asked for.
+    pub(crate) fn wish_to_move(&mut self, to: Option<usize>) {
         self.routing.new_intent();
-        if self.now.playing || self.casting.active() { self.rows.wishes += 1; }
+        if to.is_some_and(|to| to != self.now.index) { self.rows.wishes += 1; }
     }
 
     /// Stops whatever is playing, asked by the listener or by the timer they

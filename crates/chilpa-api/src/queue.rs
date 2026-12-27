@@ -491,7 +491,11 @@ impl Chilpa {
     /// if it was playing; when the current track goes, it waits paused.
     pub(crate) fn purge_queue(&mut self, gone: impl Fn(&str) -> bool) {
         if self.queue.iter().any(|path| gone(path)) {
+            let ended = self.queue_ran_out();
             self.same_queue(self.rows.line, |api| api.purge_rows(gone));
+            // What is left of a queue that ended waits at the track heard
+            // last, which is not played again by itself.
+            if ended && self.now.playing { self.rows.ran_out = false; }
         }
     }
 

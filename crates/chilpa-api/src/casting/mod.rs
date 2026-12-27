@@ -115,7 +115,7 @@ impl Chilpa {
     pub fn cast_destination(&self) -> Option<String> { self.casting.selected.as_ref().map(|d| d.name.clone()) }
     pub(crate) fn cast_load(&mut self, index: usize, position: f64, paused: bool) {
         let Some(path) = self.queue.get(index).cloned() else { return };
-        self.restored_at = None;
+        self.restored_at = None; self.rows.ran_out = false;
         self.close_cast_listen(false);
         self.casting.advance(); self.casting.error.clear(); self.casting.loaded = false;
         self.casting.loading = true;

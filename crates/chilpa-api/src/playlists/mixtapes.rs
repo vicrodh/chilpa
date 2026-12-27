@@ -206,8 +206,10 @@ impl Player for Chilpa {
         // Another queue chosen, and not yet in front, is already the one.
         let chosen = self.listen.pending.filter(|pending| pending.0 != self.listen.active);
         // A play that waits for a receiver or for the output is on its way.
-        let sound = if self.now.playing || self.listen.pending.is_some() || self.casting.local_start.is_some() { Sound::On }
-            else if self.rows.ran_out && self.queue_ran_out() { Sound::RanOut }
+        // A queue shuffled after its end shows the track it waits at.
+        let sound = if self.listen.pending.is_some() || self.casting.local_start.is_some() { Sound::On }
+            else if self.rows.ran_out { Sound::RanOut }
+            else if self.now.playing { Sound::On }
             else { Sound::Off };
         Standing { queue: chosen.is_none().then_some(self.rows.line), wishes: self.rows.wishes, begun: self.rows.begun, sound }
     }
@@ -251,11 +253,15 @@ impl Player for Chilpa {
     }
 
     fn go_on(&mut self, paths: &[String]) {
+        let at = self.now.index;
+        // It ended at a track that was heard, unless it was shuffled since
+        // and waits at another, or its tracks were all taken away.
+        let heard = !self.now.playing && !self.queue.is_empty();
         self.add(paths, Place::End);
         let order = self.full_queue_order();
-        let next = order.iter().position(|&i| i == self.now.index).and_then(|at| order.get(at + 1));
+        let after = order.iter().position(|&i| i == at).and_then(|at| order.get(at + 1)).copied();
         let (device, exact) = self.chosen_output();
-        self.spawn(next.copied().unwrap_or_default(), &device, exact);
+        self.spawn(if heard { after.unwrap_or_default() } else { at }, &device, exact);
     }
 
     fn await_more(&mut self, queue: u64) { self.rows.awaited.push(queue); }
@@ -263,7 +269,8 @@ impl Player for Chilpa {
     fn no_more(&mut self, queue: u64) {
         if let Some(at) = self.rows.awaited.iter().position(|awaited| *awaited == queue) { self.rows.awaited.swap_remove(at); }
         // The timer outlived the end of the queue for what was to come.
-        if self.rows.line == queue && self.queue_ran_out() && !self.more_to_come() { self.set_sleep_timer(None); }
+        let ended = self.rows.line == queue && self.rows.ran_out && !self.more_to_come();
+        if ended && self.sleep_until == self.rows.timer_left { self.set_sleep_timer(None); }
     }
 
     fn error(&self) -> String { self.now.error.clone() }

@@ -36,6 +36,27 @@ impl Chilpa {
         true
     }
 
+    /// The track a Next goes to from the one in front of the window, as the
+    /// player or the receiver goes, or none: at the end of the queue, at a
+    /// mark to stop after this one, on a stream from an address, which takes
+    /// no skip, and with nothing playing here. It can be the same track
+    /// again, where that is all there is to repeat.
+    pub(crate) fn track_after(&self) -> Option<usize> {
+        let at = self.now.index;
+        let casts = self.casting.active();
+        if !casts && (self.current_launch().is_none() || self.plays_a_stream() || self.stop_after == Some(at)) { return None; }
+        let gone = |index: usize| self.removed.get(index).copied().unwrap_or(false) || !casts && self.marked_at(index);
+        super::unavailable::walk(&self.full_queue_order(), at, false, self.repeat == crate::Repeat::All, None, gone, |_| false).target
+    }
+
+    /// The track a Previous goes to, or none, and then it only returns to
+    /// the start of the one in front.
+    pub(crate) fn track_before(&self) -> Option<usize> {
+        let order = self.full_queue_order();
+        let at = order.iter().position(|&i| i == self.now.index).unwrap_or(0);
+        order[..at].iter().rev().copied().find(|&i| !self.removed.get(i).copied().unwrap_or(false))
+    }
+
     /// Goes back to the order things were queued in, with a player or
     /// without one: the queue's own order is what the next launch reads.
     pub(crate) fn clear_walk_order(&mut self) {
@@ -145,6 +166,37 @@ mod tests {
         assert!(api.removed[2]);
         assert_eq!(old.queue_len(), 3);
         assert!(old.remove(2), "its own queue was not asked");
+    }
+
+    /// One that goes nowhere starts nothing else, so it takes the place of
+    /// nothing that still waits to play.
+    #[test]
+    fn a_next_or_a_previous_is_a_wish_only_with_another_track_to_go_to() {
+        type Do = fn(&mut Chilpa);
+        let counts = |at: usize, first: Do, press: Do| {
+            let mut api = playing(&["a", "b"], vec![0, 1]);
+            (api.now.index, api.now.playing) = (at, true);
+            first(&mut api);
+            let (wishes, intent) = (api.rows.wishes, api.routing.intent());
+            press(&mut api);
+            assert!(api.routing.intent() != intent, "a play that waits for a listing goes either way");
+            api.rows.wishes != wishes
+        };
+        let (next, previous): (Do, Do) = (|api| api.next_track(), |api| api.previous_track("file:capture", false));
+        assert!(counts(0, |_| {}, next) && counts(1, |_| {}, previous));
+        assert!(counts(1, |api| api.repeat = crate::Repeat::All, next), "the first comes round");
+        assert!(counts(1, |api| api.stop(), previous), "it starts with nothing playing too");
+        let nowhere: [(usize, Do, Do, &str); 8] = [
+            (1, |_| {}, next, "the last track"),
+            (0, |_| {}, previous, "the first one only starts over"),
+            (0, |api| api.removed[1] = true, next, "what follows was taken out"),
+            (1, |api| api.removed[0] = true, previous, "and what goes before"),
+            (0, |api| api.stop_after = Some(0), next, "it stops after this one"),
+            (0, |api| api.queue[0] = "http://127.0.0.1/radio".into(), next, "a stream takes no skip"),
+            (0, |api| api.stop(), next, "nothing plays"),
+            (0, |api| { api.removed[1] = true; api.repeat = crate::Repeat::All; }, next, "the same one comes round"),
+        ];
+        for (at, first, press, why) in nowhere { assert!(!counts(at, first, press), "{why}"); }
     }
 
     #[test]

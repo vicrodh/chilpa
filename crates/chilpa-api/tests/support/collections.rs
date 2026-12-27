@@ -115,8 +115,11 @@ impl World {
     }
 
     /// A record of the library with these files in it.
-    pub fn record(&self, title: &str, names: &[&str]) -> i64 {
-        for name in names { self.track(name, "Ana", 0.1); }
+    pub fn record(&self, title: &str, names: &[&str]) -> i64 { self.record_of(title, names, 0.1) }
+
+    /// The same, of files of so many seconds.
+    pub fn record_of(&self, title: &str, names: &[&str], seconds: f64) -> i64 {
+        for name in names { self.track(name, "Ana", seconds); }
         // Last: a record without tracks goes when the library is opened.
         let lib = self.library();
         lib.connection().execute("INSERT INTO albums(title, album_artist, year) VALUES (?1, 'Ana', 1999)", [title]).unwrap();
@@ -241,12 +244,7 @@ impl World {
     pub fn settle(&mut self) { self.until(|api| !api.queue_busy()); }
 
     /// The queue as it was filled: a file's name, or a source's track.
-    pub fn names(&self) -> Vec<String> {
-        self.api.queue_paths().iter().map(|path| match chilpa_models::RemoteEntry::parse(path) {
-            Some(entry) => entry.external_id,
-            None => std::path::Path::new(path).file_stem().unwrap().to_string_lossy().into_owned(),
-        }).collect()
-    }
+    pub fn names(&self) -> Vec<String> { names_of(self.api.queue_paths()) }
 
     pub fn plays(&self, id: i64) -> i64 { store::get(&self.library(), id).unwrap().unwrap().play_count }
 }
@@ -260,6 +258,13 @@ fn install(api: &mut Chilpa, id: &str) {
     std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
     api.load_plugins();
     assert!(api.approve_plugin(id) > 0);
+}
+
+pub fn names_of(paths: &[String]) -> Vec<String> {
+    paths.iter().map(|path| match chilpa_models::RemoteEntry::parse(path) {
+        Some(entry) => entry.external_id,
+        None => std::path::Path::new(path).file_stem().unwrap().to_string_lossy().into_owned(),
+    }).collect()
 }
 
 /// Something of the source, kept by its reference.

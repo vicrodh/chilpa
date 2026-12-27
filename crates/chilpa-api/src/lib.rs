@@ -1307,7 +1307,7 @@ impl Chilpa {
     /// Skips to the next track in the queue.
     pub fn next_track(&mut self) {
         // A play waiting for a listing does not go on after a Next.
-        self.wish_to_move();
+        self.wish_to_move(self.track_after());
         if self.casting.active() { self.cast_next(false); return; }
         // Before the player hears of it: what it opens for the skip is
         // what the listener waits for. A stream from an address plays on
@@ -1368,14 +1368,10 @@ impl Chilpa {
     ///
     /// Previous follows the retained listening order, including shuffle.
     pub fn previous_track(&mut self, device: &str, bit_perfect: bool) {
-        self.wish_to_move();
+        let before = self.track_before();
+        self.wish_to_move(before);
         if self.casting.active() { self.cast_previous(); return; }
-        let order = self.full_queue_order();
-        let at = order.iter().position(|&i| i == self.now.index).unwrap_or(0);
-        if let Some(index) = order[..at].iter().rev().copied().find(|&i| !self.removed.get(i).copied().unwrap_or(false)) {
-            self.rows.wishes += 1;
-            self.spawn(index, device, bit_perfect);
-        } else { self.seek(0.0); }
+        if let Some(index) = before { self.spawn(index, device, bit_perfect); } else { self.seek(0.0); }
     }
 
     /// Stops whatever is playing. The listener asking for silence is `stop`.

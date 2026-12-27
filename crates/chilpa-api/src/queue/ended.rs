@@ -33,7 +33,8 @@ impl Chilpa {
         let ran_out = self.stop_after.is_none() && !self.tracks_left_after(self.now.index);
         self.stop_after = None;
         // The listener's timer lasts while more of the queue is to come.
-        if !(ran_out && self.more_to_come()) { self.sleep_until = None; }
+        self.sleep_until = self.sleep_until.filter(|_| ran_out && self.more_to_come());
+        self.rows.timer_left = self.sleep_until;
         self.rows.ran_out = ran_out;
         if ran_out {
             self.show_nothing_playing();
