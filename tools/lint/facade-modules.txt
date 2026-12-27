@@ -108,12 +108,9 @@ plugin_domains
 plugin_evidence
 plugin_export
 plugin_icons
-plugin_inspection
 plugin_installation
 plugin_library
 plugin_notifications
-plugin_package
-plugin_replacement
 plugin_repositories
 plugin_runtimes
 plugins

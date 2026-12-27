@@ -393,7 +393,7 @@ fn run(action: &str, input: &Value, root: &std::path::Path, plugins: &Arc<Mutex<
             match inspected {
                 Ok(inspection) => {
                     let domains = crate::plugin_domains::candidates(&package);
-                    let prepared = package.prepare_extension(repo, &entry, &inspection, domains.clone())?;
+                    let prepared = PreparedPlugin::from_package(package, repo, &entry, &inspection, domains.clone())?;
                     state["proposal"] = json!({"id":prepared.manifest().id,"catalog_id":entry.id,"repository_id":repo,"name":entry.name,"domains":domains,
                         "permissions":prepared.manifest().permissions(),
                         "inspection":inspection,"light":"green"});

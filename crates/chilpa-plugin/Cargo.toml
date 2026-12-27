@@ -22,6 +22,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 quick-xml = { version = "0.38", features = ["serialize"] }
 url = "2"
+# A package is checked against the catalog, unpacked beside the plugins and
+# swapped in. The same builds the facade has; the catalogs of the
+# compatibility bridge publish SHA-1.
+sha1 = "0.10"
+sha2 = "0.10"
+tempfile = "3"
+zip = { version = "8.6", default-features = false, features = ["deflate"] }
 wasmtime = { version = "49", default-features = false, features = ["cranelift", "runtime", "std"] }
 
 [dev-dependencies]

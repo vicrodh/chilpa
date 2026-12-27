@@ -167,7 +167,7 @@ fn update_compatible(root: &Path, plugins: &Arc<Mutex<Plugins>>, repositories: &
     let package = repositories.stage(&notice.repository, catalog_id)?;
     let launcher = plugins.lock().map_err(|_| "The plugin host is unavailable.")?.compatibility_launcher().ok_or("The compatibility runtime is unavailable.")?;
     let inspection = package.inspect(launcher.as_ref(), "EN")?;
-    let prepared = package.prepare_extension(&notice.repository, &entry, &inspection, vec![])?;
+    let prepared = crate::PreparedPlugin::from_package(package, &notice.repository, &entry, &inspection, vec![])?;
     if active.load(Ordering::Acquire) { return Err("Waiting for playback to stop.".into()); }
     let mut host = plugins.lock().map_err(|_| "The plugin host is unavailable.")?;
     crate::plugin_updates::compatible(root, &mut host, prepared, false)
