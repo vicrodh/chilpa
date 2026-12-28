@@ -3039,9 +3039,6 @@ msgstr "Descrição"
 msgid "Description not provided yet."
 msgstr "Descrição ainda não informada."
 
-msgid "Design"
-msgstr "Desenho"
-
 msgid "Desktop"
 msgstr "Área de trabalho"
 

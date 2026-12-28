@@ -3043,9 +3043,6 @@ msgstr "說明"
 msgid "Description not provided yet."
 msgstr "尚未提供說明。"
 
-msgid "Design"
-msgstr "設計"
-
 msgid "Desktop"
 msgstr "桌面"
 

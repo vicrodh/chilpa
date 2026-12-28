@@ -3039,9 +3039,6 @@ msgstr "Beschrijving"
 msgid "Description not provided yet."
 msgstr "Nog geen beschrijving opgegeven."
 
-msgid "Design"
-msgstr "Ontwerp"
-
 msgid "Desktop"
 msgstr "Bureaublad"
 

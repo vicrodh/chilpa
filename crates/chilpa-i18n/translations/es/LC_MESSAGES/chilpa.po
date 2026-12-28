@@ -3039,9 +3039,6 @@ msgstr "Descripción"
 msgid "Description not provided yet."
 msgstr "Descripción pendiente."
 
-msgid "Design"
-msgstr "Diseño"
-
 msgid "Desktop"
 msgstr "Escritorio"
 
@@ -8940,7 +8937,7 @@ msgid "Search for missing composer pictures"
 msgstr "Buscar imágenes de compositores que faltan"
 
 msgid "Search for missing label logos"
-msgstr "Buscar logos de disqueras que faltan"
+msgstr "Buscar logos de sellos que faltan"
 
 msgid "Search genres"
 msgstr "Buscar géneros"

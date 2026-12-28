@@ -177,7 +177,7 @@ Column {
                     visible: root.designs.length > 0
                     width: parent.width
                     spacing: Metrics.gap8
-                    PickerLabel { text: I18n.tr("Design", I18n.rev) }
+                    PickerLabel { text: I18n.tr("Background", I18n.rev) }
                     LookPicker {
                         objectName: "coverDesigns"
                         width: parent.width

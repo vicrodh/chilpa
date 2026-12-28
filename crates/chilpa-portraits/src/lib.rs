@@ -164,7 +164,8 @@ fn resolve(job: &Job, host: &dyn Host, cache: &cache::Cache) -> (PortraitImage, 
 fn known(key: &str, host: &dyn Host, cache: &cache::Cache) -> Option<Option<Portrait>> {
     cache.get(key, !host.allowed()).or_else(|| {
         let before = host.known(key)?;
-        cache.put(key, before.as_ref(), false);
+        // An absence may have been kept there for a few minutes only.
+        if before.is_some() { cache.put(key, before.as_ref(), false); }
         Some(before)
     })
 }
@@ -344,6 +345,26 @@ mod tests {
         assert_eq!(resolve(&asked_for(Reach::Asked), &host, &cache).0.path, "");
         assert_eq!(resolve(&asked_for(Reach::Again), &host, &cache).0.path, "https://assets.fanart.tv/face.jpg");
         assert_eq!(resolve(&asked_for(Reach::Asked), &host, &cache).0.path, "https://assets.fanart.tv/face.jpg", "and it is kept");
+    }
+    #[test]
+    fn an_absence_of_another_index_is_not_kept_as_one_s_own() {
+        struct Later(Fake, Option<Portrait>);
+        impl Host for Later {
+            fn allowed(&self) -> bool { true }
+            fn proxied(&self) -> bool { true }
+            fn http(&self) -> Box<dyn Http> { self.0.http() }
+            fn kept(&self, _: &str) -> Option<String> { None }
+            fn keep(&self, _: &str, _: &[String]) -> Option<String> { None }
+            fn index(&self) -> std::path::PathBuf { self.0.index() }
+            fn known(&self, _: &str) -> Option<Option<Portrait>> { Some(self.1.clone()) }
+        }
+        for before in [None, Some(Portrait::default())] {
+            let folder = tempfile::tempdir().unwrap();
+            let host = Later(Fake { proxied: true, lists: true, folder: folder.path().into(), asked: Arc::default() }, before.clone());
+            let cache = cache::Cache::new(host.index(), true);
+            assert_eq!(known("artist", &host, &cache).map(|info| info.is_some()), Some(before.is_some()));
+            assert_eq!(cache.get("artist", false).is_some(), before.is_some());
+        }
     }
     #[test]
     fn a_proxy_that_is_off_is_not_asked() {

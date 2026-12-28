@@ -3043,9 +3043,6 @@ msgstr "Описание"
 msgid "Description not provided yet."
 msgstr "Описание пока не указано."
 
-msgid "Design"
-msgstr "Рисунок"
-
 msgid "Desktop"
 msgstr "Рабочий стол"
 

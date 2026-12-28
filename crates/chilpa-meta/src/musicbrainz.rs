@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 pub const API: &str = "https://musicbrainz.org/ws/2";
 
 /// How many rows a search asks for.
-const ROWS: usize = 12;
+pub const ROWS: usize = 12;
 
 const TIMEOUT: Duration = Duration::from_secs(6);
 const LARGEST: usize = 4 * 1024 * 1024;

@@ -19,15 +19,15 @@ pub(crate) struct Searches { labels: Option<Sweep>, composers: Option<Sweep>, co
 
 /// How far one of them is.
 #[derive(Clone, Copy)]
-struct Told { running: bool, done: usize, total: usize, found: usize }
+struct Told { running: bool, done: usize, total: usize, found: usize, stopped: bool }
 
 impl Searches {
     fn told(&self, key: &str) -> Option<Told> {
-        let of = |sweep: &Option<Sweep>| sweep.as_ref().map(|sweep| sweep.progress()).map(|now| Told { running: now.running, done: now.done, total: now.total, found: now.found });
+        let of = |sweep: &Option<Sweep>| sweep.as_ref().map(|sweep| sweep.progress()).map(|now| Told { running: now.running, done: now.done, total: now.total, found: now.found, stopped: !now.running && now.done < now.total });
         match key {
             LABELS => of(&self.labels),
             COMPOSERS => of(&self.composers),
-            COVERS => self.covers.as_ref().map(|(search, _)| search.progress()).map(|now| Told { running: now.running, done: now.done, total: now.total, found: self.covered }),
+            COVERS => self.covers.as_ref().map(|(search, _)| search.progress()).map(|now| Told { running: now.running, done: now.done, total: now.total, found: self.covered, stopped: now.stopped }),
             _ => None,
         }
     }
@@ -103,7 +103,7 @@ impl crate::Chilpa {
             if told.total > 0 { row.value = (told.done as f64 / told.total as f64).to_string(); }
         } else if told.total == 0 {
             row.description = chilpa_i18n::t("None is missing.");
-        } else if told.done < told.total {
+        } else if told.stopped {
             row.description = chilpa_i18n::t_args("Stopped at {} of {}, {} found: the service did not answer. Search again to go on.", &[&done, &total, &found]);
         } else {
             row.description = chilpa_i18n::t_args("Searched {} of {}, {} found", &[&done, &total, &found]);

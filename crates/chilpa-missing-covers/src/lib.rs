@@ -43,7 +43,9 @@ pub trait Host: Send + 'static {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Progress { pub running: bool, pub done: usize, pub total: usize }
+pub struct Progress { pub running: bool, pub done: usize, pub total: usize,
+    /// It ended early: nobody answered.
+    pub stopped: bool }
 
 /// A search on its way. Dropping it stops it.
 pub struct Search { alive: Arc<AtomicBool>, progress: Arc<Mutex<Progress>>, found: mpsc::Receiver<(i64, PathBuf)> }
@@ -62,12 +64,13 @@ impl Search {
             tell(&|progress| progress.total = records.len());
             let mut silent = 0;
             for record in &records {
-                if !going.load(Ordering::Acquire) || !host.allowed() || silent == SILENT { break; }
+                if !going.load(Ordering::Acquire) || !host.allowed() { break; }
+                if silent == SILENT { tell(&|progress| progress.stopped = true); break; }
                 match look(&host, record, &going) {
                     Ok(None) => silent = 0,
                     // Nobody takes it any more.
                     Ok(Some(path)) => if give.send((record.id, path)).is_err() { break } else { silent = 0 },
-                    Err(()) => { silent += 1; continue; }
+                    Err(()) => silent += 1,
                 }
                 tell(&|progress| progress.done += 1);
             }
@@ -97,11 +100,13 @@ fn look(host: &dyn Host, record: &Record, going: &AtomicBool) -> Result<Option<P
 }
 
 /// The one group of releases with that title and artist. Records that share
-/// both are told apart by their year, or not at all.
+/// both are told apart by their year, or not at all. An answer cut short may
+/// lack one of them, so there the year has to agree as well.
 fn group(record: &Record, hits: &[chilpa_meta::release::Hit]) -> Option<String> {
     let same: Vec<_> = hits.iter().filter(|hit| !hit.release_group_id.is_empty() && alike(&hit.title, &record.title) && alike(&hit.artist, &record.artist)).collect();
     let only = |groups: BTreeSet<&str>| (groups.len() == 1).then(|| groups.into_iter().next().unwrap_or_default().to_string());
-    only(same.iter().map(|hit| hit.release_group_id.as_str()).collect()).or_else(|| {
+    let whole = hits.len() < musicbrainz::ROWS;
+    only(same.iter().map(|hit| hit.release_group_id.as_str()).collect()).filter(|_| whole).or_else(|| {
         let year = (record.year > 0).then(|| record.year.to_string())?;
         only(same.iter().filter(|hit| hit.date.starts_with(&year)).map(|hit| hit.release_group_id.as_str()).collect())
     })
@@ -203,11 +208,39 @@ mod tests {
     }
 
     #[test]
+    fn a_full_answer_with_one_of_them_needs_the_year_to_agree() {
+        let blue = vec![release("Weezer", "Weezer", "1994-05-10", BLUE); musicbrainz::ROWS];
+        let covers = format!("release-group/{BLUE}/front-1200");
+        assert!(found(fake(&blue, &[&covers], 200), vec![record("Weezer", "", 2001)]).0.is_empty());
+        assert_eq!(found(fake(&blue, &[&covers], 200), vec![record("Weezer", "", 1994)]).0, [7]);
+    }
+
+    #[test]
+    fn one_record_nobody_answered_for_does_not_end_the_search() {
+        struct Once(Fake, Mutex<bool>);
+        impl Http for Once {
+            fn get(&self, url: &str, accept: &str, timeout: Duration, most: usize) -> Result<Reply, String> {
+                if !std::mem::replace(&mut *self.1.lock().unwrap(), true) { return Err("cut".into()); }
+                self.0.get(url, accept, timeout, most)
+            }
+        }
+        impl Host for Once {
+            fn allowed(&self) -> bool { true }
+            fn http(&self) -> &dyn Http { self }
+            fn keep(&self, record: i64, bytes: &[u8]) -> Option<PathBuf> { self.0.keep(record, bytes) }
+        }
+        let search = Search::start(Once(fake(&[], &[&format!("release/{BLUE}/front-1200")], 200), Mutex::new(false)), || vec![record("Pinkerton", BLUE, 0); 3]);
+        for _ in 0..2_000 { if !search.progress().running { break; } std::thread::sleep(Duration::from_millis(5)); }
+        assert_eq!(search.progress(), Progress { running: false, done: 3, total: 3, stopped: false });
+        assert_eq!(std::iter::from_fn(|| search.take()).count(), 2);
+    }
+
+    #[test]
     fn a_service_that_is_down_ends_the_search_and_the_rest_is_not_counted() {
         let host = fake(&[], &[], 500);
         let asked = host.asked.clone();
         let (ids, progress) = found(host, vec![record("Pinkerton", BLUE, 0); 40]);
-        assert_eq!((ids.len(), progress), (0, Progress { running: false, done: 0, total: 40 }));
+        assert_eq!((ids.len(), progress), (0, Progress { running: false, done: SILENT, total: 40, stopped: true }));
         assert_eq!(asked.lock().unwrap().len(), SILENT);
     }
 }
