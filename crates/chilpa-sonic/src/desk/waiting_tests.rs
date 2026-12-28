@@ -315,3 +315,48 @@ fn what_follows_the_tempo_does_not_wait_for_one_that_nobody_asked_for() {
     desk.follow(&path, under(&folder.path().join("n")));
     assert_eq!(ends(&mut desk, &path), ["done 4", "done 4"]);
 }
+
+/// The analyzer is back: what stopped for want of it goes on, and what failed
+/// with it there does not.
+#[test]
+fn what_stopped_for_want_of_the_analyzer_goes_on_when_it_is_back() {
+    for (answer, goes_on) in [(Answer::TurnsOff, true), (Answer::Fails, false)] {
+        let folder = tempfile::tempdir().unwrap();
+        let path = library(folder.path(), 40);
+        let mut desk = Desk::default();
+        assert!(desk.ask(&path, Scope::default()));
+        let fails = matches!(answer, Answer::Fails);
+        begin(&mut desk, start(&path, fake(move |_, _| if fails { Answer::Fails } else { Answer::TurnsOff })));
+        assert_eq!(ends(&mut desk, &path).len(), 1);
+        desk.look_again();
+        assert!(ends(&mut desk, &path).is_empty(), "a scan is not for either");
+        desk.back(&path);
+        assert_eq!(!ends(&mut desk, &path).is_empty(), goes_on);
+        desk.go_on(&path);
+        ends(&mut desk, &path);
+        assert_eq!(standing(&path), State::Finished, "Moods turned on is for both");
+    }
+}
+
+#[test]
+fn the_analyzer_back_does_not_spend_the_last_try_of_a_track() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = library(folder.path(), 5);
+    let mut desk = Desk::default();
+    let hears = |desk: &mut Desk| {
+        begin(desk, start(&path, fake(|track, _| if track == 2 { Answer::Fails } else { Answer::Hears })));
+        ends(desk, &path)
+    };
+    assert!(desk.ask(&path, Scope::default()));
+    assert_eq!(hears(&mut desk), ["done 4"]);
+    let tries = || numbers(&path, "SELECT attempts FROM sonic_failures");
+    assert_eq!(tries(), [1]);
+    desk.back(&path);
+    desk.follow(&path, Scope::default());
+    hears(&mut desk);
+    assert_eq!((tries(), analyzed(&path).len()), (vec![1], 4));
+    desk.go_on(&path);
+    desk.follow(&path, Scope::default());
+    hears(&mut desk);
+    assert_eq!(tries(), [2], "opening Chilpa does");
+}

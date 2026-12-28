@@ -3,7 +3,8 @@ import "../Theme"
 
 // A background job's progress and the button that starts or cancels it
 // (design/03 SettingsRow, progress). `progress` is a share from 0 to 1 as
-// text, or empty while the job has none to show.
+// text, or empty while the job has none to show. Without an action there is
+// nothing to press.
 Row {
     id: field
 
@@ -30,6 +31,7 @@ Row {
         }
     }
     PillButton {
+        visible: field.action !== ""
         anchors.verticalCenter: parent.verticalCenter
         text: field.action
         onClicked: field.asked()

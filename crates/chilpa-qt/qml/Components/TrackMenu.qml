@@ -15,6 +15,9 @@ CascadingMenu {
     id: menu
     property TrackListModel model
     property int row: -1
+    // What the list's screen adds for one track, { text, glyph }.
+    property var rowAction: null
+    signal rowActed(int row)
     // The row is a position: once rows move under an open menu it names another track.
     Connections { target: menu.model; function onModelReset() { menu.close() } function onRowsInserted() { menu.close() } function onRowsRemoved() { menu.close() } function onRowsMoved() { menu.close() } }
 
@@ -41,6 +44,8 @@ CascadingMenu {
         // Offline happens here, in place: the rows show how it goes.
         const offline = JSON.parse(Offline.menu("tracks", model.chosenTrackIdsJson(row)))
         if (offline.length > 0) entries = entries.concat(entries.length > 0 ? [{separator:true}] : [], offline)
+        if (rowAction && JSON.parse(model.chosenTrackIdsJson(row)).length === 1)
+            entries = entries.concat([{ separator: true }, { act: "row", text: rowAction.text, glyph: rowAction.glyph }])
         if (entries.length === 0) return
         x = left
         y = top
@@ -55,6 +60,10 @@ CascadingMenu {
         if (act.startsWith("tags:")) {
             Tags.call(act, "tracks", model.chosenTrackIdsJson(row))
             if (entry.keepOpen) refreshBranch(JSON.parse(Tags.menu("tracks", model.chosenTrackIdsJson(row)))[0]?.children || [])
+            return
+        }
+        if (act === "row") {
+            rowActed(row)
             return
         }
         if (act === "remove") {

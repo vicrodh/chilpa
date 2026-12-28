@@ -104,7 +104,7 @@ fn a_folder_added_while_the_moods_are_analyzed_goes_before_them() {
     let mut api = Chilpa::new();
     let (go, gate) = std::sync::mpsc::channel();
     hearing(&mut api, Slow(std::sync::Mutex::new(gate)));
-    until(&mut api, "Mood", |api| api.analysis_status().running && api.analysis_status().total == 1);
+    until(&mut api, "Mood", |api| api.moods.is_hearing());
     api.analyze_after_scan("/m/new");
     assert_eq!(api.now.error, "");
     drop(go);
@@ -129,8 +129,7 @@ fn the_first_moods_need_no_plugin() {
     until(&mut api, "the moods", |api| api.moods.revision() == 1);
     assert_eq!(chilpa_sonic::moods_of(&library, &[10]).unwrap().get(&10).copied(), Some("mood.sad"));
     until(&mut api, "it has nothing else to do", |api| api.moods.desk.doing() == chilpa_sonic::Doing::Nothing);
-    assert_eq!(api.analysis_status().last, "", "nobody asked, so nobody is told");
-    assert_eq!(api.now.error, "");
+    assert_eq!(api.now.error, "", "nobody asked, so nobody is told");
 }
 
 /// One that is there and has nothing to hear.
@@ -157,8 +156,8 @@ fn a_file_that_cannot_be_reached_is_told_of_and_waited_for() {
     let mut api = Chilpa::new();
     assert!(api.moods.desk.ask(&Library::default_path(), Scope::default()));
     waits_for_a_file(&mut api);
-    assert_eq!(api.analysis_status().last, "1 track cannot be reached now. Moods goes on when it is.");
-    assert!(!api.analysis_status().running);
+    let standing = chilpa_sonic::progress(&Library::open(&Library::default_path()).unwrap(), false).unwrap();
+    assert_eq!((standing.state, standing.away), (chilpa_sonic::State::Away, 1));
     assert_eq!(api.now.error, "");
     let music = tempfile::tempdir().unwrap();
     crate::test_support::wave(&music.path().join("track.wav"), 100);
@@ -173,46 +172,27 @@ fn a_file_that_cannot_be_reached_is_told_of_and_waited_for() {
     assert_eq!(api.moods.desk.doing(), chilpa_sonic::Doing::Preparing { asked: false }, "it has another look");
 }
 
-/// m2: one button stops both, the tempo analysis that runs and the pass that
-/// made way for it.
+/// Each has a button of its own: the pass that made way for the tempo goes on.
 #[test]
-fn stopping_the_analysis_of_a_folder_stops_the_moods_as_well() {
-    if !in_own_profile("mood::line_tests::stopping_the_analysis_of_a_folder_stops_the_moods_as_well") { return }
+fn stopping_the_analysis_of_a_folder_leaves_the_moods_to_go_on() {
+    if !in_own_profile("mood::line_tests::stopping_the_analysis_of_a_folder_leaves_the_moods_to_go_on") { return }
     let library = Library::open(&Library::default_path()).unwrap();
     track(&library, 1);
     let mut api = Chilpa::new();
     let (go, gate) = std::sync::mpsc::channel();
     hearing(&mut api, Slow(std::sync::Mutex::new(gate)));
-    until(&mut api, "Mood", |api| api.analysis_status().total == 1);
+    until(&mut api, "Mood", |api| api.moods.is_hearing());
     api.analyze_after_scan("/m/new");
     assert!(api.analysis.is_some());
     api.cancel_analysis();
     drop(go);
-    until(&mut api, "both", |api| api.analysis.is_none() && !api.moods.desk.is_open());
-    drop(api);
-    let left: Vec<bool> = library.sonic_passes().unwrap().into_iter().map(|asked| asked.paused).collect();
-    assert_eq!(left, [true], "it waits for the listener");
-}
-
-/// B1: the pass waits for a disk, and only the library knows of it.
-#[test]
-fn stopping_the_tempo_stops_the_moods_that_wait_for_a_disk() {
-    if !in_own_profile("mood::line_tests::stopping_the_tempo_stops_the_moods_that_wait_for_a_disk") { return }
-    let library = Library::open(&Library::default_path()).unwrap();
-    track(&library, 1);
-    let mut api = Chilpa::new();
-    assert!(api.moods.desk.ask(&Library::default_path(), Scope::default()));
-    waits_for_a_file(&mut api);
-    api.start_analysis();
-    assert!(api.analysis.is_some(), "{}", api.now.error);
-    api.cancel_analysis();
     until(&mut api, "the tempo", |api| api.analysis.is_none());
     drop(api);
     let left: Vec<bool> = library.sonic_passes().unwrap().into_iter().map(|asked| asked.paused).collect();
-    assert_eq!(left, [true], "it waits for the listener");
+    assert_eq!(left, [false], "nobody stopped it");
 }
 
-/// One that nobody asked for says how it went in its line, and nowhere the
+/// One that nobody asked for says how it went on its page, and nowhere the
 /// listener has to look.
 #[test]
 fn what_went_on_by_itself_and_failed_is_no_error_of_the_window() {
@@ -239,8 +219,7 @@ fn what_went_on_by_itself_and_failed_is_no_error_of_the_window() {
         begin(&mut api, Breaks, |_| Some((vec![0.1; 10], 8_000)));
         assert!(api.moods.is_hearing());
         until(&mut api, "it fails", |api| !api.moods.is_hearing());
-        assert_eq!(api.analysis_status().last, "Mood analysis stopped: Mood was turned off or removed.");
-        assert_eq!(api.now.error.is_empty(), !asked, "{}", api.now.error);
+        assert_eq!(api.now.error, if asked { "Mood analysis stopped: Mood was turned off or removed." } else { "" });
         assert_eq!(library.sonic_passes().unwrap().len(), 1);
     }
 }

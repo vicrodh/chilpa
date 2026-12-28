@@ -124,10 +124,10 @@ impl Readiness {
         match self {
             Readiness::Ready => String::new(),
             Readiness::Off => Fault::Off.reason(),
-            Readiness::Missing { error: None } => chilpa_i18n::t("The Mood models are not downloaded. Download them in Mood models first."),
+            Readiness::Missing { error: None } => chilpa_i18n::t("The Mood models are not downloaded."),
             Readiness::Missing { error: Some(error) } => chilpa_i18n::t_args("The Mood models could not be downloaded: {}", &[error]),
-            Readiness::Downloading(_) => chilpa_i18n::t("The Mood models are still downloading. Analyze again when they are ready."),
-            Readiness::NotReady => chilpa_i18n::t("The Mood models are not ready. Finish the download in Mood models first."),
+            Readiness::Downloading(_) => chilpa_i18n::t("The Mood models are still downloading."),
+            Readiness::NotReady => chilpa_i18n::t("The Mood models are not ready."),
         }
     }
 }

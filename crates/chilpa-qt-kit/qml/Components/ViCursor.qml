@@ -10,6 +10,11 @@ QtObject {
     required property var ratings
     required property var menu
     property int row: -1
+    // The old number may hold another track: it follows the selected one.
+    readonly property Connections resets: Connections {
+        target: cursor.host.model || null
+        function onModelReset() { if (cursor.row >= 0) cursor.row = cursor.host.model.selectedRow() }
+    }
     function setCursor(at, direction) {
         if (!host.model || view.count === 0) { row = -1; return }
         at = Math.max(0, Math.min(view.count - 1, at))

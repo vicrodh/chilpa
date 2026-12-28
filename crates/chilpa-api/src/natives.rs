@@ -41,6 +41,8 @@ pub(crate) struct Natives {
     known: Mutex<HashMap<String, Known>>,
     /// Those that do not start, whoever asks, until they are let go.
     held: Mutex<std::collections::HashSet<String>>,
+    /// Whether that changed since the page of plugins listed it.
+    pub(crate) unlisted: std::sync::atomic::AtomicBool,
     /// The last generation given to a start.
     generations: std::sync::atomic::AtomicU64,
     /// The backend that starts the processes, chosen on first use.
@@ -353,10 +355,26 @@ impl Natives {
 
     /// Keeps a plugin from starting, by any way there is. One that runs goes
     /// on until `stop`. Answers whether it was held already.
-    pub(crate) fn hold(&self, id: &str) -> bool { !self.held.lock().unwrap_or_else(|e| e.into_inner()).insert(id.into()) }
+    pub(crate) fn hold(&self, id: &str) -> bool {
+        let new = self.held.lock().unwrap_or_else(|e| e.into_inner()).insert(id.into());
+        self.unlisted.fetch_or(new, std::sync::atomic::Ordering::AcqRel);
+        !new
+    }
     /// Lets it start again. Answers whether it was held.
-    pub(crate) fn release(&self, id: &str) -> bool { self.held.lock().unwrap_or_else(|e| e.into_inner()).remove(id) }
+    pub(crate) fn release(&self, id: &str) -> bool {
+        let was = self.held.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+        self.unlisted.fetch_or(was, std::sync::atomic::Ordering::AcqRel);
+        was
+    }
     pub(crate) fn holds(&self, id: &str) -> bool { self.held.lock().unwrap_or_else(|e| e.into_inner()).contains(id) }
+
+    /// Chilpa is closing: the process ends now and nothing starts it again. It
+    /// waits for no start under way, which finds the plugin held.
+    pub(crate) fn leave(&self, id: &str) {
+        self.hold(id);
+        let client = self.live.read().unwrap_or_else(|e| e.into_inner()).get(id).cloned();
+        if let Some(client) = client { client.stop(); }
+    }
 
     pub(crate) fn stop(&self, id: &str) {
         let _guard = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
@@ -1020,6 +1038,23 @@ pub(crate) mod tests {
         assert!(ended.load(std::sync::atomic::Ordering::SeqCst), "its process was ended on the caller's thread");
         assert!(!natives.is_native("test.source"));
         drop((plugin_reads, plugin_writes));
+    }
+
+    #[test]
+    fn a_plugin_left_as_chilpa_closes_ends_and_is_held() {
+        let natives = Arc::new(Natives::default());
+        let ended = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (_plugin_reads, input) = std::io::pipe().unwrap();
+        let (output, _plugin_writes) = std::io::pipe().unwrap();
+        let flag = ended.clone();
+        let client = NativeClient::start(input, output, move || flag.store(true, std::sync::atomic::Ordering::SeqCst), |_, _| {});
+        natives.live.write().unwrap().insert("test.source".into(), client);
+        // A start or a restart under way has the lifecycle, for as long as a greeting takes.
+        let _starting = natives.lifecycle.lock().unwrap();
+        natives.leave("test.source");
+        assert!(ended.load(std::sync::atomic::Ordering::SeqCst) && natives.holds("test.source"));
+        assert!(natives.client("test.source").is_none());
+        natives.leave("not.there");
     }
 }
 

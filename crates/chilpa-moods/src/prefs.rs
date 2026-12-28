@@ -12,6 +12,35 @@ pub const SUGGEST_TAGS: &str = "moods.suggestTags";
 /// since. The plugin forgets it with its process.
 pub(crate) const MODELS_CANCELLED: &str = "moods.modelsCancelled";
 
+/// Who had the passes stop last: see `Held`.
+pub(crate) const HELD: &str = "moods.held";
+/// What the question said would come with Moods is still to be done. It is
+/// kept until it is, for Chilpa may close during a download.
+pub(crate) const PROMISED: &str = "moods.promised";
+
+/// Who had the passes stop last. The library only knows that they are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Held {
+    Nobody,
+    /// The listener, who paused them: they wait for them, and no off or on
+    /// has them go on.
+    Listener,
+    /// Turning Moods off did: they go on as soon as it is ready again.
+    Off,
+}
+
+impl Held {
+    const ALL: [Held; 3] = [Held::Nobody, Held::Listener, Held::Off];
+
+    fn key(self) -> &'static str {
+        match self {
+            Held::Nobody => "",
+            Held::Listener => "listener",
+            Held::Off => "off",
+        }
+    }
+}
+
 /// Where preferences are kept, by dotted key. The window calls it through
 /// `Will`, so it does not wait for anything but the disk.
 pub trait Store: Send + Sync {
@@ -108,12 +137,40 @@ impl Prefs {
         }
     }
 
+    pub(crate) fn held(&self) -> Held {
+        let kept = self.store.read(HELD).unwrap_or_default();
+        Held::ALL.into_iter().find(|held| held.key() == kept).unwrap_or(Held::Nobody)
+    }
+
+    pub(crate) fn hold(&self, held: Held) {
+        if held != self.held() {
+            noted(self.store.write(HELD, held.key()));
+        }
+    }
+
+    pub(crate) fn promised(&self) -> bool {
+        self.flag(PROMISED).unwrap_or(false)
+    }
+
+    pub(crate) fn promise(&self, promised: bool) {
+        if promised != self.promised() {
+            noted(self.store.write(PROMISED, flag(promised)));
+        }
+    }
+
     fn flag(&self, key: &str) -> Option<bool> {
         match self.store.read(key)?.as_str() {
             "true" => Some(true),
             "false" => Some(false),
             _ => None,
         }
+    }
+}
+
+/// Nothing waits for these to be saved, and nobody asked for them.
+fn noted(written: Result<(), String>) {
+    if let Err(error) = written {
+        eprintln!("chilpa-moods: a note of its own could not be kept: {error}");
     }
 }
 

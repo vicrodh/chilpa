@@ -5,7 +5,7 @@ use crate::natives::Natives;
 use crate::plugins::Plugins;
 use crate::PluginRepositories;
 use chilpa_library::store::sonic::ANALYZER;
-use chilpa_moods::{Fault, Installed, Prefs, Store, ON};
+use chilpa_moods::{Fault, Installed, Prefs, Store, Word, ON};
 use chilpa_plugin::catalog::CatalogEntry;
 use chilpa_plugin::download::Halt;
 use chilpa_plugin::manifest::Asked;
@@ -119,13 +119,27 @@ impl chilpa_moods::Host for System {
         Ok(Some(Installed { manifest, revision, approved }))
     }
 
-    fn install(&self, offer: &CatalogEntry, told: &mut dyn FnMut(u64) -> bool) -> Result<String, Fault> {
+    fn install(&self, offer: &CatalogEntry, word: &Word, told: &mut dyn FnMut(Option<u64>) -> bool) -> Result<String, Fault> {
         let plugins = self.loaded()?;
         let package = self.repositories()?.stage_entry(offer, told).map_err(|halt| match halt {
             Halt::Left => Fault::Left,
             Halt::Failed(reason) => Fault::Said(reason),
         })?;
         let mut plugins = locked(&plugins);
+        // Whoever changes a plugin has the same lock, so this holds to the end.
+        if !(word.stands)() {
+            return Err(Fault::Left);
+        }
+        if self.offline() {
+            return Err(Fault::Said(chilpa_core::network::blocked()));
+        }
+        if self.manifest()?.map(|(_, revision)| revision).as_deref() != word.replaces {
+            return Err(Fault::Changed);
+        }
+        let asks = crate::native_install::check(&package, offer).map_err(Fault::Said)?.1.asks_for();
+        if word.replaces.is_some() && !asks.same_as(word.shown) {
+            return Err(Fault::Asks(Box::new(asks)));
+        }
         // An approval may be left from before, and it is not this one's yes.
         let held = plugins.natives.hold(ANALYZER);
         plugins.stop_for_update(ANALYZER);
@@ -139,7 +153,7 @@ impl chilpa_moods::Host for System {
         }
         if !held { plugins.natives.release(ANALYZER); }
         replaced.map_err(Fault::Said)?;
-        self.manifest()?.map(|(_, revision)| revision).ok_or(Fault::Changed)
+        self.manifest()?.map(|(_, revision)| revision).ok_or(Fault::Gone)
     }
 
     fn approve(&self, revision: &str, asks: &Asked) -> Result<(), Fault> {

@@ -25,6 +25,7 @@ import "qrc:/qt/qml/app/chilpa/stats/qml/Patterns" as AnalysisUi
 import "qrc:/qt/qml/app/chilpa/themes/qml/Patterns" as Themes
 import "qrc:/qt/qml/app/chilpa/discovery/qml/Components"
 import "qrc:/qt/qml/app/chilpa/metadata/qml/Patterns" as MetadataUi
+import "qrc:/qt/qml/app/chilpa/sonic/qml/Patterns" as Sonic
 // Settings rows follow the facade schema.
 Item {
     id: page
@@ -49,6 +50,7 @@ Item {
     Driving.AudioSettingsWatch { rows: rows; current: page.visible && !page.leaving && page.section === "audio" }
     Connections { target: Updates; function onSnapshotChanged() { if (page.visible && page.section === "updates") rows.refresh() } }
     MetadataUi.DiscogsSettings { rows: rows; current: page.visible && !page.leaving && page.section === "integrations" }
+    Sonic.MoodsSettings { id: moods; rows: rows; current: page.visible && !page.leaving && page.section === "moods" }
     Text {
         id: title
         x: Metrics.contentX
@@ -190,7 +192,7 @@ Item {
         function press(key) {
             if (key === "updates.check") Updates.check(false)
             else if (key === "updates.changelog") Onboarding.command("whatsNew")
-            else if (!storage.press(key)) SettingsActions.press(actions, rows, pluginManager, casting, adding, diagnosis, inventory, Navigation, Servers, Qt, key)
+            else if (!storage.press(key) && !moods.press(key)) SettingsActions.press(actions, rows, casting, adding, diagnosis, inventory, Servers, key)
         }
     }
 
@@ -212,7 +214,7 @@ Item {
     Timer {
         interval: Motion.refresh
         repeat: true
-        running: page.visible && !page.leaving && search.text === "" && (rows.working || page.section === "sources" && actions.editingServerKey === "" && !adding.opened)
+        running: page.visible && page.Window.visibility !== Window.Minimized && !page.leaving && search.text === "" && (rows.working || page.section === "sources" && actions.editingServerKey === "" && !adding.opened)
         onTriggered: { rows.refresh(); if (page.section === "sources") Sources.refresh() }
     }
 

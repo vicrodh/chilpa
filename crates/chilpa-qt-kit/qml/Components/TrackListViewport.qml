@@ -19,6 +19,12 @@ QtObject {
     // One reset restoration per turn, cancelled with the owning list.
     readonly property Timer pending: Timer { interval: 0; onTriggered: viewport.restore() }
     function restoreLater() { pending.restart() }
+    readonly property Connections resets: Connections {
+        target: viewport.model
+        function onModelAboutToBeReset() { viewport.keep() }
+        // After the view has taken the reset in.
+        function onModelReset() { viewport.restoreLater() }
+    }
     // A jump the page asks for (the letter strip, the playing row, the top, the vi cursor) is the
     // page's own move: a place on its way to this list goes no further.
     function positionAt(row, mode) {

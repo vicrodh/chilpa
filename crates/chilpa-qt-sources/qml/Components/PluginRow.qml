@@ -44,6 +44,13 @@ Item {
             color: Theme.color.textSecondary
             font.pointSize: Type.meta
         }
+        // One that waits for the switch of Moods says where that is.
+        CompactButton {
+            objectName: "pluginHeld"
+            visible: row.plugin.held === true
+            text: I18n.tr("Off in Settings › Moods", I18n.rev)
+            onClicked: Navigation.goKey("settings", "moods")
+        }
         // A process plugin this system cannot run says why.
         Text {
             objectName: "pluginUnavailable"

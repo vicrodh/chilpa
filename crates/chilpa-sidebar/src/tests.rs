@@ -8,6 +8,10 @@ fn on() -> Sidebar {
     Sidebar::with(["collections"])
 }
 
+fn moods() -> Sidebar {
+    Sidebar::with(["moods"])
+}
+
 /// A sidebar of its own, with two entries that can be absent.
 fn small(present: &[&'static str]) -> Sidebar {
     const LIST: &[Entry] = &[always("a"), optional("x", &["x page", "x other"]), always("b"), always("c"), optional("y", &[])];
@@ -113,11 +117,12 @@ fn only_the_absent_entries_a_layout_had_are_kept() {
 
 #[test]
 fn unknown_and_repeated_ids_are_dropped_and_missing_ones_appended_shown() {
-    for sidebar in [off(), on()] {
+    for (sidebar, list) in [(off(), "tracks,-playlistManager,-home,-genres"), (on(), "tracks,-playlistManager,collections,-home,-genres")] {
         let got = sidebar.normalized("tracks,nowhere,-home,tracks,-genres");
-        assert_eq!(encoded(&got[..4]), "tracks,-playlistManager,-home,-genres");
+        let known = list.split(',').count();
+        assert_eq!(encoded(&got[..known]), list);
         assert_eq!(got.len(), sidebar.ids().count(), "every entry exactly once");
-        assert!(got[4..].iter().all(|(_, shown)| *shown), "a missing entry comes back shown: {got:?}");
+        assert!(got[known..].iter().all(|(_, shown)| *shown), "a missing entry comes back shown: {got:?}");
     }
 }
 
@@ -164,8 +169,42 @@ fn a_layout_saved_before_labels_existed_shows_them_at_the_end() {
 }
 
 #[test]
-fn a_layout_saved_before_collections_existed_shows_them_at_the_end() {
+fn a_layout_saved_before_collections_existed_shows_them_after_their_neighbor() {
     let raw = "albums,-home,library,artists,tracks,-playlistManager,genres,labels,tags,slopLists,composers,compositions,folders,openMedia,-deviceSync";
-    assert_eq!(read(&on(), raw), format!("{raw},collections"));
+    assert_eq!(read(&on(), raw), raw.replace("-playlistManager", "-playlistManager,collections"));
     assert_eq!(read(&off(), raw), raw);
+}
+
+#[test]
+fn a_layout_saved_before_moods_existed_shows_it_after_genres_wherever_that_is() {
+    for genres in ["genres", "-genres"] {
+        let raw = format!("albums,{genres},-home,library,artists,tracks,-playlistManager,labels,tags,slopLists,composers,compositions,folders,openMedia,-deviceSync");
+        assert_eq!(read(&moods(), &raw), raw.replace("genres", "genres,moods"));
+        assert_eq!(read(&off(), &raw), raw);
+    }
+}
+
+#[test]
+fn a_new_optional_entry_follows_the_nearest_one_before_it_that_is_there() {
+    for (present, raw, list) in [(&["x"][..], "c,a,b", "c,a,x,b"), (&["y"], "c,a,b", "c,y,a,b"), (&["x", "y"], "b,c,a", "b,c,y,a,x"), (&["x"], "b", "b,a,x,c")] {
+        assert_eq!(read(&small(present), raw), list, "{present:?} into {raw}");
+    }
+}
+
+/// The page of Moods is where it is turned on.
+#[test]
+fn the_pages_of_moods_open_while_it_is_off() {
+    for page in ["moods", "mood"] {
+        assert!(off().has(page) && moods().has(page), "{page}");
+    }
+    assert!(!off().ids().any(|id| id == "moods") && moods().ids().any(|id| id == "moods"));
+}
+
+#[test]
+fn moods_comes_back_where_it_was_left() {
+    let saved = "moods,home,library,artists,albums,tracks,-playlistManager,labels,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync";
+    let shown = read(&off(), saved);
+    assert!(!shown.contains("moods"));
+    let kept = off().written(&shown, Some(saved));
+    assert_eq!(read(&moods(), &kept), saved);
 }

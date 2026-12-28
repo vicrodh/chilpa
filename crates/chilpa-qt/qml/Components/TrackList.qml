@@ -60,7 +60,12 @@ Item {
     // Rows move with their arrows; a removable list takes one out from its end (the model's "remove").
     property bool reorderable: false; property bool removable: false
     property bool groupActionsEnabled: true
+    // What this screen adds to a row: an action, { text, glyph }, at its end
+    // and in its menu, and what it notes beside the title of a track.
+    property var rowAction: null
+    property var rowNote: null
 
+    signal rowActed(int row)
     signal sortRequested(string order)
     signal userScrollStarted()
 
@@ -81,19 +86,10 @@ Item {
     function identity() { return keptViewport.identity() }
     function keepPlace() { keptViewport.keep() }
     function restorePlace() { keptViewport.restore() }
-    Connections {
-        target: list.model
-        function onModelAboutToBeReset() { list.keepPlace() }
-        // After the view has taken the reset in.
-        function onModelReset() {
-            list.rowsRev++
-            if (list.cursorRow >= 0) list.cursorRow = list.model.selectedRow() // the old number may hold another track: follow the selected one
-            keptViewport.restoreLater()
-        }
-    }
 
     // The rows' reset, for the columns to read their widest texts again.
     property int rowsRev: 0
+    Connections { target: list.model; function onModelReset() { list.rowsRev++ } }
 
     Tools.TrackColumns {
         id: columns
@@ -111,7 +107,7 @@ Item {
         showArt: list.showArt
         showPlays: list.showPlays
         showRating: list.showRating
-        reorder: list.reorderable && !list.selectionMode; removable: list.removable && !list.selectionMode
+        reorder: list.reorderable && !list.selectionMode; removable: list.removable && !list.selectionMode; action: list.selectionMode ? null : list.rowAction
         rows: list.model ? list.model.count : 0
     }
 
@@ -196,6 +192,7 @@ Item {
             plays: columns.playsShown ? model.plays || 0 : 0
             art: !inViewport || rowKind === 0 && !columns.artShown ? "" : list.sourcePlaylistArt && rowKind === 0 ? Sources.trackArt(trackId, Library.remoteArtRev).toString() || model.art : model.art || ""
             credits: inViewport ? JSON.parse(model.credits || "{}") : ({})
+            note: inViewport && list.rowNote ? list.rowNote(trackId) : ""
             explicitContent: model.explicitContent === true
             aiGenerated: model.aiGenerated === true
             headerGlyph: list.model && list.model.kind === "listenlist" ? (headerLabel === I18n.tr("History", I18n.rev) ? Lucide.rotateCcwClock : headerLabel === I18n.tr("Up next", I18n.rev) ? Lucide.listVideo : "") : ""
@@ -235,7 +232,7 @@ Item {
     }
 
     CreditLine { id: credit; visible: false } // where each artist of a row's credit is; one for the list
-    TrackMenu { id: actions; model: list.model }
+    TrackMenu { id: actions; objectName: "trackMenu"; model: list.model; rowAction: list.rowAction; onRowActed: row => list.rowActed(row) }
     QueueMenu { id: discMenu; model: list.model; z: 3 }
 
     // Work and record groups keep the existing compact toolbar.

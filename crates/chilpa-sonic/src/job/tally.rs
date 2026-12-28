@@ -25,6 +25,10 @@ impl Tally {
         self.failed.insert(track);
     }
 
+    pub fn has_failed(&self, track: i64) -> bool {
+        self.failed.contains(&track)
+    }
+
     /// Of what is left in the library, what the pass can still hear, and how
     /// many it has to wait for: they cannot be reached, their file was not
     /// there, or it changed while it was heard. One that failed in this pass

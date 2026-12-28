@@ -6,17 +6,16 @@ pub(crate) use system::{pressed, turned_off, System};
 
 use crate::natives::Natives;
 use crate::{Chilpa, Reader};
-use chilpa_library::store::sonic::pending::Scope;
 use chilpa_library::store::sonic::ANALYZER;
 use chilpa_library::Library;
 use chilpa_plugin::native::NativeError;
-use chilpa_sonic::{Doing, Fault, Job, Progress};
+use chilpa_sonic::{Fault, Job, Progress};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub use chilpa_moods::{Editor as MoodEditor, Moods, Speed, Tracks};
-pub use chilpa_sonic::{Alike, Download, Entry, Mood, MoodCard, Pace, Readiness, Standing, State};
+pub use chilpa_moods::{shelf as mood_shelf, Editor as MoodEditor, Moods, Speed, Tracks};
+pub use chilpa_sonic::{MOODS as MOOD_NAMES, Alike, Download, Entry, Mood, MoodCard, Pace, Readiness, Standing, State};
 
 /// Moods as it was left, for a Chilpa that opens.
 pub(crate) fn moods(system: &Arc<System>) -> Moods {
@@ -56,23 +55,53 @@ impl Chilpa {
         &mut self.moods
     }
 
-    /// Has Mood hear the local tracks it has not, without the tempo analysis.
-    pub fn start_mood_analysis(&mut self) {
-        if self.analysis.is_some() || self.moods.desk.busy() {
-            self.now.error = chilpa_i18n::t("an analysis is already running");
-            return;
+    /// Chilpa is closing. The track being heard can take longer than closing
+    /// may, so its analyzer ends first: the track is heard another time.
+    pub(crate) fn leave_moods(&mut self) {
+        self.moods.desk.leave();
+        self.natives.leave(ANALYZER);
+    }
+
+    /// Plays what was read of a mood, or of what sounds like a track.
+    pub fn play_mood(&mut self, track: i64, key: &str, paths: &[String], shuffled: bool) {
+        let route = crate::navigation::Route { screen: crate::navigation::Screen::Mood, id: track, key: key.into() };
+        self.with_queue_origin(self.origin_for_route(&route), |api| api.start_list(paths, shuffled));
+    }
+
+    /// What a row of Settings says of Moods now.
+    pub(crate) fn mood_row(&mut self, row: &mut crate::SettingsRow) {
+        let Some(said) = self.moods.row(&row.key) else { return };
+        if said.hidden { return row.control.clear(); }
+        if !said.description.is_empty() { row.description = said.description; }
+        row.action = said.action;
+        row.value = if row.key == crate::infinite::KEY { self.infinite().to_string() } else { said.value };
+        (row.values, row.options) = said.options.into_iter().map(|(value, label)| (value.to_owned(), label)).unzip();
+    }
+
+    pub(crate) fn mood_setting(&mut self, key: &str, value: &str) -> bool {
+        if key == crate::infinite::KEY {
+            self.set_infinite(value == "true");
+            return true;
         }
-        if !self.natives.is_native(ANALYZER) {
-            self.analysis_status = crate::AnalysisStatus {
-                mood_requested: true,
-                last: chilpa_i18n::t("Install and enable the Mood plugin first."),
-                ..Default::default()
-            };
-            return;
-        }
-        self.analysis_status = Default::default();
-        self.moods.desk.ask(&Library::default_path(), Scope::default());
-        self.advance_moods();
+        let Some(done) = self.moods.choose(key, value) else { return false };
+        if let Err(error) = done { self.now.error = error; }
+        true
+    }
+
+    pub(crate) fn mood_maintenance(&mut self, key: &str) -> Option<String> {
+        self.moods.press(key).then(String::new)
+    }
+
+    /// Whether the switch of Moods is on.
+    pub fn moods_on(&self) -> bool {
+        self.moods.on() == Some(true)
+    }
+
+    /// What a page inside Moods is called: its mood, or the track it is like.
+    pub(crate) fn mood_title(&mut self, track: i64, key: &str) -> String {
+        if let Some((_, name)) = chilpa_sonic::MOODS.iter().find(|(known, _)| *known == key) { return chilpa_i18n::t(name); }
+        let row = self.library().and_then(|library| library.tracks_by_ids(&[track]).ok()?.into_iter().next());
+        row.map_or_else(|| chilpa_i18n::t("Moods"), |row| chilpa_i18n::t_args("Like {}", &[&row.title]))
     }
 
     /// Takes in what the pass said since the last look, and starts the next.
@@ -85,44 +114,24 @@ impl Chilpa {
         if said.began && self.preference(crate::infinite::KEY).is_none() {
             self.set_infinite(true);
         }
-        let status = &mut self.analysis_status;
         for event in said.events {
-            match &event {
-                Progress::Counted { total } => {
-                    (status.running, status.mood_requested) = (true, true);
-                    (status.done, status.total) = (0, *total);
-                }
-                Progress::Advanced { done, total, .. } => (status.done, status.total) = (*done, *total),
-                Progress::Done { failed, .. } | Progress::Away { failed, .. } => {
-                    status.failed += failed;
-                    status.mood_done = true;
-                }
-                _ => {}
+            // Of one that went on by itself, the page says it.
+            if let Progress::Failed { asked: true, reason, .. } = event {
+                self.now.error = chilpa_i18n::t_args("Mood analysis stopped: {}", &[&reason]);
             }
-            let Some(said) = chilpa_moods::line(&event) else { continue };
-            // Of one that went on by itself the line says it.
-            if matches!(event, Progress::Failed { asked: true, .. }) {
-                self.now.error = said.clone();
-            }
-            status.last = said;
-        }
-        if self.analysis.is_some() {
-            return;
-        }
-        match self.moods.desk.doing() {
-            Doing::Hearing => status.running = true,
-            Doing::Preparing { asked: true } => {
-                (status.running, status.mood_requested, status.mood_done) = (true, true, false);
-                (status.done, status.total) = (0, 0);
-                status.last = chilpa_i18n::t("Preparing Mood analysis");
-            }
-            Doing::Preparing { asked: false } | Doing::Nothing => status.running = false,
         }
     }
 }
 
 /// What a page shows, read off the window's thread.
 impl Reader {
+    /// The rows of those tracks, in that order, without the ones that are gone.
+    pub fn tracks_in_order(&self, ids: &[i64]) -> Result<Vec<crate::TrackRow>, String> {
+        let found = self.lib.tracks_by_ids(ids).map_err(|error| error.to_string())?;
+        let mut rows: std::collections::HashMap<i64, _> = found.into_iter().map(|track| (track.id, crate::browse::row_of(track))).collect();
+        Ok(ids.iter().filter_map(|id| rows.remove(id)).collect())
+    }
+
     /// The five moods, with how many tracks and four covers each. Their names
     /// come in English, to be translated by whoever shows them.
     pub fn moods(&self) -> Result<Vec<MoodCard>, String> {

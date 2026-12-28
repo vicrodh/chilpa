@@ -39,6 +39,8 @@ Item {
     property bool reorder: false
     // A row can be taken out of the list from its end, beside its menu.
     property bool removable: false
+    // Or what a screen does with it, { text, glyph }, in the same place.
+    property var action: null
 
     readonly property int pad: rich ? Metrics.rowPadRich : Metrics.rowPadCompact
     // How many rows the list has: past three digits, the number column
@@ -87,7 +89,7 @@ Item {
     // The time ends flush right; what follows it keeps its distance.
     readonly property int afterTime: time > 0 ? Metrics.gap16 : 0
     readonly property int favorite: !showFavorite ? 0 : sheet ? named(Metrics.rowAction, favoriteName) : Metrics.rowAction
-    readonly property int remove: removable ? Metrics.rowAction : 0
+    readonly property int remove: removable || action ? Metrics.rowAction : 0
     readonly property int more: favorite + remove + Metrics.rowAction
 
     // The longest texts the compact rows hold: "title" as [title, credit]

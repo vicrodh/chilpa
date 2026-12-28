@@ -16,16 +16,24 @@ struct Entry {
     id: &'static str,
     /// It is there only while its feature is on.
     optional: bool,
+    /// Its pages open while it is absent as well: the feature is turned on
+    /// from there.
+    open: bool,
     /// The other pages of that feature: they are there while it is.
     pages: &'static [&'static str],
 }
 
 const fn always(id: &'static str) -> Entry {
-    Entry { id, optional: false, pages: &[] }
+    Entry { id, optional: false, open: true, pages: &[] }
 }
 
 const fn optional(id: &'static str, pages: &'static [&'static str]) -> Entry {
-    Entry { id, optional: true, pages }
+    Entry { id, optional: true, open: false, pages }
+}
+
+/// In the list only while its feature is on, with pages that always open.
+const fn listed(id: &'static str, pages: &'static [&'static str]) -> Entry {
+    Entry { id, optional: true, open: true, pages }
 }
 
 /// Every destination, in the order a new profile shows them.
@@ -40,6 +48,7 @@ const ENTRIES: &[Entry] = &[
     optional("collections", &["collection"]),
     always("labels"),
     always("genres"),
+    listed("moods", &["mood"]),
     always("tags"),
     always("slopLists"),
     always("composers"),
@@ -81,9 +90,9 @@ impl Sidebar {
     }
 
     /// Whether the page of this name is there. Every page is, but an absent
-    /// entry's own and the others of its feature.
+    /// entry's own and the others of its feature, unless they are open.
     pub fn has(&self, page: &str) -> bool {
-        !self.entries.iter().any(|entry| self.is_absent(entry) && (entry.id == page || entry.pages.contains(&page)))
+        !self.entries.iter().any(|entry| !entry.open && self.is_absent(entry) && (entry.id == page || entry.pages.contains(&page)))
     }
 
     fn is_absent(&self, entry: &Entry) -> bool {
@@ -92,7 +101,8 @@ impl Sidebar {
 
     /// Every entry there is exactly once: unknown and repeated ids are
     /// dropped, missing ones are appended shown, and when none is shown the
-    /// first one is. A missing playlists' page comes in off, after Tracks.
+    /// first one is. A missing playlists' page comes in off, after Tracks, and
+    /// a missing entry of a feature after the one it follows in a new profile.
     pub fn normalized(&self, raw: &str) -> Layout {
         let mut out = Layout::new();
         for part in raw.split(',').map(str::trim) {
@@ -106,11 +116,15 @@ impl Sidebar {
                 }
             }
         }
-        for id in self.ids() {
+        for entry in self.entries.iter().filter(|entry| !self.is_absent(entry)) {
+            let id = entry.id;
             if out.iter().any(|(seen, _)| *seen == id) { continue; }
             if id == PLAYLISTS {
                 let at = out.iter().position(|(seen, _)| *seen == "tracks").map_or(out.len(), |tracks| tracks + 1);
                 out.insert(at, (id, false));
+            } else if entry.optional {
+                let before = self.ids().take_while(|known| *known != id).filter_map(|known| out.iter().position(|(seen, _)| *seen == known)).last();
+                out.insert(before.map_or(out.len(), |at| at + 1), (id, true));
             } else {
                 out.push((id, true));
             }

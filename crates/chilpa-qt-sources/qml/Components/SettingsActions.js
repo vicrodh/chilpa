@@ -6,17 +6,8 @@ function set(actions, rows, removing, servers, language, key, value) {
     rows.set(key, value)
 }
 
-function press(actions, rows, manager, casting, adding, diagnosis, inventory, navigation, servers, qt, key) {
+function press(actions, rows, casting, adding, diagnosis, inventory, servers, key) {
     if (key === "library.analysis.inventory") return inventory.show()
-    if (key === "library.mood") {
-        navigation.openSection("plugins")
-        qt.callLater(() => {
-            manager.read()
-            const plugin = manager.installedRows.find(row => row.id === "app.chilpa.mood")
-            if (plugin) manager.settings(plugin)
-        })
-        return
-    }
     if (key === "devices.cast") return casting.show(actions)
     if (key === "sources.addServer") { servers.cancel(); actions.editingServerKey = ""; return adding.open() }
     if (key === "audio.wizard" && rows.diagnosisRequiresStop()) return diagnosis.request()

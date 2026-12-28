@@ -130,6 +130,9 @@ msgstr "32 bit float"
 msgid "5 hr"
 msgstr "5 uur"
 
+msgid "50 tracks each, from your own files"
+msgstr ""
+
 msgid "72 hours"
 msgstr "72 uur"
 
@@ -841,9 +844,6 @@ msgstr "Analyse-overzicht"
 msgid "Analyze"
 msgstr "Analyseren"
 
-msgid "Analyze moods"
-msgstr "Stemmingen analyseren"
-
 msgid "Analyze the library"
 msgstr "De bibliotheek analyseren"
 
@@ -852,9 +852,6 @@ msgstr "Ook de nieuwe muziek analyseren?"
 
 msgid "Analyzing"
 msgstr "Bezig met analyseren"
-
-msgid "Analyzing Mood"
-msgstr "Stemming analyseren"
 
 msgid "Analyzing {} of {} tracks"
 msgstr "Analyseren: {} van {} nummers"
@@ -1324,8 +1321,8 @@ msgstr "Artiesten op de zwarte lijst worden verborgen in zoekresultaten, radio, 
 msgid "Block"
 msgstr "Blokkeren"
 
-msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
-msgstr "Blokkeer netwerktoegang, inclusief plug-ins, online albumhoezen, updates en scrobbling. Lokale weergave, gecachete inhoud en geïnstalleerde stemmingsmodellen blijven beschikbaar. Het artiestennetwerk wordt verborgen."
+msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and what Moods learned stay available. Artist Network is hidden."
+msgstr ""
 
 msgid "Block this album"
 msgstr "Dit album blokkeren"
@@ -1796,6 +1793,12 @@ msgstr "Chilpa is verpakt als Flatpak/Snap en kan de audiostack van je host niet
 
 msgid "Chilpa is up to date."
 msgstr "Chilpa is up-to-date."
+
+msgid "Chilpa listens to your files and groups them by feel. It starts with the {} tracks you've played, so the first mixes are ready in minutes. The rest joins while you keep listening."
+msgstr ""
+
+msgid "Chilpa listens to your files and groups them by feel. The first mixes are ready in minutes."
+msgstr ""
 
 msgid "Chilpa lyrics API"
 msgstr "Songtekst-API van Chilpa"
@@ -2619,6 +2622,9 @@ msgstr "Kon de wachtrij niet opslaan als afspeellijst. Probeer het opnieuw."
 msgid "Couldn't load the test tracks"
 msgstr "Kon de testnummers niet laden"
 
+msgid "Couldn't load your moods."
+msgstr ""
+
 msgid "Count plays on the server"
 msgstr "Afspeelbeurten op de server tellen"
 
@@ -2852,6 +2858,9 @@ msgstr "Donker thema"
 
 msgid "Dark themes"
 msgstr "Donkere thema's"
+
+msgid "Data"
+msgstr ""
 
 msgid "Date"
 msgstr "Datum"
@@ -3219,6 +3228,9 @@ msgstr ""
 msgid "Download cancelled."
 msgstr "Download geannuleerd."
 
+msgid "Download its models from {}"
+msgstr ""
+
 msgid "Download track"
 msgstr "Nummer downloaden"
 
@@ -3407,9 +3419,6 @@ msgstr "Audioverwerking inschakelen; uitschakelen voor bypass"
 
 msgid "Enable lyrics"
 msgstr "Songteksten inschakelen"
-
-msgid "Enable the optional Mood plugin and manage its model download."
-msgstr "Schakel de optionele stemmingsplug-in in en beheer de download van het model."
 
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "Schakel {} in bij Instellingen › Muziekservers om dit album af te spelen."
@@ -3651,6 +3660,9 @@ msgstr "Favoriete preset"
 msgid "Favorites"
 msgstr "Favorieten"
 
+msgid "Favorites and playlists go right after what you've played."
+msgstr ""
+
 msgid "Favorites are not synced with it."
 msgstr "Favorieten worden niet met deze server gesynchroniseerd."
 
@@ -3707,6 +3719,9 @@ msgstr "Aanvullen met vergelijkbare nummers: {} · op deze computer"
 
 msgid "Filled with tracks that sound alike, on this computer"
 msgstr "Aangevuld met nummers die vergelijkbaar klinken, op deze computer"
+
+msgid "Fills the Moods page and the mixes that sound like a track. Everything runs on this computer."
+msgstr ""
 
 msgid "Filter"
 msgstr "Filter"
@@ -3796,9 +3811,6 @@ msgstr "Op zoek naar nummers"
 
 msgid "Finish"
 msgstr "Voltooien"
-
-msgid "Finish or cancel the current analysis first."
-msgstr "Rond eerst de huidige analyse af of annuleer die."
 
 msgid "Finish pending saves before preparing a disc plan."
 msgstr ""
@@ -3970,6 +3982,9 @@ msgstr "Vanuit instellingenmenu"
 
 msgid "From that year on"
 msgstr "Vanaf dat jaar"
+
+msgid "From {}"
+msgstr ""
 
 msgid "From “{}” · {}"
 msgstr "Van “{}” · {}"
@@ -4162,6 +4177,9 @@ msgstr "Albumversies groeperen"
 
 msgid "Group collections"
 msgstr "Collecties groeperen"
+
+msgid "Group my music by how it sounds"
+msgstr ""
 
 msgid "Group playlists by source"
 msgstr "Afspeellijsten groeperen per bron"
@@ -4567,6 +4585,9 @@ msgstr "Oneindig afspelen"
 msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
 msgstr "Oneindig afspelen staat aan: als de wachtrij opraakt, komt er meer bij dat lijkt op het einde ervan"
 
+msgid "Infinite play turns on too. You can change it in Settings."
+msgstr ""
+
 msgid "Influences"
 msgstr "Invloeden"
 
@@ -4629,9 +4650,6 @@ msgstr "Installeren"
 
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "Installeer en schakel een afspeellijstimporter in bij Instellingen → Plug-ins."
-
-msgid "Install and enable the Mood plugin first."
-msgstr "Installeer en schakel eerst de stemmingsplug-in in."
 
 msgid "Install beets"
 msgstr ""
@@ -4807,11 +4825,20 @@ msgstr ""
 msgid "It does not answer now; try again when it is back"
 msgstr "Hij antwoordt nu niet; probeer het opnieuw als hij terug is"
 
+msgid "It downloads its models. The plugin does not say how large they are."
+msgstr ""
+
 msgid "It is no longer in the library."
 msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "Die wordt niet gelezen en bij opslaan weggelaten. Haal hem weg en kies de map met je nummers."
+
+msgid "It is one download, and you see its size first. Your music never leaves this computer."
+msgstr ""
+
+msgid "It keeps the tracks that are here now."
+msgstr ""
 
 msgid "It keeps the tracks the rules choose now, and the rules do not change it again."
 msgstr "De nummers die de regels nu kiezen blijven erin; daarna veranderen de regels er niets meer aan."
@@ -4831,6 +4858,9 @@ msgid "It shows {} folder at its top. Next, open the one that holds your music."
 msgid_plural "It shows {} folders at its top. Next, open the one that holds your music."
 msgstr[0] "Bovenaan toont hij {} map. Open daarna de map met je muziek."
 msgstr[1] "Bovenaan toont hij {} mappen. Open daarna de map met je muziek."
+
+msgid "It takes the place of version {} of the plugin."
+msgstr ""
 
 msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
 msgstr "Eerder accepteerde hij het token. Een server die het nu weigert, kan een andere machine zijn die zich voordoet als de jouwe, vooral op een netwerk dat je niet kent."
@@ -4940,6 +4970,9 @@ msgstr "Klassieke werken bij shuffle bij elkaar houden"
 msgid "Keep current values"
 msgstr ""
 
+msgid "Keep its own files on this computer"
+msgstr ""
+
 msgid "Keep original queues"
 msgstr "Originele wachtrijen behouden"
 
@@ -4966,6 +4999,9 @@ msgstr "Woorden letterlijk lezen en een genre zonder uitbreiding zoeken"
 
 msgid "Keep {}"
 msgstr "{} behouden"
+
+msgid "Kept as the tag “{}”."
+msgstr ""
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "Blijft in Chilpa tot je de eerste nummers toevoegt, en gaat dan naar {}"
@@ -5171,6 +5207,9 @@ msgstr "Nummer liken"
 msgid "Like cursor track"
 msgstr "Nummer onder de cursor liken"
 
+msgid "Like {}"
+msgstr ""
+
 msgid "Limit to"
 msgstr "Beperken tot"
 
@@ -5219,8 +5258,8 @@ msgstr "Luisterstatistieken"
 msgid "Listening time"
 msgstr "Luistertijd"
 
-msgid "Listens to local files in the background. Tags and infinite play use what it hears."
-msgstr "Luistert op de achtergrond naar lokale bestanden. Tags en oneindig afspelen gebruiken wat het hoort."
+msgid "Listening to your library"
+msgstr ""
 
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "Lijsten en afspelen gebruiken de eigen tags van elk bestand. Uitgeschakeld blijft Chilpa de al geschreven sidecars lezen."
@@ -5681,20 +5720,11 @@ msgstr "Per maand"
 msgid "Mood"
 msgstr "Stemming"
 
-msgid "Mood analysis cancelled."
-msgstr "Stemmingsanalyse geannuleerd."
-
 msgid "Mood analysis stopped: {}"
 msgstr "Stemmingsanalyse gestopt: {}"
 
 msgid "Mood done"
 msgstr "Stemming klaar"
-
-msgid "Mood is off. Enable it in Mood models."
-msgstr "Stemming staat uit. Schakel het in bij Stemmingsmodellen."
-
-msgid "Mood models"
-msgstr "Stemmingsmodellen"
 
 msgid "Mood pending"
 msgstr "Stemming in afwachting"
@@ -5705,12 +5735,13 @@ msgstr "Stemming opgeslagen"
 msgid "Mood was turned off or removed."
 msgstr "De stemmingsplug-in is uitgeschakeld of verwijderd."
 
-msgid "Mood: {} track analyzed"
-msgid_plural "Mood: {} tracks analyzed"
-msgstr[0] "Stemming: {} nummer geanalyseerd"
-msgstr[1] "Stemming: {} nummers geanalyseerd"
+msgid "Moods"
+msgstr ""
 
 msgid "Moods can suggest tags by how your music sounds."
+msgstr ""
+
+msgid "Moods settings"
 msgstr ""
 
 msgid "More"
@@ -5723,6 +5754,9 @@ msgid "More for {}"
 msgstr ""
 
 msgid "More genres"
+msgstr ""
+
+msgid "More like what you played"
 msgstr ""
 
 msgid "More options"
@@ -6394,6 +6428,9 @@ msgstr "Niet verbonden"
 msgid "Not connected · {}"
 msgstr "Niet verbonden · {}"
 
+msgid "Not enough tracks yet"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "In deze periode is niet genoeg afgespeeld voor een terugblik."
 
@@ -6463,6 +6500,9 @@ msgstr "Niet vermeld"
 msgid "Not synced"
 msgstr "Niet gesynchroniseerd"
 
+msgid "Not this one"
+msgstr ""
+
 msgid "Not through this stack: it mixes by design."
 msgstr "Niet via deze stack: die is gemaakt om te mixen."
 
@@ -6507,6 +6547,9 @@ msgstr ""
 
 msgid "Nothing in this period."
 msgstr "Niets in deze periode."
+
+msgid "Nothing in your library sounds close enough yet."
+msgstr ""
 
 msgid "Nothing is created until you say so."
 msgstr "Er wordt niets gemaakt tot jij het zegt."
@@ -6610,6 +6653,9 @@ msgstr "Uit"
 msgid "Off in Settings › Moods"
 msgstr ""
 
+msgid "Offer moods on the Tags page as tags you can keep."
+msgstr ""
+
 msgid "Offline"
 msgstr "Offline"
 
@@ -6663,6 +6709,12 @@ msgstr "Introductie"
 
 msgid "Ondes Martenot"
 msgstr "Ondes Martenot"
+
+msgid "One download of about {}, and its models after it."
+msgstr ""
+
+msgid "One download of about {}."
+msgstr ""
 
 msgid "One row"
 msgstr "Eén rij"
@@ -7153,6 +7205,9 @@ msgstr "Piano"
 msgid "Piccolo"
 msgstr "Piccolo"
 
+msgid "Pick a mood"
+msgstr ""
+
 msgid "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
 msgstr "Kies een thema of houd Systeem aan om je bureaublad te volgen, kies je taal en druk op : om de opdrachtregel te openen."
 
@@ -7263,6 +7318,9 @@ msgstr "Op deze server opgeslagen wachtrij afspelen"
 
 msgid "Play this group"
 msgstr "Deze groep afspelen"
+
+msgid "Play your library by how it sounds"
+msgstr ""
 
 msgid "Play/Pause"
 msgstr "Afspelen/pauzeren"
@@ -7461,9 +7519,6 @@ msgstr "Prelude"
 msgid "Prelude and fugue"
 msgstr "Prelude en fuga"
 
-msgid "Preparing Mood analysis"
-msgstr "Stemmingsanalyse voorbereiden"
-
 msgid "Preparing album covers"
 msgstr "Albumhoezen voorbereiden"
 
@@ -7574,6 +7629,9 @@ msgstr "Profielnaam"
 
 msgid "Profile removed. Some local sync history could not be cleared."
 msgstr "Profiel verwijderd. Een deel van de lokale synchronisatiegeschiedenis kon niet worden gewist."
+
+msgid "Progress"
+msgstr ""
 
 msgid "Pronunciation"
 msgstr "Uitspraak"
@@ -7694,6 +7752,9 @@ msgstr "Snelle controle op grootte"
 
 msgid "Quick view"
 msgstr "Snelweergave"
+
+msgid "Quiet uses one core. Faster uses up to four and finishes sooner."
+msgstr ""
 
 msgid "Quintet"
 msgstr "Kwintet"
@@ -8124,6 +8185,12 @@ msgid "Remove unreferenced images from sources and plugins. Needed images downlo
 msgstr "Verwijder ongebruikte afbeeldingen van bronnen en plug-ins. Benodigde afbeeldingen worden opnieuw gedownload."
 
 msgid "Remove values"
+msgstr ""
+
+msgid "Remove what Moods learned"
+msgstr ""
+
+msgid "Remove what Moods learned?"
 msgstr ""
 
 msgid "Remove {}?"
@@ -9386,6 +9453,9 @@ msgstr "Spectral Ribbon"
 msgid "Spectrum"
 msgstr "Spectrum"
 
+msgid "Speed"
+msgstr ""
+
 msgid "Split queue before this track"
 msgstr "Wachtrij vóór dit nummer splitsen"
 
@@ -9565,6 +9635,9 @@ msgstr "Abonnementen"
 
 msgid "Success"
 msgstr "Succes"
+
+msgid "Suggest tags"
+msgstr ""
 
 msgid "Suggested by Mood"
 msgstr "Voorgesteld door Mood"
@@ -9786,20 +9859,23 @@ msgstr "De ISO blijft ongewijzigd. Ondersteunde metadata gaat in de XML; andere 
 msgid "The ISO stays untouched; fields without an XML place and cover art use a sidecar."
 msgstr "De ISO blijft ongewijzigd; velden zonder plek in de XML en hoezen gebruiken een sidecar."
 
-msgid "The Mood models are not downloaded. Download them in Mood models first."
-msgstr "De stemmingsmodellen zijn niet gedownload. Download ze eerst bij Stemmingsmodellen."
+msgid "The Mood models are not downloaded."
+msgstr ""
 
-msgid "The Mood models are not ready. Finish the download in Mood models first."
-msgstr "De stemmingsmodellen zijn niet gereed. Voltooi eerst de download bij Stemmingsmodellen."
+msgid "The Mood models are not ready."
+msgstr ""
 
-msgid "The Mood models are still downloading. Analyze again when they are ready."
-msgstr "De stemmingsmodellen worden nog gedownload. Analyseer opnieuw als ze klaar zijn."
+msgid "The Mood models are still downloading."
+msgstr ""
 
 msgid "The Mood models could not be downloaded: {}"
 msgstr "De stemmingsmodellen konden niet worden gedownload: {}"
 
 msgid "The Mood plugin keeps changing its model. Analyze again later."
 msgstr "De stemmingsplug-in wisselt steeds van model. Analyseer later opnieuw."
+
+msgid "The Mood plugin will be able to:"
+msgstr ""
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "Het PulseAudio-protocol mixt alle programma's samen en resamplet het resultaat naar één samplefrequentie, zodat een nummer het apparaat nooit bereikt zoals het uit het bestand kwam. Hier is geen instelling die dat verandert. Het is de optie die overal werkt; kies voor ongewijzigde samples de kaart zelf of PipeWire."
@@ -10275,13 +10351,16 @@ msgstr "De plug-in-ZIP kon niet worden geopend."
 msgid "The plugin ZIP could not be read."
 msgstr "De plug-in-ZIP kon niet worden gelezen."
 
+msgid "The plugin asks for something different from what you accepted. Check it again."
+msgstr ""
+
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "De plug-in antwoordde niet binnen 15 seconden. De accountstatus is onbekend."
 
-msgid "The plugin download stopped arriving."
+msgid "The plugin download is too slow to go on."
 msgstr ""
 
-msgid "The plugin download was cut short."
+msgid "The plugin download took too long."
 msgstr ""
 
 msgid "The plugin interface could not be opened."
@@ -10705,6 +10784,9 @@ msgstr "Deze computer heeft niet genoeg ruimte om deze muziek te downloaden voor
 msgid "This computer's device sync identity is damaged. I kept its original data."
 msgstr "De identiteit voor apparaatsynchronisatie van deze computer is beschadigd. Ik heb de oorspronkelijke gegevens bewaard."
 
+msgid "This deletes the results and the models, and turns Moods off. Tracks you took out of a mood stay out if you turn it on again."
+msgstr ""
+
 msgid "This deletion request is no longer active."
 msgstr ""
 
@@ -11012,6 +11094,9 @@ msgid "This track has no verified offline copy. Download it while connected."
 msgstr "Dit nummer heeft geen geverifieerde offlinekopie. Download het terwijl je verbonden bent."
 
 msgid "This track has {} channels. Play it in stereo on {}?"
+msgstr ""
+
+msgid "This track is no longer in your library."
 msgstr ""
 
 msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
@@ -11322,6 +11407,15 @@ msgstr "Tunnel Flow"
 
 msgid "Turn entries on or off and change their order. At least one stays on."
 msgstr "Zet items aan of uit en wijzig hun volgorde. Minstens één blijft aan."
+
+msgid "Turn on"
+msgstr ""
+
+msgid "Turn on Moods"
+msgstr ""
+
+msgid "Turn on Moods?"
+msgstr ""
 
 msgid "Turn the network on to change a server's playlist."
 msgstr "Zet het netwerk aan om een afspeellijst van een server te wijzigen."
@@ -11648,6 +11742,9 @@ msgstr "Deze uitvoer gebruiken"
 msgid "Use this storage"
 msgstr "Deze opslag gebruiken"
 
+msgid "Use your account at {}"
+msgstr ""
+
 msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
 msgstr "Gebruikt als het serveradres niet meer antwoordt, zoals buitenshuis; zodra het weer antwoordt, wordt het serveradres weer gebruikt."
 
@@ -11878,6 +11975,9 @@ msgstr "Wat is er nieuw"
 msgid "What's new in v{}"
 msgstr "Nieuw in v{}"
 
+msgid "When the queue ends, continue with tracks that sound alike."
+msgstr ""
+
 msgid "When your classical recordings credit a conductor, a soloist or an orchestra, they appear here."
 msgstr "Als je klassieke opnamen een dirigent, solist of orkest vermelden, verschijnen ze hier."
 
@@ -11898,6 +11998,9 @@ msgstr "Waar komt de afspeellijst vandaan?"
 
 msgid "Where is your music?"
 msgstr "Waar staat je muziek?"
+
+msgid "Where it helps"
+msgstr ""
 
 msgid "Where should it go?"
 msgstr "Waar moet hij heen?"
@@ -11925,6 +12028,9 @@ msgstr "Welke server?"
 
 msgid "Which sources count"
 msgstr "Welke bronnen meetellen"
+
+msgid "Which tracks"
+msgstr ""
 
 msgid "Who pays"
 msgstr "Wie betaalt"
@@ -12126,6 +12232,9 @@ msgstr "Je muziekbestanden op de server blijven onaangeroerd."
 
 msgid "Your music is up to date"
 msgstr "Je muziek is up-to-date"
+
+msgid "Your music never leaves this computer."
+msgstr ""
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
 msgstr "Je muziek op de speler blijft zoals ze is terwijl Chilpa controleert."
@@ -13969,6 +14078,11 @@ msgid_plural "{} conditions"
 msgstr[0] "{} voorwaarde"
 msgstr[1] "{} voorwaarden"
 
+msgid "{} copy"
+msgid_plural "{} copies"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} could not be asked: its sign-in could not be opened."
 msgstr "{} kon niet worden gevraagd: de aanmelding kon niet worden geopend."
 
@@ -14483,11 +14597,6 @@ msgid_plural "{} tracks"
 msgstr[0] "{} nummer"
 msgstr[1] "{} nummers"
 
-msgid "{} track cannot be reached now. Moods goes on when it is."
-msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
-msgstr[0] "{} nummer is nu niet bereikbaar. De stemmingsanalyse gaat verder zodra dat wel zo is."
-msgstr[1] "{} nummers zijn nu niet bereikbaar. De stemmingsanalyse gaat verder zodra dat wel zo is."
-
 msgid "{} track from Moods"
 msgid_plural "{} tracks from Moods"
 msgstr[0] ""
@@ -14649,3 +14758,6 @@ msgstr "‘{}’ accepteert alleen nummers van {}. Sla de nummers op in een geme
 
 msgid "“{}” saved"
 msgstr "“{}” opgeslagen"
+
+msgid "“{}” won't show up in {} again"
+msgstr ""

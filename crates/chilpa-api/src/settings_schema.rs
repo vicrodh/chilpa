@@ -99,6 +99,21 @@ const fn action(key: &'static str, title: &'static str, description: &'static st
     Setting { key, title, description, control, action }
 }
 
+use chilpa_moods::GROUPS as MOODS;
+
+/// A row of Moods, which says itself what its rows are.
+const fn mood(group: usize, row: usize) -> Setting {
+    let item = &MOODS[group].1[row];
+    let control = match item.kind {
+        chilpa_moods::Kind::Toggle => Control::Toggle,
+        chilpa_moods::Kind::Select => Control::Select,
+        chilpa_moods::Kind::Segmented => Control::Segmented,
+        chilpa_moods::Kind::Progress => Control::Progress,
+        chilpa_moods::Kind::Button => Control::Button,
+    };
+    action(item.key, item.title, item.description, control, item.action)
+}
+
 pub const SECTIONS: &[Section] = &[
     Section {
         id: "audio",
@@ -325,10 +340,19 @@ pub const SECTIONS: &[Section] = &[
             },
             Group { title: Chilpa::mark("Analysis"), settings: &[
                 action("library.analysis", Chilpa::mark("Analyze the library"), Chilpa::mark("Reads tempo, musical key and loudness in the background. AutoMix appears when enough tracks have tempo."), Control::Progress, Chilpa::mark("Analyze")),
-                action("library.mood.generate", Chilpa::mark("Analyze moods"), Chilpa::mark("Listens to local files in the background. Tags and infinite play use what it hears."), Control::Progress, Chilpa::mark("Analyze")),
-                action("library.mood", Chilpa::mark("Mood models"), Chilpa::mark("Enable the optional Mood plugin and manage its model download."), Control::Button, Chilpa::mark("Manage")),
                 action("library.analysis.inventory", Chilpa::mark("Analysis inventory"), Chilpa::mark("See which local tracks have analysis results and which are pending."), Control::Button, Chilpa::mark("View")),
             ] },
+        ],
+    },
+    Section {
+        id: "moods",
+        label: Chilpa::mark("Moods"),
+        icon: "waveSine",
+        groups: &[
+            Group { title: MOODS[0].0, settings: &[mood(0, 0)] },
+            Group { title: MOODS[1].0, settings: &[mood(1, 0), mood(1, 1), mood(1, 2)] },
+            Group { title: MOODS[2].0, settings: &[mood(2, 0), mood(2, 1)] },
+            Group { title: MOODS[3].0, settings: &[mood(3, 0)] },
         ],
     },
     Section {
@@ -391,7 +415,7 @@ pub const SECTIONS: &[Section] = &[
         icon: "broadcast",
         groups: &[
             Group { title: Chilpa::mark("Privacy & network"), settings: &[
-                setting("integrations.offline", Chilpa::mark("Offline mode"), Chilpa::mark("Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."), Control::Toggle),
+                setting("integrations.offline", Chilpa::mark("Offline mode"), Chilpa::mark("Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and what Moods learned stay available. Artist Network is hidden."), Control::Toggle),
                 setting("integrations.proxy.enabled", Chilpa::mark("Chilpa proxy"), Chilpa::mark("Allow optional metadata, biographies, podcast discovery and Last.fm requests through Chilpa's proxy. No telemetry. Requests run in the background."), Control::Toggle),
             ] },
             Group {
@@ -560,6 +584,8 @@ mod tests {
                 if let Some((_, control)) = metadata.iter().find(|(key, _)| *key == set.key) {
                     assert_eq!(s.id, "library", "{} must be configured in Library", set.key);
                     assert_eq!(set.control, *control, "{} has the wrong setup control", set.key);
+                } else if set.key == crate::infinite::KEY {
+                    assert_eq!(s.id, "moods", "what it plays next is what sounds alike");
                 } else {
                     assert!(set.key.starts_with(&format!("{}.", s.id)), "{} is not under {}", set.key, s.id);
                 }

@@ -332,7 +332,7 @@ impl Chilpa {
     }
     pub(crate) fn advance_plugin_changes(&mut self) {
         let refreshed = self.plugin_center.as_ref().map(|c| std::mem::take(&mut *c.refreshed.lock().unwrap())).unwrap_or_default();
-        let mut analyzer = refreshed.iter().any(|id| id == ANALYZER);
+        let analyzer = refreshed.iter().any(|id| id == ANALYZER);
         for id in refreshed { if self.natives.is_native(&id) {
             for kind in self.natives.library_kinds(&id) { self.catalog.retry(&format!("{id} section:{kind}")); }
             if self.natives.has_pages(&id) {
@@ -342,8 +342,19 @@ impl Chilpa {
         } }
         let removed = self.plugin_center.as_ref().map(|c| std::mem::take(&mut *c.removed.lock().unwrap())).unwrap_or_default();
         for id in removed { self.sources.native_actions.remove(&id); self.forget_source_preferences(&id); self.forget_collection_copies(&id); self.sources.choices.forget(&id); self.purge_queue(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| plugin == id)); self.catalog.forget_plugin(&id); self.invalidate_source_menus(); }
-        if self.plugin_center.as_ref().is_some_and(|center| center.library_dirty.swap(false, Ordering::AcqRel)) { self.mark_library_changed(); self.mark_playlists_changed(); analyzer = true; }
+        if self.plugin_center.as_ref().is_some_and(|center| center.library_dirty.swap(false, Ordering::AcqRel)) { self.mark_library_changed(); self.mark_playlists_changed(); self.moods.plugins_changed(); }
         if analyzer { self.moods.plugin_changed(); }
+        self.list_what_is_held();
+    }
+    /// Moods stops and starts its plugin by itself: the page lists it again,
+    /// with what was typed there, once it is done with anything else.
+    fn list_what_is_held(&self) {
+        if !self.natives.unlisted.load(Ordering::Acquire) { return; }
+        let Some(center) = &self.plugin_center else { return };
+        let page = center.snapshot();
+        if page["working"] == true { return; }
+        self.natives.unlisted.store(false, Ordering::Release);
+        center.command("filter", json!({"text": page["query"], "category": page["category"], "tab": page["tab"]}));
     }
     pub fn plugin_center_command(&mut self, action: &str, input: &str) {
         let Ok(input) = serde_json::from_str::<Value>(input) else { return };
@@ -772,6 +783,29 @@ mod tests {
         (center, received)
     }
     #[test]
+    fn one_that_moods_stops_or_starts_is_listed_again_with_what_was_typed() {
+        let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+        let (center, received) = quiet_center(false);
+        center.view.publish(&json!({"query": "mo", "category": "", "tab": "all"}));
+        api.plugin_center = Some(center);
+        api.advance_plugin_changes();
+        assert!(received.try_recv().is_err(), "nothing was stopped");
+        api.natives.hold(ANALYZER);
+        api.advance_plugin_changes();
+        let (action, input) = received.try_recv().unwrap();
+        assert_eq!((action.as_str(), &input["text"], &input["tab"]), ("filter", &json!("mo"), &json!("all")));
+        api.natives.release(ANALYZER);
+        api.advance_plugin_changes();
+        assert!(received.try_recv().is_err(), "the page is still at the last one");
+        api.plugin_center.as_ref().unwrap().view.finish(false);
+        api.advance_plugin_changes();
+        assert_eq!(received.try_recv().unwrap().0, "filter", "and it is not forgotten");
+        api.plugin_center.as_ref().unwrap().view.finish(false);
+        api.natives.release(ANALYZER);
+        api.advance_plugin_changes();
+        assert!(received.try_recv().is_err(), "it ran already");
+    }
+    #[test]
     fn a_removed_plugin_takes_what_its_listings_offered_with_it() {
         let key = "fixture section:tracks";
         let mut api = crate::source_catalog::track_listing(key);
@@ -782,6 +816,15 @@ mod tests {
         api.advance_plugin_changes();
         assert!(api.source_track_entries(key).1.is_empty(), "removed, its listing is read from nothing again and offers nothing it read before");
     }
+    impl Chilpa {
+        /// Something was done in Plugins, and to which of them is not said.
+        pub(crate) fn plugins_were_changed(&mut self) {
+            if self.plugin_center.is_none() { self.plugin_center = Some(quiet_center(false).0); }
+            self.plugin_center.as_ref().unwrap().library_dirty.store(true, Ordering::Release);
+            self.advance_plugin_changes();
+        }
+    }
+
     #[test]
     fn an_unchanged_manager_still_consumes_library_changes_and_preserves_the_legacy_getter() {
         let mut api = Chilpa::with_listed(Vec::new(), Vec::new());

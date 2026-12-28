@@ -198,6 +198,11 @@ Item {
         // A jump outside the loop, or its track ending, lets it go.
         function onPositionChanged() { if (Controls.loopState > 0) Controls.refresh() }
     }
+    // Moods turns infinite play on with it, unless it was ever chosen.
+    Connections {
+        target: Prefs
+        function onRevChanged() { Controls.refresh() }
+    }
     Connections {
         target: Controls
         function onQuitAsked() { controls.requestQuit() }

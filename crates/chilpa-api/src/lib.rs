@@ -158,7 +158,7 @@ mod removed_albums;
 mod blacklist;
 mod listen;
 mod mood;
-pub use mood::{Alike, Download as MoodDownload, Entry as MoodEntry, Mood, MoodCard, MoodEditor, Moods, Pace as MoodPace, Speed as MoodSpeed, Tracks as MoodTracks, Readiness as MoodReadiness, Standing as MoodProgress, State as MoodState};
+pub use mood::{mood_shelf, MOOD_NAMES, Alike, Download as MoodDownload, Entry as MoodEntry, Mood, MoodCard, MoodEditor, Moods, Pace as MoodPace, Speed as MoodSpeed, Tracks as MoodTracks, Readiness as MoodReadiness, Standing as MoodProgress, State as MoodState};
 pub mod discs;
 pub mod tray;
 pub mod ambient;
@@ -1446,6 +1446,7 @@ impl Chilpa {
 impl Drop for Chilpa {
     fn drop(&mut self) {
         self.interrupt_scan_on_shutdown();
+        self.leave_moods();
         self.catalog.genre_window(false); self.catalog.composer_window(false);
         // A composer pass in flight would be cut off with the process.
         self.catalog.save_composers();

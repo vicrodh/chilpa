@@ -23,6 +23,9 @@ Item {
     property real favoriteWidth: showFavorite ? Metrics.rowAction : 0
     property real removeWidth: 0
     property bool inViewport: true
+    // The row has the pointer or the cursor: where a screen's own action shows.
+    property bool rowHovered: false
+    readonly property var action: columns ? columns.action : null
     readonly property bool busy: inViewport && Ratings.pending("track", trackId, Ratings.rev)
     // 1 the heart, 2 the menu button, 3 taking the row out, 0 none: the one
     // under the pointer.
@@ -47,7 +50,7 @@ Item {
     }
     function said() {
         return hovered === 2 ? [I18n.tr("More", I18n.rev), Offline.tip(trackId, Offline.rev)].filter(text => text !== "").join("\n")
-            : hovered === 3 ? I18n.tr("Take out", I18n.rev)
+            : hovered === 3 ? (action ? action.text : I18n.tr("Take out", I18n.rev))
             : favorite ? I18n.tr("Remove from favorites", I18n.rev) : I18n.tr("Add to favorites", I18n.rev)
     }
     function explain() { if (hovered === 0) TipState.hide(end); else TipState.show(said(), end) }
@@ -65,6 +68,7 @@ Item {
 
         Item {
             id: cell
+            objectName: remove ? "trackRowAction" : ""
             required property int index
             readonly property bool heart: index === 0
             readonly property bool remove: index === 2
@@ -73,7 +77,7 @@ Item {
             x: heart ? 0 : remove ? end.favoriteWidth : end.favoriteWidth + end.removeWidth
             width: heart ? end.favoriteWidth : Metrics.rowAction
             height: end.height
-            visible: !heart || end.showFavorite && end.canMark
+            visible: heart ? end.showFavorite && end.canMark : !remove || !end.action || end.rowHovered
 
             Rectangle {
                 anchors.centerIn: parent
@@ -86,7 +90,7 @@ Item {
             Icon {
                 visible: !cell.heart || !end.busy
                 anchors.centerIn: parent
-                glyph: cell.remove ? Icons.x : !cell.heart ? Icons.dots : end.favorite ? Icons.heartFilled : Icons.heart
+                glyph: cell.remove ? (end.action ? end.action.glyph : Icons.x) : !cell.heart ? Icons.dots : end.favorite ? Icons.heartFilled : Icons.heart
                 filled: cell.heart && end.favorite
                 size: Metrics.iconSm
                 color: cell.heart && end.favorite ? Theme.color.favorite

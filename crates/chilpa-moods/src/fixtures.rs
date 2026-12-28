@@ -10,7 +10,7 @@
 //! It also keeps the listener's side of the story, on its own, and notes in
 //! `wrong` whatever was done without a word from them.
 
-use crate::host::{Fault, Host, Installed};
+use crate::host::{Fault, Host, Installed, Word};
 use crate::prefs::{cancels_models, flag, Store, MODELS_CANCELLED, ON};
 use crate::will::Will;
 use chilpa_plugin::catalog::CatalogEntry;
@@ -240,9 +240,13 @@ impl World {
             }
             facts.calls
         };
+        self.moment(Moment { call, number, before });
+    }
+
+    fn moment(&self, moment: Moment) {
         let hook = self.hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
         if let Some(mut hook) = hook {
-            hook(Moment { call, number, before });
+            hook(moment);
             *self.hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(hook);
         }
     }
@@ -553,7 +557,15 @@ impl Host for World {
 
     fn offer(&self) -> Option<CatalogEntry> {
         self.at("offer", true);
-        let answer = self.facts().offer.clone();
+        let answer = {
+            let facts = self.facts();
+            let mut offer = facts.offer.clone();
+            // Another package has another digest.
+            if let (Some(offer), Some(package)) = (&mut offer, &facts.package) {
+                offer.digest.value = chilpa_plugin::manifest::revision(bytes(package).as_bytes());
+            }
+            offer
+        };
         self.at("offer", false);
         answer
     }
@@ -583,21 +595,25 @@ impl Host for World {
         answer
     }
 
-    fn install(&self, offer: &CatalogEntry, told: &mut dyn FnMut(u64) -> bool) -> Result<String, Fault> {
+    fn install(&self, _: &CatalogEntry, word: &Word, told: &mut dyn FnMut(Option<u64>) -> bool) -> Result<String, Fault> {
         {
             let mut facts = self.facts();
-            let asks = offer.asks_for().unwrap();
-            if !facts.given(&asks).is_some_and(|given| !given.installed) {
+            if !facts.given(word.shown).is_some_and(|given| !given.installed) {
                 facts.wrong.push("installed without a yes".into());
             }
         }
         self.at("install", true);
+        let number = self.facts().calls;
         for bytes in [PACKAGE / 2, PACKAGE] {
             // Not under the lock: the listener may do anything meanwhile.
-            if !told(bytes) {
+            if !told(Some(bytes)) {
                 return Err(Fault::Left);
             }
         }
+        // Nobody waits any more, and the plugin system is not locked yet.
+        self.at("place", true);
+        self.at("place", false);
+        let stands = (word.stands)();
         {
             let mut facts = self.facts();
             if facts.offline {
@@ -607,6 +623,18 @@ impl Host for World {
                 return Err(Fault::Said("the package does not match its checksum".into()));
             }
             facts.packages += 1;
+            if !stands {
+                return Err(Fault::Left);
+            }
+            if facts.disk.as_deref() != word.replaces {
+                return Err(Fault::Changed);
+            }
+            if let Some(asks) = facts.package.as_ref().map(Manifest::asks_for).filter(|asks| word.replaces.is_some() && !asks.same_as(word.shown)) {
+                return Err(Fault::Asks(Box::new(asks)));
+            }
+            if facts.given.is_none() {
+                facts.wrong.push("put in place without a yes".into());
+            }
             if let Some(given) = &mut facts.given {
                 given.installed = true;
             }
@@ -616,7 +644,7 @@ impl Host for World {
             facts.done.push("install");
         }
         let revision = self.facts().disk.clone().unwrap_or_default();
-        self.at("install", false);
+        self.moment(Moment { call: "install", number, before: false });
         Ok(revision)
     }
 

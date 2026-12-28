@@ -1086,6 +1086,7 @@ dependencies = [
  "chilpa-i18n",
  "chilpa-library",
  "chilpa-plugin",
+ "chilpa-smart-lists",
  "chilpa-sonic",
  "rusqlite",
  "serde_json",
@@ -1194,6 +1195,7 @@ dependencies = [
  "chilpa-core",
  "chilpa-plugin",
  "rand 0.10.3",
+ "rustls",
  "serde",
  "serde_json",
  "tempfile",
@@ -1278,6 +1280,7 @@ dependencies = [
  "chilpa-qt-servers",
  "chilpa-qt-slop-lists",
  "chilpa-qt-smart-lists",
+ "chilpa-qt-sonic",
  "chilpa-qt-sources",
  "chilpa-qt-stats",
  "chilpa-qt-tags",
@@ -1288,6 +1291,7 @@ dependencies = [
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
+ "libc",
  "serde_json",
  "winresource",
 ]
@@ -1697,6 +1701,19 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-smart-lists"
+version = "0.1.6"
+dependencies = [
+ "chilpa-api",
+ "chilpa-qt-kit",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "serde_json",
+]
+
+[[package]]
+name = "chilpa-qt-sonic"
 version = "0.1.6"
 dependencies = [
  "chilpa-api",

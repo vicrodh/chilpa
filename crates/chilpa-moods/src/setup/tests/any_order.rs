@@ -65,7 +65,7 @@ fn happen(chance: &mut Chance, window: &chilpa::Window, queue: &Queue, last_ques
         }
         13 => {
             let asks = asks(chance);
-            world.plugins_install(&manifest(if chance.once_in(2) { "0.1.4" } else { "0.1.5" }, asks));
+            world.plugins_install(&manifest(["0.1.3", "0.1.4", "0.1.5"][chance.below(3) as usize], asks));
         }
         14 => world.plugins_approve(),
         15 => world.plugins_revoke(),

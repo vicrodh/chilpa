@@ -23,6 +23,7 @@ use chilpa_qt_tags as _;
 use chilpa_qt_blacklist as _;
 use chilpa_qt_queues as _;
 use chilpa_qt_smart_lists as _;
+use chilpa_qt_sonic as _;
 use chilpa_qt_slop_lists as _;
 use chilpa_qt_link as _;
 use chilpa_qt_repertoire as _;
@@ -154,7 +155,7 @@ fn main() {
     std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_secs(3));
         eprintln!("chilpa: closing took more than 3 s (the player, the card or a request still pending); leaving without waiting");
-        std::process::exit(0);
+        leave_now();
     });
     drop(engine);
     // What the engine left goes while Qt's theme stands, then the
@@ -164,4 +165,14 @@ fn main() {
     chilpa_api::settle_preferences(std::time::Duration::from_secs(2));
     drop(log_capture);
     std::process::exit(0);
+}
+
+/// Ends the process from another thread than the one that is closing. Leaving
+/// in order would destroy what that thread is still using.
+fn leave_now() -> ! {
+    #[cfg(unix)]
+    // SAFETY: it takes a number and does not come back.
+    unsafe { libc::_exit(0) }
+    #[cfg(not(unix))]
+    std::process::exit(0)
 }
