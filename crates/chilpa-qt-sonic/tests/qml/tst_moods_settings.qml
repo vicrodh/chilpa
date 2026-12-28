@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa.kit
+import app.chilpa.sonic
 import "../../qml/Patterns"
 
 // The section of Settings: nothing is thrown away without asking, and the rows
@@ -22,7 +23,7 @@ TestCase {
     }
     MoodsSettings { id: section; rows: rows; current: true }
 
-    function init() { rows.pressed = []; rows.reads = 0; section.current = true }
+    function init() { Moods.reset(); section.current = true; rows.pressed = []; rows.reads = 0 }
 
     function test_it_asks_before_it_removes_what_it_learned() {
         verify(!section.press("moods.progress"), "the other rows are not its business")
@@ -47,5 +48,17 @@ TestCase {
         section.current = false
         Prefs.rev++
         compare(rows.reads, 1, "another section is on screen")
+    }
+
+    // Turned on with no network: Moods stays off and the switch does not move,
+    // so the answer is all there is to see.
+    function test_its_rows_say_what_a_press_was_answered_with() {
+        tryCompare(Moods, "watching", 1)
+        Moods.say("offline", { title: "You are offline" }, { on: false })
+        compare(rows.reads, 1)
+        section.current = false
+        compare(Moods.watching, 0, "nobody is told with another section on screen")
+        Moods.say("off", {}, { on: false })
+        compare(rows.reads, 1)
     }
 }
