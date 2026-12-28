@@ -15,7 +15,7 @@ use crate::face::{self, Face};
 use crate::host::Host;
 use crate::pace::Meter;
 use crate::prefs::{Held, Prefs, Speed, Store, Tracks};
-use crate::setup::{Setup, State};
+use crate::setup::{Notice, Setup, State};
 use crate::will::{Click, Will};
 use crate::work::{pace, Task, Worker};
 use chilpa_library::Library;
@@ -272,10 +272,24 @@ impl Moods {
         }
     }
 
-    /// Something was done with the plugin in Plugins, or it came back.
+    /// Something was done with its plugin in Plugins, or it came back.
     pub fn plugin_changed(&mut self) {
+        self.notice(Notice::Plugin);
+    }
+
+    /// Something was done in Plugins, and it is not known with which.
+    pub fn plugins_changed(&mut self) {
+        self.notice(Notice::Plugins);
+    }
+
+    /// Chilpa is not in offline mode any more.
+    pub fn online(&mut self) {
+        self.notice(Notice::Network);
+    }
+
+    fn notice(&mut self, notice: Notice) {
         if self.will.on() == Some(true) {
-            self.hand(Task::LookOver(self.will.click()));
+            self.hand(Task::LookOver(self.will.click(), notice));
         }
     }
 
@@ -364,6 +378,12 @@ impl Moods {
                 }
             }
             Want::GoOn => self.desk.go_on(&path),
+            Want::Back { more } => {
+                self.desk.back(&path);
+                if more {
+                    self.desk.follow(&path, order.scope);
+                }
+            }
             Want::Grew => self.desk.follow(&path, order.scope),
             Want::Scope => {
                 self.desk.make_way();

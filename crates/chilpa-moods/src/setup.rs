@@ -246,6 +246,17 @@ impl Attempt {
     }
 }
 
+/// What happened around Moods, for `Setup::look_over`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notice {
+    /// Something was done with its plugin in Plugins, or it came back.
+    Plugin,
+    /// Something was done in Plugins, and not with which.
+    Plugins,
+    /// There is a network again.
+    Network,
+}
+
 /// Carries out what the listener wants of Moods. One per Chilpa, on a thread
 /// of its own: every method may wait on the network or on the plugin.
 ///
@@ -265,11 +276,14 @@ pub struct Setup {
     last: (Click, State),
     /// What a package really asks for, when it is not what the catalog says.
     really: Option<(Digest, Asked)>,
+    /// The plugin as it was when it was last looked at, by its revision and
+    /// whether it was approved.
+    known: Option<Option<(String, bool)>>,
 }
 
 impl Setup {
     pub fn new(host: Arc<dyn Host>, will: Arc<Will>) -> Self {
-        Self { host, will, questions: 0, asked: None, yes: None, found: None, last: (Click::NONE, State::Off), really: None }
+        Self { host, will, questions: 0, asked: None, yes: None, found: None, last: (Click::NONE, State::Off), really: None, known: None }
     }
 
     /// The listener wants Moods on: the switch, "Try again" and "Set it up"
@@ -345,6 +359,17 @@ impl Setup {
             }
         };
         self.answer(click, state)
+    }
+
+    /// Whether that is anything to Moods: most of what is done in Plugins is
+    /// done with another plugin, and most of the times there is a network
+    /// again nothing waited for it.
+    pub(crate) fn concerns(&self, notice: Notice) -> bool {
+        match notice {
+            Notice::Plugin => true,
+            Notice::Plugins => self.known != self.host.installed().ok().map(|plugin| of(&plugin)),
+            Notice::Network => self.last.1 == State::Offline,
+        }
     }
 
     /// Something was done with the plugin in Plugins, or it came back. With
@@ -483,7 +508,9 @@ impl Setup {
 
     /// The plugin as it is now, for a step that depends on it.
     fn plugin(&mut self) -> Result<Option<Installed>, State> {
-        self.host.installed().map_err(|fault| stopped(Why::Plugin, fault))
+        let plugin = self.host.installed();
+        self.known = plugin.as_ref().ok().map(of);
+        plugin.map_err(|fault| stopped(Why::Plugin, fault))
     }
 
     fn begin(&mut self, attempt: &mut Attempt, tell: &mut dyn FnMut(&State)) -> Result<State, State> {
@@ -865,6 +892,11 @@ impl Setup {
 /// Whether an entry says all there is to show: the permissions and both sizes.
 fn told(offer: &CatalogEntry) -> bool {
     offer.package_bytes.is_some() && offer.extra_bytes.is_some() && offer.asks_for().is_some()
+}
+
+/// What tells one plugin installed from another.
+fn of(plugin: &Option<Installed>) -> Option<(String, bool)> {
+    plugin.as_ref().map(|plugin| (plugin.revision.clone(), plugin.approved))
 }
 
 /// What is shown of an entry that `told` said yes to, by its catalog.

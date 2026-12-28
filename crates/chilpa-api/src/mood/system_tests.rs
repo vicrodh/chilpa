@@ -499,3 +499,36 @@ fn a_package_that_asks_for_more_than_was_shown_takes_the_place_of_nothing() {
     assert_eq!((&question["confirming"]["changed"], &question["confirming"]["replaces"]), (&json!(true), &json!("0.1.3")));
     assert_eq!(question["confirming"]["permissions"].as_array().unwrap().len(), 3, "with what it really asks for");
 }
+
+/// Something was done in Plugins to a plugin that is not its own.
+#[test]
+fn what_is_done_to_another_plugin_is_nothing_to_moods() {
+    if !in_own_profile("mood::system::tests::what_is_done_to_another_plugin_is_nothing_to_moods") { return }
+    let (stage, music) = (Stage::default(), music(2));
+    *stage.0.lock().unwrap() = Disk { enabled: true, models: true, ..Disk::default() };
+    let root = Chilpa::plugins_dir();
+    put(&root, "0.1.4");
+    let parsed = Manifest::parse_for_runtime(&manifest("0.1.4"), Runtime::Process).unwrap();
+    crate::approvals::Approvals::load(&root).approve(&parsed).unwrap();
+    let mut api = open(&stage);
+    scan(&mut api, music.path());
+    // It is in the library and nothing of it can be read any more.
+    std::fs::write(music.path().join("0.wav"), b"torn").unwrap();
+    api.moods().opened();
+    until(&mut api, "heard", |_, seen| seen["tracks"]["done"] == 1);
+    let library = Library::open(&Library::default_path()).unwrap();
+    let tries = || library.connection().query_row("SELECT max(attempts) FROM sonic_failures", [], |row| row.get::<_, Option<i64>>(0)).unwrap();
+    let rests = |api: &mut Chilpa| for _ in 0..60 {
+        api.poll();
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    rests(&mut api);
+    assert_eq!(tries(), Some(1));
+    for _ in 0..3 {
+        api.plugins_were_changed();
+        rests(&mut api);
+    }
+    api.revoke_plugin("app.test.another");
+    rests(&mut api);
+    assert_eq!(tries(), Some(1));
+}

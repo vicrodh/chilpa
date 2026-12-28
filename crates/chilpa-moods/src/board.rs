@@ -16,6 +16,10 @@ pub(crate) enum Want {
     Begin,
     /// Goes on with what was left, and with nothing the listener stopped.
     GoOn,
+    /// The plugin is back: what stopped for want of it goes on, and what
+    /// failed is left alone. `more` when there is something nobody asked to
+    /// hear yet.
+    Back { more: bool },
     /// Something was added to the library.
     Grew,
     /// Another scope was chosen: what runs gives way to it.

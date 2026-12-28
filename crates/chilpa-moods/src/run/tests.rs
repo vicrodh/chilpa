@@ -62,6 +62,8 @@ struct Open {
     path: PathBuf,
     folder: Arc<tempfile::TempDir>,
     began: usize,
+    /// The tracks whose file cannot be read.
+    torn: &'static [&'static str],
 }
 
 impl Open {
@@ -78,7 +80,7 @@ impl Open {
         world.reopen();
         let moods = Moods::new(world.clone(), world.clone(), move || place.clone());
         world.hears(moods.will());
-        let mut open = Self { world, moods, ears: Ears::default(), path, folder, began: 0 };
+        let mut open = Self { world, moods, ears: Ears::default(), path, folder, began: 0, torn: &[] };
         open.moods.opened();
         open
     }
@@ -94,8 +96,9 @@ impl Open {
     }
 
     fn tick(&mut self) -> Value {
-        let (path, ears) = (self.path.clone(), self.ears.clone());
-        let said = self.moods.advance(true, |ask| Job::start(path, ask, ears, |_| Some((vec![0.1; 800], 8_000))));
+        let (path, ears, torn) = (self.path.clone(), self.ears.clone(), self.torn);
+        let reads = move |file: &Path| (!torn.iter().any(|name| file.ends_with(name))).then(|| (vec![0.1; 800], 8_000));
+        let said = self.moods.advance(true, |ask| Job::start(path, ask, ears, reads));
         self.began += usize::from(said.began);
         self.moods.document()
     }
@@ -138,6 +141,14 @@ impl Open {
             }
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    /// The times each track failed.
+    fn failures(&self) -> Vec<(i64, i64)> {
+        let library = Library::open(&self.path).unwrap();
+        let mut read = library.connection().prepare("SELECT track_id, attempts FROM sonic_failures ORDER BY track_id").unwrap();
+        let failures = read.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+        failures.collect::<rusqlite::Result<_>>().unwrap()
     }
 
     fn settled(&mut self) {
@@ -454,6 +465,26 @@ fn whoever_used_the_plugin_already_was_promised_nothing() {
     open.ears.let_hear(1);
     open.face("finished");
     assert_eq!((open.world.kept(ON).as_deref(), open.began), (Some("true"), 0));
+}
+
+#[test]
+fn a_change_in_plugins_does_not_spend_the_tries_of_what_failed() {
+    let mut open = Open::new(in_use(), 3);
+    open.torn = &["2.flac"];
+    open.ears.let_hear(20);
+    open.until("the rest heard", |document| document["tracks"]["done"] == 2);
+    open.idles();
+    assert_eq!(open.failures(), [(2, 1)]);
+    for _ in 0..3 {
+        open.moods.plugin_changed();
+        open.idles();
+    }
+    assert_eq!(open.failures(), [(2, 1)]);
+    // Opening Chilpa does try it again, for the last time.
+    let mut open = open.reopen();
+    open.torn = &["2.flac"];
+    open.idles();
+    assert_eq!(open.failures(), [(2, 2)]);
 }
 
 /// A disk that is full for half a second. Nobody touches anything after the

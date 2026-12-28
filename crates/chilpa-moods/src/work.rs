@@ -4,7 +4,7 @@
 
 use crate::board::{Board, Order, Seen, Want};
 use crate::prefs::{Held, Speed, Tracks};
-use crate::setup::{Setup, State};
+use crate::setup::{Notice, Setup, State};
 use crate::will::{Click, Will};
 use chilpa_library::Library;
 use chilpa_sonic::{Pace, Scope, Standing, State as Pass};
@@ -31,8 +31,8 @@ pub(crate) enum Task {
     Accept(Click, u64),
     Decline(u64),
     Off,
-    /// Something happened to the plugin in Plugins, or it came back.
-    LookOver(Click),
+    /// Something happened around Moods that may be something to it.
+    LookOver(Click, Notice),
     /// A scan added to the library, `stops` as it was then.
     Grew(u64),
     Scope(u64),
@@ -76,6 +76,9 @@ impl Worker {
     }
 
     pub(crate) fn carry_out(&mut self, task: Task) {
+        if matches!(task, Task::LookOver(_, notice) if !self.setup.concerns(notice)) {
+            return;
+        }
         self.board.change(|seen| seen.trouble.clear());
         let stops = self.board.seen().stops;
         let board = self.board.clone();
@@ -100,7 +103,7 @@ impl Worker {
         });
         let (state, want) = match task {
             Task::Opened(click) => (self.setup.resume(click, &mut tell(click)), Want::GoOn),
-            Task::LookOver(click) => (self.setup.look_over(click, &mut tell(click)), Want::GoOn),
+            Task::LookOver(click, _) => (self.setup.look_over(click, &mut tell(click)), Want::Back { more: false }),
             Task::On(click) => (self.setup.turn_on(click, &mut tell(click)), Want::Begin),
             Task::Accept(click, revision) => (self.setup.accept(click, revision, &mut tell(click)), Want::Begin),
             Task::Decline(revision) => (self.setup.decline(revision), Want::GoOn),
@@ -159,14 +162,17 @@ impl Worker {
         self.board.change(|seen| seen.orders.push(order));
     }
 
-    /// How the library stands, and whether anything of `scope` is left in it.
-    fn standing(&self, scope: &Scope) -> Result<(Standing, bool), String> {
+    /// How the library stands, and what of `scope` is left in it.
+    fn standing(&self, scope: &Scope) -> Result<(Standing, Left), String> {
         let read = || -> chilpa_sonic::Result<_> {
             let library = Library::open_read_only(&self.path)?;
             let standing = chilpa_sonic::progress(&library, false)?;
             let left = match library.sonic_latest()? {
-                Some(model) => !library.sonic_finished(&model, scope.only_played)?,
-                None => standing.total > 0,
+                Some(model) => {
+                    let left = library.sonic_left(&model, scope)?;
+                    Left { any: !left.is_empty(), new: left.iter().any(|one| !one.failed) }
+                }
+                None => Left { any: standing.total > 0, new: standing.total > 0 },
             };
             Ok((standing, left))
         };
@@ -205,20 +211,28 @@ pub(crate) fn pace(speed: Speed) -> Pace {
     }
 }
 
-/// What to do about a library that stands so, with something `left` in it to
-/// hear or not. What the listener paused waits
+/// What is left to hear in the library.
+#[derive(Clone, Copy)]
+struct Left {
+    any: bool,
+    /// Of what never failed.
+    new: bool,
+}
+
+/// What to do about a library that stands so. What the listener paused waits
 /// for them, what turning Moods off stopped goes on once it is ready, and what
-/// failed is not tried again because of a scan.
-fn reason(want: Want, held: Held, standing: &Standing, left: bool) -> Option<Want> {
+/// failed is not tried again because of a scan or of its plugin.
+fn reason(want: Want, held: Held, standing: &Standing, left: Left) -> Option<Want> {
     match (want, standing.state) {
-        (Want::GoOn, Pass::Paused) if held == Held::Off => Some(Want::Begin),
+        (Want::GoOn | Want::Back { .. }, Pass::Paused) if held == Held::Off => Some(Want::Begin),
         // It finds nothing that is not paused.
         (Want::Begin, _) => Some(Want::GoOn),
         (Want::Grew | Want::Scope, Pass::Paused) => None,
         (Want::Grew, Pass::Stopped) => None,
-        (Want::Grew, _) => left.then_some(Want::Grew),
+        (Want::Grew, _) => left.any.then_some(Want::Grew),
         // Added while Chilpa was closed, or before there was a Moods.
-        (Want::GoOn, Pass::Never | Pass::Finished) if left => Some(Want::Grew),
+        (Want::GoOn, Pass::Never | Pass::Finished) if left.any => Some(Want::Grew),
+        (Want::Back { .. }, Pass::Never | Pass::Finished) => left.new.then_some(Want::Back { more: true }),
         (want, _) => Some(want),
     }
 }
@@ -229,11 +243,12 @@ mod tests {
 
     #[test]
     fn what_was_paused_waits_for_the_listener_and_the_rest_goes_on() {
-        let held = |want, held, state, left| {
+        let held = |want, held, state, any| {
             let standing = Standing { state, reason: String::new(), done: 0, given_up: 0, total: 9, played: 0, played_done: 0, on_servers: 0, away: 0 };
-            reason(want, held, &standing, left)
+            reason(want, held, &standing, Left { any, new: false })
         };
         let of = |want, state, left| held(want, Held::Nobody, state, left);
+        const BACK: Want = Want::Back { more: false };
         assert_eq!(of(Want::Grew, Pass::Paused, true), None);
         assert_eq!(of(Want::Scope, Pass::Paused, true), None);
         assert_eq!(of(Want::GoOn, Pass::Paused, true), Some(Want::GoOn), "it finds nothing that is not paused");
@@ -245,8 +260,12 @@ mod tests {
         assert_eq!(of(Want::GoOn, Pass::Finished, false), Some(Want::GoOn));
         assert_eq!(of(Want::GoOn, Pass::Interrupted, true), Some(Want::GoOn));
         assert_eq!(of(Want::Scope, Pass::Running, true), Some(Want::Scope));
-        assert_eq!(held(Want::GoOn, Held::Off, Pass::Paused, true), Some(Want::Begin), "nobody but the off paused it");
-        assert_eq!(held(Want::GoOn, Held::Listener, Pass::Paused, true), Some(Want::GoOn));
+        assert_eq!(of(BACK, Pass::Finished, true), None, "all that is left failed");
+        assert_eq!(of(BACK, Pass::Interrupted, true), Some(BACK));
+        for want in [Want::GoOn, BACK] {
+            assert_eq!(held(want.clone(), Held::Off, Pass::Paused, true), Some(Want::Begin), "nobody but the off paused it");
+            assert_ne!(held(want, Held::Listener, Pass::Paused, true), Some(Want::Begin));
+        }
         assert_eq!(held(Want::Begin, Held::Listener, Pass::Paused, true), Some(Want::GoOn));
     }
 }

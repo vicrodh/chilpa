@@ -1003,7 +1003,7 @@ impl Chilpa {
         p.forget();
         let count = p.load_all();
         drop(p);
-        self.moods.plugin_changed();
+        if id == ANALYZER { self.moods.plugin_changed(); }
         self.invalidate_source_menus();
         count
     }
