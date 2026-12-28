@@ -13,6 +13,7 @@
 pub mod artist;
 pub mod beets;
 pub mod cover_art;
+pub mod composer;
 pub mod credits;
 pub mod contributions;
 pub mod discogs;

@@ -10,7 +10,7 @@ mod cache;
 mod sweep;
 pub use cache::Before;
 pub use sweep::{Progress, Sweep};
-use chilpa_meta::{fanart, portrait::{self, Portrait}, text::is_uuid, Http, Net, Reply};
+use chilpa_meta::{composer, fanart, portrait::{self, Portrait}, text::is_uuid, Http, Net, Reply};
 use std::sync::{Arc, Mutex, Condvar, atomic::{AtomicBool, Ordering}};
 use std::time::Duration;
 
@@ -57,9 +57,16 @@ pub trait Host: Send + Sync + 'static {
     fn held(&self, _name: &str, _id: &str) -> Option<PortraitImage> { None }
     /// Told of each picture found, on the thread that found it.
     fn settled(&self, _name: &str, _image: &PortraitImage) {}
+    /// Tracks that person wrote, as (title, artist): they say who it is when
+    /// the name does not. Nothing for who is no composer.
+    fn wrote(&self, _name: &str) -> Vec<(String, String)> { Vec::new() }
     /// Whose picture it is and where. An artist's, unless the host looks for
     /// something else.
-    fn find(&self, search: &Search) -> (Option<Portrait>, Answer) { artist(search) }
+    fn find(&self, search: &Search) -> (Option<Portrait>, Answer) { artist(search, &|| self.wrote(search.name)) }
+    /// The names whose absence, kept before there was a new way to look, is
+    /// asked again: once in the life of an index. `None` when they cannot be
+    /// read now.
+    fn asked_anew(&self) -> fn() -> Option<Vec<String>> { || Some(Vec::new()) }
 }
 
 /// What a worker is looking for, and what it may use.
@@ -114,9 +121,11 @@ pub enum Answer {
 
 /// Who the artist is, the free portrait of that identity and, without one,
 /// the picture the proxy lists.
-fn artist(&Search { name, id, http, proxied, stopped }: &Search) -> (Option<Portrait>, Answer) {
+fn artist(&Search { name, id, http, proxied, stopped }: &Search, wrote: &dyn Fn() -> Vec<(String, String)>) -> (Option<Portrait>, Answer) {
     let net = Net::musicbrainz(http);
-    let id = if is_uuid(id) { Ok(Some(id.to_ascii_lowercase())) } else { portrait::identify(&net, name, stopped) };
+    let id = if is_uuid(id) { Ok(Some(id.to_ascii_lowercase())) } else {
+        portrait::identify(&net, name, stopped).and_then(|found| if found.is_some() { Ok(found) } else { composer::identify(&net, name, &wrote(), stopped) })
+    };
     let id = match id { Ok(Some(id)) => id, Ok(None) => return (None, Answer::Known), Err(_) => return (None, Answer::Silent) };
     let free = portrait::lookup(&net, &id, stopped);
     let otherwise = if free.is_err() { Answer::Silent } else { Answer::Known };
@@ -216,7 +225,7 @@ type Lent = (Box<dyn Host>, cache::Cache);
 
 impl Portraits {
     pub fn new(host: Box<dyn Host>) -> Self {
-        let cache = cache::Cache::new(host.index(), host.lasting());
+        let cache = cache::Cache::new(host.index(), host.lasting()).asking_anew(host.asked_anew());
         let lent = Arc::new((host, cache));
         let (asked, queue) = (Arc::<Queue>::default(), Arc::<Queue>::default());
         let reading = (asked.clone(), queue.clone(), lent.clone());

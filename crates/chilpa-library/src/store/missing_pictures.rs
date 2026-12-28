@@ -39,6 +39,16 @@ impl Library {
         self.db.query_row(concat!("SELECT EXISTS(SELECT 1 FROM albums a WHERE a.id = ?1 AND coalesce(", album_art!("a"), ", '') = '')"), [id], |row| row.get(0))
     }
 
+    /// Tracks of that composer, as (title, artist), of as many artists as
+    /// there are.
+    pub fn tracks_written_by(&self, name: &str, limit: usize) -> rusqlite::Result<Vec<(String, String)>> {
+        self.db.prepare("SELECT min(t.title), t.artist FROM composers c JOIN track_composers tc ON tc.composer_id = c.id
+                JOIN tracks t ON t.id = tc.track_id JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+              WHERE c.name = ?1 COLLATE NOCASE AND t.present = 1 AND t.title <> '' AND coalesce(t.artist, '') <> ''
+              GROUP BY t.artist ORDER BY count(*) DESC, 2 LIMIT ?2")?
+            .query_map(rusqlite::params![name.trim(), limit as i64], |row| Ok((row.get(0)?, row.get(1)?)))?.collect()
+    }
+
     pub fn is_composer(&self, name: &str) -> rusqlite::Result<bool> {
         self.db.query_row("SELECT EXISTS(SELECT 1 FROM composers WHERE name = ?1 COLLATE NOCASE)", [name.trim()], |row| row.get(0))
     }
@@ -63,6 +73,9 @@ mod tests {
         assert_eq!(library.composers_without_picture().unwrap(), ["Bach"]);
         assert_eq!(library.labels_shown().unwrap().iter().map(|label| label.to_lowercase()).collect::<Vec<_>>(), ["ecm", "verve"]);
         assert_eq!(library.records_to_cover().unwrap(), [RecordToCover { id: 1, title: "Bare".into(), artist: "A".into(), mbid: "id".into(), year: 1990 }]);
+        library.connection().execute_batch("UPDATE tracks SET artist = 'Gould', title = 'Aria' WHERE id = 1; UPDATE tracks SET artist = 'Hahn', title = 'Chaconne' WHERE id = 2; UPDATE tracks SET artist = 'Off' WHERE id = 4;").unwrap();
+        assert_eq!(library.tracks_written_by("bach", 2).unwrap(), [("Aria".to_string(), "Gould".to_string()), ("Chaconne".into(), "Hahn".into())]);
+        assert!(library.tracks_written_by("Far", 2).unwrap().is_empty(), "nothing of a server that is off");
         assert!(library.is_composer(" bach ").unwrap() && !library.is_composer("Nobody").unwrap());
     }
 }

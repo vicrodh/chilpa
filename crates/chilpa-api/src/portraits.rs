@@ -27,6 +27,8 @@ impl Host for Lent {
     fn keep(&self, address: &str, domains: &[String]) -> Option<String> { crate::pictures::keep_portrait(address, domains) }
     fn held(&self, name: &str, id: &str) -> Option<PortraitImage> { composers::found().held(name, id) }
     fn settled(&self, name: &str, image: &PortraitImage) { composers::settle(name, image); }
+    fn wrote(&self, name: &str) -> Vec<(String, String)> { composers::wrote(name) }
+    fn asked_anew(&self) -> fn() -> Option<Vec<String>> { composers::names }
     fn index(&self) -> std::path::PathBuf { chilpa_core::artwork_cache().join("portrait-index.db") }
 }
 
