@@ -11,9 +11,10 @@ const OLDER: u64 = 1024 * 1024;
 
 pub(super) fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64) }
 
-pub(super) struct Cache { path: PathBuf, db: OnceLock<Mutex<Option<Connection>>> }
+/// With `lasting`, a portrait found stays known.
+pub(super) struct Cache { path: PathBuf, lasting: bool, db: OnceLock<Mutex<Option<Connection>>> }
 impl Cache {
-    pub(super) fn new(path: PathBuf) -> Self { Self { path, db: OnceLock::new() } }
+    pub(super) fn new(path: PathBuf, lasting: bool) -> Self { Self { path, lasting, db: OnceLock::new() } }
 
     fn with<T>(&self, work: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Option<T> {
         let db = self.db.get_or_init(|| Mutex::new(open(&self.path).ok()));
@@ -29,7 +30,7 @@ impl Cache {
         let (expires, info): (i64, Option<String>) = self.with(|db| db.prepare_cached("SELECT expires, info FROM portraits WHERE key = ?1")?
             .query_row([key], |row| Ok((row.get(0)?, row.get(1)?))).optional())??;
         let info = info.and_then(|info| serde_json::from_str(&info).ok());
-        (expires > at || offline && info.is_some()).then_some(info)
+        (expires > at || (offline || self.lasting) && info.is_some()).then_some(info)
     }
 
     pub(super) fn put(&self, key: &str, info: Option<&Portrait>, transient: bool) {
@@ -43,6 +44,13 @@ impl Cache {
                 .execute([ROWS as i64])
         });
     }
+}
+
+/// An index left behind by an earlier version, only read.
+pub struct Before(Cache);
+impl Before {
+    pub fn open(path: &Path) -> Option<Self> { path.is_file().then(|| Self(Cache::new(path.into(), true))) }
+    pub fn get(&self, key: &str) -> Option<Option<Portrait>> { self.0.get(key, false) }
 }
 
 fn open(path: &Path) -> rusqlite::Result<Connection> {
@@ -79,7 +87,7 @@ mod tests {
     #[test]
     fn an_old_portrait_serves_only_offline_and_an_old_absence_never() {
         let folder = tempfile::tempdir().unwrap();
-        let cache = Cache::new(folder.path().join("portraits.db"));
+        let cache = Cache::new(folder.path().join("portraits.db"), false);
         cache.put("artist", Some(&Portrait::default()), false);
         cache.put("missing", None, false);
         assert!(matches!(cache.get("missing", false), Some(None)));
@@ -90,13 +98,24 @@ mod tests {
     }
 
     #[test]
+    fn a_lasting_portrait_never_ends_and_an_absence_does() {
+        let folder = tempfile::tempdir().unwrap();
+        let cache = Cache::new(folder.path().join("portraits.db"), true);
+        cache.put("artist", Some(&Portrait::default()), false);
+        cache.put("missing", None, false);
+        let later = now() + 3_650 * 86_400;
+        assert!(cache.at("artist", false, later).unwrap().is_some());
+        assert!(cache.at("missing", false, later).is_none());
+    }
+
+    #[test]
     fn an_identity_found_once_is_read_back_by_the_next_run() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("portraits.db");
-        let cache = Cache::new(path.clone());
+        let cache = Cache::new(path.clone(), false);
         assert!(cache.get("artist", false).is_none());
         cache.put("artist", Some(&Portrait { mbid: "id".into(), ..Default::default() }), false);
-        assert_eq!(Cache::new(path).get("artist", false).unwrap().unwrap().mbid, "id");
+        assert_eq!(Cache::new(path, false).get("artist", false).unwrap().unwrap().mbid, "id");
     }
 
     #[test]
@@ -105,7 +124,7 @@ mod tests {
         let info = serde_json::to_value(Portrait { mbid: "id".into(), ..Default::default() }).unwrap();
         let rows = serde_json::json!([{"key":"artist","expires":now() + 100,"info":info},{"key":"missing","expires":now() + 100,"info":null}]);
         std::fs::write(folder.path().join("portraits.json"), rows.to_string()).unwrap();
-        let cache = Cache::new(folder.path().join("portraits.db"));
+        let cache = Cache::new(folder.path().join("portraits.db"), false);
         assert_eq!(cache.get("artist", false).unwrap().unwrap().mbid, "id");
         assert!(cache.get("missing", false).is_none());
     }

@@ -48,7 +48,7 @@ impl Portraits {
                 }
                 if !going.load(Ordering::Acquire) || !lent.0.allowed() { break; }
                 let job = Job { name: name.trim().into(), id: String::new(), alive: going.clone(), reach: Reach::Asked, done: Box::new(|_| {}) };
-                let known = lent.1.get(&job.key(), false).is_some();
+                let known = lent.0.held(&job.name, "").is_some() || super::known(&job.key(), lent.0.as_ref(), &lent.1).is_some();
                 let (image, busy) = resolve(&job, lent.0.as_ref(), &lent.1);
                 if busy && !second { names.push_back((name, true)); }
                 else { tell(&|progress| { progress.done += 1; progress.found += usize::from(!image.path.is_empty()); }); }

@@ -587,6 +587,7 @@ dependencies = [
  "chilpa-lyrics",
  "chilpa-meta",
  "chilpa-metadata-form",
+ "chilpa-missing-covers",
  "chilpa-mixtapes",
  "chilpa-models",
  "chilpa-moods",
@@ -1056,6 +1057,13 @@ dependencies = [
  "chilpa-library",
  "chilpa-meta",
  "chilpa-tags",
+]
+
+[[package]]
+name = "chilpa-missing-covers"
+version = "0.1.6"
+dependencies = [
+ "chilpa-meta",
 ]
 
 [[package]]

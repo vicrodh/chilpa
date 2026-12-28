@@ -141,7 +141,7 @@ impl Chilpa {
         if let Some(said) = self.library_maintenance(key) {
             return Some(said);
         }
-        self.mood_maintenance(key).or_else(|| self.beets_maintenance(key)).or_else(|| self.lyrics_maintenance(key)).or_else(|| self.updates_maintenance(key)).or_else(|| self.wizard_maintenance(key)).or_else(|| self.audio_output_maintenance(key)).or_else(|| self.removed_albums_maintenance(key)).or_else(||self.discogs_maintenance(key)).or_else(|| self.scrobble_maintenance(key)).or_else(|| self.blacklist_maintenance(key))
+        self.picture_search_maintenance(key).or_else(|| self.mood_maintenance(key)).or_else(|| self.beets_maintenance(key)).or_else(|| self.lyrics_maintenance(key)).or_else(|| self.updates_maintenance(key)).or_else(|| self.wizard_maintenance(key)).or_else(|| self.audio_output_maintenance(key)).or_else(|| self.removed_albums_maintenance(key)).or_else(||self.discogs_maintenance(key)).or_else(|| self.scrobble_maintenance(key)).or_else(|| self.blacklist_maintenance(key))
     }
 
     /// A setting's new value, for the feature it belongs to. Like
@@ -550,9 +550,10 @@ impl Chilpa {
                     let (analyzed, quiet, failed) = (status.analyzed.to_string(), status.without_pulse.to_string(), status.failed.to_string());
                     row.description = chilpa_i18n::t_args("{} analyzed, {} without pulse, {} unreadable", &[&analyzed, &quiet, &failed]);
                 } else {
-                    row.description = format!("{} {}", row.description, chilpa_i18n::t("It also looks for missing pictures of artists, composers and musicians."));
+                    row.description = format!("{} {}", row.description, chilpa_i18n::t("It also looks for missing pictures of artists and musicians."));
                 }
             }
+            key if key.starts_with("library.pictures.") => self.picture_search_row(row),
             key if key == crate::infinite::KEY || key.starts_with("moods.") => self.mood_row(row),
             key => {
                 for (value, label) in fixed(key) {

@@ -48,7 +48,7 @@ impl Chilpa {
         self.analysis_status();
         let status = &self.analysis_status;
         let wait = std::time::Duration::from_millis(if status.running { 250 } else { 2_000 });
-        AnalysisLook { ended: heard && !status.running, again: status.going().then_some(wait) }
+        AnalysisLook { ended: heard && !status.running, again: (status.going() || self.picture_searches.going()).then_some(wait) }
     }
 
     /// A read-only, paged inventory of local tracks and their stored analyses.

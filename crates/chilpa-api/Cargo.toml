@@ -60,6 +60,7 @@ chilpa-artist-notes.workspace = true
 chilpa-backdrops.workspace = true
 chilpa-motion-covers.workspace = true
 chilpa-label-logos.workspace = true
+chilpa-missing-covers.workspace = true
 # Covers made out of the covers of a playlist or a record.
 chilpa-cover-maker.workspace = true
 # The pictures the listener chose, as files.

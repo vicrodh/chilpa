@@ -3,7 +3,9 @@
 //! `chilpa-portraits` and `chilpa-backdrops`; a label's logo is
 //! `chilpa-label-logos`.
 pub(crate) mod backdrops;
+mod composers;
 mod labels;
+pub(crate) mod searches;
 pub use backdrops::{request_backdrop, BackdropRequest};
 pub use labels::request_label_logo;
 use chilpa_portraits::{Host, Portraits};
@@ -23,6 +25,8 @@ impl Host for Lent {
     fn http(&self) -> Box<dyn chilpa_meta::Http> { Box::new(crate::metadata::worker::Network::new()) }
     fn kept(&self, address: &str) -> Option<String> { crate::pictures::kept_portrait(address) }
     fn keep(&self, address: &str, domains: &[String]) -> Option<String> { crate::pictures::keep_portrait(address, domains) }
+    fn held(&self, name: &str, id: &str) -> Option<PortraitImage> { composers::found().held(name, id) }
+    fn settled(&self, name: &str, image: &PortraitImage) { composers::settle(name, image); }
     fn index(&self) -> std::path::PathBuf { chilpa_core::artwork_cache().join("portrait-index.db") }
 }
 

@@ -736,6 +736,7 @@ pub struct Chilpa {
     mood_system: std::sync::Arc<mood::System>,
     analysis_status: AnalysisStatus,
     picture_sweep: Option<portraits::Sweep>,
+    picture_searches: portraits::searches::Searches,
     player: Option<chilpa_core::player::Player>,
     /// The search in progress: what is local, what the sources contributed
     /// and what the view draws.
@@ -881,6 +882,7 @@ impl Chilpa {
             mood_system,
             analysis_status: AnalysisStatus::default(),
             picture_sweep: None,
+            picture_searches: Default::default(),
             player: None,
             search: search::SearchState::default(),
             sources: sources::SourcesState::default(),

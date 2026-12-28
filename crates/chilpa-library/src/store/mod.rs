@@ -81,6 +81,7 @@ mod integrations;
 pub mod find;
 pub mod fingerprints;
 pub mod importing;
+pub mod missing_pictures;
 pub mod playlist_covers;
 pub mod playlists;
 mod made_covers;

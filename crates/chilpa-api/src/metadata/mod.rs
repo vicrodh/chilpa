@@ -10,7 +10,7 @@
 
 mod apply;
 pub(crate) use apply::said as failure_message;
-mod artwork;
+pub(crate) mod artwork;
 pub(crate) mod beets;
 mod check;
 mod drop;
@@ -333,7 +333,7 @@ impl Chilpa {
     }
 
     /// Whether looking records up is turned off in Settings.
-    fn metadata_lookups_off(&self) -> bool {
+    pub(crate) fn metadata_lookups_off(&self) -> bool {
         self.preference("library.metaSrc").as_deref() == Some("embedded")
     }
 

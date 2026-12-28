@@ -371,6 +371,7 @@ impl qobject::SettingsPage {
                 self.as_mut().rust_mut().said = (!said.is_empty()).then(|| (pressed.into(), said));
                 // The feature's own objects read again: a button can open one.
                 chilpa_qt_kit::bridge::prefs::changed();
+                if self.section().to_string() == "library" && app::with(|api| api.library_work_going()) { self.as_mut().watch_analysis(); }
                 if let Some(route) = app::with(|api| api.take_route_request()) {
                     registry::navigation(move |nav| nav.go(&QString::from(route), 0));
                 }
@@ -485,7 +486,7 @@ impl cxx_qt::Initialize for qobject::SettingsPage {
         self.as_mut().on_section_changed(|mut m| {
             m.as_mut().reload();
             // One that was started elsewhere is followed from here too.
-            if m.section().to_string() == "library" && app::with(|api| api.analysis_status().going()) { m.watch_analysis(); }
+            if m.section().to_string() == "library" && app::with(|api| api.library_work_going()) { m.watch_analysis(); }
         }).release();
     }
 }

@@ -6,6 +6,7 @@
 //! Network, disk and policy are the host's.
 mod cache;
 mod sweep;
+pub use cache::Before;
 pub use sweep::{Progress, Sweep};
 use chilpa_meta::{fanart, portrait::{self, Portrait}, text::is_uuid, Http, Net, Reply};
 use std::sync::{Arc, Mutex, Condvar, atomic::{AtomicBool, Ordering}};
@@ -46,6 +47,14 @@ pub trait Host: Send + Sync + 'static {
     fn rests(&self) -> (Duration, Duration, usize) { (Duration::from_millis(1_500), Duration::from_secs(605), 6) }
     /// Where the index of identities lives.
     fn index(&self) -> std::path::PathBuf;
+    /// Whether what is found stays known, instead of being asked again.
+    fn lasting(&self) -> bool { false }
+    /// What an index before this one says of a key this one does not know.
+    fn known(&self, _key: &str) -> Option<Option<Portrait>> { None }
+    /// A picture kept elsewhere for that person, which goes before any other.
+    fn held(&self, _name: &str, _id: &str) -> Option<PortraitImage> { None }
+    /// Told of each picture found, on the thread that found it.
+    fn settled(&self, _name: &str, _image: &PortraitImage) {}
     /// Whose picture it is and where. An artist's, unless the host looks for
     /// something else.
     fn find(&self, search: &Search) -> (Option<Portrait>, Answer) { artist(search) }
@@ -123,8 +132,9 @@ fn artist(&Search { name, id, http, proxied, stopped }: &Search) -> (Option<Port
 
 /// The portrait of a job, and whether nobody could say now.
 fn resolve(job: &Job, host: &dyn Host, cache: &cache::Cache) -> (PortraitImage, bool) {
+    if let Some(held) = host.held(&job.name, &job.id) { return (held, false); }
     let key = job.key();
-    let cached = cache.get(&key, !host.allowed()).filter(|info| info.is_some() || job.reach != Reach::Again || !host.allowed());
+    let cached = known(&key, host, cache).filter(|info| info.is_some() || job.reach != Reach::Again || !host.allowed());
     let mut busy = false;
     let info = match cached {
         Some(info) => info,
@@ -145,8 +155,21 @@ fn resolve(job: &Job, host: &dyn Host, cache: &cache::Cache) -> (PortraitImage, 
             &["upload.wikimedia.org".into(),"thumb.wikimedia.org".into(),fanart::DOMAIN.into()])).flatten()
     }).unwrap_or_default();
     let silent = path.is_empty();
-    (PortraitImage { path, info, outcome: Outcome::Missing }, silent)
+    let image = PortraitImage { path, info, outcome: Outcome::Missing };
+    if !silent { host.settled(&job.name, &image); }
+    (image, silent)
 }
+
+/// What is known of `key` without asking anybody.
+fn known(key: &str, host: &dyn Host, cache: &cache::Cache) -> Option<Option<Portrait>> {
+    cache.get(key, !host.allowed()).or_else(|| {
+        let before = host.known(key)?;
+        cache.put(key, before.as_ref(), false);
+        Some(before)
+    })
+}
+
+fn key_of(name: &str) -> String { format!(":{}", name.trim().to_lowercase()) }
 
 struct Queue { jobs:Mutex<std::collections::VecDeque<Job>>, ready:Condvar }
 
@@ -156,7 +179,7 @@ type Lent = (Box<dyn Host>, cache::Cache);
 
 impl Portraits {
     pub fn new(host: Box<dyn Host>) -> Self {
-        let cache = cache::Cache::new(host.index());
+        let cache = cache::Cache::new(host.index(), host.lasting());
         let lent = Arc::new((host, cache));
         let queue = Arc::new(Queue { jobs:Mutex::new(std::collections::VecDeque::new()), ready:Condvar::new() });
         for index in 0..2 {
@@ -180,8 +203,24 @@ impl Portraits {
     /// The MusicBrainz artist an earlier search found under that name alone,
     /// from the index only.
     pub fn identity(&self, name: &str) -> Option<String> {
-        let info = self.lent.1.get(&format!(":{}", name.trim().to_lowercase()), true)??;
+        let info = self.lent.1.get(&key_of(name), true)??;
         is_uuid(&info.mbid).then_some(info.mbid)
+    }
+
+    /// What the index says of a key: nothing, that there is none, or which.
+    pub fn known(&self, key: &str) -> Option<Option<Portrait>> { self.lent.1.get(key, false) }
+
+    /// The picture kept for a name, without asking anybody; none when `id`
+    /// says it is somebody else.
+    pub fn held(&self, name: &str, id: &str) -> Option<PortraitImage> {
+        let info = self.lent.1.get(&key_of(name), true)??;
+        if !id.is_empty() && !info.mbid.eq_ignore_ascii_case(id) { return None; }
+        Some(PortraitImage { path: self.lent.0.kept(&info.image)?, info, outcome: Outcome::Found })
+    }
+
+    /// Keeps a picture found elsewhere as the one of that name.
+    pub fn remember(&self, name: &str, info: &Portrait) {
+        if self.lent.0.kept(&info.image).is_some() { self.lent.1.put(&key_of(name), Some(info), false); }
     }
 
     /// Asks for the portrait of an artist, as far as `reach` goes; `None` when
@@ -260,7 +299,7 @@ mod tests {
     fn told(proxied: bool, lists: bool) -> (PortraitImage, Vec<String>, Vec<String>, bool, bool) {
         let folder = tempfile::tempdir().unwrap();
         let host = Fake { proxied, lists, folder: folder.path().into(), asked: Arc::default() };
-        let cache = cache::Cache::new(host.index());
+        let cache = cache::Cache::new(host.index(), false);
         let job = asked_for(Reach::Asked);
         let (image, silent) = resolve(&job, &host, &cache);
         let first = std::mem::take(&mut *host.asked.lock().unwrap());
@@ -274,7 +313,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let host = Fake { proxied: true, lists: true, folder: folder.path().into(), asked: Arc::default() };
         let asked = host.asked.clone();
-        cache::Cache::new(host.index()).put(":opeth", Some(&Portrait { mbid: ID.into(), ..Default::default() }), false);
+        cache::Cache::new(host.index(), false).put(":opeth", Some(&Portrait { mbid: ID.into(), ..Default::default() }), false);
         let portraits = Portraits::new(Box::new(host));
         assert_eq!(portraits.identity(" Opeth ").as_deref(), Some(ID));
         assert_eq!(portraits.identity("Katatonia"), None);
@@ -300,7 +339,7 @@ mod tests {
     fn asked_for_by_the_listener_a_kept_none_is_looked_for_again() {
         let folder = tempfile::tempdir().unwrap();
         let host = Fake { proxied: true, lists: true, folder: folder.path().into(), asked: Arc::default() };
-        let cache = cache::Cache::new(host.index());
+        let cache = cache::Cache::new(host.index(), false);
         cache.put(&asked_for(Reach::Asked).key(), None, false);
         assert_eq!(resolve(&asked_for(Reach::Asked), &host, &cache).0.path, "");
         assert_eq!(resolve(&asked_for(Reach::Again), &host, &cache).0.path, "https://assets.fanart.tv/face.jpg");

@@ -124,7 +124,7 @@ fn kept_in(dir: PathBuf, address: &str) -> Option<String> {
 
 fn store(address: &str, extension: &str, bytes: &[u8]) -> Option<String> { store_in(folder(), address, extension, bytes) }
 
-fn store_in(dir: PathBuf, address: &str, extension: &str, bytes: &[u8]) -> Option<String> {
+pub(crate) fn store_in(dir: PathBuf, address: &str, extension: &str, bytes: &[u8]) -> Option<String> {
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join(format!("{}.{}", name_of(address), extension));
     let mut temporary = tempfile::NamedTempFile::new_in(&dir).ok()?;
@@ -186,20 +186,40 @@ pub(crate) fn kept_portrait(address: &str) -> Option<String> {
 pub(crate) fn keep_portrait(address: &str, domains: &[String]) -> Option<String> {
     if !chilpa_core::worker_url_allowed(address, domains) { return None; }
     if let Some(path) = kept_portrait(address) { return Some(path); }
-    let (bytes, extension) = fetch_approved(address, domains)?;
-    let (bytes, extension) = portrait_sized(&bytes).map_or((bytes, extension), |small| (small, "jpg"));
-    store_in(chilpa_core::artwork_cache().join(PORTRAITS), address, extension, &bytes)
+    keep_portrait_in(chilpa_core::artwork_cache().join(PORTRAITS), address, domains)
 }
 
-/// The logo at that address on a ground of its own, kept with the portraits.
+pub(crate) fn keep_portrait_in(folder: PathBuf, address: &str, domains: &[String]) -> Option<String> {
+    let (bytes, extension) = fetch_approved(address, domains)?;
+    let (bytes, extension) = portrait_sized(&bytes).map_or((bytes, extension), |small| (small, "jpg"));
+    store_in(folder, address, extension, &bytes)
+}
+
+pub(crate) const LABELS: &str = "labels";
+pub(crate) const COMPOSERS: &str = "composers";
+
+/// Where the pictures found of labels and composers are kept for good: with
+/// the listener's data, which no cache is emptied of.
+pub(crate) fn for_good(kind: &str) -> PathBuf { chilpa_dirs::data().join("found-pictures").join(kind) }
+
+/// The picture of that address kept for good. One that only the cache has
+/// is taken from there.
+pub(crate) fn kept_for_good(kind: &str, address: &str) -> Option<String> {
+    kept_in(for_good(kind), address).or_else(|| {
+        let cached = PathBuf::from(kept_portrait(address)?);
+        store_in(for_good(kind), address, cached.extension()?.to_str()?, &std::fs::read(&cached).ok()?)
+    })
+}
+
+/// The logo at that address on a ground of its own, kept for good.
 pub(crate) fn keep_logo(address: &str, domains: &[String]) -> Option<String> {
     if !chilpa_core::worker_url_allowed(address, domains) { return None; }
-    if let Some(path) = kept_portrait(address) { return Some(path); }
+    if let Some(path) = kept_for_good(LABELS, address) { return Some(path); }
     keep_as_logo(address, &chilpa_label_logos::grounded(&fetch_approved(address, domains)?.0)?)
 }
 
 pub(crate) fn keep_as_logo(address: &str, logo: &[u8]) -> Option<String> {
-    store_in(chilpa_core::artwork_cache().join(PORTRAITS), address, "jpg", logo)
+    store_in(for_good(LABELS), address, "jpg", logo)
 }
 
 /// The picture made smaller, as a JPEG; `None` when it is small enough.

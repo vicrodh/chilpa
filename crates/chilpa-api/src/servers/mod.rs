@@ -774,6 +774,7 @@ impl Chilpa {
     }
 
     pub fn library_changed(&mut self) -> bool {
+        self.take_found_covers();
         let changed = std::mem::take(&mut self.servers.changed);
         // What the blacklist hides follows the library: its refresh is only
         // asked here and runs off the window; when it lands, the window

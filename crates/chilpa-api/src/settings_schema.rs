@@ -343,6 +343,11 @@ pub const SECTIONS: &[Section] = &[
                 action("library.analysis", Chilpa::mark("Analyze the library"), Chilpa::mark("Reads tempo, musical key and loudness in the background. AutoMix appears when enough tracks have tempo."), Control::Progress, Chilpa::mark("Analyze")),
                 action("library.analysis.inventory", Chilpa::mark("Analysis inventory"), Chilpa::mark("See which local tracks have analysis results and which are pending."), Control::Button, Chilpa::mark("View")),
             ] },
+            Group { title: Chilpa::mark("Missing pictures"), settings: &[
+                action("library.pictures.labels", Chilpa::mark("Search for missing label logos"), Chilpa::mark("What is found is kept with your data, and clearing the cache does not remove it."), Control::Progress, Chilpa::mark("Search")),
+                action("library.pictures.composers", Chilpa::mark("Search for missing composer pictures"), Chilpa::mark("What is found is kept with your data, and clearing the cache does not remove it."), Control::Progress, Chilpa::mark("Search")),
+                action("library.pictures.covers", Chilpa::mark("Search for missing album covers"), Chilpa::mark("Only for albums without a cover, by their exact title and artist. Your audio files are not touched."), Control::Progress, Chilpa::mark("Search")),
+            ] },
         ],
     },
     Section {

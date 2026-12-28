@@ -10,9 +10,14 @@ impl Host for Labels {
     fn allowed(&self) -> bool { Lent.allowed() }
     fn proxied(&self) -> bool { Lent.proxied() }
     fn http(&self) -> Box<dyn chilpa_meta::Http> { Lent.http() }
-    fn kept(&self, address: &str) -> Option<String> { Lent.kept(address) }
+    fn kept(&self, address: &str) -> Option<String> { crate::pictures::kept_for_good(crate::pictures::LABELS, address) }
     fn keep(&self, address: &str, domains: &[String]) -> Option<String> { crate::pictures::keep_logo(address, domains) }
-    fn index(&self) -> PathBuf { chilpa_core::artwork_cache().join("label-index.db") }
+    fn index(&self) -> PathBuf { crate::pictures::for_good(crate::pictures::LABELS).join("index.db") }
+    fn lasting(&self) -> bool { true }
+    fn known(&self, key: &str) -> Option<Option<chilpa_meta::portrait::Portrait>> {
+        static BEFORE: OnceLock<Option<chilpa_portraits::Before>> = OnceLock::new();
+        BEFORE.get_or_init(|| chilpa_portraits::Before::open(&chilpa_core::artwork_cache().join("label-index.db"))).as_ref()?.get(key)
+    }
     fn find(&self, search: &Search) -> (Option<chilpa_meta::portrait::Portrait>, Answer) {
         chilpa_label_logos::find(search, &|| {
             chilpa_library::Library::open_read_only(&chilpa_library::Library::default_path())
@@ -24,9 +29,16 @@ impl Host for Labels {
 /// The logo of a record label, looked for as far as `reach` goes; `done` gets
 /// it off the caller's thread. Dropping the request cancels it.
 pub fn request_label_logo(name: &str, reach: Reach, done: impl FnOnce(super::PortraitImage) + Send + 'static) -> Option<super::PortraitRequest> {
-    static LOGOS: OnceLock<Portraits> = OnceLock::new();
-    LOGOS.get_or_init(|| Portraits::new(Box::new(Labels))).request(name, "", reach, done)
+    logos().request(name, "", reach, done)
 }
+
+pub(super) fn logos() -> &'static Portraits {
+    static LOGOS: OnceLock<Portraits> = OnceLock::new();
+    LOGOS.get_or_init(|| Portraits::new(Box::new(Labels)))
+}
+
+/// Whether a label has no logo, chosen or found, and none was taken away.
+pub(super) fn lacks(name: &str) -> bool { chosen().get(name).is_none() && logos().held(name, "").is_none() }
 
 /// The listener's own logos live with their data, never with the caches.
 fn chosen() -> &'static Chosen {
@@ -111,5 +123,12 @@ mod tests {
         assert_eq!(Labels.keep(address, &domains).as_ref(), Some(&kept));
         assert_eq!(std::fs::read(&kept).unwrap(), b"kept before");
         assert_eq!(Labels.keep(address, &["elsewhere.example.invalid".to_string()]), None);
+        assert!(Path::new(&kept).starts_with(chilpa_dirs::data()), "no cache is emptied of it");
+
+        let older = "https://logos.example.invalid/ecm.png";
+        let cached = crate::pictures::store_in(chilpa_core::artwork_cache().join(crate::pictures::PORTRAITS), older, "jpg", b"from the cache").unwrap();
+        let taken = Labels.kept(older).unwrap();
+        std::fs::remove_file(cached).unwrap();
+        assert_eq!((Labels.kept(older).as_ref(), std::fs::read(&taken).unwrap().as_slice()), (Some(&taken), b"from the cache".as_slice()));
     }
 }
