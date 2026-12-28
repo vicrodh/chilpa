@@ -526,6 +526,8 @@ impl Pass {
                 }
                 self.failed(going, &handed, Failure::Unreadable, "")
             }
+            // Whoever stopped the pass may have ended the analyzer as well.
+            Outcome::Fault(Fault::Gone) if self.cancelled() => Err(Stop::Cancelled),
             Outcome::Fault(Fault::Gone) => {
                 going.line.fell(handed);
                 Ok(())

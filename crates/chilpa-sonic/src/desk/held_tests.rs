@@ -411,6 +411,7 @@ fn closed_while_a_track_is_heard_it_leaves_with_the_analyzer_and_hears_it_anothe
     drop(desk);
     assert!(closing.elapsed() < crate::job::LEAVE / 2, "{:?}", closing.elapsed());
     assert!(analyzed(&path).is_empty());
+    assert_eq!(numbers(&path, "SELECT count(*) FROM sonic_failures"), [0], "nor is it one that failed");
     // Another time every track is heard, that one as well.
     let mut desk = opens(&path);
     assert_eq!(follow(&mut desk, &path, |_| false), ["done 4", "done 4"]);
