@@ -210,22 +210,6 @@ fn play_shuffles_and_no_artist_fills_a_stretch() {
     assert!(order::shuffled::<String>(&[], 1).is_empty());
 }
 
-#[test]
-fn tags_are_offered_the_same_moods() {
-    let mut shelf = Shelf::new();
-    five_moods(&mut shelf);
-    let mut offered: Vec<(String, i64)> = suggestions(&shelf.library).unwrap().into_iter().map(|s| (s.tag_key, s.track)).collect();
-    offered.sort();
-    let mut kept: Vec<(String, i64)> = shelf.library.sonic_moods().unwrap().into_iter().map(|(track, mood)| (mood, track)).collect();
-    kept.sort();
-    assert_eq!((offered.len(), &offered), (110, &kept));
-    let tag = shelf.library.word_tag("mood.sad", "Melancholic", "mood").unwrap();
-    let first = tracks(&shelf, "mood.sad")[0];
-    shelf.library.tag_tracks(tag, &[first], true, "hand").unwrap();
-    let left = suggestions(&shelf.library).unwrap();
-    assert!(left.len() == 109 && !left.iter().any(|s| s.track == first), "a track that has the word is not offered it");
-}
-
 /// What was worked out is written once whoever has the library lets go of it,
 /// and counts for nothing if it has to be left before.
 #[test]

@@ -589,6 +589,7 @@ dependencies = [
  "chilpa-metadata-form",
  "chilpa-mixtapes",
  "chilpa-models",
+ "chilpa-moods",
  "chilpa-motion-covers",
  "chilpa-mpris",
  "chilpa-output-routing",
@@ -607,6 +608,7 @@ dependencies = [
  "chilpa-sonic",
  "chilpa-stream",
  "chilpa-sync",
+ "chilpa-tag-ideas",
  "chilpa-tags",
  "chilpa-theme",
  "chilpa-winshell",
@@ -1081,8 +1083,13 @@ dependencies = [
 name = "chilpa-moods"
 version = "0.1.6"
 dependencies = [
+ "chilpa-i18n",
+ "chilpa-library",
  "chilpa-plugin",
+ "chilpa-sonic",
+ "rusqlite",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1191,6 +1198,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tiny_http",
+ "ureq",
  "url",
 ]
 
@@ -1882,6 +1890,19 @@ dependencies = [
  "sha2",
  "tempfile",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "chilpa-tag-ideas"
+version = "0.1.6"
+dependencies = [
+ "chilpa-collate",
+ "chilpa-i18n",
+ "chilpa-library",
+ "chilpa-sonic",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -6,7 +6,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 
 // A tag as a pill: its group's dot, its name, and a cross to take it off.
-// A suggestion is drawn hollow, in the analyzer's color, with a plus.
+// A word to put on is drawn hollow, in the moods' color, with a plus.
 Rectangle {
     id: chip
     property string label
@@ -56,7 +56,8 @@ Rectangle {
             color: Theme.color.textTertiary
             font.pixelSize: Type.small
         }
-        IconButton {
+        ToolButton {
+            objectName: "tagChipButton"
             visible: chip.removable || chip.suggestion
             anchors.verticalCenter: parent.verticalCenter
             tip: chip.suggestion ? I18n.trArgs("Add {}", [chip.label], I18n.rev) : I18n.trArgs("Take {} off", [chip.label], I18n.rev)

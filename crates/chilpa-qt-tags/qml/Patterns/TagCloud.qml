@@ -3,6 +3,7 @@ import app.chilpa.kit
 import app.chilpa
 import app.chilpa.tags
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 
 // The packed cloud: the words on a spiral, the largest at the centre, as the
@@ -22,6 +23,39 @@ Item {
     // The first layout lands; only later ones glide.
     property bool glide: false
     signal toggled(int id)
+
+    // One stop of Tab: the arrows go from word to word, in the order they are
+    // read or to the nearest line, and Enter or Space picks the one marked.
+    property int marked: 0
+    readonly property var walk: placed.filter(word => word.shown).sort((a, b) => middle(a.y, a.height) - middle(b.y, b.height) || a.x - b.x)
+    activeFocusOnTab: walk.length > 0
+    onActiveFocusChanged: if (activeFocus && !walk.some(word => word.id === marked)) marked = walk.reduce((most, word) => word.size > most.size ? word : most).id
+    function middle(from, length) { return from + length / 2 } // derived: half of it
+    function step(by) {
+        const at = walk.findIndex(word => word.id === marked)
+        if (walk.length > 0) marked = walk[Math.max(0, Math.min(walk.length - 1, at + by))].id
+    }
+    function line(by) {
+        const from = walk.find(word => word.id === marked)
+        if (!from) return
+        let best = null, near = Infinity
+        for (const word of walk) {
+            const down = (middle(word.y, word.height) - middle(from.y, from.height)) * by
+            if (down < middle(0, Math.min(from.height, word.height))) continue // The same line.
+            const far = down + Math.abs(middle(word.x, word.width) - middle(from.x, from.width))
+            if (far < near) { near = far; best = word }
+        }
+        if (best) marked = best.id
+    }
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!event.isAutoRepeat && byId[marked]) toggled(marked) }
+        else if (event.key === Qt.Key_Right) step(1)
+        else if (event.key === Qt.Key_Left) step(-1)
+        else if (event.key === Qt.Key_Down) line(1)
+        else if (event.key === Qt.Key_Up) line(-1)
+        else return
+        event.accepted = true
+    }
 
     readonly property var byId: {
         const out = {}
@@ -87,11 +121,16 @@ Item {
             font.underline: pointer.hovered
             Accessible.role: Accessible.Button
             Accessible.name: tag.label || ""
+            Accessible.focusable: true
+            Accessible.checkable: true
+            Accessible.checked: tag.picked === true
+            Accessible.onPressAction: cloud.toggled(word.modelData.id)
             Accessible.description: I18n.trCount("{} track", "{} tracks", tag.value || 0, I18n.rev)
             Behavior on x { enabled: cloud.glide; NumberAnimation { duration: Motion.panel; easing.type: Easing.OutCubic } }
             Behavior on y { enabled: cloud.glide; NumberAnimation { duration: Motion.panel; easing.type: Easing.OutCubic } }
             Behavior on font.pixelSize { enabled: cloud.glide; NumberAnimation { duration: Motion.panel; easing.type: Easing.OutCubic } }
             Behavior on opacity { enabled: cloud.glide; NumberAnimation { duration: Motion.base } }
+            FocusRing { objectName: "tagWordRing"; control: word; gap: Metrics.gap2; visible: cloud.activeFocus && cloud.marked === word.modelData.id }
             HoverHandler { id: pointer; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: cloud.toggled(word.modelData.id) }
         }

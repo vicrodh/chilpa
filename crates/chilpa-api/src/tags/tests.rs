@@ -30,6 +30,10 @@ fn remote(api: &Chilpa, source: &str, kind: &str, id: &str) -> i64 {
     })
 }
 
+fn occasion_lists(api: &mut Chilpa) -> Value {
+    chilpa_tag_ideas::cloud(api.library().unwrap(), &[]).unwrap()["lists"].take()
+}
+
 fn parsed(text: String) -> Value {
     serde_json::from_str(&text).unwrap()
 }
@@ -85,52 +89,56 @@ fn hear(api: &mut Chilpa, track: i64, scores: [f32; 6]) {
     assert!(api.library().unwrap().hear_now(track, &model, scores, &vector).unwrap());
 }
 
-#[test]
-fn without_the_analyzer_nothing_of_it_is_offered() {
-    let mut api = api();
-    hear(&mut api, 7, [0.9; 6]);
-    assert_eq!(parsed(api.tags_mood_state_json())["state"], json!("absent"));
-    let menu = parsed(api.tags_menu_json("tracks", "[7]"));
-    assert!(!menu.to_string().contains("tags:word:"), "no mood word without the plugin: {menu}");
-    let editor = parsed(api.tags_editor_json("tracks", "[7]"));
-    assert_eq!((editor["mood"].clone(), editor["suggested"].clone()), (json!(false), json!([])));
+/// The switch of Moods as a preference says it, without one on the disk.
+struct Switch(bool);
+
+impl chilpa_moods::Store for Switch {
+    fn read(&self, key: &str) -> Option<String> {
+        (key == chilpa_moods::ON).then(|| self.0.to_string())
+    }
+
+    fn write(&self, _: &str, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+fn on(api: &mut Chilpa, on: bool) {
+    api.moods = chilpa_moods::Moods::new(api.mood_system.clone(), std::sync::Arc::new(Switch(on)), chilpa_library::Library::default_path);
 }
 
 #[test]
-fn with_the_analyzer_its_words_are_offered_and_taken() {
-    super::ANALYZER_RUNNING.with(|running| running.set(true));
+fn the_menu_has_the_moods_of_the_tracks_while_moods_is_on() {
     let mut api = api();
-    assert_eq!(parsed(api.tags_mood_state_json())["state"], json!("setup"), "running, nothing analyzed yet");
     hear(&mut api, 7, [0.1, 0.1, 0.95, 0.1, 0.1, 0.1]);
     hear(&mut api, 8, [0.1; 6]);
     let moods = std::collections::HashMap::from([(7, "mood.relaxed")]);
     api.library().unwrap().set_sonic_moods(&chilpa_library::store::sonic::Model::new("model", 1), &moods, &[]).unwrap();
-    assert_eq!(parsed(api.tags_mood_state_json()), json!({"state": "ready", "analyzed": 2}));
-    let word = entry(&mut api, "tracks", "[7]", &chilpa_i18n::t("Relaxed"));
-    assert_eq!(word["act"], json!("tags:word:mood.relaxed"));
-    assert_eq!(entry(&mut api, "tracks", "[8]", &chilpa_i18n::t("Relaxed")), Value::Null, "not a relaxed track");
-    let editor = parsed(api.tags_editor_json("tracks", "[7]"));
-    assert_eq!((editor["mood"].clone(), editor["suggested"].clone()), (json!(true), json!([{"key": "mood.relaxed", "label": chilpa_i18n::t("Relaxed")}])));
+    let relaxed = chilpa_i18n::t("Relaxed");
+    on(&mut api, false);
+    assert_eq!(entry(&mut api, "tracks", "[7]", &relaxed), Value::Null);
+    on(&mut api, true);
+    assert_eq!(entry(&mut api, "tracks", "[7]", &relaxed)["act"], json!("tags:word:mood.relaxed"));
+    assert_eq!(entry(&mut api, "tracks", "[8]", &relaxed), Value::Null, "not a relaxed track");
     let taken = parsed(api.tags_call_json("tags:word:mood.relaxed", "tracks", "[7]"));
     assert!(taken["tag"].as_i64().is_some(), "{taken}");
     let tags = api.library().unwrap().tags().unwrap();
     assert_eq!((tags[0].group.as_str(), tags[0].word_key.as_deref()), ("mood", Some("mood.relaxed")));
-    assert_eq!(entry(&mut api, "tracks", "[7]", &chilpa_i18n::t("Relaxed"))["checked"], json!(true), "now it is one of its tags");
-    super::ANALYZER_RUNNING.with(|running| running.set(false));
+    assert_eq!(entry(&mut api, "tracks", "[7]", &relaxed)["checked"], json!(true), "now it is one of its tags");
 }
 
 #[test]
-fn the_cloud_weighs_words_by_use_and_then_by_what_they_share() {
+fn the_editor_has_the_five_words_with_moods_and_without() {
     let mut api = api();
-    let a = parsed(api.tags_apply_json("tracks", "[7, 8]", "Night", 0, true))["tag"].as_i64().unwrap();
-    let b = parsed(api.tags_apply_json("tracks", "[8]", "Drive", 0, true))["tag"].as_i64().unwrap();
-    let value = |cloud: &Value, id: i64| cloud["tags"].as_array().unwrap().iter().find(|t| t["id"] == id).unwrap()["value"].clone();
-    let all = parsed(api.tags_cloud_json("[]"));
-    assert_eq!((value(&all, a), value(&all, b)), (json!(2), json!(1)));
-    let picked = parsed(api.tags_cloud_json(&format!("[{b}]")));
-    assert_eq!((value(&picked, a), value(&picked, b)), (json!(1), json!(1)));
-    assert_eq!((picked["count"].clone(), picked["ms"].clone()), (json!(1), json!(60000)));
-    let layout = parsed(api.tags_pack_json(&json!([{"id": a, "unit": 0.55, "bold": 0.6, "value": 2, "picked": false}]).to_string(), 600.0, 200.0));
+    let words = |api: &mut Chilpa, ids: &str| parsed(api.tags_editor_json("tracks", ids))["words"].as_array().unwrap().len();
+    on(&mut api, false);
+    assert_eq!(words(&mut api, "[7, 8]"), 5);
+    api.tags_accept_word("tracks", "[7]", "mood.relaxed");
+    assert_eq!((words(&mut api, "[7, 8]"), words(&mut api, "[7]")), (5, 4), "one that all of them have is with their tags");
+}
+
+#[test]
+fn the_words_are_laid_out() {
+    let layout = parsed(api().tags_pack_json(&json!([{"id": 1, "unit": 0.55, "bold": 0.6, "value": 2, "picked": false}]).to_string(), 600.0, 200.0));
     assert_eq!(layout["words"][0]["shown"], json!(true));
 }
 
@@ -140,10 +148,10 @@ fn an_occasion_list_saved_from_the_window_holds_its_tracks() {
     let a = parsed(api.tags_apply_json("tracks", "[7, 9]", "Night", 0, true))["tag"].as_i64().unwrap();
     let saved = parsed(api.tag_list_save_json(&json!({"name": "Road", "all_of": [a]}).to_string()));
     let playlist = saved["playlist"].as_i64().unwrap();
-    let lists = parsed(api.tag_lists_json());
+    let lists = occasion_lists(&mut api);
     assert_eq!((lists[0]["name"].clone(), lists[0]["count"].clone()), (json!("Road"), json!(2)));
     api.tags_apply_json("tracks", "[8]", "", a, true);
-    assert_eq!(parsed(api.tag_lists_json())[0]["count"], json!(3), "tagging writes the list again");
+    assert_eq!(occasion_lists(&mut api)[0]["count"], json!(3), "tagging writes the list again");
     let preview = parsed(api.tag_list_preview_json(&json!({"all_of": [a], "minutes": 1}).to_string()));
     assert_eq!((preview["matched"].clone(), preview["picked"].clone()), (json!(3), json!(1)));
     assert!(parsed(api.tag_list_copy_json(playlist, "Road today"))["playlist"].as_i64().unwrap() > playlist);
@@ -159,7 +167,7 @@ fn an_occasion_list_is_not_changed_by_hand() {
     assert!(!api.move_in_playlist(playlist, 0, 1), "its order is the rule's");
     assert!(!api.remove_from_playlist(playlist, 0));
     assert_eq!(api.remove_tracks_from_playlist(playlist, &[7]), 0);
-    assert_eq!(parsed(api.tag_lists_json())[0]["count"], json!(3));
+    assert_eq!(occasion_lists(&mut api)[0]["count"], json!(3));
     let copy = parsed(api.tag_list_copy_json(playlist, "Road today"))["playlist"].as_i64().unwrap();
     assert!(api.move_in_playlist(copy, 0, 1), "a copy is an ordinary list");
 }
@@ -174,23 +182,6 @@ fn renaming_onto_another_tag_says_why() {
     assert_eq!(parsed(api.tags_edit_json(&json!({"op": "regroup", "id": a, "group": "occasion"}).to_string()))["ok"], json!(true));
     assert_eq!(parsed(api.tags_edit_json(&json!({"op": "delete", "id": a}).to_string()))["ok"], json!(true));
     assert_eq!(parsed(api.tags_json()).as_array().unwrap().len(), 1);
-}
-
-#[test]
-fn another_copy_of_a_recording_is_offered_without_the_analyzer() {
-    let lib = library();
-    lib.connection().execute_batch("UPDATE tracks SET isrc = 'USAAA0000001' WHERE id IN (7, 9);").unwrap();
-    let night = lib.create_tag("Night", "mine").unwrap();
-    lib.tag_tracks(night, &[7], true, "hand").unwrap();
-    let reader = crate::Reader::of(lib);
-    let found = parsed(reader.tags_suggestions_json(false));
-    let group = &found["groups"][0];
-    assert_eq!((group["reason"].clone(), group["label"].clone(), group["tracks"][0]["id"].clone()), (json!("recording"), json!("Night"), json!(9)));
-    let mut api = Chilpa::new();
-    api.library = Some(reader.lib);
-    assert_eq!(parsed(api.tags_dismiss_json(&json!({"key": format!("tag:{night}"), "tracks": [9]}).to_string()))["dismissed"], json!(1));
-    let reader = crate::Reader::of(api.library.take().unwrap());
-    assert_eq!(parsed(reader.tags_suggestions_json(false))["groups"], json!([]), "turned down, it does not come back");
 }
 
 #[test]

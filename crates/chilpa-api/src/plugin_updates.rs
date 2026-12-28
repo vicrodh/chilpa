@@ -29,10 +29,7 @@ pub(crate) fn native(root: &Path, plugins: &Arc<Mutex<Plugins>>, repositories: &
     runtime_available(&host, &manifest)?;
     let was_enabled = host.enabled(id);
     let needs_review = installed.is_some() && !host.covers_update(&manifest);
-    let revision = {
-        use sha2::Digest;
-        format!("{:x}", sha2::Sha256::digest(std::fs::read(package_root.join("manifest.json")).map_err(|_| "The manifest could not be read.")?))
-    };
+    let revision = chilpa_plugin::manifest::revision(&std::fs::read(package_root.join("manifest.json")).map_err(|_| "The manifest could not be read.")?);
     let reviewed = input["permission_revision"].as_str() == Some(revision.as_str());
     if needs_review && !reviewed {
         if automatic { return Err("The plugin update needs permission review.".into()); }
@@ -61,6 +58,8 @@ pub(crate) fn activate_native(root: &Path, host: &mut Plugins, package: &crate::
     let (_, manifest) = crate::native_install::check(package, entry)?;
     runtime_available(host, &manifest)?;
     let id = &entry.id;
+    // One that is held starts to be tried, and is held again after.
+    let held = host.natives.release(id);
     host.stop_for_update(id);
     let result = (|| {
         let transaction = crate::native_install::replace(root, package, entry, repo)?;
@@ -72,7 +71,8 @@ pub(crate) fn activate_native(root: &Path, host: &mut Plugins, package: &crate::
         }
         transaction.commit()
     })();
-    if result.is_err() { host.restore_update(id); }
+    if held { host.natives.hold(id); }
+    if result.is_err() { host.restore_update(id); } else if held { host.reload_one(id); }
     result
 }
 

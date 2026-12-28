@@ -9,8 +9,8 @@ import "../Components"
 
 // The tags of what a menu chose: tracks, a record or items a source lists.
 // Typing finds a tag or makes one; Enter takes the first match, or makes
-// the tag when none is exact. What the analyzer would suggest shows only
-// when it is ready.
+// the tag when none is exact. Chilpa's five words are there to be put on,
+// with Moods or without, but for those the whole selection has.
 Modal {
     id: editor
     objectName: "tagEditor"
@@ -94,13 +94,13 @@ Modal {
             visible: editor.wanted !== ""
             Repeater {
                 model: editor.matches
-                delegate: Rectangle {
+                delegate: TagPickRow {
                     id: match
                     required property var modelData
+                    objectName: "tagEditorMatch" + modelData.id
                     width: parent.width
-                    height: Metrics.button32
-                    radius: Metrics.radiusItem
-                    color: hover.hovered ? Theme.color.stateHover : "transparent"
+                    text: modelData.label
+                    onPicked: editor.add(modelData.id)
                     Row {
                         x: Metrics.gap8
                         height: parent.height
@@ -109,39 +109,39 @@ Modal {
                         Text { anchors.verticalCenter: parent.verticalCenter; text: match.modelData.label; color: Theme.color.textPrimary; font.pixelSize: Type.row }
                         Text { anchors.verticalCenter: parent.verticalCenter; text: match.modelData.uses; color: Theme.color.textTertiary; font.pixelSize: Type.small }
                     }
-                    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: editor.add(match.modelData.id) }
                 }
             }
-            Rectangle {
+            TagPickRow {
+                id: create
                 objectName: "tagEditorCreate"
                 visible: !editor.exact
                 width: parent.width
-                height: Metrics.button32
-                radius: Metrics.radiusItem
-                color: create.hovered ? Theme.color.stateHover : "transparent"
+                text: I18n.trArgs("Create “{}”", [editor.typed.trim()], I18n.rev)
+                onPicked: editor.add(0, editor.typed.trim())
                 Text {
                     x: Metrics.gap8
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.trArgs("Create “{}”", [editor.typed.trim()], I18n.rev)
+                    width: parent.width - Metrics.gap8 * 2 // derived: padding on both sides
+                    text: create.text
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
                     color: Theme.color.textPrimary
                     font.pixelSize: Type.row
                 }
-                HoverHandler { id: create; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: editor.add(0, editor.typed.trim()) }
             }
         }
 
         Column {
             width: parent.width
             spacing: Metrics.gap6
-            visible: editor.doc.mood === true && (editor.doc.suggested || []).length > 0
-            Text { text: I18n.tr("Suggested by Mood", I18n.rev); color: Theme.color.textTertiary; font.pixelSize: Type.small }
+            visible: (editor.doc.words || []).length > 0
+            Text { text: I18n.tr("Mood", I18n.rev); color: Theme.color.textTertiary; font.pixelSize: Type.small }
             Flow {
+                objectName: "tagEditorWords"
                 width: parent.width
                 spacing: Metrics.gap6
                 Repeater {
-                    model: editor.doc.suggested || []
+                    model: editor.doc.words || []
                     delegate: TagChip {
                         required property var modelData
                         label: modelData.label
@@ -152,7 +152,7 @@ Modal {
             }
         }
 
-        PillButton {
+        PagePill {
             anchors.right: parent.right
             kind: "primary"
             text: I18n.tr("Done", I18n.rev)

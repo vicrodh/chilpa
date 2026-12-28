@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.tags
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "../Components"
 
 // What the pick selects: the tags, how many tracks carry all of them and
 // how long they run, and what can be done with them.
@@ -30,9 +31,12 @@ Rectangle {
         spacing: Metrics.gap8
         Text {
             objectName: "tagPickNames"
+            width: Math.min(implicitWidth, line.width)
             height: Metrics.pillHeight
             verticalAlignment: Text.AlignVCenter
             text: bar.names
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
             color: Theme.color.accent
             font.pixelSize: Type.body
             font.weight: Type.semibold
@@ -46,7 +50,7 @@ Rectangle {
             font.pixelSize: Type.row
             font.features: { "tnum": 1 }
         }
-        PillButton {
+        PagePill {
             objectName: "tagPickPlay"
             text: I18n.tr("Play", I18n.rev)
             glyph: Icons.playerPlayFilled
@@ -54,19 +58,19 @@ Rectangle {
             enabled: bar.count > 0
             onClicked: Tags.play(JSON.stringify(bar.ids), false)
         }
-        PillButton {
+        PagePill {
             text: I18n.tr("Shuffle", I18n.rev)
             glyph: Icons.arrowsShuffle
             enabled: bar.count > 0
             onClicked: Tags.play(JSON.stringify(bar.ids), true)
         }
-        PillButton {
+        PagePill {
             objectName: "tagPickSave"
             text: I18n.tr("Save as occasion list", I18n.rev)
             kind: "ghost"
             onClicked: bar.saveAsList()
         }
-        PillButton {
+        PagePill {
             objectName: "tagPickLibrary"
             text: I18n.tr("Show in Library", I18n.rev)
             kind: "ghost"
@@ -76,7 +80,7 @@ Rectangle {
                 Navigation.go("library", 0)
             }
         }
-        PillButton {
+        PagePill {
             text: I18n.tr("Clear", I18n.rev)
             kind: "ghost"
             onClicked: bar.clear()

@@ -75,6 +75,18 @@ impl Library {
         .collect()
     }
 
+    /// Takes a tag out of every rule.
+    pub(super) fn leave_out_of_lists(&self, tag: i64) -> rusqlite::Result<()> {
+        for mut list in self.tag_lists()?.into_iter().filter(|list| list.rule.names(tag)) {
+            for named in [&mut list.rule.all_of, &mut list.rule.any_of, &mut list.rule.none_of] {
+                named.retain(|other| *other != tag);
+            }
+            self.db.execute("UPDATE tag_lists SET all_of = ?2, any_of = ?3, none_of = ?4 WHERE playlist_id = ?1",
+                params![list.playlist_id, text(&list.rule.all_of), text(&list.rule.any_of), text(&list.rule.none_of)])?;
+        }
+        Ok(())
+    }
+
     pub fn tag_list(&self, playlist: i64) -> rusqlite::Result<Option<TagList>> {
         Ok(self.tag_lists()?.into_iter().find(|list| list.playlist_id == playlist))
     }

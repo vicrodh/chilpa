@@ -39,6 +39,8 @@ pub(crate) struct Natives {
     live: RwLock<HashMap<String, Arc<NativeClient>>>,
     /// What each was started from, to start it again.
     known: Mutex<HashMap<String, Known>>,
+    /// Those that do not start, whoever asks, until they are let go.
+    held: Mutex<std::collections::HashSet<String>>,
     /// The last generation given to a start.
     generations: std::sync::atomic::AtomicU64,
     /// The backend that starts the processes, chosen on first use.
@@ -75,7 +77,7 @@ impl Natives {
     /// `spawn` hands the work to a thread of its own. Without one the work
     /// runs here, on the caller's: no socket outlives offline mode because a
     /// thread could not be made.
-    fn network_changed_with(self: &Arc<Self>, catalog: Arc<crate::source_catalog::Catalog>,
+    pub(crate) fn network_changed_with(self: &Arc<Self>, catalog: Arc<crate::source_catalog::Catalog>,
         spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> std::io::Result<()>) {
         let (me, theirs) = (self.clone(), catalog.clone());
         if let Err(error) = spawn(Box::new(move || me.replace_processes(&theirs))) {
@@ -349,6 +351,13 @@ impl Natives {
         crate::native_navigation::apply(id, &known.capabilities["source_navigation"], fallback)
     }
 
+    /// Keeps a plugin from starting, by any way there is. One that runs goes
+    /// on until `stop`. Answers whether it was held already.
+    pub(crate) fn hold(&self, id: &str) -> bool { !self.held.lock().unwrap_or_else(|e| e.into_inner()).insert(id.into()) }
+    /// Lets it start again. Answers whether it was held.
+    pub(crate) fn release(&self, id: &str) -> bool { self.held.lock().unwrap_or_else(|e| e.into_inner()).remove(id) }
+    pub(crate) fn holds(&self, id: &str) -> bool { self.held.lock().unwrap_or_else(|e| e.into_inner()).contains(id) }
+
     pub(crate) fn stop(&self, id: &str) {
         let _guard = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
         self.broker.revoke(id);
@@ -368,6 +377,7 @@ impl Natives {
         self.start_locked(manifest, folder)
     }
     fn start_locked(self: &Arc<Self>, manifest: &Manifest, folder: &Path) -> Result<Arc<NativeClient>, PluginError> {
+        if self.holds(&manifest.id) { return Err(PluginError::RuntimeUnavailable(chilpa_i18n::t("Off in Settings › Moods"))); }
         // A stream the process before this one served is gone with it.
         self.relay.forget(&manifest.id);
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]

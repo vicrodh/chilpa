@@ -97,6 +97,23 @@ fn a_copy_of_a_copy_is_a_copy_and_the_best_comes_first() {
 }
 
 #[test]
+fn a_track_is_found_whatever_ids_are_missing() {
+    let song = named("Same", "A", 200_000);
+    let (mut tracks, ids) = (vec![song.clone(); 6], [4, 5, 9, 40, 41, 90]);
+    tracks[1] = named("Other", "A", 200_000);
+    tracks[4] = named("One more", "A", 200_000);
+    let all = library(&tracks, &ids).recordings().unwrap();
+    let there: Vec<i64> = (-3..=99).filter(|track| all.copy(*track).is_some_and(|copy| copy.track == *track)).collect();
+    assert_eq!(there, ids.map(|id| id as i64 + 1));
+    for track in -3..=99 {
+        let copies: Vec<i64> = all.copies(all.of(track)).iter().map(|copy| copy.track).collect();
+        assert_eq!(copies, match track { 5 | 10 | 41 | 91 => vec![5, 10, 41, 91], 6 | 42 => vec![track], _ => vec![] }, "{track}");
+    }
+    assert!(all.copy(i64::MIN).is_none() && all.copy(i64::MAX).is_none());
+    assert!(Recordings::default().copies(all.of(5)).is_empty());
+}
+
+#[test]
 fn what_was_written_down_of_a_copy_finds_its_recording() {
     let lib = in_order(&[Track { isrc: CODE_A, ..named("Same", "A", 200_000) }, named("Same", "A", 204_000), named("Else", "A", 200_000)]);
     let all = lib.recordings().unwrap();

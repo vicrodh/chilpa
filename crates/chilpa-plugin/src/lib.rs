@@ -26,6 +26,7 @@ pub mod catalog;
 pub mod extension;
 pub mod presentation;
 pub mod compatibility;
+pub mod download;
 pub mod host;
 pub mod inspection;
 pub mod limits;

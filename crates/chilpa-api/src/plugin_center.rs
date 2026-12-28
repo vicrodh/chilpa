@@ -6,7 +6,8 @@ mod waiting_tests;
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
 use chilpa_plugin_center::{latest_per_plugin, matches_filter, Page, Teller, View};
-use crate::{plugins::Plugins, Chilpa, PluginRepositories, PreparedPlugin};
+use crate::{plugins::Plugins, Chilpa, PreparedPlugin};
+use chilpa_library::store::sonic::ANALYZER;
 use serde_json::{json, Value};
 use std::{path::PathBuf, sync::{Arc, Mutex, mpsc, atomic::{AtomicBool, Ordering}}};
 
@@ -331,6 +332,7 @@ impl Chilpa {
     }
     pub(crate) fn advance_plugin_changes(&mut self) {
         let refreshed = self.plugin_center.as_ref().map(|c| std::mem::take(&mut *c.refreshed.lock().unwrap())).unwrap_or_default();
+        let mut analyzer = refreshed.iter().any(|id| id == ANALYZER);
         for id in refreshed { if self.natives.is_native(&id) {
             for kind in self.natives.library_kinds(&id) { self.catalog.retry(&format!("{id} section:{kind}")); }
             if self.natives.has_pages(&id) {
@@ -340,7 +342,8 @@ impl Chilpa {
         } }
         let removed = self.plugin_center.as_ref().map(|c| std::mem::take(&mut *c.removed.lock().unwrap())).unwrap_or_default();
         for id in removed { self.sources.native_actions.remove(&id); self.forget_source_preferences(&id); self.forget_collection_copies(&id); self.sources.choices.forget(&id); self.purge_queue(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| plugin == id)); self.catalog.forget_plugin(&id); self.invalidate_source_menus(); }
-        if self.plugin_center.as_ref().is_some_and(|center| center.library_dirty.swap(false, Ordering::AcqRel)) { self.mark_library_changed(); self.mark_playlists_changed(); }
+        if self.plugin_center.as_ref().is_some_and(|center| center.library_dirty.swap(false, Ordering::AcqRel)) { self.mark_library_changed(); self.mark_playlists_changed(); analyzer = true; }
+        if analyzer { self.moods.plugin_changed(); }
     }
     pub fn plugin_center_command(&mut self, action: &str, input: &str) {
         let Ok(input) = serde_json::from_str::<Value>(input) else { return };
@@ -360,9 +363,10 @@ fn ask(natives: &Arc<crate::natives::Natives>, id: &str, action: &str, params: V
     use chilpa_plugin::native::NativeError;
     let (started, limit) = (std::time::Instant::now(), std::time::Duration::from_secs(15));
     let method = if action == "submit" { "settings.submit" } else { "settings.open" };
+    let pressed = params["action"].clone();
     let mut answer = json!({"id":id,"action":action,"turn":turn});
     match natives.call_raw(id, method, params, limit) {
-        Ok(form) => answer["form"] = form,
+        Ok(form) => { if action == "submit" { crate::mood::pressed(id, &pressed); } answer["form"] = form }
         Err(error) => {
             if action == "submit" && matches!(error, NativeError::Rpc { .. }) {
                 if let Ok(form) = natives.call(id, "settings.open", json!({}), limit) { answer["form"] = form; }
@@ -441,8 +445,7 @@ fn run(action: &str, input: &Value, root: &std::path::Path, plugins: &Arc<Mutex<
             }
             if installed.is_some() && playing.load(Ordering::Acquire) { return Err("Pause playback to update a plugin.".into()); }
             let needs_review = installed.is_some() && !host.covers_update(&manifest);
-            use sha2::Digest;
-            let revision = format!("{:x}", sha2::Sha256::digest(std::fs::read(package_root.join("manifest.json")).map_err(|_| "The manifest could not be read.")?));
+            let revision = chilpa_plugin::manifest::revision(&std::fs::read(package_root.join("manifest.json")).map_err(|_| "The manifest could not be read.")?);
             let reviewed = input["permission_revision"].as_str() == Some(revision.as_str());
             if needs_review && !reviewed {
                 state["approval"] = json!({"id":manifest.id,"name":manifest.name,"description":manifest.description,"version":manifest.version,
@@ -654,6 +657,7 @@ fn run(action: &str, input: &Value, root: &std::path::Path, plugins: &Arc<Mutex<
     state["network_requests"] = json!(*plugins.network_requests.lock().map_err(|_| "Network permissions are unavailable.")?);
     let sidebar_order = crate::plugin_sidebar::ordered(root,plugins.panels().into_iter().map(|p|p.0).collect());
     let mut installed = plugins.list().into_iter().map(|plugin| { let enabled = plugins.enabled(&plugin.id); let limited_network = plugins.worker_domains(&plugin.id).is_some_and(|domains| !domains.iter().any(|domain| domain == "*")); (plugins.natives.is_native(&plugin.id), enabled && plugins.natives.has_settings(&plugin.id), plugins.natives.has_downloads(&plugin.id), plugins.natives.library_kinds(&plugin.id), plugin, enabled, limited_network) }).collect::<Vec<_>>();
+    let natives = plugins.natives.clone();
     installed.sort_by_key(|(_, _, _, _, plugin, _, _)| sidebar_order.iter().position(|id| id == &plugin.id).unwrap_or(usize::MAX));
     drop(plugins);
     // A catalog snapshot never migrates or maintains the library, nor holds the guest lock during database queries.
@@ -664,11 +668,12 @@ fn run(action: &str, input: &Value, root: &std::path::Path, plugins: &Arc<Mutex<
         let integration = library.as_ref().and_then(|lib| lib.find_source(crate::source_opener::PROVIDER, &plugin.id).ok().flatten()
             .and_then(|source| lib.imported_source_state(source).ok())).unwrap_or_default();
         let description = installed_descriptions.remove(&plugin.id).unwrap_or(plugin.description);
-        json!({"sidebar_position":sidebar_order.iter().position(|id|id==&plugin.id),"sidebar_count":sidebar_order.len(),"library_kinds":library_kinds,"downloads":downloads,"download_access":crate::plugin_access::read(root,&plugin.id),"integration_available":sidebar_order.contains(&plugin.id) || !library_kinds.is_empty(),"integration":crate::source_integration::read(root, &plugin.id),"native":native,"unavailable":process_plugins.installed(&plugin.id),"limited_network":limited_network,"enabled":enabled,"folder_write":export::enabled(root,&plugin.id),"export_folder":export::read(root,&plugin.id).map(|p|p.display().to_string()),"library_count":integration.0,"library_visible":integration.1,"id":plugin.id,"name":plugin.name,"version":plugin.version,"author":plugin.author,"description":description,"state":plugin.state,
+        let held = natives.holds(&plugin.id);
+        json!({"held":held,"sidebar_position":sidebar_order.iter().position(|id|id==&plugin.id),"sidebar_count":sidebar_order.len(),"library_kinds":library_kinds,"downloads":downloads,"download_access":crate::plugin_access::read(root,&plugin.id),"integration_available":sidebar_order.contains(&plugin.id) || !library_kinds.is_empty(),"integration":crate::source_integration::read(root, &plugin.id),"native":native,"unavailable":process_plugins.installed(&plugin.id),"limited_network":limited_network,"enabled":enabled,"folder_write":export::enabled(root,&plugin.id),"export_folder":export::read(root,&plugin.id).map(|p|p.display().to_string()),"library_count":integration.0,"library_visible":integration.1,"id":plugin.id,"name":plugin.name,"version":plugin.version,"author":plugin.author,"description":description,"state":plugin.state,
             "problem":if plugin.problem.is_empty() { export::refusal(root, &plugin.id).unwrap_or_default() } else { plugin.problem.clone() },"permissions":plugin.asks,"origin":origin,"third_party":third_party.contains(&plugin.id),"third_party_by":if third_party.contains(&plugin.id) { origin["catalog_entry"]["repository"].as_str().and_then(chilpa_plugin_catalogs::github_owner).unwrap_or_default() } else { String::new() },
             "icon":crate::plugin_icons::image_url(root, &plugin.id),"tint":crate::plugin_icons::tint(root, &plugin.id),
             "settings":native_settings || origin["inspection"]["settings_pages"].as_array().is_some_and(|pages| !pages.is_empty()),
-            "light":if !plugin.problem.is_empty() {"red"} else if origin.is_null() {"native"} else if plugin.state == "fine" {"green"} else {"yellow"}})
+            "light":if held {"native"} else if !plugin.problem.is_empty() {"red"} else if origin.is_null() {"native"} else if plugin.state == "fine" {"green"} else {"yellow"}})
     }).collect::<Vec<_>>());
     state["installed_catalog"] = json!(state["installed"].as_array().into_iter().flatten().filter(|row| {
         let entry = &row["origin"]["catalog_entry"];
@@ -1394,8 +1399,7 @@ pub(crate) fn permission_review(root: &std::path::Path, id: &str) -> Result<Valu
     let value: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
     let runtime = match value["runtime"].as_str() { Some("process") => chilpa_plugin::Runtime::Process, Some("bridge") => chilpa_plugin::Runtime::Bridge, _ => chilpa_plugin::Runtime::Wasm };
     let manifest = chilpa_plugin::Manifest::parse_for_runtime(std::str::from_utf8(&bytes).map_err(|e| e.to_string())?, runtime).map_err(|e| e.to_string())?;
-    use sha2::Digest;
     Ok(json!({"id":id,"name":manifest.name,"description":value["description"],"version":manifest.version,
         "permissions":manifest.permissions(),
-        "revision":format!("{:x}", sha2::Sha256::digest(&bytes))}))
+        "revision":chilpa_plugin::manifest::revision(&bytes)}))
 }

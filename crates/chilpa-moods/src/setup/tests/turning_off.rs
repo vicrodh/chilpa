@@ -19,8 +19,7 @@ fn off_everywhere(world: impl Fn() -> Arc<World>, order: impl Fn(&mut Chilpa) ->
             let hit = Arc::new(std::sync::Mutex::new(None));
             let noted = hit.clone();
             world.around(move |moment| {
-                // The switch is saved under the lock that turns it off.
-                if moment.number == number && moment.before == before && moment.call != "write" && noted.lock().unwrap().is_none() {
+                if moment.number == number && moment.before == before && noted.lock().unwrap().is_none() {
                     *noted.lock().unwrap() = Some(moment.call);
                     window.off();
                 }

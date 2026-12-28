@@ -8,4 +8,12 @@ rust-version.workspace = true
 [dependencies]
 # What a plugin asks for and what a catalog says of it.
 chilpa-plugin.workspace = true
+# The passes that listen to the library, and how they stand.
+chilpa-library.workspace = true
+chilpa-sonic.workspace = true
+chilpa-i18n.workspace = true
 serde_json = "1"
+
+[dev-dependencies]
+rusqlite = "0.40"
+tempfile = "3"

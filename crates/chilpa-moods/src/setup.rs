@@ -10,9 +10,13 @@
 //! Only two things are kept in memory, and neither outlives Chilpa: the
 //! question that is up and the yes it got.
 //!
-//! One rule stands over the rest: nothing is installed, approved or turned on
-//! without a click of this session, and a plugin is approved only when its own
-//! manifest asks for exactly what the listener was shown and said yes to.
+//! One rule stands over the rest: nothing is installed, replaced, approved or
+//! turned on without a click of this session, and a plugin is approved only
+//! when its own manifest asks for exactly what the listener was shown and said
+//! yes to.
+//!
+//! A switch nobody ever touched is not off. The plugin is then the listener's
+//! alone, to approve and use from Plugins, and nothing here stops it.
 
 // An `Err(State)` here is where an order ends, once, and not a failure.
 #![allow(clippy::result_large_err)]
@@ -40,6 +44,10 @@ const PATIENCE: Duration = Duration::from_secs(120);
 const STALLED: Duration = Duration::from_secs(15 * 60);
 /// Times one thing is asked before it is taken for refused.
 const TRIES: u32 = 2;
+/// The first version of the plugin that keeps its models when it is turned
+/// off, and that says all there is to say of itself. One from before is
+/// offered the newer one when Moods is turned on.
+const KEEPS_ITS_MODELS: [u64; 3] = [0, 1, 4];
 
 /// Where turning Moods on stands. Whoever draws it writes the words.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,6 +89,21 @@ pub enum Why {
     Plugin,
     /// The choice could not be saved.
     Saving,
+    /// Moods was ready, and listening to the library could not go on.
+    Listening,
+}
+
+impl Why {
+    pub fn key(self) -> &'static str {
+        match self {
+            Why::Details => "details",
+            Why::Package => "package",
+            Why::Models => "models",
+            Why::Plugin => "plugin",
+            Why::Saving => "saving",
+            Why::Listening => "listening",
+        }
+    }
 }
 
 /// What the listener is asked, once, before anything is downloaded.
@@ -93,6 +116,8 @@ pub struct Consent {
     pub notice: String,
     /// Bytes of the package; zero when it is installed already.
     pub package: u64,
+    /// The version installed now that the package takes the place of.
+    pub replaces: Option<String>,
     /// Bytes the plugin downloads by itself once it is on. `None` when nobody
     /// says: a package installed by hand names no size.
     pub models: Option<u64>,
@@ -123,23 +148,51 @@ impl Next {
     }
 }
 
+/// What a question is about.
+#[derive(Clone)]
+enum About {
+    /// The plugin installed, by its revision.
+    Installed(String),
+    /// The catalog's, to be downloaded. It takes the place of the plugin of
+    /// that revision, when there is one.
+    Offered { replaces: Option<String> },
+}
+
 /// The question that is up.
 struct Question {
-    revision: u64,
     /// The click that led to it. Turned off since, nobody asks it any more.
     click: Click,
-    asks: Asked,
-    /// The revision of the plugin it is about, when one is installed.
-    about: Option<String>,
+    shown: Consent,
+    about: About,
+    /// Moods worked when it was asked.
+    worked: bool,
 }
 
 /// What the listener said yes to. It is spent by the approval it was for.
 struct Yes {
     click: Click,
-    asks: Asked,
+    /// Everything they were shown: a yes to it is one to nothing else.
+    shown: Consent,
+    about: About,
+    /// The revision of the plugin it had installed.
+    put_in: Option<String>,
+}
+
+impl Yes {
     /// The only plugin it approves: the one it was asked about, or the one it
     /// had installed. `None` until there is one.
-    names: Option<String>,
+    fn names(&self) -> Option<&String> {
+        match &self.about {
+            About::Installed(revision) => Some(revision),
+            About::Offered { .. } => self.put_in.as_ref(),
+        }
+    }
+
+    /// Whether it is one to replace the plugin of that revision, which was
+    /// not done yet.
+    fn replaces(&self, revision: &str) -> bool {
+        matches!(&self.about, About::Offered { replaces: Some(old) } if old == revision && self.put_in.as_deref() != Some(revision))
+    }
 }
 
 /// One order being carried out, and what was seen and asked along the way.
@@ -203,16 +256,16 @@ pub struct Setup {
     questions: u64,
     asked: Option<Question>,
     yes: Option<Yes>,
-    /// The switch is on only because of an order that never got as far as an
-    /// approved plugin.
-    trying: bool,
+    /// The switch as it was before an order that never got as far as an
+    /// approved plugin turned it on.
+    found: Option<Option<bool>>,
     /// What was answered last, and to which click.
     last: (Click, State),
 }
 
 impl Setup {
     pub fn new(host: Arc<dyn Host>, will: Arc<Will>) -> Self {
-        Self { host, will, questions: 0, asked: None, yes: None, trying: false, last: (Click::NONE, State::Off) }
+        Self { host, will, questions: 0, asked: None, yes: None, found: None, last: (Click::NONE, State::Off) }
     }
 
     /// The listener wants Moods on: the switch, "Try again" and "Set it up"
@@ -226,7 +279,7 @@ impl Setup {
         }
         self.asked = None;
         let will = &self.will;
-        self.yes.take_if(|yes| yes.names.is_some() || !will.stands(yes.click));
+        self.yes.take_if(|yes| yes.names().is_some() || !will.said(yes.click));
         let mut attempt = Attempt::new(click);
         let state = self.begin(&mut attempt, tell).unwrap_or_else(|state| state);
         self.answer(click, state)
@@ -236,30 +289,30 @@ impl Setup {
     /// other question, or a second one to the same, does nothing.
     pub fn accept(&mut self, click: Click, revision: u64, tell: &mut dyn FnMut(&State)) -> State {
         let will = &self.will;
-        let answered = self.asked.take_if(|asked| asked.revision == revision && will.stands(asked.click) && will.stands(click));
-        let Some(Question { asks, about, .. }) = answered else { return self.settle() };
-        self.yes = Some(Yes { click, asks, names: about });
+        let answered = self.asked.take_if(|asked| asked.shown.revision == revision && will.stands(asked.click) && will.stands(click));
+        let Some(Question { shown, about, .. }) = answered else { return self.settle() };
+        self.yes = Some(Yes { click, shown, about, put_in: None });
         let mut attempt = Attempt::new(click);
         let state = self.commit(click).map_or_else(|state| state, |()| self.run(&mut attempt, tell));
         self.answer(click, state)
     }
 
-    /// The listener said "Not now" to the question `revision`. Moods is left
-    /// as the question found it: off, or on with its plugin still missing.
+    /// The listener said "Not now" to the question `revision`. It only takes
+    /// the question away: Moods is left as it was found, and so is a plugin
+    /// they approved or turned on in Plugins while it was up.
     pub fn decline(&mut self, revision: u64) -> State {
         let will = &self.will;
-        let Some(asked) = self.asked.take_if(|asked| asked.revision == revision && will.stands(asked.click)) else {
+        let Some(asked) = self.asked.take_if(|asked| asked.shown.revision == revision && will.stands(asked.click)) else {
             return self.settle();
         };
-        if self.will.on() == Some(true) && !self.trying {
-            return self.answer(asked.click, State::Missing);
-        }
-        self.trying = false;
-        let state = match self.will.leave_off() {
-            Ok(()) => State::Off,
-            Err(detail) => State::Stopped { why: Why::Saving, detail },
+        let state = match self.found.take() {
+            None if self.will.on() == Some(true) => if asked.worked { State::Ready } else { State::Missing },
+            None => State::Off,
+            Some(before) => match self.will.put_back(before) {
+                Ok(()) => State::Off,
+                Err(detail) => State::Stopped { why: Why::Saving, detail },
+            },
         };
-        self.quiet();
         self.answer(asked.click, state)
     }
 
@@ -277,13 +330,73 @@ impl Setup {
                 Ok(()) => self.run(&mut attempt, tell),
                 Err(state) => state,
             },
+            None => State::Off,
             // Chilpa starts whatever is approved: this one is ended again.
-            _ => {
+            Some(false) => {
                 self.host.stop();
                 State::Off
             }
         };
         self.answer(click, state)
+    }
+
+    /// Something was done with the plugin in Plugins, or it came back. With
+    /// Moods on it goes on as when Chilpa opens, and answers with where that
+    /// ends; it does nothing over a question that is up.
+    pub fn look_over(&mut self, click: Click, tell: &mut dyn FnMut(&State)) -> State {
+        let will = &self.will;
+        self.yes.take_if(|yes| !will.said(yes.click));
+        // A yes that waits for "Try again" waits on, unless there is no use
+        // for it any more.
+        let waits = self.yes.is_some() && !matches!(self.host.installed(), Ok(Some(plugin)) if plugin.approved);
+        if self.will.on() != Some(true) || self.asked.is_some() || waits {
+            return self.settle();
+        }
+        self.yes = None;
+        let mut attempt = Attempt::new(click);
+        attempt.opening = true;
+        let state = self.run(&mut attempt, tell);
+        self.answer(click, state)
+    }
+
+    /// Has the plugin delete its models, and leaves it as `turned_off` does.
+    /// It is for a listener who wants nothing of Moods left, and turned it
+    /// off. `Err` says why they are still there.
+    pub fn erase(&mut self) -> Result<(), String> {
+        let gone = || Fault::Said(String::new());
+        let done = match self.host.installed() {
+            Ok(Some(plugin)) if plugin.approved => self.host.start().and_then(|()| self.press_delete()),
+            // What was not approved cannot be asked, and what is not there
+            // took its models with it.
+            Ok(_) => Ok(()),
+            Err(fault) => Err(fault),
+        };
+        self.settle();
+        done.map_err(|fault| said(if fault == Fault::Changed { gone() } else { fault }))
+    }
+
+    fn press_delete(&self) -> Result<(), Fault> {
+        let from = self.host.now();
+        loop {
+            let status = match self.host.call("analysis.status", json!({}), CALL) {
+                Ok(status) => status,
+                Err(Fault::Gone) if self.host.now().saturating_sub(from) < CALL => {
+                    self.host.wait(LOOK);
+                    continue;
+                }
+                Err(fault) => return Err(fault),
+            };
+            let form = self.host.call("settings.open", json!({}), CALL)?;
+            // A download has to end first.
+            let action = if Standing::read(&status) == Standing::Downloading { "cancel" } else { "delete" };
+            if !offers(&form, action) {
+                return Ok(());
+            }
+            self.host.call("settings.submit", json!({"revision": form["revision"], "action": action, "values": {}}), CALL)?;
+            if self.host.now().saturating_sub(from) >= PATIENCE {
+                return Err(Fault::Gone);
+            }
+        }
     }
 
     /// Ends what `Will::turn_off` left running: the plugin is turned off,
@@ -292,6 +405,12 @@ impl Setup {
     /// turned Moods on again since, it does nothing.
     pub fn turned_off(&mut self) -> State {
         self.settle()
+    }
+
+    /// What was answered last, and to which click: it is worth showing while
+    /// the click stands.
+    pub(crate) fn last(&self) -> &(Click, State) {
+        &self.last
     }
 
     /// Hands a state over, if the click it answers still stands.
@@ -303,24 +422,24 @@ impl Setup {
         state
     }
 
-    /// Has nothing running while the switch is not on, and lets go of what
-    /// was asked before an off. It answers with where Moods stands.
+    /// Has nothing running while the switch is off, and lets go of what was
+    /// asked before an off. It answers with where Moods stands.
     fn settle(&mut self) -> State {
-        let off = self.will.on() != Some(true);
+        let off = self.will.on() == Some(false);
         if off {
-            self.trying = false;
+            self.found = None;
             self.quiet();
         }
         // After the plugin, which may take a while to end: an off that came
         // meanwhile counts too.
         let will = &self.will;
         self.asked.take_if(|asked| !will.stands(asked.click));
-        self.yes.take_if(|yes| !will.stands(yes.click));
+        self.yes.take_if(|yes| !will.said(yes.click));
         if !self.will.stands(self.last.0) {
             self.last = (Click::NONE, State::Off);
         }
         if off && self.last.1 == State::Off {
-            if let Err(detail) = self.will.leave_off() {
+            if let Err(detail) = self.will.save() {
                 return State::Stopped { why: Why::Saving, detail };
             }
         }
@@ -334,10 +453,12 @@ impl Setup {
 
     /// Turns the switch on for an order that has all it needs.
     fn commit(&mut self, click: Click) -> Result<(), State> {
-        let before = self.will.on() == Some(true);
+        let before = self.will.on();
         match self.will.turn_on(click) {
             Ok(true) => {
-                self.trying |= !before;
+                if before != Some(true) {
+                    self.found.get_or_insert(before);
+                }
                 Ok(())
             }
             Ok(false) => Err(State::Off),
@@ -347,16 +468,19 @@ impl Setup {
 
     fn begin(&mut self, attempt: &mut Attempt, tell: &mut dyn FnMut(&State)) -> Result<State, State> {
         self.host.runs_here().map_err(|detail| State::Unavailable { detail })?;
-        match self.host.installed().map_err(|fault| stopped(Why::Plugin, fault))? {
-            Some(plugin) if !plugin.approved => {
-                let changed = self.yes.as_ref().is_some_and(|yes| !same(&plugin.manifest.asks_for(), &yes.asks));
-                return Ok(self.ask_installed(attempt.click, &plugin, changed));
+        let plugin = self.host.installed().map_err(|fault| stopped(Why::Plugin, fault))?;
+        if let Some(plugin) = &plugin {
+            if let Some(offer) = self.newer(plugin, attempt)? {
+                let shown = offered(&offer, Some(&plugin.manifest.version));
+                if !self.yes.as_ref().is_some_and(|yes| yes.replaces(&plugin.revision) && same_shown(&yes.shown, &shown)) {
+                    return Ok(self.ask(attempt.click, About::Offered { replaces: Some(plugin.revision.clone()) }, shown));
+                }
+            } else if !plugin.approved {
+                return Ok(self.ask_installed(attempt.click, plugin));
             }
-            None if self.yes.is_none() => {
-                let (offer, asks) = self.offer(attempt)?;
-                return Ok(self.ask_offered(attempt.click, &offer, asks, false));
-            }
-            Some(_) | None => {}
+        } else if self.yes.is_none() {
+            let shown = offered(&self.offer(attempt)?, None);
+            return Ok(self.ask(attempt.click, About::Offered { replaces: None }, shown));
         }
         self.commit(attempt.click)?;
         Ok(self.run(attempt, tell))
@@ -375,6 +499,11 @@ impl Setup {
         self.still(attempt.click)?;
         let next = self.look(attempt)?;
         self.still(attempt.click)?;
+        // Withdrawn in Plugins while it was being used: the next look sees.
+        if matches!(next, Next::Install(_) | Next::Approve(..)) && !self.yes.as_ref().is_some_and(|yes| self.will.said(yes.click)) {
+            self.yes = None;
+            return Ok(());
+        }
         tell(&next.state());
         self.still(attempt.click)?;
         self.act(next, attempt, tell)
@@ -389,41 +518,50 @@ impl Setup {
         self.still(attempt.click)?;
         let Some(plugin) = plugin else { return self.look_at_offer(attempt) };
         if let Some(yes) = &self.yes {
-            let asks = plugin.manifest.asks_for();
-            let named = yes.names.as_ref() == Some(&plugin.revision);
-            let agreed = same(&asks, &yes.asks);
+            if yes.replaces(&plugin.revision) {
+                return self.look_at_offer(attempt);
+            }
+            let named = yes.names() == Some(&plugin.revision);
+            // The size of the models is told by the catalog, which may have
+            // changed. One the listener was never told is not a change.
+            let models = self.models_of(&plugin);
+            let agreed = plugin.manifest.asks_for().same_as(&yes.shown.asks) && (models.is_none() || models == yes.shown.models);
             // One approved meanwhile in Plugins is as good. One this yes put
             // in is not, when an approval left from before covers more.
             if !(named && agreed || plugin.approved && !named) {
-                return Err(self.ask_installed(attempt.click, &plugin, !agreed));
+                return Err(self.ask_installed(attempt.click, &plugin));
             }
             if !plugin.approved {
                 if attempt.approve > TRIES {
                     return Err(stopped(Why::Plugin, Fault::Changed));
                 }
-                return Ok(Next::Approve(plugin.revision, asks));
+                return Ok(Next::Approve(plugin.revision, plugin.manifest.asks_for()));
             }
             self.yes = None;
         }
         if !plugin.approved {
             return Err(State::Missing);
         }
-        self.trying = false;
+        self.found = None;
         self.look_at_models(attempt)
     }
 
-    /// There is no plugin: whether it is to be installed.
+    /// The plugin is not there, or is to be replaced: whether it is to be
+    /// installed.
     fn look_at_offer(&mut self, attempt: &mut Attempt) -> Result<Next, State> {
-        let Some((accepted, here)) = self.yes.as_ref().map(|yes| (yes.asks.clone(), yes.names.is_some())) else { return Err(State::Missing) };
+        let Some(yes) = &self.yes else { return Err(State::Missing) };
         // It was put in place, or said to be, and is not there.
         if attempt.installed && !self.host.offline() {
             return Err(stopped(Why::Package, Fault::Gone));
         }
-        let (offer, asks) = self.offer(attempt)?;
         // A yes to a plugin that was here is not one to a download.
-        if here || !same(&asks, &accepted) {
-            let changed = !same(&asks, &accepted);
-            return Err(self.ask_offered(attempt.click, &offer, asks, changed));
+        let here = yes.names().is_some();
+        let about = if here { About::Offered { replaces: None } } else { yes.about.clone() };
+        let replaces = yes.shown.replaces.clone().filter(|_| !here);
+        let offer = self.offer(attempt)?;
+        let shown = offered(&offer, replaces.as_deref());
+        if here || !self.yes.as_ref().is_some_and(|yes| same_shown(&yes.shown, &shown)) {
+            return Err(self.ask(attempt.click, about, shown));
         }
         Ok(Next::Install(Box::new(offer)))
     }
@@ -460,6 +598,8 @@ impl Setup {
                 attempt.was_fetching = true;
                 self.look_at_download(attempt, &status["progress"])
             }
+            // Cancelled by the listener the last time: it waits for them.
+            Standing::Missing if attempt.opening && self.will.prefs().models_cancelled() => Err(State::Missing),
             Standing::Missing if self.host.offline() => Err(State::Offline),
             // Before it was asked, its error is of another time.
             Standing::Missing if !attempt.was_fetching && attempt.fetch < TRIES => Ok(Next::Fetch),
@@ -511,6 +651,7 @@ impl Setup {
             }
             Next::Enable => {
                 attempt.enable += 1;
+                self.wants_models();
                 if let Some(form) = self.submit("enable", Why::Plugin, attempt)? {
                     attempt.was_on |= !offers(&form, "enable");
                     // Turned on without its models, it goes for them by itself.
@@ -519,6 +660,7 @@ impl Setup {
             }
             Next::Fetch => {
                 attempt.fetch += 1;
+                self.wants_models();
                 if let Some(form) = self.submit("download", Why::Models, attempt)? {
                     attempt.was_fetching |= !offers(&form, "download");
                 }
@@ -541,18 +683,25 @@ impl Setup {
         match done {
             Ok(revision) => {
                 if let Some(yes) = &mut self.yes {
-                    yes.names = Some(revision);
+                    yes.put_in = Some(revision);
                 }
             }
             // Without a network the next look says so.
             Err(_) if self.host.offline() => {}
             // One put in by hand meanwhile is asked about, not a failure.
             Err(fault) => {
-                if !matches!(self.host.installed(), Ok(Some(_))) {
+                let yes = self.yes.as_ref();
+                if !matches!(self.host.installed(), Ok(Some(plugin)) if !yes.is_some_and(|yes| yes.replaces(&plugin.revision))) {
                     attempt.fail(Why::Package, fault);
                 }
             }
         }
+    }
+
+    /// Whatever was cancelled before, the models are wanted now. A note that
+    /// cannot be saved costs a click the next time Chilpa opens.
+    fn wants_models(&self) {
+        let _ = self.will.prefs().pressed("download");
     }
 
     /// Presses one of the buttons of the plugin's own settings and answers
@@ -568,9 +717,11 @@ impl Setup {
     }
 
     /// Turns the plugin off, which also ends a download of its own, and ends
-    /// its process.
+    /// its process. One that would delete its models if it was turned off is
+    /// only ended.
     fn quiet(&self) {
-        for _ in 0..TRIES {
+        let keeps = matches!(self.host.installed(), Ok(Some(plugin)) if version(&plugin.manifest.version) >= Some(KEEPS_ITS_MODELS));
+        for _ in 0..if keeps { TRIES } else { 0 } {
             match self.host.call("analysis.status", json!({}), PARTING) {
                 Ok(status) if Standing::read(&status) != Standing::Disabled => {
                     if !matches!(press(&*self.host, "disable", PARTING, || Ok(())), Ok(Ok(_))) {
@@ -591,12 +742,12 @@ impl Setup {
 
     /// What the catalog offers with all there is to show of it, reading the
     /// catalog again, once, when the one kept does not say it.
-    fn offer(&self, attempt: &mut Attempt) -> Result<(CatalogEntry, Asked), State> {
+    fn offer(&self, attempt: &mut Attempt) -> Result<CatalogEntry, State> {
         if self.host.offline() {
             return Err(State::Offline);
         }
         let mut offer = self.host.offer();
-        if offer.as_ref().and_then(told).is_none() && !attempt.refreshed {
+        if !offer.as_ref().is_some_and(told) && !attempt.refreshed {
             attempt.refreshed = true;
             self.still(attempt.click)?;
             self.host.refresh().map_err(|fault| stopped(Why::Details, fault))?;
@@ -607,46 +758,91 @@ impl Setup {
         if !offer.problem.is_empty() {
             return Err(stopped(Why::Package, Fault::Said(offer.problem)));
         }
-        match told(&offer) {
-            Some(asks) => Ok((offer, asks)),
-            None => Err(stopped(Why::Details, Fault::Said(String::new()))),
+        if told(&offer) { Ok(offer) } else { Err(stopped(Why::Details, Fault::Said(String::new()))) }
+    }
+
+    /// What the catalog has to take the place of a plugin from before
+    /// `KEEPS_ITS_MODELS`. Without a newer one, or without a network, Moods
+    /// goes on with the one there is.
+    fn newer(&self, plugin: &Installed, attempt: &mut Attempt) -> Result<Option<CatalogEntry>, State> {
+        let installed = version(&plugin.manifest.version);
+        if installed >= Some(KEEPS_ITS_MODELS) || self.host.offline() {
+            return Ok(None);
         }
+        let better = |offer: &CatalogEntry| version(&offer.version) >= Some(KEEPS_ITS_MODELS) && offer.problem.is_empty() && told(offer);
+        let mut offer = self.host.offer().filter(better);
+        if offer.is_none() && !attempt.refreshed {
+            attempt.refreshed = true;
+            self.still(attempt.click)?;
+            let _ = self.host.refresh();
+            self.still(attempt.click)?;
+            offer = self.host.offer().filter(better);
+        }
+        Ok(offer)
     }
 
-    fn ask_offered(&mut self, click: Click, offer: &CatalogEntry, asks: Asked, changed: bool) -> State {
-        let notice = offer.description.clone();
-        let consent = Consent { asks, notice, package: offer.package_bytes.unwrap_or_default(), models: offer.extra_bytes, changed, revision: 0 };
-        self.ask(click, None, consent)
+    /// Bytes of the models of the plugin installed. The catalog's size is of
+    /// the version it offers, and of no other.
+    fn models_of(&self, plugin: &Installed) -> Option<u64> {
+        self.host.offer().filter(|offer| offer.version == plugin.manifest.version).and_then(|offer| offer.extra_bytes)
     }
 
-    fn ask_installed(&mut self, click: Click, plugin: &Installed, changed: bool) -> State {
-        // The catalog's size is of the version it offers, and of no other.
-        let models = self.host.offer().filter(|offer| offer.version == plugin.manifest.version).and_then(|offer| offer.extra_bytes);
-        let notice = plugin.manifest.description.clone();
-        let consent = Consent { asks: plugin.manifest.asks_for(), notice, package: 0, models, changed, revision: 0 };
-        self.ask(click, Some(plugin.revision.clone()), consent)
+    fn ask_installed(&mut self, click: Click, plugin: &Installed) -> State {
+        let shown = Consent {
+            asks: plugin.manifest.asks_for(),
+            notice: plugin.manifest.description.clone(),
+            package: 0,
+            replaces: None,
+            models: self.models_of(plugin),
+            changed: false,
+            revision: 0,
+        };
+        self.ask(click, About::Installed(plugin.revision.clone()), shown)
     }
 
     /// Puts a question, which takes the place of any other and of any yes.
-    fn ask(&mut self, click: Click, about: Option<String>, mut consent: Consent) -> State {
+    fn ask(&mut self, click: Click, about: About, mut shown: Consent) -> State {
         self.questions += 1;
-        consent.revision = self.questions;
-        self.yes = None;
-        self.asked = Some(Question { revision: consent.revision, click, asks: consent.asks.clone(), about });
-        State::Confirming(consent)
+        shown.revision = self.questions;
+        shown.changed = self.yes.take().is_some_and(|yes| !shown.asks.same_as(&yes.shown.asks));
+        let worked = match &self.asked {
+            Some(before) => before.worked,
+            None => self.last.1 == State::Ready,
+        };
+        self.asked = Some(Question { click, shown: shown.clone(), about, worked });
+        State::Confirming(shown)
     }
 }
 
-/// What an entry asks for, when it says all there is to show: the
-/// permissions and both sizes.
-fn told(offer: &CatalogEntry) -> Option<Asked> {
-    offer.package_bytes.and(offer.extra_bytes)?;
-    offer.asks_for()
+/// Whether an entry says all there is to show: the permissions and both sizes.
+fn told(offer: &CatalogEntry) -> bool {
+    offer.package_bytes.is_some() && offer.extra_bytes.is_some() && offer.asks_for().is_some()
 }
 
-/// Whether two plugins ask for the same, neither more nor less.
-fn same(one: &Asked, other: &Asked) -> bool {
-    one.beyond(other).is_empty() && other.beyond(one).is_empty()
+/// What is shown of an entry that `told` said yes to.
+fn offered(offer: &CatalogEntry, replaces: Option<&str>) -> Consent {
+    Consent {
+        asks: offer.asks_for().expect("an entry that says what it asks for"),
+        notice: offer.description.clone(),
+        package: offer.package_bytes.unwrap_or_default(),
+        replaces: replaces.map(str::to_owned),
+        models: offer.extra_bytes,
+        changed: false,
+        revision: 0,
+    }
+}
+
+/// Whether two questions show the same.
+fn same_shown(one: &Consent, other: &Consent) -> bool {
+    one.asks.same_as(&other.asks)
+        && (&one.notice, one.package, &one.replaces, one.models) == (&other.notice, other.package, &other.replaces, other.models)
+}
+
+/// The three numbers of a version. Anything else is older than all of them.
+fn version(text: &str) -> Option<[u64; 3]> {
+    let mut numbers = text.split(['-', '+']).next()?.split('.').map(str::parse);
+    let version = [numbers.next()?.ok()?, numbers.next()?.ok()?, numbers.next()?.ok()?];
+    numbers.next().is_none().then_some(version)
 }
 
 /// Opens the plugin's settings and presses `action`, if `still` lets it once

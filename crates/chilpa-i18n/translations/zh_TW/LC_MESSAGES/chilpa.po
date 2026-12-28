@@ -12,18 +12,6 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.10\n"
 
-msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
-msgstr "如果專輯的資料夾或伺服器有動態封面，專輯頁面會以動態方式顯示。第一次時，Chilpa 會在背景準備，可能需要一段時間。所有動態封面合計約使用 512 MB 磁碟空間。預設為關閉。"
-
-msgid "Animated covers in the immersive view"
-msgstr "沉浸式檢視中的動態封面"
-
-msgid "Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."
-msgstr "在專輯封面上播放專輯資料夾中的影片。會使用大量資源：顯示期間由顯示卡持續解碼。預設為關閉。"
-
-msgid "Animated covers"
-msgstr "動態封面"
-
 msgid "\"{}\" brings nothing today"
 msgstr "「{}」今天沒有帶來任何內容"
 
@@ -301,6 +289,9 @@ msgstr "來源本身的封面，或 Cover Art Archive 中本機專輯的正面�
 msgid "A sync operation still uses this profile."
 msgstr "仍有同步操作正在使用此設定檔。"
 
+msgid "A tag is a word you put on tracks or albums, like “For driving”. Combine a few and you get a list that keeps itself up to date."
+msgstr ""
+
 msgid "A to Z"
 msgstr "A 到 Z"
 
@@ -531,6 +522,10 @@ msgstr "最近 30 天內新增：d、w、m 或 y"
 
 msgid "Added {}"
 msgstr "加入於 {}"
+
+msgid "Added {} track"
+msgid_plural "Added {} tracks"
+msgstr[0] ""
 
 msgid "Adding storage…"
 msgstr "正在新增儲存空間…"
@@ -824,6 +819,9 @@ msgstr "EQ 數值遺失或無效。"
 msgid "An active EQ filter is missing Q."
 msgstr "作用中的 EQ 濾波器缺少 Q 值。"
 
+msgid "An album whose folder or server has an animated cover shows it moving on its page. The first time, Chilpa prepares it in the background, which can take a while. All of them together use about 512 MB on disk. Off by default."
+msgstr "如果專輯的資料夾或伺服器有動態封面，專輯頁面會以動態方式顯示。第一次時，Chilpa 會在背景準備，可能需要一段時間。所有動態封面合計約使用 512 MB 磁碟空間。預設為關閉。"
+
 msgid "An announcement or driver query does not confirm opening or audible output."
 msgstr "公告或驅動程式查詢未確認開啟或可聽輸出。"
 
@@ -871,6 +869,12 @@ msgstr "以等化器動態長條圖呈現目前播放曲目的標記。預設關
 
 msgid "Animated album-art background behind the whole app. High resource use: GPU accelerated."
 msgstr "在整個應用程式背景顯示動態專輯封面。資源消耗較高：使用 GPU 加速。"
+
+msgid "Animated covers"
+msgstr "動態封面"
+
+msgid "Animated covers in the immersive view"
+msgstr "沉浸式檢視中的動態封面"
 
 msgid "Another Chilpa is updating this library. Waiting for it…"
 msgstr "另一個 Chilpa 正在更新這個音樂庫。正在等待…"
@@ -3183,6 +3187,9 @@ msgstr "不再詢問"
 msgid "Don't group with other versions"
 msgstr "不要與其他版本分組"
 
+msgid "Don't show again"
+msgstr ""
+
 msgid "Don't worry about the AI slop in the image, it won't happen again. But día de muertos is a special occasion in Mexico, and here we pay tribute to our late QBZ."
 msgstr "別擔心圖片中 AI 產生的粗劣內容，不會再發生了。不過亡靈節在墨西哥是個特別的節日，在此我們向已故的 QBZ 致敬。"
 
@@ -3943,9 +3950,6 @@ msgstr "週五"
 msgid "From"
 msgstr "來自"
 
-msgid "From Mood"
-msgstr "來自 Mood"
-
 msgid "From catalog"
 msgstr "來自目錄"
 
@@ -4622,9 +4626,6 @@ msgstr "檢查通過"
 msgid "Install"
 msgstr "安裝"
 
-msgid "Install Mood"
-msgstr "安裝 Mood"
-
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "請在「設定 → 外掛」中安裝並啟用播放清單匯入器。"
 
@@ -4654,9 +4655,6 @@ msgstr "請在「設定 › 外掛」中安裝 AI Lists 外掛程式。"
 
 msgid "Install the ALSA bridge so playback can reach PipeWire"
 msgstr "安裝 ALSA 橋接器以使播放能傳送至 PipeWire"
-
-msgid "Install the Mood plugin and its models, and Chilpa suggests moods for your tracks and tags that sound like the ones you use. It all runs on this computer."
-msgstr "安裝 Mood 外掛程式及其模型後，Chilpa 會為你的曲目建議心情，並建議與你常用標籤相近的標籤。一切都在這台電腦上執行。"
 
 msgid "Install the PipeWire audio stack"
 msgstr "安裝 PipeWire 音訊堆疊"
@@ -4923,6 +4921,9 @@ msgstr "KDE 的 MTP 服務（Dolphin 使用）正在佔用 {}。"
 
 msgid "Keep all on the player"
 msgstr "全部保留在播放器上"
+
+msgid "Keep as tag"
+msgstr ""
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr "最多保留 64 組 DSP 輸出指派。"
@@ -5686,14 +5687,8 @@ msgstr "心情分析已停止：{}"
 msgid "Mood done"
 msgstr "心情分析完成"
 
-msgid "Mood is installed but turned off. Turn it on to get mood suggestions."
-msgstr "Mood 已安裝但目前關閉。開啟後即可取得心情建議。"
-
 msgid "Mood is off. Enable it in Mood models."
 msgstr "心情功能已關閉。請在「心情模型」中啟用。"
-
-msgid "Mood is on. Download its models and analyze your library to get suggestions."
-msgstr "Mood 已開啟。下載其模型並分析你的資料庫，即可取得建議。"
 
 msgid "Mood models"
 msgstr "心情模型"
@@ -5711,11 +5706,17 @@ msgid "Mood: {} track analyzed"
 msgid_plural "Mood: {} tracks analyzed"
 msgstr[0] "心情：已分析 {} 首曲目"
 
+msgid "Moods can suggest tags by how your music sounds."
+msgstr ""
+
 msgid "More"
 msgstr "更多"
 
 msgid "More actions"
 msgstr "更多動作"
+
+msgid "More for {}"
+msgstr ""
 
 msgid "More genres"
 msgstr "更多類型"
@@ -5882,6 +5883,9 @@ msgstr "在 Chilpa 中顯示的名稱"
 msgid "Name this preset."
 msgstr "為此預設命名。"
 
+msgid "Name your music your way"
+msgstr ""
+
 msgid "Native DSD"
 msgstr "原生 DSD（Native DSD）"
 
@@ -5962,9 +5966,6 @@ msgstr "新資料夾"
 
 msgid "New in {}"
 msgstr "{} 中的新功能"
-
-msgid "New list"
-msgstr "新增清單"
 
 msgid "New occasion list"
 msgstr "新增情境清單"
@@ -6311,9 +6312,6 @@ msgstr "無此演出者的背景故事"
 msgid "No tag"
 msgstr "無標籤"
 
-msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
-msgstr "尚無標籤。請開啟曲目或專輯的選單並選擇「標籤」，或採用下方的建議。"
-
 msgid "No track meets this rule by itself: {}"
 msgstr "沒有曲目符合這條規則本身：{}"
 
@@ -6536,9 +6534,6 @@ msgstr "佇列無內容。"
 msgid "Nothing saved yet."
 msgstr "尚無儲存內容。"
 
-msgid "Nothing to suggest right now."
-msgstr "目前沒有可建議的項目。"
-
 msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
 msgstr "此處無需輸入任何內容。你需要使用一款支援登入 Plex 帳戶的瀏覽器。"
 
@@ -6607,6 +6602,9 @@ msgstr "十月"
 
 msgid "Off"
 msgstr "關閉"
+
+msgid "Off in Settings › Moods"
+msgstr ""
 
 msgid "Offline"
 msgstr "離線"
@@ -6895,6 +6893,9 @@ msgstr "Opus 專輯增益"
 
 msgid "Opus track gain"
 msgstr "Opus 曲目增益"
+
+msgid "Or with what you've been playing"
+msgstr ""
 
 msgid "Oratorio"
 msgstr "神劇"
@@ -7244,6 +7245,9 @@ msgstr "播放於"
 msgid "Play on an album or a playlist you left halfway asks whether to go on from the last track or start over."
 msgstr "播放聽到一半的專輯或播放清單時，會詢問要從最後一首繼續還是重新開始。"
 
+msgid "Play one first. It becomes a tag only if you keep it."
+msgstr ""
+
 msgid "Play random"
 msgstr "隨機播放"
 
@@ -7376,6 +7380,9 @@ msgstr "每日播放數"
 
 msgid "Plays four tracks at different bit-depths and sample rates through the selected DAC. Watch your DAC's display switch rates — and confirm it below."
 msgstr "透過選取的 DAC 播放四首不同位元深度與取樣率的曲目。觀察你 DAC 螢幕上的取樣率切換 — 並於下方確認。"
+
+msgid "Plays the video in an album's folder over its cover. High resource use: the graphics card decodes it for as long as it is seen. Off by default."
+msgstr "在專輯封面上播放專輯資料夾中的影片。會使用大量資源：顯示期間由顯示卡持續解碼。預設為關閉。"
 
 msgid "Plex did not accept the session; sign in again"
 msgstr "Plex 未接受此工作階段；請重新登入"
@@ -7847,6 +7854,9 @@ msgstr "已就緒可進行本機 PCM 播放"
 
 msgid "Ready to add it"
 msgstr "準備新增"
+
+msgid "Ready to become tags"
+msgstr ""
 
 msgid "Ready to sync"
 msgstr "準備進行同步"
@@ -8353,9 +8363,6 @@ msgstr "檢視診斷資訊"
 msgid "Review proposal"
 msgstr "檢視建議"
 
-msgid "Review suggestions"
-msgstr "檢視建議"
-
 msgid "Review the current proposal before applying it."
 msgstr "套用前請先檢視目前的變更建議。"
 
@@ -8436,6 +8443,9 @@ msgstr "表面/介面"
 
 msgid "Same DSD bits repackaged as DSF · no transcoding by Chilpa · receiver processing unknown"
 msgstr "相同的 DSD 位元重新封裝為 DSF · Chilpa 未轉碼 · 接收端處理未知"
+
+msgid "Same recording, no tag yet"
+msgstr ""
 
 msgid "Sample format"
 msgstr "取樣格式"
@@ -8753,6 +8763,9 @@ msgstr "次要文字"
 msgid "Section"
 msgstr ""
 
+msgid "See Moods"
+msgstr ""
+
 msgid "See all"
 msgstr "檢視全部"
 
@@ -8948,9 +8961,6 @@ msgstr "設定偏好設定"
 
 msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
 msgstr "設定整體淺色或深色基調。會影響衍生陰影、邊框與覆蓋層。"
-
-msgid "Set up Mood"
-msgstr "設定 Mood"
 
 msgid "Set up beets in Settings to look up metadata."
 msgstr "請在「設定」中完成 beets 設定以查詢中繼資料。"
@@ -9331,12 +9341,6 @@ msgstr "歌曲"
 msgid "Songs that sound like early Portishead"
 msgstr "聽起來像早期 Portishead 的歌曲"
 
-msgid "Sounds like the tracks you gave it"
-msgstr "聽起來像已有此標籤的曲目"
-
-msgid "Sounds like your {}"
-msgstr "聽起來像您的「{}」"
-
 msgid "Soundtrack"
 msgstr "原聲帶"
 
@@ -9411,6 +9415,12 @@ msgstr "重新開始"
 
 msgid "Start silent check"
 msgstr "開始靜音檢查"
+
+msgid "Start with what you've been playing"
+msgstr ""
+
+msgid "Start with your moods"
+msgstr ""
 
 msgid "Starting plugins…"
 msgstr "正在啟動外掛…"
@@ -9547,9 +9557,6 @@ msgstr "成功"
 msgid "Suggested by Mood"
 msgstr "Mood 的建議"
 
-msgid "Suggestions"
-msgstr "建議"
-
 msgid "Suite"
 msgstr "組曲"
 
@@ -9639,10 +9646,6 @@ msgstr "分頁"
 msgid "Tag"
 msgstr "標籤"
 
-msgid "Tag {} checked"
-msgid_plural "Tag {} checked"
-msgstr[0] "已勾選 {} 個標籤"
-
 msgid "Tags"
 msgstr "標籤"
 
@@ -9654,6 +9657,9 @@ msgstr "標籤，以逗號分隔"
 
 msgid "Tags: {}"
 msgstr "標籤：{}"
+
+msgid "Tag…"
+msgstr ""
 
 msgid "Take it out"
 msgstr "移出"
@@ -9712,6 +9718,9 @@ msgstr "無法讀取該位址。"
 msgid "That answer does not belong to this window."
 msgstr "該回應不屬於此視窗。"
 
+msgid "That change couldn't be saved."
+msgstr ""
+
 msgid "That change is not a playlist edit."
 msgstr "該變更不屬於播放清單編輯。"
 
@@ -9732,6 +9741,9 @@ msgstr ""
 
 msgid "That saved query no longer exists."
 msgstr "該儲存的查詢已不存在。"
+
+msgid "That tag is gone."
+msgstr ""
 
 msgid "The 50 best pop songs of all time"
 msgstr "史上最棒的 50 首流行歌曲"
@@ -10252,8 +10264,17 @@ msgstr "無法讀取外掛 ZIP 檔案。"
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "外掛未於 15 秒內回應。其帳號狀態未知。"
 
+msgid "The plugin download stopped arriving."
+msgstr ""
+
+msgid "The plugin download was cut short."
+msgstr ""
+
 msgid "The plugin interface could not be opened."
 msgstr "無法開啟外掛介面。"
+
+msgid "The plugin package is too large."
+msgstr ""
 
 msgid "The previous EQ is no longer available."
 msgstr "先前的 EQ 設定已無法使用。"
@@ -10342,9 +10363,6 @@ msgstr "規則過長，無法儲存。"
 
 msgid "The rules cannot be read."
 msgstr "無法讀取規則。"
-
-msgid "The same recording, tagged elsewhere"
-msgstr "相同錄音，在其他副本上有標籤"
 
 msgid "The same rule as ListenBrainz: half of a track, or four minutes."
 msgstr "與 ListenBrainz 相同的規則：曲目播放過半，或達四分鐘。"
@@ -11289,9 +11307,6 @@ msgstr "隧道流（Tunnel Flow）"
 msgid "Turn entries on or off and change their order. At least one stays on."
 msgstr "開啟或關閉項目並變更其順序。至少要保留一個開啟。"
 
-msgid "Turn on Mood"
-msgstr "開啟 Mood"
-
 msgid "Turn the network on to change a server's playlist."
 msgstr "請啟用網路以變更伺服器上的播放清單。"
 
@@ -12041,6 +12056,9 @@ msgstr "昨天"
 
 msgid "You are responsible for your own backups. This is a helper, not a system recovery tool."
 msgstr "您需自行負責備份。此為輔助工具，而非系統復原工具。"
+
+msgid "You can also tag from the menu of any track or album."
+msgstr ""
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
 msgstr "您可以離開此畫面：傳輸會自行完成。取消後會保留已複製的內容，並可復原。"
@@ -14175,9 +14193,6 @@ msgstr[0] "{} 個月"
 msgid "{} more"
 msgstr "另外 {} 個"
 
-msgid "{} more not shown"
-msgstr "另有 {} 項未顯示"
-
 msgid "{} more playlist..."
 msgid_plural "{} more playlists..."
 msgstr[0] "還有 {} 個播放清單…"
@@ -14388,6 +14403,10 @@ msgid "{} track cannot be reached now. Moods goes on when it is."
 msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
 msgstr[0] "目前無法存取 {} 首曲目。可以存取後會繼續分析心情。"
 
+msgid "{} track from Moods"
+msgid_plural "{} tracks from Moods"
+msgstr[0] ""
+
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
 msgstr[0] "{} 首曲目不是這台電腦上的檔案，已略過；XSPF 或 JSON 檔案會以名稱保留它們。"
@@ -14412,9 +14431,17 @@ msgid "{} track selected"
 msgid_plural "{} tracks selected"
 msgstr[0] "已選取 {} 首曲目"
 
+msgid "{} track that sounds like it"
+msgid_plural "{} tracks that sound like it"
+msgstr[0] ""
+
 msgid "{} track was written."
 msgid_plural "{} tracks were written."
 msgstr[0] "已寫入 {} 首曲目。"
+
+msgid "{} track you tagged on another album"
+msgid_plural "{} tracks you tagged on another album"
+msgstr[0] ""
 
 msgid "{} tracks"
 msgstr "{} 首曲目"
@@ -14483,9 +14510,6 @@ msgstr "{} · {} Hz · {} · {} 聲道"
 
 msgid "{} · {} Hz · {}/{} bits · {} channels"
 msgstr "{} · {} Hz · {}/{} bits · {} 聲道"
-
-msgid "{}, on another copy"
-msgstr "{}，在其他副本上"
 
 msgid "{}, {}, {} blocked"
 msgstr "已封鎖 {}、{}、{}"
