@@ -12,7 +12,6 @@ album_shelves
 albums_view
 album_versions
 ambient
-appimage_desktop
 appimage_updates
 approvals
 artist_library
@@ -24,7 +23,6 @@ beets_runtime
 blacklist
 browse
 browse_refresh_tests
-bundle_updates
 casting
 chosen_artwork
 commands

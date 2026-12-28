@@ -37,6 +37,8 @@ chilpa-lyrics.workspace = true
 chilpa-plugin.workspace = true
 # What the plugin manager shows and how a plugin that waits is asked.
 chilpa-plays.workspace = true
+chilpa-app-updates.workspace = true
+chilpa-graphics-boot.workspace = true
 chilpa-plugin-catalogs.workspace = true
 chilpa-plugin-center.workspace = true
 chilpa-revisions.workspace = true
