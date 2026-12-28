@@ -262,10 +262,13 @@ mod tests {
         assert_eq!(app.source_album_info(-1), chilpa_i18n::t("This record cannot be played now."));
         app.catalog.lock().store.cards.insert(-1, card(json!({}), None));
         assert!(app.source_album_info(-1).starts_with("Reading it from "), "its tracks are on their way");
+        assert!(app.source_album_awaited(-1));
         app.catalog.lock().card_errors.insert(-1, "Source failed".into());
         assert_eq!(app.source_album_info(-1), "Source failed", "a failed read says why");
+        assert!(!app.source_album_awaited(-1), "which is no wait");
         app.catalog.lock().store.cards.insert(-1, card(json!({}), Some(Vec::new())));
         assert_eq!(app.source_album_info(-1), "", "once its tracks are there, the header already names the source");
+        assert!(!app.source_album_awaited(-1) && !app.source_album_awaited(-2));
     }
 }
 
@@ -689,10 +692,15 @@ impl Chilpa {
         if let Some(error) = self.catalog.card_error(id).filter(|_| card.tracks.is_none()) {
             return error;
         }
-        if card.tracks.is_none() {
+        if self.source_album_awaited(id) {
             return chilpa_i18n::t_args("Reading it from {}…", &[&self.source_of(&card.plugin).label]);
         }
         String::new()
+    }
+
+    /// Whether its tracks are on their way, which that line then says.
+    pub(crate) fn source_album_awaited(&self, id: i64) -> bool {
+        self.catalog.card(id).is_some_and(|card| card.tracks.is_none() && card.metadata["available"] != false) && self.catalog.card_error(id).is_none()
     }
 
     pub(crate) fn source_album_kind(&mut self, id: i64) -> String {
@@ -788,6 +796,7 @@ impl Chilpa {
     pub(crate) fn advance_catalog(&mut self) {
         self.catalog.advance_genres();
         self.catalog.advance_composers();
+        chilpa_mixtapes::follow(self);
         let (ready, _hold) = self.catalog.ready();
         for deferred in ready {
             if let Some(ready) = deferred.paths_ready {

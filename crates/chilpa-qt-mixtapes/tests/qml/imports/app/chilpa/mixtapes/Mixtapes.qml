@@ -42,7 +42,7 @@ QtObject {
             visible: true, play_count: 0, last_played_at: null, created_at: 1800000000, updated_at: 1800000000 + id }, more || {})
     }
     function keep(next) { lists = next; rev++ }
-    function reset() { lists = []; places = ({}); noted = []; failure = ""; answer = ({}); unread = ""; page = ""; shown = 0; undo = ""; exporting = false; rev++; tally.catalog = 0; tally.held = "" }
+    function reset() { lists = []; places = ({}); awaited = []; noted = []; failure = ""; answer = ({}); unread = ""; page = ""; shown = 0; undo = ""; exporting = false; rev++; tally.catalog = 0; tally.held = "" }
 
     // `tally.held` is `unread` that nobody hears change, as the library's.
     function catalog(at) { tally.catalog++; return JSON.stringify(unread || tally.held ? { collections: [], error: unread || tally.held } : { collections: lists, error: "" }) }
@@ -66,6 +66,9 @@ QtObject {
     // Where each item is, by its id, as `place` answers it.
     property var places: ({})
     function place(item) { return JSON.stringify(places[item] || { screen: "", id: 0, key: "", error: "" }) }
+    // The records whose sources are being asked for their tracks.
+    property var awaited: []
+    function reads(record) { return awaited.includes(record) }
     function renew() { note("renew"); rev++ }
     // The answer to the last one asked is the test's to give, as `offered`
     // tells it, or late.

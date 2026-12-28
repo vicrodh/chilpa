@@ -64,6 +64,10 @@ pub mod qobject {
         /// Where an item opens, as JSON, for whoever shows it in place.
         #[qinvokable]
         fn place(self: &Mixtapes, item: i64) -> QString;
+        /// Whether that record of a source is there but for its tracks, which
+        /// are on their way.
+        #[qinvokable]
+        fn reads(self: &Mixtapes, record: i64) -> bool;
         /// Asks where an item opens, which `item_opened` answers.
         #[qinvokable]
         fn open_item(self: Pin<&mut Mixtapes>, item: i64);
@@ -294,10 +298,11 @@ impl qobject::Mixtapes {
         // The busy cursor shows from here on.
         queue_activity::post(|| ());
         page_query::query(self.qt_thread(), move |reader| (reader.mixtape_steps(id, &items), work),
-            move |_, (steps, work)| {
-                app::with(|api| api.use_mixtape(id, &action, steps, posting(|| ())));
+            move |mixtapes, (steps, work)| {
+                let begun = steps.map(|steps| app::with(|api| api.use_mixtape(id, &action, steps, posting(|| ()))));
                 drop(work);
                 queue_activity::post(|| ());
+                if let Err(error) = begun { mixtapes.refused(QString::from(&error)); }
             },
             |mixtapes, error| {
                 queue_activity::post(|| ());
@@ -308,6 +313,8 @@ impl qobject::Mixtapes {
     pub fn moved_on(self: Pin<&mut Self>) { self.set_undo(QString::default()); }
 
     pub fn place(&self, item: i64) -> QString { QString::from(&app::with(|api| api.mixtape_open(item))) }
+
+    pub fn reads(&self, record: i64) -> bool { app::with(|api| api.mixtape_reads(record)) }
 
     pub fn open_item(self: Pin<&mut Self>, item: i64) {
         let answer = parsed(&app::with(|api| api.mixtape_open(item)));
@@ -323,20 +330,25 @@ impl qobject::Mixtapes {
         queue_activity::post(|| ());
         page_query::query(self.qt_thread(), move |reader| (reader.mixtape_steps(id, &[]), work),
             move |mut mixtapes, (steps, work)| {
-                // Its window was closed while they were read.
-                if asked == mixtapes.rust().mixing {
-                    let thread = mixtapes.qt_thread();
-                    let post = posting(move || {
-                        let _ = thread.queue(move |mixtapes| {
-                            // An older one is heard of after it was closed, and
-                            // the answer is given once: it is not for it to take.
-                            if asked != mixtapes.rust().mixing { return; }
-                            let answer = app::with(|api| api.mix_answer());
-                            if !answer.is_empty() { mixtapes.mix_ready(QString::from(&answer)); }
+                // Not if its window was closed while they were read.
+                let wanted = asked == mixtapes.rust().mixing;
+                match steps {
+                    Ok(steps) if wanted => {
+                        let thread = mixtapes.qt_thread();
+                        let post = posting(move || {
+                            let _ = thread.queue(move |mixtapes| {
+                                // An older one is heard of after it was closed, and
+                                // the answer is given once: it is not for it to take.
+                                if asked != mixtapes.rust().mixing { return; }
+                                let answer = app::with(|api| api.mix_answer());
+                                if !answer.is_empty() { mixtapes.mix_ready(QString::from(&answer)); }
+                            });
                         });
-                    });
-                    let ticket = app::with(|api| api.mixtape_mix(id, steps, post));
-                    mixtapes.as_mut().rust_mut().mixed = ticket;
+                        let ticket = app::with(|api| api.mixtape_mix(id, steps, post));
+                        mixtapes.as_mut().rust_mut().mixed = ticket;
+                    }
+                    Err(error) if wanted => mixtapes.refused(QString::from(&error)),
+                    _ => {}
                 }
                 drop(work);
                 queue_activity::post(|| ());
@@ -402,6 +414,10 @@ impl qobject::Mixtapes {
             move |mut mixtapes, steps| {
                 // It was given up while they were read.
                 if asked != mixtapes.rust().writing { return; }
+                let steps = match steps {
+                    Ok(steps) => steps,
+                    Err(error) => return mixtapes.end_export(asked, &json!({ "error": error })),
+                };
                 let thread = mixtapes.qt_thread();
                 let ready = Box::new(move |found: chilpa_api::MixtapeTracks| { let _ = thread.queue(move |mixtapes| mixtapes.write_file(asked, id, plain, path, found)); });
                 let wanted = app::with(|api| api.export_mixtape(steps, posting(|| ()), ready));

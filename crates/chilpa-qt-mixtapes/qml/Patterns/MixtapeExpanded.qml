@@ -21,18 +21,22 @@ Item {
     readonly property bool ofPlaylist: place.screen === "playlist"
     // One of a plugin opens as its records do, and is still a playlist.
     readonly property bool mixed: entry.kind === "playlist"
-    // How high it was when it had its tracks: until they are back it is still
-    // that, and what is around it does not jump. Once it is known that there
-    // are none, or why they do not come, it is as high as what it says.
+    // How high it was when it had its tracks: until they are back, however
+    // long its source takes, it is still that, and what is around it does not
+    // jump. Once it is known that there are none, or why they do not come, it
+    // is as high as what it says.
     property real before: 0
     signal laid(real height)
     implicitHeight: said.visible ? Math.max(before, said.height + Metrics.gap8 * 2) : list.height + Metrics.gap8 * 2 // derived: a gap above and below
     onImplicitHeightChanged: if (tracks.count > 0) laid(implicitHeight)
     readonly property string why: place.error || detail.info
+    // The detail tells that its source is being read as it tells that it
+    // failed, and tells it again when that changes.
+    readonly property bool awaited: place.error === "" && detail.info !== "" && Mixtapes.reads(detail.selectedId)
     readonly property bool none: tracks.count === 0 && tracks.ready && (ofPlaylist || detail.found)
     // The record is found a turn before its tracks are read, and for that
     // long it looks like one that has none.
-    Timer { interval: 0; running: said.visible && opened.before > 0 && (opened.none || opened.why !== ""); onTriggered: { opened.before = 0; opened.laid(0) } }
+    Timer { interval: 0; running: said.visible && opened.before > 0 && !opened.awaited && (opened.none || opened.why !== ""); onTriggered: { opened.before = 0; opened.laid(0) } }
 
     // On any key the tracks leave, the list they are in would move.
     readonly property var steps: ({ [Qt.Key_Home]: "first", [Qt.Key_End]: "last", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down" })

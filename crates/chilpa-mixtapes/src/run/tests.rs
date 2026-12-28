@@ -129,3 +129,32 @@ fn an_item_kept_twice_plays_twice() {
     assert_eq!(run.head(), Some(paths(&["a1"])));
     assert_eq!(run.rest(), Some(paths(&["b1", "a1", "b1"])));
 }
+
+/// Whatever was answered by itself before stays as it was.
+#[test]
+fn what_is_the_same_is_answered_together() {
+    let mut run = Run::new(vec![asked("A"), asked("B"), asked("A"), here("C", &["c1"]), asked("A")]);
+    run.settle(2, Ok(paths(&["own"])));
+    run.settle_alike(4, Ok(paths(&["a1"])));
+    assert_eq!(pending(&run), [1]);
+    run.settle_alike(0, Err(Why::TimedOut));
+    run.settle_alike(3, Ok(paths(&["x"])));
+    run.settle_alike(9, Ok(paths(&["x"])));
+    run.settle_alike(1, Err(Why::Gone));
+    assert_eq!((run.head(), run.rest()), (Some(paths(&["a1"])), Some(paths(&["own", "c1", "a1"]))));
+    assert_eq!(run.missed(), [("B".into(), Why::Gone)]);
+}
+
+/// Each doubling of the records should double the time, and not more.
+#[test]
+#[ignore = "it measures, and nothing else is checked here"]
+fn how_long_the_answers_of_many_records_take() {
+    for records in [2_500, 5_000, 10_000, 20_000] {
+        let mut run = Run::new((0..records).map(|at| asked(&format!("album:{at}"))).collect());
+        let answers: Vec<_> = run.asks().into_iter().map(|(at, _)| (at, Ok(paths(&["one", "two"])))).collect();
+        let start = std::time::Instant::now();
+        for (at, answer) in answers { run.settle_alike(at, answer); }
+        println!("{records} records: {:?}", start.elapsed());
+        assert!(!run.pending());
+    }
+}

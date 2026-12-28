@@ -6381,6 +6381,9 @@ msgstr "Aucun"
 msgid "None of these"
 msgstr "Aucune de celles-ci"
 
+msgid "None of these tracks is a file on this computer, so there is nothing to write. An XSPF or JSON file keeps them by name."
+msgstr "Aucune de ces pistes n’est un fichier de cet ordinateur, il n’y a donc rien à écrire. Un fichier XSPF ou JSON les garde par leur nom."
+
 msgid "Normalization"
 msgstr "Normalisation"
 

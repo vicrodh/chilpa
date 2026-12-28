@@ -7,8 +7,9 @@ use serde_json::{json, Value};
 /// Resolves one for a file, as the window does. The tracks come through the
 /// slot, and holding the other keeps them wanted.
 type Given = std::sync::Arc<std::sync::Mutex<Option<chilpa_api::MixtapeTracks>>>;
+fn steps_of(world: &World, id: i64) -> Result<Vec<Step>, String> { world.api.reader().unwrap().mixtape_steps(id, &[]) }
 fn exporting(world: &mut World, id: i64) -> (Given, Option<std::sync::Arc<()>>) {
-    let (steps, post, given) = (world.api.reader().unwrap().mixtape_steps(id, &[]), world.post(), Given::default());
+    let (steps, post, given) = (world.api.reader().unwrap().mixtape_steps(id, &[]).unwrap(), world.post(), Given::default());
     let slot = given.clone();
     let wanted = world.api.export_mixtape(steps, post, Box::new(move |found| *slot.lock().unwrap() = Some(found)));
     assert!(given.lock().unwrap().is_none(), "never before it returns");
@@ -143,13 +144,56 @@ fn an_export_of_one_that_is_gone_or_cannot_be_read_says_so() {
         world.tell_it(json!({ "do": "delete", "id": gone }));
         assert_eq!(exported(&mut world, gone, "a.m3u8", false).0.error, words::store_error(&StoreError::Gone));
         world.library().connection().execute_batch("ALTER TABLE mixtape_items RENAME TO away").unwrap();
-        let error = exported(&mut world, locked, "a.m3u8", false).0.error;
+        let error = steps_of(&world, locked).unwrap_err();
         world.library().connection().execute_batch("ALTER TABLE away RENAME TO mixtape_items").unwrap();
         assert!(error.starts_with("The collection could not be read: "), "{error}");
         // One that is there and holds nothing is still that.
         let empty = world.collection(&[]);
         assert_eq!(exported(&mut world, empty, "a.m3u8", false).0.error, "Nothing in this collection can be played now.");
         assert_eq!(files_in(&folder()), Vec::<String>::new());
+    });
+}
+
+/// They may be there again when the file is written, which is not the reason.
+#[test]
+fn an_export_whose_items_cannot_be_read_for_a_moment_says_so() {
+    isolated("export::an_export_whose_items_cannot_be_read_for_a_moment_says_so", true, |mut world| {
+        std::fs::create_dir(folder()).unwrap();
+        let id = world.collection(&[world.track("one", "Ana", 0.1)]);
+        world.library().connection().execute_batch("ALTER TABLE mixtape_items RENAME TO away").unwrap();
+        let steps = steps_of(&world, id);
+        world.library().connection().execute_batch("ALTER TABLE away RENAME TO mixtape_items").unwrap();
+        let error = match steps {
+            Ok(steps) => {
+                let given = Given::default();
+                let slot = given.clone();
+                let wanted = world.api.export_mixtape(steps, world.post(), Box::new(move |found| *slot.lock().unwrap() = Some(found))).unwrap();
+                world.wait(0.2);
+                let found = given.lock().unwrap().take().unwrap();
+                world.api.reader().unwrap().write_mixtape_file(id, &found.paths, &folder().join("a.m3u8"), false, &std::sync::Arc::downgrade(&wanted)).error
+            }
+            Err(error) => error,
+        };
+        assert!(error.starts_with("The collection could not be read: "), "{error}");
+        assert_eq!(files_in(&folder()), Vec::<String>::new());
+    });
+}
+
+#[test]
+fn a_list_of_files_with_no_file_is_not_written() {
+    isolated("export::a_list_of_files_with_no_file_is_not_written", true, |mut world| {
+        const NONE: &str = "None of these tracks is a file on this computer, so there is nothing to write. An XSPF or JSON file keeps them by name.";
+        std::fs::create_dir(folder()).unwrap();
+        let id = world.collection(&[streamed(Kind::Track, "track:7"), streamed(Kind::Track, "track:8")]);
+        let (left, _, text) = exported(&mut world, id, "a.m3u8", false);
+        assert_eq!((left.error.as_str(), left.written, text.as_str()), (NONE, 0, ""));
+        assert_eq!(files_in(&folder()), Vec::<String>::new());
+        // The file the listener chose to replace is still theirs.
+        std::fs::write(folder().join("b.m3u"), "mine").unwrap();
+        let (left, _, text) = exported(&mut world, id, "b.m3u", false);
+        assert_eq!((left.error.as_str(), text.as_str()), (NONE, "mine"));
+        let (left, _, text) = exported(&mut world, id, "a.json", false);
+        assert!(left == written(2, 0) && text.contains("track"), "{left:?}");
     });
 }
 

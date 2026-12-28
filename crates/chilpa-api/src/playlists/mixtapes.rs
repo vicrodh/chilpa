@@ -10,7 +10,7 @@ use crate::navigation::{Route, Screen};
 use crate::queue_origin::QueueOrigin;
 use crate::source_catalog::{AlbumPaths, Remembered};
 use crate::{chosen_artwork, Chilpa, FoundRow, QueuePlacement, QueueWork, Reader, SelectionHold};
-use chilpa_mixtapes::{chosen, command, document, on, steps, store, use_items, words, Action, Asked, Asker, Host, ItemRef, Mixer, NewItem, Offer, OpenMix, Place, Player, Sifted, Song, Sound, Standing, Step, Why};
+use chilpa_mixtapes::{chosen, command, document, on, steps, store, use_items, words, Action, Asked, Asker, Host, ItemRef, Mixer, NewItem, Offer, OpenMix, Place, Player, Sifted, Song, Sound, Standing, Step, UnderWay, Why};
 use std::path::{Path, PathBuf};
 use std::sync::Weak;
 
@@ -51,13 +51,10 @@ impl Reader {
 
     /// A collection's items as they are today, in its order, or only these of
     /// them, in the order they are given. What only a plugin can answer for is
-    /// left to be asked.
-    pub fn mixtape_steps(&self, id: i64, items: &[i64]) -> Vec<Step> {
-        if !on() { return Vec::new(); }
-        steps(&self.lib, id, items, |list| self.smart_tracks(list)).unwrap_or_else(|error| {
-            eprintln!("collections: the items could not be read: {error}");
-            Vec::new()
-        })
+    /// left to be asked. When they cannot be read, why, as the window says it.
+    pub fn mixtape_steps(&self, id: i64, items: &[i64]) -> Result<Vec<Step>, String> {
+        if !on() { return Ok(Vec::new()); }
+        steps(&self.lib, id, items, |list| self.smart_tracks(list)).map_err(|error| words::unread(&error))
     }
 
     fn smart_tracks(&self, list: i64) -> Result<Vec<String>, Why> {
@@ -127,6 +124,10 @@ impl Chilpa {
         self.library().map_or_else(|| document::nowhere(&words::no_library()), |lib| document::open(lib, item, &Remembered(&catalog))).to_string()
     }
 
+    /// Whether that record of a source is there but for its tracks, which are
+    /// on their way: the line under its header says so, or why they are not.
+    pub fn mixtape_reads(&self, record: i64) -> bool { on() && self.source_album_awaited(record) }
+
     /// The covers a collection's items show today: see
     /// `chilpa_mixtapes::document::covers`. None while Collections is off, or
     /// when they cannot be read.
@@ -163,7 +164,7 @@ impl Chilpa {
 
     /// How many songs the open mix has, given once and empty until then:
     /// `{ticket, distinct, sizes, missed, error}`.
-    pub fn mix_answer(&mut self) -> String { self.collection_mix.answer() }
+    pub fn mix_answer(&mut self) -> String { self.collections.mix.answer() }
 
     /// Plays so many songs of that mix in the place of the queue, which ends
     /// it. It answers how many went in: 0 when it was over.
@@ -182,20 +183,17 @@ impl Asker for Chilpa {
     fn page_of(&self, mixtape: i64) -> Self::Page { self.origin_for_route(&Route { screen: Screen::Mixtape, id: mixtape, key: String::new() }) }
     fn busy(&self) -> QueueWork { self.begin_queue_work() }
     fn from_page<T>(&mut self, page: Self::Page, act: impl FnOnce(&mut Self) -> T) -> T { self.with_queue_origin(page, act) }
-    fn open_mix(&mut self) -> &mut OpenMix<Self> { &mut self.collection_mix }
+    fn under_way(&mut self) -> &mut UnderWay<Self> { &mut self.collections }
 
-    fn ask(&mut self, asks: Vec<(usize, ItemRef)>, mut asked: Asked<Self>, wanted: Option<Weak<()>>) {
+    fn ask(&mut self, asks: Vec<(usize, ItemRef)>, mut asked: Asked<Self>, wanted: Weak<()>) {
         let cards: Vec<(usize, i64, String)> = asks.into_iter().map(|(at, target)| {
-            let card = self.native_reference_card(&target.instance, &target.reference);
-            // Why it failed another time is no answer to this one.
-            if self.catalog.card_error(card).is_some() {
-                self.catalog.invalidate_native_cards(&target.instance, &[target.reference.into()]);
-            }
-            (at, card, target.instance)
+            (at, self.native_reference_card(&target.instance, &target.reference), target.instance)
         }).collect();
         let catalog = self.catalog.clone();
-        let ids = cards.iter().map(|(_, card, _)| *card).filter(|card| *card != 0).collect();
-        self.catalog.with_album_paths_while(wanted, ids, Box::new(move |mut found: AlbumPaths| {
+        let ids: Vec<i64> = cards.iter().map(|(_, card, _)| *card).filter(|card| *card != 0).collect();
+        // Why one failed another time is no answer to this one.
+        self.catalog.forget_failures(&ids);
+        self.catalog.with_album_paths_while(Some(wanted), ids, Box::new(move |mut found: AlbumPaths| {
             asked.answer(cards.into_iter().map(|(at, card, plugin)| (at, match found.remove(&card) {
                 Some(paths) => Ok(paths),
                 None if card == 0 || catalog.turned_off(&plugin) => Err(Why::Off),
@@ -233,6 +231,7 @@ impl Player for Chilpa {
         Standing { queue: chosen.is_none().then_some(self.rows.line), wishes: self.rows.wishes, begun: self.rows.begun, sound }
     }
 
+    fn keeps(&self, queue: u64) -> bool { self.keeps_queue(queue) }
     fn wish(&mut self) { self.rows.wishes += 1; }
 
     fn start(&mut self, paths: &[String], more: bool) -> u64 {

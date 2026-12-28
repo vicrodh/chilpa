@@ -526,6 +526,31 @@ TestCase {
         verify(back.height < height, "opened again it is new")
     }
 
+    // Its source may take a while, or not answer.
+    function test_an_opened_one_keeps_its_height_while_its_source_reads_it() {
+        Mixtapes.places = { 3: { screen: "album", id: -91, key: "", error: "" } }
+        const page = pageWith(road.concat(many(80).map(one => Object.assign(one, { id: one.id + 100 }))), {}, { view: "expanded" }), view = page.scrollView
+        fill(unfold(page, "B2"), 12)
+        waitForRendering(page)
+        const height = row(page, "B2").height
+        view.contentY = view.originY + 3500
+        tryVerify(() => !row(page, "B2"), 1000, "it is far away")
+        wait(50)
+        view.contentY = view.originY
+        tryVerify(() => row(page, "B2"))
+        const back = row(page, "B2"), detail = findChild(back, "mixtapeDetail"), said = findChild(back, "mixtapeExpandedSaid")
+        // What it tells changes with what its source does.
+        const tells = (reading, info) => { Mixtapes.awaited = reading ? [-91] : []; detail.info = info }
+        detail.selectedId = -91
+        tells(true, "Reading it from The radio…")
+        detail.found = true
+        wait(50)
+        compare([said.text, said.visible, back.height], ["Reading it from The radio…", true, height])
+        tells(false, "The radio could not be reached")
+        tryCompare(back, "height", Metrics.rowPlaylist + said.height + Metrics.gap8 * 2)
+        compare(said.text, "The radio could not be reached")
+    }
+
     function test_an_opened_one_that_comes_back_with_none_lets_its_height_go_data() {
         return [
             { tag: "its source failed", what: "The radio could not be reached", then: (one, detail) => detail.info = "The radio could not be reached" },

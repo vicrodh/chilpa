@@ -95,6 +95,8 @@ pub trait Player {
     fn shuffles(&self) -> bool;
     fn stop_shuffling(&mut self);
     fn standing(&self) -> Standing;
+    /// Whether that queue is kept, though another is in front.
+    fn keeps(&self, queue: u64) -> bool;
     /// The listener wants something to play from now on, though it may take a
     /// while to start: one more of `Standing::wishes`.
     fn wish(&mut self);
@@ -116,6 +118,15 @@ pub trait Player {
     /// Tells this instead.
     fn say(&mut self, notice: &str);
     fn count_play(&mut self, mixtape: i64);
+}
+
+/// Whether what a use still asks for is of use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wanted {
+    Now,
+    /// Its queue is not the one in front, but can be again.
+    Later,
+    Never,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,6 +189,20 @@ impl Playing {
         if self.given_up(player.standing()) { return self.leave(player); }
         settle(&mut self.run, answers, player);
         self.advance(player);
+    }
+
+    /// What it still has to ask for, as `begin` tells it.
+    pub fn asks(&self) -> Vec<Vec<(usize, ItemRef)>> { questions(self.run.asks()) }
+
+    /// Whether that is wanted, as things stand.
+    pub fn wanted(&self, player: &dyn Player) -> Wanted {
+        let now = player.standing();
+        match self.stage {
+            Stage::Waiting if !self.given_up(now) => Wanted::Now,
+            Stage::Started(Some(queue)) if now.queue == Some(queue) => Wanted::Now,
+            Stage::Started(Some(queue)) if player.keeps(queue) => Wanted::Later,
+            _ => Wanted::Never,
+        }
     }
 
     /// Whether nothing more will come of it.
@@ -263,7 +288,7 @@ impl Playing {
     }
 
     /// It is over, without a word.
-    fn leave(&mut self, player: &mut dyn Player) {
+    pub fn leave(&mut self, player: &mut dyn Player) {
         self.stage = Stage::Over;
         if let Some(queue) = self.awaited.take() { player.no_more(queue); }
     }

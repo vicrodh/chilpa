@@ -6371,6 +6371,9 @@ msgstr "なし"
 msgid "None of these"
 msgstr "いずれにも一致しない"
 
+msgid "None of these tracks is a file on this computer, so there is nothing to write. An XSPF or JSON file keeps them by name."
+msgstr "これらのトラックはいずれもこのコンピューター上のファイルではないため、書き出すものがありません。XSPF または JSON ファイルなら名前で残せます。"
+
 msgid "Normalization"
 msgstr "ノーマライズ"
 

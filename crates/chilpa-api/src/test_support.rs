@@ -17,7 +17,10 @@ pub(crate) fn profile_environment(root: &Path) -> [(&'static str, PathBuf); 4] {
 /// Runs the test `name` (its whole path) again in a child process with a
 /// profile of its own, and says whether this is that child. A test that
 /// writes settings or profiles returns at once when it is not.
-pub(crate) fn in_own_profile(name: &str) -> bool {
+pub(crate) fn in_own_profile(name: &str) -> bool { in_own_profile_with(name, &[]) }
+
+/// The same, with these variables, which are read once in each process.
+pub(crate) fn in_own_profile_with(name: &str, variables: &[(&str, &str)]) -> bool {
     const CHILD: &str = "CHILPA_OWN_PROFILE_TEST";
     if std::env::var(CHILD).as_deref() == Ok(name) {
         return true;
@@ -27,6 +30,7 @@ pub(crate) fn in_own_profile(name: &str) -> bool {
         .args(["--exact", name, "--nocapture", "--test-threads=1"])
         .env(CHILD, name)
         .envs(profile_environment(profile.path()))
+        .envs(variables.iter().copied())
         .output()
         .expect("the test ran in its own profile");
     let said = String::from_utf8_lossy(&output.stdout);

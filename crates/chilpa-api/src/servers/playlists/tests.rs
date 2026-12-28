@@ -277,12 +277,21 @@ fn removing_the_server_says_its_playlists_leave_with_it() {
         assert_eq!(facts[kept], 0, "{kept}: {said}");
     }
     assert!(facts.get("ratings").is_none(), "the stars go unsaid: {said}");
+}
 
+#[test]
+fn removing_the_server_says_what_leaves_the_collections_while_they_are_on() {
+    const SWITCH: &str = "CHILPA_COLLECTIONS";
+    let own = |on| crate::test_support::in_own_profile_with("servers::playlists::tests::removing_the_server_says_what_leaves_the_collections_while_they_are_on", &[(SWITCH, on)]);
+    if !own("1") { own("0"); return; }
+    let (mut api, id, _, _, _) = with_a_server_playlist();
+    let server = api.servers()[0].id;
     let lib = api.library().unwrap();
     let list = chilpa_mixtapes::refs::of_playlist(lib, id).unwrap().unwrap();
     chilpa_mixtapes::store::create(lib, "Mine", &[list.clone(), list], 0).unwrap();
     let facts: serde_json::Value = serde_json::from_str(&api.server_removal(server)).unwrap();
-    assert_eq!(facts["collected"], 2, "and what a collection holds of it: {facts}");
+    let said = if std::env::var(SWITCH).as_deref() == Ok("1") { 2 } else { 0 };
+    assert_eq!(facts["collected"], said, "what a collection holds of it: {facts}");
 }
 
 #[test]

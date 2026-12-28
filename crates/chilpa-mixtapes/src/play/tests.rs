@@ -1,5 +1,6 @@
 use super::*;
-use crate::asked::{Asked, OpenMix};
+use crate::asked::Asked;
+use crate::using::UnderWay;
 use crate::model::{Kind, Origin};
 use rand::rngs::StdRng;
 use rand::SeedableRng;
@@ -18,11 +19,13 @@ pub(crate) struct Stand {
     /// How many times each queue awaits more.
     pub(crate) awaits: Vec<u64>,
     pub(crate) error: String,
-    pub(crate) mix: OpenMix<Stand>,
+    /// The queues there are besides the one in front.
+    pub(crate) kept: Vec<u64>,
+    pub(crate) under_way: UnderWay<Stand>,
     /// Held once here, and once more by whatever keeps the busy cursor.
     pub(crate) busy: Arc<()>,
     /// The questions sent, each held as long as it is not answered.
-    pub(crate) questions: Vec<(Asked<Stand>, Option<Weak<()>>)>,
+    pub(crate) questions: Vec<(Asked<Stand>, Weak<()>)>,
 }
 
 impl Default for Stand {
@@ -30,7 +33,7 @@ impl Default for Stand {
         Self {
             did: Vec::new(), sifted: Vec::new(), refused: HashSet::new(), hidden: HashSet::new(), shuffles: false,
             now: Standing { queue: Some(1), wishes: 0, begun: 0, sound: Sound::Off }, awaits: Vec::new(), error: String::new(),
-            mix: OpenMix::default(), busy: Arc::default(), questions: Vec::new(),
+            kept: Vec::new(), under_way: UnderWay::default(), busy: Arc::default(), questions: Vec::new(),
         }
     }
 }
@@ -46,11 +49,11 @@ impl Stand {
     pub(crate) fn told(&mut self) -> Vec<String> { std::mem::take(&mut self.did) }
 
     // What the listener does, and what happens by itself.
-    fn plays_another(&mut self) { self.now = Standing { queue: Some(self.now.queue.unwrap_or(1) + 100), wishes: self.now.wishes + 1, sound: Sound::On, ..self.now }; }
+    pub(crate) fn plays_another(&mut self) { self.now = Standing { queue: Some(self.now.queue.unwrap_or(1) + 100), wishes: self.now.wishes + 1, sound: Sound::On, ..self.now }; }
     /// Another queue, before what plays lets go.
     fn picks_another(&mut self) { self.now = Standing { queue: None, wishes: self.now.wishes + 1, sound: Sound::On, ..self.now }; }
     fn picks_a_track(&mut self) { self.now = Standing { wishes: self.now.wishes + 1, sound: Sound::On, ..self.now }; }
-    fn stops(&mut self) { self.now = Standing { wishes: self.now.wishes + 1, sound: Sound::Off, ..self.now }; }
+    pub(crate) fn stops(&mut self) { self.now = Standing { wishes: self.now.wishes + 1, sound: Sound::Off, ..self.now }; }
     fn queues(&mut self) {
         if self.now.sound != Sound::On { self.now = Standing { begun: self.now.begun + 1, sound: Sound::On, ..self.now }; }
     }
@@ -67,6 +70,7 @@ impl Player for Stand {
     fn shuffles(&self) -> bool { self.shuffles }
     fn stop_shuffling(&mut self) { self.shuffles = false; self.did.push("in order".into()); }
     fn standing(&self) -> Standing { self.now }
+    fn keeps(&self, queue: u64) -> bool { self.kept.contains(&queue) }
     fn wish(&mut self) { self.now.wishes += 1; }
     fn start(&mut self, paths: &[String], more: bool) -> u64 {
         let queue = self.now.queue.unwrap_or(1) + 1;

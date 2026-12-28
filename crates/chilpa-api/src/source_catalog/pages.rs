@@ -282,7 +282,7 @@ impl Catalog {
     pub(crate) fn reference_card(&self, natives: &Natives, plugin: &str, reference: &str) -> i64 {
         let Some(kind) = kind_to_ask(reference).filter(|_| natives.has_pages(plugin)) else { return 0 };
         let mut inner = self.lock();
-        if let Some(card) = inner.store.cards.values().find(|card| card.plugin == plugin && card.identity == reference) { return card.id; }
+        if let Some(card) = inner.store.card_named(plugin, reference) { return card.id; }
         let card = inner.store.take_item(plugin, &json!({"kind":kind,"ref":reference,"title":""}), now()).unwrap_or_default();
         inner.dirty = true;
         card

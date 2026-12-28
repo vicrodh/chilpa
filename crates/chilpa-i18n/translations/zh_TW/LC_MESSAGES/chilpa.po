@@ -6379,6 +6379,9 @@ msgstr "無"
 msgid "None of these"
 msgstr "皆不符合"
 
+msgid "None of these tracks is a file on this computer, so there is nothing to write. An XSPF or JSON file keeps them by name."
+msgstr "這些曲目都不是這台電腦上的檔案，因此沒有可寫入的內容。XSPF 或 JSON 檔案會以名稱保留它們。"
+
 msgid "Normalization"
 msgstr "響度標準化"
 

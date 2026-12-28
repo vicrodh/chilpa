@@ -5,6 +5,7 @@
 use crate::model::ItemRef;
 use crate::refs::{Found, Why};
 use rand::seq::SliceRandom;
+use std::collections::HashMap;
 
 /// An item of a mixtape, with what the library found of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,6 +23,8 @@ pub struct Step {
 pub struct Run {
     /// In the order they play. One still to be answered is a `Found::Ask`.
     steps: Vec<Step>,
+    /// Where each thing to be asked for is, in the order of the steps.
+    places: HashMap<ItemRef, Vec<usize>>,
     /// The step `head` gave.
     head: Option<usize>,
     /// `rest` was given.
@@ -29,7 +32,13 @@ pub struct Run {
 }
 
 impl Run {
-    pub fn new(steps: Vec<Step>) -> Self { Self { steps, head: None, over: false } }
+    pub fn new(steps: Vec<Step>) -> Self {
+        let mut places = HashMap::<ItemRef, Vec<usize>>::new();
+        for (at, step) in steps.iter().enumerate() {
+            if let Found::Ask(target) = &step.found { places.entry(target.clone()).or_default().push(at); }
+        }
+        Self { steps, places, head: None, over: false }
+    }
 
     /// The items in another order. The tracks of each stay together and in
     /// theirs.
@@ -66,10 +75,10 @@ impl Run {
     /// keep something twice, and it is asked for once.
     pub fn settle_alike(&mut self, at: usize, answer: Result<Vec<String>, Why>) {
         let Some(Step { found: Found::Ask(target), .. }) = self.steps.get(at) else { return };
-        let target = target.clone();
-        for step in &mut self.steps {
-            if matches!(&step.found, Found::Ask(other) if *other == target) { step.found = Found::of(answer.clone()); }
-        }
+        let mut places = self.places.remove(target).unwrap_or_default();
+        let last = places.pop();
+        for at in places { self.settle(at, answer.clone()); }
+        if let Some(last) = last { self.settle(last, answer); }
     }
 
     /// The tracks of the first item that has any, once everything before it

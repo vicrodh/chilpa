@@ -8,6 +8,8 @@ mod chosen;
 mod covers;
 #[path = "mixtapes/export.rs"]
 mod export;
+#[path = "mixtapes/given_up.rs"]
+mod given_up;
 #[path = "mixtapes/offer.rs"]
 mod offer;
 #[path = "support/collections.rs"]
@@ -394,6 +396,8 @@ fn left_and_come_back_to(world: &mut World, track: &str) -> u64 {
         world.until(|api| api.now_playing().playing && api.now_playing().path == path);
         world.api.set_paused(true);
     }
+    // What is missing in it is asked for again at the next tick.
+    world.turn();
     other
 }
 
@@ -839,7 +843,7 @@ fn a_smart_playlist_and_a_track_of_a_source_are_known_without_asking() {
         let mut gone = smart.clone();
         gone.target.reference = "99".into();
         let id = world.collection(&[smart, gone, streamed(Kind::Track, "track:7")]);
-        let found: Vec<Found> = world.api.reader().unwrap().mixtape_steps(id, &[]).into_iter().map(|step| step.found).collect();
+        let found: Vec<Found> = world.api.reader().unwrap().mixtape_steps(id, &[]).unwrap().into_iter().map(|step| step.found).collect();
         let entry = chilpa_models::RemoteEntry::new(chilpa_models::SourceId::new("plugin", support::SOURCE), "track:7").to_entry();
         assert_eq!(found, [Found::Tracks(vec![world.path("one")]), Found::Missing(chilpa_mixtapes::Why::Gone), Found::Tracks(vec![entry])]);
     });
@@ -849,7 +853,7 @@ fn a_smart_playlist_and_a_track_of_a_source_are_known_without_asking() {
 fn nothing_happens_while_it_is_off() {
     isolated("nothing_happens_while_it_is_off", false, |mut world| {
         let id = world.collection(&[world.track("one", "Ana", 60.0)]);
-        assert!(world.api.reader().unwrap().mixtape_steps(id, &[]).is_empty(), "nothing is read");
+        assert!(world.api.reader().unwrap().mixtape_steps(id, &[]).unwrap().is_empty(), "nothing is read");
         for action in ["play", "shuffle", "queue", "next", "later"] {
             let steps = vec![Step { title: "one".into(), found: Found::Tracks(vec![world.path("one")]) }];
             let post = world.post();
@@ -1184,7 +1188,7 @@ fn off_answers_nothing() {
 
 /// Opens a mix of a collection that has something to wait for.
 fn mix(world: &mut World, id: i64) -> u64 {
-    let (steps, post) = (world.api.reader().unwrap().mixtape_steps(id, &[]), world.post());
+    let (steps, post) = (world.api.reader().unwrap().mixtape_steps(id, &[]).unwrap(), world.post());
     let ticket = world.api.mixtape_mix(id, steps, post);
     assert!(world.api.queue_busy() && world.api.mix_answer().is_empty());
     ticket
@@ -1192,7 +1196,7 @@ fn mix(world: &mut World, id: i64) -> u64 {
 
 /// Opens one, and tells what the window reads when it is counted.
 fn counted(world: &mut World, id: i64) -> (u64, Value) {
-    let (steps, post) = (world.api.reader().unwrap().mixtape_steps(id, &[]), world.post());
+    let (steps, post) = (world.api.reader().unwrap().mixtape_steps(id, &[]).unwrap(), world.post());
     let ticket = world.api.mixtape_mix(id, steps, post);
     let before = world.answers;
     let limit = std::time::Instant::now() + Duration::from_secs(20);
@@ -1302,7 +1306,7 @@ fn an_older_mix_is_heard_of_after_a_newer_one_was_counted() {
         let id = world.collection(&files(&world, "n", 3));
         let (jobs, came) = std::sync::mpsc::channel::<Job>();
         let open = |world: &mut World, id: i64| {
-            let (steps, jobs) = (world.api.reader().unwrap().mixtape_steps(id, &[]), jobs.clone());
+            let (steps, jobs) = (world.api.reader().unwrap().mixtape_steps(id, &[]).unwrap(), jobs.clone());
             world.api.mixtape_mix(id, steps, std::sync::Arc::new(move |job| jobs.send(job).unwrap()))
         };
         let older = open(&mut world, late);

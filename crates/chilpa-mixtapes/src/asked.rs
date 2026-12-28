@@ -1,12 +1,13 @@
-//! What a collection asks others for while it is used, mixed or written to
-//! a file, who takes the answers, and how long they are wanted.
+//! What a collection asks others for while it is mixed or written to a file,
+//! who takes the answers, and how long they are wanted. `using` does it for
+//! one that is played or queued.
 
 use crate::export::{Export, Resolved};
 use crate::mixes::{Mixer, Mixes};
 use crate::model::ItemRef;
-use crate::play::{Action, Playing};
 use crate::refs::Why;
 use crate::run::Step;
+use crate::using::UnderWay;
 use std::sync::{Arc, Mutex, Weak};
 
 /// Goes back to the thread of whoever holds the queue, `H`. It never runs
@@ -27,10 +28,9 @@ pub trait Asker: Mixer + Sized + 'static {
     fn busy(&self) -> Self::Busy;
     /// Does this as if it had been pressed on that page.
     fn from_page<T>(&mut self, page: Self::Page, act: impl FnOnce(&mut Self) -> T) -> T;
-    /// The random mix the window has open.
-    fn open_mix(&mut self) -> &mut OpenMix<Self>;
-    /// Asks for these. With `wanted`, only while somebody holds that.
-    fn ask(&mut self, asks: Vec<(usize, ItemRef)>, asked: Asked<Self>, wanted: Option<Weak<()>>);
+    fn under_way(&mut self) -> &mut UnderWay<Self>;
+    /// Asks for these, for as long as somebody holds `wanted`.
+    fn ask(&mut self, asks: Vec<(usize, ItemRef)>, asked: Asked<Self>, wanted: Weak<()>);
 }
 
 type Answered<H> = Box<dyn FnOnce(&mut H, Vec<(usize, Answer)>) + Send>;
@@ -45,7 +45,7 @@ pub struct Asked<H: 'static> {
 }
 
 impl<H> Asked<H> {
-    fn new(asks: &[(usize, ItemRef)], post: &Post<H>, to: Answered<H>) -> Self {
+    pub(crate) fn new(asks: &[(usize, ItemRef)], post: &Post<H>, to: Answered<H>) -> Self {
         Self { places: asks.iter().map(|(at, _)| *at).collect(), to: Some(to), post: post.clone() }
     }
 
@@ -60,38 +60,6 @@ impl<H> Drop for Asked<H> {
     fn drop(&mut self) {
         let left = std::mem::take(&mut self.places);
         if !left.is_empty() { self.answer(left.into_iter().map(|at| (at, Err(Why::TimedOut))).collect()); }
-    }
-}
-
-/// A use of a collection while its items are asked for. The busy cursor goes
-/// with it.
-struct InUse<H: Asker> {
-    playing: Playing,
-    page: H::Page,
-    _busy: H::Busy,
-}
-
-impl<H: Asker> InUse<H> {
-    fn answered(using: &Mutex<Option<Self>>, answers: Vec<(usize, Answer)>, host: &mut H) {
-        let mut using = using.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(Self { playing, page, .. }) = using.as_mut() else { return };
-        host.from_page(page.clone(), |host| playing.answered(answers, host));
-        if playing.over() { *using = None; }
-    }
-}
-
-/// Puts these items of a collection where `action` says. What is known goes
-/// in now, and the rest comes through `post`.
-pub fn use_items<H: Asker>(host: &mut H, mixtape: i64, name: String, action: Action, steps: Vec<Step>, post: &Post<H>) {
-    let page = host.page_of(mixtape);
-    let busy = host.busy();
-    let (playing, questions) = host.from_page(page.clone(), |host| Playing::begin(mixtape, name, action, steps, &mut rand::rng(), host));
-    if playing.over() { return; }
-    let using = Arc::new(Mutex::new(Some(InUse { playing, page, _busy: busy })));
-    for asks in questions {
-        let using = using.clone();
-        let asked = Asked::new(&asks, post, Box::new(move |host, answers| InUse::answered(&using, answers, host)));
-        host.ask(asks, asked, None);
     }
 }
 
@@ -136,7 +104,7 @@ pub fn resolve<H: Asker>(host: &mut H, steps: Vec<Step>, post: &Post<H>, ready: 
     for asks in questions {
         let exporting = exporting.clone();
         let asked = Asked::new(&asks, post, Box::new(move |host, answers| Exporting::answered(&exporting, answers, host)));
-        host.ask(asks, asked, Some(wanted.clone()));
+        host.ask(asks, asked, wanted.clone());
     }
     holder
 }
@@ -162,18 +130,18 @@ impl<H: Asker> OpenMix<H> {
     pub fn open(host: &mut H, mixtape: i64, steps: Vec<Step>, post: &Post<H>) -> u64 {
         let page = host.page_of(mixtape);
         let busy = host.busy();
-        let mix = host.open_mix();
+        let mix = &mut host.under_way().mix;
         mix.page = Some(page);
         mix.counting = Some((Arc::new(()), busy));
         let (ticket, questions) = Self::with(host, |mixes, host| mixes.open(mixtape, steps, &mut rand::rng(), host));
-        let Some(wanted) = host.open_mix().counting.as_ref().map(|(wanted, _)| Arc::downgrade(wanted)) else {
+        let Some(wanted) = host.under_way().mix.counting.as_ref().map(|(wanted, _)| Arc::downgrade(wanted)) else {
             // All of it was known, and the window hears of it the same way.
             post(Box::new(|_| {}));
             return ticket;
         };
         for asks in questions {
             let asked = Asked::new(&asks, post, Box::new(move |host, answers| Self::with(host, |mixes, host| mixes.answered(ticket, answers, &mut rand::rng(), host))));
-            host.ask(asks, asked, Some(wanted.clone()));
+            host.ask(asks, asked, wanted.clone());
         }
         ticket
     }
@@ -183,7 +151,7 @@ impl<H: Asker> OpenMix<H> {
 
     /// Plays so many of its songs and ends it: see `Mixes::play`.
     pub fn play(host: &mut H, ticket: u64, size: usize) -> usize {
-        let Some(page) = host.open_mix().page.clone() else { return 0 };
+        let Some(page) = host.under_way().mix.page.clone() else { return 0 };
         host.from_page(page, |host| Self::with(host, |mixes, host| mixes.play(ticket, size, &mut rand::rng(), host)))
     }
 
@@ -192,9 +160,9 @@ impl<H: Asker> OpenMix<H> {
 
     /// Once nothing is counted any more, nobody wants what was asked for.
     fn with<T>(host: &mut H, act: impl FnOnce(&mut Mixes, &mut H) -> T) -> T {
-        let mut mixes = std::mem::take(&mut host.open_mix().mixes);
+        let mut mixes = std::mem::take(&mut host.under_way().mix.mixes);
         let done = act(&mut mixes, host);
-        let mix = host.open_mix();
+        let mix = &mut host.under_way().mix;
         if !mixes.counting() { mix.counting = None; }
         mix.mixes = mixes;
         done
@@ -202,4 +170,4 @@ impl<H: Asker> OpenMix<H> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

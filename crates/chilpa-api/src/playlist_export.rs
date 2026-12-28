@@ -116,6 +116,9 @@ pub(crate) fn write_rows(lib: Option<&chilpa_library::Library>, (name, descripti
         }
         Format::M3u | Format::M3u8 => m3u8(&name, &lines, path.parent().unwrap_or(Path::new("."))),
     };
+    if left_out > 0 && left_out == rows.len() {
+        return Exported { error: chilpa_i18n::t("None of these tracks is a file on this computer, so there is nothing to write. An XSPF or JSON file keeps them by name."), ..Default::default() };
+    }
     match write_whole(&path, &text) {
         Ok(()) => Exported { written: rows.len() - left_out, left_out, error: String::new() },
         Err(error) => Exported { error: chilpa_i18n::t_args("the list could not be saved: {}", &[&error.to_string()]), ..Default::default() },

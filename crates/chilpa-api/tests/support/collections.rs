@@ -145,7 +145,7 @@ impl World {
 
     /// Uses it as the window does, or only these items of it.
     pub fn use_it(&mut self, id: i64, items: &[i64], action: &str) {
-        let steps = self.api.reader().unwrap().mixtape_steps(id, items);
+        let steps = self.api.reader().unwrap().mixtape_steps(id, items).unwrap();
         self.api.use_mixtape(id, action, steps, self.post.clone());
     }
 

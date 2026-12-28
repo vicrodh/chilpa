@@ -118,6 +118,13 @@ impl Chilpa {
         }
         Some(b)
     }
+    /// Whether the queue of that line (`Identity::line`) is in front, is one
+    /// of the others, or comes back if the last change to them is undone. The
+    /// buffer of the one in front may still have the line of another.
+    pub(crate) fn keeps_queue(&self, line: u64) -> bool {
+        let undone = self.listen.undo.iter().flat_map(|undo| &undo.originals).map(|(_, b)| b);
+        self.rows.line == line || self.listen.buffers.iter().filter(|b| b.id != self.listen.active).chain(undone).any(|b| b.line == line)
+    }
     fn capture_buffer(&mut self) {
         if let Some(b) = self.buffer_snapshot(self.listen.active) { self.store_buffer(b); }
     }

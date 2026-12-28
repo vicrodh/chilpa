@@ -608,6 +608,17 @@ impl Catalog {
         self.changed();
     }
 
+    /// Forgets why the tracks of these could not be read, for whoever wants
+    /// them now. It asks for nothing.
+    pub(crate) fn forget_failures(&self, ids: &[i64]) {
+        let mut inner = self.lock();
+        for id in ids {
+            if inner.store.cards.get(id).is_some_and(|card| card.tracks.is_none()) {
+                inner.card_errors.remove(id); inner.card_retry_at.remove(id);
+            }
+        }
+    }
+
     /// Reorders a source playlist's cached tracks before a 0-based slot in the
     /// list as it stood before the move, and keeps the order it replaced for
     /// `settle_card_reorder`. Returns false when nothing moves.
@@ -960,8 +971,9 @@ impl Catalog {
         }
         if deferred.paths_ready.is_some() { self.request_album_tracks(&mut inner, &deferred.albums); }
         // An action asked for twice is done once. Who asked for the tracks
-        // themselves is answered each time, whoever else asked for the same.
-        inner.deferred.retain(|d| d.paths_ready.is_some() || d.act != deferred.act || d.albums != deferred.albums);
+        // while they are wanted is answered each time, whoever else asked for
+        // the same.
+        inner.deferred.retain(|d| d.wanted.is_some() || deferred.wanted.is_some() || d.act != deferred.act || d.albums != deferred.albums);
         inner.deferred.push(deferred);
         inner.residency.changed();
         self.wake.notify_one();
@@ -1446,6 +1458,24 @@ mod retry_tests {
         (ready.pop().unwrap().paths_ready.unwrap())(catalog.playable_album_paths(&[-1]));
         assert_eq!(answered.try_recv(), Ok(1));
         assert!(!catalog.actions_pending());
+    }
+
+    /// The same records asked for twice are one action done once. A collection
+    /// is answered each time, and neither takes the place of the other.
+    #[test]
+    fn a_bulk_action_pressed_twice_is_done_once() {
+        let catalog = Catalog::new();
+        catalog.lock().store.cards.insert(-1, store::Card { id: -1, ..Default::default() });
+        let wanted = Arc::new(());
+        let press = |held: Option<&Arc<()>>| {
+            let (said, heard) = std::sync::mpsc::channel();
+            catalog.with_album_paths_while(held.map(Arc::downgrade), vec![-1], Box::new(move |_| said.send(()).unwrap()));
+            heard
+        };
+        let presses = [press(None), press(Some(&wanted)), press(Some(&wanted)), press(None)];
+        catalog.lock().store.cards.get_mut(&-1).unwrap().tracks = Some(Vec::new());
+        for deferred in catalog.ready().0 { (deferred.paths_ready.unwrap())(AlbumPaths::new()); }
+        assert_eq!(presses.map(|heard| heard.try_recv().is_ok()), [false, true, true, true]);
     }
 
     #[test]
