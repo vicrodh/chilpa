@@ -3288,6 +3288,9 @@ msgstr "Download track"
 msgid "Downloaded"
 msgstr "Downloaded"
 
+msgid "Downloading Moods"
+msgstr ""
+
 msgid "Downloading episodes…"
 msgstr ""
 
@@ -3295,6 +3298,9 @@ msgid "Downloading for offline listening"
 msgstr ""
 
 msgid "Downloading from your servers…"
+msgstr ""
+
+msgid "Downloading the listening models"
 msgstr ""
 
 msgid "Downloading the verified installer…"
@@ -3714,6 +3720,9 @@ msgstr ""
 msgid "Fantasia"
 msgstr ""
 
+msgid "Faster"
+msgstr ""
+
 msgid "Fastest first"
 msgstr ""
 
@@ -4013,6 +4022,9 @@ msgstr ""
 msgid "Free"
 msgstr ""
 
+msgid "Frees about {}. Your playlists and tags stay."
+msgstr ""
+
 msgid "French"
 msgstr ""
 
@@ -4150,6 +4162,9 @@ msgstr "Get started"
 
 msgid "Getting started"
 msgstr "Getting started"
+
+msgid "Getting your music ready…"
+msgstr ""
 
 msgid "Gigue"
 msgstr ""
@@ -4937,6 +4952,9 @@ msgstr ""
 msgid "It understood: {}"
 msgstr ""
 
+msgid "It was still listening. Try again in a moment."
+msgstr ""
+
 msgid "Italian"
 msgstr ""
 
@@ -5325,6 +5343,12 @@ msgid "Listening stats"
 msgstr ""
 
 msgid "Listening time"
+msgstr ""
+
+msgid "Listening to the rest of your library"
+msgstr ""
+
+msgid "Listening to what you've played"
 msgstr ""
 
 msgid "Listening to your library"
@@ -5813,7 +5837,19 @@ msgstr ""
 msgid "Moods can suggest tags by how your music sounds."
 msgstr ""
 
+msgid "Moods couldn't do that."
+msgstr ""
+
+msgid "Moods needs a connection for its first download."
+msgstr ""
+
 msgid "Moods settings"
+msgstr ""
+
+msgid "Moods stopped."
+msgstr ""
+
+msgid "Moods works with music files on this computer."
 msgstr ""
 
 msgid "More"
@@ -6500,6 +6536,9 @@ msgstr ""
 msgid "Not answering"
 msgstr ""
 
+msgid "Not available on this system yet"
+msgstr ""
+
 msgid "Not checked"
 msgstr ""
 
@@ -6761,6 +6800,9 @@ msgstr "Offline folder for this server"
 msgid "Offline mode"
 msgstr ""
 
+msgid "Offline mode is on."
+msgstr ""
+
 msgid "Offline music"
 msgstr "Offline music"
 
@@ -6846,6 +6888,9 @@ msgid "Only tracks of the library can go in a playlist."
 msgstr "Only tracks of the library can go in a playlist."
 
 msgid "Only what I don't have yet"
+msgstr ""
+
+msgid "Only what I've played"
 msgstr ""
 
 msgid "Only with exclusive mode on."
@@ -7229,6 +7274,9 @@ msgstr ""
 msgid "Paused"
 msgstr ""
 
+msgid "Paused. What is ready keeps working."
+msgstr ""
+
 msgid "Peak"
 msgstr ""
 
@@ -7443,6 +7491,9 @@ msgid "Played"
 msgstr ""
 
 msgid "Played 10 times or more"
+msgstr ""
+
+msgid "Played first, then everything"
 msgstr ""
 
 msgid "Played in the last 7 days"
@@ -7846,6 +7897,9 @@ msgstr ""
 msgid "Quick view"
 msgstr ""
 
+msgid "Quiet"
+msgstr ""
+
 msgid "Quiet uses one core. Faster uses up to four and finishes sooner."
 msgstr ""
 
@@ -8012,6 +8066,9 @@ msgid "Reads tempo, musical key and loudness in the background. AutoMix appears 
 msgstr ""
 
 msgid "Ready for local PCM playback"
+msgstr ""
+
+msgid "Ready for the {} tracks you've played. The other {} join in the background."
 msgstr ""
 
 msgid "Ready to add it"
@@ -8332,6 +8389,9 @@ msgid "Removing offline copy"
 msgstr ""
 
 msgid "Removing saved profile…"
+msgstr ""
+
+msgid "Removing what Moods learned…"
 msgstr ""
 
 msgid "Removing {}"
@@ -9985,6 +10045,9 @@ msgstr ""
 msgid "The Mood models could not be downloaded: {}"
 msgstr ""
 
+msgid "The Mood plugin is off or was removed. Your mixes still play."
+msgstr ""
+
 msgid "The Mood plugin keeps changing its model. Analyze again later."
 msgstr ""
 
@@ -10136,6 +10199,9 @@ msgid "The disc proposal was cancelled."
 msgstr ""
 
 msgid "The discs were saved, but they could not be joined into one album."
+msgstr ""
+
+msgid "The download didn't finish."
 msgstr ""
 
 msgid "The download is incomplete. Try again."
@@ -11531,6 +11597,9 @@ msgstr ""
 msgid "Turn entries on or off and change their order. At least one stays on."
 msgstr "Turn entries on or off and change their order. At least one stays on."
 
+msgid "Turn it back on"
+msgstr ""
+
 msgid "Turn on"
 msgstr ""
 
@@ -12311,6 +12380,9 @@ msgstr ""
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
 msgstr ""
 
+msgid "You can play these now. They grow as more tracks are ready."
+msgstr ""
+
 msgid "You can save at most 64 device storage profiles."
 msgstr "You can save at most 64 device storage profiles."
 
@@ -12510,6 +12582,12 @@ msgid "a year or a rating is a number"
 msgstr ""
 
 msgid "about"
+msgstr ""
+
+msgid "about {} h left"
+msgstr ""
+
+msgid "about {} min left"
 msgstr ""
 
 msgid "add a command you trigger"
@@ -12938,6 +13016,9 @@ msgid "last {} day"
 msgid_plural "last {} days"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "less than a minute left"
+msgstr ""
 
 msgid "let this plugin handle its own sign-in secrets, encrypted on disk and separate from other plugins"
 msgstr ""
@@ -14589,6 +14670,9 @@ msgstr ""
 msgid "{} of {} tracks match this release"
 msgstr ""
 
+msgid "{} of {} tracks ready"
+msgstr ""
+
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
 msgstr ""
 
@@ -14750,6 +14834,11 @@ msgid_plural "{} tracks"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} track cannot be reached now. Moods goes on when it is."
+msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} track from Moods"
 msgid_plural "{} tracks from Moods"
 msgstr[0] ""
@@ -14772,6 +14861,11 @@ msgstr[1] ""
 
 msgid "{} track of its playlists is not in your library and was left out."
 msgid_plural "{} tracks of its playlists are not in your library and were left out."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} track on servers isn't included."
+msgid_plural "{} tracks on servers aren't included."
 msgstr[0] ""
 msgstr[1] ""
 

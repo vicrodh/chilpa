@@ -6,7 +6,6 @@
 use crate::prefs::{flag, Speed, Tracks, ON, SPEED, SUGGEST_TAGS, TRACKS};
 use crate::run::Moods;
 use crate::words::{self, Row};
-use chilpa_i18n::{t, t_args};
 
 /// How it goes, and its button.
 pub const PROGRESS: &str = "moods.progress";
@@ -77,7 +76,7 @@ impl Moods {
             FORGET => {
                 self.look();
                 let bytes = self.bytes().unwrap_or(0);
-                Row { hidden: bytes == 0, action: t("Remove…"), description: t_args("Frees about {}. Your playlists and tags stay.", &[&words::size(bytes)]), ..Row::default() }
+                Row { hidden: bytes == 0, action: chilpa_i18n::t("Remove…"), description: chilpa_i18n::t_args("Frees about {}. Your playlists and tags stay.", &[&words::size(bytes)]), ..Row::default() }
             }
             // Its value is for whoever has the queue to say.
             INFINITE => choice("", Vec::new()),
@@ -88,7 +87,7 @@ impl Moods {
     /// Another value for the row of that key, or why it could not be kept.
     /// `None` when it is not one of these.
     pub fn choose(&mut self, key: &str, value: &str) -> Option<Result<(), String>> {
-        let unknown = || Err(t("That change couldn't be saved."));
+        let unknown = || Err(chilpa_i18n::t("That change couldn't be saved."));
         Some(match key {
             ON => {
                 self.act(if value == "true" { "ask" } else { "off" });

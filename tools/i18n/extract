@@ -31,6 +31,9 @@ SEP = r"\s*,\s*"
 # the facade. Both have to be found, so the call is matched by `::` or `.`.
 CALL = r"(?:\.|::)"
 
+# Importing them hides every text they ask for from the calls below.
+BARE = re.compile(r"\buse chilpa_i18n::(?:\{[^}]*\b(?:t|t_args|tn|tf|mark)\b|(?:t|t_args|tn|tf|mark)\b)")
+
 # Singular calls: one msgid.
 ONE = [
     re.compile(r"\bI18n\.tr\(\s*" + LIT, re.DOTALL),
@@ -57,6 +60,8 @@ def found():
         if "/target/" in f.as_posix():
             continue
         src = f.read_text()
+        if f.suffix == ".rs" and "/tests/" not in f.as_posix() and BARE.search(src):
+            sys.exit(f"{f.relative_to(ROOT)}: call chilpa_i18n::t(...) by its path; a bare t(...) is not found here")
         for rx in TWO:
             for m in rx.finditer(src):
                 out[unescape(m.group(1))] = unescape(m.group(2))

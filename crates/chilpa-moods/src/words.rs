@@ -4,7 +4,6 @@
 use crate::face::Face;
 use crate::prefs::{Speed, Tracks};
 use crate::setup::Why;
-use chilpa_i18n::{t, t_args, tf};
 use chilpa_sonic::Standing;
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -51,9 +50,9 @@ fn left(time: Option<Duration>) -> String {
     let Some(time) = time else { return String::new() };
     let minutes = time.as_secs().div_ceil(60);
     match minutes {
-        0 | 1 => t("less than a minute left"),
-        2..=90 => t_args("about {} min left", &[&minutes.to_string()]),
-        _ => t_args("about {} h left", &[&(minutes as f64 / 60.0).round().to_string()]),
+        0 | 1 => chilpa_i18n::t("less than a minute left"),
+        2..=90 => chilpa_i18n::t_args("about {} min left", &[&minutes.to_string()]),
+        _ => chilpa_i18n::t_args("about {} h left", &[&(minutes as f64 / 60.0).round().to_string()]),
     }
 }
 
@@ -66,28 +65,28 @@ pub fn size(bytes: u64) -> String {
 fn on_servers(standing: &Standing) -> String {
     match standing.on_servers {
         0 => String::new(),
-        tracks => tf("{} track on servers isn't included.", "{} tracks on servers aren't included.", tracks as i64, &[&tracks.to_string()]),
+        tracks => chilpa_i18n::tf("{} track on servers isn't included.", "{} tracks on servers aren't included.", tracks as i64, &[&tracks.to_string()]),
     }
 }
 
 fn label(face: &Face, action: &str) -> String {
     match (action, face) {
-        ("ask", Face::Off { .. }) => t("Turn on Moods"),
-        ("ask", Face::Missing) => t("Turn it back on"),
-        ("pause", _) => t("Pause"),
-        ("resume", Face::Paused) => t("Resume"),
-        ("accept", _) => t("Turn on"),
-        ("decline", _) => t("Not now"),
-        ("cancel", _) => t("Cancel"),
-        _ => t("Try again"),
+        ("ask", Face::Off { .. }) => chilpa_i18n::t("Turn on Moods"),
+        ("ask", Face::Missing) => chilpa_i18n::t("Turn it back on"),
+        ("pause", _) => chilpa_i18n::t("Pause"),
+        ("resume", Face::Paused) => chilpa_i18n::t("Resume"),
+        ("accept", _) => chilpa_i18n::t("Turn on"),
+        ("decline", _) => chilpa_i18n::t("Not now"),
+        ("cancel", _) => chilpa_i18n::t("Cancel"),
+        _ => chilpa_i18n::t("Try again"),
     }
 }
 
 fn wrong(why: Why) -> String {
     match why {
-        Why::Details | Why::Package | Why::Models => t("The download didn't finish."),
-        Why::Plugin | Why::Listening => t("Moods stopped."),
-        Why::Saving => t("That change couldn't be saved."),
+        Why::Details | Why::Package | Why::Models => chilpa_i18n::t("The download didn't finish."),
+        Why::Plugin | Why::Listening => chilpa_i18n::t("Moods stopped."),
+        Why::Saving => chilpa_i18n::t("That change couldn't be saved."),
     }
 }
 
@@ -95,28 +94,28 @@ fn wrong(why: Why) -> String {
 pub fn line(face: &Face, standing: Option<&Standing>, forgetting: bool, trouble: &str) -> Line {
     let say = |title: String, detail: String| Line { title, detail, ..Line::default() };
     if forgetting {
-        return say(t("Removing what Moods learned…"), String::new());
+        return say(chilpa_i18n::t("Removing what Moods learned…"), String::new());
     }
     let mut line = match face {
-        Face::Off { unsaved: true } => Line { failed: true, ..say(t("That change couldn't be saved."), String::new()) },
+        Face::Off { unsaved: true } => Line { failed: true, ..say(chilpa_i18n::t("That change couldn't be saved."), String::new()) },
         Face::Off { unsaved: false } | Face::Finished => Line::default(),
-        Face::Unavailable { detail } => say(t("Not available on this system yet"), detail.clone()),
-        Face::Offline => say(t("Moods needs a connection for its first download."), t("Offline mode is on.")),
+        Face::Unavailable { detail } => say(chilpa_i18n::t("Not available on this system yet"), detail.clone()),
+        Face::Offline => say(chilpa_i18n::t("Moods needs a connection for its first download."), chilpa_i18n::t("Offline mode is on.")),
         Face::Confirming(_) => Line::default(),
-        Face::Installing { share } => Line { share: share.map(f64::from), ..say(t("Downloading Moods"), String::new()) },
-        Face::Models { share } => Line { share: share.map(f64::from), ..say(t("Downloading the listening models"), String::new()) },
-        Face::Preparing { .. } => say(t("Getting your music ready…"), String::new()),
+        Face::Installing { share } => Line { share: share.map(f64::from), ..say(chilpa_i18n::t("Downloading Moods"), String::new()) },
+        Face::Models { share } => Line { share: share.map(f64::from), ..say(chilpa_i18n::t("Downloading the listening models"), String::new()) },
+        Face::Preparing { .. } => say(chilpa_i18n::t("Getting your music ready…"), String::new()),
         Face::Hearing { played, left: time } => hearing(standing, *played, *time),
         Face::Away { away } => say(
-            tf("{} track cannot be reached now. Moods goes on when it is.", "{} tracks cannot be reached now. Moods goes on when they are.", *away as i64, &[&away.to_string()]),
+            chilpa_i18n::tf("{} track cannot be reached now. Moods goes on when it is.", "{} tracks cannot be reached now. Moods goes on when they are.", *away as i64, &[&away.to_string()]),
             String::new()),
-        Face::Paused => say(t("Paused. What is ready keeps working."), String::new()),
-        Face::Empty => say(t("Moods works with music files on this computer."), standing.map(on_servers).unwrap_or_default()),
+        Face::Paused => say(chilpa_i18n::t("Paused. What is ready keeps working."), String::new()),
+        Face::Empty => say(chilpa_i18n::t("Moods works with music files on this computer."), standing.map(on_servers).unwrap_or_default()),
         Face::Stopped { why, detail } => Line { failed: true, ..say(wrong(*why), detail.clone()) },
-        Face::Missing => say(t("The Mood plugin is off or was removed. Your mixes still play."), String::new()),
+        Face::Missing => say(chilpa_i18n::t("The Mood plugin is off or was removed. Your mixes still play."), String::new()),
     };
     if !trouble.is_empty() {
-        line = Line { failed: true, ..say(t("Moods couldn't do that."), if trouble == "busy" { t("It was still listening. Try again in a moment.") } else { trouble.into() }) };
+        line = Line { failed: true, ..say(chilpa_i18n::t("Moods couldn't do that."), if trouble == "busy" { chilpa_i18n::t("It was still listening. Try again in a moment.") } else { trouble.into() }) };
     }
     if !matches!(face, Face::Confirming(_)) {
         line.buttons = face.actions().iter().map(|action| (*action, label(face, action))).collect();
@@ -127,29 +126,29 @@ pub fn line(face: &Face, standing: Option<&Standing>, forgetting: bool, trouble:
 /// First what was played, which is what the first mixes are made of, and then
 /// the rest, which nobody has to wait for.
 fn hearing(standing: Option<&Standing>, played: bool, time: Option<Duration>) -> Line {
-    let Some(standing) = standing else { return Line { title: t("Getting your music ready…"), ..Line::default() } };
-    let count = |done: usize, total: usize| t_args("{} of {}", &[&done.to_string(), &total.to_string()]);
+    let Some(standing) = standing else { return Line { title: chilpa_i18n::t("Getting your music ready…"), ..Line::default() } };
+    let count = |done: usize, total: usize| chilpa_i18n::t_args("{} of {}", &[&done.to_string(), &total.to_string()]);
     if played {
         return Line {
-            title: joined([t("Listening to what you've played"), count(standing.played_done, standing.played), left(time)]),
-            detail: t("You can play these now. They grow as more tracks are ready."),
+            title: joined([chilpa_i18n::t("Listening to what you've played"), count(standing.played_done, standing.played), left(time)]),
+            detail: chilpa_i18n::t("You can play these now. They grow as more tracks are ready."),
             share: share(standing.played_done, standing.played),
             ..Line::default()
         };
     }
     let detail = match standing.played {
-        0 => t("You can play these now. They grow as more tracks are ready."),
-        played => t_args("Ready for the {} tracks you've played. The other {} join in the background.",
+        0 => chilpa_i18n::t("You can play these now. They grow as more tracks are ready."),
+        played => chilpa_i18n::t_args("Ready for the {} tracks you've played. The other {} join in the background.",
             &[&played.to_string(), &standing.total.saturating_sub(played).to_string()]),
     };
-    Line { title: joined([t("Listening to the rest of your library"), left(time)]), detail, share: share(standing.done, standing.total), ..Line::default() }
+    Line { title: joined([chilpa_i18n::t("Listening to the rest of your library"), left(time)]), detail, share: share(standing.done, standing.total), ..Line::default() }
 }
 
 /// The row that says how it goes. Its button is the first thing that can be
 /// done about it.
 pub fn progress(line: &Line, face: &Face, standing: Option<&Standing>) -> Row {
     let ready = standing.filter(|standing| standing.total > 0)
-        .map(|standing| t_args("{} of {} tracks ready", &[&standing.done.to_string(), &standing.total.to_string()])).unwrap_or_default();
+        .map(|standing| chilpa_i18n::t_args("{} of {} tracks ready", &[&standing.done.to_string(), &standing.total.to_string()])).unwrap_or_default();
     let said = match face {
         Face::Hearing { left: time, .. } => left(*time),
         _ => line.title.clone(),
@@ -170,15 +169,15 @@ pub fn progress(line: &Line, face: &Face, standing: Option<&Standing>) -> Row {
 
 pub fn tracks() -> Vec<(&'static str, String)> {
     Tracks::ALL.into_iter().map(|tracks| (tracks.key(), match tracks {
-        Tracks::Everything => t("Played first, then everything"),
-        Tracks::Played => t("Only what I've played"),
+        Tracks::Everything => chilpa_i18n::t("Played first, then everything"),
+        Tracks::Played => chilpa_i18n::t("Only what I've played"),
     })).collect()
 }
 
 pub fn speeds() -> Vec<(&'static str, String)> {
     Speed::ALL.into_iter().map(|speed| (speed.key(), match speed {
-        Speed::Quiet => t("Quiet"),
-        Speed::Faster => t("Faster"),
+        Speed::Quiet => chilpa_i18n::t("Quiet"),
+        Speed::Faster => chilpa_i18n::t("Faster"),
     })).collect()
 }
 

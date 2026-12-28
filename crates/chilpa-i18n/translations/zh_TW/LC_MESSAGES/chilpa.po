@@ -139,7 +139,7 @@ msgid "5 hr"
 msgstr "5 小時"
 
 msgid "50 tracks each, from your own files"
-msgstr ""
+msgstr "各 50 首，取自你自己的檔案"
 
 msgid "72 hours"
 msgstr "72 小時"
@@ -293,7 +293,7 @@ msgid "A sync operation still uses this profile."
 msgstr "仍有同步操作正在使用此設定檔。"
 
 msgid "A tag is a word you put on tracks or albums, like “For driving”. Combine a few and you get a list that keeps itself up to date."
-msgstr ""
+msgstr "標籤是你加在曲目或專輯上的詞，例如「開車聽」。組合幾個標籤，就能得到一份自動保持更新的清單。"
 
 msgid "A to Z"
 msgstr "A 到 Z"
@@ -543,7 +543,7 @@ msgstr "加入於 {}"
 
 msgid "Added {} track"
 msgid_plural "Added {} tracks"
-msgstr[0] ""
+msgstr[0] "已加入 {} 首曲目"
 
 msgid "Adding storage…"
 msgstr "正在新增儲存空間…"
@@ -601,7 +601,7 @@ msgid "Album artists"
 msgstr "專輯演出者"
 
 msgid "Album composers"
-msgstr ""
+msgstr "專輯作曲者"
 
 msgid "Album contains"
 msgstr "專輯包含"
@@ -988,7 +988,7 @@ msgid "Arranger"
 msgstr "編曲者"
 
 msgid "Arrangers"
-msgstr ""
+msgstr "編曲者"
 
 msgid "Artist"
 msgstr "演出者"
@@ -1351,7 +1351,7 @@ msgid "Block"
 msgstr "封鎖"
 
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and what Moods learned stay available. Artist Network is hidden."
-msgstr ""
+msgstr "封鎖網路存取，包括外掛、線上封面、更新和 Scrobbling。本機播放、快取內容以及「心情」學到的資料仍可使用。演出者網路會隱藏。"
 
 msgid "Block this album"
 msgstr "封鎖這張專輯"
@@ -1823,10 +1823,10 @@ msgid "Chilpa is up to date."
 msgstr "Chilpa 已是最新版本。"
 
 msgid "Chilpa listens to your files and groups them by feel. It starts with the {} tracks you've played, so the first mixes are ready in minutes. The rest joins while you keep listening."
-msgstr ""
+msgstr "Chilpa 會聆聽你的檔案，依感覺分組。它會先從你播放過的 {} 首曲目開始，幾分鐘內就能準備好第一批混音。其餘曲目會在你繼續聆聽時加入。"
 
 msgid "Chilpa listens to your files and groups them by feel. The first mixes are ready in minutes."
-msgstr ""
+msgstr "Chilpa 會聆聽你的檔案，依感覺分組。幾分鐘內就能準備好第一批混音。"
 
 msgid "Chilpa lyrics API"
 msgstr "Chilpa 歌詞 API"
@@ -2432,7 +2432,7 @@ msgid "Composer not tagged"
 msgstr "未標記作曲者"
 
 msgid "Composer sort"
-msgstr ""
+msgstr "作曲者排序"
 
 msgid "Composers"
 msgstr "作曲者"
@@ -2663,7 +2663,7 @@ msgid "Couldn't load the test tracks"
 msgstr "無法載入測試曲目"
 
 msgid "Couldn't load your moods."
-msgstr ""
+msgstr "無法載入你的心情。"
 
 msgid "Count plays on the server"
 msgstr "在伺服器上計入播放次數"
@@ -2912,7 +2912,7 @@ msgid "Dark themes"
 msgstr "深色主題"
 
 msgid "Data"
-msgstr ""
+msgstr "資料"
 
 msgid "Date"
 msgstr "日期"
@@ -3248,7 +3248,7 @@ msgid "Don't group with other versions"
 msgstr "不要與其他版本分組"
 
 msgid "Don't show again"
-msgstr ""
+msgstr "不再顯示"
 
 msgid "Don't worry about the AI slop in the image, it won't happen again. But día de muertos is a special occasion in Mexico, and here we pay tribute to our late QBZ."
 msgstr "別擔心圖片中 AI 產生的粗劣內容，不會再發生了。不過亡靈節在墨西哥是個特別的節日，在此我們向已故的 QBZ 致敬。"
@@ -3284,13 +3284,16 @@ msgid "Download cancelled."
 msgstr "已取消下載。"
 
 msgid "Download its models from {}"
-msgstr ""
+msgstr "從 {} 下載其模型"
 
 msgid "Download track"
 msgstr "下載曲目"
 
 msgid "Downloaded"
 msgstr "已下載"
+
+msgid "Downloading Moods"
+msgstr "正在下載「心情」"
 
 msgid "Downloading episodes…"
 msgstr "正在下載單集…"
@@ -3300,6 +3303,9 @@ msgstr "正在下載以供離線聆聽"
 
 msgid "Downloading from your servers…"
 msgstr "正在從您的伺服器下載…"
+
+msgid "Downloading the listening models"
+msgstr "正在下載聆聽模型"
 
 msgid "Downloading the verified installer…"
 msgstr "正在下載已驗證的安裝程式…"
@@ -3718,6 +3724,9 @@ msgstr "扇形"
 msgid "Fantasia"
 msgstr "幻想曲"
 
+msgid "Faster"
+msgstr "較快"
+
 msgid "Fastest first"
 msgstr "最快優先"
 
@@ -3731,7 +3740,7 @@ msgid "Favorites"
 msgstr "我的最愛"
 
 msgid "Favorites and playlists go right after what you've played."
-msgstr ""
+msgstr "播放過的曲目之後，接著處理我的最愛和播放清單。"
 
 msgid "Favorites are not synced with it."
 msgstr "最愛項目未與其同步。"
@@ -3773,7 +3782,7 @@ msgid "Files were changed before this session stopped. {} file saves completed. 
 msgstr "此工作階段停止前已有部分檔案變更，已完成儲存 {} 個檔案。請重新開啟選取範圍以檢視剩餘項目。"
 
 msgid "Fill empty fields only"
-msgstr ""
+msgstr "僅填入空白欄位"
 
 msgid "Fill missing composers from MusicBrainz"
 msgstr "從 MusicBrainz 補全缺少的作曲者"
@@ -3791,7 +3800,7 @@ msgid "Filled with tracks that sound alike, on this computer"
 msgstr "已在這台電腦上以聽感相近的曲目補足"
 
 msgid "Fills the Moods page and the mixes that sound like a track. Everything runs on this computer."
-msgstr ""
+msgstr "供「心情」頁面和聽感類似某首曲目的混音使用。一切都在這台電腦上執行。"
 
 msgid "Filter"
 msgstr "篩選"
@@ -4016,6 +4025,9 @@ msgstr "四星或以上；rating:0 為無評分"
 msgid "Free"
 msgstr "可用"
 
+msgid "Frees about {}. Your playlists and tags stay."
+msgstr "可釋出約 {}。你的播放清單和標籤會保留。"
+
 msgid "French"
 msgstr "法文"
 
@@ -4053,7 +4065,7 @@ msgid "From that year on"
 msgstr "自該年份起"
 
 msgid "From {}"
-msgstr ""
+msgstr "來自 {}"
 
 msgid "From “{}” · {}"
 msgstr "來自「{}」 · {}"
@@ -4154,6 +4166,9 @@ msgstr "開始使用"
 msgid "Getting started"
 msgstr "新手入門"
 
+msgid "Getting your music ready…"
+msgstr "正在準備你的音樂…"
+
 msgid "Gigue"
 msgstr "吉格舞曲"
 
@@ -4188,13 +4203,13 @@ msgid "Go to artist"
 msgstr "前往演出者"
 
 msgid "Go to composer"
-msgstr ""
+msgstr "前往作曲者"
 
 msgid "Go to conductor"
-msgstr ""
+msgstr "前往指揮"
 
 msgid "Go to ensemble"
-msgstr ""
+msgstr "前往合奏團"
 
 msgid "Go to logs"
 msgstr "前往記錄"
@@ -4248,7 +4263,7 @@ msgid "Group box sets"
 msgstr "將套裝分組"
 
 msgid "Group my music by how it sounds"
-msgstr ""
+msgstr "依聽感為我的音樂分組"
 
 msgid "Group playlists by source"
 msgstr "依來源將播放清單分組"
@@ -4654,7 +4669,7 @@ msgid "Infinite play is on: more like the end of the queue comes in when it runs
 msgstr "無限播放已開啟：佇列快播完時，會加入與結尾相似的曲目"
 
 msgid "Infinite play turns on too. You can change it in Settings."
-msgstr ""
+msgstr "無限播放也會開啟。你可以在「設定」中變更。"
 
 msgid "Influences"
 msgstr "受其影響"
@@ -4894,7 +4909,7 @@ msgid "It does not answer now; try again when it is back"
 msgstr "目前無回應；請待其恢復後再試"
 
 msgid "It downloads its models. The plugin does not say how large they are."
-msgstr ""
+msgstr "它會下載其模型。外掛未說明模型大小。"
 
 msgid "It is no longer in the library."
 msgstr "音樂庫中已沒有此項目。"
@@ -4903,10 +4918,10 @@ msgid "It is not read, and saving leaves it out. Take it out and choose the fold
 msgstr "該內容未被讀取，且儲存時會予以排除。請將其移除並選擇存放你歌曲的資料夾。"
 
 msgid "It is one download, and you see its size first. Your music never leaves this computer."
-msgstr ""
+msgstr "只需下載一次，下載前會先顯示大小。你的音樂絕不會離開這台電腦。"
 
 msgid "It keeps the tracks that are here now."
-msgstr ""
+msgstr "保留目前在此的曲目。"
 
 msgid "It keeps the tracks the rules choose now, and the rules do not change it again."
 msgstr "會保留規則目前選出的曲目，之後規則不會再變更它。"
@@ -4926,13 +4941,16 @@ msgid_plural "It shows {} folders at its top. Next, open the one that holds your
 msgstr[0] "頂層顯示了 {} 個資料夾。接下來，請開啟存放你音樂的資料夾。"
 
 msgid "It takes the place of version {} of the plugin."
-msgstr ""
+msgstr "它會取代該外掛的版本 {}。"
 
 msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
 msgstr "它之前接受權杖。現在拒絕權杖的伺服器，可能是冒充您伺服器的另一台機器，在您不熟悉的網路上尤其如此。"
 
 msgid "It understood: {}"
 msgstr "理解為：{}"
+
+msgid "It was still listening. Try again in a moment."
+msgstr "剛才仍在聆聽中。請稍後再試。"
 
 msgid "Italian"
 msgstr "義大利文"
@@ -5022,7 +5040,7 @@ msgid "Keep all on the player"
 msgstr "全部保留在播放器上"
 
 msgid "Keep as tag"
-msgstr ""
+msgstr "保留為標籤"
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr "最多保留 64 組 DSP 輸出指派。"
@@ -5037,7 +5055,7 @@ msgid "Keep current values"
 msgstr "保留目前值"
 
 msgid "Keep its own files on this computer"
-msgstr ""
+msgstr "在這台電腦上保留其自身的檔案"
 
 msgid "Keep original queues"
 msgstr "保留原始佇列"
@@ -5067,7 +5085,7 @@ msgid "Keep {}"
 msgstr "保留 {} 首"
 
 msgid "Kept as the tag “{}”."
-msgstr ""
+msgstr "已保留為標籤「{}」。"
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "保留於 Chilpa 中，直到您加入第一首曲目後才會傳送至 {}"
@@ -5274,7 +5292,7 @@ msgid "Like cursor track"
 msgstr "喜愛游標所在曲目"
 
 msgid "Like {}"
-msgstr ""
+msgstr "類似 {}"
 
 msgid "Limit to"
 msgstr "上限"
@@ -5324,8 +5342,14 @@ msgstr "聆聽統計"
 msgid "Listening time"
 msgstr "聆聽時間"
 
+msgid "Listening to the rest of your library"
+msgstr "正在聆聽音樂庫的其餘部分"
+
+msgid "Listening to what you've played"
+msgstr "正在聆聽你播放過的曲目"
+
 msgid "Listening to your library"
-msgstr ""
+msgstr "正在聆聽你的音樂庫"
 
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "清單與播放使用每個檔案本身的標籤。關閉時，Chilpa 會繼續讀取已寫入的附屬檔案。"
@@ -5523,7 +5547,7 @@ msgid "Lyricist"
 msgstr "填詞者"
 
 msgid "Lyricists"
-msgstr ""
+msgstr "填詞者"
 
 msgid "Lyrics"
 msgstr "歌詞"
@@ -5805,13 +5829,25 @@ msgid "Mood was turned off or removed."
 msgstr "「心情」外掛已停用或移除。"
 
 msgid "Moods"
-msgstr ""
+msgstr "心情"
 
 msgid "Moods can suggest tags by how your music sounds."
-msgstr ""
+msgstr "「心情」可以依音樂的聽感建議標籤。"
+
+msgid "Moods couldn't do that."
+msgstr "「心情」無法執行該操作。"
+
+msgid "Moods needs a connection for its first download."
+msgstr "「心情」首次下載需要網路連線。"
 
 msgid "Moods settings"
-msgstr ""
+msgstr "心情設定"
+
+msgid "Moods stopped."
+msgstr "「心情」已停止。"
+
+msgid "Moods works with music files on this computer."
+msgstr "「心情」適用於這台電腦上的音樂檔案。"
 
 msgid "More"
 msgstr "更多"
@@ -5820,13 +5856,13 @@ msgid "More actions"
 msgstr "更多動作"
 
 msgid "More for {}"
-msgstr ""
+msgstr "更多「{}」選項"
 
 msgid "More genres"
 msgstr "更多類型"
 
 msgid "More like what you played"
-msgstr ""
+msgstr "更多類似你播放過的曲目"
 
 msgid "More options"
 msgstr "更多選項"
@@ -5889,13 +5925,13 @@ msgid "Move up"
 msgstr "向上移動"
 
 msgid "Movement"
-msgstr ""
+msgstr "樂章"
 
 msgid "Movement number"
-msgstr ""
+msgstr "樂章編號"
 
 msgid "Movement total"
-msgstr ""
+msgstr "樂章總數"
 
 msgid "Music"
 msgstr "音樂"
@@ -5922,7 +5958,7 @@ msgid "MusicBrainz artists"
 msgstr "MusicBrainz 演出者"
 
 msgid "MusicBrainz composers"
-msgstr ""
+msgstr "MusicBrainz 作曲者"
 
 msgid "MusicBrainz is off in Settings"
 msgstr "設定中已關閉 MusicBrainz"
@@ -5934,7 +5970,7 @@ msgid "MusicBrainz recording"
 msgstr "MusicBrainz 錄音項目"
 
 msgid "MusicBrainz recording work"
-msgstr ""
+msgstr "MusicBrainz 錄音作品"
 
 msgid "MusicBrainz release"
 msgstr "MusicBrainz 發行版本"
@@ -5946,7 +5982,7 @@ msgid "MusicBrainz track"
 msgstr "MusicBrainz 曲目"
 
 msgid "MusicBrainz work"
-msgstr ""
+msgstr "MusicBrainz 作品"
 
 msgid "Musical source"
 msgstr "音樂來源"
@@ -5991,7 +6027,7 @@ msgid "Name this preset."
 msgstr "為此預設命名。"
 
 msgid "Name your music your way"
-msgstr ""
+msgstr "用你的方式為音樂命名"
 
 msgid "Native DSD"
 msgstr "原生 DSD（Native DSD）"
@@ -6497,6 +6533,9 @@ msgstr "非清單"
 msgid "Not answering"
 msgstr "未回應"
 
+msgid "Not available on this system yet"
+msgstr "此系統尚不支援"
+
 msgid "Not checked"
 msgstr "尚未檢查"
 
@@ -6513,7 +6552,7 @@ msgid "Not connected · {}"
 msgstr "未連線 · {}"
 
 msgid "Not enough tracks yet"
-msgstr ""
+msgstr "曲目還不夠"
 
 msgid "Not enough was played in this period for a recap."
 msgstr "這段期間的播放量不足以產生回顧。"
@@ -6585,7 +6624,7 @@ msgid "Not synced"
 msgstr "未同步"
 
 msgid "Not this one"
-msgstr ""
+msgstr "不要這首"
 
 msgid "Not through this stack: it mixes by design."
 msgstr "不通過此堆疊：其設計即會進行混音。"
@@ -6633,7 +6672,7 @@ msgid "Nothing in this period."
 msgstr "此期間無內容。"
 
 msgid "Nothing in your library sounds close enough yet."
-msgstr ""
+msgstr "音樂庫中目前還沒有聽感夠接近的曲目。"
 
 msgid "Nothing is created until you say so."
 msgstr "在你確認之前不會建立任何內容。"
@@ -6738,10 +6777,10 @@ msgid "Off"
 msgstr "關閉"
 
 msgid "Off in Settings › Moods"
-msgstr ""
+msgstr "已在「設定 › 心情」中關閉"
 
 msgid "Offer moods on the Tags page as tags you can keep."
-msgstr ""
+msgstr "在「標籤」頁面提供心情，作為可保留的標籤。"
 
 msgid "Offline"
 msgstr "離線"
@@ -6757,6 +6796,9 @@ msgstr "此伺服器的離線資料夾"
 
 msgid "Offline mode"
 msgstr "離線模式"
+
+msgid "Offline mode is on."
+msgstr "離線模式已開啟。"
 
 msgid "Offline music"
 msgstr "離線音樂"
@@ -6798,10 +6840,10 @@ msgid "Ondes Martenot"
 msgstr "馬特諾音波琴"
 
 msgid "One download of about {}, and its models after it."
-msgstr ""
+msgstr "下載一次約 {}，之後再下載模型。"
 
 msgid "One download of about {}."
-msgstr ""
+msgstr "下載一次約 {}。"
 
 msgid "One row"
 msgstr "單列"
@@ -6844,6 +6886,9 @@ msgstr "只有音樂庫中的曲目可以加入播放清單。"
 
 msgid "Only what I don't have yet"
 msgstr "只要我還沒有的"
+
+msgid "Only what I've played"
+msgstr "僅我播放過的"
 
 msgid "Only with exclusive mode on."
 msgstr "僅在獨佔模式開啟時。"
@@ -7029,7 +7074,7 @@ msgid "Optional access token for private playlists"
 msgstr "私人播放清單的選用存取權杖"
 
 msgid "Opus"
-msgstr ""
+msgstr "Opus"
 
 msgid "Opus album gain"
 msgstr "Opus 專輯增益"
@@ -7038,7 +7083,7 @@ msgid "Opus track gain"
 msgstr "Opus 曲目增益"
 
 msgid "Or with what you've been playing"
-msgstr ""
+msgstr "或從你最近播放的曲目開始"
 
 msgid "Oratorio"
 msgstr "神劇"
@@ -7226,6 +7271,9 @@ msgstr "暫停"
 msgid "Paused"
 msgstr "已暫停"
 
+msgid "Paused. What is ready keeps working."
+msgstr "已暫停。已就緒的部分仍可使用。"
+
 msgid "Peak"
 msgstr "峰值"
 
@@ -7293,7 +7341,7 @@ msgid "Piccolo"
 msgstr "短笛"
 
 msgid "Pick a mood"
-msgstr ""
+msgstr "選擇一種心情"
 
 msgid "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
 msgstr "選擇主題，或保持「系統」以跟隨你的桌面，選擇語言，然後按 : 開啟指令列。"
@@ -7395,7 +7443,7 @@ msgid "Play on an album or a playlist you left halfway asks whether to go on fro
 msgstr "播放聽到一半的專輯或播放清單時，會詢問要從最後一首繼續還是重新開始。"
 
 msgid "Play one first. It becomes a tag only if you keep it."
-msgstr ""
+msgstr "先播放一個。只有保留後才會成為標籤。"
 
 msgid "Play random"
 msgstr "隨機播放"
@@ -7410,7 +7458,7 @@ msgid "Play this group"
 msgstr "播放此群組"
 
 msgid "Play your library by how it sounds"
-msgstr ""
+msgstr "依聽感播放你的音樂庫"
 
 msgid "Play/Pause"
 msgstr "播放/暫停"
@@ -7441,6 +7489,9 @@ msgstr "已播放"
 
 msgid "Played 10 times or more"
 msgstr "已播放 10 次或以上"
+
+msgid "Played first, then everything"
+msgstr "先處理播放過的，再處理全部"
 
 msgid "Played in the last 7 days"
 msgstr "最近 7 天內播放"
@@ -7720,7 +7771,7 @@ msgid "Profile removed. Some local sync history could not be cleared."
 msgstr "設定檔已移除。部分本機同步歷史紀錄無法清除。"
 
 msgid "Progress"
-msgstr ""
+msgstr "進度"
 
 msgid "Pronunciation"
 msgstr "發音標注"
@@ -7842,8 +7893,11 @@ msgstr "依容量快速檢視"
 msgid "Quick view"
 msgstr "快速檢視"
 
+msgid "Quiet"
+msgstr "安靜"
+
 msgid "Quiet uses one core. Faster uses up to four and finishes sooner."
-msgstr ""
+msgstr "「安靜」使用一個核心。「較快」最多使用四個，更早完成。"
 
 msgid "Quintet"
 msgstr "五重奏"
@@ -8010,11 +8064,14 @@ msgstr "在背景讀取速度、調性與響度。當有足夠曲目包含速度
 msgid "Ready for local PCM playback"
 msgstr "已就緒可進行本機 PCM 播放"
 
+msgid "Ready for the {} tracks you've played. The other {} join in the background."
+msgstr "你播放過的 {} 首曲目已就緒。其餘 {} 首會在背景加入。"
+
 msgid "Ready to add it"
 msgstr "準備新增"
 
 msgid "Ready to become tags"
-msgstr ""
+msgstr "可以成為標籤"
 
 msgid "Ready to sync"
 msgstr "準備進行同步"
@@ -8285,10 +8342,10 @@ msgid "Remove values"
 msgstr "移除值"
 
 msgid "Remove what Moods learned"
-msgstr ""
+msgstr "移除「心情」學到的資料"
 
 msgid "Remove what Moods learned?"
-msgstr ""
+msgstr "要移除「心情」學到的資料嗎？"
 
 msgid "Remove {}?"
 msgstr "移除 {}"
@@ -8325,6 +8382,9 @@ msgstr "正在移除離線複本"
 
 msgid "Removing saved profile…"
 msgstr "正在移除儲存的設定檔…"
+
+msgid "Removing what Moods learned…"
+msgstr "正在移除「心情」學到的資料…"
 
 msgid "Removing {}"
 msgstr "正在移除 {}"
@@ -8618,7 +8678,7 @@ msgid "Same DSD bits repackaged as DSF · no transcoding by Chilpa · receiver p
 msgstr "相同的 DSD 位元重新封裝為 DSF · Chilpa 未轉碼 · 接收端處理未知"
 
 msgid "Same recording, no tag yet"
-msgstr ""
+msgstr "相同錄音，尚未加標籤"
 
 msgid "Sample format"
 msgstr "取樣格式"
@@ -8934,10 +8994,10 @@ msgid "Secondary text"
 msgstr "次要文字"
 
 msgid "Section"
-msgstr ""
+msgstr "段落"
 
 msgid "See Moods"
-msgstr ""
+msgstr "查看心情"
 
 msgid "See all"
 msgstr "檢視全部"
@@ -9557,7 +9617,7 @@ msgid "Spectrum"
 msgstr "頻譜"
 
 msgid "Speed"
-msgstr ""
+msgstr "速度"
 
 msgid "Split queue before this track"
 msgstr "在此曲目之前分割佇列"
@@ -9602,10 +9662,10 @@ msgid "Start silent check"
 msgstr "開始靜音檢查"
 
 msgid "Start with what you've been playing"
-msgstr ""
+msgstr "從你最近播放的曲目開始"
 
 msgid "Start with your moods"
-msgstr ""
+msgstr "從你的心情開始"
 
 msgid "Starting plugins…"
 msgstr "正在啟動外掛…"
@@ -9740,7 +9800,7 @@ msgid "Success"
 msgstr "成功"
 
 msgid "Suggest tags"
-msgstr ""
+msgstr "建議標籤"
 
 msgid "Suggested by Mood"
 msgstr "Mood 的建議"
@@ -9847,7 +9907,7 @@ msgid "Tags: {}"
 msgstr "標籤：{}"
 
 msgid "Tag…"
-msgstr ""
+msgstr "加標籤…"
 
 msgid "Take it out"
 msgstr "移出"
@@ -9907,7 +9967,7 @@ msgid "That answer does not belong to this window."
 msgstr "該回應不屬於此視窗。"
 
 msgid "That change couldn't be saved."
-msgstr ""
+msgstr "無法儲存該變更。"
 
 msgid "That change is not a playlist edit."
 msgstr "該變更不屬於播放清單編輯。"
@@ -9931,7 +9991,7 @@ msgid "That saved query no longer exists."
 msgstr "該儲存的查詢已不存在。"
 
 msgid "That tag is gone."
-msgstr ""
+msgstr "該標籤已不存在。"
 
 msgid "The 50 best pop songs of all time"
 msgstr "史上最棒的 50 首流行歌曲"
@@ -9961,22 +10021,25 @@ msgid "The ISO stays untouched; fields without an XML place and cover art use a 
 msgstr "ISO 保持不變；在 XML 中無位置的欄位與封面圖會使用附屬檔案。"
 
 msgid "The Mood models are not downloaded."
-msgstr ""
+msgstr "尚未下載 Mood 模型。"
 
 msgid "The Mood models are not ready."
-msgstr ""
+msgstr "Mood 模型尚未就緒。"
 
 msgid "The Mood models are still downloading."
-msgstr ""
+msgstr "Mood 模型仍在下載中。"
 
 msgid "The Mood models could not be downloaded: {}"
 msgstr "無法下載心情模型：{}"
+
+msgid "The Mood plugin is off or was removed. Your mixes still play."
+msgstr "Mood 外掛已關閉或移除。你的混音仍可播放。"
 
 msgid "The Mood plugin keeps changing its model. Analyze again later."
 msgstr "「心情」外掛一直在更換模型。請稍後再分析。"
 
 msgid "The Mood plugin will be able to:"
-msgstr ""
+msgstr "Mood 外掛將能夠："
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "PulseAudio 協定會將所有程式的音訊混合在一起，並將結果重新取樣為單一取樣率，因此曲目無法以原始檔案狀態到達裝置。這裡沒有任何設定可以改變這一點。這是在所有地方都能運作的預設方式；若要傳送未經變更的取樣，請直接選擇音效卡本身或 PipeWire。"
@@ -10124,6 +10187,9 @@ msgstr "碟片編排建議已取消。"
 
 msgid "The discs were saved, but they could not be joined into one album."
 msgstr "光碟已儲存，但無法合併為一張專輯。"
+
+msgid "The download didn't finish."
+msgstr "下載未完成。"
 
 msgid "The download is incomplete. Try again."
 msgstr "下載不完整，請再試一次。"
@@ -10447,22 +10513,22 @@ msgid "The plugin ZIP could not be read."
 msgstr "無法讀取外掛 ZIP 檔案。"
 
 msgid "The plugin asks for something different from what you accepted. Check it again."
-msgstr ""
+msgstr "外掛要求的內容與你先前接受的不同。請再次檢查。"
 
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "外掛未於 15 秒內回應。其帳號狀態未知。"
 
 msgid "The plugin download is too slow to go on."
-msgstr ""
+msgstr "外掛下載速度太慢，無法繼續。"
 
 msgid "The plugin download took too long."
-msgstr ""
+msgstr "外掛下載耗時過久。"
 
 msgid "The plugin interface could not be opened."
 msgstr "無法開啟外掛介面。"
 
 msgid "The plugin package is too large."
-msgstr ""
+msgstr "外掛套件太大。"
 
 msgid "The previous EQ is no longer available."
 msgstr "先前的 EQ 設定已無法使用。"
@@ -10878,7 +10944,7 @@ msgid "This computer's device sync identity is damaged. I kept its original data
 msgstr "這台電腦的裝置同步識別已損壞。已保留其原始資料。"
 
 msgid "This deletes the results and the models, and turns Moods off. Tracks you took out of a mood stay out if you turn it on again."
-msgstr ""
+msgstr "這會刪除結果和模型，並關閉「心情」。即使重新開啟，你從某個心情移除的曲目仍不會回到其中。"
 
 msgid "This deletion request is no longer active."
 msgstr "此刪除請求已失效。"
@@ -11205,7 +11271,7 @@ msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr "此曲目有 {} 個聲道。要在 {} 上以立體聲播放嗎？"
 
 msgid "This track is no longer in your library."
-msgstr ""
+msgstr "這首曲目已不在你的音樂庫中。"
 
 msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
 msgstr "此曲目屬於由 CUE 檔切割的較大檔案。Chilpa 只投放原始檔案且不轉碼，因此目前無法投放。"
@@ -11516,14 +11582,17 @@ msgstr "隧道流（Tunnel Flow）"
 msgid "Turn entries on or off and change their order. At least one stays on."
 msgstr "開啟或關閉項目並變更其順序。至少要保留一個開啟。"
 
+msgid "Turn it back on"
+msgstr "重新開啟"
+
 msgid "Turn on"
-msgstr ""
+msgstr "開啟"
 
 msgid "Turn on Moods"
-msgstr ""
+msgstr "開啟「心情」"
 
 msgid "Turn on Moods?"
-msgstr ""
+msgstr "要開啟「心情」嗎？"
 
 msgid "Turn the network on to change a server's playlist."
 msgstr "請啟用網路以變更伺服器上的播放清單。"
@@ -11849,7 +11918,7 @@ msgid "Use this storage"
 msgstr "使用此儲存空間"
 
 msgid "Use your account at {}"
-msgstr ""
+msgstr "使用你的 {} 帳號"
 
 msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
 msgstr "當伺服器位址沒有回應時（例如外出時）使用；伺服器位址一恢復回應，就會改回使用它。"
@@ -12081,7 +12150,7 @@ msgid "What's new in v{}"
 msgstr "v{} 中的最新功能"
 
 msgid "When the queue ends, continue with tracks that sound alike."
-msgstr ""
+msgstr "佇列播完後，繼續播放聽感相近的曲目。"
 
 msgid "When your classical recordings credit a conductor, a soloist or an orchestra, they appear here."
 msgstr "當您的古典錄音列出指揮家、獨奏家或管弦樂團時，就會顯示在這裡。"
@@ -12105,7 +12174,7 @@ msgid "Where is your music?"
 msgstr "您的音樂在哪裡？"
 
 msgid "Where it helps"
-msgstr ""
+msgstr "適用之處"
 
 msgid "Where should it go?"
 msgstr "要存到哪裡？"
@@ -12135,7 +12204,7 @@ msgid "Which sources count"
 msgstr "納入計數的來源"
 
 msgid "Which tracks"
-msgstr ""
+msgstr "哪些曲目"
 
 msgid "Who pays"
 msgstr "誰付費"
@@ -12210,7 +12279,7 @@ msgid "Work"
 msgstr "作品"
 
 msgid "Work type"
-msgstr ""
+msgstr "作品類型"
 
 msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
 msgstr "依作品標籤或其樂章標題命名的作品及其作曲者。錄音保留其專輯與演出者。"
@@ -12288,10 +12357,13 @@ msgid "You are responsible for your own backups. This is a helper, not a system 
 msgstr "您需自行負責備份。此為輔助工具，而非系統復原工具。"
 
 msgid "You can also tag from the menu of any track or album."
-msgstr ""
+msgstr "你也可以從任何曲目或專輯的選單加標籤。"
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
 msgstr "您可以離開此畫面：傳輸會自行完成。取消後會保留已複製的內容，並可復原。"
+
+msgid "You can play these now. They grow as more tracks are ready."
+msgstr "現在就可以播放。隨著更多曲目就緒，內容會持續增加。"
 
 msgid "You can save at most 64 device storage profiles."
 msgstr "最多可儲存 64 個裝置儲存設定檔。"
@@ -12339,7 +12411,7 @@ msgid "Your music is up to date"
 msgstr "您的音樂已是最新狀態"
 
 msgid "Your music never leaves this computer."
-msgstr ""
+msgstr "你的音樂絕不會離開這台電腦。"
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
 msgstr "Chilpa 檢視期間，播放器上的音樂會維持原樣。"
@@ -12493,6 +12565,12 @@ msgstr "年份或評分為數字"
 
 msgid "about"
 msgstr "約"
+
+msgid "about {} h left"
+msgstr "大約剩 {} 小時"
+
+msgid "about {} min left"
+msgstr "大約剩 {} 分鐘"
 
 msgid "add a command you trigger"
 msgstr "新增你觸發的指令"
@@ -12918,6 +12996,9 @@ msgstr "在磁碟上記錄其專屬資料"
 msgid "last {} day"
 msgid_plural "last {} days"
 msgstr[0] "最近 {} 天"
+
+msgid "less than a minute left"
+msgstr "剩下不到一分鐘"
 
 msgid "let this plugin handle its own sign-in secrets, encrypted on disk and separate from other plugins"
 msgstr "允許此前掛在磁碟上加密並獨立處理其專屬的登入機密，與其他外掛隔離"
@@ -14174,7 +14255,7 @@ msgstr[0] "{} 個條件"
 
 msgid "{} copy"
 msgid_plural "{} copies"
-msgstr[0] ""
+msgstr[0] "{} 個副本"
 
 msgid "{} could not be asked: its sign-in could not be opened."
 msgstr "無法詢問 {}：無法開啟其登入資訊。"
@@ -14518,6 +14599,9 @@ msgstr "有 {} 個項目（共 {} 個）無法開啟：{}"
 msgid "{} of {} tracks match this release"
 msgstr "{} / {} 首曲目符合此發行版本"
 
+msgid "{} of {} tracks ready"
+msgstr "{} / {} 首曲目已就緒"
+
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
 msgstr "{} / {} 首曲目依順序配對：此發行版本的編號不同。套用前請先確認曲名。"
 
@@ -14660,9 +14744,13 @@ msgid "{} track"
 msgid_plural "{} tracks"
 msgstr[0] "{} 首曲目"
 
+msgid "{} track cannot be reached now. Moods goes on when it is."
+msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
+msgstr[0] "目前無法存取 {} 首曲目。可存取後，「心情」會繼續。"
+
 msgid "{} track from Moods"
 msgid_plural "{} tracks from Moods"
-msgstr[0] ""
+msgstr[0] "來自「心情」的 {} 首曲目"
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
@@ -14680,6 +14768,10 @@ msgid "{} track of its playlists is not in your library and was left out."
 msgid_plural "{} tracks of its playlists are not in your library and were left out."
 msgstr[0] "其播放清單中有 {} 首曲目不在您的音樂庫中，已予以排除。"
 
+msgid "{} track on servers isn't included."
+msgid_plural "{} tracks on servers aren't included."
+msgstr[0] "未包含伺服器上的 {} 首曲目。"
+
 msgid "{} track on the server is not in your library"
 msgid_plural "{} tracks on the server are not in your library"
 msgstr[0] "伺服器上有 {} 首曲目不在您的音樂庫中"
@@ -14690,7 +14782,7 @@ msgstr[0] "已選取 {} 首曲目"
 
 msgid "{} track that sounds like it"
 msgid_plural "{} tracks that sound like it"
-msgstr[0] ""
+msgstr[0] "{} 首聽感類似的曲目"
 
 msgid "{} track was written."
 msgid_plural "{} tracks were written."
@@ -14698,7 +14790,7 @@ msgstr[0] "已寫入 {} 首曲目。"
 
 msgid "{} track you tagged on another album"
 msgid_plural "{} tracks you tagged on another album"
-msgstr[0] ""
+msgstr[0] "{} 首你在其他專輯上加過標籤的曲目"
 
 msgid "{} tracks"
 msgstr "{} 首曲目"
@@ -14743,7 +14835,7 @@ msgstr[0] "{} 個項目不會加入：來源未提供項目的永久連結"
 
 msgid "{} work"
 msgid_plural "{} works"
-msgstr[0] ""
+msgstr[0] "{} 首作品"
 
 msgid "{} would join another album once saved, so nothing is filled from this match."
 msgstr "{} 儲存後會併入其他專輯，因此不會從這個比對結果填入任何內容。"
@@ -14819,4 +14911,4 @@ msgid "“{}” will be deleted. Your music stays as it is."
 msgstr "將刪除「{}」。您的音樂會保持原狀。"
 
 msgid "“{}” won't show up in {} again"
-msgstr ""
+msgstr "「{}」不會再出現在 {} 中"

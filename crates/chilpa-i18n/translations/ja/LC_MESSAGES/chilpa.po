@@ -131,7 +131,7 @@ msgid "5 hr"
 msgstr "5時間"
 
 msgid "50 tracks each, from your own files"
-msgstr ""
+msgstr "各50曲、あなたのファイルから"
 
 msgid "72 hours"
 msgstr "72時間"
@@ -285,7 +285,7 @@ msgid "A sync operation still uses this profile."
 msgstr "同期処理がまだこのプロファイルを使用しています。"
 
 msgid "A tag is a word you put on tracks or albums, like “For driving”. Combine a few and you get a list that keeps itself up to date."
-msgstr ""
+msgstr "タグは、トラックやアルバムに付ける言葉です（例:「ドライブ用」）。いくつか組み合わせると、自動で最新の状態になるリストができます。"
 
 msgid "A to Z"
 msgstr "昇順"
@@ -535,7 +535,7 @@ msgstr "{}に追加"
 
 msgid "Added {} track"
 msgid_plural "Added {} tracks"
-msgstr[0] ""
+msgstr[0] "{}曲を追加しました"
 
 msgid "Adding storage…"
 msgstr "ストレージを追加中…"
@@ -593,7 +593,7 @@ msgid "Album artists"
 msgstr "アルバムアーティスト"
 
 msgid "Album composers"
-msgstr ""
+msgstr "アルバムの作曲者"
 
 msgid "Album contains"
 msgstr "アルバム名に含む"
@@ -980,7 +980,7 @@ msgid "Arranger"
 msgstr "編曲者"
 
 msgid "Arrangers"
-msgstr ""
+msgstr "編曲者"
 
 msgid "Artist"
 msgstr "アーティスト"
@@ -1343,7 +1343,7 @@ msgid "Block"
 msgstr "ブロック"
 
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and what Moods learned stay available. Artist Network is hidden."
-msgstr ""
+msgstr "プラグイン、オンラインのアートワーク、アップデート、スクロブルを含むネットワークアクセスをブロックします。ローカル再生、キャッシュ済みのコンテンツ、「ムード」が学習した内容は引き続き利用できます。アーティストの「ネットワーク」は非表示になります。"
 
 msgid "Block this album"
 msgstr "このアルバムをブロック"
@@ -1815,10 +1815,10 @@ msgid "Chilpa is up to date."
 msgstr "Chilpaは最新です。"
 
 msgid "Chilpa listens to your files and groups them by feel. It starts with the {} tracks you've played, so the first mixes are ready in minutes. The rest joins while you keep listening."
-msgstr ""
+msgstr "Chilpaはあなたのファイルを聴いて、雰囲気ごとにまとめます。再生したことのある曲（{}曲）から始めるので、最初のミックスは数分で用意できます。残りは聴き続ける間に追加されます。"
 
 msgid "Chilpa listens to your files and groups them by feel. The first mixes are ready in minutes."
-msgstr ""
+msgstr "Chilpaはあなたのファイルを聴いて、雰囲気ごとにまとめます。最初のミックスは数分で用意できます。"
 
 msgid "Chilpa lyrics API"
 msgstr "Chilpaの歌詞API"
@@ -2424,7 +2424,7 @@ msgid "Composer not tagged"
 msgstr ""
 
 msgid "Composer sort"
-msgstr ""
+msgstr "作曲者（並べ替え用）"
 
 msgid "Composers"
 msgstr "作曲者"
@@ -2655,7 +2655,7 @@ msgid "Couldn't load the test tracks"
 msgstr "テストトラックを読み込めませんでした"
 
 msgid "Couldn't load your moods."
-msgstr ""
+msgstr "ムードを読み込めませんでした。"
 
 msgid "Count plays on the server"
 msgstr "サーバーで再生回数を数える"
@@ -2904,7 +2904,7 @@ msgid "Dark themes"
 msgstr "ダークテーマ"
 
 msgid "Data"
-msgstr ""
+msgstr "データ"
 
 msgid "Date"
 msgstr "日付"
@@ -3240,7 +3240,7 @@ msgid "Don't group with other versions"
 msgstr "他のバージョンとまとめない"
 
 msgid "Don't show again"
-msgstr ""
+msgstr "今後表示しない"
 
 msgid "Don't worry about the AI slop in the image, it won't happen again. But día de muertos is a special occasion in Mexico, and here we pay tribute to our late QBZ."
 msgstr ""
@@ -3276,13 +3276,16 @@ msgid "Download cancelled."
 msgstr "ダウンロードをキャンセルしました。"
 
 msgid "Download its models from {}"
-msgstr ""
+msgstr "{}からモデルをダウンロード"
 
 msgid "Download track"
 msgstr "トラックをダウンロード"
 
 msgid "Downloaded"
 msgstr "ダウンロード済み"
+
+msgid "Downloading Moods"
+msgstr "「ムード」をダウンロード中"
 
 msgid "Downloading episodes…"
 msgstr "エピソードをダウンロード中…"
@@ -3292,6 +3295,9 @@ msgstr "オフライン再生用にダウンロード中"
 
 msgid "Downloading from your servers…"
 msgstr "サーバーからダウンロード中…"
+
+msgid "Downloading the listening models"
+msgstr "リスニングモデルをダウンロード中"
 
 msgid "Downloading the verified installer…"
 msgstr ""
@@ -3710,6 +3716,9 @@ msgstr "扇形"
 msgid "Fantasia"
 msgstr "幻想曲"
 
+msgid "Faster"
+msgstr "高速"
+
 msgid "Fastest first"
 msgstr "速い順"
 
@@ -3723,7 +3732,7 @@ msgid "Favorites"
 msgstr "お気に入り"
 
 msgid "Favorites and playlists go right after what you've played."
-msgstr ""
+msgstr "再生したことのある曲の次に、お気に入りとプレイリストを処理します。"
 
 msgid "Favorites are not synced with it."
 msgstr "お気に入りはこのサーバーと同期されません。"
@@ -3765,7 +3774,7 @@ msgid "Files were changed before this session stopped. {} file saves completed. 
 msgstr ""
 
 msgid "Fill empty fields only"
-msgstr ""
+msgstr "空の項目のみ入力"
 
 msgid "Fill missing composers from MusicBrainz"
 msgstr "不足している作曲者情報をMusicBrainzから補完"
@@ -3783,7 +3792,7 @@ msgid "Filled with tracks that sound alike, on this computer"
 msgstr "このコンピューターで、似た響きのトラックで補いました"
 
 msgid "Fills the Moods page and the mixes that sound like a track. Everything runs on this computer."
-msgstr ""
+msgstr "「ムード」ページと、曲に似た響きのミックスに使われます。処理はすべてこのコンピューター上で行われます。"
 
 msgid "Filter"
 msgstr "フィルター"
@@ -4008,6 +4017,9 @@ msgstr "星4つ以上。rating:0 は星なし"
 msgid "Free"
 msgstr "空き"
 
+msgid "Frees about {}. Your playlists and tags stay."
+msgstr "約{}の空きができます。プレイリストとタグは残ります。"
+
 msgid "French"
 msgstr "フランス語"
 
@@ -4045,7 +4057,7 @@ msgid "From that year on"
 msgstr "その年以降"
 
 msgid "From {}"
-msgstr ""
+msgstr "{}より"
 
 msgid "From “{}” · {}"
 msgstr "「{}」 · {}"
@@ -4146,6 +4158,9 @@ msgstr "はじめる"
 msgid "Getting started"
 msgstr "はじめに"
 
+msgid "Getting your music ready…"
+msgstr "音楽を準備しています…"
+
 msgid "Gigue"
 msgstr "ジーグ"
 
@@ -4180,13 +4195,13 @@ msgid "Go to artist"
 msgstr "アーティストへ移動"
 
 msgid "Go to composer"
-msgstr ""
+msgstr "作曲者へ移動"
 
 msgid "Go to conductor"
-msgstr ""
+msgstr "指揮者へ移動"
 
 msgid "Go to ensemble"
-msgstr ""
+msgstr "アンサンブルへ移動"
 
 msgid "Go to logs"
 msgstr "ログを開く"
@@ -4240,7 +4255,7 @@ msgid "Group box sets"
 msgstr "ボックスセットをまとめる"
 
 msgid "Group my music by how it sounds"
-msgstr ""
+msgstr "音楽を響きでまとめる"
 
 msgid "Group playlists by source"
 msgstr "プレイリストをソース別にまとめる"
@@ -4646,7 +4661,7 @@ msgid "Infinite play is on: more like the end of the queue comes in when it runs
 msgstr "無限再生がオンです。キューが終わりそうになると、最後の曲に似た曲が追加されます"
 
 msgid "Infinite play turns on too. You can change it in Settings."
-msgstr ""
+msgstr "無限再生もオンになります。設定で変更できます。"
 
 msgid "Influences"
 msgstr "影響を受けたアーティスト"
@@ -4886,7 +4901,7 @@ msgid "It does not answer now; try again when it is back"
 msgstr "今は応答がありません。戻ってきたらもう一度お試しください"
 
 msgid "It downloads its models. The plugin does not say how large they are."
-msgstr ""
+msgstr "モデルをダウンロードします。サイズはプラグインに記載されていません。"
 
 msgid "It is no longer in the library."
 msgstr "ライブラリにはもうありません。"
@@ -4895,10 +4910,10 @@ msgid "It is not read, and saving leaves it out. Take it out and choose the fold
 msgstr "このフォルダーは読み取られず、保存時に除外されます。外して、曲が入っているフォルダーを選んでください。"
 
 msgid "It is one download, and you see its size first. Your music never leaves this computer."
-msgstr ""
+msgstr "ダウンロードは1回で、事前にサイズを確認できます。あなたの音楽がこのコンピューターから外に出ることはありません。"
 
 msgid "It keeps the tracks that are here now."
-msgstr ""
+msgstr "現在ここにある曲が保持されます。"
 
 msgid "It keeps the tracks the rules choose now, and the rules do not change it again."
 msgstr "現在ルールに一致しているトラックを保存します。以後、ルールによって変わることはありません。"
@@ -4918,13 +4933,16 @@ msgid_plural "It shows {} folders at its top. Next, open the one that holds your
 msgstr[0] "最上位に {} 個のフォルダがあります。次に、音楽が入っているフォルダを開いてください。"
 
 msgid "It takes the place of version {} of the plugin."
-msgstr ""
+msgstr "プラグインのバージョン{}と置き換わります。"
 
 msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
 msgstr "以前はトークンを受け付けていました。今になってトークンを拒否するサーバーは、あなたのサーバーになりすました別のマシンかもしれません。知らないネットワークでは特に注意してください。"
 
 msgid "It understood: {}"
 msgstr "理解した内容: {}"
+
+msgid "It was still listening. Try again in a moment."
+msgstr "まだ聴いている途中でした。少し待ってからもう一度お試しください。"
 
 msgid "Italian"
 msgstr "イタリア語"
@@ -5014,7 +5032,7 @@ msgid "Keep all on the player"
 msgstr "すべてプレーヤーに残す"
 
 msgid "Keep as tag"
-msgstr ""
+msgstr "タグとして残す"
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -5029,7 +5047,7 @@ msgid "Keep current values"
 msgstr ""
 
 msgid "Keep its own files on this computer"
-msgstr ""
+msgstr "専用のファイルをこのコンピューターに保存する"
 
 msgid "Keep original queues"
 msgstr "元のキューを残す"
@@ -5059,7 +5077,7 @@ msgid "Keep {}"
 msgstr "{}件のままにする"
 
 msgid "Kept as the tag “{}”."
-msgstr ""
+msgstr "タグ「{}」として残しました。"
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "最初の曲を追加するまで Chilpa に保存され、その後 {} に送られます"
@@ -5266,7 +5284,7 @@ msgid "Like cursor track"
 msgstr "カーソル位置のトラックをお気に入りに追加"
 
 msgid "Like {}"
-msgstr ""
+msgstr "{}に似た曲"
 
 msgid "Limit to"
 msgstr "上限"
@@ -5316,8 +5334,14 @@ msgstr "再生統計"
 msgid "Listening time"
 msgstr "再生時間"
 
+msgid "Listening to the rest of your library"
+msgstr "ライブラリの残りを聴いています"
+
+msgid "Listening to what you've played"
+msgstr "再生した曲を聴いています"
+
 msgid "Listening to your library"
-msgstr ""
+msgstr "ライブラリを聴いています"
 
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "リストと再生には各ファイル自身のタグを使います。オフにすると、Chilpa は書き込み済みのサイドカーを引き続き読み込みます。"
@@ -5515,7 +5539,7 @@ msgid "Lyricist"
 msgstr "作詞"
 
 msgid "Lyricists"
-msgstr ""
+msgstr "作詞者"
 
 msgid "Lyrics"
 msgstr "歌詞"
@@ -5797,13 +5821,25 @@ msgid "Mood was turned off or removed."
 msgstr "ムードプラグインがオフにされたか、削除されました。"
 
 msgid "Moods"
-msgstr ""
+msgstr "ムード"
 
 msgid "Moods can suggest tags by how your music sounds."
-msgstr ""
+msgstr "「ムード」は、音楽の響きからタグを提案できます。"
+
+msgid "Moods couldn't do that."
+msgstr "「ムード」はその操作を実行できませんでした。"
+
+msgid "Moods needs a connection for its first download."
+msgstr "「ムード」の初回ダウンロードには接続が必要です。"
 
 msgid "Moods settings"
-msgstr ""
+msgstr "ムードの設定"
+
+msgid "Moods stopped."
+msgstr "「ムード」は停止しました。"
+
+msgid "Moods works with music files on this computer."
+msgstr "「ムード」は、このコンピューター上の音楽ファイルで動作します。"
 
 msgid "More"
 msgstr "その他"
@@ -5812,13 +5848,13 @@ msgid "More actions"
 msgstr "その他の操作"
 
 msgid "More for {}"
-msgstr ""
+msgstr "{}のその他の項目"
 
 msgid "More genres"
 msgstr ""
 
 msgid "More like what you played"
-msgstr ""
+msgstr "再生した曲に似た曲"
 
 msgid "More options"
 msgstr "その他の操作"
@@ -5881,13 +5917,13 @@ msgid "Move up"
 msgstr "上に移動"
 
 msgid "Movement"
-msgstr ""
+msgstr "楽章"
 
 msgid "Movement number"
-msgstr ""
+msgstr "楽章番号"
 
 msgid "Movement total"
-msgstr ""
+msgstr "楽章の総数"
 
 msgid "Music"
 msgstr "音楽"
@@ -5914,7 +5950,7 @@ msgid "MusicBrainz artists"
 msgstr "MusicBrainzのアーティスト"
 
 msgid "MusicBrainz composers"
-msgstr ""
+msgstr "MusicBrainzの作曲者"
 
 msgid "MusicBrainz is off in Settings"
 msgstr "設定で MusicBrainz がオフです"
@@ -5926,7 +5962,7 @@ msgid "MusicBrainz recording"
 msgstr "MusicBrainzのレコーディング"
 
 msgid "MusicBrainz recording work"
-msgstr ""
+msgstr "MusicBrainzの録音の作品"
 
 msgid "MusicBrainz release"
 msgstr "MusicBrainzのリリース"
@@ -5938,7 +5974,7 @@ msgid "MusicBrainz track"
 msgstr "MusicBrainzのトラック"
 
 msgid "MusicBrainz work"
-msgstr ""
+msgstr "MusicBrainzの作品"
 
 msgid "Musical source"
 msgstr "音源"
@@ -5983,7 +6019,7 @@ msgid "Name this preset."
 msgstr "このプリセットに名前を付けてください。"
 
 msgid "Name your music your way"
-msgstr ""
+msgstr "好きな言葉で音楽を分類"
 
 msgid "Native DSD"
 msgstr "ネイティブDSD"
@@ -6489,6 +6525,9 @@ msgstr "リスト対象外"
 msgid "Not answering"
 msgstr "応答なし"
 
+msgid "Not available on this system yet"
+msgstr "このシステムではまだ利用できません"
+
 msgid "Not checked"
 msgstr ""
 
@@ -6505,7 +6544,7 @@ msgid "Not connected · {}"
 msgstr "未接続 · {}"
 
 msgid "Not enough tracks yet"
-msgstr ""
+msgstr "まだ曲が足りません"
 
 msgid "Not enough was played in this period for a recap."
 msgstr "この期間は再生が少なく、まとめを作成できません。"
@@ -6577,7 +6616,7 @@ msgid "Not synced"
 msgstr "同期なし"
 
 msgid "Not this one"
-msgstr ""
+msgstr "これは除く"
 
 msgid "Not through this stack: it mixes by design."
 msgstr "このスタックでは利用できません。設計上、ミックスされます。"
@@ -6625,7 +6664,7 @@ msgid "Nothing in this period."
 msgstr "この期間には何もありません。"
 
 msgid "Nothing in your library sounds close enough yet."
-msgstr ""
+msgstr "ライブラリには、まだ十分に似た響きの曲がありません。"
 
 msgid "Nothing is created until you say so."
 msgstr "指示するまで、何も作成されません。"
@@ -6730,10 +6769,10 @@ msgid "Off"
 msgstr "オフ"
 
 msgid "Off in Settings › Moods"
-msgstr ""
+msgstr "設定 › ムードでオフになっています"
 
 msgid "Offer moods on the Tags page as tags you can keep."
-msgstr ""
+msgstr "「タグ」ページで、ムードを残せるタグとして提案する。"
 
 msgid "Offline"
 msgstr "オフライン"
@@ -6749,6 +6788,9 @@ msgstr "このサーバーのオフライン用フォルダー"
 
 msgid "Offline mode"
 msgstr "オフラインモード"
+
+msgid "Offline mode is on."
+msgstr "オフラインモードがオンです。"
 
 msgid "Offline music"
 msgstr "オフラインの音楽"
@@ -6790,10 +6832,10 @@ msgid "Ondes Martenot"
 msgstr "オンド・マルトノ"
 
 msgid "One download of about {}, and its models after it."
-msgstr ""
+msgstr "約{}のダウンロード1回の後、モデルをダウンロードします。"
 
 msgid "One download of about {}."
-msgstr ""
+msgstr "約{}のダウンロード1回です。"
 
 msgid "One row"
 msgstr "1行"
@@ -6836,6 +6878,9 @@ msgstr "プレイリストに追加できるのはライブラリのトラック
 
 msgid "Only what I don't have yet"
 msgstr "まだ持っていないものだけ"
+
+msgid "Only what I've played"
+msgstr "再生した曲のみ"
 
 msgid "Only with exclusive mode on."
 msgstr "排他モードがオンの場合のみ。"
@@ -7021,7 +7066,7 @@ msgid "Optional access token for private playlists"
 msgstr "非公開プレイリスト用の任意のアクセストークン"
 
 msgid "Opus"
-msgstr ""
+msgstr "Opus"
 
 msgid "Opus album gain"
 msgstr "Opus アルバムゲイン"
@@ -7030,7 +7075,7 @@ msgid "Opus track gain"
 msgstr "Opus トラックゲイン"
 
 msgid "Or with what you've been playing"
-msgstr ""
+msgstr "または最近再生した曲から"
 
 msgid "Oratorio"
 msgstr "オラトリオ"
@@ -7218,6 +7263,9 @@ msgstr "一時停止"
 msgid "Paused"
 msgstr "一時停止中"
 
+msgid "Paused. What is ready keeps working."
+msgstr "一時停止中。準備できた分は引き続き使えます。"
+
 msgid "Peak"
 msgstr "ピーク"
 
@@ -7285,7 +7333,7 @@ msgid "Piccolo"
 msgstr "ピッコロ"
 
 msgid "Pick a mood"
-msgstr ""
+msgstr "ムードを選択"
 
 msgid "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
 msgstr "テーマを選ぶか、「システム」のままにしてデスクトップに合わせます。言語を選び、: を押すとコマンドラインが開きます。"
@@ -7387,7 +7435,7 @@ msgid "Play on an album or a playlist you left halfway asks whether to go on fro
 msgstr "途中までだったアルバムやプレイリストを再生すると、最後の曲から続けるか最初からにするかを確認します。"
 
 msgid "Play one first. It becomes a tag only if you keep it."
-msgstr ""
+msgstr "まず再生してみてください。残した場合にだけタグになります。"
 
 msgid "Play random"
 msgstr "ランダム再生"
@@ -7402,7 +7450,7 @@ msgid "Play this group"
 msgstr "このグループを再生"
 
 msgid "Play your library by how it sounds"
-msgstr ""
+msgstr "ライブラリを響きで再生"
 
 msgid "Play/Pause"
 msgstr "再生／一時停止"
@@ -7433,6 +7481,9 @@ msgstr "再生済み"
 
 msgid "Played 10 times or more"
 msgstr "10 回以上再生"
+
+msgid "Played first, then everything"
+msgstr "再生した曲を先に、その後すべて"
 
 msgid "Played in the last 7 days"
 msgstr "過去7日間に再生"
@@ -7712,7 +7763,7 @@ msgid "Profile removed. Some local sync history could not be cleared."
 msgstr "プロファイルを削除しました。ローカルの同期履歴の一部を消去できませんでした。"
 
 msgid "Progress"
-msgstr ""
+msgstr "進行状況"
 
 msgid "Pronunciation"
 msgstr "発音"
@@ -7834,8 +7885,11 @@ msgstr "サイズによるクイック確認"
 msgid "Quick view"
 msgstr "クイックビュー"
 
+msgid "Quiet"
+msgstr "静か"
+
 msgid "Quiet uses one core. Faster uses up to four and finishes sooner."
-msgstr ""
+msgstr "「静か」は1コアを使います。「高速」は最大4コアを使い、早く終わります。"
 
 msgid "Quintet"
 msgstr "五重奏曲"
@@ -8002,11 +8056,14 @@ msgstr "テンポ、キー、ラウドネスをバックグラウンドで読み
 msgid "Ready for local PCM playback"
 msgstr "ローカルPCM再生の準備ができました"
 
+msgid "Ready for the {} tracks you've played. The other {} join in the background."
+msgstr "再生したことのある曲（{}曲）の準備ができました。残り（{}曲）はバックグラウンドで追加されます。"
+
 msgid "Ready to add it"
 msgstr "追加の準備ができました"
 
 msgid "Ready to become tags"
-msgstr ""
+msgstr "タグにできる候補"
 
 msgid "Ready to sync"
 msgstr "同期の準備完了"
@@ -8277,10 +8334,10 @@ msgid "Remove values"
 msgstr ""
 
 msgid "Remove what Moods learned"
-msgstr ""
+msgstr "「ムード」の学習内容を削除"
 
 msgid "Remove what Moods learned?"
-msgstr ""
+msgstr "「ムード」の学習内容を削除しますか？"
 
 msgid "Remove {}?"
 msgstr "{}を削除しますか？"
@@ -8317,6 +8374,9 @@ msgstr "オフラインのコピーを削除中"
 
 msgid "Removing saved profile…"
 msgstr "保存済みプロファイルを削除中…"
+
+msgid "Removing what Moods learned…"
+msgstr "「ムード」の学習内容を削除しています…"
 
 msgid "Removing {}"
 msgstr "{}を削除しています"
@@ -8610,7 +8670,7 @@ msgid "Same DSD bits repackaged as DSF · no transcoding by Chilpa · receiver p
 msgstr "同じDSDビットをDSFに再パッケージ · Chilpaによるトランスコードなし · レシーバー側の処理は不明"
 
 msgid "Same recording, no tag yet"
-msgstr ""
+msgstr "同じ録音、タグは未設定"
 
 msgid "Sample format"
 msgstr "サンプルフォーマット"
@@ -8926,10 +8986,10 @@ msgid "Secondary text"
 msgstr "セカンダリテキスト"
 
 msgid "Section"
-msgstr ""
+msgstr "セクション"
 
 msgid "See Moods"
-msgstr ""
+msgstr "ムードを見る"
 
 msgid "See all"
 msgstr "すべて表示"
@@ -9549,7 +9609,7 @@ msgid "Spectrum"
 msgstr "スペクトラム"
 
 msgid "Speed"
-msgstr ""
+msgstr "速度"
 
 msgid "Split queue before this track"
 msgstr "このトラックの前でキューを分割"
@@ -9594,10 +9654,10 @@ msgid "Start silent check"
 msgstr "無音チェックを開始"
 
 msgid "Start with what you've been playing"
-msgstr ""
+msgstr "最近再生した曲から始める"
 
 msgid "Start with your moods"
-msgstr ""
+msgstr "ムードから始める"
 
 msgid "Starting plugins…"
 msgstr "プラグインを起動しています…"
@@ -9732,7 +9792,7 @@ msgid "Success"
 msgstr "成功"
 
 msgid "Suggest tags"
-msgstr ""
+msgstr "タグを提案"
 
 msgid "Suggested by Mood"
 msgstr "Mood からの提案"
@@ -9839,7 +9899,7 @@ msgid "Tags: {}"
 msgstr "タグ: {}"
 
 msgid "Tag…"
-msgstr ""
+msgstr "タグ付け…"
 
 msgid "Take it out"
 msgstr "外す"
@@ -9899,7 +9959,7 @@ msgid "That answer does not belong to this window."
 msgstr "その応答はこのウィンドウのものではありません。"
 
 msgid "That change couldn't be saved."
-msgstr ""
+msgstr "変更を保存できませんでした。"
 
 msgid "That change is not a playlist edit."
 msgstr ""
@@ -9923,7 +9983,7 @@ msgid "That saved query no longer exists."
 msgstr "この保存済みクエリはもう存在しません。"
 
 msgid "That tag is gone."
-msgstr ""
+msgstr "そのタグはもうありません。"
 
 msgid "The 50 best pop songs of all time"
 msgstr "史上最高のポップソング50曲"
@@ -9953,22 +10013,25 @@ msgid "The ISO stays untouched; fields without an XML place and cover art use a 
 msgstr "ISOは変更されません。XMLに置き場所のないフィールドとカバーはサイドカーファイルを使います。"
 
 msgid "The Mood models are not downloaded."
-msgstr ""
+msgstr "Moodのモデルはダウンロードされていません。"
 
 msgid "The Mood models are not ready."
-msgstr ""
+msgstr "Moodのモデルは準備できていません。"
 
 msgid "The Mood models are still downloading."
-msgstr ""
+msgstr "Moodのモデルはまだダウンロード中です。"
 
 msgid "The Mood models could not be downloaded: {}"
 msgstr "ムードモデルをダウンロードできませんでした: {}"
+
+msgid "The Mood plugin is off or was removed. Your mixes still play."
+msgstr "Moodプラグインがオフになっているか、削除されました。ミックスは引き続き再生できます。"
 
 msgid "The Mood plugin keeps changing its model. Analyze again later."
 msgstr "ムードプラグインのモデルが何度も切り替わっています。後でもう一度解析してください。"
 
 msgid "The Mood plugin will be able to:"
-msgstr ""
+msgstr "Moodプラグインは次のことができるようになります:"
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "PulseAudioプロトコルはすべてのプログラムの音をミックスし、結果を1つのレートにリサンプリングするため、トラックがファイルのままデバイスに届くことはありません。ここで変更できる設定はありません。どこでも動作する方式です。サンプルをそのまま届けるには、カード自体かPipeWireを選んでください。"
@@ -10116,6 +10179,9 @@ msgstr ""
 
 msgid "The discs were saved, but they could not be joined into one album."
 msgstr "ディスクは保存されましたが、1つのアルバムに結合できませんでした。"
+
+msgid "The download didn't finish."
+msgstr "ダウンロードが完了しませんでした。"
 
 msgid "The download is incomplete. Try again."
 msgstr "ダウンロードが不完全です。もう一度お試しください。"
@@ -10439,22 +10505,22 @@ msgid "The plugin ZIP could not be read."
 msgstr "プラグインのZIPを読み取れませんでした。"
 
 msgid "The plugin asks for something different from what you accepted. Check it again."
-msgstr ""
+msgstr "プラグインが、同意した内容と異なる権限を求めています。もう一度確認してください。"
 
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "プラグインが15秒以内に応答しませんでした。アカウントの状態は不明です。"
 
 msgid "The plugin download is too slow to go on."
-msgstr ""
+msgstr "プラグインのダウンロードが遅すぎるため、続行できません。"
 
 msgid "The plugin download took too long."
-msgstr ""
+msgstr "プラグインのダウンロードに時間がかかりすぎました。"
 
 msgid "The plugin interface could not be opened."
 msgstr ""
 
 msgid "The plugin package is too large."
-msgstr ""
+msgstr "プラグインのパッケージが大きすぎます。"
 
 msgid "The previous EQ is no longer available."
 msgstr ""
@@ -10870,7 +10936,7 @@ msgid "This computer's device sync identity is damaged. I kept its original data
 msgstr "このコンピューターのデバイス同期IDが破損しています。元のデータは保持しました。"
 
 msgid "This deletes the results and the models, and turns Moods off. Tracks you took out of a mood stay out if you turn it on again."
-msgstr ""
+msgstr "結果とモデルを削除し、「ムード」をオフにします。ムードから外した曲は、再びオンにしても外れたままです。"
 
 msgid "This deletion request is no longer active."
 msgstr ""
@@ -11197,7 +11263,7 @@ msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr ""
 
 msgid "This track is no longer in your library."
-msgstr ""
+msgstr "この曲はもうライブラリにありません。"
 
 msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
 msgstr "このトラックは CUE シートで分割された大きなファイルの一部です。Chilpa は元のファイルをキャストし、トランスコードしないため、まだキャストできません。"
@@ -11508,14 +11574,17 @@ msgstr "Tunnel Flow"
 msgid "Turn entries on or off and change their order. At least one stays on."
 msgstr "項目のオン・オフと並べ替えができます。少なくとも1つはオンのままになります。"
 
+msgid "Turn it back on"
+msgstr "再びオンにする"
+
 msgid "Turn on"
-msgstr ""
+msgstr "オンにする"
 
 msgid "Turn on Moods"
-msgstr ""
+msgstr "ムードをオンにする"
 
 msgid "Turn on Moods?"
-msgstr ""
+msgstr "ムードをオンにしますか？"
 
 msgid "Turn the network on to change a server's playlist."
 msgstr "サーバーのプレイリストを変更するには、ネットワークをオンにしてください。"
@@ -11841,7 +11910,7 @@ msgid "Use this storage"
 msgstr "このストレージを使う"
 
 msgid "Use your account at {}"
-msgstr ""
+msgstr "{}のアカウントを使用"
 
 msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
 msgstr "外出先などでサーバーのアドレスが応答しなくなったときに使います。サーバーのアドレスが再び応答すると、すぐにそちらに戻ります。"
@@ -12073,7 +12142,7 @@ msgid "What's new in v{}"
 msgstr "v{} の新機能"
 
 msgid "When the queue ends, continue with tracks that sound alike."
-msgstr ""
+msgstr "キューが終わったら、響きの似た曲を続けて再生します。"
 
 msgid "When your classical recordings credit a conductor, a soloist or an orchestra, they appear here."
 msgstr "クラシックの録音に指揮者、ソリスト、オーケストラのクレジットがあると、ここに表示されます。"
@@ -12097,7 +12166,7 @@ msgid "Where is your music?"
 msgstr "音楽はどこにありますか？"
 
 msgid "Where it helps"
-msgstr ""
+msgstr "役立つ場面"
 
 msgid "Where should it go?"
 msgstr "どこに保存しますか？"
@@ -12127,7 +12196,7 @@ msgid "Which sources count"
 msgstr "対象にするソース"
 
 msgid "Which tracks"
-msgstr ""
+msgstr "対象の曲"
 
 msgid "Who pays"
 msgstr "費用の負担"
@@ -12202,7 +12271,7 @@ msgid "Work"
 msgstr "作品"
 
 msgid "Work type"
-msgstr ""
+msgstr "作品の種類"
 
 msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
 msgstr "作品タグまたはパートのタイトルから名付けられた作品と、その作曲者。録音はアルバムと演奏者の情報を保ちます。"
@@ -12280,10 +12349,13 @@ msgid "You are responsible for your own backups. This is a helper, not a system 
 msgstr "バックアップはご自身の責任で行ってください。これは補助ツールであり、システム復旧ツールではありません。"
 
 msgid "You can also tag from the menu of any track or album."
-msgstr ""
+msgstr "どのトラックやアルバムのメニューからもタグを付けられます。"
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
 msgstr "この画面から移動しても、転送は自動で完了します。キャンセルしても、コピー済みのものは保持され、復旧できます。"
+
+msgid "You can play these now. They grow as more tracks are ready."
+msgstr "もう再生できます。曲の準備が進むにつれて増えていきます。"
 
 msgid "You can save at most 64 device storage profiles."
 msgstr "保存できるデバイスのストレージプロファイルは最大64個です。"
@@ -12331,7 +12403,7 @@ msgid "Your music is up to date"
 msgstr "音楽は最新の状態です"
 
 msgid "Your music never leaves this computer."
-msgstr ""
+msgstr "あなたの音楽がこのコンピューターから外に出ることはありません。"
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
 msgstr "Chilpaが確認している間、プレーヤー上の音楽はそのまま変わりません。"
@@ -12485,6 +12557,12 @@ msgstr "年と評価は数値です"
 
 msgid "about"
 msgstr "約"
+
+msgid "about {} h left"
+msgstr "残り約{}時間"
+
+msgid "about {} min left"
+msgstr "残り約{}分"
 
 msgid "add a command you trigger"
 msgstr "あなたが実行するコマンドを追加する"
@@ -12910,6 +12988,9 @@ msgstr "専用のデータをディスクに保持する"
 msgid "last {} day"
 msgid_plural "last {} days"
 msgstr[0] "過去 {} 日"
+
+msgid "less than a minute left"
+msgstr "残り1分未満"
 
 msgid "let this plugin handle its own sign-in secrets, encrypted on disk and separate from other plugins"
 msgstr "このプラグインにログイン用の秘密情報を自分で扱わせる（ディスク上で暗号化され、他のプラグインとは分離されます）"
@@ -14166,7 +14247,7 @@ msgstr[0] "{} 件の条件"
 
 msgid "{} copy"
 msgid_plural "{} copies"
-msgstr[0] ""
+msgstr[0] "{}件のコピー"
 
 msgid "{} could not be asked: its sign-in could not be opened."
 msgstr "{} に問い合わせできませんでした。サインイン情報を開けませんでした。"
@@ -14510,6 +14591,9 @@ msgstr "開けなかった項目（{}/{}件）: {}"
 msgid "{} of {} tracks match this release"
 msgstr "{} / {}トラックがこのリリースに一致します"
 
+msgid "{} of {} tracks ready"
+msgstr "{} / {}曲の準備完了"
+
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
 msgstr "{} / {}トラックを並び順で対応付けました。リリース側の番号が異なります。適用する前にタイトルを確認してください。"
 
@@ -14652,9 +14736,13 @@ msgid "{} track"
 msgid_plural "{} tracks"
 msgstr[0] "{}トラック"
 
+msgid "{} track cannot be reached now. Moods goes on when it is."
+msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
+msgstr[0] "現在{}曲にアクセスできません。アクセスできるようになると「ムード」は続行します。"
+
 msgid "{} track from Moods"
 msgid_plural "{} tracks from Moods"
-msgstr[0] ""
+msgstr[0] "ムードから{}曲"
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
@@ -14672,6 +14760,10 @@ msgid "{} track of its playlists is not in your library and was left out."
 msgid_plural "{} tracks of its playlists are not in your library and were left out."
 msgstr[0] "プレイリストの{}トラックはライブラリにないため、除外されました。"
 
+msgid "{} track on servers isn't included."
+msgid_plural "{} tracks on servers aren't included."
+msgstr[0] "サーバー上の{}曲は含まれていません。"
+
 msgid "{} track on the server is not in your library"
 msgid_plural "{} tracks on the server are not in your library"
 msgstr[0] "サーバーの{}トラックはライブラリにありません"
@@ -14682,7 +14774,7 @@ msgstr[0] "{}トラックを選択中"
 
 msgid "{} track that sounds like it"
 msgid_plural "{} tracks that sound like it"
-msgstr[0] ""
+msgstr[0] "響きの似た{}曲"
 
 msgid "{} track was written."
 msgid_plural "{} tracks were written."
@@ -14690,7 +14782,7 @@ msgstr[0] "{} トラックを書き出しました。"
 
 msgid "{} track you tagged on another album"
 msgid_plural "{} tracks you tagged on another album"
-msgstr[0] ""
+msgstr[0] "別のアルバムでタグを付けた{}曲"
 
 msgid "{} tracks"
 msgstr "{}トラック"
@@ -14735,7 +14827,7 @@ msgstr[0] "ソースが固定リンクを提供しないため、{}件の項目�
 
 msgid "{} work"
 msgid_plural "{} works"
-msgstr[0] ""
+msgstr[0] "{}作品"
 
 msgid "{} would join another album once saved, so nothing is filled from this match."
 msgstr "{} は保存すると別のアルバムに入るため、この一致結果からは何も入力しません。"
@@ -14811,4 +14903,4 @@ msgid "“{}” will be deleted. Your music stays as it is."
 msgstr "「{}」を削除します。音楽はそのまま残ります。"
 
 msgid "“{}” won't show up in {} again"
-msgstr ""
+msgstr "「{}」は今後{}に表示されません"

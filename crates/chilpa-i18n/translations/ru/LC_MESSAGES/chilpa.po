@@ -131,7 +131,7 @@ msgid "5 hr"
 msgstr "5 ч"
 
 msgid "50 tracks each, from your own files"
-msgstr ""
+msgstr "По 50 треков из ваших файлов"
 
 msgid "72 hours"
 msgstr "72 часа"
@@ -287,7 +287,7 @@ msgid "A sync operation still uses this profile."
 msgstr "Этот профиль ещё используется операцией синхронизации."
 
 msgid "A tag is a word you put on tracks or albums, like “For driving”. Combine a few and you get a list that keeps itself up to date."
-msgstr ""
+msgstr "Тег — это слово, которое вы назначаете трекам или альбомам, например «В дорогу». Объедините несколько, и получится список, который сам остаётся актуальным."
 
 msgid "A to Z"
 msgstr "От А до Я"
@@ -537,9 +537,9 @@ msgstr "Добавлено {}"
 
 msgid "Added {} track"
 msgid_plural "Added {} tracks"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Добавлен {} трек"
+msgstr[1] "Добавлено {} трека"
+msgstr[2] "Добавлено {} треков"
 
 msgid "Adding storage…"
 msgstr "Добавление накопителя…"
@@ -599,7 +599,7 @@ msgid "Album artists"
 msgstr "Исполнители альбома"
 
 msgid "Album composers"
-msgstr ""
+msgstr "Композиторы альбома"
 
 msgid "Album contains"
 msgstr "Альбом содержит"
@@ -986,7 +986,7 @@ msgid "Arranger"
 msgstr "Аранжировщик"
 
 msgid "Arrangers"
-msgstr ""
+msgstr "Аранжировщики"
 
 msgid "Artist"
 msgstr "Исполнитель"
@@ -1349,7 +1349,7 @@ msgid "Block"
 msgstr "Заблокировать"
 
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and what Moods learned stay available. Artist Network is hidden."
-msgstr ""
+msgstr "Блокирует доступ к сети, включая плагины, обложки из интернета, обновления и скробблинг. Локальное воспроизведение, кэшированные данные и то, что узнали «Настроения», остаются доступны. Сеть исполнителей скрывается."
 
 msgid "Block this album"
 msgstr "Заблокировать этот альбом"
@@ -1823,10 +1823,10 @@ msgid "Chilpa is up to date."
 msgstr "Установлена последняя версия Chilpa."
 
 msgid "Chilpa listens to your files and groups them by feel. It starts with the {} tracks you've played, so the first mixes are ready in minutes. The rest joins while you keep listening."
-msgstr ""
+msgstr "Chilpa слушает ваши файлы и группирует их по ощущениям. Начинает с уже прослушанных вами треков (всего {}), поэтому первые миксы будут готовы через несколько минут. Остальное добавится, пока вы слушаете дальше."
 
 msgid "Chilpa listens to your files and groups them by feel. The first mixes are ready in minutes."
-msgstr ""
+msgstr "Chilpa слушает ваши файлы и группирует их по ощущениям. Первые миксы будут готовы через несколько минут."
 
 msgid "Chilpa lyrics API"
 msgstr "API текстов песен Chilpa"
@@ -2432,7 +2432,7 @@ msgid "Composer not tagged"
 msgstr ""
 
 msgid "Composer sort"
-msgstr ""
+msgstr "Композитор для сортировки"
 
 msgid "Composers"
 msgstr "Композиторы"
@@ -2663,7 +2663,7 @@ msgid "Couldn't load the test tracks"
 msgstr "Не удалось загрузить тестовые треки"
 
 msgid "Couldn't load your moods."
-msgstr ""
+msgstr "Не удалось загрузить ваши настроения."
 
 msgid "Count plays on the server"
 msgstr "Засчитывать прослушивания на сервере"
@@ -2912,7 +2912,7 @@ msgid "Dark themes"
 msgstr "Тёмные темы"
 
 msgid "Data"
-msgstr ""
+msgstr "Данные"
 
 msgid "Date"
 msgstr "Дата"
@@ -3248,7 +3248,7 @@ msgid "Don't group with other versions"
 msgstr "Не группировать с другими версиями"
 
 msgid "Don't show again"
-msgstr ""
+msgstr "Больше не показывать"
 
 msgid "Don't worry about the AI slop in the image, it won't happen again. But día de muertos is a special occasion in Mexico, and here we pay tribute to our late QBZ."
 msgstr ""
@@ -3284,13 +3284,16 @@ msgid "Download cancelled."
 msgstr "Загрузка отменена."
 
 msgid "Download its models from {}"
-msgstr ""
+msgstr "Загрузить модели с {}"
 
 msgid "Download track"
 msgstr "Скачать трек"
 
 msgid "Downloaded"
 msgstr "Скачано"
+
+msgid "Downloading Moods"
+msgstr "Загрузка «Настроений»"
 
 msgid "Downloading episodes…"
 msgstr "Загрузка эпизодов…"
@@ -3300,6 +3303,9 @@ msgstr "Загрузка для прослушивания офлайн"
 
 msgid "Downloading from your servers…"
 msgstr "Загрузка с ваших серверов…"
+
+msgid "Downloading the listening models"
+msgstr "Загрузка моделей прослушивания"
 
 msgid "Downloading the verified installer…"
 msgstr ""
@@ -3718,6 +3724,9 @@ msgstr "Веер"
 msgid "Fantasia"
 msgstr "Фантазия"
 
+msgid "Faster"
+msgstr "Быстрее"
+
 msgid "Fastest first"
 msgstr "Сначала быстрые"
 
@@ -3731,7 +3740,7 @@ msgid "Favorites"
 msgstr "Избранное"
 
 msgid "Favorites and playlists go right after what you've played."
-msgstr ""
+msgstr "Избранное и плейлисты идут сразу после того, что вы уже слушали."
 
 msgid "Favorites are not synced with it."
 msgstr "Избранное не синхронизируется с этим сервером."
@@ -3773,7 +3782,7 @@ msgid "Files were changed before this session stopped. {} file saves completed. 
 msgstr ""
 
 msgid "Fill empty fields only"
-msgstr ""
+msgstr "Заполнять только пустые поля"
 
 msgid "Fill missing composers from MusicBrainz"
 msgstr "Дополнять отсутствующих композиторов из MusicBrainz"
@@ -3791,7 +3800,7 @@ msgid "Filled with tracks that sound alike, on this computer"
 msgstr "Добавлены треки с похожим звучанием, на этом компьютере"
 
 msgid "Fills the Moods page and the mixes that sound like a track. Everything runs on this computer."
-msgstr ""
+msgstr "Наполняет страницу «Настроения» и миксы, похожие по звучанию на трек. Всё работает на этом компьютере."
 
 msgid "Filter"
 msgstr "Фильтр"
@@ -4018,6 +4027,9 @@ msgstr "Четыре звезды и больше; rating:0 — без звёз�
 msgid "Free"
 msgstr "Свободно"
 
+msgid "Frees about {}. Your playlists and tags stay."
+msgstr "Освободит около {}. Ваши плейлисты и теги останутся."
+
 msgid "French"
 msgstr "Французский"
 
@@ -4055,7 +4067,7 @@ msgid "From that year on"
 msgstr "С этого года и позже"
 
 msgid "From {}"
-msgstr ""
+msgstr "Из {}"
 
 msgid "From “{}” · {}"
 msgstr "По запросу «{}» · {}"
@@ -4156,6 +4168,9 @@ msgstr "Начать"
 msgid "Getting started"
 msgstr "Первые шаги"
 
+msgid "Getting your music ready…"
+msgstr "Готовим вашу музыку…"
+
 msgid "Gigue"
 msgstr "Жига"
 
@@ -4190,13 +4205,13 @@ msgid "Go to artist"
 msgstr "Перейти к исполнителю"
 
 msgid "Go to composer"
-msgstr ""
+msgstr "Перейти к композитору"
 
 msgid "Go to conductor"
-msgstr ""
+msgstr "Перейти к дирижёру"
 
 msgid "Go to ensemble"
-msgstr ""
+msgstr "Перейти к ансамблю"
 
 msgid "Go to logs"
 msgstr "Перейти к журналам"
@@ -4250,7 +4265,7 @@ msgid "Group box sets"
 msgstr "Группировать бокс-сеты"
 
 msgid "Group my music by how it sounds"
-msgstr ""
+msgstr "Группировать мою музыку по звучанию"
 
 msgid "Group playlists by source"
 msgstr "Группировать плейлисты по источнику"
@@ -4664,7 +4679,7 @@ msgid "Infinite play is on: more like the end of the queue comes in when it runs
 msgstr "Бесконечное воспроизведение включено: когда очередь заканчивается, добавляется похожее на её конец"
 
 msgid "Infinite play turns on too. You can change it in Settings."
-msgstr ""
+msgstr "Включится и бесконечное воспроизведение. Это можно изменить в настройках."
 
 msgid "Influences"
 msgstr "Влияния"
@@ -4904,7 +4919,7 @@ msgid "It does not answer now; try again when it is back"
 msgstr "Сейчас не отвечает; попробуйте снова, когда он вернётся"
 
 msgid "It downloads its models. The plugin does not say how large they are."
-msgstr ""
+msgstr "Он загрузит свои модели. Плагин не сообщает их размер."
 
 msgid "It is no longer in the library."
 msgstr "Этого больше нет в библиотеке."
@@ -4913,10 +4928,10 @@ msgid "It is not read, and saving leaves it out. Take it out and choose the fold
 msgstr "Она не читается и при сохранении не учитывается. Уберите её и выберите папку с вашими песнями."
 
 msgid "It is one download, and you see its size first. Your music never leaves this computer."
-msgstr ""
+msgstr "Это одна загрузка, и сначала вы увидите её размер. Ваша музыка не покидает этот компьютер."
 
 msgid "It keeps the tracks that are here now."
-msgstr ""
+msgstr "Останутся треки, которые есть здесь сейчас."
 
 msgid "It keeps the tracks the rules choose now, and the rules do not change it again."
 msgstr "В нём останутся треки, выбранные правилами сейчас; дальше правила его не меняют."
@@ -4940,13 +4955,16 @@ msgstr[1] "На верхнем уровне {} папки. Теперь откр
 msgstr[2] "На верхнем уровне {} папок. Теперь откройте ту, где ваша музыка."
 
 msgid "It takes the place of version {} of the plugin."
-msgstr ""
+msgstr "Заменит версию {} этого плагина."
 
 msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
 msgstr "Раньше он принимал токен. Сервер, который теперь его отклоняет, может оказаться другой машиной, выдающей себя за ваш сервер, особенно в незнакомой сети."
 
 msgid "It understood: {}"
 msgstr "Модель поняла: {}"
+
+msgid "It was still listening. Try again in a moment."
+msgstr "Прослушивание ещё шло. Повторите попытку чуть позже."
 
 msgid "Italian"
 msgstr "Итальянский"
@@ -5036,7 +5054,7 @@ msgid "Keep all on the player"
 msgstr "Оставить всё на плеере"
 
 msgid "Keep as tag"
-msgstr ""
+msgstr "Оставить как тег"
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -5051,7 +5069,7 @@ msgid "Keep current values"
 msgstr ""
 
 msgid "Keep its own files on this computer"
-msgstr ""
+msgstr "Оставить его файлы на этом компьютере"
 
 msgid "Keep original queues"
 msgstr "Сохранить исходные очереди"
@@ -5081,7 +5099,7 @@ msgid "Keep {}"
 msgstr "Оставить найденные: {}"
 
 msgid "Kept as the tag “{}”."
-msgstr ""
+msgstr "Сохранено как тег «{}»."
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "Хранится в Chilpa, пока вы не добавите первые треки, затем отправляется на {}"
@@ -5288,7 +5306,7 @@ msgid "Like cursor track"
 msgstr "Нравится: трек под курсором"
 
 msgid "Like {}"
-msgstr ""
+msgstr "Похоже на {}"
 
 msgid "Limit to"
 msgstr "Не больше"
@@ -5338,8 +5356,14 @@ msgstr "Статистика прослушивания"
 msgid "Listening time"
 msgstr "Время прослушивания"
 
+msgid "Listening to the rest of your library"
+msgstr "Прослушиваем остальную часть вашей библиотеки"
+
+msgid "Listening to what you've played"
+msgstr "Прослушиваем то, что вы уже слушали"
+
 msgid "Listening to your library"
-msgstr ""
+msgstr "Прослушиваем вашу библиотеку"
 
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "Списки и воспроизведение используют теги самих файлов. Если выключено, Chilpa продолжает читать уже записанные вспомогательные файлы."
@@ -5537,7 +5561,7 @@ msgid "Lyricist"
 msgstr "Автор текста"
 
 msgid "Lyricists"
-msgstr ""
+msgstr "Авторы текстов"
 
 msgid "Lyrics"
 msgstr "Текст песни"
@@ -5819,13 +5843,25 @@ msgid "Mood was turned off or removed."
 msgstr "Плагин настроения выключен или удалён."
 
 msgid "Moods"
-msgstr ""
+msgstr "Настроения"
 
 msgid "Moods can suggest tags by how your music sounds."
-msgstr ""
+msgstr "«Настроения» могут предлагать теги по звучанию вашей музыки."
+
+msgid "Moods couldn't do that."
+msgstr "«Настроениям» не удалось это сделать."
+
+msgid "Moods needs a connection for its first download."
+msgstr "«Настроениям» нужно подключение для первой загрузки."
 
 msgid "Moods settings"
-msgstr ""
+msgstr "Настройки «Настроений»"
+
+msgid "Moods stopped."
+msgstr "«Настроения» остановлены."
+
+msgid "Moods works with music files on this computer."
+msgstr "«Настроения» работают с музыкальными файлами на этом компьютере."
 
 msgid "More"
 msgstr "Ещё"
@@ -5834,13 +5870,13 @@ msgid "More actions"
 msgstr "Другие действия"
 
 msgid "More for {}"
-msgstr ""
+msgstr "Ещё для «{}»"
 
 msgid "More genres"
 msgstr ""
 
 msgid "More like what you played"
-msgstr ""
+msgstr "Похожее на то, что вы слушали"
 
 msgid "More options"
 msgstr "Другие действия"
@@ -5903,13 +5939,13 @@ msgid "Move up"
 msgstr "Переместить вверх"
 
 msgid "Movement"
-msgstr ""
+msgstr "Часть"
 
 msgid "Movement number"
-msgstr ""
+msgstr "Номер части"
 
 msgid "Movement total"
-msgstr ""
+msgstr "Всего частей"
 
 msgid "Music"
 msgstr "Музыка"
@@ -5936,7 +5972,7 @@ msgid "MusicBrainz artists"
 msgstr "Исполнители MusicBrainz"
 
 msgid "MusicBrainz composers"
-msgstr ""
+msgstr "Композиторы MusicBrainz"
 
 msgid "MusicBrainz is off in Settings"
 msgstr "MusicBrainz отключён в настройках"
@@ -5948,7 +5984,7 @@ msgid "MusicBrainz recording"
 msgstr "Запись MusicBrainz"
 
 msgid "MusicBrainz recording work"
-msgstr ""
+msgstr "Произведение записи в MusicBrainz"
 
 msgid "MusicBrainz release"
 msgstr "Релиз MusicBrainz"
@@ -5960,7 +5996,7 @@ msgid "MusicBrainz track"
 msgstr "Трек MusicBrainz"
 
 msgid "MusicBrainz work"
-msgstr ""
+msgstr "Произведение MusicBrainz"
 
 msgid "Musical source"
 msgstr "Музыкальный источник"
@@ -6005,7 +6041,7 @@ msgid "Name this preset."
 msgstr "Назовите этот пресет."
 
 msgid "Name your music your way"
-msgstr ""
+msgstr "Называйте музыку по-своему"
 
 msgid "Native DSD"
 msgstr "Нативный DSD"
@@ -6511,6 +6547,9 @@ msgstr "Не список"
 msgid "Not answering"
 msgstr "Не отвечает"
 
+msgid "Not available on this system yet"
+msgstr "Пока недоступно в этой системе"
+
 msgid "Not checked"
 msgstr ""
 
@@ -6527,7 +6566,7 @@ msgid "Not connected · {}"
 msgstr "Не подключено · {}"
 
 msgid "Not enough tracks yet"
-msgstr ""
+msgstr "Пока недостаточно треков"
 
 msgid "Not enough was played in this period for a recap."
 msgstr "За этот период прослушано слишком мало для итогов."
@@ -6599,7 +6638,7 @@ msgid "Not synced"
 msgstr "Без синхронизации"
 
 msgid "Not this one"
-msgstr ""
+msgstr "Не этот"
 
 msgid "Not through this stack: it mixes by design."
 msgstr "Не через этот стек: по своему устройству он микширует."
@@ -6647,7 +6686,7 @@ msgid "Nothing in this period."
 msgstr "За этот период ничего нет."
 
 msgid "Nothing in your library sounds close enough yet."
-msgstr ""
+msgstr "Пока в вашей библиотеке нет достаточно похожего по звучанию."
 
 msgid "Nothing is created until you say so."
 msgstr "Ничего не создаётся, пока вы не скажете."
@@ -6752,10 +6791,10 @@ msgid "Off"
 msgstr "Выкл."
 
 msgid "Off in Settings › Moods"
-msgstr ""
+msgstr "Выключено в разделе «Настройки › Настроения»"
 
 msgid "Offer moods on the Tags page as tags you can keep."
-msgstr ""
+msgstr "Предлагать настроения на странице «Теги» как теги, которые можно оставить."
 
 msgid "Offline"
 msgstr "Не в сети"
@@ -6771,6 +6810,9 @@ msgstr "Папка офлайн-музыки этого сервера"
 
 msgid "Offline mode"
 msgstr "Офлайн-режим"
+
+msgid "Offline mode is on."
+msgstr "Включён офлайн-режим."
 
 msgid "Offline music"
 msgstr "Музыка офлайн"
@@ -6812,10 +6854,10 @@ msgid "Ondes Martenot"
 msgstr "Волны Мартено"
 
 msgid "One download of about {}, and its models after it."
-msgstr ""
+msgstr "Одна загрузка около {}, затем модели."
 
 msgid "One download of about {}."
-msgstr ""
+msgstr "Одна загрузка около {}."
 
 msgid "One row"
 msgstr "В одну строку"
@@ -6858,6 +6900,9 @@ msgstr "В плейлист можно добавить только треки 
 
 msgid "Only what I don't have yet"
 msgstr "Только то, чего у меня ещё нет"
+
+msgid "Only what I've played"
+msgstr "Только то, что я слушал"
 
 msgid "Only with exclusive mode on."
 msgstr "Только при включённом эксклюзивном режиме."
@@ -7043,7 +7088,7 @@ msgid "Optional access token for private playlists"
 msgstr "Необязательный токен доступа для закрытых плейлистов"
 
 msgid "Opus"
-msgstr ""
+msgstr "Opus"
 
 msgid "Opus album gain"
 msgstr "Усиление альбома Opus"
@@ -7052,7 +7097,7 @@ msgid "Opus track gain"
 msgstr "Усиление трека Opus"
 
 msgid "Or with what you've been playing"
-msgstr ""
+msgstr "Или с того, что вы слушали в последнее время"
 
 msgid "Oratorio"
 msgstr "Оратория"
@@ -7240,6 +7285,9 @@ msgstr "Пауза"
 msgid "Paused"
 msgstr "На паузе"
 
+msgid "Paused. What is ready keeps working."
+msgstr "Пауза. То, что готово, продолжает работать."
+
 msgid "Peak"
 msgstr "Пик"
 
@@ -7307,7 +7355,7 @@ msgid "Piccolo"
 msgstr "Флейта-пикколо"
 
 msgid "Pick a mood"
-msgstr ""
+msgstr "Выберите настроение"
 
 msgid "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
 msgstr "Выберите тему или оставьте «Системный», чтобы следовать рабочему столу, выберите язык и нажмите :, чтобы открыть командную строку."
@@ -7409,7 +7457,7 @@ msgid "Play on an album or a playlist you left halfway asks whether to go on fro
 msgstr "При запуске альбома или плейлиста, прослушанного наполовину, спрашивает, продолжить с последнего трека или начать сначала."
 
 msgid "Play one first. It becomes a tag only if you keep it."
-msgstr ""
+msgstr "Сначала включите одно. Оно станет тегом, только если вы его оставите."
 
 msgid "Play random"
 msgstr "Случайное воспроизведение"
@@ -7424,7 +7472,7 @@ msgid "Play this group"
 msgstr "Воспроизвести эту группу"
 
 msgid "Play your library by how it sounds"
-msgstr ""
+msgstr "Слушайте свою библиотеку по звучанию"
 
 msgid "Play/Pause"
 msgstr "Воспроизведение/Пауза"
@@ -7455,6 +7503,9 @@ msgstr "Прослушанные"
 
 msgid "Played 10 times or more"
 msgstr "Прослушанные 10 раз и больше"
+
+msgid "Played first, then everything"
+msgstr "Сначала прослушанное, потом всё"
 
 msgid "Played in the last 7 days"
 msgstr "Прослушано за последние 7 дней"
@@ -7736,7 +7787,7 @@ msgid "Profile removed. Some local sync history could not be cleared."
 msgstr "Профиль удалён. Часть локальной истории синхронизации очистить не удалось."
 
 msgid "Progress"
-msgstr ""
+msgstr "Ход выполнения"
 
 msgid "Pronunciation"
 msgstr "Произношение"
@@ -7858,8 +7909,11 @@ msgstr "Быстрая сверка по размеру"
 msgid "Quick view"
 msgstr "Быстрый просмотр"
 
+msgid "Quiet"
+msgstr "Тихо"
+
 msgid "Quiet uses one core. Faster uses up to four and finishes sooner."
-msgstr ""
+msgstr "«Тихо» использует одно ядро. «Быстрее» — до четырёх и заканчивает раньше."
 
 msgid "Quintet"
 msgstr "Квинтет"
@@ -8026,11 +8080,14 @@ msgstr "Определяет в фоновом режиме темп, музык
 msgid "Ready for local PCM playback"
 msgstr "Готово к локальному воспроизведению PCM"
 
+msgid "Ready for the {} tracks you've played. The other {} join in the background."
+msgstr "Готово для прослушанных вами треков (всего {}). Остальные (всего {}) добавятся в фоне."
+
 msgid "Ready to add it"
 msgstr "Готово к добавлению"
 
 msgid "Ready to become tags"
-msgstr ""
+msgstr "Готовы стать тегами"
 
 msgid "Ready to sync"
 msgstr "Готово к синхронизации"
@@ -8303,10 +8360,10 @@ msgid "Remove values"
 msgstr ""
 
 msgid "Remove what Moods learned"
-msgstr ""
+msgstr "Удалить то, что узнали «Настроения»"
 
 msgid "Remove what Moods learned?"
-msgstr ""
+msgstr "Удалить то, что узнали «Настроения»?"
 
 msgid "Remove {}?"
 msgstr "Удалить {}?"
@@ -8349,6 +8406,9 @@ msgstr "Удаление офлайн-копии"
 
 msgid "Removing saved profile…"
 msgstr "Удаление сохранённого профиля…"
+
+msgid "Removing what Moods learned…"
+msgstr "Удаляется то, что узнали «Настроения»…"
 
 msgid "Removing {}"
 msgstr "Удаление {}"
@@ -8642,7 +8702,7 @@ msgid "Same DSD bits repackaged as DSF · no transcoding by Chilpa · receiver p
 msgstr "Те же биты DSD, переупакованные в DSF · Chilpa не перекодирует · обработка в ресивере неизвестна"
 
 msgid "Same recording, no tag yet"
-msgstr ""
+msgstr "Та же запись, пока без тега"
 
 msgid "Sample format"
 msgstr "Формат отсчётов"
@@ -8960,10 +9020,10 @@ msgid "Secondary text"
 msgstr "Вторичный текст"
 
 msgid "Section"
-msgstr ""
+msgstr "Раздел"
 
 msgid "See Moods"
-msgstr ""
+msgstr "Открыть «Настроения»"
 
 msgid "See all"
 msgstr "Показать все"
@@ -9587,7 +9647,7 @@ msgid "Spectrum"
 msgstr "Спектр"
 
 msgid "Speed"
-msgstr ""
+msgstr "Скорость"
 
 msgid "Split queue before this track"
 msgstr "Разделить очередь перед этим треком"
@@ -9632,10 +9692,10 @@ msgid "Start silent check"
 msgstr "Начать тихую проверку"
 
 msgid "Start with what you've been playing"
-msgstr ""
+msgstr "Начните с того, что вы слушали в последнее время"
 
 msgid "Start with your moods"
-msgstr ""
+msgstr "Начните со своих настроений"
 
 msgid "Starting plugins…"
 msgstr "Запуск плагинов…"
@@ -9770,7 +9830,7 @@ msgid "Success"
 msgstr "Успех"
 
 msgid "Suggest tags"
-msgstr ""
+msgstr "Предложить теги"
 
 msgid "Suggested by Mood"
 msgstr "Предложено Mood"
@@ -9881,7 +9941,7 @@ msgid "Tags: {}"
 msgstr "Теги: {}"
 
 msgid "Tag…"
-msgstr ""
+msgstr "Назначить тег…"
 
 msgid "Take it out"
 msgstr "Убрать"
@@ -9941,7 +10001,7 @@ msgid "That answer does not belong to this window."
 msgstr "Этот ответ не относится к этому окну."
 
 msgid "That change couldn't be saved."
-msgstr ""
+msgstr "Не удалось сохранить это изменение."
 
 msgid "That change is not a playlist edit."
 msgstr ""
@@ -9965,7 +10025,7 @@ msgid "That saved query no longer exists."
 msgstr "Этот сохранённый запрос больше не существует."
 
 msgid "That tag is gone."
-msgstr ""
+msgstr "Этого тега больше нет."
 
 msgid "The 50 best pop songs of all time"
 msgstr "50 лучших поп-песен всех времён"
@@ -9995,22 +10055,25 @@ msgid "The ISO stays untouched; fields without an XML place and cover art use a 
 msgstr "ISO остаётся нетронутым; поля, для которых в XML нет места, и обложка сохраняются во вспомогательном файле."
 
 msgid "The Mood models are not downloaded."
-msgstr ""
+msgstr "Модели Mood не загружены."
 
 msgid "The Mood models are not ready."
-msgstr ""
+msgstr "Модели Mood не готовы."
 
 msgid "The Mood models are still downloading."
-msgstr ""
+msgstr "Модели Mood ещё загружаются."
 
 msgid "The Mood models could not be downloaded: {}"
 msgstr "Не удалось загрузить модели настроения: {}"
+
+msgid "The Mood plugin is off or was removed. Your mixes still play."
+msgstr "Плагин Mood выключен или удалён. Ваши миксы по-прежнему играют."
 
 msgid "The Mood plugin keeps changing its model. Analyze again later."
 msgstr "Плагин настроения постоянно меняет модель. Запустите анализ позже."
 
 msgid "The Mood plugin will be able to:"
-msgstr ""
+msgstr "Плагин Mood сможет:"
 
 msgid "The PulseAudio protocol mixes every program together and resamples the result to one rate, so a track never reaches the device as it left the file. There is no setting here that changes that. It is the one that works everywhere; for samples that arrive untouched, choose the card itself or PipeWire."
 msgstr "Протокол PulseAudio смешивает все программы вместе и ресемплирует результат до одной частоты, поэтому трек никогда не попадает на устройство в том виде, в каком он был в файле. Изменить это здесь нельзя. Этот вариант работает везде; чтобы сэмплы приходили без изменений, выберите саму карту или PipeWire."
@@ -10158,6 +10221,9 @@ msgstr ""
 
 msgid "The discs were saved, but they could not be joined into one album."
 msgstr "Диски сохранены, но объединить их в один альбом не удалось."
+
+msgid "The download didn't finish."
+msgstr "Загрузка не завершилась."
 
 msgid "The download is incomplete. Try again."
 msgstr "Загрузка не завершена. Попробуйте снова."
@@ -10481,22 +10547,22 @@ msgid "The plugin ZIP could not be read."
 msgstr "Не удалось прочитать ZIP плагина."
 
 msgid "The plugin asks for something different from what you accepted. Check it again."
-msgstr ""
+msgstr "Плагин запрашивает не то, с чем вы согласились. Проверьте его ещё раз."
 
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "Плагин не ответил за 15 секунд. Состояние его учётной записи неизвестно."
 
 msgid "The plugin download is too slow to go on."
-msgstr ""
+msgstr "Загрузка плагина слишком медленная, чтобы продолжать."
 
 msgid "The plugin download took too long."
-msgstr ""
+msgstr "Загрузка плагина длилась слишком долго."
 
 msgid "The plugin interface could not be opened."
 msgstr ""
 
 msgid "The plugin package is too large."
-msgstr ""
+msgstr "Пакет плагина слишком большой."
 
 msgid "The previous EQ is no longer available."
 msgstr ""
@@ -10916,7 +10982,7 @@ msgid "This computer's device sync identity is damaged. I kept its original data
 msgstr "Идентификатор синхронизации устройств этого компьютера повреждён. Исходные данные сохранены."
 
 msgid "This deletes the results and the models, and turns Moods off. Tracks you took out of a mood stay out if you turn it on again."
-msgstr ""
+msgstr "Результаты и модели будут удалены, а «Настроения» выключены. Треки, убранные из настроения, не вернутся в него, если включить функцию снова."
 
 msgid "This deletion request is no longer active."
 msgstr ""
@@ -11243,7 +11309,7 @@ msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr ""
 
 msgid "This track is no longer in your library."
-msgstr ""
+msgstr "Этого трека больше нет в вашей библиотеке."
 
 msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
 msgstr "Этот трек — часть более крупного файла, разрезанного CUE-листом. Chilpa передаёт исходные файлы и не перекодирует, поэтому пока не может его передать."
@@ -11554,14 +11620,17 @@ msgstr "Tunnel Flow"
 msgid "Turn entries on or off and change their order. At least one stays on."
 msgstr "Включайте и отключайте пункты и меняйте их порядок. Хотя бы один пункт остаётся включённым."
 
+msgid "Turn it back on"
+msgstr "Включить снова"
+
 msgid "Turn on"
-msgstr ""
+msgstr "Включить"
 
 msgid "Turn on Moods"
-msgstr ""
+msgstr "Включить «Настроения»"
 
 msgid "Turn on Moods?"
-msgstr ""
+msgstr "Включить «Настроения»?"
 
 msgid "Turn the network on to change a server's playlist."
 msgstr "Включите сеть, чтобы изменить плейлист на сервере."
@@ -11891,7 +11960,7 @@ msgid "Use this storage"
 msgstr "Использовать этот накопитель"
 
 msgid "Use your account at {}"
-msgstr ""
+msgstr "Использовать вашу учётную запись на {}"
 
 msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
 msgstr "Используется, когда адрес сервера перестаёт отвечать, например вне дома; как только он снова отвечает, снова используется адрес сервера."
@@ -12125,7 +12194,7 @@ msgid "What's new in v{}"
 msgstr "Что нового в v{}"
 
 msgid "When the queue ends, continue with tracks that sound alike."
-msgstr ""
+msgstr "Когда очередь закончится, продолжать похожими по звучанию треками."
 
 msgid "When your classical recordings credit a conductor, a soloist or an orchestra, they appear here."
 msgstr "Когда в классических записях указан дирижёр, солист или оркестр, они появляются здесь."
@@ -12149,7 +12218,7 @@ msgid "Where is your music?"
 msgstr "Где ваша музыка?"
 
 msgid "Where it helps"
-msgstr ""
+msgstr "Где это помогает"
 
 msgid "Where should it go?"
 msgstr "Куда сохранить плейлист?"
@@ -12179,7 +12248,7 @@ msgid "Which sources count"
 msgstr "Какие источники учитывать"
 
 msgid "Which tracks"
-msgstr ""
+msgstr "Какие треки"
 
 msgid "Who pays"
 msgstr "Кто платит"
@@ -12254,7 +12323,7 @@ msgid "Work"
 msgstr "Произведение"
 
 msgid "Work type"
-msgstr ""
+msgstr "Тип произведения"
 
 msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
 msgstr "Произведения по тегам произведения или по названиям их частей, с композиторами. Записи сохраняют альбом и исполнителей."
@@ -12332,10 +12401,13 @@ msgid "You are responsible for your own backups. This is a helper, not a system 
 msgstr "Вы сами отвечаете за резервные копии. Это помощник, а не средство восстановления системы."
 
 msgid "You can also tag from the menu of any track or album."
-msgstr ""
+msgstr "Теги можно назначать и из меню любого трека или альбома."
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
 msgstr "Этот экран можно закрыть: передача завершится сама. При отмене уже скопированное остаётся, а синхронизацию можно будет восстановить."
+
+msgid "You can play these now. They grow as more tracks are ready."
+msgstr "Их уже можно включить. Они пополняются по мере готовности треков."
 
 msgid "You can save at most 64 device storage profiles."
 msgstr "Можно сохранить не больше 64 профилей накопителей устройств."
@@ -12383,7 +12455,7 @@ msgid "Your music is up to date"
 msgstr "Ваша музыка актуальна"
 
 msgid "Your music never leaves this computer."
-msgstr ""
+msgstr "Ваша музыка не покидает этот компьютер."
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
 msgstr "Пока Chilpa проверяет, музыка на плеере остаётся без изменений."
@@ -12537,6 +12609,12 @@ msgstr "год и рейтинг — это числа"
 
 msgid "about"
 msgstr "примерно"
+
+msgid "about {} h left"
+msgstr "осталось около {} ч"
+
+msgid "about {} min left"
+msgstr "осталось около {} мин"
 
 msgid "add a command you trigger"
 msgstr "добавлять команду, которую вы запускаете"
@@ -12966,6 +13044,9 @@ msgid_plural "last {} days"
 msgstr[0] "последний {} день"
 msgstr[1] "последние {} дня"
 msgstr[2] "последние {} дней"
+
+msgid "less than a minute left"
+msgstr "осталось меньше минуты"
 
 msgid "let this plugin handle its own sign-in secrets, encrypted on disk and separate from other plugins"
 msgstr "позволить этому плагину самому управлять секретами входа, зашифрованными на диске и отдельными от других плагинов"
@@ -14250,9 +14331,9 @@ msgstr[2] "{} условий"
 
 msgid "{} copy"
 msgid_plural "{} copies"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{} копия"
+msgstr[1] "{} копии"
+msgstr[2] "{} копий"
 
 msgid "{} could not be asked: its sign-in could not be opened."
 msgstr "Не удалось обратиться к {}: не удалось открыть данные входа."
@@ -14668,6 +14749,9 @@ msgstr "Не удалось открыть элементы ({} из {}): {}"
 msgid "{} of {} tracks match this release"
 msgstr "Треков, совпадающих с этим релизом: {} из {}"
 
+msgid "{} of {} tracks ready"
+msgstr "Готово треков: {} из {}"
+
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
 msgstr "Треков, сопоставленных по порядку: {} из {}; в релизе у них другая нумерация. Проверьте названия перед применением."
 
@@ -14848,11 +14932,17 @@ msgstr[0] "{} трек"
 msgstr[1] "{} трека"
 msgstr[2] "{} треков"
 
+msgid "{} track cannot be reached now. Moods goes on when it is."
+msgid_plural "{} tracks cannot be reached now. Moods goes on when they are."
+msgstr[0] "{} трек сейчас недоступен. «Настроения» продолжат, когда он станет доступен."
+msgstr[1] "{} трека сейчас недоступны. «Настроения» продолжат, когда они станут доступны."
+msgstr[2] "{} треков сейчас недоступны. «Настроения» продолжат, когда они станут доступны."
+
 msgid "{} track from Moods"
 msgid_plural "{} tracks from Moods"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{} трек из «Настроений»"
+msgstr[1] "{} трека из «Настроений»"
+msgstr[2] "{} треков из «Настроений»"
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
@@ -14878,6 +14968,12 @@ msgstr[0] "{} трек из его плейлистов отсутствует �
 msgstr[1] "{} трека из его плейлистов отсутствуют в вашей библиотеке и пропущены."
 msgstr[2] "{} треков из его плейлистов отсутствуют в вашей библиотеке и пропущены."
 
+msgid "{} track on servers isn't included."
+msgid_plural "{} tracks on servers aren't included."
+msgstr[0] "{} трек на серверах не включён."
+msgstr[1] "{} трека на серверах не включены."
+msgstr[2] "{} треков на серверах не включены."
+
 msgid "{} track on the server is not in your library"
 msgid_plural "{} tracks on the server are not in your library"
 msgstr[0] "{} трек с сервера отсутствует в вашей библиотеке"
@@ -14892,9 +14988,9 @@ msgstr[2] "Выбрано {} треков"
 
 msgid "{} track that sounds like it"
 msgid_plural "{} tracks that sound like it"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{} трек с похожим звучанием"
+msgstr[1] "{} трека с похожим звучанием"
+msgstr[2] "{} треков с похожим звучанием"
 
 msgid "{} track was written."
 msgid_plural "{} tracks were written."
@@ -14904,9 +15000,9 @@ msgstr[2] "Записано {} треков."
 
 msgid "{} track you tagged on another album"
 msgid_plural "{} tracks you tagged on another album"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{} трек, отмеченный вами на другом альбоме"
+msgstr[1] "{} трека, отмеченных вами на другом альбоме"
+msgstr[2] "{} треков, отмеченных вами на другом альбоме"
 
 msgid "{} tracks"
 msgstr "Треков: {}"
@@ -14961,9 +15057,9 @@ msgstr[2] "{} элементов не будут добавлены: источ�
 
 msgid "{} work"
 msgid_plural "{} works"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{} произведение"
+msgstr[1] "{} произведения"
+msgstr[2] "{} произведений"
 
 msgid "{} would join another album once saved, so nothing is filled from this match."
 msgstr "{} после сохранения окажется в другом альбоме, поэтому из этого совпадения ничего не заполняется."
@@ -15041,4 +15137,4 @@ msgid "“{}” will be deleted. Your music stays as it is."
 msgstr "Коллекция «{}» будет удалена. Ваша музыка останется без изменений."
 
 msgid "“{}” won't show up in {} again"
-msgstr ""
+msgstr "«{}» больше не появится в «{}»"
