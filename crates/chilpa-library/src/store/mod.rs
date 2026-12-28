@@ -44,6 +44,7 @@ pub mod artwork;
 pub mod advisory;
 pub mod artists;
 pub mod browse;
+pub mod kept_files;
 mod letters;
 mod people;
 pub mod blacklist;
