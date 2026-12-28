@@ -6,7 +6,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 // A collection as a line of the page's list, as tall as a playlist's in its
 // manager: the cover, the name over what it holds and what it says of itself,
 // and under the pointer play and its menu. The grid draws the same ones as
-// cards (PlaylistCard).
+// cards (PlaylistCard), and whoever has it takes the keys (MixtapeLines).
 Item {
     id: line
     property var mixtape: ({})
@@ -16,14 +16,11 @@ Item {
     signal played()
     signal menuAsked(real x, real y)
     implicitHeight: Metrics.playlistManagerListRow
-    activeFocusOnTab: true
     Accessible.role: Accessible.Button
-    Accessible.name: mixtape.name || ""
+    Accessible.name: [mixtape.name, mixtape.counted].filter(Boolean).join(", ")
+    Accessible.focusable: true
+    Accessible.focused: activeFocus
     Accessible.onPressAction: opened()
-    Keys.onSpacePressed: opened()
-    Keys.onReturnPressed: opened()
-    Keys.onEnterPressed: opened()
-    Keys.onMenuPressed: menuAsked(width / 2, height / 2) // derived: from its middle
 
     ListRowSurface { anchors.fill: parent; rowIndex: line.rowIndex; radius: Metrics.radiusCard; hovered: line.pointed }
     MixtapeArt {
@@ -86,6 +83,7 @@ Item {
             onClicked: { const at = more.mapToItem(line, more.width - Metrics.menuWidth, more.height + Metrics.gap4); line.menuAsked(at.x, at.y) }
         }
     }
+    FocusRing { radius: Metrics.radiusCard }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler {
         acceptedButtons: Qt.LeftButton | Qt.RightButton

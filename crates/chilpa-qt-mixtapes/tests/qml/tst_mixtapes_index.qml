@@ -184,6 +184,41 @@ TestCase {
         findChild(page, "mixtapeMenu").close()
     }
 
+    // As its grid has them.
+    function test_the_list_has_the_keys_of_the_grid() {
+        SettingsModel.preferences = { "ui.collections.view": "list" }
+        const page = pageWith(Array.from({ length: 40 }, (_, at) => Mixtapes.mixtape(at + 1, "Number " + (at + 1)))), view = page.scrollView
+        compare([view.objectName, view.Accessible.role, view.Accessible.name], ["mixtapesList", Accessible.List, "Collections"])
+        let presses = 0
+        while (!view.activeFocus && presses++ < 30) keyClick(Qt.Key_Tab)
+        verify(view.activeFocus, "Tab reaches them")
+        compare([view.currentIndex, view.currentItem.activeFocus], [0, true])
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Up)
+        compare([view.currentIndex, view.currentItem.activeFocus], [1, true])
+        keyClick(Qt.Key_Return)
+        compare([Navigation.page, Navigation.selectedId], ["collection", 2])
+        keyClick(Qt.Key_End)
+        compare(view.currentIndex, 39)
+        const seen = () => view.currentItem.y >= view.contentY && view.currentItem.y + view.currentItem.height <= view.contentY + view.height
+        verify(view.contentY > 0 && seen(), "it is brought into view")
+        keyClick(Qt.Key_Space)
+        compare(Navigation.selectedId, 40)
+        keyClick(Qt.Key_Home)
+        verify(view.currentIndex === 0 && seen())
+        compare([view.currentItem.Accessible.role, view.currentItem.Accessible.name], [Accessible.Button, "Number 1, 1 item"])
+        keyClick(Qt.Key_Menu)
+        tryCompare(findChild(page, "mixtapeMenu"), "opened", true)
+        findChild(page, "mixtapeMenu").close()
+        compare(Mixtapes.noted, [])
+        // One pressed is where the keys go on from.
+        const third = every(view.contentItem, item => item.entry?.id === 3)[0]
+        mouseClick(third, 60, 20)
+        keyClick(Qt.Key_Down)
+        compare([view.currentIndex, view.currentItem.activeFocus], [3, true])
+    }
+
     function test_a_change_leaves_the_page_where_it_was() {
         const many = Array.from({ length: 60 }, (_, at) => Mixtapes.mixtape(at + 1, "Number " + (at + 1)))
         const page = pageWith(many), view = page.scrollView

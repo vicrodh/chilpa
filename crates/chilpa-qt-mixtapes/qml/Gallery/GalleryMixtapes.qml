@@ -21,6 +21,7 @@ TitledFlow {
 
     MixtapeLine { width: Metrics.playlistModalWidth; mixtape: page.road }
     MixtapeLine { width: Metrics.playlistModalWidth; rowIndex: 1; mixtape: ({ name: "Nothing in it", counted: "0 items" }) }
+    MixtapeLines { width: Metrics.playlistModalWidth; height: contentHeight; label: "Collections"; model: KeyedModel { items: [page.road] } }
     MixtapeArt {}
     MixtapeSidebarRow { width: Metrics.sidebarWidth; name: "Road"; active: true }
     MixtapeBlock { width: Metrics.sidebarWidth }

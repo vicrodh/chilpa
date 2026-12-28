@@ -133,27 +133,13 @@ Item {
     }
     Component {
         id: lines
-        ListView {
+        MixtapeLines {
             objectName: "mixtapesList"
-            leftMargin: Metrics.contentX
-            rightMargin: Metrics.contentX
-            bottomMargin: Metrics.contentBottom
-            spacing: Metrics.gap2
-            clip: true
             model: rows
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ViewportScrollBar { gutter: -Metrics.gap8; bottomClearance: Metrics.floatingPlayerClearance }
-            delegate: MixtapeLine {
-                id: line
-                required property var entry
-                required property int index
-                width: ListView.view.width - Metrics.contentHorizontalMargins
-                rowIndex: index
-                mixtape: entry
-                onOpened: page.open(entry)
-                onPlayed: page.play(entry)
-                onMenuAsked: (x, y) => page.menu(entry, line, x, y)
-            }
+            label: head.title
+            onOpened: mixtape => page.open(mixtape)
+            onPlayed: mixtape => page.play(mixtape)
+            onMenuAsked: (mixtape, line, x, y) => page.menu(mixtape, line, x, y)
         }
     }
 
