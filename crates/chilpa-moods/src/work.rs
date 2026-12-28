@@ -2,8 +2,8 @@
 //! a time and in the order they came. It waits on the network, on the plugin
 //! and on the library, so the window never does.
 
-use crate::board::{Board, Order, Want};
-use crate::prefs::{Speed, Tracks};
+use crate::board::{Board, Order, Seen, Want};
+use crate::prefs::{Held, Speed, Tracks};
 use crate::setup::{Setup, State};
 use crate::will::{Click, Will};
 use chilpa_library::Library;
@@ -79,12 +79,23 @@ impl Worker {
         self.board.change(|seen| seen.trouble.clear());
         let stops = self.board.seen().stops;
         let board = self.board.clone();
-        let begins = matches!(task, Task::On(_) | Task::Accept(..));
-        let tell = |click: Click| move |state: &State| board.change(|seen| {
-            // Paused once is not what it is now.
-            if begins && *state == State::Ready && seen.stops == stops {
-                seen.told(true);
+        // What the listener paused waits for them, over an off and an on.
+        let held = self.will.prefs().held();
+        let begins = matches!(task, Task::On(_) | Task::Accept(..)) && held != Held::Listener;
+        // What turning it off paused is not any more once it is ready, even
+        // when Chilpa closed on the way there.
+        let shown = move |seen: &mut Seen, state: &State| {
+            if *state != State::Ready || seen.stops != stops {
+                return;
             }
+            if begins {
+                seen.told(true);
+            } else if held == Held::Off {
+                seen.freed();
+            }
+        };
+        let tell = |click: Click| move |state: &State| board.change(|seen| {
+            shown(seen, state);
             seen.setup = Some((click, state.clone()));
         });
         let (state, want) = match task {
@@ -108,14 +119,17 @@ impl Worker {
         };
         let last = self.setup.last().clone();
         self.board.change(|seen| {
-            if begins && state == State::Ready && seen.stops == stops {
-                seen.told(true);
+            if !matches!(task, Task::Off | Task::Forget | Task::Decline(_)) {
+                shown(seen, &state);
             }
             seen.setup = Some(last);
             seen.stale = true;
         });
         // An answer to a click that did nothing has nothing begin either.
         if state == State::Ready && !matches!(task, Task::Off | Task::Forget | Task::Decline(_)) {
+            if self.will.prefs().promised() {
+                self.board.change(|seen| seen.began = true);
+            }
             self.want(want, stops);
         }
     }
@@ -128,12 +142,13 @@ impl Worker {
         }
         let prefs = self.will.prefs();
         let scope = Scope { folder: None, only_played: prefs.tracks() == Tracks::Played };
+        let held = prefs.held();
         let want = match want {
             // It is asked for whatever the library says.
-            Want::Begin => Want::Begin,
+            Want::Begin if held != Held::Listener => Want::Begin,
             // A library that cannot be read now is the pass's to complain of.
             other => match self.standing(&scope) {
-                Ok((standing, left)) => match reason(other, &standing, left) {
+                Ok((standing, left)) => match reason(other, held, &standing, left) {
                     Some(want) => want,
                     None => return,
                 },
@@ -191,10 +206,14 @@ pub(crate) fn pace(speed: Speed) -> Pace {
 }
 
 /// What to do about a library that stands so, with something `left` in it to
-/// hear or not. What the listener paused waits for them, and what failed is
-/// not tried again because of a scan.
-fn reason(want: Want, standing: &Standing, left: bool) -> Option<Want> {
+/// hear or not. What the listener paused waits
+/// for them, what turning Moods off stopped goes on once it is ready, and what
+/// failed is not tried again because of a scan.
+fn reason(want: Want, held: Held, standing: &Standing, left: bool) -> Option<Want> {
     match (want, standing.state) {
+        (Want::GoOn, Pass::Paused) if held == Held::Off => Some(Want::Begin),
+        // It finds nothing that is not paused.
+        (Want::Begin, _) => Some(Want::GoOn),
         (Want::Grew | Want::Scope, Pass::Paused) => None,
         (Want::Grew, Pass::Stopped) => None,
         (Want::Grew, _) => left.then_some(Want::Grew),
@@ -210,10 +229,11 @@ mod tests {
 
     #[test]
     fn what_was_paused_waits_for_the_listener_and_the_rest_goes_on() {
-        let of = |want, state, left| {
+        let held = |want, held, state, left| {
             let standing = Standing { state, reason: String::new(), done: 0, given_up: 0, total: 9, played: 0, played_done: 0, on_servers: 0, away: 0 };
-            reason(want, &standing, left)
+            reason(want, held, &standing, left)
         };
+        let of = |want, state, left| held(want, Held::Nobody, state, left);
         assert_eq!(of(Want::Grew, Pass::Paused, true), None);
         assert_eq!(of(Want::Scope, Pass::Paused, true), None);
         assert_eq!(of(Want::GoOn, Pass::Paused, true), Some(Want::GoOn), "it finds nothing that is not paused");
@@ -225,5 +245,8 @@ mod tests {
         assert_eq!(of(Want::GoOn, Pass::Finished, false), Some(Want::GoOn));
         assert_eq!(of(Want::GoOn, Pass::Interrupted, true), Some(Want::GoOn));
         assert_eq!(of(Want::Scope, Pass::Running, true), Some(Want::Scope));
+        assert_eq!(held(Want::GoOn, Held::Off, Pass::Paused, true), Some(Want::Begin), "nobody but the off paused it");
+        assert_eq!(held(Want::GoOn, Held::Listener, Pass::Paused, true), Some(Want::GoOn));
+        assert_eq!(held(Want::Begin, Held::Listener, Pass::Paused, true), Some(Want::GoOn));
     }
 }

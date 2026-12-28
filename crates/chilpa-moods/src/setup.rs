@@ -297,7 +297,7 @@ impl Setup {
         let Some(Question { shown, about, worked, .. }) = answered else { return self.settle() };
         self.yes = Some(Yes { click, shown, about, worked, put_in: None });
         let mut attempt = Attempt::new(click);
-        let state = self.commit(click).map_or_else(|state| state, |()| self.run(&mut attempt, tell));
+        let state = self.commit_and_promise(click).map_or_else(|state| state, |()| self.run(&mut attempt, tell));
         self.answer(click, state)
     }
 
@@ -312,10 +312,13 @@ impl Setup {
         let state = match self.found.take() {
             None if self.will.on() == Some(true) => if asked.worked { State::Ready } else { State::Missing },
             None => State::Off,
-            Some(before) => match self.will.put_back(before) {
-                Ok(()) => State::Off,
-                Err(detail) => State::Stopped { why: Why::Saving, detail },
-            },
+            Some(before) => {
+                self.will.prefs().promise(false);
+                match self.will.put_back(before) {
+                    Ok(()) => State::Off,
+                    Err(detail) => State::Stopped { why: Why::Saving, detail },
+                }
+            }
         };
         self.answer(asked.click, state)
     }
@@ -470,6 +473,14 @@ impl Setup {
         }
     }
 
+    /// The same, for a listener who was told what else comes with it.
+    fn commit_and_promise(&mut self, click: Click) -> Result<(), State> {
+        let prefs = self.will.prefs();
+        let before = prefs.promised();
+        prefs.promise(true);
+        self.commit(click).inspect_err(|_| prefs.promise(before))
+    }
+
     /// The plugin as it is now, for a step that depends on it.
     fn plugin(&mut self) -> Result<Option<Installed>, State> {
         self.host.installed().map_err(|fault| stopped(Why::Plugin, fault))
@@ -492,7 +503,7 @@ impl Setup {
             let shown = self.offered(&offer, None);
             return Ok(self.ask(attempt.click, About::Offered { replaces: None }, shown));
         }
-        self.commit(attempt.click)?;
+        self.commit_and_promise(attempt.click)?;
         Ok(self.run(attempt, tell))
     }
 

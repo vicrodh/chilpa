@@ -126,6 +126,20 @@ impl Open {
         }
     }
 
+    /// Everything there was to do was done, for a moment.
+    fn idles(&mut self) {
+        let mut since = Instant::now();
+        let limit = since + LONG;
+        while since.elapsed() < Duration::from_millis(400) {
+            assert!(Instant::now() < limit);
+            self.tick();
+            if self.moods.desk.is_open() || self.moods.desk.doing() != Doing::Nothing {
+                since = Instant::now();
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
     fn settled(&mut self) {
         self.until("read and idle", |document| !document["tracks"].is_null() && document["working"] == false);
         let limit = Instant::now() + LONG;
@@ -331,4 +345,130 @@ fn there_is_nothing_to_pause_once_all_is_heard() {
     open.face("finished");
     open.moods.pause();
     open.stays("finished");
+}
+
+/// The listener turned Moods off in the middle of a pass and on again, and
+/// Chilpa closed before it was ready.
+#[test]
+fn what_off_stopped_goes_on_even_when_chilpa_closes_on_the_way_back() {
+    let mut open = Open::new(in_use(), 6);
+    open.ears.let_hear(2);
+    open.until("two heard", |document| document["tracks"]["done"] == 2);
+    open.moods.off();
+    open.ears.let_hear(1);
+    open.until("off", |document| document["face"] == "off");
+    open.idles();
+    {
+        let mut facts = open.world.facts();
+        (facts.models, facts.stuck) = (false, true);
+    }
+    open.moods.ask();
+    open.face("models");
+    open.world.facts().stuck = false;
+    let mut open = open.reopen();
+    open.ears.let_hear(20);
+    open.until("all heard", |document| {
+        assert_ne!(document["face"], "paused", "nobody paused it");
+        document["face"] == "finished" && document["tracks"]["done"] == 6
+    });
+}
+
+/// The same with its plugin taken away, and given back in Plugins.
+#[test]
+fn what_off_stopped_goes_on_by_whatever_way_moods_is_ready_again() {
+    let mut open = Open::new(in_use(), 6);
+    open.ears.let_hear(2);
+    open.until("two heard", |document| document["tracks"]["done"] == 2);
+    open.moods.off();
+    open.ears.let_hear(1);
+    open.idles();
+    {
+        let mut facts = open.world.facts();
+        (facts.models, facts.stuck) = (false, true);
+    }
+    open.moods.ask();
+    open.face("models");
+    open.world.plugins_revoke();
+    open.moods.plugin_changed();
+    open.face("missing");
+    {
+        let mut facts = open.world.facts();
+        (facts.models, facts.enabled, facts.stuck) = (true, true, false);
+    }
+    open.world.plugins_approve();
+    open.moods.plugin_changed();
+    open.ears.let_hear(20);
+    open.until("all heard", |document| document["face"] == "finished" && document["tracks"]["done"] == 6);
+}
+
+#[test]
+fn what_the_listener_paused_waits_for_them_over_an_off_and_an_on() {
+    let mut open = Open::new(in_use(), 6);
+    open.ears.let_hear(2);
+    open.until("two heard", |document| document["tracks"]["done"] == 2);
+    open.moods.pause();
+    open.ears.let_hear(1);
+    open.idles();
+    open.moods.off();
+    open.face("off");
+    open.idles();
+    open.moods.ask();
+    open.face("paused");
+    open.idles();
+    open.stays("paused");
+    let mut open = open.reopen();
+    open.face("paused");
+    open.stays("paused");
+    open.ears.let_hear(20);
+    open.moods.resume();
+    open.until("all heard", |document| document["face"] == "finished" && document["tracks"]["done"] == 6);
+}
+
+/// What the question promised, with Chilpa closed during a download.
+#[test]
+fn what_the_question_promised_is_done_once_moods_is_ready_even_after_closing() {
+    let world = World::new();
+    world.facts().stuck = true;
+    let mut open = Open::new(world, 2);
+    open.moods.ask();
+    let asked = open.face("confirming");
+    open.moods.accept(asked["confirming"]["revision"].as_u64().unwrap());
+    open.face("models");
+    assert_eq!(open.began, 0);
+    open.world.facts().stuck = false;
+    let mut open = open.reopen();
+    open.ears.let_hear(2);
+    open.face("finished");
+    assert_eq!(open.began, 1);
+    let mut open = open.reopen();
+    open.face("finished");
+    open.idles();
+    assert_eq!(open.began, 0, "once");
+}
+
+#[test]
+fn whoever_used_the_plugin_already_was_promised_nothing() {
+    let world = in_use();
+    world.facts().kept.clear();
+    let mut open = Open::new(world, 1);
+    open.ears.let_hear(1);
+    open.face("finished");
+    assert_eq!((open.world.kept(ON).as_deref(), open.began), (Some("true"), 0));
+}
+
+/// A disk that is full for half a second. Nobody touches anything after the
+/// off, and the only one that saves it is whoever tries again.
+#[test]
+fn an_off_that_could_not_be_saved_is_saved_by_itself() {
+    let mut open = Open::new(in_use(), 1);
+    open.ears.let_hear(1);
+    open.face("finished");
+    open.idles();
+    open.world.facts().fail_saving = true;
+    open.moods.off();
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(open.world.kept(ON).as_deref(), Some("true"), "it was not saved");
+    open.world.facts().fail_saving = false;
+    std::thread::sleep(Duration::from_millis(2_000));
+    assert_eq!(open.world.kept(ON).as_deref(), Some("false"));
 }
