@@ -147,6 +147,9 @@ fn track_now(lib: &Library, target: &ItemRef) -> rusqlite::Result<Option<i64>> {
     }
 }
 
+/// The rows of a server's record. Asked once for each one a collection has.
+const RECORD_OF_SERVER: &str = "SELECT id, title FROM albums WHERE version_key = ?1 ORDER BY id";
+
 /// The library's row for that record today, to open it. `None` for a
 /// plugin's, whose records are not in the library.
 ///
@@ -161,7 +164,7 @@ pub fn album_now(lib: &Library, item: &NewItem) -> rusqlite::Result<Option<i64>>
     let read = |row: &rusqlite::Row<'_>| Ok((row.get(0)?, row.get(1)?));
     let mut rows: Vec<(i64, String)> = match (target.kind, target.origin) {
         (Kind::Album, Origin::Server) => match server_of(lib, target)? {
-            Some(source) => lib.connection().prepare_cached("SELECT id, title FROM albums WHERE version_key = ?1 ORDER BY id")?
+            Some(source) => lib.connection().prepare_cached(RECORD_OF_SERVER)?
                 .query_map([format!("{source}:{}", target.reference)], read)?.collect::<rusqlite::Result<_>>()?,
             None => Vec::new(),
         },

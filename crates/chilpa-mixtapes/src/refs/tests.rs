@@ -248,6 +248,58 @@ fn a_server_synced_again_keeps_its_items() {
 
 /// A track of a server's record retitled here goes to a row of its own, with
 /// the same id of the server's.
+/// On a library nobody analyzed, on an analyzed one, and on one analyzed
+/// before it had the index.
+#[test]
+fn a_server_record_is_found_without_reading_every_record() {
+    let (lib, _) = library();
+    run(&lib, "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+        INSERT INTO albums(title, album_artist, version_key) SELECT 'Record ' || i, 'Ana', CASE WHEN i % 2 THEN '2:al-' || i ELSE '' END FROM n");
+    let index: String = lib.connection().query_row("SELECT coalesce(max(sql), '') FROM sqlite_schema WHERE type = 'index' AND sql LIKE '%(version_key)%'", [], |row| row.get(0)).unwrap();
+    let upgraded = format!("DROP INDEX albums_version_key; ANALYZE; {index}; ANALYZE albums_version_key");
+    for (state, prepare) in [("no statistics", ""), ("analyzed", "ANALYZE"), ("analyzed, then upgraded", upgraded.as_str())] {
+        run(&lib, prepare);
+        let mut stmt = lib.connection().prepare(&format!("EXPLAIN QUERY PLAN {RECORD_OF_SERVER}")).unwrap();
+        let steps: Vec<String> = stmt.query_map(["2:al-7"], |row| row.get(3)).unwrap().map(Result::unwrap).collect();
+        assert!(steps.len() == 1 && steps[0].starts_with("SEARCH albums USING INDEX albums_version_key"), "{state}: {steps:?}");
+    }
+}
+
+/// What reading a collection of a server's records takes, with the index and
+/// without it.
+#[test]
+#[ignore = "it measures, and nothing else is checked here"]
+fn a_thousand_server_records_among_ten_thousand() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(&dir.path().join("library.db")).unwrap();
+    let source = lib.add_server(&new_server("one:8080")).unwrap();
+    run(&lib, &format!("BEGIN;
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10000)
+            INSERT INTO albums(id, title, album_artist, version_key) SELECT i, 'Record ' || i, 'Ana', CASE WHEN i % 5 THEN '' ELSE '{source}:al-' || i END FROM n;
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100000)
+            INSERT INTO tracks(source_id, external_id, title, album_id, duration_ms, added_at) SELECT {source}, 'tr-' || i, 'Song ' || i, (i - 1) / 10 + 1, 1000, 1 FROM n;
+        COMMIT;"));
+    lib.update_statistics().unwrap();
+    let items: Vec<NewItem> = (1..=1_000).map(|at| of_album(&lib, at * 5).unwrap().unwrap()).collect();
+    let id = store::create(&lib, "Kept", &items, NOW).unwrap();
+    for round in 1..=3 {
+        for index in [false, true] {
+            run(&lib, "DROP INDEX IF EXISTS albums_version_key");
+            if index { run(&lib, "CREATE INDEX albums_version_key ON albums(version_key); ANALYZE albums_version_key"); }
+            let start = std::time::Instant::now();
+            for item in &items { assert!(album_now(&lib, item).unwrap().is_some()); }
+            let lookups = start.elapsed();
+            let start = std::time::Instant::now();
+            let page = crate::document::page(&lib, id, &crate::tests::Memory::default());
+            let opened = start.elapsed();
+            assert_eq!(page["items"].as_array().unwrap().len(), 1_000);
+            let start = std::time::Instant::now();
+            assert_eq!(crate::steps(&lib, id, &[], |_| Ok(Vec::new())).unwrap().len(), 1_000);
+            println!("round {round}, {}: 1000 lookups {lookups:?}, the page {opened:?}, its items to play {:?}", if index { "with the index" } else { "without it" }, start.elapsed());
+        }
+    }
+}
+
 #[test]
 fn a_server_record_edited_in_part_is_the_part_with_its_title() {
     let (lib, _) = library();
