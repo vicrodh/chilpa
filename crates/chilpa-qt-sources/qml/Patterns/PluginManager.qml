@@ -80,7 +80,7 @@ Item {
         if ((view.proposal || {}).catalog_id !== plugin.id || (view.proposal || {}).repository_id !== plugin.repository_id)
             command("prepare", {repository: plugin.repository_id, id: plugin.id})
     }
-    function settings(plugin) { details.mode = "settings"; details.tab = "settings"; details.plugin = plugin; selected = plugin.id; details.open(); if (plugin.enabled !== false && (plugin.settings || plugin.origin)) command("settings", {id: plugin.id}) }
+    function settings(plugin) { details.mode = "settings"; details.tab = "settings"; details.plugin = plugin; selected = plugin.id; details.open(); if (plugin.enabled !== false && !plugin.held && (plugin.settings || plugin.origin)) command("settings", {id: plugin.id}) }
     function openDownloads(plugin) { downloadsId = plugin.id; command("downloads_open", {id: plugin.id}) }
     function downloadAction(request) { command("downloads_action", {id: downloadsId, request: request}) }
     Component.onCompleted: { mounted = true; if (visible) read() }

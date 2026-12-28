@@ -41,6 +41,8 @@ pub(crate) struct Natives {
     known: Mutex<HashMap<String, Known>>,
     /// Those that do not start, whoever asks, until they are let go.
     held: Mutex<std::collections::HashSet<String>>,
+    /// Whether that changed since the page of plugins listed it.
+    pub(crate) unlisted: std::sync::atomic::AtomicBool,
     /// The last generation given to a start.
     generations: std::sync::atomic::AtomicU64,
     /// The backend that starts the processes, chosen on first use.
@@ -353,9 +355,17 @@ impl Natives {
 
     /// Keeps a plugin from starting, by any way there is. One that runs goes
     /// on until `stop`. Answers whether it was held already.
-    pub(crate) fn hold(&self, id: &str) -> bool { !self.held.lock().unwrap_or_else(|e| e.into_inner()).insert(id.into()) }
+    pub(crate) fn hold(&self, id: &str) -> bool {
+        let new = self.held.lock().unwrap_or_else(|e| e.into_inner()).insert(id.into());
+        self.unlisted.fetch_or(new, std::sync::atomic::Ordering::AcqRel);
+        !new
+    }
     /// Lets it start again. Answers whether it was held.
-    pub(crate) fn release(&self, id: &str) -> bool { self.held.lock().unwrap_or_else(|e| e.into_inner()).remove(id) }
+    pub(crate) fn release(&self, id: &str) -> bool {
+        let was = self.held.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+        self.unlisted.fetch_or(was, std::sync::atomic::Ordering::AcqRel);
+        was
+    }
     pub(crate) fn holds(&self, id: &str) -> bool { self.held.lock().unwrap_or_else(|e| e.into_inner()).contains(id) }
 
     pub(crate) fn stop(&self, id: &str) {

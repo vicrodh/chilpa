@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import "../../qml/Components"
 import "../../../chilpa-qt-kit/qml/Theme"
+import app.chilpa
 
 TestCase {
     name: "PluginRow"
@@ -11,6 +12,18 @@ TestCase {
     height: 100
     property var changes: []
     PluginRow { id: row; width: 500; installed: true; plugin: ({}); onSwitched: on => changes.push(on) }
+    function test_one_that_moods_keeps_stopped_says_where_it_is_turned_on() {
+        const link = findChild(row, "pluginHeld")
+        row.plugin = {name: "Mood", enabled: true, held: false, state: "fine", light: "native"}
+        verify(!link.visible)
+        row.plugin = {name: "Mood", enabled: true, held: true, state: "unavailable", light: "native"}
+        verify(link.visible)
+        compare(link.text, "Off in Settings › Moods")
+        verify(findChild(row, "pluginEnabledToggle").checked, "it is still approved")
+        waitForRendering(row)
+        mouseClick(link)
+        compare(Navigation.went, ["settings", "moods"])
+    }
     function test_an_enabled_failing_worker_can_be_switched_off() {
         row.plugin = {name: "Guest", enabled: true, state: "stumbling", light: "yellow"}
         const toggle = findChild(row, "pluginEnabledToggle")
