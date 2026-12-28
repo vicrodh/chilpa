@@ -1,5 +1,6 @@
 import QtQuick
 import app.chilpa.kit
+import "../Theme/CopyMessages.js" as CopyMessages
 
 // Three resident pages and at most 512 cursor checkpoints belong to one open
 // checklist. Older cursors become sparse; scrolling back rebuilds only the
@@ -12,6 +13,9 @@ QtObject {
     property bool active: false
     property bool loading: false
     property string error: ""
+    // The same in the reader's language: the columns of a source's page say
+    // what the copy of it says.
+    readonly property string errorText: error !== "" ? CopyMessages.said(error, I18n) : ""
     readonly property ListModel rows: ListModel { id: choices }
     readonly property int count: choices.count
     readonly property bool more: pages.length > 0 && pages[pages.length - 1].more

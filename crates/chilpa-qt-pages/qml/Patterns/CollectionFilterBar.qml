@@ -1,5 +1,6 @@
 import QtQuick
 import "qrc:/qt/qml/app/chilpa/query/qml/Components"
+import "qrc:/qt/qml/app/chilpa/query/qml/Theme/CopyMessages.js" as CopyMessages
 import app.chilpa
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -31,30 +32,12 @@ Item {
     readonly property string widest: statusAt(widestCount)
     function statusAt(count) {
         if (!copy || !shown) return ""
-        if (copy.error !== "") return said(copy.error)
+        if (copy.error !== "") return CopyMessages.said(copy.error, I18n)
         if (copy.updating) return I18n.tr("Updating the library…", I18n.rev)
         if (copy.limited) return I18n.tr("Filtering the first {} rows", I18n.rev).replace("{}", String(count))
         if (!copy.complete) return I18n.trCount("Filtering {} loaded row; the rest are still loading",
             "Filtering {} loaded rows; the rest are still loading", count, I18n.rev)
         return ""
-    }
-
-    // The copy's messages are fixed English sentences; each is named here so the
-    // catalogs carry it. Anything else is shown as it came.
-    function said(text) {
-        const known = {
-            "The collection changed while it was being read.": I18n.tr("This page changed while it was being read.", I18n.rev),
-            "The collection keeps returning the same pages.": I18n.tr("This page keeps returning the same items.", I18n.rev),
-            "The collection copy was removed while it was being read.": I18n.tr("The copy of this page was removed while it was being read.", I18n.rev),
-            "The collection could not be read.": I18n.tr("This page could not be read.", I18n.rev),
-            "The collection address is invalid.": I18n.tr("The address of this page is invalid.", I18n.rev),
-            "The collection copy could not be opened.": I18n.tr("The copy of this page could not be opened.", I18n.rev),
-            "The collection copy could not be read.": I18n.tr("The copy of this page could not be read.", I18n.rev),
-            "The selected item is no longer available.": I18n.tr("The selected item is no longer available.", I18n.rev),
-            "The source library is still loading. Please try again.": I18n.tr("The source library is still loading. Please try again.", I18n.rev),
-            "This column cannot be filtered.": I18n.tr("This column cannot be filtered.", I18n.rev)
-        }
-        return known[text] ?? text
     }
 
     // Opens the checklist of `field` under `anchor`, titled as the trail names it.

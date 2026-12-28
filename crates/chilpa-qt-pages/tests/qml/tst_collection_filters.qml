@@ -402,6 +402,18 @@ TestCase {
         picker.close()
     }
 
+    function test_a_column_that_cannot_be_read_says_so_in_the_readers_language() {
+        I18n.choose("es")
+        const page = open("track"), picker = pickerOf(page)
+        barOf(page).show("bits", findChild(page, "collectionColumn-title"))
+        tryVerify(() => picker.opened)
+        for (const [error, said] of [["The collection copy could not be read.", "No se pudo leer la copia de esta página."], ["Something of a plugin", "Something of a plugin"]]) {
+            picker.choiceWindow.fail(error)
+            verify(textIn(picker.contentItem, said) !== null, said)
+        }
+        picker.close()
+    }
+
     function test_a_new_route_never_carries_the_old_filters() {
         // Each view names its own base, as plugins do: the column state follows the header, not the route.
         Sources.pages["fixture native:saved:other"] = JSON.stringify({layout: "collection", plugin: "fixture", title: "Other", kinds: ["track"],

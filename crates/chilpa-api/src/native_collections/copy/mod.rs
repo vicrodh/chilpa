@@ -14,8 +14,8 @@ mod walker;
 
 use broker::{ADDRESS, Read, Session};
 pub(crate) use broker::CopyBroker;
-/// The sentence shown when the copy cannot be read.
-pub use broker::READ as COPY_UNREAD;
+/// The sentence shown when the copy cannot be read, and all there are.
+pub use broker::{READ as COPY_UNREAD, SENTENCES as COPY_SENTENCES};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,

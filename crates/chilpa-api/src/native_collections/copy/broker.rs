@@ -27,6 +27,9 @@ pub(super) const FAILED: &str = "The collection could not be read.";
 pub(super) const ADDRESS: &str = "The collection address is invalid.";
 pub(super) const GONE: &str = "The selected item is no longer available.";
 const LOADING: &str = "The source library is still loading. Please try again.";
+/// Every message a copy can show. They are fixed, so that the window has a
+/// text for each.
+pub const SENTENCES: [&str; 10] = [walk::CHANGED, walk::STUCK, super::store::REMOVED, super::store::UNFILTERED, ADDRESS, GONE, LOADING, OPEN, READ, FAILED];
 /// A code, not a message: a newer request took this one's place.
 pub(super) const REPLACED: &str = "replaced";
 /// `rows` windows a page may have waiting; past it the oldest is replaced.
@@ -36,8 +39,7 @@ const WINDOWS: usize = 4;
 /// can be translated. Anything else (a plugin's own text, a database error)
 /// is logged and shown as a plain failure.
 pub(super) fn stable(message: String) -> String {
-    let known = [walk::CHANGED, walk::STUCK, super::store::REMOVED, ADDRESS, GONE, LOADING, OPEN, READ];
-    if known.contains(&message.as_str()) {
+    if SENTENCES.contains(&message.as_str()) {
         message
     } else {
         eprintln!("collection copy: {}", chilpa_diagnostics::foreign(&message));

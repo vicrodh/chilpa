@@ -19,6 +19,7 @@ pub(super) const MAX_ROWS: usize = 20_000;
 const MAX_ITEM: usize = 64 * 1024;
 /// Said when a walk's copy was evicted or forgotten before it finished.
 pub(super) const REMOVED: &str = "The collection copy was removed while it was being read.";
+pub(super) const UNFILTERED: &str = "This column cannot be filtered.";
 /// Said when the file is full and no other copy is left to evict.
 pub(super) const FULL: &str = "The collection copies are full.";
 /// Choices returned per column page.
@@ -409,7 +410,7 @@ impl CopyStore {
             json!({"field": field, "search": search, "cursor": cursor, "items": items, "next": next, "more": more, "error": failure})
         };
         if field != "favorite" && !FIELDS.contains(&field) {
-            return Ok(answer(Vec::new(), String::new(), false, "This column cannot be filtered."));
+            return Ok(answer(Vec::new(), String::new(), false, UNFILTERED));
         }
         let (clause, mut args) = conditions(filters, field);
         args.insert(0, Sql::Integer(copy));
