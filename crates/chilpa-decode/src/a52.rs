@@ -250,7 +250,7 @@ fn validate(bytes: &[u8], base: bool) -> Result<()> {
 }
 
 /// MP4 timestamps are not necessarily measured at the decoded sample rate.
-/// Only the A/52 path uses this clock; other codec timelines stay unchanged.
+/// Only A/52 and HE-AAC use this clock; other codec timelines stay unchanged.
 #[derive(Clone, Copy)]
 pub(crate) struct Clock {
     scale: u64,

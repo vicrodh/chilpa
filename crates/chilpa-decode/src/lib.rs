@@ -9,6 +9,7 @@
 
 mod a52;
 mod codecs;
+mod he_aac;
 mod packets;
 mod stereo;
 mod opus;
@@ -204,7 +205,8 @@ pub struct Decoded {
     format: Box<dyn FormatReader>,
     decoder: codecs::Engine,
     packets: packets::Packets,
-    a52_clock: Option<a52::Clock>,
+    /// The container's time in samples, where the two may differ.
+    clock: Option<a52::Clock>,
     track_id: u32,
     stream: StreamFormat,
     original: StreamFormat,
@@ -386,10 +388,7 @@ impl Decoded {
         // An MP4 does not always declare channels or rate in the container:
         // the first decoded block carries them. So when they are missing, one
         // block is decoded up front and kept to hand over later.
-        let declared = if params.codec == symphonia::core::codecs::CODEC_TYPE_EAC3 {
-            // The sample entry may declare stereo for a multichannel program.
-            (None, None)
-        } else { (params.sample_rate, params.channels.map(|c| c.count() as u16)) };
+        let declared = (params.sample_rate, params.channels.map(|c| c.count() as u16));
         // What the file says it carries. `bits_per_sample` is empty for ALAC
         // -- symphonia leaves it unset and the depth lives in the magic
         // cookie -- which is the whole reason `alac_bit_depth` exists.
@@ -415,6 +414,7 @@ impl Decoded {
         };
         let mut decoder = codecs::Engine::new(params, &DecoderOptions::default())
             .map_err(|e| DecodeError::Unsupported(e.to_string()))?;
+        let enhanced = params.codec == symphonia::core::codecs::CODEC_TYPE_EAC3;
         let delay = u64::from(params.delay.unwrap_or(0));
         let padding = params.padding.unwrap_or(0);
         let frames = params.n_frames;
@@ -431,6 +431,9 @@ impl Decoded {
         let codec = decoder.name(codec);
         let mut packets = packets::Packets::default();
         let first = first_block(&mut *format, &mut decoder, &mut packets, track_id, declared_bits, codec);
+        // The sample entry may declare stereo for a multichannel program, and
+        // half the rate of HE-AAC, which the first packet settles.
+        let declared = if enhanced || decoder.he_aac() { (None, None) } else { declared };
         let layout = first.as_ref().ok().map(|(_, layout, _)| *layout);
         let (sample_rate_hz, channels, pending) = match (declared, first) {
             ((Some(rate), Some(channels)), Ok((_, _, block))) => (rate, channels, Some(block)),
@@ -445,16 +448,16 @@ impl Decoded {
             Some(Block::Float(_)) => SampleFormat::F32,
             _ => integers,
         };
-        let a52_clock = if decoder.lookahead() {
+        let clock = if decoder.tells_its_format() {
             Some(a52::Clock::new(sample_rate_hz, time_base).map_err(|error| DecodeError::Corrupt(error.to_string()))?)
         } else { None };
-        let frames = frames.map(|frames| a52_clock.map_or(frames, |clock| clock.to_samples(frames)));
+        let frames = frames.map(|frames| clock.map_or(frames, |clock| clock.to_samples(frames)));
         Ok(Self {
             _lease:None,
             format,
             decoder,
             packets,
-            a52_clock,
+            clock,
             track_id,
             stream: StreamFormat::new(sample_format, sample_rate_hz, channels),
             original: StreamFormat::new(sample_format, sample_rate_hz, channels),
@@ -614,10 +617,10 @@ impl Decoded {
             // dropped, the first frame played is the one a straight decode
             // gives, not one starved of its past.
             "mp3" => frame.saturating_sub(MP3_PREROLL),
-            "aac" => frame.saturating_sub(AAC_PREROLL),
+            "aac" => frame.saturating_sub(if self.decoder.he_aac() { he_aac::PREROLL } else { AAC_PREROLL }),
             _ => frame,
         };
-        let ts = self.a52_clock.map_or(ts, |clock| clock.to_ticks(ts));
+        let ts = self.clock.map_or(ts, |clock| clock.to_ticks(ts));
         let to = SeekTo::TimeStamp { ts, track_id: self.track_id };
         let landed = self
             .format
@@ -628,7 +631,7 @@ impl Decoded {
         self.packets.clear();
         let actual = if self.codec == "vorbis" {
             vorbis::prime_after_seek(&mut *self.format, self.decoder.symphonia(), self.track_id)?
-        } else { self.a52_clock.map_or(landed.actual_ts, |clock| clock.to_samples(landed.actual_ts)) };
+        } else { self.clock.map_or(landed.actual_ts, |clock| clock.to_samples(landed.actual_ts)) };
         Ok(chilpa_audio::seek::SeekPlan::after_landing(frame, actual))
     }
 
@@ -682,8 +685,8 @@ impl Decoded {
                 }
                 // A damaged packet does not bring the track down: it is skipped.
                 Err(SymphoniaError::DecodeError(_)) => {
-                    if self.a52_clock.is_none() {
-                        self.lost += packet.dur;
+                    if !self.decoder.lookahead() {
+                        self.lost += self.clock.map_or(packet.dur, |clock| clock.to_samples(packet.dur));
                     }
                     continue;
                 }
