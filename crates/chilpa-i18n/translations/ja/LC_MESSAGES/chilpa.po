@@ -6880,7 +6880,7 @@ msgid "Online lookups are turned off, so nothing can be searched for."
 msgstr "オンライン検索がオフのため、検索できません。"
 
 msgid "Only for albums without a cover, by their exact title and artist. Your audio files are not touched."
-msgstr "カバーのないアルバムだけを、タイトルとアーティストの完全一致で検索します。オーディオファイルは変更されません。"
+msgstr "カバーのないアルバムだけを、タイトルとアーティスト名で検索します。音楽ファイルは変更しません。"
 
 msgid "Only personal presets can be changed."
 msgstr ""
