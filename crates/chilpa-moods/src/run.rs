@@ -14,8 +14,8 @@ use crate::editor::Editor;
 use crate::face::{self, Face};
 use crate::host::Host;
 use crate::pace::Meter;
-use crate::prefs::{Prefs, Speed, Store, Tracks};
-use crate::setup::{Setup, State};
+use crate::prefs::{Held, Prefs, Speed, Store, Tracks};
+use crate::setup::{Notice, Setup, State};
 use crate::will::{Click, Will};
 use crate::words::{self, Line, Row};
 use crate::work::{pace, Task, Worker};
@@ -42,7 +42,8 @@ type Place = Box<dyn Fn() -> PathBuf + Send>;
 #[derive(Default)]
 pub struct Said {
     pub events: Vec<Progress>,
-    /// Moods was turned on and begins to listen.
+    /// Moods is ready for the first time since the listener said yes to it:
+    /// what the question said that comes with it is to be done now.
     pub began: bool,
 }
 
@@ -68,6 +69,8 @@ pub struct Moods {
     look: Option<Look>,
     /// When the last reading ended, and what it took.
     looked: Option<(Instant, Duration)>,
+    /// What was promised was told of, and is done by the next look.
+    told: bool,
 }
 
 impl Moods {
@@ -90,6 +93,7 @@ impl Moods {
             asked_for: None,
             look: None,
             looked: None,
+            told: false,
         }
     }
 
@@ -171,9 +175,15 @@ impl Moods {
 
     fn stop(&mut self) {
         self.will.turn_off();
+        let prefs = self.will.prefs();
+        prefs.promise(false);
+        if prefs.held() != Held::Listener {
+            prefs.hold(Held::Off);
+        }
         self.desk.cancel(&(self.place)());
         self.board.change(|seen| {
             seen.stops += 1;
+            seen.began = false;
             seen.orders.clear();
             seen.goes = None;
         });
@@ -183,6 +193,8 @@ impl Moods {
     /// off. What the listener took out of a mood stays out.
     pub fn forget(&mut self) {
         self.stop();
+        // Nor is there anything paused.
+        self.will.prefs().hold(Held::Nobody);
         self.board.change(|seen| seen.forgetting = true);
         self.hand(Task::Forget);
     }
@@ -191,6 +203,9 @@ impl Moods {
     /// ready goes on being used.
     pub fn pause(&mut self) {
         let goes = self.face().actions().contains(&"pause");
+        if goes {
+            self.will.prefs().hold(Held::Listener);
+        }
         self.desk.cancel(&(self.place)());
         if goes {
             self.passes_now(false);
@@ -202,6 +217,7 @@ impl Moods {
     pub fn resume(&mut self) {
         self.passes_now(true);
         let prefs = self.will.prefs();
+        prefs.hold(Held::Nobody);
         let stops = self.board.seen().stops;
         self.carry_out(Order { want: Want::Begin, scope: scope(prefs.tracks()), pace: pace(prefs.speed()), stops });
     }
@@ -257,10 +273,24 @@ impl Moods {
         }
     }
 
-    /// Something was done with the plugin in Plugins, or it came back.
+    /// Something was done with its plugin in Plugins, or it came back.
     pub fn plugin_changed(&mut self) {
+        self.notice(Notice::Plugin);
+    }
+
+    /// Something was done in Plugins, and it is not known with which.
+    pub fn plugins_changed(&mut self) {
+        self.notice(Notice::Plugins);
+    }
+
+    /// Chilpa is not in offline mode any more.
+    pub fn online(&mut self) {
+        self.notice(Notice::Network);
+    }
+
+    fn notice(&mut self, notice: Notice) {
         if self.will.on() == Some(true) {
-            self.hand(Task::LookOver(self.will.click()));
+            self.hand(Task::LookOver(self.will.click(), notice));
         }
     }
 
@@ -290,13 +320,18 @@ impl Moods {
     /// Takes in what happened since the last look, and has a pass begin when
     /// `free` says that it may. The window's thread calls it on every tick.
     pub fn advance(&mut self, free: bool, start: impl FnOnce(Ask) -> Job) -> Said {
+        // Kept until it was done, in case Chilpa closes in between.
+        if std::mem::take(&mut self.told) {
+            self.will.prefs().promise(false);
+        }
         let mut said = Said::default();
-        let (orders, stops) = {
+        let (orders, stops, began) = {
             let mut seen = self.board.seen();
-            (std::mem::take(&mut seen.orders), seen.stops)
+            (std::mem::take(&mut seen.orders), seen.stops, std::mem::take(&mut seen.began))
         };
+        said.began = began && self.will.on() == Some(true);
+        self.told = said.began;
         for order in orders.into_iter().filter(|order| order.stops == stops) {
-            said.began |= order.want == Want::Begin;
             self.carry_out(order);
         }
         said.events = self.desk.advance(free, start);
@@ -329,6 +364,12 @@ impl Moods {
     fn carry_out(&mut self, order: Order) {
         let path = (self.place)();
         self.desk.set_pace(order.pace);
+        // One that begins is not paused any more, as one that was paused with
+        // nothing left to hear.
+        let prefs = self.will.prefs();
+        if matches!(order.want, Want::Grew | Want::Scope) && prefs.held() == Held::Listener {
+            prefs.hold(Held::Nobody);
+        }
         match order.want {
             Want::Begin => {
                 self.desk.go_on(&path);
@@ -338,6 +379,12 @@ impl Moods {
                 }
             }
             Want::GoOn => self.desk.go_on(&path),
+            Want::Back { more } => {
+                self.desk.back(&path);
+                if more {
+                    self.desk.follow(&path, order.scope);
+                }
+            }
             Want::Grew => self.desk.follow(&path, order.scope),
             Want::Scope => {
                 self.desk.make_way();

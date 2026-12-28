@@ -1,7 +1,7 @@
 //! The native catalog and user-selected compatible plugin catalogs.
 
 use chilpa_plugin::catalog::{read_catalog, repository_url, CatalogEntry, MAX_CATALOG_BYTES};
-use chilpa_plugin::download::{Halt, Reply, SILENCE};
+use chilpa_plugin::download::{Ask, Halt, Limits, Refused, Reply};
 use chilpa_plugin::package::StagedPackage;
 use serde::{Deserialize, Serialize};
 use std::{io::{Read, Write}, path::{Path, PathBuf}, time::Duration};
@@ -14,6 +14,8 @@ const NATIVE_CATALOG: &str = "https://raw.githubusercontent.com/vicrodh/chilpa-p
 const THIRD_PARTY_CATALOG: &str = "https://raw.githubusercontent.com/vicrodh/chilpa-3rd-party-plugins/main/index.json";
 pub const THIRD_PARTY: &str = "third-party";
 const BUNDLED_CATALOG: &[u8] = include_bytes!("../../../packaging/plugins/index.json");
+/// How long a package is waited for where there is no way to leave it.
+const IN_ALL: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -180,16 +182,23 @@ impl PluginRepositories {
         let entry = matches.next().ok_or("The plugin is no longer in this catalog.")?;
         if matches.next().is_some() { return Err("The catalog contains an ambiguous plugin identity.".into()); }
         if !entry.problem.is_empty() { return Err(entry.problem.clone()); }
-        self.stage_entry(entry, &mut |_| true).map_err(|halt| match halt {
+        self.bring(entry, Limits { total: Some(IN_ALL), ..Limits::package() }, &mut |_| true).map_err(|halt| match halt {
             Halt::Failed(reason) => reason,
             Halt::Left => String::new(),
         })
     }
 
     /// The same for an entry in hand. `told` is given the bytes that have
-    /// come and answers whether to go on.
-    pub fn stage_entry(&self, entry: &CatalogEntry, told: &mut dyn FnMut(u64) -> bool) -> Result<StagedPackage, Halt> {
-        StagedPackage::fetch(&self.root.join("staging"), entry, open, told)
+    /// come, when that is known, and answers whether to go on.
+    pub fn stage_entry(&self, entry: &CatalogEntry, told: &mut dyn FnMut(Option<u64>) -> bool) -> Result<StagedPackage, Halt> {
+        self.bring(entry, Limits::package(), told)
+    }
+
+    /// Going offline ends it, even with all of it here.
+    fn bring(&self, entry: &CatalogEntry, limits: Limits, told: &mut dyn FnMut(Option<u64>) -> bool) -> Result<StagedPackage, Halt> {
+        let offline = || chilpa_core::network::current().offline;
+        let package = StagedPackage::fetch(&self.root.join("staging"), entry, limits, ask, &mut |come| told(come) && !offline());
+        if offline() { Err(Halt::Failed(chilpa_core::network::blocked())) } else { package }
     }
 
     fn source(&self, id: &str) -> Result<&str, String> {
@@ -236,26 +245,18 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Opens a package's address, for as long as its body takes. Whoever reads
-/// it minds the silences.
-fn open(source: &str) -> Result<Reply, String> {
-    let agent = ureq::Agent::new_with_config(ureq::Agent::config_builder().max_redirects(0).http_status_as_error(false)
-        .timeout_resolve(Some(SILENCE)).timeout_connect(Some(SILENCE)).timeout_recv_response(Some(SILENCE)).build());
-    let mut at = source.to_string();
-    for _ in 0..6 {
-        chilpa_core::network::check(&at)?;
-        let response = agent.get(&at).header("User-Agent", "Chilpa/1").call().map_err(|_| "The plugin repository could not be reached.")?;
-        let header = |name: &str| response.headers().get(name).and_then(|value| value.to_str().ok());
-        match response.status().as_u16() {
-            200 => {
-                let length = header("content-length").and_then(|value| value.parse().ok());
-                return Ok(Reply { length, body: Box::new(response.into_body().into_reader()) });
-            }
-            300..400 => at = chilpa_plugin::catalog::redirect_url(&at, header("location").unwrap_or("")).map_err(|_| "The catalog redirect is invalid.")?,
-            _ => return Err("The plugin repository did not return the package.".into()),
-        }
-    }
-    Err("The plugin repository redirected too many times.".into())
+/// Asks for a package, or for a part of one, as for everything else here.
+fn ask(ask: &Ask) -> Result<Reply, Refused> {
+    chilpa_core::network::check(ask.url).map_err(Refused::Failed)?;
+    let mut headers = vec![("User-Agent".to_string(), "Chilpa/1".to_string())];
+    if let Some((from, bytes)) = ask.part { headers.push(("Range".into(), format!("bytes={from}-{}", from + bytes - 1))); }
+    let reply = chilpa_core::call_server(&chilpa_core::Call { method: "GET", url: ask.url, headers: &headers, body: None, timeout: ask.time, max_bytes: ask.most })
+        .map_err(|error| match error {
+            chilpa_core::FetchError::TooLarge => Refused::TooLarge,
+            _ => Refused::Failed("The plugin repository could not be reached.".into()),
+        })?;
+    let header = |name: &str| reply.headers.get(name).cloned();
+    Ok(Reply { status: reply.status, location: header("location"), range: header("content-range"), body: reply.body })
 }
 
 fn fetch(source: &str, maximum: usize) -> Result<Vec<u8>, String> {

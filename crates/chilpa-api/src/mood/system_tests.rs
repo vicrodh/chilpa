@@ -254,7 +254,10 @@ fn a_package_is_put_in_place_and_waits_for_a_yes_to_exactly_what_it_asks() {
     assert_eq!((offer.version.as_str(), offer.extra_bytes), ("0.1.4", Some(1000)));
 
     let mut come = 0;
-    let revision = system.install(&offer, &mut |bytes| { come = come.max(bytes); true }).unwrap();
+    let old = system.installed().unwrap().unwrap().revision;
+    let shown = offer.asks_for().unwrap();
+    let word = chilpa_moods::Word { replaces: Some(&old), shown: &shown, stands: &|| true };
+    let revision = system.install(&offer, &word, &mut |bytes| { come = come.max(bytes.unwrap_or(0)); true }).unwrap();
     assert_eq!(Some(come), offer.package_bytes);
     let installed = system.installed().unwrap().unwrap();
     assert_eq!((installed.manifest.version.as_str(), &installed.revision), ("0.1.4", &revision));
@@ -381,4 +384,151 @@ fn who_had_it_on_finds_it_on_and_analyzing_the_library_starts_nothing() {
     until(&mut api, "on", |_, seen| seen["on"] == true && seen["face"] == "finished" && seen["tracks"]["done"] == 1);
     assert_eq!(api.preference("queue.infinite"), None, "only turning it on does that");
     assert_eq!(Kept.read(ON).as_deref(), Some("true"));
+}
+
+/// The same catalog, whose package stops before its last byte until it is let
+/// go. It tells when it got there.
+fn offered_slowly(root: &Path, version: &str, bytes: Vec<u8>, manifest: &Value) -> (std::sync::mpsc::Receiver<()>, std::sync::mpsc::Sender<()>) {
+    let (tell, told) = std::sync::mpsc::channel();
+    let (go, gone) = std::sync::mpsc::channel::<()>();
+    offered(root, version, bytes.clone(), manifest);
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/package", server.local_addr().unwrap());
+    let file = root.with_file_name("index.json");
+    let mut index: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    for package in index["plugins"][0]["packages"].as_object_mut().unwrap().values_mut() {
+        package["package"] = address.clone().into();
+    }
+    std::fs::write(&file, index.to_string()).unwrap();
+    crate::plugins::catalogs(root).unwrap().load_native_file(&file, "EN").unwrap();
+    std::thread::spawn(move || {
+        let (mut peer, _) = server.accept().unwrap();
+        let _ = peer.read(&mut [0; 4096]);
+        let (most, last) = bytes.split_at(bytes.len() - 1);
+        peer.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", bytes.len()).as_bytes()).unwrap();
+        peer.write_all(most).unwrap();
+        tell.send(()).unwrap();
+        let _ = gone.recv();
+        let _ = peer.write_all(last);
+        let _ = peer.read(&mut [0; 1]);
+    });
+    (told, go)
+}
+
+/// Chilpa with Moods on over 0.1.3, and the newer one on its way after a yes
+/// to it. `manifest` is what the catalog says it asks for.
+fn replacing(stage: &Stage, bytes: Vec<u8>) -> (Chilpa, std::sync::mpsc::Sender<()>) {
+    *stage.0.lock().unwrap() = Disk { enabled: true, models: true, ..Disk::default() };
+    let root = Chilpa::plugins_dir();
+    put(&root, "0.1.3");
+    let parsed = Manifest::parse_for_runtime(&manifest("0.1.3"), Runtime::Process).unwrap();
+    crate::approvals::Approvals::load(&root).approve(&parsed).unwrap();
+    drop(Library::open(&Library::default_path()).unwrap());
+    let mut api = open(stage);
+    let asked: Value = serde_json::from_str(&manifest("0.1.4")).unwrap();
+    let (came, go) = offered_slowly(&root, "0.1.4", bytes, &asked);
+    api.moods().opened();
+    until(&mut api, "on", |_, seen| seen["face"] == "empty");
+    api.moods().ask();
+    let question = until(&mut api, "asked", |_, seen| seen["face"] == "confirming");
+    assert_eq!(question["confirming"]["replaces"], "0.1.3");
+    api.moods().accept(question["confirming"]["revision"].as_u64().unwrap());
+    came.recv_timeout(Duration::from_secs(20)).unwrap();
+    (api, go)
+}
+
+fn version_installed() -> Option<String> {
+    crate::native_install::installed_version(&Chilpa::plugins_dir(), ANALYZER)
+}
+
+#[test]
+fn one_turned_off_in_plugins_during_the_download_is_not_replaced() {
+    if !in_own_profile("mood::system::tests::one_turned_off_in_plugins_during_the_download_is_not_replaced") { return }
+    let stage = Stage::default();
+    let (mut api, go) = replacing(&stage, package("0.1.4"));
+    api.revoke_plugin(ANALYZER);
+    let _ = go.send(());
+    until(&mut api, "missing", |_, seen| seen["face"] == "missing");
+    assert_eq!(version_installed().as_deref(), Some("0.1.3"));
+}
+
+#[test]
+fn one_removed_in_plugins_during_the_download_is_not_put_back() {
+    if !in_own_profile("mood::system::tests::one_removed_in_plugins_during_the_download_is_not_put_back") { return }
+    let stage = Stage::default();
+    let (mut api, go) = replacing(&stage, package("0.1.4"));
+    api.plugins.clone().unwrap().lock().unwrap().remove(ANALYZER, false).unwrap();
+    let _ = go.send(());
+    until(&mut api, "missing", |_, seen| seen["face"] == "missing");
+    assert_eq!(version_installed(), None);
+}
+
+/// A yes to take the place of 0.1.3 is not one to take that of another.
+#[test]
+fn one_updated_in_plugins_during_the_download_is_left_there() {
+    if !in_own_profile("mood::system::tests::one_updated_in_plugins_during_the_download_is_left_there") { return }
+    let stage = Stage::default();
+    let (mut api, go) = replacing(&stage, package("0.1.4"));
+    {
+        let plugins = api.plugins.clone().unwrap();
+        let mut plugins = plugins.lock().unwrap();
+        put(&Chilpa::plugins_dir(), "0.1.9");
+        plugins.reload_one(ANALYZER);
+    }
+    let _ = go.send(());
+    until(&mut api, "ready with it", |_, seen| seen["face"] == "empty");
+    assert_eq!(version_installed().as_deref(), Some("0.1.9"));
+}
+
+#[test]
+fn a_package_that_asks_for_more_than_was_shown_takes_the_place_of_nothing() {
+    if !in_own_profile("mood::system::tests::a_package_that_asks_for_more_than_was_shown_takes_the_place_of_nothing") { return }
+    let mut more: Value = serde_json::from_str(&manifest("0.1.4")).unwrap();
+    more["capabilities"].as_array_mut().unwrap().push(json!({"type": "library_read"}));
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in [("manifest.json", more.to_string().into_bytes()), ("plugin", b"never run".to_vec())] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(&bytes).unwrap();
+    }
+    let stage = Stage::default();
+    let (mut api, go) = replacing(&stage, zip.finish().unwrap().into_inner());
+    let _ = go.send(());
+    let question = until(&mut api, "asked again", |_, seen| seen["face"] == "confirming");
+    assert_eq!(version_installed().as_deref(), Some("0.1.3"));
+    assert!(api.natives.is_native(ANALYZER), "and it works on");
+    assert_eq!((&question["confirming"]["changed"], &question["confirming"]["replaces"]), (&json!(true), &json!("0.1.3")));
+    assert_eq!(question["confirming"]["permissions"].as_array().unwrap().len(), 3, "with what it really asks for");
+}
+
+/// Something was done in Plugins to a plugin that is not its own.
+#[test]
+fn what_is_done_to_another_plugin_is_nothing_to_moods() {
+    if !in_own_profile("mood::system::tests::what_is_done_to_another_plugin_is_nothing_to_moods") { return }
+    let (stage, music) = (Stage::default(), music(2));
+    *stage.0.lock().unwrap() = Disk { enabled: true, models: true, ..Disk::default() };
+    let root = Chilpa::plugins_dir();
+    put(&root, "0.1.4");
+    let parsed = Manifest::parse_for_runtime(&manifest("0.1.4"), Runtime::Process).unwrap();
+    crate::approvals::Approvals::load(&root).approve(&parsed).unwrap();
+    let mut api = open(&stage);
+    scan(&mut api, music.path());
+    // It is in the library and nothing of it can be read any more.
+    std::fs::write(music.path().join("0.wav"), b"torn").unwrap();
+    api.moods().opened();
+    until(&mut api, "heard", |_, seen| seen["tracks"]["done"] == 1);
+    let library = Library::open(&Library::default_path()).unwrap();
+    let tries = || library.connection().query_row("SELECT max(attempts) FROM sonic_failures", [], |row| row.get::<_, Option<i64>>(0)).unwrap();
+    let rests = |api: &mut Chilpa| for _ in 0..60 {
+        api.poll();
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    rests(&mut api);
+    assert_eq!(tries(), Some(1));
+    for _ in 0..3 {
+        api.plugins_were_changed();
+        rests(&mut api);
+    }
+    api.revoke_plugin("app.test.another");
+    rests(&mut api);
+    assert_eq!(tries(), Some(1));
 }

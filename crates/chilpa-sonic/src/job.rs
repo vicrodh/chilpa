@@ -86,6 +86,9 @@ pub struct Ask {
     /// The ones it leaves out then: they wait for tracks that cannot be
     /// reached, and nothing says that they can by now.
     pub skip: Vec<Scope>,
+    /// Leaves alone what failed before: it is not for this that it is tried
+    /// for the last time.
+    pub spare: bool,
 }
 
 pub enum Progress {
@@ -109,8 +112,9 @@ pub enum Progress {
     /// cannot be reached now. It is still asked for.
     Away { scope: Scope, analyzed: usize, failed: usize, away: usize },
     /// It could not go on with `scope`, unless it was not known yet which was
-    /// next. `asked` is false for one that went on by itself.
-    Failed { scope: Option<Scope>, asked: bool, reason: String },
+    /// next. `asked` is false for one that went on by itself, and `absent`
+    /// says that there was no analyzer to go on with, or it took nothing.
+    Failed { scope: Option<Scope>, asked: bool, absent: bool, reason: String },
 }
 
 pub struct Job {
@@ -139,6 +143,8 @@ enum Outcome {
 enum Stop {
     Cancelled,
     Because(String),
+    /// The analyzer is off, cannot work or did not come back.
+    Absent(String),
     /// The library could not be used, twice.
     Library(String),
 }
@@ -282,7 +288,11 @@ impl Pass {
     }
 
     fn failure(&self, reason: String) -> Progress {
-        Progress::Failed { scope: self.scope.get().cloned(), asked: !self.ask.resume, reason }
+        Progress::Failed { scope: self.scope.get().cloned(), asked: !self.ask.resume, absent: false, reason }
+    }
+
+    fn absence(&self, reason: String) -> Progress {
+        Progress::Failed { scope: self.scope.get().cloned(), asked: !self.ask.resume, absent: true, reason }
     }
 
     /// The same for the library, that a pass on its way out may not have had
@@ -310,7 +320,7 @@ impl Pass {
             }
             match self.status() {
                 Err(Fault::Gone) if Instant::now() < limit => std::thread::sleep(LOOK),
-                Err(fault) => return Err(Stop::Because(fault.reason())),
+                Err(fault) => return Err(Stop::Absent(fault.reason())),
                 Ok(status) => return Ok(status),
             }
         }
@@ -320,7 +330,7 @@ impl Pass {
     /// when it does not come back or comes back unable to work.
     fn back(&self) -> Result<Status, Stop> {
         let status = self.answers()?;
-        if status.readiness.is_ready() { Ok(status) } else { Err(Stop::Because(status.readiness.reason())) }
+        if status.readiness.is_ready() { Ok(status) } else { Err(Stop::Absent(status.readiness.reason())) }
     }
 
     fn run(&self) -> Progress {
@@ -371,7 +381,8 @@ impl Pass {
             Err(Stop::Cancelled) => return Progress::Cancelled,
             _ if self.ask.resume => return Progress::NotNow,
             Ok(status) if status.readiness == Readiness::Off => return Progress::Skipped,
-            Ok(status) => return self.failure(status.readiness.reason()),
+            Ok(status) => return self.absence(status.readiness.reason()),
+            Err(Stop::Absent(reason)) => return self.absence(reason),
             Err(Stop::Because(reason) | Stop::Library(reason)) => return self.failure(reason),
         };
         let Some(model) = status.model() else {
@@ -383,14 +394,15 @@ impl Pass {
 
     /// Hears everything there is to hear.
     fn go(&self, library: &Library, scope: &Scope, model: Model, helpers: usize) -> rusqlite::Result<Progress> {
-        let line = Line::new(self.keep(|| library.sonic_pending(&model, scope))?);
+        let (pending, tally) = self.pending(library, &model, scope)?;
+        let line = Line::new(pending);
         let total = line.len();
         let run = self.keep(|| library.begin_analysis_run(ANALYZER, model.version, scope.folder.as_deref(), total))?;
         self.keep(|| library.begin_sonic_pass(scope))?;
         self.run_id.store(run.id, Ordering::Release);
         self.say(Progress::Counted { total });
         let mut going = Going {
-            library, run, scope, model, line, tally: Tally::default(), total, turns: 0, refused: None,
+            library, run, scope, model, line, tally, total, turns: 0, refused: None,
             done: 0, analyzed: 0, failed: 0, away: 0, strikes: 0, struck: String::new(),
             rounds: Rounds { heard: 0, ended: Instant::now(), took: Duration::ZERO, stale: true },
         };
@@ -417,6 +429,17 @@ impl Pass {
             self.conduct(&mut going, helpers, &give, &brought)
         });
         Ok(self.end(going, stop))
+    }
+
+    /// What `model` has to hear, and what of it is already told of as failed.
+    fn pending(&self, library: &Library, model: &Model, scope: &Scope) -> rusqlite::Result<(Vec<i64>, Tally)> {
+        let mut pending = self.keep(|| library.sonic_pending(model, scope))?;
+        let mut tally = Tally::default();
+        if self.ask.spare {
+            self.keep(|| library.sonic_left(model, scope))?.iter().filter(|left| left.failed).for_each(|left| tally.fail(left.track));
+            pending.retain(|track| !tally.has_failed(*track));
+        }
+        Ok((pending, tally))
     }
 
     /// Hands tracks out and takes them back until the library has none left it
@@ -507,13 +530,13 @@ impl Pass {
                 going.line.fell(handed);
                 Ok(())
             }
-            Outcome::Fault(fault @ (Fault::Off | Fault::Unready(_))) => Err(Stop::Because(fault.reason())),
+            Outcome::Fault(fault @ (Fault::Off | Fault::Unready(_))) => Err(Stop::Absent(fault.reason())),
             Outcome::Fault(Fault::Refused(reason)) => self.refused(going, handed, reason),
             Outcome::Fault(Fault::Audio(reason)) => self.failed(going, &handed, Failure::Answered, &reason),
             Outcome::Fault(Fault::Said(reason)) => {
                 match self.status() {
-                    Err(Fault::Off) => return Err(Stop::Because(Fault::Off.reason())),
-                    Ok(status) if !status.readiness.is_ready() => return Err(Stop::Because(status.readiness.reason())),
+                    Err(Fault::Off) => return Err(Stop::Absent(Fault::Off.reason())),
+                    Ok(status) if !status.readiness.is_ready() => return Err(Stop::Absent(status.readiness.reason())),
                     // Who knows which of the two it was that failed.
                     Ok(status) if status.model().is_some_and(|now| now != handed.model) => return self.unsure(going, handed, status.model()),
                     _ => {}
@@ -593,9 +616,10 @@ impl Pass {
             return Err(Stop::Because(chilpa_i18n::t("The Mood plugin keeps changing its model. Analyze again later.")));
         }
         let (library, scope) = (going.library, going.scope);
-        going.line.turn(self.keep(|| library.sonic_pending(&model, scope)).map_err(|error| unwritten(&error))?);
+        let (pending, tally) = self.pending(library, &model, scope).map_err(|error| unwritten(&error))?;
+        going.line.turn(pending);
         (going.done, going.total) = (0, going.line.len());
-        going.tally = Tally::default();
+        going.tally = tally;
         going.rounds.stale = true;
         // The history has one model per run.
         self.keep(|| going.run.finish("interrupted", "")).map_err(|error| unwritten(&error))?;
@@ -659,7 +683,7 @@ impl Pass {
         // It forgets what was left open in it after a minute, so it is given
         // longer than that.
         if since.elapsed() >= self.patience * 3 / 2 {
-            return Err(Stop::Because(reason));
+            return Err(Stop::Absent(reason));
         }
         going.refused = Some((since, (rest * 2).min(LONGEST_REST)));
         let limit = Instant::now() + rest;
@@ -709,6 +733,7 @@ impl Pass {
             Some(Stop::Cancelled) if interrupted => ("interrupted", String::new(), Progress::Cancelled),
             Some(Stop::Cancelled) => ("cancelled", String::new(), Progress::Cancelled),
             Some(Stop::Because(reason) | Stop::Library(reason)) => ("failed", reason.clone(), self.failure(reason)),
+            Some(Stop::Absent(reason)) => ("failed", reason.clone(), self.absence(reason)),
         };
         if let Err(error) = self.keep(|| going.run.finish(state, &reason)) {
             eprintln!("chilpa-sonic: the end of the pass was not written: {error}");

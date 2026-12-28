@@ -11,10 +11,15 @@ use std::time::Duration;
 /// which are the window's. Each comes with the scope and the speed chosen.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Want {
-    /// The listener asked for Moods: whatever was paused is not any more.
+    /// Moods was turned on: everything goes on, and what turning it off
+    /// stopped as well.
     Begin,
     /// Goes on with what was left, and with nothing the listener stopped.
     GoOn,
+    /// The plugin is back: what stopped for want of it goes on, and what
+    /// failed is left alone. `more` when there is something nobody asked to
+    /// hear yet.
+    Back { more: bool },
     /// Something was added to the library.
     Grew,
     /// Another scope was chosen: what runs gives way to it.
@@ -45,6 +50,9 @@ pub(crate) struct Seen {
     /// The library could not be read the last time.
     pub(crate) unread: bool,
     pub(crate) orders: Vec<Order>,
+    /// Moods is ready for the first time since a question, and what that one
+    /// promised is to be done.
+    pub(crate) began: bool,
     /// Times the listener stopped the passes, or had them go on.
     pub(crate) stops: u64,
     /// What they did last with the passes: `Some(true)` had them go on,
@@ -70,6 +78,16 @@ impl Seen {
         self.stale = true;
         if let Some(read) = &mut self.read {
             read.standing.state = if goes { Pass::Interrupted } else { Pass::Paused };
+        }
+    }
+
+    /// What turning Moods off paused goes on. It leaves alone whatever is not
+    /// paused, for there may be nothing left to hear.
+    pub(crate) fn freed(&mut self) {
+        self.goes = Some(true);
+        self.stale = true;
+        if let Some(read) = self.read.as_mut().filter(|read| read.standing.state == Pass::Paused) {
+            read.standing.state = Pass::Interrupted;
         }
     }
 

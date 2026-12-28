@@ -10354,10 +10354,10 @@ msgstr ""
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "Das Plugin hat nicht innerhalb von 15 Sekunden geantwortet. Der Status seines Kontos ist unbekannt."
 
-msgid "The plugin download stopped arriving."
+msgid "The plugin download is too slow to go on."
 msgstr ""
 
-msgid "The plugin download was cut short."
+msgid "The plugin download took too long."
 msgstr ""
 
 msgid "The plugin interface could not be opened."

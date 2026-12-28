@@ -309,6 +309,10 @@ rsplit
 rss
 rusqlite
 rustls
+# Encodings of certificates and keys, in names rustls gives.
+der
+pem
+pki
 rw
 rx
 sacd

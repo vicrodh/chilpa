@@ -1,7 +1,7 @@
 use super::*;
 use crate::fixtures::{entry, greedy, manifest, network, usual, World, MODELS, PACKAGE};
 use crate::ON;
-use chilpa::{question, say_yes, Chilpa};
+use chilpa::{question, say_yes, Chilpa, Window};
 use chilpa_plugin::Capability;
 
 mod any_order;
@@ -744,4 +744,59 @@ fn erasing_leaves_no_models_and_nothing_running() {
 
 fn question_or_ready(state: State) -> bool {
     matches!(state, State::Confirming(_) | State::Ready)
+}
+
+/// The old plugin with Moods on, a yes to the newer one, and `meanwhile` once
+/// it was downloaded and before it is put in place.
+fn replaced(meanwhile: impl Fn(&World, &Window) + Send + 'static) -> (Arc<World>, Chilpa, State) {
+    let world = old();
+    let mut chilpa = Chilpa::reopen(&world).0;
+    question(chilpa.on());
+    let window = chilpa.window.clone();
+    world.around(move |moment| if moment.call == "place" { meanwhile(&window.world, &window) });
+    let state = chilpa.yes();
+    world.undisturbed();
+    (world, chilpa, state)
+}
+
+fn version_of(world: &World) -> Option<String> {
+    world.facts().disk.as_deref().map(|disk| serde_json::from_str::<Value>(disk).unwrap()["version"].as_str().unwrap().into())
+}
+
+#[test]
+fn what_was_taken_back_during_the_download_replaces_nothing() {
+    let (world, mut chilpa, state) = replaced(|world, _| world.plugins_revoke());
+    assert_eq!((state, version_of(&world).as_deref()), (State::Missing, Some("0.1.3")));
+    question(chilpa.on());
+    let (world, mut chilpa, state) = replaced(|world, _| world.plugins_remove());
+    assert_eq!((state, version_of(&world)), (State::Missing, None), "nor puts it back");
+    assert_eq!(question(chilpa.on()).replaces, None);
+    let (world, _, state) = replaced(|_, window| window.off());
+    assert_eq!((state, version_of(&world).as_deref()), (State::Off, Some("0.1.3")));
+}
+
+#[test]
+fn a_yes_to_replace_one_plugin_replaces_no_other() {
+    let (world, _, state) = replaced(|world, _| world.plugins_install(&manifest("0.1.9", usual())));
+    assert_eq!((state, version_of(&world).as_deref()), (State::Ready, Some("0.1.9")), "approved as it is, it is used");
+    let (world, _, state) = replaced(|world, _| world.plugins_install(&manifest("0.1.9", greedy())));
+    let asked = question(state);
+    assert_eq!((asked.package, version_of(&world).as_deref()), (0, Some("0.1.9")));
+    assert!(asked.changed);
+    // Its folder is gone, and nobody said so: that is another question.
+    let (world, _, state) = replaced(|world, _| world.facts().disk = None);
+    assert_eq!((question(state).replaces, version_of(&world)), (None, None));
+}
+
+#[test]
+fn a_package_that_asks_for_more_leaves_the_old_plugin_working_and_asks_once() {
+    let (world, mut chilpa, state) = replaced(|world, _| world.facts().package = Some(manifest("0.1.4", greedy())));
+    let asked = question(state);
+    assert!(asked.changed && asked.asks.same_as(&manifest("0.1.4", greedy()).asks_for()));
+    assert_eq!(asked.replaces.as_deref(), Some("0.1.3"));
+    assert_eq!((version_of(&world).as_deref(), world.alive()), (Some("0.1.3"), (true, true)));
+    assert_eq!(chilpa.not_now(asked.revision), State::Ready, "it goes on as it was");
+    assert!(question(chilpa.on()).asks.capabilities.contains(&Capability::LibraryRead), "and is asked about as what it is");
+    assert_eq!(chilpa.yes(), State::Ready);
+    assert_eq!(version_of(&world).as_deref(), Some("0.1.4"));
 }

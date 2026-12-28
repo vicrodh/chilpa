@@ -10333,10 +10333,10 @@ msgstr ""
 msgid "The plugin did not answer within 15 seconds. Its account status is unknown."
 msgstr "プラグインが15秒以内に応答しませんでした。アカウントの状態は不明です。"
 
-msgid "The plugin download stopped arriving."
+msgid "The plugin download is too slow to go on."
 msgstr ""
 
-msgid "The plugin download was cut short."
+msgid "The plugin download took too long."
 msgstr ""
 
 msgid "The plugin interface could not be opened."

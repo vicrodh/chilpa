@@ -9,7 +9,8 @@
 //! One that waits for tracks that cannot be reached holds back no other. It
 //! goes on when Chilpa opens, when whoever has the scan says that what can be
 //! reached may be other (`look_again`), or when the listener asks. One that
-//! failed is set aside the same, and no scan brings it back.
+//! failed is set aside the same, and no scan brings it back; one that stopped
+//! for want of the analyzer goes on when that is back as well (`back`).
 //!
 //! What was asked for and what was stopped is what the library says. What is
 //! remembered of it here only saves asking: it is written down as soon as the
@@ -50,6 +51,8 @@ struct Current {
     outdated: bool,
     /// Everything was told to go on since it began, whatever comes of it.
     renewed: bool,
+    /// The analyzer was said to be back since.
+    returned: bool,
 }
 
 /// A pass set aside until something else happens.
@@ -64,6 +67,9 @@ struct Waiting {
 enum Why {
     /// Tracks that could not be reached, and may be after a scan.
     Away,
+    /// There was no analyzer, or it could not work: nothing was held against
+    /// any track.
+    Absent,
     /// It failed. A scan mends nothing of that, and each time it is tried it
     /// gives up on more tracks.
     Failed,
@@ -86,6 +92,9 @@ pub struct Desk {
     ledger: Ledger,
     /// The listener stopped what had not begun, and is to be told so.
     called_off: bool,
+    /// What failed is left alone until the listener, or Chilpa opening, has
+    /// everything go on.
+    spare: bool,
     pace: Pace,
 }
 
@@ -131,6 +140,7 @@ impl Desk {
             return false;
         }
         self.make_way();
+        self.spare = false;
         self.want(path, scope);
         true
     }
@@ -157,10 +167,22 @@ impl Desk {
     /// nothing else is to be done, and with what failed too: Chilpa opened, or
     /// Moods was turned on.
     pub fn go_on(&mut self, path: &Path) {
-        (self.goes_on, self.left) = (true, true);
+        (self.goes_on, self.left, self.spare) = (true, true, false);
         self.aside.iter_mut().for_each(|aside| aside.again = true);
         if let Some(now) = &mut self.now {
             now.renewed = true;
+        }
+        self.ledger.look(path);
+    }
+
+    /// The analyzer works again, or may: what was left in the library at
+    /// `path` goes on, with what stopped for want of it. That is no reason to
+    /// try what failed once more, neither a pass nor a track.
+    pub fn back(&mut self, path: &Path) {
+        (self.goes_on, self.left, self.spare) = (true, true, true);
+        self.aside.iter_mut().filter(|aside| aside.why == Why::Absent).for_each(|aside| aside.again = true);
+        if let Some(now) = &mut self.now {
+            now.returned = true;
         }
         self.ledger.look(path);
     }
@@ -257,11 +279,12 @@ impl Desk {
                             self.aside.push(Waiting { scope: scope.clone(), why: Why::Away, again: now.outdated || now.renewed });
                         }
                     }
-                    Progress::Failed { ref scope, .. } => {
+                    Progress::Failed { ref scope, absent, .. } => {
                         over = true;
+                        let (why, again) = if absent { (Why::Absent, now.renewed || now.returned) } else { (Why::Failed, now.renewed) };
                         if let Some(scope) = scope.as_ref().filter(|_| !now.stopped) {
                             self.aside.retain(|aside| aside.scope != *scope);
-                            self.aside.push(Waiting { scope: scope.clone(), why: Why::Failed, again: now.renewed });
+                            self.aside.push(Waiting { scope: scope.clone(), why, again });
                         }
                     }
                     Progress::NothingToResume => {
@@ -287,16 +310,16 @@ impl Desk {
         let Some(unwritten) = self.ledger.settled() else { return said };
         for (scope, reason) in unwritten {
             self.wanted.retain(|wanted| *wanted != scope);
-            said.push(Progress::Failed { scope: Some(scope), asked: true, reason });
+            said.push(Progress::Failed { scope: Some(scope), asked: true, absent: false, reason });
         }
         let ask = match self.wanted.pop_front() {
-            Some(scope) => Ask { scope, pace: self.pace, ..Ask::default() },
+            Some(scope) => Ask { scope, pace: self.pace, spare: self.spare, ..Ask::default() },
             // Of what was stopped nothing goes on before the library says so.
-            None if std::mem::take(&mut self.goes_on) && !self.ledger.is_marked() => Ask { pace: self.pace, resume: true, skip: self.waiting(), ..Ask::default() },
+            None if std::mem::take(&mut self.goes_on) && !self.ledger.is_marked() => Ask { pace: self.pace, resume: true, skip: self.waiting(), spare: self.spare, ..Ask::default() },
             None => return said,
         };
         let asked = !ask.resume;
-        self.now = Some(Current { job: start(ask), asked, hearing: false, leaving: false, stopped: false, outdated: false, renewed: false });
+        self.now = Some(Current { job: start(ask), asked, hearing: false, leaving: false, stopped: false, outdated: false, renewed: false, returned: false });
         said
     }
 

@@ -2,7 +2,7 @@
 //! downloads stay outside the installed plugin tree until reviewed.
 
 use crate::catalog::{repository_url, CatalogEntry, Digest};
-use crate::download::{download, Halt, Limits, Reply, SILENCE};
+use crate::download::{download, Ask, Halt, Limits, Refused, Reply};
 use sha2::{Digest as _, Sha256};
 use std::{collections::BTreeSet, io::{Cursor, Read, Write}, path::{Path, PathBuf}};
 
@@ -36,11 +36,11 @@ impl StagedPackage {
     /// The package an entry of a catalog names, brought by `open` and checked
     /// against the checksum the entry has for it. `told` is asked whether to
     /// go on while it comes, with the bytes there are.
-    pub fn fetch(parent: &Path, entry: &CatalogEntry, open: impl FnOnce(&str) -> Result<Reply, String> + Send + 'static,
-        told: &mut dyn FnMut(u64) -> bool) -> Result<Self, Halt> {
+    pub fn fetch(parent: &Path, entry: &CatalogEntry, limits: Limits, ask: impl Fn(&Ask) -> Result<Reply, Refused> + Send + 'static,
+        told: &mut dyn FnMut(Option<u64>) -> bool) -> Result<Self, Halt> {
         if !entry.problem.is_empty() { return Err(Halt::Failed(entry.problem.clone())); }
         let address = repository_url(&entry.package).map_err(|_| Halt::Failed("The package URL is invalid.".into()))?;
-        let bytes = download(move || open(&address), Limits { silence: SILENCE, bytes: MAX_PACKAGE_BYTES }, told)?;
+        let bytes = download(&address, ask, limits, told)?;
         Self::unpack(parent, &bytes, &entry.digest).map_err(Halt::Failed)
     }
 
@@ -164,19 +164,19 @@ mod tests {
         let bytes = archive(&[("plugin", b"program")]);
         let mut entry = CatalogEntry { package: "https://example.org/one.zip".into(),
             digest: Digest { algorithm: "sha256".into(), value: format!("{:x}", Sha256::digest(&bytes)) }, ..Default::default() };
-        let from = |bytes: Vec<u8>| move |address: &str| {
-            assert_eq!(address, "https://example.org/one.zip");
-            Ok(Reply { length: None, body: Box::new(Cursor::new(bytes)) })
+        let from = |bytes: Vec<u8>| move |ask: &Ask| {
+            assert_eq!(ask.url, "https://example.org/one.zip");
+            Ok(Reply { status: 200, body: bytes.clone(), ..Reply::default() })
         };
-        let package = StagedPackage::fetch(staging.path(), &entry, from(bytes.clone()), &mut |_| true).unwrap();
+        let package = StagedPackage::fetch(staging.path(), &entry, Limits::package(), from(bytes.clone()), &mut |_| true).unwrap();
         assert_eq!(package.files(), [PathBuf::from("plugin")]);
         let mut other = bytes.clone();
         other[0] ^= 1;
-        let refused = StagedPackage::fetch(staging.path(), &entry, from(other), &mut |_| true).err();
+        let refused = StagedPackage::fetch(staging.path(), &entry, Limits::package(), from(other), &mut |_| true).err();
         assert_eq!(refused, Some(Halt::Failed("The plugin package does not match the catalog checksum.".into())));
-        assert_eq!(StagedPackage::fetch(staging.path(), &entry, from(bytes), &mut |_| false).err(), Some(Halt::Left));
+        assert_eq!(StagedPackage::fetch(staging.path(), &entry, Limits::package(), from(bytes), &mut |_| false).err(), Some(Halt::Left));
         entry.problem = "not here".into();
-        let never = StagedPackage::fetch(staging.path(), &entry, |_| panic!("it was asked for"), &mut |_| true).err();
+        let never = StagedPackage::fetch(staging.path(), &entry, Limits::package(), |_| panic!("it was asked for"), &mut |_| true).err();
         assert_eq!(never, Some(Halt::Failed("not here".into())));
     }
 
