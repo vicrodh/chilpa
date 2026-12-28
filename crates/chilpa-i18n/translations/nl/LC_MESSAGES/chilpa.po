@@ -2688,6 +2688,9 @@ msgstr "Hoescollage"
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Covers in this collection"
+msgstr "Hoezen in deze collectie"
+
 msgid "Covers in this playlist"
 msgstr "Hoezen in deze afspeellijst"
 

@@ -2692,6 +2692,9 @@ msgstr "封面拼貼"
 msgid "Coverflow"
 msgstr "封面流（Coverflow）"
 
+msgid "Covers in this collection"
+msgstr "此收藏集中的封面"
+
 msgid "Covers in this playlist"
 msgstr "此播放清單中的封面"
 

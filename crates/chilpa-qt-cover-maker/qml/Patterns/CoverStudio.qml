@@ -11,7 +11,7 @@ import "../Theme"
 // is made of. Every change is seen at once; nothing is kept until asked.
 Column {
     id: root
-    // "playlist" or "album", and which.
+    // "playlist", "album" or "collection", and which.
     property string kind: "playlist"
     property real subjectId: 0
     // What it can take; past it what is chosen scrolls, and never the buttons.
@@ -28,11 +28,15 @@ Column {
         const found = subject ? subject.covers : []
         return CoverMaker.portrait === "" || found.includes(CoverMaker.portrait) ? found : found.concat([CoverMaker.portrait])
     }
+    readonly property string source: kind === "album" ? I18n.tr("Album cover, discs and artist", I18n.rev)
+        : kind === "collection" ? I18n.tr("Covers in this collection", I18n.rev) : I18n.tr("Covers in this playlist", I18n.rev)
     readonly property bool made: subject !== null && subject.made
     // What the drawing under way is for: "keep", "save", or nothing.
     property string task: ""
     // The drawing asked for: an answer about another one is not for this dialog.
     property string draft: ""
+    // A cover that was not drawn or not kept.
+    property bool unsaved: false
     readonly property bool side: width >= CoverSizes.dialog * 0.75
     readonly property var finishes: ["original", "mono", "duotone", "faded"]
     signal closeAsked()
@@ -64,14 +68,14 @@ Column {
             if (root.task === "keep") CoverMaker.keep(root.kind, root.subjectId, root.written, path)
             else CoverMaker.saveAs(path, root.recipe.title.trim() || root.subject.title)
         }
-        onFailed: { CoverMaker.discard(root.draft); root.task = ""; notice.visible = true }
+        onFailed: { CoverMaker.discard(root.draft); root.task = ""; root.unsaved = true }
     }
     Connections {
         target: CoverMaker
         function onKept(drawn, done) {
             if (drawn !== root.draft) return
             root.task = ""
-            notice.visible = !done
+            root.unsaved = !done
             if (done) root.kept()
         }
         function onSaved(drawn) { if (drawn === root.draft) root.task = "" }
@@ -118,6 +122,14 @@ Column {
                     height: width
                     color: Theme.color.fillField
                     CoverDrawing { objectName: "coverPreview"; anchors.fill: parent; scene: root.scene }
+                    // Only a long collection takes long enough to say so.
+                    BusyMark {
+                        objectName: "coverReading"
+                        anchors.centerIn: parent
+                        clock: Pulse
+                        visible: patience.done && root.subject === null && CoverMaker.problem === ""
+                        Timer { id: patience; property bool done: false; interval: 300; running: true; onTriggered: done = true }
+                    }
                 }
                 Row {
                     spacing: Metrics.gap8
@@ -158,7 +170,7 @@ Column {
                     Item {
                         width: parent.width
                         height: count.implicitHeight
-                        PickerLabel { width: parent.width - count.width - Metrics.gap8; elide: Text.ElideRight; text: root.kind === "album" ? I18n.tr("Album cover, discs and artist", I18n.rev) : I18n.tr("Covers in this playlist", I18n.rev) }
+                        PickerLabel { objectName: "coverSource"; width: parent.width - count.width - Metrics.gap8; elide: Text.ElideRight; text: root.source }
                         PickerLabel { id: count; anchors.right: parent.right; text: I18n.trArgs("{} of {} used", [String(root.recipe ? root.recipe.covers.length : 0), String(root.pictures.length)], I18n.rev) }
                     }
                     PicturePicker {
@@ -175,10 +187,10 @@ Column {
     Text {
         id: notice
         objectName: "coverNotice"
-        visible: false
+        visible: root.unsaved || CoverMaker.problem !== ""
         width: parent.width
         wrapMode: Text.WordWrap
-        text: I18n.tr("The cover could not be saved. Please try again.", I18n.rev)
+        text: CoverMaker.problem || I18n.tr("The cover could not be saved. Please try again.", I18n.rev)
         font.pointSize: Type.small
         color: Theme.color.statusWarning
     }

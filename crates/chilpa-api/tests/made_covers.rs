@@ -42,7 +42,11 @@ impl Fixture {
         let recipe = first(&subject.title, &subject.covers, &fallback());
         let drawn = self.picture(&format!("drawn-{shade}.png"), shade);
         assert!(self.api.keep_made_cover(of, &recipe, &drawn));
-        match of { CoverOf::Playlist(id) => self.api.playlist(id).unwrap().artwork_path, CoverOf::Album(id) => self.api.album(id).unwrap().artwork_path }
+        match of {
+            CoverOf::Playlist(id) => self.api.playlist(id).unwrap().artwork_path,
+            CoverOf::Album(id) => self.api.album(id).unwrap().artwork_path,
+            CoverOf::Collection(_) => unreachable!("in collection_covers.rs"),
+        }
     }
 }
 
@@ -84,7 +88,8 @@ fn a_record_offers_its_own_cover_and_not_the_one_made_of_it() {
     assert_eq!((subject.covers, subject.title.as_str(), subject.artist.as_str()), (vec![own.clone()], "Record 1", "Band"));
     assert_eq!(subject.recipe.unwrap().layout, Layout::Full);
     let id = f.playlist("Mine");
-    assert_eq!(f.api.cover_subject(CoverOf::Playlist(id)).covers.len(), 1, "nor is it offered to a playlist that holds the record");
+    let offered = f.api.cover_subject(CoverOf::Playlist(id)).covers;
+    assert!(offered.len() == 2 && offered.contains(&own), "a playlist that holds the record is offered the one it was made of: {offered:?}");
     assert!(f.api.choose_album_art(1, None));
     assert!(!f.api.album_art_chosen(1));
     assert_eq!(f.api.album(1).unwrap().artwork_path, own);

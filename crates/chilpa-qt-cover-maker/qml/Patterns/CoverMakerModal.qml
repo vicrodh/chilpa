@@ -5,8 +5,8 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 
-// Makes a cover out of the covers a playlist or a record has. Closed, none
-// of it is alive: no drawing, no picture and no thread.
+// Makes a cover out of the covers a playlist, a record or a collection has.
+// Closed, none of it is alive: no drawing, no picture and no thread.
 Modal {
     id: dialog
     objectName: "coverMaker"

@@ -2688,6 +2688,9 @@ msgstr "Cover-Collage"
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Covers in this collection"
+msgstr "Cover in dieser Sammlung"
+
 msgid "Covers in this playlist"
 msgstr "Cover in dieser Playlist"
 

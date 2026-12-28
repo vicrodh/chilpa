@@ -2688,6 +2688,9 @@ msgstr "Colagem de capas"
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Covers in this collection"
+msgstr "Capas desta coleção"
+
 msgid "Covers in this playlist"
 msgstr "Capas desta playlist"
 

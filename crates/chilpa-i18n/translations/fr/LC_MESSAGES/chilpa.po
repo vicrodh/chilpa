@@ -2688,6 +2688,9 @@ msgstr "Collage de pochettes"
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Covers in this collection"
+msgstr "Pochettes de cette collection"
+
 msgid "Covers in this playlist"
 msgstr "Pochettes de cette playlist"
 

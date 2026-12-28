@@ -334,10 +334,11 @@ fn of_smart(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
     }))
 }
 
-/// A playlist's own cover, or the first of its records'.
+/// The cover the listener chose for a playlist, its own, or the first of its
+/// records'.
 pub(crate) fn playlist_cover(lib: &Library, list: &StoredPlaylist) -> rusqlite::Result<String> {
-    match list.artwork_path.as_ref().filter(|path| !path.is_empty()) {
-        Some(path) => Ok(path.clone()),
+    match list.shown_artwork() {
+        Some(path) => Ok(path.to_string()),
         None => Ok(lib.playlist_covers(list.id, 1)?.pop().unwrap_or_default()),
     }
 }

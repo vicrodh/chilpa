@@ -6,6 +6,7 @@ import QtQuick
 QtObject {
     property string document: ""
     property string portrait: ""
+    property string problem: ""
     property int rev: 0
     property var calls: []
     property string folder: ""
@@ -20,7 +21,7 @@ QtObject {
     function request(kind, id) { calls = calls.concat([["request", kind, id]]); requested(kind, id) }
 
     function begin(kind, id) { calls = calls.concat([["begin", kind, id]]); document = subject ? JSON.stringify(subject) : "" }
-    function finish() { calls = calls.concat([["finish"]]); document = ""; portrait = "" }
+    function finish() { calls = calls.concat([["finish"]]); document = ""; portrait = ""; problem = "" }
     function drawn(recipe) {
         const count = Math.max(1, recipe.covers.length)
         const shape = { records: "disc", fan: "card", strips: "slanted" }[recipe.layout] || "square"

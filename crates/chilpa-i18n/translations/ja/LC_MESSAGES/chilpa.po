@@ -2684,6 +2684,9 @@ msgstr "カバーコラージュ"
 msgid "Coverflow"
 msgstr "カバーフロー"
 
+msgid "Covers in this collection"
+msgstr "このコレクションのカバー"
+
 msgid "Covers in this playlist"
 msgstr "このプレイリストのカバー"
 

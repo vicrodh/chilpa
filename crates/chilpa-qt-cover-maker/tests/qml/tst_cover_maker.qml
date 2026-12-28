@@ -173,6 +173,35 @@ TestCase {
         CoverMaker.kept("/late.png", true)
         compare([Artwork.rev, kept.count], [shown + 2, 1], "also one kept after the dialog closed")
     }
+    function test_it_says_whose_covers_they_are_data() {
+        return [{ tag: "playlist", text: "Covers in this playlist" }, { tag: "album", text: "Album cover, discs and artist" }, { tag: "collection", text: "Covers in this collection" }]
+    }
+    function test_it_says_whose_covers_they_are(row) {
+        CoverMaker.subject = subject()
+        dialog.show(row.tag, 7)
+        tryCompare(dialog, "opened", true)
+        const studio = findChild(dialog.contentItem, "coverStudio")
+        compare(findChild(studio, "coverSource").text, row.text)
+        compare(calls("begin")[0], ["begin", row.tag, 7])
+        CoverMaker.folder = String(StandardPaths.writableLocation(StandardPaths.TempLocation)).replace("file://", "")
+        mouseClick(findChild(studio, "coverUse"))
+        tryVerify(() => calls("keep").length === 1)
+        compare(calls("keep")[0].slice(0, 3), ["keep", row.tag, 7])
+    }
+    function test_a_long_read_is_shown_and_one_that_failed_is_said() {
+        CoverMaker.subject = null
+        dialog.show("collection", 7)
+        tryCompare(dialog, "opened", true)
+        const studio = findChild(dialog.contentItem, "coverStudio")
+        const reading = findChild(studio, "coverReading"), notice = findChild(studio, "coverNotice"), use = findChild(studio, "coverUse")
+        tryCompare(reading, "visible", true)
+        compare([notice.visible, use.enabled], [false, false])
+        CoverMaker.problem = "That collection is gone."
+        compare([reading.visible, notice.visible, notice.text, use.enabled], [false, true, "That collection is gone.", false], "and nothing can take the place of its cover")
+        CoverMaker.problem = ""
+        CoverMaker.document = JSON.stringify(subject())
+        compare([reading.visible, notice.visible, use.enabled], [false, false, true])
+    }
     function test_the_window_builds_its_dialog_when_it_is_asked_for() {
         const place = findChild(host, "coverMakerPlace")
         compare(place.item, null)

@@ -2692,6 +2692,9 @@ msgstr "Коллаж из обложек"
 msgid "Coverflow"
 msgstr "Coverflow"
 
+msgid "Covers in this collection"
+msgstr "Обложки в этой коллекции"
+
 msgid "Covers in this playlist"
 msgstr "Обложки в этом плейлисте"
 

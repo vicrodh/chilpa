@@ -22,6 +22,5 @@ QtObject {
     property int tier: 0
     property string discs: ""
     property string info: ""
-    property bool found: false
     property string versions: "[]"
 }

@@ -11,9 +11,9 @@ mod made;
 pub(crate) mod moving;
 pub(crate) use made::{let_go, with_covers_of};
 pub use chilpa_cover_maker as cover_maker;
-pub use chilpa_kept_art::{finished as finish_cover, Subject as CoverSubject};
+pub use chilpa_kept_art::{finished as finish_cover, CoverOf, Subject as CoverSubject};
 pub(crate) use chilpa_kept_art::{held, keep, suggested_name};
-pub use made::{cover_palettes, CoverOf};
+pub use made::cover_palettes;
 
 use std::path::{Path, PathBuf};
 
