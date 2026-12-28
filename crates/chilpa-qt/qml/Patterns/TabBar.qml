@@ -208,9 +208,9 @@ Item {
                     { act: "ui.showShortcuts", text: I18n.tr("Keyboard shortcuts", I18n.rev), glyph: Lucide.keyboard, family: Lucide.font, hint: Hotkeys.shortcut("ui.showShortcuts") },
                     { act: "documentation", text: I18n.tr("Documentation", I18n.rev), glyph: Lucide.bookOpen, family: Lucide.font },
                     { act: "issue", text: I18n.tr("Report an issue", I18n.rev), glyph: Lucide.bug, family: Lucide.font },
-                    { text: I18n.tr("Updates", I18n.rev), submenu: true, mark: updateInbox.unread ? "•" : "", children: [
-                        { act: "appUpdates", text: I18n.tr("Chilpa", I18n.rev), detail: updateInbox.appState.version || "", enabled: updateInbox.appState.supported === true },
-                        { act: "pluginUpdates", text: I18n.tr("Plugins", I18n.rev), detail: String(updateInbox.pluginState.unread || "") }
+                    { text: I18n.tr("Updates", I18n.rev), glyph: Icons.refresh, submenu: true, mark: updateInbox.unread ? "•" : "", children: [
+                        { act: "appUpdates", text: I18n.tr("Chilpa", I18n.rev), leadingSource: { chilpa: true }, detail: updateInbox.appState.version || "", enabled: updateInbox.appState.supported === true },
+                        { act: "pluginUpdates", text: I18n.tr("Plugins", I18n.rev), glyph: Lucide.blocks, family: Lucide.font, detail: String(updateInbox.pluginState.unread || "") }
                     ] },
                     { act: "whatsNew", text: I18n.tr("What's new", I18n.rev), glyph: Icons.star },
                     { act: "about", text: I18n.tr("About Chilpa", I18n.rev), glyph: Lucide.info, family: Lucide.font },

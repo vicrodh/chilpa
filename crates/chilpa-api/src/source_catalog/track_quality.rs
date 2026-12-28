@@ -1,6 +1,32 @@
 //! Display album quality as a fallback without promoting it to a track fact.
 use super::store::{CardKind, Format, Store, Track};
 use std::borrow::Cow;
+use std::collections::VecDeque;
+
+/// How many resolved streams keep the codec their plugin declared: the ones
+/// playing and read ahead, with room to spare.
+const STREAMS: usize = 32;
+
+/// The codec each stream resolved last was decoded from, by queue entry. A
+/// source plays one track in more than one quality, so what it said of the
+/// track, or what an earlier play measured, may not be what this one is.
+#[derive(Default)]
+pub(super) struct Streams(VecDeque<(String, String)>);
+
+impl Streams {
+    pub(super) fn codec(&self, path: &str) -> Option<String> {
+        self.0.iter().find(|(kept, _)| kept == path).map(|(_, codec)| codec.clone())
+    }
+
+    fn keep(&mut self, path: &str, codec: Option<&str>) {
+        self.0.retain(|(kept, _)| kept != path);
+        let Some(codec) = codec.filter(|codec| !codec.is_empty()) else { return };
+        if self.0.len() >= STREAMS {
+            self.0.pop_front();
+        }
+        self.0.push_back((path.to_string(), codec.to_ascii_lowercase()));
+    }
+}
 
 /// Whether a format names the codec its source declared. A stored "pcm" is
 /// the decoder's name for what an earlier play measured, not a declaration.
@@ -57,12 +83,25 @@ impl super::Catalog {
         known.or_else(|| card.format.as_ref().map(|format| format.quality())).unwrap_or_default()
     }
 
-    /// The codec a source declared for the track of that queue entry, as
-    /// its listing said it: what names it when it arrives as plain PCM.
+    /// What a plugin said, as it resolved that queue entry, that the audio
+    /// it hands over was decoded from (`format.source_codec`). Nothing said
+    /// leaves the track to its listing.
+    pub(crate) fn stream_codec(&self, path: &str, codec: Option<&str>) {
+        self.lock().streams.keep(path, codec);
+    }
+
+    /// The codec a source declared for the track of that queue entry, of the
+    /// stream it resolved or else as its listing said it: what names it when
+    /// it arrives as plain PCM.
     pub(crate) fn declared_codec(&self, path: &str) -> Option<String> {
         let inner = self.lock();
-        let track = inner.store.track_by_path(path)?;
-        inner.store.declared_codec(track)
+        inner.streams.codec(path).or_else(|| inner.store.declared_codec(inner.store.track_by_path(path)?))
+    }
+
+    /// A track as a listing of the plugin gives it.
+    #[cfg(test)]
+    pub(crate) fn list_track(&self, plugin: &str, item: &serde_json::Value) {
+        self.lock().store.take_item_track(plugin, item, None, 1).unwrap();
     }
 
     /// The format the catalog shows for the track of that queue entry, as

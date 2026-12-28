@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.folders
 import "qrc:/qt/qml/app/chilpa/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
 // The main menu's Library: its folders, its servers, and both read again.
 TestCase {
@@ -12,6 +13,16 @@ TestCase {
     visible: true
     width: 1200; height: 700
     Component { id: factory; TabBar { width: 1100 } }
+
+    function test_updates_and_what_it_updates_have_their_icons() {
+        const bar = createTemporaryObject(factory, test)
+        const updates = findChild(bar, "mainMenu").entries.find(entry => entry.text === "Updates")
+        verify(updates.glyph)
+        const [app, plugins] = updates.children
+        compare(app.leadingSource.chilpa, true)
+        compare(plugins.glyph, Lucide.blocks)
+        compare(plugins.family, Lucide.font)
+    }
 
     function test_library_opens_folders_and_servers_and_reads_both_again() {
         const bar = createTemporaryObject(factory, test)

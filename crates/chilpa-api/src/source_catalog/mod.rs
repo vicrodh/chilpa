@@ -136,6 +136,7 @@ struct Inner {
     quality_requested: HashMap<i64, Instant>,
     quality_blocked: HashMap<String, Instant>,
     quality_running: usize,
+    streams: track_quality::Streams,
     store: Store,
     published: Store,
     entity_revisions: HashMap<i64, revisions::EntityRevision>,
@@ -1092,11 +1093,13 @@ impl Catalog {
     /// Keep the format actually decoded instead of a generic catalog label.
     /// Plain PCM is how the source sent it: the codec it declared stays
     /// (`Quality::source_codec`), and the bits and the rate are measured.
+    /// What it declared of this very stream comes before what it said of the
+    /// track, which may be of another quality (`Catalog::stream_codec`).
     pub fn measured(&self, path: &str, codec: Option<&str>, bits: Option<u8>, rate: u32) {
         let mut inner = self.lock();
         let Some(track) = inner.store.track_by_path(path) else { return };
         let id = track.id;
-        let codec = crate::Quality::source_codec(codec, || inner.store.declared_codec(track)).unwrap_or_default();
+        let codec = crate::Quality::source_codec(codec, || inner.streams.codec(path).or_else(|| inner.store.declared_codec(track))).unwrap_or_default();
         let Some(track) = inner.store.tracks.get_mut(&id) else { return };
         let format = track.format.get_or_insert_with(store::Format::default);
         if format.bits == bits && format.rate == Some(rate) && format.codec == codec {

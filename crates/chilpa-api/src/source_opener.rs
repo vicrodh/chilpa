@@ -239,6 +239,7 @@ impl Openers {
         // or through its channel alone (`stream:`), goes through the relay,
         // or fails now instead of at a timeout.
         let url = crate::stream_relay::playable(natives, plugin, url)?;
+        self.catalog.stream_codec(&entry_of(plugin, reference), answer.pointer("/format/source_codec").and_then(serde_json::Value::as_str));
         Ok(Located {
             normalization: answer["normalization"]["gain_db"].as_f64().map(|gain| chilpa_core::remote::Normalization::track(
                 chilpa_core::loudness::Loudness::from_replaygain(gain as f32, answer["normalization"]["peak"].as_f64().map(|p| p as f32)),

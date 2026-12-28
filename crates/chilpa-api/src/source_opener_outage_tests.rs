@@ -22,6 +22,8 @@ enum Answer {
     Outage,
     NoRights,
     Plays,
+    /// Plain PCM, decoded by the plugin from that codec.
+    PlaysDecoded(&'static str),
 }
 
 fn own(name: &str) -> bool {
@@ -87,6 +89,7 @@ fn with_source(script: impl Fn(&str, usize) -> Answer + Send + 'static) -> (Chil
                     Answer::Outage => reply["error"] = json!({"code": -32000, "message": "<b>HTTP 502</b> from upstream", "data": {"kind": "service_outage", "status": 502}}),
                     Answer::NoRights => reply["error"] = json!({"code": -32000, "message": "no rights", "data": {"terminal": true}}),
                     Answer::Plays => reply["result"] = json!({"url": address, "format": {"codec": "wav"}}),
+                    Answer::PlaysDecoded(codec) => reply["result"] = json!({"url": address, "format": {"codec": "wav", "source_codec": codec}}),
                 }
                 *before += 1;
             } else {
@@ -249,4 +252,24 @@ fn a_failed_resolve_is_said_in_the_listeners_language() {
     assert_eq!(said, chilpa_i18n::t("the plugin is not running"));
     assert_ne!(said, "the plugin is not running", "it is translated");
     api.retire_player(crate::plays::Leaving::Drained);
+}
+
+#[test]
+fn a_track_is_named_by_what_its_stream_was_decoded_from_not_by_an_earlier_quality() {
+    if !own("a_track_is_named_by_what_its_stream_was_decoded_from_not_by_an_earlier_quality") { return; }
+    // The quality setting changed between the plays: each stream says its codec.
+    let (mut api, _written, _client) = with_source(|_, before| Answer::PlaysDecoded(if before == 0 { "aac" } else { "flac" }));
+    let path = track(1);
+    api.catalog.list_track(PLUGIN, &json!({"ref": "track:1", "title": "Song", "quality": {"codec": "flac"}}));
+    api.catalog.measured(&path, Some("aac"), None, 44_100);
+    let shown = |api: &Chilpa| api.catalog.track_by_path(&path).unwrap().0.format.unwrap().quality().format;
+    assert_eq!(shown(&api), "AAC");
+    for named in ["AAC", "FLAC"] {
+        api.replace_queue(vec![path.clone()]);
+        play_through(&mut api, "file:capture");
+        assert_eq!(shown(&api), named, "its row");
+        assert_eq!(api.remote_codec_of(&path, Some("pcm")).as_deref(), Some(named.to_ascii_lowercase().as_str()), "the player bar");
+        api.retire_player(crate::plays::Leaving::Drained);
+        api.player = Some(player(Arc::default(), Arc::default(), None));
+    }
 }
