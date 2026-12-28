@@ -1,6 +1,6 @@
 //! The choices made for the listener: the cover it opens with, another one,
 //! and one made before over the covers there are now.
-use crate::recipe::{Finish, Font, Layout, Palette, Place, Recipe};
+use crate::recipe::{Design, Finish, Font, Layout, Palette, Place, Recipe};
 
 /// The most covers one starts with: what a wall shows.
 const STARTS: usize = 9;
@@ -20,6 +20,7 @@ pub fn shuffled(recipe: &Recipe, palettes: &[Palette], random: u64) -> Recipe {
     next.layout = chance.other(&Layout::fitting(recipe.covers.len()), &recipe.layout);
     next.palette = chance.other(palettes, &recipe.palette);
     next.font = chance.other(&[Font::Poster, Font::Clean, Font::Serif, Font::Wide, Font::Marker], &recipe.font);
+    next.design = chance.other(&Design::ALL, &recipe.design);
     if recipe.place != Place::Off {
         next.place = chance.one(&[Place::Top, Place::Center, Place::Bottom], recipe.place);
     }
@@ -37,6 +38,17 @@ pub fn with_covers(mut recipe: Recipe, covers: Vec<String>) -> Recipe {
         recipe.layout = if covers.is_empty() { Layout::Type } else { Layout::Fan };
     }
     recipe.covers = covers;
+    recipe
+}
+
+/// The recipe with a picture the listener brought, ahead of the others so
+/// that every layout shows it. One that was only its title is that picture.
+pub fn with_picture(mut recipe: Recipe, picture: &str) -> Recipe {
+    if !recipe.added.iter().any(|added| added == picture) { recipe.added.push(picture.into()); }
+    recipe.covers.retain(|cover| cover != picture);
+    recipe.covers.insert(0, picture.into());
+    recipe.seed = 0;
+    if recipe.layout == Layout::Type { recipe.layout = Layout::Full; }
     recipe
 }
 
@@ -79,6 +91,17 @@ impl Chance {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_brought_is_seen_in_every_layout_and_once() {
+        for layout in Layout::ALL {
+            let mut recipe = Recipe::new(layout, covers(9), "Night", crate::fallback().remove(0));
+            recipe.seed = 5;
+            let made = with_picture(with_picture(recipe, "/mine.jpg"), "/mine.jpg");
+            assert_eq!((made.covers.len(), made.added.as_slice()), (10, ["/mine.jpg".to_string()].as_slice()));
+            assert!(crate::scene(&made).tiles.iter().any(|tile| tile.cover == "/mine.jpg"), "{layout:?}");
+        }
+    }
 
     fn covers(count: usize) -> Vec<String> { (0..count).map(|i| format!("/{i}.jpg")).collect() }
 

@@ -5,12 +5,14 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 
 // The pictures a cover can be made of, each used one with its place in it.
-// One pressed goes last or is left out; the last one left stays.
+// One pressed goes last or is left out; the last one left stays. The last
+// place asks for one of the listener's own.
 Flow {
     id: root
     property var pictures: []
     property var used: []
     signal changed(var used)
+    signal addAsked()
     spacing: Metrics.gap6
 
     function toggle(picture) {
@@ -53,6 +55,21 @@ Flow {
                     color: Theme.color.textOnAccent
                 }
             }
+        }
+    }
+    Pick {
+        objectName: "coverAdd"
+        framed: false
+        width: CoverSizes.picture
+        height: CoverSizes.picture
+        radius: Metrics.radiusRow
+        tip: I18n.tr("Add an image", I18n.rev)
+        onPicked: root.addAsked()
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: Theme.color.fillField
+            Icon { anchors.centerIn: parent; glyph: Icons.photoPlus; color: Theme.color.textSecondary }
         }
     }
 }

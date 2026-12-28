@@ -224,6 +224,32 @@ TestCase {
         tryVerify(() => findChild(dialog.contentItem, "coverStudio") === null)
         compare(calls("finish").length, 1)
     }
+    function test_an_image_of_one_s_own_goes_first_and_is_offered_also_without_covers() {
+        const studio = show(subject({ covers: [], recipe: recipe({ covers: [], layout: "type" }) }))
+        mouseClick(all(studio, "coverAdd")[0])
+        compare(calls("addPicture").length, 1)
+        const own = { bg: "#010203", ink: "#ffffff", hot: "#ff0000" }
+        CoverMaker.pictureAdded("/mine.png", JSON.stringify([own, dusk]))
+        compare([studio.recipe.covers, studio.recipe.layout, studio.pictures], [["/mine.png"], "full", ["/mine.png"]])
+        compare(studio.palettes.length, 3, "its colors join, each once")
+        compare(studio.palettes[0], own)
+        mouseClick(findChild(studio, "coverShuffle")); mouseClick(findChild(studio, "coverBack"))
+        compare(studio.pictures, ["/mine.png"])
+    }
+    function test_a_title_alone_has_designs_and_the_others_none() {
+        const studio = show()
+        compare(all(studio, "coverDesign").length, 0)
+        studio.change({ layout: "type" })
+        const designs = all(studio, "coverDesign")
+        compare(designs.length, 3)
+        compare(designs[0].chosen, true, "the one covers had before there were others")
+        designs[2].forceActiveFocus()
+        keyClick(Qt.Key_Space)
+        compare(studio.recipe.design, "flat")
+        compare(all(findChild(studio, "coverPreview"), "coverMark").length, 0)
+        studio.change({ layout: "fan" })
+        compare(all(studio, "coverDesign").length, 0)
+    }
     function test_the_artist_s_picture_joins_when_it_arrives() {
         const studio = show()
         CoverMaker.portrait = "/artist.png"

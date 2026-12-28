@@ -1,5 +1,6 @@
 //! Where each piece of a cover goes. Every measure is a part of the side,
 //! from the top left, so one scene draws at any size.
+use crate::design::Mark;
 use crate::recipe::{Finish, Layout, Place, Recipe};
 use crate::title::{self, Fill, Title, MARGIN};
 use serde::Serialize;
@@ -28,15 +29,12 @@ pub struct Scene {
     pub veil: String,
     pub clear: String,
     pub shadow: String,
-    /// The circle behind a cover that is only its title.
-    pub circle: Option<Circle>,
+    /// What is behind a cover that is only its title, in the order drawn.
+    pub marks: Vec<Mark>,
     /// In the order they are drawn.
     pub tiles: Vec<Tile>,
     pub title: Option<Title>,
 }
-
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Circle { pub x: f32, pub y: f32, pub side: f32, pub color: String }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Tile {
@@ -96,7 +94,6 @@ pub fn scene(recipe: &Recipe) -> Scene {
     let mut tones = [&palette.bg, &palette.hot, &palette.ink];
     tones.sort_by(|a, b| crate::colors::light(a).total_cmp(&crate::colors::light(b)));
     let through = |alpha: &str| format!("#{alpha}{}", palette.bg.trim_start_matches('#'));
-    let spot = [(0.62, 0.18), (0.2, 0.78), (0.82, 0.74), (0.3, 0.2)][seed % 4];
     Scene {
         bg: palette.bg.clone(),
         ink: palette.ink.clone(),
@@ -108,7 +105,7 @@ pub fn scene(recipe: &Recipe) -> Scene {
         veil: through("75"),
         clear: through("00"),
         shadow: "#66000000".into(),
-        circle: (recipe.layout == Layout::Type).then(|| Circle { x: spot.0 - 0.38, y: spot.1 - 0.38, side: 0.76, color: crate::colors::beneath(palette) }),
+        marks: if recipe.layout == Layout::Type { crate::design::marks(recipe.design, palette, seed) } else { Vec::new() },
         tiles: tiles.placed,
         title: set.map(|set| placed(set, recipe, place, tall)),
     }
@@ -281,7 +278,7 @@ mod tests {
         for layout in Layout::ALL {
             assert!(scene(&recipe(layout, 0, Place::Bottom)).tiles.is_empty(), "{layout:?}");
         }
-        assert!(scene(&recipe(Layout::Type, 0, Place::Center)).circle.is_some());
+        assert!(scene(&recipe(Layout::Type, 0, Place::Center)).marks.len() == 1);
     }
 
     #[test]

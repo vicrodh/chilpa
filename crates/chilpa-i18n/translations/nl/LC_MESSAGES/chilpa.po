@@ -447,6 +447,9 @@ msgstr "Alle nummers toevoegen"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add an image"
+msgstr "Afbeelding toevoegen"
+
 msgid "Add as storage"
 msgstr "Toevoegen als opslag"
 
@@ -973,6 +976,9 @@ msgstr "apr"
 msgid "April"
 msgstr "april"
 
+msgid "Arches"
+msgstr "Bogen"
+
 msgid "Architecture"
 msgstr "Architectuur"
 
@@ -1362,6 +1368,9 @@ msgstr "Geblokkeerde albums worden verborgen in zoeken, ontdekken en overzichten
 
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr "Geblokkeerde genres worden verborgen in zoeken, ontdekken en overzichten — samen met hun subgenres."
+
+msgid "Blocks"
+msgstr "Blokken"
 
 msgid "BluOS (experimental)"
 msgstr "BluOS (experimenteel)"
@@ -2159,6 +2168,9 @@ msgstr "Koraal"
 
 msgid "Chosen in Device"
 msgstr "Gekozen in Apparaat"
+
+msgid "Circle"
+msgstr "Cirkel"
 
 msgid "Clarinet"
 msgstr "Klarinet"
@@ -3027,6 +3039,9 @@ msgstr "Beschrijving"
 msgid "Description not provided yet."
 msgstr "Nog geen beschrijving opgegeven."
 
+msgid "Design"
+msgstr "Ontwerp"
+
 msgid "Desktop"
 msgstr "Bureaublad"
 
@@ -3254,6 +3269,9 @@ msgstr "Klaar"
 
 msgid "Done. You can close this tab and go back to Chilpa."
 msgstr "Klaar. Je kunt dit tabblad sluiten en teruggaan naar Chilpa."
+
+msgid "Dots"
+msgstr "Stippen"
 
 msgid "Double bass"
 msgstr "Contrabas"
@@ -3922,6 +3940,9 @@ msgstr "Verbetert de lijst"
 
 msgid "Flat"
 msgstr "Plat"
+
+msgid "Flat color"
+msgstr "Effen kleur"
 
 msgid "Floating"
 msgstr "Zwevend"
@@ -4897,8 +4918,8 @@ msgstr "Linkerpolariteit omkeren"
 msgid "Invert right polarity"
 msgstr "Rechterpolariteit omkeren"
 
-msgid "It also looks for missing pictures of artists, composers and musicians."
-msgstr "Er wordt ook gezocht naar ontbrekende afbeeldingen van artiesten, componisten en muzikanten."
+msgid "It also looks for missing pictures of artists and musicians."
+msgstr "Zoekt ook naar ontbrekende afbeeldingen van artiesten en muzikanten."
 
 msgid "It cannot be opened now."
 msgstr "Kan nu niet worden geopend."
@@ -5768,6 +5789,9 @@ msgstr "Minuten"
 msgid "Missing"
 msgstr "Ontbreekt"
 
+msgid "Missing pictures"
+msgstr "Ontbrekende afbeeldingen"
+
 msgid "Mix to stereo only when this output cannot keep the original channels. Turn this off to ask again."
 msgstr ""
 
@@ -6518,6 +6542,9 @@ msgstr "Nocturne"
 msgid "None"
 msgstr "Geen"
 
+msgid "None is missing."
+msgstr "Er ontbreekt niets."
+
 msgid "None of these"
 msgstr "Geen van deze"
 
@@ -6862,6 +6889,12 @@ msgstr ""
 
 msgid "One-bit DSD"
 msgstr "DSD van één bit"
+
+msgid "Online lookups are turned off, so nothing can be searched for."
+msgstr "Online opzoeken staat uit, dus er kan niets worden gezocht."
+
+msgid "Only for albums without a cover, by their exact title and artist. Your audio files are not touched."
+msgstr "Alleen voor albums zonder hoes, op exacte titel en artiest. Je audiobestanden blijven ongewijzigd."
 
 msgid "Only personal presets can be changed."
 msgstr ""
@@ -8637,6 +8670,9 @@ msgstr ""
 msgid "Right delay · 0–30 ms"
 msgstr "Rechtervertraging · 0–30 ms"
 
+msgid "Rings"
+msgstr "Ringen"
+
 msgid "Romantic"
 msgstr "Romantiek"
 
@@ -8897,6 +8933,15 @@ msgstr "Mappen zoeken"
 msgid "Search for devices"
 msgstr "Apparaten zoeken"
 
+msgid "Search for missing album covers"
+msgstr "Ontbrekende albumhoezen zoeken"
+
+msgid "Search for missing composer pictures"
+msgstr "Ontbrekende afbeeldingen van componisten zoeken"
+
+msgid "Search for missing label logos"
+msgstr "Ontbrekende labellogo's zoeken"
+
 msgid "Search genres"
 msgstr ""
 
@@ -8965,6 +9010,9 @@ msgstr "Je plug-ins doorzocht"
 
 msgid "Searched {} and the model picked from what they had"
 msgstr "{} doorzocht; het model koos uit wat er was"
+
+msgid "Searched {} of {}, {} found"
+msgstr "Gezocht: {} van {}; gevonden: {}"
 
 msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
 msgstr "{} doorzocht, met vervangrondes. Er wordt niets meer gevraagd tot je kiest."
@@ -9753,6 +9801,9 @@ msgstr "Waarderingen niet synchroniseren"
 msgid "Stopped"
 msgstr "Gestopt"
 
+msgid "Stopped at {} of {}, {} found: the service did not answer. Search again to go on."
+msgstr "Gestopt bij {} van {}, {} gevonden: de dienst reageerde niet. Zoek opnieuw om verder te gaan."
+
 msgid "Stopping after the current file…"
 msgstr "Stoppen na het huidige bestand…"
 
@@ -9776,6 +9827,9 @@ msgstr "Streamadres"
 
 msgid "Streaming"
 msgstr "Streaming"
+
+msgid "Stripes"
+msgstr "Strepen"
 
 msgid "Strips"
 msgstr "Stroken"
@@ -9824,6 +9878,9 @@ msgstr "zo"
 
 msgid "Sung line"
 msgstr "Gezongen regel"
+
+msgid "Sunset"
+msgstr "Zonsondergang"
 
 msgid "Surface"
 msgstr "Oppervlak"
@@ -12124,6 +12181,9 @@ msgstr "Wat Enter doet met een resultaat van het zoeken in de immersieve weergav
 
 msgid "What a server's member list shows under your name: the first line, the second, or Chilpa. Your profile and messages always show both lines."
 msgstr "Wat de ledenlijst van een server onder je naam toont: de eerste regel, de tweede of Chilpa. Je profiel en berichten tonen altijd beide regels."
+
+msgid "What is found is kept with your data, and clearing the cache does not remove it."
+msgstr "Wat wordt gevonden, wordt bij je gegevens bewaard; de cache wissen verwijdert het niet."
 
 msgid "What is tried first for a local album's cover."
 msgstr "Wat als eerste wordt geprobeerd voor de hoes van een lokaal album."

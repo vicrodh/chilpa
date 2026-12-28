@@ -49,6 +49,19 @@ pub mod qobject {
         /// The recipe with those covers, in a layout they are enough for.
         #[qinvokable]
         fn with_covers(self: &CoverMaker, recipe: &QString, covers: &QString) -> QString;
+        /// The recipe of a cover that is only its title, over each design:
+        /// `[{ design, scene }]`.
+        #[qinvokable]
+        fn designs(self: &CoverMaker, recipe: &QString) -> QString;
+        /// Asks for an image of the listener's own; `picture_added` brings
+        /// it, with the palettes it lends.
+        #[qinvokable]
+        fn add_picture(self: Pin<&mut CoverMaker>);
+        #[qsignal]
+        fn picture_added(self: Pin<&mut CoverMaker>, path: QString, palettes: QString);
+        /// The recipe with that picture ahead of the others.
+        #[qinvokable]
+        fn with_picture(self: &CoverMaker, recipe: &QString, path: &QString) -> QString;
         /// Where a cover is drawn before it is kept: another file each time,
         /// and the name `kept` and `saved` answer by.
         #[qinvokable]
@@ -86,7 +99,7 @@ pub mod qobject {
     impl cxx_qt::Threading for CoverMaker {}
 }
 
-use chilpa_api::cover_maker::{self, Layout, Palette, Recipe};
+use chilpa_api::cover_maker::{self, Design, Layout, Palette, Recipe};
 use chilpa_api::CoverOf;
 use chilpa_qt_kit::{album_pages::{Generation, Ticket}, app, dialogs};
 use cxx_qt::{CxxQtType as _, Threading as _};
@@ -103,10 +116,19 @@ pub struct CoverMakerRust {
     rev: i32,
     asked: Generation,
     looking: Option<chilpa_api::PortraitRequest>,
+    /// The dialog open now.
+    open: Option<Ticket>,
+    /// The pictures brought to the dialog, those of one that closed, and how
+    /// many covers are being kept, which may use them.
+    added: Vec<String>,
+    leaving: Vec<String>,
+    keeping: usize,
 }
 
 /// What the picker offers: what the window can draw.
 const KINDS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+
+fn images() -> Vec<(String, Vec<String>)> { vec![(app::t("Images"), KINDS.iter().map(|kind| kind.to_string()).collect())] }
 
 fn of(kind: &QString, id: i64) -> CoverOf {
     match kind.to_string().as_str() {
@@ -145,6 +167,7 @@ impl qobject::CoverMaker {
     pub fn begin(mut self: Pin<&mut Self>, kind: &QString, id: i64) {
         self.as_mut().finish();
         let ticket = self.rust().asked.next();
+        self.as_mut().rust_mut().open = Some(ticket.clone());
         let whose = of(kind, id);
         if let CoverOf::Collection(id) = whose {
             // A thread and a reader of its own: thousands of items take
@@ -181,11 +204,49 @@ impl qobject::CoverMaker {
 
     pub fn finish(mut self: Pin<&mut Self>) {
         self.rust().asked.next();
+        self.as_mut().rust_mut().open = None;
         self.as_mut().rust_mut().looking = None;
+        let added = std::mem::take(&mut self.as_mut().rust_mut().added);
+        self.as_mut().rust_mut().leaving.extend(added);
+        self.as_mut().let_go();
         self.as_mut().set_portrait(QString::default());
         self.as_mut().set_problem(QString::default());
         self.set_document(QString::default());
     }
+
+    /// The pictures no cover came to use go, once none is being kept.
+    fn let_go(mut self: Pin<&mut Self>) {
+        if self.rust().keeping > 0 { return; }
+        for path in std::mem::take(&mut self.as_mut().rust_mut().leaving) { app::with(|api| api.let_go_cover_picture(&path)); }
+    }
+
+    pub fn designs(&self, recipe: &QString) -> QString {
+        let recipe = Recipe { layout: Layout::Type, ..read(recipe) };
+        let designs: Vec<_> = Design::ALL.into_iter()
+            .map(|design| serde_json::json!({ "design": design, "scene": cover_maker::scene(&Recipe { design, ..recipe.clone() }) })).collect();
+        json(&designs)
+    }
+
+    pub fn add_picture(mut self: Pin<&mut Self>) {
+        self.as_mut().set_problem(QString::default());
+        // Of the dialog open now: an answer that comes after it is nobody's.
+        let Some(ticket) = self.rust().open.clone() else { return };
+        dialogs::ask(self.qt_thread(), app::t("Add an image"), dialogs::Ask::File { filters: images() }, move |mut maker, path| {
+            if !ticket.current() { return; }
+            let kept = match app::with(|api| api.keep_cover_picture(&path)) {
+                Ok(kept) => kept,
+                Err(why) => return maker.set_problem(QString::from(&why)),
+            };
+            maker.as_mut().rust_mut().added.push(kept.clone());
+            let thread = maker.qt_thread();
+            std::thread::spawn(move || {
+                let palettes = chilpa_api::cover_palettes(std::slice::from_ref(&kept));
+                let _ = thread.queue(move |maker| if ticket.current() { maker.picture_added(QString::from(&kept), json(&palettes)); });
+            });
+        });
+    }
+
+    pub fn with_picture(&self, recipe: &QString, path: &QString) -> QString { json(&cover_maker::with_picture(read(recipe), &path.to_string())) }
 
     pub fn scene(&self, recipe: &QString) -> QString { json(&cover_maker::scene(&read(recipe))) }
 
@@ -217,14 +278,19 @@ impl qobject::CoverMaker {
         let _ = std::fs::remove_file(drawn.to_string());
     }
 
-    pub fn keep(self: Pin<&mut Self>, kind: &QString, id: i64, recipe: &QString, drawn: &QString) {
-        let (whose, recipe, draft) = (of(kind, id), read(recipe), drawn.clone());
+    pub fn keep(mut self: Pin<&mut Self>, kind: &QString, id: i64, recipe: &QString, drawn: &QString) {
+        let (whose, mut recipe, draft) = (of(kind, id), read(recipe), drawn.clone());
+        let used = recipe.covers.clone();
+        recipe.added.retain(|picture| used.contains(picture));
+        self.as_mut().rust_mut().keeping += 1;
         self.finished(drawn, move |mut maker, done| {
             let kept = done.is_some_and(|done| {
                 let kept = app::with(|api| api.keep_made_cover(whose, &recipe, &done));
                 let _ = std::fs::remove_file(done);
                 kept
             });
+            maker.as_mut().rust_mut().keeping -= 1;
+            maker.as_mut().let_go();
             maker.as_mut().moved();
             maker.kept(draft, kept);
         });
@@ -264,8 +330,7 @@ impl qobject::CoverMaker {
     }
 
     pub fn choose_playlist(self: Pin<&mut Self>, id: i64) {
-        let filters = vec![(app::t("Images"), KINDS.iter().map(|kind| kind.to_string()).collect())];
-        dialogs::ask(self.qt_thread(), app::t("Choose a cover"), dialogs::Ask::File { filters }, move |maker, path| {
+        dialogs::ask(self.qt_thread(), app::t("Choose a cover"), dialogs::Ask::File { filters: images() }, move |maker, path| {
             app::with(|api| api.choose_playlist_art(id, Some(&path)));
             maker.moved();
         });

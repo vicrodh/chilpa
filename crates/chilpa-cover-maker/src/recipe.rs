@@ -13,6 +13,9 @@ pub struct Recipe {
     pub layout: Layout,
     /// The pictures used, as their paths, in their order.
     pub covers: Vec<String>,
+    /// The ones the listener brought, which nothing else offers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub added: Vec<String>,
     pub title: String,
     pub font: Font,
     pub place: Place,
@@ -21,6 +24,17 @@ pub struct Recipe {
     /// Which of a layout's own variations: the corner of the large one, the
     /// record on top, the place of the circle.
     pub seed: u32,
+    /// What is behind a cover that is only its title.
+    #[serde(default)]
+    pub design: Design,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Design { #[default] Circle, Rings, Sun, Stripes, Dots, Blocks, Arches, Flat }
+
+impl Design {
+    pub const ALL: [Self; 8] = [Self::Circle, Self::Rings, Self::Sun, Self::Stripes, Self::Dots, Self::Blocks, Self::Arches, Self::Flat];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,7 +84,7 @@ impl Palette {
 
 impl Recipe {
     pub fn new(layout: Layout, covers: Vec<String>, title: &str, palette: Palette) -> Self {
-        Self { version: VERSION, layout, covers, title: title.into(), font: Font::Poster, place: Place::Bottom, palette, finish: Finish::Original, seed: 0 }
+        Self { version: VERSION, layout, covers, added: Vec::new(), title: title.into(), font: Font::Poster, place: Place::Bottom, palette, finish: Finish::Original, seed: 0, design: Design::default() }
     }
 
     /// The recipe written before, or `None` when it is damaged or from a
@@ -101,6 +115,17 @@ mod tests {
             recipe.seed = 41;
             assert_eq!(Recipe::read(&recipe.written()), Some(recipe));
         }
+    }
+
+    #[test]
+    fn a_recipe_from_before_the_designs_reads_with_the_circle_it_had() {
+        let mut recipe = Recipe::new(Layout::Type, Vec::new(), "Night", Palette::new("#2b1055", "#ffe3a8", "#ff7a59"));
+        let before = recipe.written().replace(",\"design\":\"circle\"", "");
+        assert!(!before.contains("design") && !before.contains("added"));
+        assert_eq!(Recipe::read(&before), Some(recipe.clone()));
+        recipe.design = Design::Arches;
+        recipe.added = vec!["/mine.jpg".into()];
+        assert_eq!(Recipe::read(&recipe.written()), Some(recipe));
     }
 
     #[test]

@@ -447,6 +447,9 @@ msgstr ""
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add an image"
+msgstr ""
+
 msgid "Add as storage"
 msgstr ""
 
@@ -973,6 +976,9 @@ msgstr ""
 msgid "April"
 msgstr ""
 
+msgid "Arches"
+msgstr ""
+
 msgid "Architecture"
 msgstr "Architecture"
 
@@ -1361,6 +1367,9 @@ msgid "Blocked albums are hidden from search, discovery, and listings — even w
 msgstr ""
 
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
+msgstr ""
+
+msgid "Blocks"
 msgstr ""
 
 msgid "BluOS (experimental)"
@@ -2158,6 +2167,9 @@ msgid "Chorale"
 msgstr ""
 
 msgid "Chosen in Device"
+msgstr ""
+
+msgid "Circle"
 msgstr ""
 
 msgid "Clarinet"
@@ -3027,6 +3039,9 @@ msgstr ""
 msgid "Description not provided yet."
 msgstr "Description not provided yet."
 
+msgid "Design"
+msgstr ""
+
 msgid "Desktop"
 msgstr ""
 
@@ -3253,6 +3268,9 @@ msgid "Done"
 msgstr ""
 
 msgid "Done. You can close this tab and go back to Chilpa."
+msgstr ""
+
+msgid "Dots"
 msgstr ""
 
 msgid "Double bass"
@@ -3921,6 +3939,9 @@ msgid "Fixing the list"
 msgstr ""
 
 msgid "Flat"
+msgstr ""
+
+msgid "Flat color"
 msgstr ""
 
 msgid "Floating"
@@ -4897,7 +4918,7 @@ msgstr ""
 msgid "Invert right polarity"
 msgstr ""
 
-msgid "It also looks for missing pictures of artists, composers and musicians."
+msgid "It also looks for missing pictures of artists and musicians."
 msgstr ""
 
 msgid "It cannot be opened now."
@@ -5768,6 +5789,9 @@ msgstr ""
 msgid "Missing"
 msgstr ""
 
+msgid "Missing pictures"
+msgstr ""
+
 msgid "Mix to stereo only when this output cannot keep the original channels. Turn this off to ask again."
 msgstr ""
 
@@ -6518,6 +6542,9 @@ msgstr ""
 msgid "None"
 msgstr ""
 
+msgid "None is missing."
+msgstr ""
+
 msgid "None of these"
 msgstr ""
 
@@ -6861,6 +6888,12 @@ msgid "One value per line"
 msgstr ""
 
 msgid "One-bit DSD"
+msgstr ""
+
+msgid "Online lookups are turned off, so nothing can be searched for."
+msgstr ""
+
+msgid "Only for albums without a cover, by their exact title and artist. Your audio files are not touched."
 msgstr ""
 
 msgid "Only personal presets can be changed."
@@ -8637,6 +8670,9 @@ msgstr ""
 msgid "Right delay · 0–30 ms"
 msgstr ""
 
+msgid "Rings"
+msgstr ""
+
 msgid "Romantic"
 msgstr ""
 
@@ -8897,6 +8933,15 @@ msgstr ""
 msgid "Search for devices"
 msgstr ""
 
+msgid "Search for missing album covers"
+msgstr ""
+
+msgid "Search for missing composer pictures"
+msgstr ""
+
+msgid "Search for missing label logos"
+msgstr ""
+
 msgid "Search genres"
 msgstr ""
 
@@ -8964,6 +9009,9 @@ msgid "Searched your plugins"
 msgstr ""
 
 msgid "Searched {} and the model picked from what they had"
+msgstr ""
+
+msgid "Searched {} of {}, {} found"
 msgstr ""
 
 msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
@@ -9753,6 +9801,9 @@ msgstr ""
 msgid "Stopped"
 msgstr ""
 
+msgid "Stopped at {} of {}, {} found: the service did not answer. Search again to go on."
+msgstr ""
+
 msgid "Stopping after the current file…"
 msgstr "Stopping after the current file…"
 
@@ -9776,6 +9827,9 @@ msgstr ""
 
 msgid "Streaming"
 msgstr "Streaming"
+
+msgid "Stripes"
+msgstr ""
 
 msgid "Strips"
 msgstr ""
@@ -9823,6 +9877,9 @@ msgid "Sun"
 msgstr ""
 
 msgid "Sung line"
+msgstr ""
+
+msgid "Sunset"
 msgstr ""
 
 msgid "Surface"
@@ -12123,6 +12180,9 @@ msgid "What Enter does with a result of the immersive view's search. Disabled tu
 msgstr ""
 
 msgid "What a server's member list shows under your name: the first line, the second, or Chilpa. Your profile and messages always show both lines."
+msgstr ""
+
+msgid "What is found is kept with your data, and clearing the cache does not remove it."
 msgstr ""
 
 msgid "What is tried first for a local album's cover."

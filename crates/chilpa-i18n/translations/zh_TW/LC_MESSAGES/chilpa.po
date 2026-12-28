@@ -454,6 +454,9 @@ msgstr "加入所有曲目"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr "在搜尋標籤空白的檔案之前，請先新增專輯或藝人提案。"
 
+msgid "Add an image"
+msgstr "加入圖片"
+
 msgid "Add as storage"
 msgstr "新增為儲存空間"
 
@@ -978,6 +981,9 @@ msgstr "4 月"
 msgid "April"
 msgstr "四月"
 
+msgid "Arches"
+msgstr "拱形"
+
 msgid "Architecture"
 msgstr "架構"
 
@@ -1367,6 +1373,9 @@ msgstr "已封鎖的專輯不會出現在搜尋、探索與清單中，即使其
 
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr "已封鎖的類型及其子類型不會出現在搜尋、探索與清單中。"
+
+msgid "Blocks"
+msgstr "色塊"
 
 msgid "BluOS (experimental)"
 msgstr "BluOS（實驗性）"
@@ -2163,6 +2172,9 @@ msgstr "聖詠"
 
 msgid "Chosen in Device"
 msgstr "已在「裝置」中選取"
+
+msgid "Circle"
+msgstr "圓形"
 
 msgid "Clarinet"
 msgstr "單簧管"
@@ -3031,6 +3043,9 @@ msgstr "說明"
 msgid "Description not provided yet."
 msgstr "尚未提供說明。"
 
+msgid "Design"
+msgstr "設計"
+
 msgid "Desktop"
 msgstr "桌面"
 
@@ -3258,6 +3273,9 @@ msgstr "完成"
 
 msgid "Done. You can close this tab and go back to Chilpa."
 msgstr "完成。您可以關閉此分頁並返回 Chilpa。"
+
+msgid "Dots"
+msgstr "圓點"
 
 msgid "Double bass"
 msgstr "低音提琴"
@@ -3925,6 +3943,9 @@ msgstr "正在修正清單"
 
 msgid "Flat"
 msgstr "平坦（Flat）"
+
+msgid "Flat color"
+msgstr "純色"
 
 msgid "Floating"
 msgstr "浮動"
@@ -4896,8 +4917,8 @@ msgstr "反轉左聲道相位"
 msgid "Invert right polarity"
 msgstr "反轉右聲道相位"
 
-msgid "It also looks for missing pictures of artists, composers and musicians."
-msgstr "也會尋找藝人、作曲家與樂手缺少的圖片。"
+msgid "It also looks for missing pictures of artists and musicians."
+msgstr "也會尋找缺少的藝人與樂手圖片。"
 
 msgid "It cannot be opened now."
 msgstr "目前無法開啟。"
@@ -5765,6 +5786,9 @@ msgstr "分鐘"
 msgid "Missing"
 msgstr "遺失"
 
+msgid "Missing pictures"
+msgstr "缺少的圖片"
+
 msgid "Mix to stereo only when this output cannot keep the original channels. Turn this off to ask again."
 msgstr "僅在此輸出裝置無法保留原始聲道時才混音為立體聲。關閉此選項則每次詢問。"
 
@@ -6515,6 +6539,9 @@ msgstr "夜曲"
 msgid "None"
 msgstr "無"
 
+msgid "None is missing."
+msgstr "沒有缺少的項目。"
+
 msgid "None of these"
 msgstr "皆不符合"
 
@@ -6859,6 +6886,12 @@ msgstr "每行一筆值"
 
 msgid "One-bit DSD"
 msgstr "單位元 DSD"
+
+msgid "Online lookups are turned off, so nothing can be searched for."
+msgstr "線上查詢已關閉，因此無法搜尋。"
+
+msgid "Only for albums without a cover, by their exact title and artist. Your audio files are not touched."
+msgstr "僅限沒有封面的專輯，依完全相符的標題與藝人搜尋。不會更動你的音訊檔案。"
 
 msgid "Only personal presets can be changed."
 msgstr "僅能修改個人預設。"
@@ -8629,6 +8662,9 @@ msgstr "右聲道"
 msgid "Right delay · 0–30 ms"
 msgstr "右聲道延遲 · 0–30 ms"
 
+msgid "Rings"
+msgstr "圓環"
+
 msgid "Romantic"
 msgstr "浪漫時期"
 
@@ -8888,6 +8924,15 @@ msgstr "搜尋資料夾"
 msgid "Search for devices"
 msgstr "搜尋裝置"
 
+msgid "Search for missing album covers"
+msgstr "搜尋缺少的專輯封面"
+
+msgid "Search for missing composer pictures"
+msgstr "搜尋缺少的作曲家圖片"
+
+msgid "Search for missing label logos"
+msgstr "搜尋缺少的廠牌標誌"
+
 msgid "Search genres"
 msgstr "搜尋類型"
 
@@ -8956,6 +9001,9 @@ msgstr "已搜尋您的外掛"
 
 msgid "Searched {} and the model picked from what they had"
 msgstr "已搜尋 {}，模型從結果中挑選"
+
+msgid "Searched {} of {}, {} found"
+msgstr "已搜尋 {} / {}，找到 {} 個"
 
 msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
 msgstr "已搜尋 {}，並請求過替代建議。在你選擇之前不會再請求。"
@@ -9742,6 +9790,9 @@ msgstr "停止同步評分"
 msgid "Stopped"
 msgstr "已停止"
 
+msgid "Stopped at {} of {}, {} found: the service did not answer. Search again to go on."
+msgstr "已停在 {} / {}，找到 {} 個：服務沒有回應。再次搜尋即可繼續。"
+
 msgid "Stopping after the current file…"
 msgstr "正在目前檔案播放後停止…"
 
@@ -9765,6 +9816,9 @@ msgstr "串流網址"
 
 msgid "Streaming"
 msgstr "串流"
+
+msgid "Stripes"
+msgstr "條紋"
 
 msgid "Strips"
 msgstr "斜條"
@@ -9813,6 +9867,9 @@ msgstr "週日"
 
 msgid "Sung line"
 msgstr "演唱歌詞行"
+
+msgid "Sunset"
+msgstr "夕陽"
 
 msgid "Surface"
 msgstr "表面"
@@ -12106,6 +12163,9 @@ msgstr "在沉浸式檢視搜尋結果中按 Enter 的行為。「停用」將�
 
 msgid "What a server's member list shows under your name: the first line, the second, or Chilpa. Your profile and messages always show both lines."
 msgstr "伺服器成員清單在你的名稱下方顯示的內容：第一行、第二行或 Chilpa。你的個人檔案與訊息一律顯示兩行。"
+
+msgid "What is found is kept with your data, and clearing the cache does not remove it."
+msgstr "找到的圖片會與你的資料一起保存，清除快取不會將其移除。"
 
 msgid "What is tried first for a local album's cover."
 msgstr "本機專輯封面優先嘗試的圖片來源。"

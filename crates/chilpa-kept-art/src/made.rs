@@ -87,7 +87,7 @@ pub fn subject(lib: &Library, title: String, artist: String, found: Vec<String>,
     // ones offered, or a record's artist, who is found on the web after this.
     if let Some(recipe) = &recipe {
         let given = std::cell::LazyCell::new(|| found.iter().flat_map(|path| given_by(lib, path)).collect::<HashSet<_>>());
-        let theirs = |path: &String| !artist.is_empty() || given.contains(path);
+        let theirs = |path: &String| !artist.is_empty() || recipe.added.contains(path) || given.contains(path);
         let more: Vec<String> = recipe.covers.iter().filter(|path| !covers.contains(path) && theirs(path) && Path::new(path).is_file()).cloned().collect();
         covers.extend(more);
     }
@@ -140,6 +140,19 @@ mod tests {
         let subject = subject(&lib, "Mine".into(), String::new(), found, Some(&made));
         assert_eq!(subject.covers, [a.clone(), b]);
         assert_eq!(subject.recipe.unwrap().covers, [a]);
+    }
+
+    #[test]
+    fn a_picture_the_listener_brought_is_there_when_the_cover_opens_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::in_memory().unwrap();
+        let [a, mine, gone, made] = ["a.png", "mine.png", "gone.png", "made.png"].map(|name| picture(dir.path(), name));
+        let mut recipe = chilpa_cover_maker::with_picture(first("List", &[a.clone(), gone.clone()], &fallback()), &mine);
+        recipe.finish = chilpa_cover_maker::Finish::Mono;
+        lib.keep_cover_recipe(&made, &recipe.written()).unwrap();
+        let subject = subject(&lib, "List".into(), String::new(), vec![a.clone()], Some(&made));
+        assert_eq!(subject.covers, [a.clone(), mine.clone()], "and not one of a record that left the playlist");
+        assert_eq!(subject.recipe.unwrap().covers, [mine, a]);
     }
 
     #[test]

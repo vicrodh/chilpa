@@ -7,12 +7,14 @@
 //! a part of the side, and the same scene draws the preview and the file.
 mod choose;
 mod colors;
+mod design;
 mod recipe;
 mod scene;
 mod title;
 
-pub use choose::{first, offered, reopened, shuffled, with_covers};
+pub use choose::{first, offered, reopened, shuffled, with_covers, with_picture};
 pub use colors::{fallback, palettes};
-pub use recipe::{Finish, Font, Layout, Palette, Place, Recipe};
-pub use scene::{scene, Circle, Scene, Shape, Tile};
+pub use design::Mark;
+pub use recipe::{Design, Finish, Font, Layout, Palette, Place, Recipe};
+pub use scene::{scene, Scene, Shape, Tile};
 pub use title::{Fill, Title};

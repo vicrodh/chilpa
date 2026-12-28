@@ -446,6 +446,9 @@ msgstr "すべてのトラックを追加"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add an image"
+msgstr "画像を追加"
+
 msgid "Add as storage"
 msgstr "ストレージとして追加"
 
@@ -970,6 +973,9 @@ msgstr "4月"
 msgid "April"
 msgstr "4月"
 
+msgid "Arches"
+msgstr "アーチ"
+
 msgid "Architecture"
 msgstr "アーキテクチャ"
 
@@ -1359,6 +1365,9 @@ msgstr "ブロックしたアルバムは、アーティストが許可されて
 
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr "ブロックしたジャンルは、そのサブジャンルとともに、検索・ディスカバー・一覧に表示されません。"
+
+msgid "Blocks"
+msgstr "ブロック"
 
 msgid "BluOS (experimental)"
 msgstr "BluOS（実験的）"
@@ -2155,6 +2164,9 @@ msgstr "コラール"
 
 msgid "Chosen in Device"
 msgstr "「デバイス」で選択済み"
+
+msgid "Circle"
+msgstr "円"
 
 msgid "Clarinet"
 msgstr "クラリネット"
@@ -3023,6 +3035,9 @@ msgstr "説明"
 msgid "Description not provided yet."
 msgstr "説明はまだありません。"
 
+msgid "Design"
+msgstr "デザイン"
+
 msgid "Desktop"
 msgstr "デスクトップ"
 
@@ -3250,6 +3265,9 @@ msgstr "完了"
 
 msgid "Done. You can close this tab and go back to Chilpa."
 msgstr "完了しました。このタブを閉じてChilpaに戻れます。"
+
+msgid "Dots"
+msgstr "ドット"
 
 msgid "Double bass"
 msgstr "コントラバス"
@@ -3917,6 +3935,9 @@ msgstr "リストを直しています"
 
 msgid "Flat"
 msgstr "フラット"
+
+msgid "Flat color"
+msgstr "単色"
 
 msgid "Floating"
 msgstr "フローティング"
@@ -4888,8 +4909,8 @@ msgstr "左の極性を反転"
 msgid "Invert right polarity"
 msgstr "右の極性を反転"
 
-msgid "It also looks for missing pictures of artists, composers and musicians."
-msgstr "アーティスト、作曲家、演奏者の不足している画像も探します。"
+msgid "It also looks for missing pictures of artists and musicians."
+msgstr "アーティストとミュージシャンの足りない画像も探します。"
 
 msgid "It cannot be opened now."
 msgstr "現在は開けません。"
@@ -5757,6 +5778,9 @@ msgstr "分"
 msgid "Missing"
 msgstr "見つかりません"
 
+msgid "Missing pictures"
+msgstr "足りない画像"
+
 msgid "Mix to stereo only when this output cannot keep the original channels. Turn this off to ask again."
 msgstr ""
 
@@ -6507,6 +6531,9 @@ msgstr "夜想曲"
 msgid "None"
 msgstr "なし"
 
+msgid "None is missing."
+msgstr "足りないものはありません。"
+
 msgid "None of these"
 msgstr "いずれにも一致しない"
 
@@ -6851,6 +6878,12 @@ msgstr ""
 
 msgid "One-bit DSD"
 msgstr "1ビットDSD"
+
+msgid "Online lookups are turned off, so nothing can be searched for."
+msgstr "オンライン検索がオフのため、検索できません。"
+
+msgid "Only for albums without a cover, by their exact title and artist. Your audio files are not touched."
+msgstr "カバーのないアルバムだけを、タイトルとアーティストの完全一致で検索します。オーディオファイルは変更されません。"
 
 msgid "Only personal presets can be changed."
 msgstr ""
@@ -8621,6 +8654,9 @@ msgstr ""
 msgid "Right delay · 0–30 ms"
 msgstr "右ディレイ · 0–30 ms"
 
+msgid "Rings"
+msgstr "リング"
+
 msgid "Romantic"
 msgstr "ロマン派"
 
@@ -8880,6 +8916,15 @@ msgstr "フォルダーを検索"
 msgid "Search for devices"
 msgstr "デバイスを検索"
 
+msgid "Search for missing album covers"
+msgstr "足りないアルバムカバーを検索"
+
+msgid "Search for missing composer pictures"
+msgstr "足りない作曲家の画像を検索"
+
+msgid "Search for missing label logos"
+msgstr "足りないレーベルのロゴを検索"
+
 msgid "Search genres"
 msgstr ""
 
@@ -8948,6 +8993,9 @@ msgstr "プラグインで検索しました"
 
 msgid "Searched {} and the model picked from what they had"
 msgstr "{} で検索し、モデルが結果から選びました"
+
+msgid "Searched {} of {}, {} found"
+msgstr "{} / {} 件を検索、{} 件見つかりました"
 
 msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
 msgstr "{} を検索し、置き換えも依頼しました。選ぶまでこれ以上は依頼しません。"
@@ -9734,6 +9782,9 @@ msgstr "評価の同期を停止"
 msgid "Stopped"
 msgstr "停止"
 
+msgid "Stopped at {} of {}, {} found: the service did not answer. Search again to go on."
+msgstr "{} / {} 件で停止、{} 件見つかりました。サービスが応答しませんでした。続けるにはもう一度検索してください。"
+
 msgid "Stopping after the current file…"
 msgstr "現在のファイルの処理後に停止します…"
 
@@ -9757,6 +9808,9 @@ msgstr "ストリームアドレス"
 
 msgid "Streaming"
 msgstr "ストリーミング"
+
+msgid "Stripes"
+msgstr "ストライプ"
 
 msgid "Strips"
 msgstr "ストライプ"
@@ -9805,6 +9859,9 @@ msgstr "日"
 
 msgid "Sung line"
 msgstr "歌っている行"
+
+msgid "Sunset"
+msgstr "夕日"
 
 msgid "Surface"
 msgstr "サーフェス"
@@ -12098,6 +12155,9 @@ msgstr "没入表示の検索結果でEnterキーを押したときの動作で�
 
 msgid "What a server's member list shows under your name: the first line, the second, or Chilpa. Your profile and messages always show both lines."
 msgstr "サーバーのメンバーリストで名前の下に表示する内容：1 行目、2 行目、または Chilpa。プロフィールとメッセージには常に両方の行が表示されます。"
+
+msgid "What is found is kept with your data, and clearing the cache does not remove it."
+msgstr "見つかった画像はあなたのデータと一緒に保存され、キャッシュを消去しても削除されません。"
 
 msgid "What is tried first for a local album's cover."
 msgstr "ローカルアルバムのカバーで最初に試す方法。"

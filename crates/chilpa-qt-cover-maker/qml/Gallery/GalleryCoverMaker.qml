@@ -15,7 +15,7 @@ Column {
     readonly property var recipe: Object.assign(JSON.parse(CoverMaker.withCovers("", JSON.stringify(["a", "b", "c", "d", "e"]))), { title: "Night Drive", layout: "fan" })
     readonly property var scene: JSON.parse(CoverMaker.scene(JSON.stringify(recipe)))
     PickerLabel { text: "Layouts" }
-    LookPicker { width: CoverSizes.dialog - CoverSizes.preview; layout: "fan"; looks: JSON.parse(CoverMaker.looks(JSON.stringify(page.recipe))) }
+    LookPicker { width: CoverSizes.dialog - CoverSizes.preview; chosen: "fan"; looks: JSON.parse(CoverMaker.looks(JSON.stringify(page.recipe))) }
     Row {
         spacing: Metrics.gap16
         CoverDrawing { width: CoverSizes.look; height: width; scene: page.scene }

@@ -138,6 +138,12 @@ pub(crate) fn beneath(palette: &Palette) -> String {
     hex((0..=10).map(mixed).find(|color| contrast(*color, ink) >= LARGE).unwrap_or(bg))
 }
 
+/// Halfway between the ground and `color`.
+pub(crate) fn quieter(color: &str, palette: &Palette) -> String {
+    let (Some(color), Some(bg)) = (bytes(color), bytes(&palette.bg)) else { return palette.bg.clone() };
+    hex(std::array::from_fn(|i| (u16::from(color[i]) + u16::from(bg[i])).div_ceil(2) as u8))
+}
+
 /// How light a color is, to put them in order.
 pub(crate) fn light(color: &str) -> f32 { bytes(color).map_or(0.0, luminance) }
 

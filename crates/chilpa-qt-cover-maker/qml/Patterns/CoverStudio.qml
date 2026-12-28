@@ -24,10 +24,14 @@ Column {
     readonly property string written: recipe ? JSON.stringify(recipe) : ""
     readonly property var scene: written === "" ? null : JSON.parse(CoverMaker.scene(written))
     readonly property var looks: written === "" ? [] : JSON.parse(CoverMaker.looks(written))
+    readonly property var designs: recipe && recipe.layout === "type" ? JSON.parse(CoverMaker.designs(written)) : []
     readonly property var pictures: {
-        const found = subject ? subject.covers : []
-        return CoverMaker.portrait === "" || found.includes(CoverMaker.portrait) ? found : found.concat([CoverMaker.portrait])
+        const found = subject ? subject.covers : [], brought = recipe && recipe.added ? recipe.added : []
+        return found.concat(brought, CoverMaker.portrait === "" ? [] : [CoverMaker.portrait]).filter((path, at, all) => all.indexOf(path) === at)
     }
+    // The palettes of the pictures brought come first.
+    property var lent: []
+    readonly property var palettes: lent.concat(subject ? subject.palettes : [])
     readonly property string source: kind === "album" ? I18n.tr("Album cover, discs and artist", I18n.rev)
         : kind === "collection" ? I18n.tr("Covers in this collection", I18n.rev) : I18n.tr("Covers in this playlist", I18n.rev)
     readonly property bool made: subject !== null && subject.made
@@ -48,12 +52,12 @@ Column {
     function change(what) { recipe = Object.assign({}, recipe, what) }
     function shuffle() {
         past = past.concat([recipe]).slice(-20)
-        recipe = JSON.parse(CoverMaker.shuffled(written, JSON.stringify(subject.palettes)))
+        recipe = JSON.parse(CoverMaker.shuffled(written, JSON.stringify(palettes)))
     }
     function back() {
         const last = past[past.length - 1]
         past = past.slice(0, -1)
-        recipe = Object.assign({}, last, { title: recipe.title })
+        recipe = Object.assign({}, last, { title: recipe.title, added: recipe.added || [] })
     }
     function begin(what) {
         if (task !== "" || !scene) return
@@ -77,6 +81,12 @@ Column {
             root.task = ""
             root.unsaved = !done
             if (done) root.kept()
+        }
+        function onPictureAdded(path, palettes) {
+            if (!root.recipe) return
+            const known = root.palettes.map(one => JSON.stringify(one))
+            root.lent = JSON.parse(palettes).filter(one => !known.includes(JSON.stringify(one))).slice(0, 3).concat(root.lent)
+            root.recipe = JSON.parse(CoverMaker.withPicture(root.written, path))
         }
         function onSaved(drawn) { if (drawn === root.draft) root.task = "" }
     }
@@ -140,7 +150,7 @@ Column {
                     width: parent.width
                     spacing: Metrics.gap8
                     PickerLabel { text: I18n.tr("Colors, from the covers", I18n.rev) }
-                    PalettePicker { width: parent.width; palettes: root.subject ? root.subject.palettes : []; used: root.recipe ? root.recipe.palette : null; onPicked: palette => root.change({ palette: palette }) }
+                    PalettePicker { width: parent.width; palettes: root.palettes; used: root.recipe ? root.recipe.palette : null; onPicked: palette => root.change({ palette: palette }) }
                 }
                 Column {
                     width: parent.width
@@ -161,10 +171,28 @@ Column {
                     width: parent.width
                     spacing: Metrics.gap8
                     PickerLabel { text: I18n.tr("Layout", I18n.rev) }
-                    LookPicker { width: parent.width; looks: root.looks; layout: root.recipe ? root.recipe.layout : ""; onPicked: layout => root.change({ layout: layout }) }
+                    LookPicker { width: parent.width; looks: root.looks; chosen: root.recipe ? root.recipe.layout : ""; onPicked: layout => root.change({ layout: layout }) }
                 }
                 Column {
-                    visible: root.pictures.length > 0
+                    visible: root.designs.length > 0
+                    width: parent.width
+                    spacing: Metrics.gap8
+                    PickerLabel { text: I18n.tr("Design", I18n.rev) }
+                    LookPicker {
+                        objectName: "coverDesigns"
+                        width: parent.width
+                        field: "design"
+                        face: "coverDesign"
+                        looks: root.designs
+                        chosen: root.recipe ? root.recipe.design || "circle" : ""
+                        names: ({
+                            circle: I18n.tr("Circle", I18n.rev), rings: I18n.tr("Rings", I18n.rev), sun: I18n.tr("Sunset", I18n.rev), stripes: I18n.tr("Stripes", I18n.rev),
+                            dots: I18n.tr("Dots", I18n.rev), blocks: I18n.tr("Blocks", I18n.rev), arches: I18n.tr("Arches", I18n.rev), flat: I18n.tr("Flat color", I18n.rev)
+                        })
+                        onPicked: design => root.change({ design: design })
+                    }
+                }
+                Column {
                     width: parent.width
                     spacing: Metrics.gap8
                     Item {
@@ -177,6 +205,7 @@ Column {
                         width: parent.width
                         pictures: root.pictures
                         used: root.recipe ? root.recipe.covers : []
+                        onAddAsked: CoverMaker.addPicture()
                         onChanged: used => root.recipe = JSON.parse(CoverMaker.withCovers(root.written, JSON.stringify(used)))
                     }
                 }

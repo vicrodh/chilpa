@@ -121,6 +121,17 @@ impl crate::Chilpa {
         shown.is_some_and(|path| self.library().is_some_and(|lib| made_here(lib, &path)))
     }
 
+    /// Copies a picture the listener brings to make a cover of. It stays when
+    /// a cover kept uses it; `let_go_cover_picture` says none will.
+    pub fn keep_cover_picture(&mut self, picked: &Path) -> Result<String, String> {
+        let _files = held();
+        keep(picked, &folder())
+    }
+
+    pub fn let_go_cover_picture(&mut self, path: &str) {
+        if let Some(lib) = self.library() { let_go(lib, path); }
+    }
+
     /// Gives it the cover drawn at `drawn`, and keeps what it is made of.
     pub fn keep_made_cover(&mut self, of: CoverOf, recipe: &chilpa_cover_maker::Recipe, drawn: &Path) -> bool {
         let kept = match self.library().map(|lib| chilpa_kept_art::keep_made(lib, &folder(), drawn, recipe)) {

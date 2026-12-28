@@ -5,6 +5,7 @@ import QtQuick
 Item {
     id: root
     property var scene: null
+    readonly property var marks: scene ? scene.marks : []
     readonly property var tiles: scene ? scene.tiles : []
     // True once every cover in it is drawn, or cannot be.
     property bool ready: false
@@ -21,15 +22,23 @@ Item {
     onSceneChanged: Qt.callLater(settle)
 
     Rectangle { anchors.fill: parent; visible: root.scene !== null; color: root.scene ? root.scene.bg : "transparent" }
-    Rectangle {
-        readonly property var circle: root.scene ? root.scene.circle : null
-        visible: circle !== null
-        x: circle ? circle.x * root.width : 0
-        y: circle ? circle.y * root.width : 0
-        width: circle ? circle.side * root.width : 0
-        height: width
-        radius: width / 2 // derived: a circle
-        color: circle ? circle.color : "transparent"
+    Repeater {
+        model: root.marks.length
+        Rectangle {
+            objectName: "coverMark"
+            required property int index
+            readonly property var mark: root.marks[index] || ({ x: 0, y: 0, w: 0, h: 0, round: 0, turn: 0, line: 0, color: "transparent" })
+            x: mark.x * root.width
+            y: mark.y * root.width
+            width: mark.w * root.width
+            height: mark.h * root.width
+            radius: mark.round * root.width
+            rotation: mark.turn
+            antialiasing: true
+            color: mark.line > 0 ? "transparent" : mark.color
+            border.width: mark.line * root.width // derived: a share of the cover
+            border.color: mark.color
+        }
     }
     Repeater {
         id: pieces

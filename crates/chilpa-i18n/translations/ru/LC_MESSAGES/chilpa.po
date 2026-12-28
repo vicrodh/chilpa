@@ -448,6 +448,9 @@ msgstr "Добавить все треки"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add an image"
+msgstr "Добавить изображение"
+
 msgid "Add as storage"
 msgstr "Добавить как накопитель"
 
@@ -976,6 +979,9 @@ msgstr "апр."
 msgid "April"
 msgstr "апреля"
 
+msgid "Arches"
+msgstr "Арки"
+
 msgid "Architecture"
 msgstr "Архитектура"
 
@@ -1365,6 +1371,9 @@ msgstr "Заблокированные альбомы скрываются из 
 
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr "Заблокированные жанры скрываются из поиска, рекомендаций и списков — вместе с их поджанрами."
+
+msgid "Blocks"
+msgstr "Блоки"
 
 msgid "BluOS (experimental)"
 msgstr "BluOS (экспериментально)"
@@ -2163,6 +2172,9 @@ msgstr "Хорал"
 
 msgid "Chosen in Device"
 msgstr "Выбрано на вкладке «Устройство»"
+
+msgid "Circle"
+msgstr "Круг"
 
 msgid "Clarinet"
 msgstr "Кларнет"
@@ -3031,6 +3043,9 @@ msgstr "Описание"
 msgid "Description not provided yet."
 msgstr "Описание пока не указано."
 
+msgid "Design"
+msgstr "Рисунок"
+
 msgid "Desktop"
 msgstr "Рабочий стол"
 
@@ -3258,6 +3273,9 @@ msgstr "Готово"
 
 msgid "Done. You can close this tab and go back to Chilpa."
 msgstr "Готово. Эту вкладку можно закрыть и вернуться в Chilpa."
+
+msgid "Dots"
+msgstr "Точки"
 
 msgid "Double bass"
 msgstr "Контрабас"
@@ -3927,6 +3945,9 @@ msgstr "Исправление списка"
 
 msgid "Flat"
 msgstr "Плоский"
+
+msgid "Flat color"
+msgstr "Сплошной цвет"
 
 msgid "Floating"
 msgstr "Плавающая"
@@ -4906,8 +4927,8 @@ msgstr "Инвертировать полярность слева"
 msgid "Invert right polarity"
 msgstr "Инвертировать полярность справа"
 
-msgid "It also looks for missing pictures of artists, composers and musicians."
-msgstr "Также выполняется поиск недостающих изображений исполнителей, композиторов и музыкантов."
+msgid "It also looks for missing pictures of artists and musicians."
+msgstr "Также ищет недостающие изображения исполнителей и музыкантов."
 
 msgid "It cannot be opened now."
 msgstr "Сейчас это нельзя открыть."
@@ -5779,6 +5800,9 @@ msgstr "Минуты"
 msgid "Missing"
 msgstr "Отсутствует"
 
+msgid "Missing pictures"
+msgstr "Недостающие изображения"
+
 msgid "Mix to stereo only when this output cannot keep the original channels. Turn this off to ask again."
 msgstr ""
 
@@ -6529,6 +6553,9 @@ msgstr "Ноктюрн"
 msgid "None"
 msgstr "Нет"
 
+msgid "None is missing."
+msgstr "Ничего не отсутствует."
+
 msgid "None of these"
 msgstr "Ни одно из этих"
 
@@ -6873,6 +6900,12 @@ msgstr ""
 
 msgid "One-bit DSD"
 msgstr "Однобитный DSD"
+
+msgid "Online lookups are turned off, so nothing can be searched for."
+msgstr "Поиск в сети отключён, поэтому искать нельзя."
+
+msgid "Only for albums without a cover, by their exact title and artist. Your audio files are not touched."
+msgstr "Только для альбомов без обложки, по точному названию и исполнителю. Ваши аудиофайлы не изменяются."
 
 msgid "Only personal presets can be changed."
 msgstr ""
@@ -8653,6 +8686,9 @@ msgstr ""
 msgid "Right delay · 0–30 ms"
 msgstr "Задержка справа · 0–30 ms"
 
+msgid "Rings"
+msgstr "Кольца"
+
 msgid "Romantic"
 msgstr "Романтизм"
 
@@ -8914,6 +8950,15 @@ msgstr "Поиск папок"
 msgid "Search for devices"
 msgstr "Искать устройства"
 
+msgid "Search for missing album covers"
+msgstr "Найти недостающие обложки альбомов"
+
+msgid "Search for missing composer pictures"
+msgstr "Найти недостающие изображения композиторов"
+
+msgid "Search for missing label logos"
+msgstr "Найти недостающие логотипы лейблов"
+
 msgid "Search genres"
 msgstr ""
 
@@ -8982,6 +9027,9 @@ msgstr "Поиск в ваших плагинах выполнен"
 
 msgid "Searched {} and the model picked from what they had"
 msgstr "Поиск в {} выполнен; модель выбрала из найденного"
+
+msgid "Searched {} of {}, {} found"
+msgstr "Проверено: {} из {}; найдено: {}"
 
 msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
 msgstr "Поиск в {} с раундами замен. Больше ничего не запрашивается, пока вы не выберете."
@@ -9772,6 +9820,9 @@ msgstr "Не синхронизировать оценки"
 msgid "Stopped"
 msgstr "Остановлено"
 
+msgid "Stopped at {} of {}, {} found: the service did not answer. Search again to go on."
+msgstr "Остановлено на {} из {}, найдено: {}. Служба не ответила. Запустите поиск снова, чтобы продолжить."
+
 msgid "Stopping after the current file…"
 msgstr "Остановка после текущего файла…"
 
@@ -9795,6 +9846,9 @@ msgstr "Адрес потока"
 
 msgid "Streaming"
 msgstr "Стриминг"
+
+msgid "Stripes"
+msgstr "Полосы"
 
 msgid "Strips"
 msgstr "Полосы"
@@ -9843,6 +9897,9 @@ msgstr "Вс"
 
 msgid "Sung line"
 msgstr "Текущая строка"
+
+msgid "Sunset"
+msgstr "Закат"
 
 msgid "Surface"
 msgstr "Поверхность"
@@ -12150,6 +12207,9 @@ msgstr "Что делает Enter с результатом поиска в им
 
 msgid "What a server's member list shows under your name: the first line, the second, or Chilpa. Your profile and messages always show both lines."
 msgstr "Что список участников сервера показывает под вашим именем: первую строку, вторую или Chilpa. Профиль и сообщения всегда показывают обе строки."
+
+msgid "What is found is kept with your data, and clearing the cache does not remove it."
+msgstr "Найденное хранится вместе с вашими данными, и очистка кэша его не удаляет."
 
 msgid "What is tried first for a local album's cover."
 msgstr "Что пробуется первым для обложки локального альбома."

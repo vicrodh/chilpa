@@ -447,6 +447,9 @@ msgstr "Ajouter toutes les pistes"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add an image"
+msgstr "Ajouter une image"
+
 msgid "Add as storage"
 msgstr "Ajouter comme stockage"
 
@@ -973,6 +976,9 @@ msgstr "avr."
 msgid "April"
 msgstr "avril"
 
+msgid "Arches"
+msgstr "Arches"
+
 msgid "Architecture"
 msgstr "Architecture"
 
@@ -1362,6 +1368,9 @@ msgstr "Les albums bloqués sont masqués de la recherche, de la découverte et 
 
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr "Les genres bloqués sont masqués de la recherche, de la découverte et des listes — avec leurs sous-genres."
+
+msgid "Blocks"
+msgstr "Blocs"
 
 msgid "BluOS (experimental)"
 msgstr "BluOS (expérimental)"
@@ -2159,6 +2168,9 @@ msgstr "Choral"
 
 msgid "Chosen in Device"
 msgstr "Choisi dans Périphérique"
+
+msgid "Circle"
+msgstr "Cercle"
 
 msgid "Clarinet"
 msgstr "Clarinette"
@@ -3027,6 +3039,9 @@ msgstr "Description"
 msgid "Description not provided yet."
 msgstr "Aucune description pour le moment."
 
+msgid "Design"
+msgstr "Motif"
+
 msgid "Desktop"
 msgstr "Bureau"
 
@@ -3254,6 +3269,9 @@ msgstr "Terminé"
 
 msgid "Done. You can close this tab and go back to Chilpa."
 msgstr "Terminé. Vous pouvez fermer cet onglet et revenir à Chilpa."
+
+msgid "Dots"
+msgstr "Points"
 
 msgid "Double bass"
 msgstr "Contrebasse"
@@ -3922,6 +3940,9 @@ msgstr "Correction de la liste"
 
 msgid "Flat"
 msgstr "À plat"
+
+msgid "Flat color"
+msgstr "Couleur unie"
 
 msgid "Floating"
 msgstr "Flottante"
@@ -4897,8 +4918,8 @@ msgstr "Inverser la polarité gauche"
 msgid "Invert right polarity"
 msgstr "Inverser la polarité droite"
 
-msgid "It also looks for missing pictures of artists, composers and musicians."
-msgstr "Les images manquantes d'artistes, de compositeurs et de musiciens sont aussi recherchées."
+msgid "It also looks for missing pictures of artists and musicians."
+msgstr "Recherche aussi les images manquantes d'artistes et de musiciens."
 
 msgid "It cannot be opened now."
 msgstr "Ouverture impossible pour le moment."
@@ -5768,6 +5789,9 @@ msgstr "Minutes"
 msgid "Missing"
 msgstr "Absent"
 
+msgid "Missing pictures"
+msgstr "Images manquantes"
+
 msgid "Mix to stereo only when this output cannot keep the original channels. Turn this off to ask again."
 msgstr ""
 
@@ -6518,6 +6542,9 @@ msgstr "Nocturne"
 msgid "None"
 msgstr "Aucun"
 
+msgid "None is missing."
+msgstr "Rien ne manque."
+
 msgid "None of these"
 msgstr "Aucune de celles-ci"
 
@@ -6862,6 +6889,12 @@ msgstr ""
 
 msgid "One-bit DSD"
 msgstr "DSD sur un bit"
+
+msgid "Online lookups are turned off, so nothing can be searched for."
+msgstr "Les recherches en ligne sont désactivées : rien ne peut être recherché."
+
+msgid "Only for albums without a cover, by their exact title and artist. Your audio files are not touched."
+msgstr "Uniquement pour les albums sans pochette, d'après leur titre et leur artiste exacts. Vos fichiers audio ne sont pas modifiés."
 
 msgid "Only personal presets can be changed."
 msgstr ""
@@ -8637,6 +8670,9 @@ msgstr ""
 msgid "Right delay · 0–30 ms"
 msgstr "Retard droit · 0–30 ms"
 
+msgid "Rings"
+msgstr "Anneaux"
+
 msgid "Romantic"
 msgstr "Romantisme"
 
@@ -8897,6 +8933,15 @@ msgstr "Rechercher des dossiers"
 msgid "Search for devices"
 msgstr "Rechercher des appareils"
 
+msgid "Search for missing album covers"
+msgstr "Rechercher les pochettes d'albums manquantes"
+
+msgid "Search for missing composer pictures"
+msgstr "Rechercher les images de compositeurs manquantes"
+
+msgid "Search for missing label logos"
+msgstr "Rechercher les logos de labels manquants"
+
 msgid "Search genres"
 msgstr ""
 
@@ -8965,6 +9010,9 @@ msgstr "Recherchées dans vos plugins"
 
 msgid "Searched {} and the model picked from what they had"
 msgstr "Recherche dans {} ; le modèle a choisi parmi les résultats"
+
+msgid "Searched {} of {}, {} found"
+msgstr "Recherchés : {} sur {} ; trouvés : {}"
 
 msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
 msgstr "Recherche dans {}, avec des tours de remplacement. Rien d'autre n'est demandé tant que vous n'avez pas choisi."
@@ -9753,6 +9801,9 @@ msgstr "Ne plus synchroniser les notes"
 msgid "Stopped"
 msgstr "Arrêté"
 
+msgid "Stopped at {} of {}, {} found: the service did not answer. Search again to go on."
+msgstr "Arrêté à {} sur {}, {} trouvés : le service n'a pas répondu. Relancez la recherche pour continuer."
+
 msgid "Stopping after the current file…"
 msgstr "Arrêt après le fichier actuel…"
 
@@ -9776,6 +9827,9 @@ msgstr "Adresse du flux"
 
 msgid "Streaming"
 msgstr "Streaming"
+
+msgid "Stripes"
+msgstr "Rayures"
 
 msgid "Strips"
 msgstr "Bandes"
@@ -9824,6 +9878,9 @@ msgstr "dim."
 
 msgid "Sung line"
 msgstr "Ligne chantée"
+
+msgid "Sunset"
+msgstr "Coucher de soleil"
 
 msgid "Surface"
 msgstr "Surface"
@@ -12124,6 +12181,9 @@ msgstr "Ce que fait Entrée avec un résultat de la recherche de la vue immersiv
 
 msgid "What a server's member list shows under your name: the first line, the second, or Chilpa. Your profile and messages always show both lines."
 msgstr "Ce que la liste des membres d’un serveur affiche sous votre nom : la première ligne, la deuxième ou Chilpa. Votre profil et vos messages affichent toujours les deux lignes."
+
+msgid "What is found is kept with your data, and clearing the cache does not remove it."
+msgstr "Ce qui est trouvé est conservé avec vos données ; vider le cache ne l'efface pas."
 
 msgid "What is tried first for a local album's cover."
 msgstr "Ce qui est essayé en premier pour la pochette d'un album local."
