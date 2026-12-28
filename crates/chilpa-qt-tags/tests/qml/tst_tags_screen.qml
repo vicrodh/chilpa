@@ -195,7 +195,7 @@ TestCase {
         face([{ kind: "moods", ideas: [melancholic] }], false)
         const page = opened()
         const item = findChild(page, "idea:mood.sad"), take = findChild(item, "ideaTake")
-        const before = take.mapToItem(page, 0, 0)
+        const before = take.mapToItem(page, 0, 0), height = page.contentHeight
         mouseClick(take)
         Tags.all_ = tags_
         Tags.answered(page.visit, JSON.stringify({ key: "mood.sad", state: "taken", count: 186 }))
@@ -203,6 +203,7 @@ TestCase {
         waitForPolish(page.Window.window)
         compare(findChild(item, "ideaSaid").mapToItem(page, 0, 0).x, before.x)
         verify(shown(page, "tagsFresh") && !shown(page, "tagsCloud"))
+        compare(page.contentHeight, height, "what is under it stays where it is")
         Tags.rev++
         verify(!shown(page, "tagsFresh") && shown(page, "tagsCloud"), "a tag from the editor brings the cloud")
     }

@@ -25,15 +25,19 @@ Row {
     }
 
     spacing: Metrics.gap6
+    // The same whatever is in it, so what is under it stays where it is.
+    height: Math.max(take.implicitHeight, said.height, back.height)
 
     PagePill {
         id: take
         objectName: "ideaTake"
+        anchors.verticalCenter: parent.verticalCenter
         visible: answer.open || answer.state_ === "busy"
         enabled: answer.open
         // A mood that is no tag is kept as one; a tag there is gets more.
         text: answer.idea.tag ? I18n.trArgs("Add {}", [Number(answer.idea.count).toLocaleString(Qt.locale(), "f", 0)], I18n.rev) : I18n.tr("Keep as tag", I18n.rev)
         subject: answer.idea.label || ""
+        wrapText: Number.isFinite(answer.widest)
         maximumWidth: answer.widest - (turn.visible ? turn.width + answer.spacing : 0)
         onClicked: answer.send("take")
     }
@@ -52,7 +56,7 @@ Row {
         id: said
         objectName: "ideaSaid"
         width: Math.min(implicitWidth, answer.widest - (back.visible ? back.width + answer.spacing : 0))
-        elide: Text.ElideRight
+        wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
         visible: answer.state_ === "taken" || answer.state_ === "refused" || answer.state_ === "gone"
         anchors.verticalCenter: parent.verticalCenter
         text: answer.state_ === "taken" ? I18n.trCount("Added {} track", "Added {} tracks", answer.result.count, I18n.rev)
@@ -63,6 +67,7 @@ Row {
     PagePill {
         id: back
         objectName: "ideaUndo"
+        anchors.verticalCenter: parent.verticalCenter
         visible: answer.state_ === "taken" || answer.state_ === "refused"
         kind: "ghost"
         text: I18n.tr("Undo", I18n.rev)

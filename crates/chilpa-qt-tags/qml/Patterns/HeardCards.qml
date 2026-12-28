@@ -41,8 +41,8 @@ Column {
                 }
                 PagePill {
                     objectName: "heardTag"
+                    wrapText: true
                     maximumWidth: item.width
-                    glyph: Icons.plus
                     text: I18n.tr("Tag…", I18n.rev)
                     subject: item.modelData.title
                     onClicked: Tags.edit("album", JSON.stringify([item.modelData.id]), true)
