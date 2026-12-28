@@ -779,6 +779,7 @@ pub struct Chilpa {
     credits_read_at: (i64, u64),
     /// The covers and pictures the listener chose, and the one over what plays.
     artwork: chosen_artwork::State,
+    playlist_covers: playlists::covers::State,
     /// Every copy of a record the library and the sources keep, as cards.
     copies: album_copies::Held,
     grouping: album_versions::Writes,
@@ -906,6 +907,7 @@ impl Chilpa {
             credits: Default::default(),
             credits_read_at: (0, 0),
             artwork: Default::default(),
+            playlist_covers: Default::default(),
             copies: Default::default(),
             grouping: Default::default(),
             unavailable: Default::default(),

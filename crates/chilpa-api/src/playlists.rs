@@ -3,6 +3,7 @@
 use super::*;
 use chilpa_plugin::messages;
 
+pub(crate) mod covers;
 mod mixtapes;
 mod smart;
 pub use mixtapes::{MixtapeTracks, Post};
@@ -593,6 +594,7 @@ impl Chilpa {
     /// Every cached playlist, without touching a source. Used by the manager
     /// and the picker after the facade's refresh path has run.
     pub fn cached_playlists(&mut self) -> Vec<Playlist> {
+        self.playlist_covers.look_again();
         let hidden = self.disabled_sources();
         let Some(lib) = self.library() else {
             return Vec::new();

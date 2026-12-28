@@ -94,6 +94,14 @@ enum Job {
     Track(String),
 }
 
+/// What the catalog says of a cover a list needs.
+#[derive(PartialEq, Eq, Debug)]
+pub(crate) enum ListCover {
+    Here(String),
+    Coming,
+    None,
+}
+
 impl Job {
     /// What it reads, for the log: which kind, never whose or which one.
     fn label(&self) -> &'static str {
@@ -255,7 +263,6 @@ impl Catalog {
 
     /// Whether the catalog thread `attach` starts has read the disk, which
     /// replaces what the store held until then.
-    #[cfg(test)]
     pub(crate) fn loaded(&self) -> bool {
         self.lock().loaded
     }
@@ -1168,6 +1175,26 @@ impl Catalog {
         self.want_cover(&mut inner, &image);
     }
 
+    /// The cover of a track a list of mine holds, asked for behind whatever
+    /// the listener opened: its source may have to say what the track is first.
+    pub(crate) fn cover_for_list(&self, path: &str) -> ListCover {
+        let Some((plugin, _)) = crate::source_opener::of_plugin(path) else { return ListCover::None };
+        let native = self.natives().is_some_and(|natives| natives.is_native(&plugin));
+        let mut inner = self.lock();
+        if residency::source_inactive(&inner, &plugin) { return ListCover::None; }
+        let Some(track) = inner.store.track_by_path(path).cloned() else {
+            if !native || inner.track_failed_at.get(path).is_some_and(|at| at.elapsed() < Duration::from_secs(60)) { return ListCover::None; }
+            self.queue(&mut inner, Job::Track(path.to_string()), false);
+            return ListCover::Coming;
+        };
+        let art = inner.store.art_of(&track);
+        if !art.is_empty() { return ListCover::Here(art); }
+        let image = inner.store.cards.get(&track.album_id).map(|card| card.image.clone()).filter(|image| !image.is_empty()).unwrap_or(track.image);
+        if image.is_empty() || inner.queue.covers_failed.get(&image).is_some_and(|at| at.elapsed() < Duration::from_secs(30)) { return ListCover::None; }
+        self.want_cover(&mut inner, &image);
+        ListCover::Coming
+    }
+
     /// Asks for the cover of what started playing, once per entry.
     pub fn want_track_cover(&self, path: &str) {
         let mut inner = self.lock();
@@ -1300,3 +1327,5 @@ mod retry_tests {
 
 #[cfg(test)]
 mod artwork_tests;
+#[cfg(test)]
+mod list_cover_tests;

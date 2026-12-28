@@ -46,7 +46,7 @@ Item {
         id: cover
         objectName: "playlistHeaderCover"
         width: Math.min(Metrics.heroArt, header.width / 3); height: width // derived: keep room for the text on narrow windows
-        readonly property bool mosaic: !header.art && header.covers.length > 1
+        readonly property bool mosaic: !header.art && header.covers.length >= 4
         // Tab reaches the cover, as a device's picture, and its button shows with it.
         activeFocusOnTab: header.coverEditable
         readonly property real radius: Metrics.radiusCard
@@ -64,7 +64,7 @@ Item {
             const at = coverButton.mapToItem(header, 0, coverButton.height + Metrics.gap4)
             header.artworkMenu(at.x, at.y)
         }
-        ArtTile { anchors.fill: parent; visible: !header.art && !cover.mosaic; radius: Metrics.radiusCard; source: header.covers.length === 1 ? header.covers[0] : "" }
+        ArtTile { anchors.fill: parent; visible: !header.art && !cover.mosaic; radius: Metrics.radiusCard; source: header.covers[0] || "" }
         Grid {
             anchors.fill: parent
             visible: cover.mosaic

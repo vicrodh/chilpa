@@ -23,18 +23,22 @@ TestCase {
     // One this page does not edit itself: the stub edits positive ids only.
     PlaylistScreen { id: serverPage; y: 900; width: 1100; height: 800; playlistId: -3 }
     PlaylistHeader { id: lone; y: 500; width: 900; covers: ["file:///covers/one.jpg"] }
-    PlaylistHeader { id: several; y: 500; width: 900; covers: ["file:///covers/one.jpg", "file:///covers/two.jpg"] }
+    PlaylistHeader { id: few; y: 500; width: 900; covers: ["file:///covers/one.jpg", "file:///covers/two.jpg", "file:///covers/three.jpg"] }
+    PlaylistHeader { id: several; y: 500; width: 900; covers: ["one", "two", "three", "four"].map(name => "file:///covers/" + name + ".jpg") }
 
-    // The covers come as addresses: one is drawn whole, two or more as a
-    // mosaic of four, as the playlist's page always drew them.
+    // The covers come as addresses: four are a mosaic, and with fewer
+    // the first is drawn whole, as the sidebar does: no tile is left empty.
     function test_the_cover_is_drawn_from_its_addresses() {
         const tiles = item => { const found = []; const walk = node => { if (node.hasOwnProperty("source") && node.hasOwnProperty("tint") && node.visible) found.push(node); for (const child of node.children || []) walk(child) }; walk(item); return found }
         const one = tiles(findChild(lone, "playlistHeaderCover"))
         compare(one.length, 1)
         compare(String(one[0].source), "file:///covers/one.jpg")
+        const whole = tiles(findChild(few, "playlistHeaderCover"))
+        compare(whole.length, 1)
+        compare(String(whole[0].source), "file:///covers/one.jpg")
         const four = tiles(findChild(several, "playlistHeaderCover"))
         compare(four.length, 4)
-        compare(String(four[1].source), "file:///covers/two.jpg")
+        compare(four.map(tile => String(tile.source)), several.covers)
     }
 
     // A right click on the cover, or its button, offers to make one first.
