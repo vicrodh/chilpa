@@ -32,6 +32,22 @@ pub struct Subject {
     pub recipe: Option<Recipe>,
 }
 
+/// Keeps the cover drawn at `drawn` and what it is made of, before anything
+/// shows it: the choice it takes the place of may be one of its pictures, and
+/// that one goes with the choice when no recipe names it. Gives its path; the
+/// error is what the listener reads.
+pub fn keep_made(lib: &Library, folder: &Path, drawn: &Path, recipe: &Recipe) -> Result<String, String> {
+    let files = crate::held();
+    let path = crate::keep(drawn, folder)?;
+    let written = chilpa_library::store::kept_files::keep_recipe(&files, lib, folder, &path, &recipe.written());
+    drop(files);
+    if written.is_err() {
+        crate::let_go(lib, folder, &path);
+        return Err(chilpa_i18n::t("the library could not be written"));
+    }
+    Ok(path)
+}
+
 /// Whether the picture was made here.
 pub fn made_here(lib: &Library, path: &str) -> bool { lib.cover_recipe(path).ok().flatten().is_some() }
 

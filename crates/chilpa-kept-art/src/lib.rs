@@ -9,7 +9,7 @@ mod made;
 pub use collection::{collection_cover, collection_subject};
 pub use files::{keep, suggested_name};
 pub use chilpa_library::store::kept_files::{held, let_go};
-pub use made::{finished, made_here, palettes, record_pictures, subject, CoverOf, Subject, OFFERED, READ};
+pub use made::{finished, keep_made, made_here, palettes, record_pictures, subject, CoverOf, Subject, OFFERED, READ};
 
 use chilpa_library::Library;
 use std::path::Path;

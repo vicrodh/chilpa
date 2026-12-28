@@ -36,7 +36,8 @@ impl Library {
              UNION SELECT cover FROM mixtape_items
              UNION SELECT cover FROM mixtape_removed_covers
              UNION SELECT artwork FROM blacklist_albums
-             UNION SELECT image_url FROM source_saved",
+             UNION SELECT image_url FROM source_saved
+             UNION SELECT picture FROM cover_recipe_pictures",
         )?;
         let rows = stmt.query_map([], |row| row.get::<_, Option<String>>(0))?;
         for path in rows {
@@ -150,14 +151,15 @@ impl Library {
                  OR EXISTS(SELECT 1 FROM mixtape_items WHERE cover = ?1 AND cover <> '')
                  OR EXISTS(SELECT 1 FROM mixtape_removed_covers WHERE cover = ?1 AND cover <> '')
                  OR EXISTS(SELECT 1 FROM blacklist_albums WHERE artwork = ?1)
-                 OR EXISTS(SELECT 1 FROM source_saved WHERE image_url = ?1)";
+                 OR EXISTS(SELECT 1 FROM source_saved WHERE image_url = ?1)
+                 OR EXISTS(SELECT 1 FROM cover_recipe_pictures WHERE picture = ?1)";
 
     /// Whether anything still names that file, so the facade knows when the
     /// file can go: a choice, or a row that took the chosen cover of a
     /// plugin's record as its own. A collection and its items show copies of
     /// what was chosen for others, and an item that was removed may come back
     /// with its own. What was blocked or saved is listed with the cover it had
-    /// that day.
+    /// that day. What a cover made here is made of is there to edit it again.
     pub fn artwork_in_use(&self, path: &str) -> rusqlite::Result<bool> {
         self.db.query_row(Self::NAMES_IT, params![path], |r| r.get(0))
     }
@@ -338,6 +340,11 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_picture_a_cover_was_made_of_is_in_use() {
+        a_row_keeps_its_file("INSERT INTO cover_recipe_pictures(picture, path) VALUES ('/kept/one.png', '/made.jpg')", "DELETE FROM cover_recipe_pictures");
+    }
+
     /// On a library nobody analyzed, on an analyzed one, and on one analyzed
     /// by a scan before the indexes were there.
     #[test]
@@ -349,7 +356,8 @@ mod tests {
             INSERT INTO tracks(source_id, external_id, title, album_id, added_at, release_artwork)
                 SELECT (SELECT min(id) FROM sources), '/m/' || id, 'Track', id, 1, artwork_path FROM albums WHERE id >= 10;
             INSERT INTO play_events(id, started_at, played_ms) SELECT id + 1000, 1, 1 FROM albums WHERE id >= 10;
-            INSERT INTO play_context(event_id, artwork_path) SELECT id + 1000, artwork_path FROM albums WHERE id >= 10;").unwrap();
+            INSERT INTO play_context(event_id, artwork_path) SELECT id + 1000, artwork_path FROM albums WHERE id >= 10;
+            INSERT INTO cover_recipe_pictures(picture, path) SELECT artwork_path, '/made/' || id FROM albums WHERE id >= 10;").unwrap();
         let upgraded = format!(
             "DROP INDEX tracks_release_artwork; DROP INDEX play_context_artwork; DROP INDEX albums_artwork_path; ANALYZE; {}",
             crate::schema::mixtapes::MIGRATION_V73);
@@ -357,7 +365,7 @@ mod tests {
             lib.db.execute_batch(prepare).unwrap();
             let mut stmt = lib.db.prepare(&format!("EXPLAIN QUERY PLAN {}", crate::Library::NAMES_IT)).unwrap();
             let steps: Vec<String> = stmt.query_map(["/kept/none.png"], |row| row.get(3)).unwrap().map(Result::unwrap).collect();
-            for table in ["tracks", "play_context", "albums"] {
+            for table in ["tracks", "play_context", "albums", "cover_recipe_pictures"] {
                 let step = steps.iter().find(|step| step.split(' ').nth(1) == Some(table));
                 assert!(step.is_some_and(|step| step.starts_with("SEARCH ")), "{state}, {table}: {steps:?}");
             }

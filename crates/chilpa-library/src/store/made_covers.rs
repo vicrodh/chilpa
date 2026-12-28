@@ -1,7 +1,7 @@
 //! The cover the listener chose for a playlist, whoever keeps the playlist,
 //! and the recipe of a cover made here.
 use super::Library;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
 impl Library {
     /// The cover chosen for a playlist, if one was.
@@ -54,16 +54,37 @@ impl Library {
         self.db.query_row("SELECT recipe FROM cover_recipes WHERE path = ?1", params![path], |r| r.get(0)).optional()
     }
 
-    pub fn keep_cover_recipe(&self, path: &str, recipe: &str) -> rusqlite::Result<()> {
-        self.db.execute("INSERT INTO cover_recipes(path, recipe) VALUES (?1, ?2) ON CONFLICT(path) DO UPDATE SET recipe = excluded.recipe", params![path, recipe])?;
-        Ok(())
+    /// Keeps what the cover at `path` is made of, and says which pictures the
+    /// recipe it had was made of: nothing may use them any more.
+    pub fn keep_cover_recipe(&self, path: &str, recipe: &str) -> rusqlite::Result<Vec<String>> {
+        let tx = Transaction::new_unchecked(&self.db, TransactionBehavior::Immediate)?;
+        let before = take_recipe_pictures(&tx, path)?;
+        tx.execute("INSERT INTO cover_recipes(path, recipe) VALUES (?1, ?2) ON CONFLICT(path) DO UPDATE SET recipe = excluded.recipe", params![path, recipe])?;
+        tx.execute(
+            "INSERT OR IGNORE INTO cover_recipe_pictures(picture, path)
+                SELECT used.value, ?1 FROM json_each(?2, '$.covers') used WHERE used.type = 'text' AND used.value <> ?1",
+            params![path, recipe],
+        )?;
+        tx.commit()?;
+        Ok(before)
     }
 
-    /// The recipe goes with its picture.
-    pub fn forget_cover_recipe(&self, path: &str) -> rusqlite::Result<()> {
-        self.db.execute("DELETE FROM cover_recipes WHERE path = ?1", params![path])?;
-        Ok(())
+    /// The recipe goes with its picture. Gives the pictures it was made of.
+    pub fn forget_cover_recipe(&self, path: &str) -> rusqlite::Result<Vec<String>> {
+        let tx = Transaction::new_unchecked(&self.db, TransactionBehavior::Immediate)?;
+        let before = take_recipe_pictures(&tx, path)?;
+        tx.execute("DELETE FROM cover_recipes WHERE path = ?1", params![path])?;
+        tx.commit()?;
+        Ok(before)
     }
+}
+
+/// It reads before it writes: its caller's transaction is an immediate one, so
+/// a scan that writes in between is waited for and does not make it fail.
+fn take_recipe_pictures(db: &Connection, path: &str) -> rusqlite::Result<Vec<String>> {
+    let pictures = db.prepare("SELECT picture FROM cover_recipe_pictures WHERE path = ?1")?.query_map(params![path], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    db.execute("DELETE FROM cover_recipe_pictures WHERE path = ?1", params![path])?;
+    Ok(pictures)
 }
 
 #[cfg(test)]
@@ -156,5 +177,19 @@ mod tests {
         assert_eq!(lib.cover_recipe("/b.jpg").unwrap(), None);
         lib.forget_cover_recipe("/a.jpg").unwrap();
         assert_eq!(lib.cover_recipe("/a.jpg").unwrap(), None);
+    }
+
+    #[test]
+    fn a_recipe_says_which_pictures_it_no_longer_uses() {
+        let lib = Library::in_memory().unwrap();
+        assert!(lib.keep_cover_recipe("/made.jpg", r#"{"covers":["/a.jpg","/b.jpg","/made.jpg"]}"#).unwrap().is_empty());
+        assert!(lib.artwork_in_use("/a.jpg").unwrap() && lib.artwork_in_use("/b.jpg").unwrap());
+        assert!(!lib.artwork_in_use("/made.jpg").unwrap(), "a cover does not keep itself");
+        assert_eq!(lib.keep_cover_recipe("/made.jpg", r#"{"covers":["/b.jpg"]}"#).unwrap(), ["/a.jpg", "/b.jpg"]);
+        assert!(!lib.artwork_in_use("/a.jpg").unwrap() && lib.artwork_in_use("/b.jpg").unwrap());
+        assert!(lib.keep_cover_recipe("/made.jpg", "{").is_err());
+        assert!(lib.artwork_in_use("/b.jpg").unwrap(), "one that is not kept leaves the one before whole");
+        assert_eq!(lib.forget_cover_recipe("/made.jpg").unwrap(), ["/b.jpg"]);
+        assert!(!lib.artwork_in_use("/b.jpg").unwrap());
     }
 }

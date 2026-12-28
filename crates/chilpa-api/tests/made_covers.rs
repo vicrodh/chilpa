@@ -178,3 +178,41 @@ fn a_cover_for_a_playlist_that_is_gone_leaves_no_file() {
     let kept = f.dir.path().join("DATA/chilpa/artwork");
     assert_eq!(std::fs::read_dir(kept).map_or(0, |files| files.count()), 0);
 }
+
+/// Made of a picture the listener chose, a cover takes the place of that
+/// choice, and the picture is still what it is made of.
+#[test]
+fn a_chosen_picture_stays_while_a_cover_made_of_it_is_kept() {
+    let mut f = Fixture::new();
+    let picked = f.picture("picked.png", 33);
+    assert!(f.api.choose_album_art(1, Some(&picked)));
+    let copy = f.api.album(1).unwrap().artwork_path;
+    let subject = f.api.cover_subject(CoverOf::Album(1));
+    assert!(subject.covers.contains(&copy));
+    let mut recipe = first("Record 1", std::slice::from_ref(&copy), &fallback());
+    recipe.place = Place::Top;
+    let drawn = f.picture("drawn.png", 80);
+    assert!(f.api.keep_made_cover(CoverOf::Album(1), &recipe, &drawn));
+    let made = f.api.album(1).unwrap().artwork_path;
+    assert!(Path::new(&copy).is_file(), "what it is made of stays");
+    let again = f.api.cover_subject(CoverOf::Album(1));
+    assert!(again.covers.contains(&copy) && again.recipe == Some(recipe));
+    assert!(f.api.choose_album_art(1, None));
+    assert!(!Path::new(&made).exists() && !Path::new(&copy).exists(), "and goes with the last cover made of it");
+}
+
+/// The same when it is the cover of a playlist that is made of it.
+#[test]
+fn a_picture_chosen_for_a_record_stays_while_a_playlist_has_a_cover_made_of_it() {
+    let mut f = Fixture::new();
+    let picked = f.picture("picked.png", 33);
+    assert!(f.api.choose_album_art(1, Some(&picked)));
+    let copy = f.api.album(1).unwrap().artwork_path;
+    let id = f.playlist("Mine");
+    assert!(f.api.cover_subject(CoverOf::Playlist(id)).covers.contains(&copy));
+    f.make(CoverOf::Playlist(id), 90);
+    assert!(f.api.choose_album_art(1, None));
+    assert!(Path::new(&copy).is_file(), "the playlist's cover is made of it");
+    f.api.delete_playlist(id);
+    assert!(!Path::new(&copy).exists());
+}
