@@ -379,3 +379,39 @@ fn closed_while_the_library_cannot_even_be_opened_it_does_not_wait_for_it() {
     drop(other);
     waits_for_them(&path);
 }
+
+/// A track takes longer to hear than Chilpa to close. Its analyzer is ended,
+/// and the track is not one that failed.
+#[test]
+fn closed_while_a_track_is_heard_it_leaves_with_the_analyzer_and_hears_it_another_time() {
+    use crate::{Analyzer, Fault};
+    use std::sync::{atomic::{AtomicBool, Ordering}, mpsc, Arc};
+    struct Ends { ears: Fake, gone: Arc<AtomicBool>, hears: mpsc::Sender<()> }
+    impl Analyzer for Ends {
+        fn call(&self, method: &str, params: serde_json::Value, timeout: Duration) -> Result<serde_json::Value, Fault> {
+            if method == "analysis.finish" {
+                let _ = self.hears.send(());
+                while !self.gone.load(Ordering::SeqCst) { std::thread::sleep(Duration::from_millis(2)); }
+            }
+            if self.gone.load(Ordering::SeqCst) { Err(Fault::Gone) } else { self.ears.call(method, params, timeout) }
+        }
+    }
+    let (_folder, path) = two_folders();
+    let (gone, (hears_one, hearing_one)) = (Arc::new(AtomicBool::new(false)), mpsc::channel());
+    let mut desk = opens(&path);
+    let limit = Instant::now() + Duration::from_secs(20);
+    while hearing_one.try_recv().is_err() {
+        assert!(Instant::now() < limit, "it never heard one");
+        desk.advance(true, |ask| Job::start(path.clone(), ask, Ends { ears: fake(|_, _| Answer::Hears), gone: gone.clone(), hears: hears_one.clone() }, sound));
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let closing = Instant::now();
+    desk.leave();
+    gone.store(true, Ordering::SeqCst);
+    drop(desk);
+    assert!(closing.elapsed() < crate::job::LEAVE / 2, "{:?}", closing.elapsed());
+    assert!(analyzed(&path).is_empty());
+    // Another time every track is heard, that one as well.
+    let mut desk = opens(&path);
+    assert_eq!(follow(&mut desk, &path, |_| false), ["done 4", "done 4"]);
+}

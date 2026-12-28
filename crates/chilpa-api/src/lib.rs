@@ -1442,6 +1442,7 @@ impl Chilpa {
 impl Drop for Chilpa {
     fn drop(&mut self) {
         self.interrupt_scan_on_shutdown();
+        self.leave_moods();
         self.catalog.genre_window(false); self.catalog.composer_window(false);
         // A composer pass in flight would be cut off with the process.
         self.catalog.save_composers();

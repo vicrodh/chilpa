@@ -55,6 +55,13 @@ impl Chilpa {
         &mut self.moods
     }
 
+    /// Chilpa is closing. The track being heard can take longer than closing
+    /// may, so its analyzer ends first: the track is heard another time.
+    pub(crate) fn leave_moods(&mut self) {
+        self.moods.desk.leave();
+        self.natives.leave(ANALYZER);
+    }
+
     /// Plays what was read of a mood, or of what sounds like a track.
     pub fn play_mood(&mut self, track: i64, key: &str, paths: &[String], shuffled: bool) {
         let route = crate::navigation::Route { screen: crate::navigation::Screen::Mood, id: track, key: key.into() };

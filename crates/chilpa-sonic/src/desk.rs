@@ -118,6 +118,12 @@ impl Desk {
         !self.wanted.is_empty() || self.now.as_ref().is_some_and(|now| !now.leaving && !now.stopped && (now.hearing || now.asked))
     }
 
+    /// Chilpa is closing: the pass going on is told to leave, to go on another
+    /// time, and this does not wait for it. Whoever drops the desk does.
+    pub fn leave(&self) {
+        if let Some(now) = &self.now { now.job.interrupt(); }
+    }
+
     /// Whether a pass has the library open, even one on its way out.
     pub fn is_open(&self) -> bool {
         self.now.is_some()
