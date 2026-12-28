@@ -15,11 +15,12 @@ KeyedModel {
         pending.stop()
     }
     function patch(next) {
-        const wanted = new Set(next.map(item => String(item.id)))
+        const wanted = {}
+        for (const item of next) wanted[item.id] = true
         const now = Array.from({ length: count }, (_, at) => get(at).key)
         for (let end = now.length; end > 0; end--) {
             let from = end
-            while (from > 0 && !wanted.has(now[from - 1])) from--
+            while (from > 0 && !wanted[now[from - 1]]) from--
             if (from === end) continue
             remove(from, end - from)
             now.splice(from, end - from)
@@ -31,8 +32,8 @@ KeyedModel {
         let before = -1
         for (const item of next) {
             const key = String(item.id)
-            const at = stay.has(key) ? now.indexOf(key, before + 1) : now.indexOf(key)
-            if (stay.has(key)) { before = at; continue }
+            const at = stay[key] ? now.indexOf(key, before + 1) : now.indexOf(key)
+            if (stay[key]) { before = at; continue }
             const to = at >= 0 && at <= before ? before : before + 1
             if (at < 0) insert(to, { key: key, entry: item, signature: JSON.stringify(item) })
             else {

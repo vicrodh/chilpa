@@ -241,6 +241,17 @@ TestCase {
         model.follow(Array.from({ length: 1000 }, (_, at) => ({ id: at + 1, toJSON: () => { read++; return at } })))
         compare([model.count, model.get(999).key, read], [1000, "1000", 1000])
     }
+    // Looking for each of ten thousand among the others took seconds, with the
+    // window stopped. Told against laying them, which no machine does faster.
+    function test_a_change_of_very_many_takes_no_longer_than_laying_them() {
+        const model = createTemporaryObject(modelOf, test), all = many(10000)
+        const took = act => { const from = Date.now(); act(); return Date.now() - from }
+        const laid = took(() => model.follow(all)), one = took(() => model.follow(all.slice(1))), back = took(() => model.follow(all))
+        const named = took(() => MixtapeItems.shown(all, "", "name", [], []))
+        console.info("ten thousand: laid", laid, "one less", one, "put back", back, "by name", named)
+        verify(Math.max(one, back) < 2 * laid + 100, [laid, one, back])
+        compare([model.count, model.get(0).key, model.get(9999).key], [10000, "1", "10000"])
+    }
     function test_a_change_leaves_the_order_it_was_given() {
         let seed = 7, operations = 0
         const any = most => { seed = (seed * 48271) % 2147483647; return seed % most }

@@ -39,15 +39,17 @@ function compared(x, y) {
 
 // Where each item goes by its name, by its id. Every order asks for it, and it
 // is worked out once for a page as it was read: folding both names at every
-// comparison takes seconds of a collection of a thousand.
-let ranked = null, ranks = new Map()
+// comparison takes seconds of a collection of a thousand. A plain object and
+// not a Map: Qt looks for a key of one from its beginning, each time.
+let ranked = null, ranks = {}
 function byName(items) {
     if (ranked === items) return ranks
     const names = items.map(item => ({ item: item, title: NaturalOrder.folded(item.title), artist: NaturalOrder.folded(item.artist) }))
     const either = (a, b, field) => compared(a[field], b[field]) || (a.item[field] === b.item[field] ? 0 : NaturalOrder.compare(a.item[field], b.item[field]))
     names.sort((a, b) => either(a, b, "title") || either(a, b, "artist") || a.item.id - b.item.id)
     ranked = items
-    ranks = new Map(names.map((name, at) => [name.item.id, at]))
+    ranks = {}
+    names.forEach((name, at) => { ranks[name.item.id] = at })
     return ranks
 }
 
@@ -61,7 +63,7 @@ function shown(items, typed, order, kinds, sources) {
     const found = items.filter(item => (kinds.length === 0 || kinds.includes(item.kind)) && (sources.length === 0 || sources.includes(item.source.id))
         && (sought === "" || letters(item.title).includes(sought) || letters(item.artist).includes(sought)))
     if (order === "custom") return found
-    const rank = byName(items), named = (a, b) => rank.get(a.id) - rank.get(b.id)
+    const rank = byName(items), named = (a, b) => rank[a.id] - rank[b.id]
     const by = (field, way) => (a, b) => {
         const known = one => typeof one[field] === "number"
         return known(b) - known(a) || (known(a) ? way * (a[field] - b[field]) : 0) || named(a, b)
@@ -85,18 +87,19 @@ function badge(source) { return { icon: source.icon, local: source.id === "local
 
 // Of those that are in both, the most that can stay where they are while the
 // others move from one order to the other: a longest run that already goes in
-// the new one.
+// the new one. They come as the keys of an object, as `ranks` do.
 function standing(now, next) {
-    const place = new Map(next.map((key, at) => [key, at])), ends = [], came = new Map()
+    const place = {}, ends = [], came = {}
+    next.forEach((key, at) => { place[key] = at })
     for (const key of now) {
-        const at = place.get(key)
+        const at = place[key]
         if (at === undefined) continue
         let low = 0, high = ends.length
-        while (low < high) { const middle = (low + high) >> 1; if (place.get(ends[middle]) < at) low = middle + 1; else high = middle }
-        came.set(key, low > 0 ? ends[low - 1] : undefined)
+        while (low < high) { const middle = (low + high) >> 1; if (place[ends[middle]] < at) low = middle + 1; else high = middle }
+        came[key] = low > 0 ? ends[low - 1] : undefined
         ends[low] = key
     }
-    const stay = new Set()
-    for (let key = ends[ends.length - 1]; key !== undefined; key = came.get(key)) stay.add(key)
+    const stay = {}
+    for (let key = ends[ends.length - 1]; key !== undefined; key = came[key]) stay[key] = true
     return stay
 }
