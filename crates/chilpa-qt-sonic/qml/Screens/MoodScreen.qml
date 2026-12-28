@@ -39,15 +39,19 @@ Item {
     property bool undoable: false
     function say(text, back) { notice = text; undoable = back === true }
 
-    // The header grows when the mood is read. A view at its top stays there;
-    // one that was moved, by hand or by Back, is left alone.
+    // The header grows when the mood is read, and the view moves where it
+    // begins on its own after that. One at its top stays there; one that was
+    // moved, by hand or by Back, is left alone.
     property bool atTop: true
+    property bool landing: false
     readonly property real intro: trackList.introHeight
-    onIntroChanged: if (atTop) Qt.callLater(land)
-    function land() { trackList.rows.forceLayout(); trackList.rows.positionViewAtBeginning(); atTop = true }
+    onIntroChanged: settle()
+    function settle() { if (atTop) { landing = true; Qt.callLater(land) } }
+    function land() { trackList.rows.forceLayout(); trackList.rows.positionViewAtBeginning(); atTop = true; landing = false }
     Connections {
         target: trackList.rows
-        function onContentYChanged() { page.atTop = trackList.rows.contentY <= trackList.rows.originY + 1 } // derived: less than a pixel off is the top
+        function onOriginYChanged() { page.settle() }
+        function onContentYChanged() { if (!page.landing) page.atTop = trackList.rows.contentY <= trackList.rows.originY + 1 } // derived: less than a pixel off is the top
     }
 
     property bool made: false

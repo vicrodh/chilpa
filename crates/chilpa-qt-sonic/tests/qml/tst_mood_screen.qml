@@ -63,6 +63,28 @@ TestCase {
         verify(rows.contentY > rows.originY + 1, "whoever moved it is left where they are: " + moved)
     }
 
+    // Its head, its tracks and the window's width come in any order.
+    function test_it_stays_at_its_top_whatever_comes_first_data() {
+        return [{ tag: "head", steps: "hrw" }, { tag: "rows", steps: "rhw" }, { tag: "width", steps: "whr" }, { tag: "width between", steps: "hwr" }, { tag: "rows last", steps: "wrh" }, { tag: "head last", steps: "rwh" }]
+    }
+    function test_it_stays_at_its_top_whatever_comes_first(data) {
+        for (const pause of [-1, 0, 5, 30]) {
+            const { page, mood, tracks } = opened(), rows = page.scrollView
+            const row = Object.assign({}, tracks.get(0))
+            tracks.clear()
+            page.height = 400
+            for (const step of data.steps) {
+                if (step === "h") mood.show("Melancholic", 40)
+                else if (step === "w") page.width = 380
+                else for (let i = 1; i <= 40; ++i) tracks.append(Object.assign({}, row, { trackId: i, number: i }))
+                if (pause >= 0) wait(pause)
+            }
+            waitForRendering(page)
+            wait(60)
+            verify(Math.abs(rows.contentY - rows.originY) < 1, pause + ": " + rows.contentY + " " + rows.originY)
+        }
+    }
+
     function test_it_is_kept_as_a_playlist_with_a_name() {
         const { page, mood } = opened()
         mood.show("Melancholic", 3)
