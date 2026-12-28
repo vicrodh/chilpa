@@ -561,6 +561,7 @@ dependencies = [
  "avif-parse",
  "base64 0.22.1",
  "chilpa-album-details",
+ "chilpa-app-updates",
  "chilpa-appkit",
  "chilpa-artist-notes",
  "chilpa-audio",
@@ -577,6 +578,7 @@ dependencies = [
  "chilpa-dirs",
  "chilpa-discord",
  "chilpa-genres",
+ "chilpa-graphics-boot",
  "chilpa-i18n",
  "chilpa-infinite",
  "chilpa-kept-art",
@@ -630,6 +632,22 @@ dependencies = [
  "ureq",
  "url",
  "wat",
+ "zip",
+]
+
+[[package]]
+name = "chilpa-app-updates"
+version = "0.1.6"
+dependencies = [
+ "chilpa-core",
+ "chilpa-dirs",
+ "flate2",
+ "libc",
+ "semver",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
  "zip",
 ]
 
@@ -922,6 +940,18 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "chilpa-graphics-boot"
+version = "0.1.6"
+dependencies = [
+ "chilpa-core",
+ "chilpa-dirs",
+ "chilpa-i18n",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

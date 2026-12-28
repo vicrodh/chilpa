@@ -112,8 +112,7 @@ pub use worker_services::WorkerContext;
 mod worker_install;
 mod appimage_updates;
 mod sandbox;
-mod bundle_updates;
-pub mod appimage_desktop;
+pub use chilpa_app_updates::desktop_entry as appimage_desktop;
 pub use chilpa_plugin_catalogs::{PluginRepositories, PluginRepository};
 use chilpa_plugin::package as plugin_package;
 pub use chilpa_plugin::package::StagedPackage;
@@ -715,7 +714,7 @@ pub struct Chilpa {
     plugins: Option<std::sync::Arc<std::sync::Mutex<plugins::Plugins>>>,
     plugin_center: Option<plugin_center::PluginCenter>,
     dsp: dsp::Dsp,
-    appimage_updates: Option<appimage_updates::Updates>,
+    appimage_updates: Option<chilpa_app_updates::Updates>,
     plugin_startup: plugin_startup::Startup,
     /// Process plugins, reached without the sandbox lock.
     natives: std::sync::Arc<natives::Natives>,
