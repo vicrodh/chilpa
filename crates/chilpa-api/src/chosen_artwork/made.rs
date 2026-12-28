@@ -123,18 +123,24 @@ impl crate::Chilpa {
 
     /// Gives it the cover drawn at `drawn`, and keeps what it is made of.
     pub fn keep_made_cover(&mut self, of: CoverOf, recipe: &chilpa_cover_maker::Recipe, drawn: &Path) -> bool {
-        let before = self.now.error.clone();
-        self.now.error.clear();
-        let changed = match of {
+        let kept = match self.library().map(|lib| chilpa_kept_art::keep_made(lib, &folder(), drawn, recipe)) {
+            Some(Ok(kept)) => kept,
+            refused => {
+                self.now.error = refused.and_then(Result::err).unwrap_or_else(|| chilpa_i18n::t("the library could not be written"));
+                return false;
+            }
+        };
+        let before = std::mem::take(&mut self.now.error);
+        match of {
             CoverOf::Playlist(id) => self.choose_playlist_art(id, Some(drawn)),
             CoverOf::Album(id) => self.choose_album_art(id, Some(drawn)),
             CoverOf::Collection(id) => self.choose_collection_art(id, drawn),
         };
         // The same drawing twice is the same file: nothing changed, and it is kept.
-        if !changed && !self.now.error.is_empty() { return false; }
-        self.now.error = before;
-        let Some(shown) = self.chosen_art_of(of) else { return false };
-        self.library().is_some_and(|lib| lib.keep_cover_recipe(&shown, &recipe.written()).is_ok())
+        let has_it = self.now.error.is_empty() && self.chosen_art_of(of).as_deref() == Some(kept.as_str());
+        if self.now.error.is_empty() { self.now.error = before; }
+        if !has_it { if let Some(lib) = self.library() { let_go(lib, &kept); } }
+        has_it
     }
 }
 

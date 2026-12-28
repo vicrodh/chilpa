@@ -11,13 +11,27 @@ static FILES: Mutex<()> = Mutex::new(());
 pub fn held() -> MutexGuard<'static, ()> { FILES.lock().unwrap_or_else(|error| error.into_inner()) }
 
 /// Removes a file of `folder`, with its recipe, once nothing names it. One the listener keeps
-/// elsewhere is never touched, nor waited for.
+/// elsewhere is never touched, nor waited for. The pictures only that recipe used go too.
 pub fn let_go(lib: &crate::Library, folder: &Path, path: &str) {
     if !Path::new(path).starts_with(folder) { return; }
     let _held = held();
-    if !lib.artwork_in_use(path).unwrap_or(true) {
-        let _ = std::fs::remove_file(path);
-        let _ = lib.forget_cover_recipe(path);
+    unused_go(lib, folder, vec![path.to_string()]);
+}
+
+/// Keeps what the cover at `path` is made of, and lets go the pictures that
+/// only the recipe it had used. The guard is the one its file was kept under.
+pub fn keep_recipe(_held: &MutexGuard<'static, ()>, lib: &crate::Library, folder: &Path, path: &str, recipe: &str) -> rusqlite::Result<()> {
+    let before = lib.keep_cover_recipe(path, recipe)?;
+    unused_go(lib, folder, before);
+    Ok(())
+}
+
+/// Its caller holds the files.
+fn unused_go(lib: &crate::Library, folder: &Path, mut paths: Vec<String>) {
+    while let Some(path) = paths.pop() {
+        if !Path::new(&path).starts_with(folder) || lib.artwork_in_use(&path).unwrap_or(true) { continue; }
+        let _ = std::fs::remove_file(&path);
+        paths.extend(lib.forget_cover_recipe(&path).unwrap_or_default());
     }
 }
 
@@ -85,6 +99,43 @@ mod tests {
         assert!(Path::new(&path).is_file(), "only a file of the folder");
         let_go(&lib, &folder, &path);
         assert!(!Path::new(&path).exists());
+    }
+
+    #[test]
+    fn a_picture_two_covers_are_made_of_goes_with_the_second() {
+        let (dir, folder, picture) = one_unnamed();
+        let lib = crate::Library::open(&dir.path().join("library.db")).unwrap();
+        let outside = dir.path().join("own.png");
+        std::fs::write(&outside, b"the listener's").unwrap();
+        let recipe = serde_json::json!({ "covers": [picture, outside] }).to_string();
+        let made = ["one.jpg", "two.jpg"].map(|name| folder.join(name).display().to_string());
+        for path in &made {
+            std::fs::write(path, b"made").unwrap();
+            keep_recipe(&held(), &lib, &folder, path, &recipe).unwrap();
+        }
+        let_go(&lib, &folder, &picture);
+        let_go(&lib, &folder, &made[0]);
+        assert!(!Path::new(&made[0]).exists() && Path::new(&picture).is_file(), "the other is made of it");
+        let_go(&lib, &folder, &made[1]);
+        assert!(!Path::new(&made[1]).exists() && !Path::new(&picture).exists());
+        assert!(outside.is_file(), "only a file of the folder");
+    }
+
+    #[test]
+    fn a_picture_left_out_of_a_recipe_goes_unless_something_names_it() {
+        let (dir, folder, picture) = one_unnamed();
+        let lib = crate::Library::open(&dir.path().join("library.db")).unwrap();
+        let recipe = serde_json::json!({ "covers": [picture] }).to_string();
+        keep_recipe(&held(), &lib, &folder, "/made.jpg", &recipe).unwrap();
+        keep_recipe(&held(), &lib, &folder, "/made.jpg", &recipe).unwrap();
+        assert!(Path::new(&picture).is_file(), "the same recipe again");
+        assert!(lib.set_artist_artwork("Ana", Some(&picture)).unwrap());
+        keep_recipe(&held(), &lib, &folder, "/made.jpg", "{}").unwrap();
+        assert!(Path::new(&picture).is_file(), "it is an artist's");
+        keep_recipe(&held(), &lib, &folder, "/made.jpg", &recipe).unwrap();
+        lib.set_artist_artwork("Ana", None).unwrap();
+        keep_recipe(&held(), &lib, &folder, "/made.jpg", "{}").unwrap();
+        assert!(!Path::new(&picture).exists());
     }
 
     /// A server that went hands over thousands of these, while the listener
