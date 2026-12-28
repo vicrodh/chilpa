@@ -15,8 +15,10 @@ pub enum Fault {
     /// The plugin installed is not the one that was named, or does not ask
     /// for what was named with it.
     Changed,
-    /// The download was told to stop.
+    /// It was told to stop, or nobody wants it any more.
     Left,
+    /// The package asks for this, and it is not what was shown of it.
+    Asks(Box<Asked>),
     /// The reason, in the words of whoever gave it.
     Said(String),
 }
@@ -30,6 +32,17 @@ pub struct Installed {
     pub revision: String,
     /// Whether what the listener approved covers what it asks for.
     pub approved: bool,
+}
+
+/// By what word a package is put in place, and in the place of what.
+pub struct Word<'a> {
+    /// The revision of the plugin it takes the place of. `None` where there
+    /// is to be none.
+    pub replaces: Option<&'a str>,
+    /// What the listener was shown that it asks for.
+    pub shown: &'a Asked,
+    /// Whether it still stands. It waits for nothing.
+    pub stands: &'a dyn Fn() -> bool,
 }
 
 /// The plugin system, as far as one plugin goes. Nothing here is called from
@@ -63,7 +76,16 @@ pub trait Host: Send + Sync {
     /// of the manifest it put there. It approves nothing and starts nothing,
     /// even where an approval was left from before. `told` is given the bytes
     /// that have come, where the host can tell, and answers whether to go on.
-    fn install(&self, offer: &CatalogEntry, told: &mut dyn FnMut(Option<u64>) -> bool) -> Result<String, Fault>;
+    ///
+    /// A download takes minutes, and whatever led to it may be other by its
+    /// end. So with the plugin system locked, and before anything of the
+    /// plugin there is touched, it looks again and writes nothing when the
+    /// word does not stand (`Left`), when the plugin installed is not the one
+    /// to be replaced (`Changed`), or when the package asks for something else
+    /// than what was shown and would take the place of one that works
+    /// (`Asks`). With no plugin to lose it is put in place all the same, to be
+    /// asked about as what it is.
+    fn install(&self, offer: &CatalogEntry, word: &Word, told: &mut dyn FnMut(Option<u64>) -> bool) -> Result<String, Fault>;
 
     /// Approves the installed plugin, under one lock from beginning to end:
     /// it reads the bytes of the manifest on disk once, checks that their

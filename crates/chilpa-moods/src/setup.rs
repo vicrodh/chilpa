@@ -21,9 +21,9 @@
 // An `Err(State)` here is where an order ends, once, and not a failure.
 #![allow(clippy::result_large_err)]
 
-use crate::host::{Fault, Host, Installed};
+use crate::host::{Fault, Host, Installed, Word};
 use crate::will::{Click, Will};
-use chilpa_plugin::catalog::CatalogEntry;
+use chilpa_plugin::catalog::{CatalogEntry, Digest};
 use chilpa_plugin::manifest::Asked;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -149,7 +149,7 @@ impl Next {
 }
 
 /// What a question is about.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 enum About {
     /// The plugin installed, by its revision.
     Installed(String),
@@ -174,6 +174,8 @@ struct Yes {
     /// Everything they were shown: a yes to it is one to nothing else.
     shown: Consent,
     about: About,
+    /// Moods worked when it was asked.
+    worked: bool,
     /// The revision of the plugin it had installed.
     put_in: Option<String>,
 }
@@ -261,11 +263,13 @@ pub struct Setup {
     found: Option<Option<bool>>,
     /// What was answered last, and to which click.
     last: (Click, State),
+    /// What a package really asks for, when it is not what the catalog says.
+    really: Option<(Digest, Asked)>,
 }
 
 impl Setup {
     pub fn new(host: Arc<dyn Host>, will: Arc<Will>) -> Self {
-        Self { host, will, questions: 0, asked: None, yes: None, found: None, last: (Click::NONE, State::Off) }
+        Self { host, will, questions: 0, asked: None, yes: None, found: None, last: (Click::NONE, State::Off), really: None }
     }
 
     /// The listener wants Moods on: the switch, "Try again" and "Set it up"
@@ -290,8 +294,8 @@ impl Setup {
     pub fn accept(&mut self, click: Click, revision: u64, tell: &mut dyn FnMut(&State)) -> State {
         let will = &self.will;
         let answered = self.asked.take_if(|asked| asked.shown.revision == revision && will.stands(asked.click) && will.stands(click));
-        let Some(Question { shown, about, .. }) = answered else { return self.settle() };
-        self.yes = Some(Yes { click, shown, about, put_in: None });
+        let Some(Question { shown, about, worked, .. }) = answered else { return self.settle() };
+        self.yes = Some(Yes { click, shown, about, worked, put_in: None });
         let mut attempt = Attempt::new(click);
         let state = self.commit(click).map_or_else(|state| state, |()| self.run(&mut attempt, tell));
         self.answer(click, state)
@@ -466,12 +470,17 @@ impl Setup {
         }
     }
 
+    /// The plugin as it is now, for a step that depends on it.
+    fn plugin(&mut self) -> Result<Option<Installed>, State> {
+        self.host.installed().map_err(|fault| stopped(Why::Plugin, fault))
+    }
+
     fn begin(&mut self, attempt: &mut Attempt, tell: &mut dyn FnMut(&State)) -> Result<State, State> {
         self.host.runs_here().map_err(|detail| State::Unavailable { detail })?;
-        let plugin = self.host.installed().map_err(|fault| stopped(Why::Plugin, fault))?;
+        let plugin = self.plugin()?;
         if let Some(plugin) = &plugin {
             if let Some(offer) = self.newer(plugin, attempt)? {
-                let shown = offered(&offer, Some(&plugin.manifest.version));
+                let shown = self.offered(&offer, Some(&plugin.manifest.version));
                 if !self.yes.as_ref().is_some_and(|yes| yes.replaces(&plugin.revision) && same_shown(&yes.shown, &shown)) {
                     return Ok(self.ask(attempt.click, About::Offered { replaces: Some(plugin.revision.clone()) }, shown));
                 }
@@ -479,7 +488,8 @@ impl Setup {
                 return Ok(self.ask_installed(attempt.click, plugin));
             }
         } else if self.yes.is_none() {
-            let shown = offered(&self.offer(attempt)?, None);
+            let offer = self.offer(attempt)?;
+            let shown = self.offered(&offer, None);
             return Ok(self.ask(attempt.click, About::Offered { replaces: None }, shown));
         }
         self.commit(attempt.click)?;
@@ -514,12 +524,12 @@ impl Setup {
             return Err(State::Stopped { why: *why, detail: detail.clone() });
         }
         self.host.runs_here().map_err(|detail| State::Unavailable { detail })?;
-        let plugin = self.host.installed().map_err(|fault| stopped(Why::Plugin, fault))?;
+        let plugin = self.plugin()?;
         self.still(attempt.click)?;
-        let Some(plugin) = plugin else { return self.look_at_offer(attempt) };
+        let Some(plugin) = plugin else { return self.look_at_offer(attempt, true) };
         if let Some(yes) = &self.yes {
             if yes.replaces(&plugin.revision) {
-                return self.look_at_offer(attempt);
+                return self.look_at_offer(attempt, false);
             }
             let named = yes.names() == Some(&plugin.revision);
             // The size of the models is told by the catalog, which may have
@@ -548,18 +558,19 @@ impl Setup {
 
     /// The plugin is not there, or is to be replaced: whether it is to be
     /// installed.
-    fn look_at_offer(&mut self, attempt: &mut Attempt) -> Result<Next, State> {
+    fn look_at_offer(&mut self, attempt: &mut Attempt, gone: bool) -> Result<Next, State> {
         let Some(yes) = &self.yes else { return Err(State::Missing) };
         // It was put in place, or said to be, and is not there.
         if attempt.installed && !self.host.offline() {
             return Err(stopped(Why::Package, Fault::Gone));
         }
-        // A yes to a plugin that was here is not one to a download.
-        let here = yes.names().is_some();
+        // A yes to a plugin that was here is not one to a download, and one to
+        // replace it is not one to put it back.
+        let here = yes.names().is_some() || gone && yes.shown.replaces.is_some();
         let about = if here { About::Offered { replaces: None } } else { yes.about.clone() };
         let replaces = yes.shown.replaces.clone().filter(|_| !here);
         let offer = self.offer(attempt)?;
-        let shown = offered(&offer, replaces.as_deref());
+        let shown = self.offered(&offer, replaces.as_deref());
         if here || !self.yes.as_ref().is_some_and(|yes| same_shown(&yes.shown, &shown)) {
             return Err(self.ask(attempt.click, about, shown));
         }
@@ -671,21 +682,34 @@ impl Setup {
     }
 
     fn install(&mut self, offer: &CatalogEntry, attempt: &mut Attempt, tell: &mut dyn FnMut(&State)) {
+        let Some(yes) = &self.yes else { return };
         attempt.installed = true;
         let size = offer.package_bytes.unwrap_or_default();
-        let will = &self.will;
-        let done = self.host.install(offer, &mut |bytes| {
-            if will.stands(attempt.click) {
+        let (will, said, click) = (&self.will, yes.click, attempt.click);
+        let stands = || will.stands(click) && will.said(said);
+        let replaces = match &yes.about {
+            About::Offered { replaces } => replaces.as_deref(),
+            About::Installed(_) => None,
+        };
+        let done = self.host.install(offer, &Word { replaces, shown: &yes.shown.asks, stands: &stands }, &mut |bytes| {
+            let goes_on = stands();
+            if goes_on {
                 tell(&State::Installing { share: bytes.and_then(|bytes| part(bytes, size)) });
             }
-            will.stands(attempt.click)
+            goes_on
         });
+        // Nothing was put in place, and the next look says what there is.
+        attempt.installed = !matches!(done, Err(Fault::Left | Fault::Changed | Fault::Asks(_)));
         match done {
             Ok(revision) => {
                 if let Some(yes) = &mut self.yes {
                     yes.put_in = Some(revision);
                 }
             }
+            // Taken back in Plugins: there is no yes to anything any more.
+            Err(Fault::Left) if !self.will.said(said) => self.yes = None,
+            Err(Fault::Changed) => {}
+            Err(Fault::Asks(asks)) => self.really = Some((offer.digest.clone(), *asks)),
             // Without a network the next look says so.
             Err(_) if self.host.offline() => {}
             // One put in by hand meanwhile is asked about, not a failure.
@@ -800,14 +824,27 @@ impl Setup {
         self.ask(click, About::Installed(plugin.revision.clone()), shown)
     }
 
+    /// What is shown of an entry that `told` said yes to: what its package
+    /// asks for, where that was seen.
+    fn offered(&self, offer: &CatalogEntry, replaces: Option<&str>) -> Consent {
+        let mut shown = offered(offer, replaces);
+        if let Some((_, asks)) = self.really.as_ref().filter(|(digest, _)| *digest == offer.digest) {
+            shown.asks = asks.clone();
+        }
+        shown
+    }
+
     /// Puts a question, which takes the place of any other and of any yes.
     fn ask(&mut self, click: Click, about: About, mut shown: Consent) -> State {
         self.questions += 1;
         shown.revision = self.questions;
-        shown.changed = self.yes.take().is_some_and(|yes| !shown.asks.same_as(&yes.shown.asks));
-        let worked = match &self.asked {
-            Some(before) => before.worked,
-            None => self.last.1 == State::Ready,
+        let yes = self.yes.take();
+        shown.changed = yes.as_ref().is_some_and(|yes| !shown.asks.same_as(&yes.shown.asks));
+        let worked = match (&self.asked, yes) {
+            (Some(before), _) => before.worked,
+            // About the same plugin, which is there as it was.
+            (None, Some(yes)) if yes.about == about && yes.put_in.is_none() => yes.worked,
+            (None, _) => self.last.1 == State::Ready,
         };
         self.asked = Some(Question { click, shown: shown.clone(), about, worked });
         State::Confirming(shown)
@@ -819,7 +856,7 @@ fn told(offer: &CatalogEntry) -> bool {
     offer.package_bytes.is_some() && offer.extra_bytes.is_some() && offer.asks_for().is_some()
 }
 
-/// What is shown of an entry that `told` said yes to.
+/// What is shown of an entry that `told` said yes to, by its catalog.
 fn offered(offer: &CatalogEntry, replaces: Option<&str>) -> Consent {
     Consent {
         asks: offer.asks_for().expect("an entry that says what it asks for"),
@@ -868,7 +905,7 @@ fn stopped(why: Why, fault: Fault) -> State {
 fn said(fault: Fault) -> String {
     match fault {
         Fault::Said(reason) => reason,
-        Fault::Gone | Fault::Changed | Fault::Left => String::new(),
+        Fault::Gone | Fault::Changed | Fault::Left | Fault::Asks(_) => String::new(),
     }
 }
 
