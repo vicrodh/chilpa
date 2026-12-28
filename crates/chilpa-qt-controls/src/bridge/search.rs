@@ -52,6 +52,12 @@ pub mod qobject {
         fn act_songs(self: &SearchModel, keys: &QString, act: &QString, label: &QString);
         #[qinvokable]
         fn pick_songs(self: Pin<&mut SearchModel>, keys: &QString);
+        /// The menu's row, or the songs `keys` names, on their way to a
+        /// collection, as `Mixtapes.offer` takes them.
+        #[qinvokable]
+        fn collect_menu(self: &SearchModel) -> QString;
+        #[qinvokable]
+        fn collect_songs(self: &SearchModel, keys: &QString) -> QString;
         #[qinvokable]
         fn poll_selection(self: Pin<&mut SearchModel>);
         #[qinvokable]
@@ -230,6 +236,16 @@ impl qobject::SearchModel {
         let songs = self.songs(keys);
         let result = (!songs.is_empty()).then(|| app::with(|api| api.found_songs_selection(&songs)));
         self.select(result);
+    }
+
+    pub fn collect_menu(&self) -> QString {
+        let row = self.rust().menu.as_ref().and_then(|(rows, at)| rows.get(*at));
+        QString::from(&app::with(|api| api.mixtape_offer_found(row.map(std::slice::from_ref).unwrap_or_default())))
+    }
+
+    pub fn collect_songs(&self, keys: &QString) -> QString {
+        let songs = self.songs(keys);
+        QString::from(&app::with(|api| api.mixtape_offer_found(&songs)))
     }
 
     fn select(mut self: Pin<&mut Self>, result: Option<Result<FoundSelection, String>>) {

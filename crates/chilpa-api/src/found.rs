@@ -275,6 +275,15 @@ fn collection_actions() -> Vec<Value> {
         .chain(std::iter::once(json!({"separator":true}))).collect()
 }
 
+/// Whatever goes to a playlist goes to a collection too, and an artist is no
+/// item of one.
+fn with_collections(menu: &mut Vec<Value>, row: &FoundRow, on: bool) {
+    if !on || matches!(row, FoundRow::Top(_) | FoundRow::Artist(_)) { return; }
+    if let Some(at) = menu.iter().position(|entry| entry["act"] == "pick") {
+        menu.insert(at + 1, json!({"act": "collect", "text": i18n::t(i18n::mark("Add to collection…"))}));
+    }
+}
+
 impl Chilpa {
     /// What the row offers, as the library stands.
     pub fn found_menu(&mut self, row: &FoundRow) -> Vec<Value> {
@@ -287,6 +296,7 @@ impl Chilpa {
             FoundRow::Header(_) | FoundRow::Remote(_) | FoundRow::More(..) => (Vec::new(), false),
         };
         let mut menu = found_menu(row, names, favorite);
+        with_collections(&mut menu, row, chilpa_mixtapes::on());
         if let FoundRow::Remote(row) = row {
             if !menu.is_empty() && self.natives.has_favorites(&row.source) && self.natives.has_pages(&row.source) && row.item.is_some() {
                 let favorite = row.item.as_ref().is_some_and(|item| item["favorite"] == true);

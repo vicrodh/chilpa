@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.controls
 import app.chilpa.blacklist
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
@@ -23,7 +24,7 @@ Menu {
         const icons = {
             play: Icons.playerPlayFilled, queue: Lucide.listEnd,
             next: Lucide.listStart, later: Lucide.listPlus,
-            pick: Icons.playlistAdd, album: Icons.disc, artist: SourceGlyphs.musicArtist,
+            pick: Icons.playlistAdd, collect: Icons.stack2, album: Icons.disc, artist: SourceGlyphs.musicArtist,
             folder: Icons.folder, info: Icons.infoCircle, blacklist: SourceGlyphs.blindEye
         }
         entries = JSON.parse(search.menuJson(row)).map(function(entry) {
@@ -52,6 +53,8 @@ Menu {
             NowAbout.trackInfoRequested(entry.path, entry.title)
         } else if (entry.act === "pick") {
             search.pickMenu()
+        } else if (entry.act === "collect") {
+            Mixtapes.offer(search.collectMenu())
         } else {
             const hiding = entry.act.startsWith("blacklist:")
             if (!hiding && !["play", "queue", "next", "later", "favorite", "unfavorite"].includes(entry.act))

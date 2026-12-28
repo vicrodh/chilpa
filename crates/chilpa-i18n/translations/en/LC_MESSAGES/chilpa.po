@@ -429,6 +429,12 @@ msgstr "Add a storage profile"
 msgid "Add a tag"
 msgstr ""
 
+msgid "Add again"
+msgstr ""
+
+msgid "Add all to collection…"
+msgstr ""
+
 msgid "Add all to playlist…"
 msgstr ""
 
@@ -480,6 +486,12 @@ msgstr "Add storage"
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 
+msgid "Add to collection"
+msgstr ""
+
+msgid "Add to collection…"
+msgstr ""
+
 msgid "Add to favorites"
 msgstr ""
 
@@ -514,6 +526,9 @@ msgid "Added in the last 30 days"
 msgstr ""
 
 msgid "Added in the last 30 days: d, w, m or y"
+msgstr ""
+
+msgid "Added to “{}”"
 msgstr ""
 
 msgid "Added {}"
@@ -664,6 +679,9 @@ msgstr ""
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr ""
 
+msgid "Albums, tracks and playlists from any source, in your own order."
+msgstr ""
+
 msgid "All"
 msgstr ""
 
@@ -787,7 +805,13 @@ msgstr "Allowed network domains, separated by commas"
 msgid "Alphabetical"
 msgstr "Alphabetical"
 
+msgid "Already added"
+msgstr ""
+
 msgid "Already in"
+msgstr ""
+
+msgid "Already in “{}”"
 msgstr ""
 
 msgid "Already used by {}"
@@ -2034,6 +2058,9 @@ msgstr ""
 msgid "Choose between 1 and 50,000 Library tracks."
 msgstr "Choose between 1 and 50,000 Library tracks."
 
+msgid "Choose cover…"
+msgstr ""
+
 msgid "Choose download folder"
 msgstr "Choose download folder"
 
@@ -2295,7 +2322,16 @@ msgstr ""
 msgid "Collapse sidebar"
 msgstr ""
 
+msgid "Collection"
+msgstr ""
+
+msgid "Collection exported"
+msgstr ""
+
 msgid "Collections"
+msgstr ""
+
+msgid "Collections in the sidebar"
 msgstr ""
 
 msgid "Color"
@@ -2628,6 +2664,9 @@ msgstr ""
 msgid "Count plays on the server"
 msgstr ""
 
+msgid "Counting its songs…"
+msgstr ""
+
 msgid "Counting tracks…"
 msgstr ""
 
@@ -2650,6 +2689,9 @@ msgid "Coverflow"
 msgstr ""
 
 msgid "Covers in this playlist"
+msgstr ""
+
+msgid "Create"
 msgstr ""
 
 msgid "Create & Add"
@@ -2740,6 +2782,9 @@ msgid "DIED"
 msgstr ""
 
 msgid "DISBANDED"
+msgstr ""
+
+msgid "DJ mix"
 msgstr ""
 
 msgid "DSD converted to PCM"
@@ -2903,6 +2948,9 @@ msgstr ""
 
 msgid "Delete album from server?"
 msgstr "Delete album from server?"
+
+msgid "Delete collection?"
+msgstr ""
 
 msgid "Delete folder…"
 msgstr "Delete folder…"
@@ -3339,10 +3387,16 @@ msgstr ""
 msgid "Edit biography…"
 msgstr ""
 
+msgid "Edit collection"
+msgstr ""
+
 msgid "Edit cover"
 msgstr ""
 
 msgid "Edit cover…"
+msgstr ""
+
+msgid "Edit description"
 msgstr ""
 
 msgid "Edit folder"
@@ -3528,6 +3582,9 @@ msgstr ""
 msgid "Expand"
 msgstr ""
 
+msgid "Expandable list"
+msgstr ""
+
 msgid "Expander ratio"
 msgstr ""
 
@@ -3549,6 +3606,9 @@ msgstr ""
 msgid "Export at most 64 presets at once."
 msgstr ""
 
+msgid "Export collection"
+msgstr ""
+
 msgid "Export diagnostics"
 msgstr "Export diagnostics"
 
@@ -3565,6 +3625,9 @@ msgid "Export tags"
 msgstr ""
 
 msgid "Export tags…"
+msgstr ""
+
+msgid "Exporting the collection"
 msgstr ""
 
 msgid "Export…"
@@ -4175,7 +4238,7 @@ msgstr ""
 msgid "Group album versions"
 msgstr ""
 
-msgid "Group collections"
+msgid "Group box sets"
 msgstr ""
 
 msgid "Group my music by how it sounds"
@@ -4307,6 +4370,9 @@ msgstr ""
 msgid "Hide token"
 msgstr "Hide token"
 
+msgid "Hide tracks"
+msgstr ""
+
 msgid "Hide translation"
 msgstr ""
 
@@ -4367,8 +4433,8 @@ msgstr ""
 msgid "How many tracks should be added to the queue?"
 msgstr "How many tracks should be added to the queue?"
 
-msgid "How many tracks should be shuffled from the whole collection?"
-msgstr "How many tracks should be shuffled from the whole collection?"
+msgid "How many tracks should be shuffled from the whole list?"
+msgstr ""
 
 msgid "How much of a track has to be heard before the server counts it. Your own history keeps its rule."
 msgstr ""
@@ -5264,6 +5330,9 @@ msgstr ""
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr ""
 
+msgid "Lists your collections above your playlists, while those are in the sidebar."
+msgstr ""
+
 msgid "Lists your playlists, folders and sources in the sidebar. When off, a single Playlists entry opens them on their own page."
 msgstr ""
 
@@ -5996,6 +6065,9 @@ msgstr ""
 msgid "New artists"
 msgstr ""
 
+msgid "New collection"
+msgstr ""
+
 msgid "New conditions go into this group"
 msgstr ""
 
@@ -6122,6 +6194,9 @@ msgstr ""
 msgid "No classical compositions yet. Choose All compositions to see every work."
 msgstr ""
 
+msgid "No collections yet"
+msgstr ""
+
 msgid "No composer"
 msgstr "No composer"
 
@@ -6195,6 +6270,9 @@ msgid "No hardware format table is available for this route."
 msgstr ""
 
 msgid "No image found"
+msgstr ""
+
+msgid "No items yet. Add records, tracks and playlists from their menus."
 msgstr ""
 
 msgid "No label"
@@ -6356,6 +6434,9 @@ msgstr ""
 msgid "No track playing"
 msgstr ""
 
+msgid "No tracks"
+msgstr ""
+
 msgid "No tracks have been processed in this run yet."
 msgstr ""
 
@@ -6399,6 +6480,9 @@ msgid "None"
 msgstr ""
 
 msgid "None of these"
+msgstr ""
+
+msgid "None of these tracks is a file on this computer, so there is nothing to write. An XSPF or JSON file keeps them by name."
 msgstr ""
 
 msgid "Normalization"
@@ -6614,6 +6698,9 @@ msgstr ""
 msgid "Now playing: {}"
 msgstr ""
 
+msgid "Number of items"
+msgstr ""
+
 msgid "Number of tracks"
 msgstr ""
 
@@ -6794,9 +6881,6 @@ msgstr "Open SACD…"
 msgid "Open Wizard"
 msgstr ""
 
-msgid "Open a collection in the source and choose Add collection to library. Imported music appears in Albums and Tracks with its source."
-msgstr ""
-
 msgid "Open a folder…"
 msgstr ""
 
@@ -6804,6 +6888,9 @@ msgid "Open account page"
 msgstr ""
 
 msgid "Open album"
+msgstr ""
+
+msgid "Open an album or playlist in the source and choose Add to library. Imported music appears in Albums and Tracks with its source."
 msgstr ""
 
 msgid "Open appearance"
@@ -7290,6 +7377,9 @@ msgid "Play indicator animation"
 msgstr ""
 
 msgid "Play later"
+msgstr ""
+
+msgid "Play mix"
 msgstr ""
 
 msgid "Play next"
@@ -7906,6 +7996,9 @@ msgstr ""
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "Reading the selected tracks timed out. Please try again."
 
+msgid "Reading what is in it…"
+msgstr ""
+
 msgid "Reading {} of {} files"
 msgstr ""
 
@@ -7970,6 +8063,9 @@ msgid "Recently played playlists"
 msgstr ""
 
 msgid "Recently played playlists in the library"
+msgstr ""
+
+msgid "Recently updated"
 msgstr ""
 
 msgid "Recommend albums"
@@ -8119,6 +8215,9 @@ msgstr "Remove downloaded files…"
 msgid "Remove filter"
 msgstr ""
 
+msgid "Remove from collection"
+msgstr ""
+
 msgid "Remove from device"
 msgstr ""
 
@@ -8216,6 +8315,9 @@ msgid "Removed {} genre from blacklist"
 msgid_plural "Removed {} genres from blacklist"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "Removed “{}”"
+msgstr ""
 
 msgid "Remove…"
 msgstr ""
@@ -8914,6 +9016,9 @@ msgstr ""
 msgid "Select folders"
 msgstr ""
 
+msgid "Select items"
+msgstr ""
+
 msgid "Select one album or prepare a consistent album proposal before looking up this group."
 msgstr ""
 
@@ -9181,6 +9286,9 @@ msgstr ""
 msgid "Show token"
 msgstr "Show token"
 
+msgid "Show tracks"
+msgstr ""
+
 msgid "Show translation"
 msgstr ""
 
@@ -9415,6 +9523,9 @@ msgid "Song cycle"
 msgstr ""
 
 msgid "Songs"
+msgstr ""
+
+msgid "Songs in the mix"
 msgstr ""
 
 msgid "Songs that sound like early Portishead"
@@ -9901,6 +10012,9 @@ msgstr ""
 msgid "The address of a GNU FM server of your own, like https://gnufm.example.com."
 msgstr ""
 
+msgid "The address of this page is invalid."
+msgstr ""
+
 msgid "The address of your Koito server, like https://koito.example.com."
 msgstr ""
 
@@ -9946,31 +10060,13 @@ msgstr ""
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr ""
 
-msgid "The collection address is invalid."
-msgstr ""
-
-msgid "The collection changed while it was being read."
-msgstr ""
-
-msgid "The collection copy could not be opened."
-msgstr ""
-
-msgid "The collection copy could not be read."
-msgstr ""
-
-msgid "The collection copy was removed while it was being read."
-msgstr ""
-
-msgid "The collection could not be read."
+msgid "The collection could not be exported"
 msgstr ""
 
 msgid "The collection could not be read: {}"
 msgstr ""
 
 msgid "The collection could not be saved: {}"
-msgstr ""
-
-msgid "The collection keeps returning the same pages."
 msgstr ""
 
 msgid "The collections could not be read: {}"
@@ -9986,6 +10082,15 @@ msgid "The copy could not be put back: {}"
 msgstr ""
 
 msgid "The copy from before the update is at {}."
+msgstr ""
+
+msgid "The copy of this page could not be opened."
+msgstr ""
+
+msgid "The copy of this page could not be read."
+msgstr ""
+
+msgid "The copy of this page was removed while it was being read."
 msgstr ""
 
 msgid "The cover could not be saved. Please try again."
@@ -10679,6 +10784,9 @@ msgstr ""
 msgid "There are no tracks to choose from: no source with music is on, or none of those chosen here."
 msgstr ""
 
+msgid "There is a file called “{}” there already."
+msgstr ""
+
 msgid "There is no previous EQ to restore."
 msgstr "There is no previous EQ to restore."
 
@@ -10767,9 +10875,6 @@ msgid "This chapter format is not supported."
 msgstr ""
 
 msgid "This choice could not be kept: {}"
-msgstr ""
-
-msgid "This collection exceeds the current page limit."
 msgstr ""
 
 msgid "This column cannot be filtered."
@@ -10925,6 +11030,18 @@ msgstr ""
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr ""
 
+msgid "This page changed while it was being read."
+msgstr ""
+
+msgid "This page could not be read."
+msgstr ""
+
+msgid "This page is too long to load whole."
+msgstr ""
+
+msgid "This page keeps returning the same items."
+msgstr ""
+
 msgid "This permanently clears cached plugin data. Content may need to be downloaded again."
 msgstr "This permanently clears cached plugin data. Content may need to be downloaded again."
 
@@ -11009,6 +11126,9 @@ msgstr "This removes the plugin's saved account session and account-related data
 msgid "This replaces the plugin's saved settings. Review the affected settings before proceeding."
 msgstr "This replaces the plugin's saved settings. Review the affected settings before proceeding."
 
+msgid "This replaces the queue."
+msgstr ""
+
 msgid "This saved query catalog uses an unsupported version; I kept its original data."
 msgstr "This saved query catalog uses an unsupported version; I kept its original data."
 
@@ -11063,7 +11183,7 @@ msgstr ""
 msgid "This source cannot accept these tracks right now."
 msgstr "This source cannot accept these tracks right now."
 
-msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
+msgid "This source gives no permanent link to it, so it cannot be in a collection."
 msgstr ""
 
 msgid "This source owns the order."
@@ -14063,6 +14183,11 @@ msgid_plural "{} channels"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} collection"
+msgid_plural "{} collections"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} composer"
 msgid_plural "{} composers"
 msgstr[0] ""
@@ -14212,6 +14337,11 @@ msgstr[1] ""
 msgid "{} files"
 msgstr ""
 
+msgid "{} filter"
+msgid_plural "{} filters"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} folder"
 msgid_plural "{} folders"
 msgstr[0] ""
@@ -14307,6 +14437,16 @@ msgid_plural "{} items"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} item added"
+msgid_plural "{} items added"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} item could not be read"
+msgid_plural "{} items could not be read"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
 msgstr[0] ""
@@ -14314,6 +14454,11 @@ msgstr[1] ""
 
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} item removed"
+msgid_plural "{} items removed"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -14556,6 +14701,11 @@ msgid_plural "{} songs added"
 msgstr[0] "{} song added"
 msgstr[1] "{} songs added"
 
+msgid "{} song to choose from"
+msgid_plural "{} songs to choose from"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} star"
 msgid_plural "{} stars"
 msgstr[0] ""
@@ -14669,6 +14819,11 @@ msgid_plural "{} values changed"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} was already there"
+msgid_plural "{} were already there"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} was not allowed in time; connect again"
 msgstr ""
 
@@ -14680,6 +14835,11 @@ msgstr ""
 
 msgid "{} week"
 msgid_plural "{} weeks"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} will not be added: its source gives no permanent link to it"
+msgid_plural "{} will not be added: their sources give no permanent link to them"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -14757,6 +14917,9 @@ msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a 
 msgstr "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
 
 msgid "“{}” saved"
+msgstr ""
+
+msgid "“{}” will be deleted. Your music stays as it is."
 msgstr ""
 
 msgid "“{}” won't show up in {} again"

@@ -46,6 +46,7 @@ chilpa-qt-blacklist.workspace = true
 chilpa-qt-queues.workspace = true
 chilpa-qt-smart-lists.workspace = true
 chilpa-qt-sonic.workspace = true
+chilpa-qt-mixtapes.workspace = true
 chilpa-qt-slop-lists.workspace = true
 chilpa-qt-folders.workspace = true
 chilpa-qt-gallery.workspace = true

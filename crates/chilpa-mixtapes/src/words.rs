@@ -9,7 +9,7 @@ use chilpa_i18n as i18n;
 pub fn store_error(error: &StoreError) -> String {
     match error {
         StoreError::NoName => i18n::t(i18n::mark("A collection needs a name.")),
-        StoreError::NoLastingReference => i18n::t(i18n::mark("This source does not keep a lasting address for it, so it cannot be in a collection.")),
+        StoreError::NoLastingReference => i18n::t(i18n::mark("This source gives no permanent link to it, so it cannot be in a collection.")),
         StoreError::Gone => i18n::t(i18n::mark("That collection is gone.")),
         StoreError::ItemGone => i18n::t(i18n::mark("That item is no longer in the collection.")),
         StoreError::Library(error) => i18n::t_args(i18n::mark("The collection could not be saved: {}"), &[&error.to_string()]),
@@ -18,6 +18,7 @@ pub fn store_error(error: &StoreError) -> String {
 
 pub fn unread(error: &rusqlite::Error) -> String { i18n::t_args(i18n::mark("The collection could not be read: {}"), &[&error.to_string()]) }
 pub(crate) fn unlisted(error: &rusqlite::Error) -> String { i18n::t_args(i18n::mark("The collections could not be read: {}"), &[&error.to_string()]) }
+pub(crate) fn in_the_way(name: &str) -> String { i18n::t_args(i18n::mark("There is a file called “{}” there already."), &[name]) }
 pub fn no_library() -> String { i18n::t(i18n::mark("the library is not open")) }
 pub fn not_understood() -> String { i18n::t(i18n::mark("That could not be done with this collection.")) }
 pub(crate) fn not_opened_now() -> String { i18n::t(i18n::mark("It cannot be opened now.")) }

@@ -65,7 +65,8 @@ QtObject {
         return JSON.stringify({ words: placed, hidden: 1 })
     }
     function play(picked, shuffled) { asked.push("play:" + picked + ":" + shuffled); return true }
-    function menu(kind, ids) { return "[]" }
+    property string submenu: "[]"
+    function menu(kind, ids) { return submenu }
     function call(act, kind, ids) { asked.push("call:" + act) }
     function edit(kind, ids, focus) { editRequested(kind, ids, focus) }
     function editor(kind, ids, rev) { return JSON.stringify(editorDoc) }

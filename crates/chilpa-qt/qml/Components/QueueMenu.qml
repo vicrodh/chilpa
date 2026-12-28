@@ -19,7 +19,9 @@ CascadingMenu {
     property int offlinePlaylistId: 0
     property int groupRow: -1
     property string activeLabel
-    // A screen's own entries after the shared ones, answered by extraChosen.
+    // A screen's own entries, answered by extraChosen: right after those that
+    // queue, and after all of the shared ones.
+    property var beside: []
     property var extras: []
 
     signal remove()
@@ -41,7 +43,7 @@ CascadingMenu {
 
     function showAt(left, top) {
         const icons = {queue: Lucide.listEnd, next: Lucide.listStart, later: Lucide.listPlus}
-        entries = JSON.parse(collectionAction ? QueueActivity.collectionMenu() : model.menuJson(-1)).map(entry => Object.assign({}, entry, {glyph: icons[entry.act] || "", family: Lucide.font})).concat(canRemove ? [
+        entries = JSON.parse(collectionAction ? QueueActivity.collectionMenu() : model.menuJson(-1)).map(entry => Object.assign({}, entry, {glyph: icons[entry.act] || "", family: Lucide.font})).concat(groupRow < 0 ? beside : [], canRemove ? [
             { separator: true },
             { text: I18n.tr("Delete playlist", I18n.rev), act: "remove" }
         ] : []).concat(canExport && groupRow < 0 ? [{ separator: true }, { text: I18n.tr("Export…", I18n.rev), act: "export" }, { text: I18n.tr("Export plain data…", I18n.rev), act: "exportPlain" }] : [])

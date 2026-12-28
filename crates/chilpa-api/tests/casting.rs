@@ -386,6 +386,24 @@ fn a_press_with_nowhere_to_go_at_a_receiver_does_not_cancel_a_collection() {
     });
 }
 
+/// On this computer a Next does nothing once it is stopped, and at a receiver
+/// it does not turn a stop into an end.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_next_after_a_stop_at_a_receiver_starts_nothing() {
+    collections::isolated("a_next_after_a_stop_at_a_receiver_starts_nothing", true, |mut world| {
+        let renderer = Renderer::new();
+        let loads = || renderer.state.lock().unwrap().loads;
+        world.api.cast_connect_device(renderer.device.clone());
+        paused_at_the_first(&mut world);
+        wait(&mut world.api, |now| now.playing && now.title == "one" && renderer.state.lock().unwrap().playing_polls > 0);
+        world.api.stop();
+        world.wait(0.3);
+        world.api.next_track();
+        arrives_in_silence(&mut world, loads);
+    });
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn a_queue_that_ran_out_at_a_receiver_goes_on_there() {

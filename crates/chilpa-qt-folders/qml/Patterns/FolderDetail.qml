@@ -88,7 +88,7 @@ Item {
             anchors.rightMargin: Metrics.gap16
             anchors.verticalCenter: parent.verticalCenter
             spacing: Metrics.gap8
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Group collections", I18n.rev); font.pointSize: Type.meta; color: Theme.color.textSecondary }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Group box sets", I18n.rev); font.pointSize: Type.meta; color: Theme.color.textSecondary }
             Toggle {
                 anchors.verticalCenter: parent.verticalCenter
                 checked: detail.collections

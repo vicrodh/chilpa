@@ -158,7 +158,7 @@ msgid "A click on a record opens"
 msgstr "Um clique em um disco abre"
 
 msgid "A collection needs a name."
-msgstr ""
+msgstr "A coleção precisa de um nome."
 
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr ""
@@ -429,6 +429,12 @@ msgstr "Adicionar um perfil de armazenamento"
 msgid "Add a tag"
 msgstr "Adicionar uma tag"
 
+msgid "Add again"
+msgstr "Adicionar novamente"
+
+msgid "Add all to collection…"
+msgstr "Adicionar tudo a uma coleção…"
+
 msgid "Add all to playlist…"
 msgstr "Adicionar tudo à playlist…"
 
@@ -480,6 +486,12 @@ msgstr "Adicionar armazenamento"
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "Adicione as pastas onde está a sua música. O Chilpa lê as tags e as capas e monta a sua biblioteca a partir delas."
 
+msgid "Add to collection"
+msgstr "Adicionar a uma coleção"
+
+msgid "Add to collection…"
+msgstr "Adicionar a uma coleção…"
+
 msgid "Add to favorites"
 msgstr "Adicionar aos favoritos"
 
@@ -515,6 +527,9 @@ msgstr "Adicionadas nos últimos 30 dias"
 
 msgid "Added in the last 30 days: d, w, m or y"
 msgstr "Adicionados nos últimos 30 dias: d, w, m ou y"
+
+msgid "Added to “{}”"
+msgstr "Adicionado a “{}”"
 
 msgid "Added {}"
 msgstr "Adicionado {}"
@@ -664,6 +679,9 @@ msgstr "Os álbuns de um servidor não podem ser unidos aqui."
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "Álbuns tirados da biblioteca. Os arquivos não foram mexidos; qualquer um pode voltar."
 
+msgid "Albums, tracks and playlists from any source, in your own order."
+msgstr "Álbuns, faixas e playlists de qualquer fonte, na ordem que você quiser."
+
 msgid "All"
 msgstr "Todos"
 
@@ -787,8 +805,14 @@ msgstr "Domínios de rede permitidos, separados por vírgulas"
 msgid "Alphabetical"
 msgstr "Alfabético"
 
+msgid "Already added"
+msgstr "Já adicionado"
+
 msgid "Already in"
 msgstr "Já está em"
+
+msgid "Already in “{}”"
+msgstr "Já está em “{}”"
 
 msgid "Already used by {}"
 msgstr "Já usado por {}"
@@ -2034,6 +2058,9 @@ msgstr ""
 msgid "Choose between 1 and 50,000 Library tracks."
 msgstr "Escolha entre 1 e 50.000 faixas da biblioteca."
 
+msgid "Choose cover…"
+msgstr "Escolher capa…"
+
 msgid "Choose download folder"
 msgstr "Escolher pasta de download"
 
@@ -2295,8 +2322,17 @@ msgstr "Recolher tudo"
 msgid "Collapse sidebar"
 msgstr "Recolher barra lateral"
 
+msgid "Collection"
+msgstr "Coleção"
+
+msgid "Collection exported"
+msgstr "Coleção exportada"
+
 msgid "Collections"
-msgstr ""
+msgstr "Coleções"
+
+msgid "Collections in the sidebar"
+msgstr "Coleções na barra lateral"
 
 msgid "Color"
 msgstr "Cor"
@@ -2628,6 +2664,9 @@ msgstr ""
 msgid "Count plays on the server"
 msgstr "Contar as reproduções no servidor"
 
+msgid "Counting its songs…"
+msgstr "Contando as músicas…"
+
 msgid "Counting tracks…"
 msgstr "Contando faixas…"
 
@@ -2651,6 +2690,9 @@ msgstr "Coverflow"
 
 msgid "Covers in this playlist"
 msgstr "Capas desta playlist"
+
+msgid "Create"
+msgstr "Criar"
 
 msgid "Create & Add"
 msgstr "Criar e adicionar"
@@ -2741,6 +2783,9 @@ msgstr "FALECIMENTO"
 
 msgid "DISBANDED"
 msgstr "DISSOLUÇÃO"
+
+msgid "DJ mix"
+msgstr "Mix de DJ"
 
 msgid "DSD converted to PCM"
 msgstr "DSD convertido em PCM"
@@ -2903,6 +2948,9 @@ msgstr "Excluir"
 
 msgid "Delete album from server?"
 msgstr "Excluir álbum do servidor?"
+
+msgid "Delete collection?"
+msgstr "Excluir coleção?"
 
 msgid "Delete folder…"
 msgstr "Excluir pasta…"
@@ -3339,11 +3387,17 @@ msgstr "Editar como texto"
 msgid "Edit biography…"
 msgstr "Editar biografia…"
 
+msgid "Edit collection"
+msgstr "Editar coleção"
+
 msgid "Edit cover"
 msgstr "Editar capa"
 
 msgid "Edit cover…"
 msgstr "Editar capa…"
+
+msgid "Edit description"
+msgstr "Editar descrição"
 
 msgid "Edit folder"
 msgstr "Editar pasta"
@@ -3528,6 +3582,9 @@ msgstr "Sair da visualização imersiva"
 msgid "Expand"
 msgstr "Expandir"
 
+msgid "Expandable list"
+msgstr "Lista expansível"
+
 msgid "Expander ratio"
 msgstr ""
 
@@ -3549,6 +3606,9 @@ msgstr "Exportar"
 msgid "Export at most 64 presets at once."
 msgstr ""
 
+msgid "Export collection"
+msgstr "Exportar coleção"
+
 msgid "Export diagnostics"
 msgstr "Exportar diagnóstico"
 
@@ -3566,6 +3626,9 @@ msgstr "Exportar tags"
 
 msgid "Export tags…"
 msgstr "Exportar tags…"
+
+msgid "Exporting the collection"
+msgstr "Exportando a coleção"
 
 msgid "Export…"
 msgstr "Exportar…"
@@ -4175,8 +4238,8 @@ msgstr "Grupo"
 msgid "Group album versions"
 msgstr "Agrupar versões do álbum"
 
-msgid "Group collections"
-msgstr "Agrupar coleções"
+msgid "Group box sets"
+msgstr "Agrupar boxes"
 
 msgid "Group my music by how it sounds"
 msgstr ""
@@ -4307,6 +4370,9 @@ msgstr "Ocultar este painel"
 msgid "Hide token"
 msgstr "Ocultar token"
 
+msgid "Hide tracks"
+msgstr "Ocultar faixas"
+
 msgid "Hide translation"
 msgstr "Ocultar tradução"
 
@@ -4367,8 +4433,8 @@ msgstr "Quantidade"
 msgid "How many tracks should be added to the queue?"
 msgstr ""
 
-msgid "How many tracks should be shuffled from the whole collection?"
-msgstr ""
+msgid "How many tracks should be shuffled from the whole list?"
+msgstr "Quantas faixas devem ser sorteadas de toda a lista?"
 
 msgid "How much of a track has to be heard before the server counts it. Your own history keeps its rule."
 msgstr "Quanto de uma faixa precisa ser ouvido antes que o servidor a conte. Seu histórico mantém a própria regra."
@@ -4817,10 +4883,10 @@ msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr "Também procura as imagens que faltam de artistas, compositores e músicos."
 
 msgid "It cannot be opened now."
-msgstr ""
+msgstr "Não é possível abrir agora."
 
 msgid "It cannot be played now."
-msgstr ""
+msgstr "Não é possível reproduzir agora."
 
 msgid "It does not answer now; try again when it is back"
 msgstr "Não responde agora; tente de novo quando voltar"
@@ -4829,7 +4895,7 @@ msgid "It downloads its models. The plugin does not say how large they are."
 msgstr ""
 
 msgid "It is no longer in the library."
-msgstr ""
+msgstr "Não está mais na biblioteca."
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "Ela não é lida, e ao salvar fica de fora. Tire-a e escolha a pasta que tem suas músicas."
@@ -4899,7 +4965,7 @@ msgid "Its songs, albums and playlists are leaving your library. This can take a
 msgstr "As músicas, álbuns e playlists dele estão saindo da sua biblioteca. Isso pode levar um momento; enquanto isso, você pode continuar usando o Chilpa."
 
 msgid "Its source is turned off."
-msgstr ""
+msgstr "A fonte está desativada."
 
 msgid "Its subgenres are hidden too: {}."
 msgstr "Seus subgêneros também ficam ocultos: {}."
@@ -5263,6 +5329,9 @@ msgstr ""
 
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "As listas e a reprodução usam as tags de cada arquivo. Desligado, o Chilpa continua lendo os arquivos auxiliares já gravados."
+
+msgid "Lists your collections above your playlists, while those are in the sidebar."
+msgstr "Lista suas coleções acima das playlists, enquanto estas estiverem na barra lateral."
 
 msgid "Lists your playlists, folders and sources in the sidebar. When off, a single Playlists entry opens them on their own page."
 msgstr "Mostra suas playlists, pastas e fontes na barra lateral. Quando desativado, um único item Playlists as abre em uma página própria."
@@ -5996,6 +6065,9 @@ msgstr "As novas execuções de análise aparecerão aqui. Os resultados salvos 
 msgid "New artists"
 msgstr "Artistas novos"
 
+msgid "New collection"
+msgstr "Nova coleção"
+
 msgid "New conditions go into this group"
 msgstr "Novas condições entram neste grupo"
 
@@ -6122,6 +6194,9 @@ msgstr "Ainda não há compositores clássicos. Escolha Todos os compositores pa
 msgid "No classical compositions yet. Choose All compositions to see every work."
 msgstr "Ainda não há composições clássicas. Escolha Todas as composições para ver todas as obras."
 
+msgid "No collections yet"
+msgstr "Ainda não há coleções"
+
 msgid "No composer"
 msgstr "Sem compositor"
 
@@ -6196,6 +6271,9 @@ msgstr "Não há tabela de formatos do hardware disponível para este caminho."
 
 msgid "No image found"
 msgstr "Nenhuma imagem encontrada"
+
+msgid "No items yet. Add records, tracks and playlists from their menus."
+msgstr "Ainda não há itens. Adicione discos, faixas e playlists pelos menus deles."
 
 msgid "No label"
 msgstr "Sem gravadora"
@@ -6356,6 +6434,9 @@ msgstr "Nenhuma faixa atende a esta regra sozinha: {}"
 msgid "No track playing"
 msgstr "Nenhuma faixa em reprodução"
 
+msgid "No tracks"
+msgstr "Sem faixas"
+
 msgid "No tracks have been processed in this run yet."
 msgstr "Nenhuma faixa foi processada nesta execução ainda."
 
@@ -6400,6 +6481,9 @@ msgstr "Nenhum"
 
 msgid "None of these"
 msgstr "Nenhuma destas"
+
+msgid "None of these tracks is a file on this computer, so there is nothing to write. An XSPF or JSON file keeps them by name."
+msgstr "Nenhuma destas faixas é um arquivo deste computador, então não há nada para gravar. Um arquivo XSPF ou JSON as mantém pelo nome."
 
 msgid "Normalization"
 msgstr "Normalização"
@@ -6543,7 +6627,7 @@ msgid "Nothing in these days."
 msgstr "Nada nestes dias."
 
 msgid "Nothing in this collection can be played now."
-msgstr ""
+msgstr "Nada nesta coleção pode ser reproduzido agora."
 
 msgid "Nothing in this period."
 msgstr "Nada neste período."
@@ -6613,6 +6697,9 @@ msgstr "Tocando agora"
 
 msgid "Now playing: {}"
 msgstr "Tocando agora: {}"
+
+msgid "Number of items"
+msgstr "Número de itens"
 
 msgid "Number of tracks"
 msgstr "Número de faixas"
@@ -6794,9 +6881,6 @@ msgstr "Abrir SACD…"
 msgid "Open Wizard"
 msgstr "Abrir assistente"
 
-msgid "Open a collection in the source and choose Add collection to library. Imported music appears in Albums and Tracks with its source."
-msgstr "Abra uma coleção na fonte e escolha Adicionar coleção à biblioteca. A música importada aparece em Álbuns e Faixas com a sua fonte."
-
 msgid "Open a folder…"
 msgstr "Abrir uma pasta…"
 
@@ -6805,6 +6889,9 @@ msgstr "Abrir a página da conta"
 
 msgid "Open album"
 msgstr "Abrir álbum"
+
+msgid "Open an album or playlist in the source and choose Add to library. Imported music appears in Albums and Tracks with its source."
+msgstr "Abra um álbum ou uma playlist na fonte e escolha Adicionar à biblioteca. A música importada aparece em Álbuns e Faixas com a sua fonte."
 
 msgid "Open appearance"
 msgstr "Abrir aparência"
@@ -7291,6 +7378,9 @@ msgstr "Animação do indicador de reprodução"
 
 msgid "Play later"
 msgstr "Reproduzir depois"
+
+msgid "Play mix"
+msgstr "Tocar mix"
 
 msgid "Play next"
 msgstr "Reproduzir a seguir"
@@ -7906,6 +7996,9 @@ msgstr "Lendo o player…"
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "A leitura das faixas selecionadas expirou. Tente novamente."
 
+msgid "Reading what is in it…"
+msgstr "Lendo o conteúdo…"
+
 msgid "Reading {} of {} files"
 msgstr "Lendo {} de {} arquivos"
 
@@ -7971,6 +8064,9 @@ msgstr "Playlists reproduzidas recentemente"
 
 msgid "Recently played playlists in the library"
 msgstr "Playlists reproduzidas recentemente na biblioteca"
+
+msgid "Recently updated"
+msgstr "Atualizadas recentemente"
 
 msgid "Recommend albums"
 msgstr "Recomendar álbuns"
@@ -8119,6 +8215,9 @@ msgstr "Remover arquivos baixados…"
 msgid "Remove filter"
 msgstr "Remover filtro"
 
+msgid "Remove from collection"
+msgstr "Remover da coleção"
+
 msgid "Remove from device"
 msgstr "Remover do dispositivo"
 
@@ -8216,6 +8315,9 @@ msgid "Removed {} genre from blacklist"
 msgid_plural "Removed {} genres from blacklist"
 msgstr[0] "{} gênero removido da lista negra"
 msgstr[1] "{} gêneros removidos da lista negra"
+
+msgid "Removed “{}”"
+msgstr "Removido: “{}”"
 
 msgid "Remove…"
 msgstr "Remover…"
@@ -8914,6 +9016,9 @@ msgstr ""
 msgid "Select folders"
 msgstr "Selecionar pastas"
 
+msgid "Select items"
+msgstr "Selecionar itens"
+
 msgid "Select one album or prepare a consistent album proposal before looking up this group."
 msgstr ""
 
@@ -9181,6 +9286,9 @@ msgstr "Mostrar tempo ouvido"
 msgid "Show token"
 msgstr "Mostrar token"
 
+msgid "Show tracks"
+msgstr "Mostrar faixas"
+
 msgid "Show translation"
 msgstr "Mostrar tradução"
 
@@ -9416,6 +9524,9 @@ msgstr "Ciclo de canções"
 
 msgid "Songs"
 msgstr "Músicas"
+
+msgid "Songs in the mix"
+msgstr "Músicas no mix"
 
 msgid "Songs that sound like early Portishead"
 msgstr "Músicas que soam como o início do Portishead"
@@ -9812,10 +9923,10 @@ msgid "That change is not a playlist edit."
 msgstr ""
 
 msgid "That collection is gone."
-msgstr ""
+msgstr "Essa coleção não existe mais."
 
 msgid "That could not be done with this collection."
-msgstr ""
+msgstr "Não foi possível fazer isso com esta coleção."
 
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Esse arquivo não é uma imagem JPEG, PNG ou WebP"
@@ -9824,7 +9935,7 @@ msgid "That file is not a tags file."
 msgstr "Esse arquivo não é um arquivo de tags."
 
 msgid "That item is no longer in the collection."
-msgstr ""
+msgstr "Esse item não está mais na coleção."
 
 msgid "That saved query no longer exists."
 msgstr "Essa consulta salva não existe mais."
@@ -9901,6 +10012,9 @@ msgstr "O endereço mudou, então faça login de novo."
 msgid "The address of a GNU FM server of your own, like https://gnufm.example.com."
 msgstr "O endereço do seu próprio servidor GNU FM, como https://gnufm.example.com."
 
+msgid "The address of this page is invalid."
+msgstr "O endereço desta página é inválido."
+
 msgid "The address of your Koito server, like https://koito.example.com."
 msgstr "O endereço do seu servidor do Koito, como https://koito.example.com."
 
@@ -9908,7 +10022,7 @@ msgid "The address you open the server at in a browser, with its port, and the u
 msgstr "O endereço em que você abre o servidor num navegador, com a porta, e o usuário com que o Chilpa entra."
 
 msgid "The album of this track is not known."
-msgstr ""
+msgstr "O álbum desta faixa não é conhecido."
 
 msgid "The beets installer could not be downloaded. Try again."
 msgstr ""
@@ -9946,35 +10060,17 @@ msgstr "A verificação terminou, mas não foi possível restaurar o formato fí
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr "A verificação terminou, mas não foi possível restaurar a taxa de amostragem anterior."
 
-msgid "The collection address is invalid."
-msgstr "O endereço da coleção é inválido."
-
-msgid "The collection changed while it was being read."
-msgstr "A coleção mudou enquanto era lida."
-
-msgid "The collection copy could not be opened."
-msgstr "Não foi possível abrir a cópia da coleção."
-
-msgid "The collection copy could not be read."
-msgstr "Não foi possível ler a cópia da coleção."
-
-msgid "The collection copy was removed while it was being read."
-msgstr "A cópia da coleção foi removida enquanto era lida."
-
-msgid "The collection could not be read."
-msgstr "Não foi possível ler a coleção."
+msgid "The collection could not be exported"
+msgstr "Não foi possível exportar a coleção"
 
 msgid "The collection could not be read: {}"
-msgstr ""
+msgstr "Não foi possível ler a coleção: {}"
 
 msgid "The collection could not be saved: {}"
-msgstr ""
-
-msgid "The collection keeps returning the same pages."
-msgstr "A coleção continua devolvendo as mesmas páginas."
+msgstr "Não foi possível salvar a coleção: {}"
 
 msgid "The collections could not be read: {}"
-msgstr ""
+msgstr "Não foi possível ler as coleções: {}"
 
 msgid "The composers in your library on a timeline, the newest period first."
 msgstr "Os compositores da sua biblioteca em uma linha do tempo, o período mais recente primeiro."
@@ -9987,6 +10083,15 @@ msgstr "Não foi possível restaurar a cópia: {}"
 
 msgid "The copy from before the update is at {}."
 msgstr "A cópia de antes da atualização está em {}."
+
+msgid "The copy of this page could not be opened."
+msgstr "Não foi possível abrir a cópia desta página."
+
+msgid "The copy of this page could not be read."
+msgstr "Não foi possível ler a cópia desta página."
+
+msgid "The copy of this page was removed while it was being read."
+msgstr "A cópia desta página foi removida enquanto era lida."
 
 msgid "The cover could not be saved. Please try again."
 msgstr "Não foi possível salvar a capa. Tente novamente."
@@ -10679,6 +10784,9 @@ msgstr ""
 msgid "There are no tracks to choose from: no source with music is on, or none of those chosen here."
 msgstr "Não há faixas para escolher: nenhuma fonte com música está ativa, ou nenhuma das escolhidas aqui."
 
+msgid "There is a file called “{}” there already."
+msgstr "Já existe um arquivo chamado “{}” nesse local."
+
 msgid "There is no previous EQ to restore."
 msgstr "Não há EQ anterior para restaurar."
 
@@ -10768,9 +10876,6 @@ msgstr "Este formato de capítulos não é compatível."
 
 msgid "This choice could not be kept: {}"
 msgstr "Não foi possível salvar esta escolha: {}"
-
-msgid "This collection exceeds the current page limit."
-msgstr "Esta coleção excede o limite atual de páginas."
 
 msgid "This column cannot be filtered."
 msgstr "Esta coluna não pode ser filtrada."
@@ -10925,6 +11030,18 @@ msgstr ""
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "Esta saída recebe DSD convertido para PCM. Só uma placa em hw o recebe sem alteração; o que foi escolhido para a placa é mantido."
 
+msgid "This page changed while it was being read."
+msgstr "Esta página mudou enquanto era lida."
+
+msgid "This page could not be read."
+msgstr "Não foi possível ler esta página."
+
+msgid "This page is too long to load whole."
+msgstr "Esta página é longa demais para ser carregada por inteiro."
+
+msgid "This page keeps returning the same items."
+msgstr "Esta página continua devolvendo os mesmos itens."
+
 msgid "This permanently clears cached plugin data. Content may need to be downloaded again."
 msgstr "Isso apaga permanentemente os dados em cache do plugin. Pode ser necessário baixar o conteúdo novamente."
 
@@ -11009,6 +11126,9 @@ msgstr "Isso remove deste dispositivo a sessão salva do plugin e os dados relac
 msgid "This replaces the plugin's saved settings. Review the affected settings before proceeding."
 msgstr "Isso substitui as configurações salvas do plugin. Revise as configurações afetadas antes de continuar."
 
+msgid "This replaces the queue."
+msgstr "Isso substitui a fila."
+
 msgid "This saved query catalog uses an unsupported version; I kept its original data."
 msgstr "A versão do catálogo não é compatível; mantive os dados originais."
 
@@ -11063,8 +11183,8 @@ msgstr ""
 msgid "This source cannot accept these tracks right now."
 msgstr "Esta fonte não pode aceitar estas faixas agora."
 
-msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
-msgstr ""
+msgid "This source gives no permanent link to it, so it cannot be in a collection."
+msgstr "Esta fonte não oferece um link permanente para este item, por isso ele não pode estar em uma coleção."
 
 msgid "This source owns the order."
 msgstr "Esta fonte define a ordem."
@@ -14063,6 +14183,11 @@ msgid_plural "{} channels"
 msgstr[0] "{} canal"
 msgstr[1] "{} canais"
 
+msgid "{} collection"
+msgid_plural "{} collections"
+msgstr[0] "{} coleção"
+msgstr[1] "{} coleções"
+
 msgid "{} composer"
 msgid_plural "{} composers"
 msgstr[0] "{} compositor"
@@ -14212,6 +14337,11 @@ msgstr[1] "{} arquivos com tags divergentes"
 msgid "{} files"
 msgstr "{} arquivos"
 
+msgid "{} filter"
+msgid_plural "{} filters"
+msgstr[0] "{} filtro"
+msgstr[1] "{} filtros"
+
 msgid "{} folder"
 msgid_plural "{} folders"
 msgstr[0] "{} pasta"
@@ -14289,7 +14419,7 @@ msgid "{} is still syncing its library for the first time. Try again when it fin
 msgstr "{} ainda está sincronizando a biblioteca pela primeira vez. Tente de novo quando terminar."
 
 msgid "{} is turned off."
-msgstr ""
+msgstr "{} está desativado."
 
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
 msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"
@@ -14304,8 +14434,18 @@ msgstr "{} está usando {}. Feche esse programa e atualize a lista."
 
 msgid "{} item"
 msgid_plural "{} items"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} item"
+msgstr[1] "{} itens"
+
+msgid "{} item added"
+msgid_plural "{} items added"
+msgstr[0] "{} item adicionado"
+msgstr[1] "{} itens adicionados"
+
+msgid "{} item could not be read"
+msgid_plural "{} items could not be read"
+msgstr[0] "Não foi possível ler {} item"
+msgstr[1] "Não foi possível ler {} itens"
 
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
@@ -14316,6 +14456,11 @@ msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "{} item precisa de atenção antes que a reprodução bit-perfect funcione."
 msgstr[1] "{} itens precisam de atenção antes que a reprodução bit-perfect funcione."
+
+msgid "{} item removed"
+msgid_plural "{} items removed"
+msgstr[0] "{} item removido"
+msgstr[1] "{} itens removidos"
 
 msgid "{} kbps"
 msgstr "{} kbps"
@@ -14436,7 +14581,7 @@ msgid "{} of {} found"
 msgstr "Encontradas: {} de {}"
 
 msgid "{} of {} items could not be opened: {}"
-msgstr ""
+msgstr "Não foi possível abrir {} de {} itens: {}"
 
 msgid "{} of {} tracks match this release"
 msgstr "{} de {} faixas correspondem a este lançamento"
@@ -14556,6 +14701,11 @@ msgid_plural "{} songs added"
 msgstr[0] "{} música adicionada"
 msgstr[1] "{} músicas adicionadas"
 
+msgid "{} song to choose from"
+msgid_plural "{} songs to choose from"
+msgstr[0] "{} música para escolher"
+msgstr[1] "{} músicas para escolher"
+
 msgid "{} star"
 msgid_plural "{} stars"
 msgstr[0] "{} estrela"
@@ -14669,6 +14819,11 @@ msgid_plural "{} values changed"
 msgstr[0] "{} valor alterado"
 msgstr[1] "{} valores alterados"
 
+msgid "{} was already there"
+msgid_plural "{} were already there"
+msgstr[0] "{} já estava lá"
+msgstr[1] "{} já estavam lá"
+
 msgid "{} was not allowed in time; connect again"
 msgstr "{} não foi autorizado a tempo; conecte novamente"
 
@@ -14682,6 +14837,11 @@ msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{} semana"
 msgstr[1] "{} semanas"
+
+msgid "{} will not be added: its source gives no permanent link to it"
+msgid_plural "{} will not be added: their sources give no permanent link to them"
+msgstr[0] "{} não será adicionado: a fonte não oferece um link permanente"
+msgstr[1] "{} não serão adicionados: as fontes não oferecem um link permanente"
 
 msgid "{} work"
 msgid_plural "{} works"
@@ -14758,6 +14918,9 @@ msgstr "“{}” só aceita faixas de {}. Para misturar fontes, salve as faixas 
 
 msgid "“{}” saved"
 msgstr "“{}” salva"
+
+msgid "“{}” will be deleted. Your music stays as it is."
+msgstr "“{}” será excluída. Sua música continua como está."
 
 msgid "“{}” won't show up in {} again"
 msgstr ""

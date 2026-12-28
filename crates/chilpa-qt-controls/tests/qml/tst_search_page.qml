@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.controls
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Screens"
 
@@ -197,6 +198,15 @@ TestCase {
         compare(page.search.actedSongs, {keys: ["track:1", "track:3"], act: "queue", label: "Search"})
         findChild(bar, "searchChosenPlaylist").clicked()
         compare(page.search.pickedSongs, ["track:1", "track:3"])
+        const collect = findChild(bar, "searchChosenCollect"), narrow = bar.width
+        verify(!collect.visible, "there are no collections")
+        Mixtapes.reset()
+        Prefs.collectionsOn = true
+        tryVerify(() => collect.visible && bar.width > narrow)
+        compare(collect.tip, "Add to collection…")
+        collect.clicked()
+        Prefs.collectionsOn = false
+        compare(Mixtapes.noted, ["offer:track:1,track:3"])
         keyClick(Qt.Key_A, Qt.ControlModifier)
         compare(chosen.keys.length, 8, "every song shown")
         keyClick(Qt.Key_Escape)

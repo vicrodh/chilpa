@@ -8,6 +8,7 @@ import app.chilpa.playlists
 import app.chilpa.smart.lists
 import app.chilpa.offline
 import app.chilpa.devices
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 
 Item {
@@ -59,6 +60,7 @@ Item {
             // A streaming service's playlist has no files to copy.
             {text: I18n.tr("Sync to device…", I18n.rev), action: "sync", enabled: value.local === true || value.server === true},
             {text: I18n.tr("Hide from sidebar", I18n.rev), action: "hide"}]
+        if (!folder && Prefs.collectionsOn) entries.splice(4, 0, {text: I18n.tr("Add to collection…", I18n.rev), action: "collect", glyph: Icons.stack2})
         if (!folder && value.local) entries.push(
             {text: I18n.tr("Edit playlist", I18n.rev), action: "edit"},
             {text: I18n.tr("Delete…", I18n.rev), action: "deletePlaylist"})
@@ -137,6 +139,7 @@ Item {
             case "play": Playlists.play(row.playlistId, false); break
             case "shuffle": Playlists.play(row.playlistId, true); break
             case "queue": Playlists.queue(row.playlistId); break
+            case "collect": Mixtapes.ask("playlist", JSON.stringify([row.playlistId])); break
             case "sync": if (DeviceSync.usePlaylist(row.playlistId)) Navigation.go("deviceSync", 0); break
             case "deletePlaylist":
                 deletion.targetId = row.playlistId

@@ -178,7 +178,11 @@ impl Chilpa {
         match next {
             Some(index) => self.cast_load(index, 0.0, natural && self.casting.held.is_some()),
             // The end of the queue, as on this computer (`finish_queue`).
-            None => { self.cast_stop(); self.finish_queue(); }
+            None => {
+                let stopped = !natural && !self.now.playing && !self.rows.ran_out;
+                self.cast_stop();
+                if stopped { self.finish_stopped_queue(); } else { self.finish_queue(); }
+            }
         }
     }
     pub(crate) fn cast_previous(&mut self) {

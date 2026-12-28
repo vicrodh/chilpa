@@ -45,6 +45,10 @@ Popup {
     // there is no way into its screen.
     property bool importing: false
     onAboutToShow: importing = PlaylistImport.available()
+    // How far down the window goes, and what of that is not the list's. Six
+    // rows of each of three lists do not fit in a small one.
+    readonly property real below: visible && parent?.Window.window && Prefs.collectionsInSidebar ? parent.Window.height - parent.mapToItem(null, 0, y).y - Metrics.gap8 : Infinity // derived: down to a margin from its edge
+    readonly property real rest: padding * 2 + 1 + (Metrics.gap6 + Metrics.navItemHeight) * (importing ? 2 : 1) + Metrics.gap6 // derived: the padding, the line and the rows under it
 
     background: Rectangle {
         radius: Metrics.radiusMenu
@@ -59,8 +63,8 @@ Popup {
             id: lists
             width: parent.width
             // As tall as its rows, six at most, as QBZ's (HeaderBar.qml:741).
-            height: Metrics.button24 + Metrics.playlistFilter + Metrics.gap6 * 2 + Metrics.playlistRowHeight * Math.max(1, Math.min(6, rows.length)) + smartHeight // derived: the head, the filter, the smart playlists and up to six rows
-            smartRoom: Infinity
+            height: Math.min(flyout.below - flyout.rest, Metrics.button24 + Metrics.playlistFilter + Metrics.gap6 * 2 + Metrics.playlistRowHeight * Math.max(1, Math.min(6, rows.length)) + smartHeight) // derived: the head, the filter, the smart playlists and up to six rows
+            smartRoom: flyout.below - flyout.rest
             collapsible: false
             onPlaylistOpened: flyout.close()
         }

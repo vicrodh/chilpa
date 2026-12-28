@@ -12,7 +12,7 @@ pub(crate) mod moving;
 pub(crate) use made::{let_go, with_covers_of};
 pub use chilpa_cover_maker as cover_maker;
 pub use chilpa_kept_art::{finished as finish_cover, Subject as CoverSubject};
-pub(crate) use chilpa_kept_art::{keep, suggested_name};
+pub(crate) use chilpa_kept_art::{held, keep, suggested_name};
 pub use made::{cover_palettes, CoverOf};
 
 use std::path::{Path, PathBuf};
@@ -64,7 +64,7 @@ impl crate::Chilpa {
     /// Gives a record the image picked, or with `None` takes the chosen one
     /// away. Says whether it changed; why not goes to the toast.
     pub fn choose_album_art(&mut self, album_id: i64, picked: Option<&Path>) -> bool {
-        let files = chilpa_kept_art::held();
+        let files = held();
         let path = match picked.map(|p| keep(p, &folder())).transpose() {
             Ok(path) => path,
             Err(why) => {
@@ -119,7 +119,7 @@ impl crate::Chilpa {
 
     /// Gives an artist the image picked, or with `None` takes it away.
     pub fn choose_artist_art(&mut self, name: &str, picked: Option<&Path>) -> bool {
-        let files = chilpa_kept_art::held();
+        let files = held();
         let path = match picked.map(|p| keep(p, &folder())).transpose() {
             Ok(path) => path,
             Err(why) => {

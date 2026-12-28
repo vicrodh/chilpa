@@ -15,6 +15,9 @@ use chilpa_library::{BrowseTrack, Library, StoredAlbum, StoredPlaylist};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+mod covers;
+pub use covers::covers;
+
 /// How many covers a collection without one of its own is drawn with.
 const MOSAIC: usize = 4;
 
@@ -101,23 +104,15 @@ fn read(lib: &Library, id: i64, sources: &dyn Sources) -> rusqlite::Result<Optio
     let _snapshot = refs::snapshot(lib)?;
     let Some(mixtape) = store::get(lib, id)? else { return Ok(None) };
     let items = store::items(lib, id)?;
-    let states = items.iter().map(|item| state(lib, &item.item, sources)).collect::<rusqlite::Result<Vec<_>>>()?;
-    let shelf = Shelf::of(lib, &items, &states)?;
+    let states = items.iter().map(|item| State::of(lib, &item.item, sources)).collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut shelf = Shelf::default();
+    shelf.add(lib, &items, &states)?;
     let mut origins = HashMap::new();
     let mut rows = Vec::with_capacity(items.len());
     let (mut covers, mut tracks) = (Vec::new(), Some(0));
     for (item, state) in items.iter().zip(&states) {
         let target = &item.item.target;
-        let now = match (&state.missing, state.row) {
-            // What a source had before it was turned off is what was kept.
-            (Some(Why::Off), _) => None,
-            _ if target.origin == Origin::Plugin => sources.now(target),
-            _ => None,
-        };
-        let now = match (now, state.row) {
-            (None, Some(row)) => shelf.now(lib, target, row)?,
-            (now, _) => now,
-        };
+        let now = shelf.seen(lib, target, state, sources)?;
         let key = source_key(target);
         if !origins.contains_key(&key) { origins.insert(key.clone(), origin(lib, &item.item, sources)?); }
         let row = row(item, now, &state.missing, &key, &origins[&key]);
@@ -141,20 +136,30 @@ struct State {
     row: Option<i64>,
 }
 
-fn state(lib: &Library, item: &NewItem, sources: &dyn Sources) -> rusqlite::Result<State> {
-    let missing = match refs::find(lib, item)? {
-        Found::Tracks(_) => None,
-        Found::Missing(why) => Some(why),
-        Found::Ask(target) => (target.origin == Origin::Plugin && sources.is_off(&target.instance)).then_some(Why::Off),
-    };
-    if missing == Some(Why::Off) { return Ok(State { missing, row: None }); }
-    let row = refs::row_now(lib, item)?;
-    let gone = item.target.kind == Kind::Smart && row.is_none();
-    Ok(State { missing: if gone { Some(Why::Gone) } else { missing }, row })
+impl State {
+    /// Whether its source is off, and its row while it is not. Nothing else
+    /// that is missing is looked for, which takes longer.
+    fn seen(lib: &Library, item: &NewItem, sources: &dyn Sources) -> rusqlite::Result<Self> {
+        if is_off(lib, &item.target, sources)? { return Ok(Self { missing: Some(Why::Off), row: None }); }
+        Ok(Self { missing: None, row: refs::row_now(lib, item)? })
+    }
+
+    fn of(lib: &Library, item: &NewItem, sources: &dyn Sources) -> rusqlite::Result<Self> {
+        let mut state = Self::seen(lib, item, sources)?;
+        if state.missing.is_none() {
+            state.missing = match refs::find_on(lib, item)? {
+                Found::Tracks(_) => None,
+                Found::Missing(why) => Some(why),
+                Found::Ask(target) => (target.kind == Kind::Smart && state.row.is_none()).then_some(Why::Gone),
+            };
+        }
+        Ok(state)
+    }
 }
 
 /// The rows of the library that a page shows, read in a few statements
 /// however many they are.
+#[derive(Default)]
 struct Shelf {
     tracks: HashMap<i64, BrowseTrack>,
     albums: HashMap<i64, StoredAlbum>,
@@ -164,17 +169,31 @@ struct Shelf {
 }
 
 impl Shelf {
-    fn of(lib: &Library, items: &[Item], states: &[State]) -> rusqlite::Result<Self> {
+    fn add(&mut self, lib: &Library, items: &[Item], states: &[State]) -> rusqlite::Result<()> {
         let rows = |kind: Kind| -> Vec<i64> {
             items.iter().zip(states).filter(|(item, _)| item.item.target.kind == kind).filter_map(|(_, state)| state.row).collect()
         };
-        let mut shelf = Self { tracks: HashMap::new(), albums: HashMap::new(), sizes: HashMap::new(), playlists: HashMap::new() };
-        for ids in rows(Kind::Track).chunks(500) { shelf.tracks.extend(lib.tracks_by_ids(ids)?.into_iter().map(|track| (track.id, track))); }
+        for ids in rows(Kind::Track).chunks(500) { self.tracks.extend(lib.tracks_by_ids(ids)?.into_iter().map(|track| (track.id, track))); }
         let albums = rows(Kind::Album);
-        for ids in albums.chunks(500) { shelf.albums.extend(lib.albums_by_ids(ids)?.into_iter().map(|(album, _)| (album.id, album))); }
-        shelf.sizes = lib.album_sizes_of(&albums)?;
-        if !rows(Kind::Playlist).is_empty() { shelf.playlists = lib.playlists()?.into_iter().map(|list| (list.id, list)).collect(); }
-        Ok(shelf)
+        for ids in albums.chunks(500) { self.albums.extend(lib.albums_by_ids(ids)?.into_iter().map(|(album, _)| (album.id, album))); }
+        self.sizes.extend(lib.album_sizes_of(&albums)?);
+        // All of them come together, and once.
+        if self.playlists.is_empty() && !rows(Kind::Playlist).is_empty() {
+            self.playlists = lib.playlists()?.into_iter().map(|list| (list.id, list)).collect();
+        }
+        Ok(())
+    }
+
+    /// What an item shows today: what its plugin showed of it, or its row of
+    /// the library. `None` for one that is shown as it was kept.
+    fn seen(&self, lib: &Library, target: &ItemRef, state: &State, sources: &dyn Sources) -> rusqlite::Result<Option<Now>> {
+        // What a source had before it was turned off is what was kept.
+        if state.missing == Some(Why::Off) { return Ok(None); }
+        let now = if target.origin == Origin::Plugin { sources.now(target) } else { None };
+        match (now, state.row) {
+            (None, Some(row)) => self.now(lib, target, row),
+            (now, _) => Ok(now),
+        }
     }
 
     fn now(&self, lib: &Library, target: &ItemRef, row: i64) -> rusqlite::Result<Option<Now>> {
@@ -233,6 +252,9 @@ fn origin(lib: &Library, item: &NewItem, sources: &dyn Sources) -> rusqlite::Res
     Ok((if name.is_empty() { item.source_name.clone() } else { name }, icon))
 }
 
+/// The cover of an item that shows this. An empty one is no cover.
+fn cover<'i>(item: &'i NewItem, now: &'i Now) -> &'i str { now.cover.as_ref().unwrap_or(&item.cover) }
+
 fn row(Item { id, item, .. }: &Item, now: Option<Now>, missing: &Option<Why>, source: &str, (name, icon): &(String, String)) -> Value {
     let refused = now.as_ref().is_some_and(|now| now.refused);
     let now = now.unwrap_or_else(|| Now { title: item.title.clone(), artist: item.artist.clone(), ..Now::default() });
@@ -242,7 +264,7 @@ fn row(Item { id, item, .. }: &Item, now: Option<Now>, missing: &Option<Why>, so
     };
     let why = missing.as_ref().or(refused.then_some(&Why::Empty)).map(|why| words::why(why, name)).unwrap_or_default();
     json!({ "id": id, "kind": item.target.kind.name(), "label": words::label(item.target.kind, release),
-        "title": now.title, "artist": now.artist, "cover": now.cover.as_ref().unwrap_or(&item.cover), "year": now.year.or(item.year), "tracks": tracks,
+        "title": now.title, "artist": now.artist, "cover": cover(item, &now), "year": now.year.or(item.year), "tracks": tracks,
         "quality": { "label": now.quality.short(), "tier": now.quality.tier.rank() },
         "source": { "id": source, "name": name, "icon": icon }, "available": why.is_empty(), "why": why })
 }
@@ -261,10 +283,13 @@ pub fn open(lib: &Library, item: i64, sources: &dyn Sources) -> Value {
     found().unwrap_or_else(|error| nowhere(&words::unread(&error)))
 }
 
+fn is_off(lib: &Library, target: &ItemRef, sources: &dyn Sources) -> rusqlite::Result<bool> {
+    if target.origin == Origin::Plugin { Ok(sources.is_off(&target.instance)) } else { refs::is_off(lib, target) }
+}
+
 fn place(lib: &Library, item: &NewItem, sources: &dyn Sources) -> rusqlite::Result<Result<(&'static str, i64), Why>> {
     let target = &item.target;
-    let off = if target.origin == Origin::Plugin { sources.is_off(&target.instance) } else { refs::is_off(lib, target)? };
-    if off { return Ok(Err(Why::Off)); }
+    if is_off(lib, target, sources)? { return Ok(Err(Why::Off)); }
     if target.origin == Origin::Plugin {
         let card = sources.card(target);
         if card != 0 { return Ok(Ok(("album", card))); }

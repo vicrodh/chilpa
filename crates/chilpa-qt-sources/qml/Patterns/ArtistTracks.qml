@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.sources
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/qml/Components"
@@ -70,7 +71,7 @@ Column {
                         { text: I18n.tr("Add all to queue", I18n.rev), act: "queue", glyph: Lucide.listEnd, family: Lucide.font },
                         { text: I18n.tr("Shuffle all", I18n.rev), act: "shuffle", glyph: Icons.arrowsShuffle },
                         { text: I18n.tr("Add all to playlist…", I18n.rev), act: "pick", glyph: Icons.playlistAdd }
-                    ]
+                    ].concat(Prefs.collectionsOn ? [{ text: I18n.tr("Add all to collection…", I18n.rev), act: "collect", glyph: Icons.stack2 }] : [])
                     onChosen: (index) => {
                         switch (entries[index].act) {
                         case "next": all.playNextAll(); break
@@ -78,6 +79,7 @@ Column {
                         case "queue": all.queueAll(); break
                         case "shuffle": all.playAll(true); break
                         case "pick": all.selectAll(); picker.trackIdsJson = all.selectedTrackIdsJson(); all.clearSelection(); picker.show(menuButton.x, menuButton.y + menuButton.height); break
+                        case "collect": { all.selectAll(); const chosen = all.selectedTrackIdsJson(); all.clearSelection(); Mixtapes.ask("tracks", chosen); break }
                         }
                     }
                 }

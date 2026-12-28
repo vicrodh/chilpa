@@ -31,5 +31,7 @@ ListModel {
     property var actedSongs: null
     property var pickedSongs: []
     function actSongs(keys, action, label) { actedSongs = {keys: JSON.parse(keys), act: action, label: label} }
+    function collectMenu() { return "the menu's" }
+    function collectSongs(keys) { return JSON.parse(keys).join() }
     function pickSongs(keys) { pickedSongs = JSON.parse(keys) }
 }

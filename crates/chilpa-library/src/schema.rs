@@ -33,7 +33,7 @@ mod blacklist;
 mod container_claims;
 mod container_claims_index;
 mod smart_playlists;
-mod mixtapes;
+pub(crate) mod mixtapes;
 mod sonic;
 mod positions;
 mod track_names;

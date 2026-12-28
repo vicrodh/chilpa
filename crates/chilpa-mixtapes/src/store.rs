@@ -1,11 +1,11 @@
 //! The mixtapes a listener keeps, in the library's own database.
 
-use crate::local;
+use crate::{local, removed};
 use crate::model::{Added, Item, ItemRef, Kind, Member, Mixtape, NewItem, Origin};
 use chilpa_library::Library;
 use rusqlite::types::Type;
 use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 
 /// The longest name and description, in characters.
@@ -144,10 +144,14 @@ fn address_of(target: &ItemRef) -> Address {
     Address::Reference(target.kind, target.origin, target.provider.clone(), target.instance.clone(), target.reference.clone())
 }
 
-/// Those of `items` that the mixtape does not have yet, each once.
-fn not_there<'i>(db: &Connection, id: i64, items: &'i [NewItem]) -> rusqlite::Result<Vec<&'i NewItem>> {
+/// Those of `items` that the mixtape does not have yet, each once, and how
+/// many of them it has.
+fn not_there<'i>(db: &Connection, id: i64, items: &'i [NewItem]) -> rusqlite::Result<(Vec<&'i NewItem>, usize)> {
     let mut there: HashSet<Address> = items_of(db, id)?.iter().map(|item| address_of(&item.item.target)).collect();
-    Ok(items.iter().filter(|item| there.insert(address_of(&item.target))).collect())
+    let mut new: Vec<&NewItem> = items.iter().filter(|item| !there.contains(&address_of(&item.target))).collect();
+    let already = items.len() - new.len();
+    new.retain(|item| there.insert(address_of(&item.target)));
+    Ok((new, already))
 }
 
 fn items_of(db: &Connection, id: i64) -> rusqlite::Result<Vec<Item>> {
@@ -177,6 +181,18 @@ pub fn item(lib: &Library, id: i64) -> rusqlite::Result<Option<NewItem>> {
     let mixtape = lib.connection().query_row("SELECT mixtape_id FROM mixtape_items WHERE id = ?1", [id], |row| row.get(0)).optional()?;
     let Some(mixtape) = mixtape else { return Ok(None) };
     Ok(items(lib, mixtape)?.into_iter().find(|item| item.id == id).map(|item| item.item))
+}
+
+/// These items, in this order. Each collection they are in is read once, and
+/// one that is gone is skipped.
+pub fn those(lib: &Library, ids: &[i64]) -> rusqlite::Result<Vec<NewItem>> {
+    let mut found = HashMap::new();
+    for id in ids {
+        if found.contains_key(id) { continue; }
+        let mixtape: Option<i64> = lib.connection().query_row("SELECT mixtape_id FROM mixtape_items WHERE id = ?1", [id], |row| row.get(0)).optional()?;
+        if let Some(mixtape) = mixtape { found.extend(items(lib, mixtape)?.into_iter().map(|item| (item.id, item.item))); }
+    }
+    Ok(ids.iter().filter_map(|id| found.remove(id)).collect())
 }
 
 /// The first `most` covers its items were kept with, each once.
@@ -294,22 +310,23 @@ pub fn delete(lib: &Library, id: i64) -> Result<(), StoreError> {
     found(lib.connection().execute("DELETE FROM mixtapes WHERE id = ?1", [id])?)
 }
 
-/// How many of these `add` would leave out without `repeats`.
+/// How many of these it has.
 pub fn already(lib: &Library, id: i64, items: &[NewItem]) -> rusqlite::Result<usize> {
-    Ok(items.len() - not_there(lib.connection(), id, items)?.len())
+    Ok(not_there(lib.connection(), id, items)?.1)
 }
 
-/// Adds them at the end, in the order given. Without `repeats`, one that is
-/// there, or that came earlier in `items`, is left out and counted.
+/// Adds them at the end, in the order given. Without `repeats`, one that was
+/// there is left out and counted, and one that comes twice in `items` goes in
+/// once.
 pub fn add(lib: &Library, id: i64, items: &[NewItem], repeats: bool, now: i64) -> Result<Added, StoreError> {
     check(items)?;
     write(lib, id, |db| {
-        let new: Vec<&NewItem> = if repeats { items.iter().collect() } else { not_there(db, id, items)? };
+        let (new, already) = if repeats { (items.iter().collect(), 0) } else { not_there(db, id, items)? };
         if !new.is_empty() {
             append(db, id, &new, now)?;
             touch(db, id, now)?;
         }
-        Ok(Added { added: new.len(), already: items.len() - new.len() })
+        Ok(Added { added: new.len(), already })
     })
 }
 
@@ -320,7 +337,10 @@ pub fn remove(lib: &Library, id: i64, items: &[i64], now: i64) -> Result<Vec<Ite
     write(lib, id, |db| {
         let (gone, stay): (Vec<Item>, Vec<Item>) = items_of(db, id)?.into_iter().partition(|item| chosen.contains(&item.id));
         if gone.is_empty() { return Ok(gone); }
-        for item in &gone { db.prepare_cached("DELETE FROM mixtape_items WHERE id = ?1")?.execute([item.id])?; }
+        for item in &gone {
+            db.prepare_cached("DELETE FROM mixtape_items WHERE id = ?1")?.execute([item.id])?;
+            removed::keep(db, item)?;
+        }
         arrange(db, &stay.iter().map(|item| item.id).collect::<Vec<_>>())?;
         touch(db, id, now)?;
         Ok(gone)
@@ -340,6 +360,7 @@ pub fn restore(lib: &Library, id: i64, items: &[Item], now: i64) -> Result<(), S
         for item in back {
             if !there.insert(item.id) { continue; }
             insert(db, id, Some(item.id), item.position, &item.item, item.added_at)?;
+            removed::came_back(db, item.id)?;
             ids.insert((item.position.max(0) as usize).min(ids.len()), item.id);
         }
         if ids.len() == before { return Ok(()); }

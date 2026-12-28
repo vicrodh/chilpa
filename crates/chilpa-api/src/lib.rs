@@ -72,7 +72,7 @@ mod metadata;
 mod metadata_batch;
 pub use metadata_batch::{MetadataBatchPhase, MetadataBatchProgress};
 mod native_collections;
-pub use native_collections::{COPY_UNREAD, NativeArticleWindow, NativeCollectionCopy, NativeCollectionWindow};
+pub use native_collections::{COPY_SENTENCES, COPY_UNREAD, NativeArticleWindow, NativeCollectionCopy, NativeCollectionWindow};
 mod beets_runtime;
 pub mod navigation;
 pub mod discover_genres;
@@ -85,7 +85,7 @@ mod playlists;
 mod playlist_export;
 pub use playlist_export::{name_is_unusual as playlist_name_is_unusual, Exported as PlaylistExport};
 pub use playlists::PlaylistTarget;
-pub use playlists::{smart_list_editor_json, Post};
+pub use playlists::{smart_list_editor_json, MixtapeTracks, Post};
 mod preferences;
 pub use preferences::settle_preferences;
 pub mod saved_queries;
@@ -682,6 +682,8 @@ pub struct Chilpa {
     base: usize,
     shuffle: bool,
     repeat: Repeat,
+    /// The uses of a collection that wait for a source, and its open mix.
+    collections: chilpa_mixtapes::UnderWay<Self>,
     /// The queue is walked in the mix's order.
     mix: bool,
     /// The queue goes on by itself when it runs out (`infinite`).
@@ -841,6 +843,7 @@ impl Chilpa {
             base: 0,
             shuffle: false,
             repeat: Repeat::Off,
+            collections: Default::default(),
             mix: false,
             infinite: infinite::Infinite::kept(saved.window.get(infinite::KEY).is_some_and(|on| on == "true")),
             album_sort: AlbumSort::from_name(albums_view::turned_order(&saved.album_sort).0),
@@ -938,6 +941,7 @@ impl Chilpa {
                     self.library = Some(lib);
                     self.load_chosen_remote_art();
                     self.refresh_blacklist();
+                    self.release_removed_covers();
                 }
                 Err(e) => {
                     // Said even when it is older: an upgrade under way never

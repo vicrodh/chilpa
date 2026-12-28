@@ -340,7 +340,8 @@ fn a_library_with_a_server_mixed_in() -> (Library, i64, i64) {
             (1, 1, 'track', 'local', '', '', '/m/a.flac', '[[{mine},1000,0]]', 'Mine', 0),
             (1, 2, 'album', 'plugin', '{provider}', '{instance}', '1', '', 'Another', 0),
             (2, 0, 'playlist', 'server', '{provider}', '{instance}', 'pl', '', 'Theirs', 0),
-            (3, 0, 'album', 'server', '{provider}', 'elsewhere', '1', '', 'Another server', 0);")).unwrap();
+            (3, 0, 'album', 'server', '{provider}', 'elsewhere', '1', '', 'Another server', 0);
+         UPDATE mixtape_items SET cover = '/art/' || id || '.png' WHERE title <> 'Theirs' OR kind = 'playlist';")).unwrap();
     (lib, server, playlist)
 }
 
@@ -406,6 +407,11 @@ fn removing_a_server_leaves_no_row_that_points_at_it_and_keeps_what_is_mine() {
         stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
     };
     assert_eq!(kept, [(1, "Mine".into()), (1, "Another".into()), (3, "Another server".into())], "only what was the server's leaves a collection");
+    let covers: Vec<(i64, String)> = {
+        let mut stmt = lib.db.prepare("SELECT item_id, cover FROM mixtape_removed_covers").unwrap();
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+    };
+    assert_eq!(covers, [(4, "/art/4.png".into())], "only what left, and only what had one");
     let touched: Vec<bool> = {
         let mut stmt = lib.db.prepare("SELECT updated_at > 0 FROM mixtapes ORDER BY id").unwrap();
         stmt.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()

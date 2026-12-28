@@ -33,7 +33,7 @@ Modal {
             Text {
                 width: parent.width
                 text: dialog.shuffled
-                    ? I18n.tr("How many tracks should be shuffled from the whole collection?", I18n.rev)
+                    ? I18n.tr("How many tracks should be shuffled from the whole list?", I18n.rev)
                     : I18n.tr("How many tracks should be added to the queue?", I18n.rev)
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap

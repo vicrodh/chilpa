@@ -3,7 +3,7 @@
 //! recipes are `chilpa-kept-art`'s. A cover made for a record is kept as one
 //! picked for it.
 
-use super::{folder, keep};
+use super::{folder, held, keep};
 use chilpa_kept_art::{made_here, Subject};
 use chilpa_library::Library;
 use std::path::Path;
@@ -51,7 +51,7 @@ impl crate::Chilpa {
     pub fn choose_playlist_art(&mut self, id: i64, picked: Option<&Path>) -> bool {
         if id < 0 { return self.choose_album_art(id, picked); }
         let before = self.chosen_playlist_art(id);
-        let held = chilpa_kept_art::held();
+        let files = held();
         let path = match picked.map(|p| keep(p, &folder())).transpose() {
             Ok(path) => path,
             Err(why) => {
@@ -65,7 +65,7 @@ impl crate::Chilpa {
             let own = path.is_none() && lib.clear_own_playlist_artwork(id)?;
             Ok(chosen || own)
         });
-        drop(held);
+        drop(files);
         let changed = self.settled(changed, before, path);
         if changed { self.mark_playlists_changed(); }
         changed

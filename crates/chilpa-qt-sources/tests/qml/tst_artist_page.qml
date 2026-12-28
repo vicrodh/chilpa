@@ -1,7 +1,9 @@
 import QtQuick
 import QtTest
 import app.chilpa
+import app.chilpa.kit
 import app.chilpa.sources
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../../qml/Screens"
 import "../../qml/Patterns"
@@ -307,5 +309,13 @@ TestCase {
         compare(menu.entries.map(e => e.act), ["next", "later", "queue", "shuffle", "pick"])
         menu.chosen(3)
         menu.close()
+        Mixtapes.reset()
+        Prefs.collectionsOn = true
+        compare(menu.entries.map(e => e.act), ["next", "later", "queue", "shuffle", "pick", "collect"])
+        compare(menu.entries[5].text, "Add all to collection…")
+        menu.chosen(5)
+        Prefs.collectionsOn = false
+        compare(Mixtapes.noted, ["ask:tracks:[42,43]"])
+        compare(menu.entries.length, 5)
     }
 }

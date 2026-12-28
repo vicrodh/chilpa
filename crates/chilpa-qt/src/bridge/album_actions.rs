@@ -26,6 +26,8 @@ pub mod qobject {
         type AlbumActions = super::AlbumActionsRust;
 
         #[qinvokable] fn information(self: &AlbumActions, id: i64, rev: i32) -> QString;
+        /// The record, or the selection it is in, as a JSON list of ids.
+        #[qinvokable] fn ids_json(self: &AlbumActions, id: i64) -> QString;
         #[qinvokable] fn artist_information(self: &AlbumActions, id: i64, rev: i32) -> QString;
         #[qinvokable]
         fn sources(self: &AlbumActions, id: i64, rev: i32) -> QString;
@@ -113,6 +115,7 @@ impl qobject::AlbumActions {
     }
 
     pub fn information(&self, id: i64, _rev: i32) -> cxx_qt_lib::QString { cxx_qt_lib::QString::from(app::with(|api| api.album_information(id))) }
+    pub fn ids_json(&self, id: i64) -> cxx_qt_lib::QString { cxx_qt_lib::QString::from(serde_json::to_string(&self.rust().targets(id)).unwrap_or_default()) }
     pub fn artist_information(&self, id: i64, _rev: i32) -> cxx_qt_lib::QString { cxx_qt_lib::QString::from(app::with(|api| api.album_artist_information(id))) }
 
     pub fn sources(&self, id: i64, _rev: i32) -> cxx_qt_lib::QString {

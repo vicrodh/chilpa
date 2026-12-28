@@ -7,6 +7,7 @@ import app.chilpa.sources
 import app.chilpa.kit
 import app.chilpa.offline
 import app.chilpa.tags
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
@@ -41,6 +42,8 @@ CascadingMenu {
         // Tags, one submenu after "Add to playlist" (the facade's, as Offline's rows are).
         const tagged = JSON.parse(Tags.menu("tracks", model.chosenTrackIdsJson(row)))
         if (tagged.length > 0) { tagged[0].glyph = Icons.tag; const at = entries.findIndex(e => e.act === "pick") + 1; entries = entries.slice(0, at).concat(tagged, entries.slice(at)) }
+        const picked = Prefs.collectionsOn ? entries.findIndex(entry => entry.act === "pick") : -1
+        if (picked >= 0) entries = entries.slice(0, picked + 1).concat([{ text: I18n.tr("Add to collection…", I18n.rev), act: "collect", glyph: Icons.stack2 }], entries.slice(picked + 1))
         // Offline happens here, in place: the rows show how it goes.
         const offline = JSON.parse(Offline.menu("tracks", model.chosenTrackIdsJson(row)))
         if (offline.length > 0) entries = entries.concat(entries.length > 0 ? [{separator:true}] : [], offline)
@@ -85,7 +88,9 @@ CascadingMenu {
         else if (act === "pick") {
             picker.trackIdsJson = model.chosenTrackIdsJson(row)
             picker.show(x, y)
-        } else if (act === "sync") {
+        } else if (act === "collect")
+            Mixtapes.ask("tracks", model.chosenTrackIdsJson(row))
+        else if (act === "sync") {
             DeviceSync.useTracks(model.chosenTrackIdsJson(row))
             Navigation.go("deviceSync", 0)
         } else if (act === "dequeue")

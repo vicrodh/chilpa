@@ -692,13 +692,14 @@ impl Chilpa {
 
     /// What removing a server takes out of the library, for the window to
     /// say: its name and each count, as JSON. The window writes the numbers
-    /// in the person's locale.
+    /// in the person's locale. What leaves the collections is counted while
+    /// they are on: with them off nothing else speaks of them.
     pub fn server_removal(&mut self, id: i64) -> String {
         let Some(lib) = self.library() else { return String::new() };
         let (Ok(Some(server)), Ok(r)) = (lib.server(id), lib.removal(id)) else { return String::new() };
         serde_json::json!({
             "name": server.label, "tracks": r.tracks, "albums": r.albums, "plays": r.plays,
-            "playlists": r.playlists, "entries": r.playlist_entries, "touched": r.playlists_touched, "collected": r.collection_items,
+            "playlists": r.playlists, "entries": r.playlist_entries, "touched": r.playlists_touched, "collected": if chilpa_mixtapes::on() { r.collection_items } else { 0 },
         })
         .to_string()
     }

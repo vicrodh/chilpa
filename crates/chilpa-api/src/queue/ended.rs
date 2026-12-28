@@ -20,22 +20,31 @@ impl Chilpa {
     /// stopped on in view, the last one too. The end is saved at once, so a
     /// restart finds it.
     pub(crate) fn finish_queue(&mut self) {
-        self.finish_queue_as(true);
+        self.finish_queue_as(true, true);
     }
 
     /// As `finish_queue`, after a launch none of whose tracks could play:
     /// the queue is over, and the track it stands at was never heard.
     pub(crate) fn finish_unheard_queue(&mut self) {
-        self.finish_queue_as(false);
+        self.finish_queue_as(false, true);
     }
 
-    fn finish_queue_as(&mut self, heard: bool) {
+    /// As `finish_queue`, after a Next at a receiver that was stopped. The
+    /// silence was asked for: what is still to come to the queue goes in
+    /// without a sound, and no timer waits for it.
+    pub(crate) fn finish_stopped_queue(&mut self) {
+        self.finish_queue_as(true, false);
+    }
+
+    /// `heard` is whether its last track was, and `goes_on` whether what is
+    /// still to come to it is played.
+    fn finish_queue_as(&mut self, heard: bool, goes_on: bool) {
         let ran_out = self.stop_after.is_none() && !self.tracks_left_after(self.now.index);
         self.stop_after = None;
         // The listener's timer lasts while more of the queue is to come.
-        self.sleep_until = self.sleep_until.filter(|_| ran_out && self.more_to_come());
+        self.sleep_until = self.sleep_until.filter(|_| ran_out && goes_on && self.more_to_come());
         self.rows.timer_left = self.sleep_until;
-        self.rows.ran_out = ran_out;
+        self.rows.ran_out = ran_out && goes_on;
         if ran_out {
             self.show_nothing_playing();
             self.now.ended = heard;

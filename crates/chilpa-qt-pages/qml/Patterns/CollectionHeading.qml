@@ -8,6 +8,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/sources/qml/Components"
+import "qrc:/qt/qml/app/chilpa/query/qml/Theme/CopyMessages.js" as CopyMessages
 import "../Components"
 
 // The top of a plugin collection under its entity header, shared by its list, its grid
@@ -83,7 +84,7 @@ Column {
     Text {
         width: parent.width
         visible: !!heading.state.error || !!heading.actions.actionError
-        text: heading.actions.actionError ? I18n.tr(heading.actions.actionError, I18n.rev) : heading.state.error || ""
+        text: heading.actions.actionError ? CopyMessages.said(heading.actions.actionError, I18n) : heading.state.error || ""
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: Theme.color.textSecondary

@@ -127,13 +127,8 @@ impl Chilpa {
                 && !found.item.as_ref().is_some_and(|item| item["available"] == false),
             _ => false,
         };
-        let identity = |found: &crate::source_search::RemoteFound| found.item.as_ref().and_then(|item| item["ref"].as_str()).map_or_else(|| found.id.clone(), str::to_string);
         let songs: Vec<&FoundRow> = songs.iter().filter(|row| playable(row)).collect();
-        let hold = catalog.hold([], songs.iter().filter_map(|row| match row {
-            FoundRow::Remote(found) => Some(crate::source_opener::entry_of(&found.source, &identity(found))),
-            FoundRow::Track(track) => Some(track.path.clone()),
-            _ => None,
-        }));
+        let hold = self.hold_songs(songs.iter().copied());
         let mut targets = Vec::with_capacity(songs.len());
         for row in songs {
             let id = match row {
@@ -148,6 +143,17 @@ impl Chilpa {
         }
         if targets.is_empty() { return Err(failed()); }
         Ok(FoundSelection { catalog, hold, load: Load::Tracks(targets), started: Instant::now() })
+    }
+
+    /// Keeps the songs among these rows by the reference the catalog has them
+    /// by. It goes before they are adopted: nothing else there leads to them.
+    pub(crate) fn hold_songs<'r>(&self, rows: impl IntoIterator<Item = &'r FoundRow>) -> SelectionHold {
+        let identity = |found: &crate::source_search::RemoteFound| found.item.as_ref().and_then(|item| item["ref"].as_str()).map_or_else(|| found.id.clone(), str::to_string);
+        self.catalog.hold([], rows.into_iter().filter_map(|row| match row {
+            FoundRow::Remote(found) if !found.collection => Some(crate::source_opener::entry_of(&found.source, &identity(found))),
+            FoundRow::Track(track) => Some(track.path.clone()),
+            _ => None,
+        }))
     }
 
     pub fn hold_found_menu(&self, row: &FoundRow) -> SelectionHold {

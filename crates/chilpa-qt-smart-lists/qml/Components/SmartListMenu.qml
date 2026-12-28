@@ -2,6 +2,8 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.smart.lists
+import app.chilpa.mixtapes
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // What can be done with a smart playlist from a list of them: the sidebar's
@@ -26,6 +28,7 @@ Menu {
             { text: I18n.tr("Move down", I18n.rev), act: "down" },
             { separator: true },
             { text: I18n.tr("Delete…", I18n.rev), act: "delete" }]
+        if (Prefs.collectionsOn) entries = entries.slice(0, 4).concat([{ text: I18n.tr("Add to collection…", I18n.rev), act: "collect", glyph: Icons.stack2 }], entries.slice(4))
         x = left
         y = top
         open()
@@ -37,6 +40,7 @@ Menu {
         case "edit": SmartLists.editAsked(id, ""); break
         case "freeze": SmartLists.freezeAsked(id, list.name); break
         case "visible": SmartLists.setVisible(id, !list.visible); break
+        case "collect": Mixtapes.ask("smart", JSON.stringify([id])); break
         case "up": SmartLists.moveBy(id, -1); break
         case "down": SmartLists.moveBy(id, 1); break
         case "delete": SmartLists.deleteAsked(id, list.name); break

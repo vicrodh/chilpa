@@ -166,7 +166,7 @@ msgid "A click on a record opens"
 msgstr "點選專輯／項目時開啟"
 
 msgid "A collection needs a name."
-msgstr ""
+msgstr "收藏集需要有名稱。"
 
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
 msgstr "裝置指派的優先順序高於裝置類別，再來才是全域預設值。請明確指定裝置類別；Chilpa 無法自動辨識接在 DAC 上的耳機。"
@@ -436,6 +436,12 @@ msgstr "新增儲存設定檔"
 msgid "Add a tag"
 msgstr "新增標籤"
 
+msgid "Add again"
+msgstr "再次加入"
+
+msgid "Add all to collection…"
+msgstr "全部加入收藏集…"
+
 msgid "Add all to playlist…"
 msgstr "全部加入播放清單…"
 
@@ -487,6 +493,12 @@ msgstr "新增儲存空間"
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "新增存放音樂的資料夾。Chilpa 會讀取標籤與封面，並據此建立你的音樂庫。"
 
+msgid "Add to collection"
+msgstr "加入收藏集"
+
+msgid "Add to collection…"
+msgstr "加入收藏集…"
+
 msgid "Add to favorites"
 msgstr "加入我的最愛"
 
@@ -522,6 +534,9 @@ msgstr "最近 30 天內加入"
 
 msgid "Added in the last 30 days: d, w, m or y"
 msgstr "最近 30 天內新增：d、w、m 或 y"
+
+msgid "Added to “{}”"
+msgstr "已加入「{}」"
 
 msgid "Added {}"
 msgstr "加入於 {}"
@@ -669,6 +684,9 @@ msgstr "伺服器上的專輯無法在此合併。"
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "從音樂庫移除的專輯。檔案未被更動，任何一張都能找回。"
 
+msgid "Albums, tracks and playlists from any source, in your own order."
+msgstr "任何來源的專輯、曲目和播放清單，依您自己的順序排列。"
+
 msgid "All"
 msgstr "全部"
 
@@ -792,8 +810,14 @@ msgstr "允許的網路網域，以逗號分隔"
 msgid "Alphabetical"
 msgstr "字母順序"
 
+msgid "Already added"
+msgstr "已加入"
+
 msgid "Already in"
 msgstr "已在其中"
+
+msgid "Already in “{}”"
+msgstr "已在「{}」中"
 
 msgid "Already used by {}"
 msgstr "已被 {} 使用"
@@ -2038,6 +2062,9 @@ msgstr "請選取 1 至 256 個資料夾或檔案。"
 msgid "Choose between 1 and 50,000 Library tracks."
 msgstr "請選擇 1 到 50,000 首音樂庫曲目。"
 
+msgid "Choose cover…"
+msgstr "選擇封面…"
+
 msgid "Choose download folder"
 msgstr "選擇下載資料夾"
 
@@ -2299,8 +2326,17 @@ msgstr "全部收合"
 msgid "Collapse sidebar"
 msgstr "收合側邊欄"
 
+msgid "Collection"
+msgstr "收藏集"
+
+msgid "Collection exported"
+msgstr "已匯出收藏集"
+
 msgid "Collections"
-msgstr ""
+msgstr "收藏集"
+
+msgid "Collections in the sidebar"
+msgstr "側邊欄中的收藏集"
 
 msgid "Color"
 msgstr "顏色"
@@ -2632,6 +2668,9 @@ msgstr ""
 msgid "Count plays on the server"
 msgstr "在伺服器上計入播放次數"
 
+msgid "Counting its songs…"
+msgstr "正在計算歌曲數…"
+
 msgid "Counting tracks…"
 msgstr "正在計算曲目數…"
 
@@ -2655,6 +2694,9 @@ msgstr "封面流（Coverflow）"
 
 msgid "Covers in this playlist"
 msgstr "此播放清單中的封面"
+
+msgid "Create"
+msgstr "建立"
 
 msgid "Create & Add"
 msgstr "建立並新增"
@@ -2745,6 +2787,9 @@ msgstr "逝世"
 
 msgid "DISBANDED"
 msgstr "解散"
+
+msgid "DJ mix"
+msgstr "DJ 混音"
 
 msgid "DSD converted to PCM"
 msgstr "DSD 已轉換為 PCM"
@@ -2907,6 +2952,9 @@ msgstr "刪除"
 
 msgid "Delete album from server?"
 msgstr "確定要從伺服器刪除此專輯嗎？"
+
+msgid "Delete collection?"
+msgstr "確定要刪除此收藏集嗎？"
 
 msgid "Delete folder…"
 msgstr "刪除資料夾…"
@@ -3343,11 +3391,17 @@ msgstr "以純文字編輯"
 msgid "Edit biography…"
 msgstr "編輯簡介…"
 
+msgid "Edit collection"
+msgstr "編輯收藏集"
+
 msgid "Edit cover"
 msgstr "編輯封面"
 
 msgid "Edit cover…"
 msgstr "編輯封面…"
+
+msgid "Edit description"
+msgstr "編輯說明"
 
 msgid "Edit folder"
 msgstr "編輯資料夾"
@@ -3532,6 +3586,9 @@ msgstr "離開沉浸模式"
 msgid "Expand"
 msgstr "展開"
 
+msgid "Expandable list"
+msgstr "可展開清單"
+
 msgid "Expander ratio"
 msgstr "擴展器比率"
 
@@ -3553,6 +3610,9 @@ msgstr "匯出"
 msgid "Export at most 64 presets at once."
 msgstr "單次最多只能匯出 64 組預設。"
 
+msgid "Export collection"
+msgstr "匯出收藏集"
+
 msgid "Export diagnostics"
 msgstr "匯出診斷資訊"
 
@@ -3570,6 +3630,9 @@ msgstr "匯出標籤"
 
 msgid "Export tags…"
 msgstr "匯出標籤…"
+
+msgid "Exporting the collection"
+msgstr "正在匯出收藏集"
 
 msgid "Export…"
 msgstr "匯出…"
@@ -4178,8 +4241,8 @@ msgstr "群組"
 msgid "Group album versions"
 msgstr "分組專輯版本"
 
-msgid "Group collections"
-msgstr "分組合輯"
+msgid "Group box sets"
+msgstr "將套裝分組"
 
 msgid "Group my music by how it sounds"
 msgstr ""
@@ -4310,6 +4373,9 @@ msgstr "隱藏此面板"
 msgid "Hide token"
 msgstr "隱藏權杖"
 
+msgid "Hide tracks"
+msgstr "隱藏曲目"
+
 msgid "Hide translation"
 msgstr "隱藏翻譯"
 
@@ -4370,8 +4436,8 @@ msgstr "數量"
 msgid "How many tracks should be added to the queue?"
 msgstr "要將多少首曲目加入播放佇列？"
 
-msgid "How many tracks should be shuffled from the whole collection?"
-msgstr "要從整個音樂收藏中隨機選取多少首曲目？"
+msgid "How many tracks should be shuffled from the whole list?"
+msgstr "要從整個清單中隨機選取多少首曲目？"
 
 msgid "How much of a track has to be heard before the server counts it. Your own history keeps its rule."
 msgstr "曲目要聽多少，伺服器才會計入。你自己的記錄維持原本的規則。"
@@ -4816,10 +4882,10 @@ msgid "It also looks for missing pictures of artists, composers and musicians."
 msgstr "也會尋找藝人、作曲家與樂手缺少的圖片。"
 
 msgid "It cannot be opened now."
-msgstr ""
+msgstr "目前無法開啟。"
 
 msgid "It cannot be played now."
-msgstr ""
+msgstr "目前無法播放。"
 
 msgid "It does not answer now; try again when it is back"
 msgstr "目前無回應；請待其恢復後再試"
@@ -4828,7 +4894,7 @@ msgid "It downloads its models. The plugin does not say how large they are."
 msgstr ""
 
 msgid "It is no longer in the library."
-msgstr ""
+msgstr "音樂庫中已沒有此項目。"
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "該內容未被讀取，且儲存時會予以排除。請將其移除並選擇存放你歌曲的資料夾。"
@@ -4896,7 +4962,7 @@ msgid "Its songs, albums and playlists are leaving your library. This can take a
 msgstr "其歌曲、專輯與播放清單正在從你的音樂庫中移除。這可能需要一點時間，期間你可以繼續使用 Chilpa。"
 
 msgid "Its source is turned off."
-msgstr ""
+msgstr "此項目的來源已停用。"
 
 msgid "Its subgenres are hidden too: {}."
 msgstr "其子類型也會一併隱藏：{}。"
@@ -5260,6 +5326,9 @@ msgstr ""
 
 msgid "Lists and playback use each file's own tags. When off, Chilpa keeps reading the sidecars already written."
 msgstr "清單與播放使用每個檔案本身的標籤。關閉時，Chilpa 會繼續讀取已寫入的附屬檔案。"
+
+msgid "Lists your collections above your playlists, while those are in the sidebar."
+msgstr "當側邊欄顯示播放清單時，在播放清單上方列出您的收藏集。"
 
 msgid "Lists your playlists, folders and sources in the sidebar. When off, a single Playlists entry opens them on their own page."
 msgstr "在側邊欄列出你的播放清單、資料夾和來源。關閉後，只會有一個「播放清單」項目，點選即可在專屬頁面開啟。"
@@ -5993,6 +6062,9 @@ msgstr "新的分析執行將顯示於此。已儲存的曲目結果可在「曲
 msgid "New artists"
 msgstr "新藝人"
 
+msgid "New collection"
+msgstr "新收藏集"
+
 msgid "New conditions go into this group"
 msgstr "新條件將放入此群組"
 
@@ -6119,6 +6191,9 @@ msgstr "尚無古典作曲者。選擇「所有作曲者」以檢視所有作曲
 msgid "No classical compositions yet. Choose All compositions to see every work."
 msgstr "尚無古典作品。選擇「所有作品」以檢視所有作品。"
 
+msgid "No collections yet"
+msgstr "尚無收藏集"
+
 msgid "No composer"
 msgstr "無作曲者"
 
@@ -6193,6 +6268,9 @@ msgstr "此路徑無可用的硬體格式表。"
 
 msgid "No image found"
 msgstr "找不到圖片"
+
+msgid "No items yet. Add records, tracks and playlists from their menus."
+msgstr "尚無項目。請從專輯、曲目和播放清單的選單加入。"
 
 msgid "No label"
 msgstr "無廠牌"
@@ -6353,6 +6431,9 @@ msgstr "沒有曲目符合這條規則本身：{}"
 msgid "No track playing"
 msgstr "未播放曲目"
 
+msgid "No tracks"
+msgstr "沒有曲目"
+
 msgid "No tracks have been processed in this run yet."
 msgstr "本次執行尚未處理任何曲目。"
 
@@ -6397,6 +6478,9 @@ msgstr "無"
 
 msgid "None of these"
 msgstr "皆不符合"
+
+msgid "None of these tracks is a file on this computer, so there is nothing to write. An XSPF or JSON file keeps them by name."
+msgstr "這些曲目都不是這台電腦上的檔案，因此沒有可寫入的內容。XSPF 或 JSON 檔案會以名稱保留它們。"
 
 msgid "Normalization"
 msgstr "響度標準化"
@@ -6540,7 +6624,7 @@ msgid "Nothing in these days."
 msgstr "這些日子沒有內容。"
 
 msgid "Nothing in this collection can be played now."
-msgstr ""
+msgstr "此收藏集中目前沒有可播放的內容。"
 
 msgid "Nothing in this period."
 msgstr "此期間無內容。"
@@ -6610,6 +6694,9 @@ msgstr "正在播放"
 
 msgid "Now playing: {}"
 msgstr "正在播放：{}"
+
+msgid "Number of items"
+msgstr "項目數量"
 
 msgid "Number of tracks"
 msgstr "曲目數量"
@@ -6791,9 +6878,6 @@ msgstr "開啟 SACD…"
 msgid "Open Wizard"
 msgstr "開啟精靈"
 
-msgid "Open a collection in the source and choose Add collection to library. Imported music appears in Albums and Tracks with its source."
-msgstr "在來源中開啟合輯並選擇「將合輯新增至音樂庫」。匯入的音樂將連同其來源顯示於「專輯」與「曲目」中。"
-
 msgid "Open a folder…"
 msgstr "開啟資料夾…"
 
@@ -6802,6 +6886,9 @@ msgstr "開啟帳號頁面"
 
 msgid "Open album"
 msgstr "開啟專輯"
+
+msgid "Open an album or playlist in the source and choose Add to library. Imported music appears in Albums and Tracks with its source."
+msgstr "在來源中開啟專輯或播放清單，然後選擇「加入音樂庫」。匯入的音樂將連同其來源顯示於「專輯」與「曲目」中。"
 
 msgid "Open appearance"
 msgstr "開啟外觀設定"
@@ -7288,6 +7375,9 @@ msgstr "播放指示器動畫"
 
 msgid "Play later"
 msgstr "稍後播放"
+
+msgid "Play mix"
+msgstr "播放混音"
 
 msgid "Play next"
 msgstr "下一首播放"
@@ -7902,6 +7992,9 @@ msgstr "正在讀取播放器…"
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "讀取選取的曲目逾時。請再試一次。"
 
+msgid "Reading what is in it…"
+msgstr "正在讀取內容…"
+
 msgid "Reading {} of {} files"
 msgstr "正在讀取第 {} 個檔案，共 {} 個"
 
@@ -7967,6 +8060,9 @@ msgstr "最近播放的播放清單"
 
 msgid "Recently played playlists in the library"
 msgstr "音樂庫中最近播放的播放清單"
+
+msgid "Recently updated"
+msgstr "最近更新"
 
 msgid "Recommend albums"
 msgstr "推薦專輯"
@@ -8115,6 +8211,9 @@ msgstr "移除已下載的檔案…"
 msgid "Remove filter"
 msgstr "移除篩選"
 
+msgid "Remove from collection"
+msgstr "從收藏集移除"
+
 msgid "Remove from device"
 msgstr "從裝置移除"
 
@@ -8208,6 +8307,9 @@ msgstr[0] "已從黑名單移除 {} 位演出者"
 msgid "Removed {} genre from blacklist"
 msgid_plural "Removed {} genres from blacklist"
 msgstr[0] "已從黑名單移除 {} 種類型"
+
+msgid "Removed “{}”"
+msgstr "已移除「{}」"
 
 msgid "Remove…"
 msgstr "移除…"
@@ -8904,6 +9006,9 @@ msgstr "單次查詢請選取專輯與發行標籤一致的檔案。"
 msgid "Select folders"
 msgstr "選取資料夾"
 
+msgid "Select items"
+msgstr "選取項目"
+
 msgid "Select one album or prepare a consistent album proposal before looking up this group."
 msgstr "查詢此群組前，請先選取一張專輯或準備一致的專輯建議。"
 
@@ -9171,6 +9276,9 @@ msgstr "顯示聆聽時間"
 msgid "Show token"
 msgstr "顯示權杖"
 
+msgid "Show tracks"
+msgstr "顯示曲目"
+
 msgid "Show translation"
 msgstr "顯示翻譯"
 
@@ -9405,6 +9513,9 @@ msgstr "聯篇歌曲"
 
 msgid "Songs"
 msgstr "歌曲"
+
+msgid "Songs in the mix"
+msgstr "混音中的歌曲數"
 
 msgid "Songs that sound like early Portishead"
 msgstr "聽起來像早期 Portishead 的歌曲"
@@ -9799,10 +9910,10 @@ msgid "That change is not a playlist edit."
 msgstr "該變更不屬於播放清單編輯。"
 
 msgid "That collection is gone."
-msgstr ""
+msgstr "該收藏集已不存在。"
 
 msgid "That could not be done with this collection."
-msgstr ""
+msgstr "無法對此收藏集執行該操作。"
 
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "該檔案不是 JPEG、PNG 或 WebP 圖片"
@@ -9811,7 +9922,7 @@ msgid "That file is not a tags file."
 msgstr "該檔案不是標籤檔案。"
 
 msgid "That item is no longer in the collection."
-msgstr ""
+msgstr "該項目已不在收藏集中。"
 
 msgid "That saved query no longer exists."
 msgstr "該儲存的查詢已不存在。"
@@ -9888,6 +9999,9 @@ msgstr "位址已變更，請重新登入。"
 msgid "The address of a GNU FM server of your own, like https://gnufm.example.com."
 msgstr "你自己的 GNU FM 伺服器位址，例如 https://gnufm.example.com。"
 
+msgid "The address of this page is invalid."
+msgstr "此頁面的位址無效。"
+
 msgid "The address of your Koito server, like https://koito.example.com."
 msgstr "你的 Koito 伺服器位址，例如 https://koito.example.com。"
 
@@ -9895,7 +10009,7 @@ msgid "The address you open the server at in a browser, with its port, and the u
 msgstr "你在瀏覽器中開啟伺服器的位址（包括連接埠）以及 Chilpa 登入的使用者名稱。"
 
 msgid "The album of this track is not known."
-msgstr ""
+msgstr "不知道此曲目所屬的專輯。"
 
 msgid "The beets installer could not be downloaded. Try again."
 msgstr "無法下載 beets 安裝程式，請再試一次。"
@@ -9933,35 +10047,17 @@ msgstr "檢查已完成，但無法還原先前的實體格式。"
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr "檢查已完成，但無法還原先前的取樣率。"
 
-msgid "The collection address is invalid."
-msgstr "收藏的位址無效。"
-
-msgid "The collection changed while it was being read."
-msgstr "讀取時收藏已變更。"
-
-msgid "The collection copy could not be opened."
-msgstr "無法開啟收藏的副本。"
-
-msgid "The collection copy could not be read."
-msgstr "無法讀取收藏的副本。"
-
-msgid "The collection copy was removed while it was being read."
-msgstr "讀取時收藏的副本已被移除。"
-
-msgid "The collection could not be read."
-msgstr "無法讀取收藏。"
+msgid "The collection could not be exported"
+msgstr "無法匯出收藏集"
 
 msgid "The collection could not be read: {}"
-msgstr ""
+msgstr "無法讀取收藏集：{}"
 
 msgid "The collection could not be saved: {}"
-msgstr ""
-
-msgid "The collection keeps returning the same pages."
-msgstr "收藏一直傳回相同的頁面。"
+msgstr "無法儲存收藏集：{}"
 
 msgid "The collections could not be read: {}"
-msgstr ""
+msgstr "無法讀取收藏集清單：{}"
 
 msgid "The composers in your library on a timeline, the newest period first."
 msgstr "以時間軸呈現媒體庫中的作曲家，從最近的時期開始。"
@@ -9974,6 +10070,15 @@ msgstr "無法還原副本：{}"
 
 msgid "The copy from before the update is at {}."
 msgstr "更新前的副本位於 {}。"
+
+msgid "The copy of this page could not be opened."
+msgstr "無法開啟此頁面的副本。"
+
+msgid "The copy of this page could not be read."
+msgstr "無法讀取此頁面的副本。"
+
+msgid "The copy of this page was removed while it was being read."
+msgstr "讀取時此頁面的副本已被移除。"
 
 msgid "The cover could not be saved. Please try again."
 msgstr "無法儲存封面，請再試一次。"
@@ -10664,6 +10769,9 @@ msgstr "沒有已選取的變更可儲存。"
 msgid "There are no tracks to choose from: no source with music is on, or none of those chosen here."
 msgstr "沒有可選的曲目：沒有啟用任何含音樂的來源，或此處選擇的來源皆未啟用。"
 
+msgid "There is a file called “{}” there already."
+msgstr "該處已有名為「{}」的檔案。"
+
 msgid "There is no previous EQ to restore."
 msgstr "沒有可還原的先前 EQ。"
 
@@ -10753,9 +10861,6 @@ msgstr "不支援此章節格式。"
 
 msgid "This choice could not be kept: {}"
 msgstr "無法保留此選項：{}"
-
-msgid "This collection exceeds the current page limit."
-msgstr "此合輯超過目前頁面限制。"
 
 msgid "This column cannot be filtered."
 msgstr "此欄無法篩選。"
@@ -10910,6 +11015,18 @@ msgstr "此輸出裝置會將 DSD 轉換為 PCM 播放。若要透過驅動程�
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "此輸出接受轉換為 PCM 的 DSD。僅有 hw 上的音效卡能原樣接收；為該音效卡選擇的設定會被保留。"
 
+msgid "This page changed while it was being read."
+msgstr "讀取時此頁面已變更。"
+
+msgid "This page could not be read."
+msgstr "無法讀取此頁面。"
+
+msgid "This page is too long to load whole."
+msgstr "此頁面太長，無法完整載入。"
+
+msgid "This page keeps returning the same items."
+msgstr "此頁面一直傳回相同的項目。"
+
 msgid "This permanently clears cached plugin data. Content may need to be downloaded again."
 msgstr "這將永久清除外掛的快取資料，部分內容之後可能需要重新下載。"
 
@@ -10994,6 +11111,9 @@ msgstr "這將從此裝置移除該外掛已儲存的帳號工作階段及相關
 msgid "This replaces the plugin's saved settings. Review the affected settings before proceeding."
 msgstr "這將取代該外掛已儲存的設定。繼續前請先檢視受影響的設定。"
 
+msgid "This replaces the queue."
+msgstr "這會取代目前的佇列。"
+
 msgid "This saved query catalog uses an unsupported version; I kept its original data."
 msgstr "此儲存的查詢目錄使用了不支援的版本；已保留其原始資料。"
 
@@ -11048,8 +11168,8 @@ msgstr "此附屬檔案超出批次編輯器上限。"
 msgid "This source cannot accept these tracks right now."
 msgstr "此來源目前無法接受這些曲目。"
 
-msgid "This source does not keep a lasting address for it, so it cannot be in a collection."
-msgstr ""
+msgid "This source gives no permanent link to it, so it cannot be in a collection."
+msgstr "此來源未提供此項目的永久連結，因此無法加入收藏集。"
 
 msgid "This source owns the order."
 msgstr "此順序由該來源決定。"
@@ -14033,6 +14153,10 @@ msgid "{} channel"
 msgid_plural "{} channels"
 msgstr[0] "{} 聲道"
 
+msgid "{} collection"
+msgid_plural "{} collections"
+msgstr[0] "{} 個收藏集"
+
 msgid "{} composer"
 msgid_plural "{} composers"
 msgstr[0] "{} 位作曲家"
@@ -14163,6 +14287,10 @@ msgstr[0] "{} 個標籤不符的檔案"
 msgid "{} files"
 msgstr "{} 個檔案"
 
+msgid "{} filter"
+msgid_plural "{} filters"
+msgstr[0] "{} 個篩選條件"
+
 msgid "{} folder"
 msgid_plural "{} folders"
 msgstr[0] "{} 個資料夾"
@@ -14235,7 +14363,7 @@ msgid "{} is still syncing its library for the first time. Try again when it fin
 msgstr "{} 仍在進行首次音樂庫同步。請待其完成後再試。"
 
 msgid "{} is turned off."
-msgstr ""
+msgstr "{} 已停用。"
 
 msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
 msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"
@@ -14251,13 +14379,25 @@ msgid "{} item"
 msgid_plural "{} items"
 msgstr[0] "{} 個項目"
 
+msgid "{} item added"
+msgid_plural "{} items added"
+msgstr[0] "已加入 {} 個項目"
+
+msgid "{} item could not be read"
+msgid_plural "{} items could not be read"
+msgstr[0] "{} 個項目無法讀取"
+
 msgid "{} item leaves your collections."
 msgid_plural "{} items leave your collections."
-msgstr[0] "{} 個項目將從您的收藏中移除。"
+msgstr[0] "{} 個項目將從您的收藏集中移除。"
 
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "在位元完美播放生效前，有 {} 個項目需要注意。"
+
+msgid "{} item removed"
+msgid_plural "{} items removed"
+msgstr[0] "已移除 {} 個項目"
 
 msgid "{} kbps"
 msgstr "{} kbps"
@@ -14370,7 +14510,7 @@ msgid "{} of {} found"
 msgstr "已找到 {} / {}"
 
 msgid "{} of {} items could not be opened: {}"
-msgstr ""
+msgstr "有 {} 個項目（共 {} 個）無法開啟：{}"
 
 msgid "{} of {} tracks match this release"
 msgstr "{} / {} 首曲目符合此發行版本"
@@ -14476,6 +14616,10 @@ msgid "{} song added"
 msgid_plural "{} songs added"
 msgstr[0] "已新增 {} 首歌曲"
 
+msgid "{} song to choose from"
+msgid_plural "{} songs to choose from"
+msgstr[0] "有 {} 首歌曲可供挑選"
+
 msgid "{} star"
 msgid_plural "{} stars"
 msgstr[0] "{} 顆星"
@@ -14573,6 +14717,10 @@ msgid "{} value changed"
 msgid_plural "{} values changed"
 msgstr[0] "已變更 {} 個值"
 
+msgid "{} was already there"
+msgid_plural "{} were already there"
+msgstr[0] "{} 個項目原本就在其中"
+
 msgid "{} was not allowed in time; connect again"
 msgstr "未不及時獲得授權 {}; 請重新連線"
 
@@ -14585,6 +14733,10 @@ msgstr "{} 已寫入但「{}」中的內容不符合預期；未替換任何內�
 msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{}週"
+
+msgid "{} will not be added: its source gives no permanent link to it"
+msgid_plural "{} will not be added: their sources give no permanent link to them"
+msgstr[0] "{} 個項目不會加入：來源未提供項目的永久連結"
 
 msgid "{} work"
 msgid_plural "{} works"
@@ -14659,6 +14811,9 @@ msgstr "「{}」只接受來自 {} 的曲目。若要混合來源，請將曲目
 
 msgid "“{}” saved"
 msgstr "已儲存「{}」"
+
+msgid "“{}” will be deleted. Your music stays as it is."
+msgstr "將刪除「{}」。您的音樂會保持原狀。"
 
 msgid "“{}” won't show up in {} again"
 msgstr ""

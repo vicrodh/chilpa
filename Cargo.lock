@@ -1061,6 +1061,7 @@ dependencies = [
 name = "chilpa-mixtapes"
 version = "0.1.6"
 dependencies = [
+ "chilpa-collate",
  "chilpa-i18n",
  "chilpa-library",
  "chilpa-models",
@@ -1268,6 +1269,7 @@ dependencies = [
  "chilpa-qt-lyrics",
  "chilpa-qt-metadata",
  "chilpa-qt-mini",
+ "chilpa-qt-mixtapes",
  "chilpa-qt-motion-covers",
  "chilpa-qt-offline",
  "chilpa-qt-pages",
@@ -1559,6 +1561,19 @@ dependencies = [
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
+]
+
+[[package]]
+name = "chilpa-qt-mixtapes"
+version = "0.1.6"
+dependencies = [
+ "chilpa-api",
+ "chilpa-qt-kit",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "serde_json",
 ]
 
 [[package]]

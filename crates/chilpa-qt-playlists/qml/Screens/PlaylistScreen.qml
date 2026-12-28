@@ -5,6 +5,7 @@ import app.chilpa.kit
 import app.chilpa.playlists
 import app.chilpa.devices
 import app.chilpa.artwork
+import app.chilpa.mixtapes
 import "qrc:/qt/qml/app/chilpa/offline/qml/Components" as OfflineParts
 import "qrc:/qt/qml/app/chilpa/cover/maker/qml/Patterns" as Covers
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -199,9 +200,10 @@ Item {
         offlinePlaylistId: page.playlistId
         onRemove: { deletion.targetId = page.playlistId; deletion.open() }
         onExportList: plain => PlaylistManager.exportList(page.playlistId, plain)
+        beside: Prefs.collectionsOn && page.playlistId !== 0 ? [{text: I18n.tr("Add to collection…", I18n.rev), act: "collect", glyph: Icons.stack2, extra: true}] : []
         // A streaming service's playlist has no files to copy: it stays greyed.
         extras: page.playlistId !== 0 ? [{separator: true}, {text: I18n.tr("Sync to device…", I18n.rev), act: "sync", extra: true, enabled: page.editable || page.ofServer}] : []
-        onExtraChosen: entry => { if (DeviceSync.usePlaylist(page.playlistId)) Navigation.go("deviceSync", 0) }
+        onExtraChosen: entry => { if (entry.act === "collect") Mixtapes.ask("playlist", JSON.stringify([page.playlistId])); else if (DeviceSync.usePlaylist(page.playlistId)) Navigation.go("deviceSync", 0) }
     }
 
     Covers.PlaylistCoverActions { id: coverActions; anchors.fill: parent; playlistId: page.playlistId; name: page.playlistName; covers: page.covers }

@@ -1,21 +1,31 @@
 use super::*;
+use crate::asked::Asked;
+use crate::using::UnderWay;
 use crate::model::{Kind, Origin};
 use rand::rngs::StdRng;
 use rand::SeedableRng;
+use std::sync::{Arc, Weak};
 
 /// A queue that keeps what it was told, in the order it was told, and to
 /// which the listener does things too.
-struct Stand {
-    did: Vec<String>,
+pub(crate) struct Stand {
+    pub(crate) did: Vec<String>,
     /// The paths asked about, a call each.
-    sifted: Vec<Vec<String>>,
-    refused: HashSet<String>,
-    hidden: HashSet<String>,
-    shuffles: bool,
-    now: Standing,
+    pub(crate) sifted: Vec<Vec<String>>,
+    pub(crate) refused: HashSet<String>,
+    pub(crate) hidden: HashSet<String>,
+    pub(crate) shuffles: bool,
+    pub(crate) now: Standing,
     /// How many times each queue awaits more.
-    awaits: Vec<u64>,
-    error: String,
+    pub(crate) awaits: Vec<u64>,
+    pub(crate) error: String,
+    /// The queues there are besides the one in front.
+    pub(crate) kept: Vec<u64>,
+    pub(crate) under_way: UnderWay<Stand>,
+    /// Held once here, and once more by whatever keeps the busy cursor.
+    pub(crate) busy: Arc<()>,
+    /// The questions sent, each held as long as it is not answered.
+    pub(crate) questions: Vec<(Asked<Stand>, Weak<()>)>,
 }
 
 impl Default for Stand {
@@ -23,26 +33,27 @@ impl Default for Stand {
         Self {
             did: Vec::new(), sifted: Vec::new(), refused: HashSet::new(), hidden: HashSet::new(), shuffles: false,
             now: Standing { queue: Some(1), wishes: 0, begun: 0, sound: Sound::Off }, awaits: Vec::new(), error: String::new(),
+            kept: Vec::new(), under_way: UnderWay::default(), busy: Arc::default(), questions: Vec::new(),
         }
     }
 }
 
 impl Stand {
     fn refusing(paths: &[&str]) -> Self { Self { refused: set(paths), ..Self::default() } }
-    fn hiding(paths: &[&str]) -> Self { Self { hidden: set(paths), ..Self::default() } }
+    pub(crate) fn hiding(paths: &[&str]) -> Self { Self { hidden: set(paths), ..Self::default() } }
     fn put(&mut self, how: &str, place: Place, paths: &[String]) {
         let place = match place { Place::End => "at the end".to_string(), Place::Next => "next".into(), Place::Later(name) => format!("later [{name}]") };
         self.did.push(format!("{how} {place}: {}", paths.join(" ")));
     }
     /// What it was told since the last time this was asked.
-    fn told(&mut self) -> Vec<String> { std::mem::take(&mut self.did) }
+    pub(crate) fn told(&mut self) -> Vec<String> { std::mem::take(&mut self.did) }
 
     // What the listener does, and what happens by itself.
-    fn plays_another(&mut self) { self.now = Standing { queue: Some(self.now.queue.unwrap_or(1) + 100), wishes: self.now.wishes + 1, sound: Sound::On, ..self.now }; }
+    pub(crate) fn plays_another(&mut self) { self.now = Standing { queue: Some(self.now.queue.unwrap_or(1) + 100), wishes: self.now.wishes + 1, sound: Sound::On, ..self.now }; }
     /// Another queue, before what plays lets go.
     fn picks_another(&mut self) { self.now = Standing { queue: None, wishes: self.now.wishes + 1, sound: Sound::On, ..self.now }; }
     fn picks_a_track(&mut self) { self.now = Standing { wishes: self.now.wishes + 1, sound: Sound::On, ..self.now }; }
-    fn stops(&mut self) { self.now = Standing { wishes: self.now.wishes + 1, sound: Sound::Off, ..self.now }; }
+    pub(crate) fn stops(&mut self) { self.now = Standing { wishes: self.now.wishes + 1, sound: Sound::Off, ..self.now }; }
     fn queues(&mut self) {
         if self.now.sound != Sound::On { self.now = Standing { begun: self.now.begun + 1, sound: Sound::On, ..self.now }; }
     }
@@ -59,6 +70,7 @@ impl Player for Stand {
     fn shuffles(&self) -> bool { self.shuffles }
     fn stop_shuffling(&mut self) { self.shuffles = false; self.did.push("in order".into()); }
     fn standing(&self) -> Standing { self.now }
+    fn keeps(&self, queue: u64) -> bool { self.kept.contains(&queue) }
     fn wish(&mut self) { self.now.wishes += 1; }
     fn start(&mut self, paths: &[String], more: bool) -> u64 {
         let queue = self.now.queue.unwrap_or(1) + 1;
@@ -81,16 +93,16 @@ impl Player for Stand {
     fn count_play(&mut self, mixtape: i64) { self.did.push(format!("count {mixtape}")); }
 }
 
-const NOTHING: &str = "say Nothing in this collection can be played now.";
+pub(crate) const NOTHING: &str = "say Nothing in this collection can be played now.";
 
-fn set(paths: &[&str]) -> HashSet<String> { paths.iter().map(|path| path.to_string()).collect() }
+pub(crate) fn set(paths: &[&str]) -> HashSet<String> { paths.iter().map(|path| path.to_string()).collect() }
 fn paths(names: &[&str]) -> Vec<String> { names.iter().map(|name| name.to_string()).collect() }
 fn target(reference: &str) -> ItemRef {
     ItemRef { kind: Kind::Album, origin: Origin::Plugin, provider: "plugin".into(), instance: "one".into(), reference: reference.into(), members: Vec::new() }
 }
-fn here(title: &str, names: &[&str]) -> Step { Step { title: title.into(), found: Found::Tracks(paths(names)) } }
-fn asked(title: &str) -> Step { Step { title: title.into(), found: Found::Ask(target(title)) } }
-fn missing(title: &str) -> Step { Step { title: title.into(), found: Found::Missing(Why::Gone) } }
+pub(crate) fn here(title: &str, names: &[&str]) -> Step { Step { title: title.into(), found: Found::Tracks(paths(names)) } }
+pub(crate) fn asked(title: &str) -> Step { Step { title: title.into(), found: Found::Ask(target(title)) } }
+pub(crate) fn missing(title: &str) -> Step { Step { title: title.into(), found: Found::Missing(Why::Gone) } }
 
 /// Begins a use of the mixtape 7. The places are those to ask for.
 fn begin(action: Action, steps: Vec<Step>, player: &mut Stand) -> (Playing, Vec<usize>) {

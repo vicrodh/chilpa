@@ -29,6 +29,7 @@ extern const QStaticPlugin qt_static_plugin_app_chilpa_blacklist_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_queues_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_smart_lists_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_sonic_plugin();
+extern const QStaticPlugin qt_static_plugin_app_chilpa_mixtapes_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_slop_lists_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_sources_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_pages_plugin();
@@ -84,6 +85,7 @@ extern "C" void chilpa_install_shell()
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_queues_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_smart_lists_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_sonic_plugin());
+    qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_mixtapes_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_slop_lists_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_sources_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_pages_plugin());

@@ -24,6 +24,9 @@ Item {
     property bool canSelect: false
     property bool selecting: false
     property bool contrasted: false
+    // What stands for the covers when whoever uses it draws its own.
+    property Component art: null
+    property string actionsTip: I18n.tr("Queue and playlist actions", I18n.rev)
     signal play()
     signal shuffle()
     signal selectToggle()
@@ -43,7 +46,7 @@ Item {
         id: cover
         objectName: "playlistHeaderCover"
         width: Math.min(Metrics.heroArt, header.width / 3); height: width // derived: keep room for the text on narrow windows
-        readonly property bool mosaic: header.covers.length > 1
+        readonly property bool mosaic: !header.art && header.covers.length > 1
         // Tab reaches the cover, as a device's picture, and its button shows with it.
         activeFocusOnTab: header.coverEditable
         readonly property real radius: Metrics.radiusCard
@@ -61,7 +64,7 @@ Item {
             const at = coverButton.mapToItem(header, 0, coverButton.height + Metrics.gap4)
             header.artworkMenu(at.x, at.y)
         }
-        ArtTile { anchors.fill: parent; visible: !cover.mosaic; radius: Metrics.radiusCard; source: header.covers.length === 1 ? header.covers[0] : "" }
+        ArtTile { anchors.fill: parent; visible: !header.art && !cover.mosaic; radius: Metrics.radiusCard; source: header.covers.length === 1 ? header.covers[0] : "" }
         Grid {
             anchors.fill: parent
             visible: cover.mosaic
@@ -77,6 +80,7 @@ Item {
                 }
             }
         }
+        Loader { anchors.fill: parent; active: header.art !== null; sourceComponent: header.art }
         HoverHandler { id: coverHover; enabled: header.coverEditable }
         TapHandler { enabled: header.coverEditable; acceptedButtons: Qt.RightButton; onTapped: point => { const at = cover.mapToItem(header, point.position.x, point.position.y); header.artworkMenu(at.x, at.y) } }
         IconButton {
@@ -119,7 +123,7 @@ Item {
             MarkButtons { visible: header.markKey !== ""; kind: "playlist"; key: header.markKey; contrasted: header.contrasted }
             IconButton { visible: header.canSelect; round: true; tone: header.tone; glyph: Icons.checkbox; checked: header.selecting; tip: header.selecting ? I18n.tr("Finish selecting", I18n.rev) : I18n.tr("Select tracks", I18n.rev); onClicked: header.selectToggle() }
             IconButton {
-                id: actions; objectName: "playlistActions"; round: true; tone: header.tone; glyph: Icons.dots; tip: I18n.tr("Queue and playlist actions", I18n.rev)
+                id: actions; objectName: "playlistActions"; round: true; tone: header.tone; glyph: Icons.dots; tip: header.actionsTip
                 onClicked: { const at = actions.mapToItem(header, actions.width - Metrics.menuWidth, actions.height + Metrics.gap4); header.context(at.x, at.y) }
             }
         }

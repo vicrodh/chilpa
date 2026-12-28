@@ -95,6 +95,8 @@ pub trait Player {
     fn shuffles(&self) -> bool;
     fn stop_shuffling(&mut self);
     fn standing(&self) -> Standing;
+    /// Whether that queue is kept, though another is in front.
+    fn keeps(&self, queue: u64) -> bool;
     /// The listener wants something to play from now on, though it may take a
     /// while to start: one more of `Standing::wishes`.
     fn wish(&mut self);
@@ -116,6 +118,15 @@ pub trait Player {
     /// Tells this instead.
     fn say(&mut self, notice: &str);
     fn count_play(&mut self, mixtape: i64);
+}
+
+/// Whether what a use still asks for is of use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wanted {
+    Now,
+    /// Its queue is not the one in front, but can be again.
+    Later,
+    Never,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -176,11 +187,22 @@ impl Playing {
     pub fn answered(&mut self, answers: Vec<(usize, Result<Vec<String>, Why>)>, player: &mut dyn Player) {
         if self.over() { return; }
         if self.given_up(player.standing()) { return self.leave(player); }
-        let answers: Vec<_> = answers.into_iter().filter(|(at, _)| self.run.waits(*at)).collect();
-        let paths: Vec<String> = answers.iter().filter_map(|(_, answer)| answer.as_ref().ok()).flatten().cloned().collect();
-        let sifted = if paths.is_empty() { Sifted::default() } else { player.sift(&paths) };
-        for (at, answer) in answers { self.run.settle_alike(at, answer.and_then(|paths| left_in(paths, &sifted))); }
+        settle(&mut self.run, answers, player);
         self.advance(player);
+    }
+
+    /// What it still has to ask for, as `begin` tells it.
+    pub fn asks(&self) -> Vec<Vec<(usize, ItemRef)>> { questions(self.run.asks()) }
+
+    /// Whether that is wanted, as things stand.
+    pub fn wanted(&self, player: &dyn Player) -> Wanted {
+        let now = player.standing();
+        match self.stage {
+            Stage::Waiting if !self.given_up(now) => Wanted::Now,
+            Stage::Started(Some(queue)) if now.queue == Some(queue) => Wanted::Now,
+            Stage::Started(Some(queue)) if player.keeps(queue) => Wanted::Later,
+            _ => Wanted::Never,
+        }
     }
 
     /// Whether nothing more will come of it.
@@ -266,7 +288,7 @@ impl Playing {
     }
 
     /// It is over, without a word.
-    fn leave(&mut self, player: &mut dyn Player) {
+    pub fn leave(&mut self, player: &mut dyn Player) {
         self.stage = Stage::Over;
         if let Some(queue) = self.awaited.take() { player.no_more(queue); }
     }
@@ -274,7 +296,7 @@ impl Playing {
     /// Everything was answered: says what is missing.
     fn end(&mut self, went_in: bool, player: &mut dyn Player) {
         self.leave(player);
-        let missed: Vec<String> = self.run.missed().into_iter().filter(|(_, why)| *why != Why::Hidden).map(|(title, _)| title).collect();
+        let missed = not_opened(&self.run);
         if went_in && missed.is_empty() { return; }
         // What playback said since is more than a notice.
         let said = player.error();
@@ -286,7 +308,7 @@ impl Playing {
 /// Each thing once, a question for what is asked together: the item that keeps
 /// the sound waiting goes ahead alone, and then the others of each plugin,
 /// which costs only its own when it goes away.
-fn questions(asks: Vec<(usize, ItemRef)>) -> Vec<Vec<(usize, ItemRef)>> {
+pub(crate) fn questions(asks: Vec<(usize, ItemRef)>) -> Vec<Vec<(usize, ItemRef)>> {
     let (mut seen, mut questions) = (HashSet::new(), Vec::<Vec<(usize, ItemRef)>>::new());
     for ask in asks {
         if !seen.insert(ask.1.clone()) { continue; }
@@ -300,7 +322,7 @@ fn questions(asks: Vec<(usize, ItemRef)>) -> Vec<Vec<(usize, ItemRef)>> {
 
 /// Takes out of the items that are known what stays out of a queue, all of
 /// them with one question.
-fn sift_known(steps: &mut [Step], player: &mut dyn Player) {
+pub(crate) fn sift_known(steps: &mut [Step], player: &mut dyn Player) {
     let known: Vec<String> = steps.iter().flat_map(|step| match &step.found {
         Found::Tracks(paths) => paths.as_slice(),
         _ => &[],
@@ -312,6 +334,21 @@ fn sift_known(steps: &mut [Step], player: &mut dyn Player) {
     }
 }
 
+/// Puts in a run what was answered together, without what stays out of a
+/// queue, which is one question too.
+pub(crate) fn settle(run: &mut Run, answers: Vec<(usize, Result<Vec<String>, Why>)>, player: &mut dyn Player) {
+    let answers: Vec<_> = answers.into_iter().filter(|(at, _)| run.waits(*at)).collect();
+    let paths: Vec<String> = answers.iter().filter_map(|(_, answer)| answer.as_ref().ok()).flatten().cloned().collect();
+    let sifted = if paths.is_empty() { Sifted::default() } else { player.sift(&paths) };
+    for (at, answer) in answers { run.settle_alike(at, answer.and_then(|paths| left_in(paths, &sifted))); }
+}
+
+/// The items the listener is told did not play, by title. Of one the
+/// blacklist hides nothing is said.
+pub(crate) fn not_opened(run: &Run) -> Vec<String> {
+    run.missed().into_iter().filter(|(_, why)| *why != Why::Hidden).map(|(title, _)| title).collect()
+}
+
 /// What is left of an item. One with nothing left is hidden only if the
 /// blacklist alone emptied it.
 fn left_in(paths: Vec<String>, sifted: &Sifted) -> Result<Vec<String>, Why> {
@@ -321,4 +358,4 @@ fn left_in(paths: Vec<String>, sifted: &Sifted) -> Result<Vec<String>, Why> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

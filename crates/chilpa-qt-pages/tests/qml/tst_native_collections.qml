@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.sources
 import app.chilpa.pages
+import app.chilpa.kit as Kit
 import "../../qml/Screens"
 import "../../qml/Components"
 import "../../qml/Patterns"
@@ -87,6 +88,7 @@ TestCase {
     function actions(page) { return findItem(page,item=>typeof item.requestAction === "function") }
     function grid(page) { return findItem(page,item=>item.scrollView === page.scrollView && item.windowCount !== undefined) }
     function init() {
+        Kit.I18n.choose("en")
         failOnWarning(/Binding loop detected|Cannot assign|is not a function|ReferenceError|TypeError/)
         KitPrimitives.Visit.kept={};SettingsModel.quickViewClick=false;Navigation.routeKey=""
         Sources.pages = {"fixture native:saved:all":document()}
@@ -372,6 +374,17 @@ TestCase {
         actions(page).openItem(JSON.parse(document()).items[1])
         tryCompare(actions(page),"actionError","The item changed.")
         compare(tracks.lastAction,"");compare(actions(page).pendingAction,null)
+    }
+    function test_a_failed_action_says_so_in_the_readers_language() {
+        Kit.I18n.choose("es")
+        const page=createTemporaryObject(collectionFactory,test),window=findChild(page,"nativeCollectionModel")
+        const error="The collection changed while it was being read."
+        window.resolved={"row:1":{failed:true,error:error}}
+        actions(page).openItem(JSON.parse(document()).items[1])
+        tryCompare(actions(page),"actionError",error)
+        const said="Esta página cambió mientras se leía."
+        const drawn=item=>item.visible && item.text===said || Array.from(item.children || []).some(drawn)
+        tryVerify(()=>drawn(page),1000,said)
     }
     function test_favorite_resolves_the_opaque_occurrence_before_sending_its_reference() {
         const page=createTemporaryObject(collectionFactory,test)

@@ -10,6 +10,7 @@ QtObject {
     property bool ratings: true
     property string sidebar: ""
     property bool playlistsInSidebar: true
+    property bool collectionsInSidebar: false
     property bool collectionsOn: false
     property bool moodsOn: false
     property bool protectLibrary: false

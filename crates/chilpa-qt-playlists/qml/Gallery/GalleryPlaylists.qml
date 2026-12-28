@@ -36,6 +36,7 @@ Item {
     SidebarPlaylistsHead { width: Metrics.sidebarWidth }
     PlaylistTree { id: playlistTree }
     PlaylistExport {}
+    SidebarMixtapes { width: Metrics.sidebarWidth; room: Metrics.panesHeight }
     SidebarSmartLists { width: Metrics.sidebarWidth; room: Metrics.panesHeight }
 
     Column {

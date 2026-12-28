@@ -16,15 +16,17 @@ Item {
 
     // The header's flyout shows the same section, which does not fold there.
     property bool collapsible: true
-    // The least it needs open: its head and the filter under it.
-    readonly property real least: head.height + Metrics.gap6 + Metrics.playlistFilter // derived: the head, a gap and the filter
+    // The least it needs open: its head and the filter under it, and with
+    // collections above the playlists, a row of each list, filtered or not.
+    readonly property real least: head.height + Metrics.gap6 + Metrics.playlistFilter + (mixtapes.holds ? (Metrics.button24 + Metrics.playlistRowHeight + Metrics.gap16) * (smart.item?.lists.some(list => list.visible) ? 2 : 1) + Metrics.gap6 + Metrics.playlistRowHeight : 0) // derived: the head, a gap and the filter, and each list with its label
     property bool folded: collapsible && SettingsModel.kept("ui.playlists.collapsed") === "true"
     function fold(value) { folded = value; SettingsModel.keep("ui.playlists.collapsed", String(value)) }
     function clearFilter() { filter.text = "" }
     signal playlistOpened()
-    // What the smart playlists have to share, and what they take of it.
+    // What the smart playlists have to share, and what they and the
+    // collections above them take of it.
     property real smartRoom: height
-    readonly property real smartHeight: smart.showing ? smart.height + Metrics.gap6 : 0 // derived: the block and its gap
+    readonly property real smartHeight: (smart.showing ? smart.height + Metrics.gap6 : 0) + mixtapes.taken // derived: the blocks and their gaps
 
     property string order: SettingsModel.kept("ui.playlists.order") || "name"
     property bool ascending: SettingsModel.kept("ui.playlists.ascending") !== "false"
@@ -80,14 +82,27 @@ Item {
         Keys.onEscapePressed: text = ""
     }
 
+    SidebarMixtapes {
+        id: mixtapes
+        anchors.top: filter.bottom
+        anchors.topMargin: Metrics.gap6
+        visible: !section.folded
+        query: filter.text
+        // The smart playlists take from what is left of it, and the row kept
+        // for the playlists is nobody else's.
+        room: section.smartRoom - head.height - Metrics.playlistFilter - Metrics.gap6 * 3 - Metrics.playlistRowHeight // derived: without the head, the filter, their gaps and a playlist
+        spare: smart.showing ? 0 : room - Metrics.playlistRowHeight * Math.max(0, section.rows.length - 1) // derived: what the other playlists do not need
+        onListOpened: section.playlistOpened()
+    }
+
     SidebarSmartLists {
         id: smart
-        anchors.top: filter.bottom
+        anchors.top: mixtapes.showing ? mixtapes.bottom : filter.bottom
         anchors.topMargin: Metrics.gap6
         width: parent.width
         visible: !section.folded
         query: filter.text
-        room: section.smartRoom
+        room: mixtapes.showing ? mixtapes.room - mixtapes.taken : section.smartRoom
         onListOpened: section.playlistOpened()
     }
 
@@ -95,7 +110,7 @@ Item {
         id: view
         objectName: "sidebarPlaylistList"
         visible: !section.folded
-        anchors.top: smart.showing ? smart.bottom : filter.bottom
+        anchors.top: smart.showing ? smart.bottom : mixtapes.showing ? mixtapes.bottom : filter.bottom
         anchors.topMargin: Metrics.gap6
         anchors.bottom: parent.bottom
         width: parent.width

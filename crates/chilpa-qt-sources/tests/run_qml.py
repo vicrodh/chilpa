@@ -45,6 +45,7 @@ CRATES = {
     "chilpa-qt-queues": "qrc:/qt/qml/app/chilpa/queues/qml/",
     "chilpa-qt-smart-lists": "qrc:/qt/qml/app/chilpa/smart/lists/qml/",
     "chilpa-qt-sonic": "qrc:/qt/qml/app/chilpa/sonic/qml/",
+    "chilpa-qt-mixtapes": "qrc:/qt/qml/app/chilpa/mixtapes/qml/",
     "chilpa-qt-slop-lists": "qrc:/qt/qml/app/chilpa/slop/lists/qml/",
     "chilpa-qt-repertoire": "qrc:/qt/qml/app/chilpa/repertoire/qml/",
     "chilpa-qt-details": "qrc:/qt/qml/app/chilpa/details/qml/",

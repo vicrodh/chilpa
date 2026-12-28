@@ -10,11 +10,16 @@ use crate::store::{self, StoreError};
 use crate::words;
 use chilpa_library::Library;
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use std::path::Path;
+use std::sync::MutexGuard;
 
 /// What a command needs of whoever has the library and the covers.
 pub trait Host {
     fn library(&mut self) -> Option<&Library>;
+    /// While this is held no picture is removed. It is let go before
+    /// `release_cover` is called, which takes it.
+    fn hold_covers(&self) -> MutexGuard<'static, ()>;
     /// Copies a picture where the listener's own are.
     fn keep_cover(&mut self, picked: &Path) -> Result<String, String>;
     /// Removes that copy, unless something still shows it.
@@ -69,6 +74,28 @@ struct Answer {
     error: String,
 }
 
+/// What a command changed, for whoever shows it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Change {
+    /// Its collection, or 0 when nothing was done.
+    pub id: i64,
+    pub deleted: bool,
+    /// The command that puts back what it took out, or empty.
+    pub undo: String,
+}
+
+/// Reads that from the command and what `run` answered to it.
+pub fn changed(command: &str, answer: &str) -> Change {
+    // Only its name: with it can come thousands of items.
+    #[derive(Deserialize)]
+    struct Told { #[serde(rename = "do")] act: String }
+    let answer: Value = serde_json::from_str(answer).unwrap_or_default();
+    let (Ok(Told { act }), Some(id)) = (serde_json::from_str(command), answer["id"].as_i64().filter(|id| *id != 0)) else { return Change::default() };
+    let removed = &answer["removed"];
+    let taken = act == "remove" && removed.as_array().is_some_and(|removed| !removed.is_empty());
+    Change { id, deleted: act == "delete", undo: if taken { json!({ "do": "undo", "id": id, "removed": removed }).to_string() } else { String::new() } }
+}
+
 /// Does what `command` says at `now`, in Unix seconds.
 pub fn run(host: &mut dyn Host, sources: &dyn Sources, command: &str, now: i64) -> String {
     let done = serde_json::from_str(command).map_err(|error| {
@@ -81,7 +108,7 @@ pub fn run(host: &mut dyn Host, sources: &dyn Sources, command: &str, now: i64) 
 /// The answer of a command that did nothing, which is no error.
 pub fn nothing() -> String { answered(Answer::default()) }
 
-fn answered(answer: Answer) -> String { serde_json::json!(answer).to_string() }
+fn answered(answer: Answer) -> String { json!(answer).to_string() }
 
 fn perform(host: &mut dyn Host, sources: &dyn Sources, command: Command, now: i64) -> Result<Answer, String> {
     let done = |id| Answer { id, ..Answer::default() };
@@ -98,8 +125,11 @@ fn perform(host: &mut dyn Host, sources: &dyn Sources, command: Command, now: i6
         }
         Command::Cover { id, path } => {
             let before = on(host, |lib| store::get(lib, id)?.map(|mixtape| mixtape.cover).ok_or(StoreError::Gone))?;
+            // The copy may be a file that was there and that nobody shows yet.
+            let held = host.hold_covers();
             let new = if path.is_empty() { String::new() } else { host.keep_cover(Path::new(&path))? };
             let written = on(host, |lib| store::set_cover(lib, id, &new, now));
+            drop(held);
             release(host, if written.is_ok() { &before } else { &new });
             written.map(|()| done(id))
         }
@@ -113,7 +143,7 @@ fn perform(host: &mut dyn Host, sources: &dyn Sources, command: Command, now: i6
             for cover in covers { release(host, &cover); }
             Ok(done(id))
         }
-        // The covers of what is removed stay: it can come back.
+        // The covers of what is removed stay, as it can come back: `removed`.
         Command::Remove { id, items } => on(host, |lib| store::remove(lib, id, &items, now)).map(|removed| Answer { removed, ..done(id) }),
         Command::Undo { id, removed } => on(host, |lib| store::restore(lib, id, &removed, now)).map(|()| done(id)),
         Command::Edit { id, name, description } => on(host, |lib| store::edit(lib, id, &name, &description, now)).map(|()| done(id)),

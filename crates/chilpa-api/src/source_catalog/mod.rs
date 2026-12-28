@@ -49,6 +49,8 @@ mod technical;
 mod advisories;
 mod track_quality;
 mod residency;
+mod deferred;
+pub(crate) use deferred::{AlbumPaths, Deferred};
 mod remembered;
 pub(crate) use remembered::Remembered;
 pub use selection::SelectionHold;
@@ -81,8 +83,6 @@ const BACKGROUND_JOBS: usize = 8;
 const TRACK_COVERS: usize = 200;
 /// How many covers are fetched at once.
 const COVER_THREADS: usize = 6;
-/// An action waiting for a record's tracks is dropped after this.
-const ACTION_PATIENCE: std::time::Duration = std::time::Duration::from_secs(60);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum Job {
@@ -105,20 +105,6 @@ impl Job {
                 .find(|kind| key.split([':', '/', '|', '\u{1f}']).any(|part| part == *kind)).unwrap_or("shelf"),
         }
     }
-}
-
-pub(crate) type AlbumPaths = HashMap<i64, Vec<String>>;
-type AlbumPathsReady = Box<dyn FnOnce(AlbumPaths) + Send>;
-
-/// Something asked of records whose tracks were not read yet.
-pub(crate) struct Deferred {
-    pub albums: Vec<i64>,
-    pub act: String,
-    pub shuffled: bool,
-    pub origin: Option<crate::queue_origin::QueueOrigin>,
-    asked: Instant,
-    pub paths_ready: Option<AlbumPathsReady>,
-    unresolved: usize,
 }
 
 #[derive(Default)]
@@ -602,6 +588,17 @@ impl Catalog {
         self.changed();
     }
 
+    /// Forgets why the tracks of these could not be read, for whoever wants
+    /// them now. It asks for nothing.
+    pub(crate) fn forget_failures(&self, ids: &[i64]) {
+        let mut inner = self.lock();
+        for id in ids {
+            if inner.store.cards.get(id).is_some_and(|card| card.tracks.is_none()) {
+                inner.card_errors.remove(id); inner.card_retry_at.remove(id);
+            }
+        }
+    }
+
     /// Reorders a source playlist's cached tracks before a 0-based slot in the
     /// list as it stood before the move, and keeps the order it replaced for
     /// `settle_card_reorder`. Returns false when nothing moves.
@@ -909,102 +906,6 @@ impl Catalog {
             Some((*id, paths))
         }).collect()
     }
-
-    /// The bulk action waits while a card can still supply tracks.
-    fn album_unresolved(inner: &Inner, id: i64) -> bool {
-        if inner.card_errors.contains_key(&id) { return false; }
-        match inner.store.cards.get(&id) {
-            Some(card) => card.tracks.is_none() && !residency::source_inactive(inner, &card.plugin),
-            None => inner.store.cold_sources.values().any(|source| source.cards.contains_key(&id)),
-        }
-    }
-
-    /// Waits for records' tracks, then does what was asked with them.
-    pub fn defer(&self, albums: Vec<i64>, act: &str, shuffled: bool, origin: Option<crate::queue_origin::QueueOrigin>) {
-        self.defer_action(Deferred { albums, act: act.into(), shuffled, origin, asked: Instant::now(), paths_ready: None, unresolved: 0 });
-    }
-
-    pub(crate) fn with_album_paths(&self, albums: Vec<i64>, ready: AlbumPathsReady) {
-        let pending = {
-            let inner = self.lock();
-            albums.iter().any(|id| Self::album_unresolved(&inner, *id))
-        };
-        if pending {
-            self.defer_action(Deferred {
-                unresolved: albums.len(), albums, act: String::new(), shuffled: false,
-                origin: None, asked: Instant::now(), paths_ready: Some(ready),
-            });
-        } else {
-            ready(self.playable_album_paths(&albums));
-        }
-    }
-
-    fn defer_action(&self, deferred: Deferred) {
-        let mut inner = self.lock();
-        for id in &deferred.albums {
-            let missing = inner.store.cards.get(id).is_some_and(|card| card.tracks.is_none());
-            if missing || inner.store.cold_sources.values().any(|source| source.cards.contains_key(id)) {
-                inner.card_errors.remove(id);
-            }
-            if missing && deferred.paths_ready.is_none() { self.queue(&mut inner, Job::Tracks(*id), true); }
-        }
-        if deferred.paths_ready.is_some() { self.request_album_tracks(&mut inner, &deferred.albums); }
-        // An action asked for twice is done once. Who asked for the tracks
-        // themselves is answered each time, whoever else asked for the same.
-        inner.deferred.retain(|d| d.paths_ready.is_some() || d.act != deferred.act || d.albums != deferred.albums);
-        inner.deferred.push(deferred);
-        inner.residency.changed();
-        self.wake.notify_one();
-    }
-
-    fn request_album_tracks(&self, inner: &mut Inner, albums: &[i64]) {
-        // One window of 16 missing albums per bulk action, owned by the
-        // catalog until it resolves or the action's inactivity timeout elapses.
-        let missing: Vec<_> = albums.iter().copied()
-            .filter(|id| inner.store.cards.contains_key(id) && Self::album_unresolved(inner, *id))
-            .take(16).collect();
-        for id in missing { self.queue(inner, Job::Tracks(id), true); }
-    }
-
-    /// The deferred actions whose records are all read now. Those that
-    /// waited too long, or whose records failed, are dropped.
-    pub fn ready(self: &Arc<Self>) -> (Vec<Deferred>, Option<SelectionHold>) {
-        let mut inner = self.lock();
-        let deferred = std::mem::take(&mut inner.deferred);
-        let mut ready = Vec::new();
-        for mut d in deferred {
-            if d.paths_ready.is_some() {
-                let unresolved = d.albums.iter().filter(|id| Self::album_unresolved(&inner, **id)).count();
-                if unresolved < d.unresolved {
-                    d.unresolved = unresolved;
-                    d.asked = Instant::now();
-                }
-                if unresolved == 0 || d.asked.elapsed() >= ACTION_PATIENCE {
-                    ready.push(d);
-                } else {
-                    self.request_album_tracks(&mut inner, &d.albums);
-                    inner.deferred.push(d);
-                }
-                continue;
-            }
-            let read = d.albums.iter().all(|id| *id >= 0 || inner.store.cards.get(id).is_some_and(|c| c.tracks.is_some()));
-            let failed = d.albums.iter().any(|id| inner.card_errors.contains_key(id)
-                || (*id < 0 && !inner.store.cards.contains_key(id) && !inner.store.cold_sources.values().any(|source| source.cards.contains_key(id))));
-            if read {
-                ready.push(d);
-            } else if !failed && d.asked.elapsed() < ACTION_PATIENCE {
-                inner.deferred.push(d);
-            }
-        }
-        let hold = if ready.is_empty() { None } else {
-            let cards: Vec<_> = ready.iter().flat_map(|action| action.albums.iter())
-                .filter_map(|id| inner.store.cards.get(id)).map(|card| (card.plugin.clone(), card.identity.clone())).collect();
-            Some(self.hold_locked(&mut inner, cards, []))
-        };
-        (ready, hold)
-    }
-
-    pub fn actions_pending(&self) -> bool { !self.lock().deferred.is_empty() }
 
     /// The track ids of a listing, for its track list.
     pub fn shelf_tracks(&self, key: &str) -> Vec<(store::Track, String)> {
@@ -1394,31 +1295,6 @@ mod retry_tests {
         catalog.lock().card_errors.insert(-1, "Not found".into());
         catalog.retry(key);
         assert!(catalog.card_error(-1).is_none());
-    }
-
-    #[test]
-    fn queue_activity_ends_on_delivery_failure_or_timeout() {
-        let catalog = Catalog::new();
-        catalog.lock().store.cards.insert(-1, store::Card { id:-1, ..Default::default() });
-        catalog.defer(vec![-1], "queue", false, None);
-        assert!(catalog.actions_pending());
-        assert!(catalog.ready().0.is_empty());
-        assert!(catalog.actions_pending());
-        catalog.lock().store.cards.get_mut(&-1).unwrap().tracks = Some(Vec::new());
-        assert_eq!(catalog.ready().0.len(), 1);
-        assert!(!catalog.actions_pending());
-        catalog.lock().store.cards.get_mut(&-1).unwrap().tracks = None;
-        catalog.defer(vec![-1], "queue", false, None);
-        catalog.lock().card_errors.insert(-1, "Unavailable".into());
-        assert!(catalog.ready().0.is_empty());
-        assert!(!catalog.actions_pending());
-        catalog.defer(vec![-1], "queue", false, None);
-        catalog.lock().deferred[0].asked = Instant::now() - ACTION_PATIENCE;
-        assert!(catalog.ready().0.is_empty());
-        assert!(!catalog.actions_pending());
-        catalog.defer(vec![-99], "queue", false, None);
-        assert!(catalog.ready().0.is_empty());
-        assert!(!catalog.actions_pending(), "a disabled source cannot perpetually defer its missing card");
     }
 }
 
