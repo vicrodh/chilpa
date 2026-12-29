@@ -32,6 +32,7 @@ TestCase {
         waitForRendering(glyph)
         mouseClick(glyph,glyph.width / 2,glyph.height / 2)
         compare(AudioOutput.shown,true); compare(AudioOutput.tab,"now")
+        verify(!glyph.activeFocus, "a click left the focus ring over the glyph")
         AudioOutput.close()
         glyph.forceActiveFocus()
         keyClick(Qt.Key_Return)
