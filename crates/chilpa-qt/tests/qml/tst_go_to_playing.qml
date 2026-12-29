@@ -17,6 +17,10 @@ TestCase {
     Component { id: tracksOf; TrackListModel {} }
     Component { id: listOf; TrackList { width: 1000; height: 400; rich: false } }
     Component {
+        id: loaderOf
+        Loader { id: late; property var model; width: 1000; height: 400; asynchronous: true; sourceComponent: Component { TrackList { rich: false; model: late.model } } }
+    }
+    Component {
         id: pageOf
         Flickable {
             property alias model: inner.model
@@ -68,6 +72,26 @@ TestCase {
         made.rows.section.property = "group"
         PlayingRoutes.openSource(Navigation, Visit, album)
         tryVerify(() => sees(made, 3500))
+    }
+    // A handler without a parent belongs to nobody: collected while its page loads, it aborts the page's section.
+    function test_a_list_that_loads_survives_a_collection() {
+        const model = createTemporaryObject(tracksOf, test)
+        fill(model, 400, 300)
+        for (let i = 0; i < 5; ++i) {
+            const loader = createTemporaryObject(loaderOf, test, {model: model})
+            for (let turn = 0; turn < 400 && loader.status === Loader.Loading; ++turn) { gc(); wait(0) }
+            compare(loader.status, Loader.Ready, "the list loaded")
+        }
+    }
+    function test_scrolling_stops_it_after_a_collection() {
+        const model = createTemporaryObject(tracksOf, test, {ready: false})
+        fill(model, 100, -1)
+        const made = createTemporaryObject(listOf, test, {model: model})
+        waitForRendering(made)
+        gc(); wait(0); gc()
+        PlayingRoutes.openSource(Navigation, Visit, album)
+        mouseWheel(made, 300, 200, 0, -120)
+        compare(Visit.sought, -1, "the wheel is still heard")
     }
     function test_a_track_in_sight_moves_nothing() {
         const made = make(listOf, 400, 5)

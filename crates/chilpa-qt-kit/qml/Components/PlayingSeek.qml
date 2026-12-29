@@ -86,5 +86,6 @@ Item {
     // A page that moves its own view, to a letter or to the top, has the last word.
     Connections { target: Visit; enabled: seek.following; function onMovesChanged() { if (!seek.own) seek.stop() } }
     Connections { target: seek.scroller ? seek.scroller.ScrollBar.vertical : null; function onPressedChanged() { if (target.pressed) seek.stop() } }
-    WheelHandler { parent: seek.scroller; enabled: seek.following; blocking: false; target: null; onWheel: event => { seek.stop(); event.accepted = false } }
+    // Never without a parent: the engine would collect it.
+    WheelHandler { parent: seek.scroller || seek; enabled: seek.following; blocking: false; target: null; onWheel: event => { seek.stop(); event.accepted = false } }
 }
