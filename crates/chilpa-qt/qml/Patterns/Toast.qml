@@ -44,12 +44,18 @@ Item {
         radius: Metrics.radiusMenu
         color: Theme.color.surfaceRaised
 
-        Rectangle {
-            anchors.left: parent.left
+        // The card's own shape, cut to a stripe: its corners are the card's.
+        Item {
+            objectName: "toastStripe"
             width: Metrics.gap4
             height: parent.height
-            radius: parent.radius
-            color: toast.positive ? Theme.color.statusPositive : toast.warning ? Theme.color.statusWarning : Theme.color.statusNegative
+            clip: true
+            Rectangle {
+                width: card.width
+                height: card.height
+                radius: card.radius
+                color: toast.positive ? Theme.color.statusPositive : toast.warning ? Theme.color.statusWarning : Theme.color.statusNegative
+            }
         }
 
         Edge {}

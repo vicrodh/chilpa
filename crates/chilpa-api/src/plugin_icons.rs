@@ -103,12 +103,35 @@ pub(crate) fn set(root: &Path, id: &str, path: Option<&Path>) -> Result<(), Stri
 }
 
 pub(crate) fn tint(root: &Path, id: &str) -> bool {
-    // Missing preferences and legacy enabled markers use the core default.
+    // Legacy enabled markers are empty and use the core default. With no
+    // preference, a picture with a ground of its own keeps its colors: in
+    // one color it would be a plain square.
     let mut value = [b'1'];
-    if let Ok(mut file) = std::fs::File::open(root.join(".icons").join(format!("{id}.tint"))) {
-        let _ = file.read(&mut value);
+    match std::fs::File::open(root.join(".icons").join(format!("{id}.tint"))) {
+        Ok(mut file) => { let _ = file.read(&mut value); }
+        Err(_) => return !selected(root, id).is_some_and(|path| grounded(&path)),
     }
     value[0] != b'0'
+}
+
+/// Whether a picture fills most of its square, by revision of its file.
+fn grounded(path: &Path) -> bool {
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<std::collections::HashMap<PathBuf, (std::time::SystemTime, bool)>>> = OnceLock::new();
+    let Some(stamp) = path.metadata().ok().and_then(|meta| meta.modified().ok()) else { return false };
+    let mut cache = CACHE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((read, value)) = cache.get(path) { if *read == stamp { return *value; } }
+    let value = std::fs::read(path).ok().is_some_and(|bytes| {
+        if path.extension().is_some_and(|ext| ext == "svg") { return crate::svg_icon::grounded(&bytes); }
+        // Already prepared here, 256 pixels a side at most.
+        image::load_from_memory(&bytes).ok().is_some_and(|picture| {
+            let pixels = picture.into_rgba8();
+            let solid = pixels.pixels().filter(|pixel| pixel[3] > 127).count();
+            solid * 10 > pixels.pixels().len() * 9
+        })
+    });
+    cache.insert(path.into(), (stamp, value));
+    value
 }
 
 pub(crate) fn set_tint(root: &Path, id: &str, enabled: bool) -> Result<(), String> {
@@ -157,6 +180,26 @@ mod tests {
         assert!(selected(root.path(), id).is_none());
         assert!(set(root.path(), "../outside", Some(&input)).is_err());
         assert!(set_tint(root.path(), "not-installed", true).is_err());
+    }
+
+    #[test]
+    fn a_picture_with_a_ground_of_its_own_is_not_made_one_color_unasked() {
+        let root = tempfile::tempdir().unwrap();
+        let id = "org.example.guest";
+        std::fs::create_dir(root.path().join(id)).unwrap();
+        std::fs::write(root.path().join(id).join("manifest.json"), b"{}").unwrap();
+        let input = root.path().join("cover.png");
+        image::RgbImage::from_pixel(300, 300, image::Rgb([200, 30, 30])).save(&input).unwrap();
+        set(root.path(), id, Some(&input)).unwrap();
+        assert!(!tint(root.path(), id));
+        set_tint(root.path(), id, true).unwrap();
+        assert!(tint(root.path(), id), "asked for, it is done");
+
+        std::fs::remove_file(root.path().join(".icons").join(format!("{id}.tint"))).unwrap();
+        let glyph = root.path().join("glyph.png");
+        image::RgbaImage::from_fn(64, 64, |x, _| image::Rgba([0, 0, 0, if x < 32 { 255 } else { 0 }])).save(&glyph).unwrap();
+        set(root.path(), id, Some(&glyph)).unwrap();
+        assert!(tint(root.path(), id));
     }
 
     #[test]

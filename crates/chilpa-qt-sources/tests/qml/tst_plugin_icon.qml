@@ -62,6 +62,11 @@ TestCase {
         entry.iconSource = ""
     }
 
+    // At a scale of one both are the same: run with QT_SCALE_FACTOR=2 too.
+    function test_an_icon_is_decoded_at_the_pixels_it_is_drawn_with() {
+        compare(findChild(entry, "navImage").sourceSize.width, Metrics.iconNav * Screen.devicePixelRatio)
+        compare(findChild(badge, "sourceImage").sourceSize.width, badge.width * Screen.devicePixelRatio)
+    }
     function test_fallback_letter_exists_and_stays_visible_without_an_image() {
         entry.iconSource = ""
         verify(Icons.letterG.length > 0 && Icons.letterX.length > 0)

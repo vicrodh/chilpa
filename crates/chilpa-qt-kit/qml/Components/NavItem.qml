@@ -31,7 +31,7 @@ Rectangle {
         id: picture; objectName: "navImage"
         anchors.fill: icon
         source: item.iconSource
-        sourceSize.width: Metrics.iconNav; sourceSize.height: Metrics.iconNav
+        sourceSize.width: Metrics.iconNav * Screen.devicePixelRatio; sourceSize.height: Metrics.iconNav * Screen.devicePixelRatio // derived: every pixel of a dense screen
         fillMode: Image.PreserveAspectFit; asynchronous: true
         visible: status === Image.Ready
         color: item.tintIcon ? Theme.color.accent : item.iconSource.toString().indexOf("monochrome=1") >= 0 ? Theme.color.textSecondary : "transparent"

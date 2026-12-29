@@ -23,7 +23,7 @@ Item {
         color: badge.chilpa || badge.monochrome || badge.named.indexOf("monochrome=1") >= 0 ? badge.color : "transparent"
         source: badge.chilpa ? "../../assets/chilpa-mono.svg" : badge.drawing ? badge.named : ""
         visible: status === Image.Ready
-        sourceSize.width: width; sourceSize.height: height
+        sourceSize.width: width * Screen.devicePixelRatio; sourceSize.height: height * Screen.devicePixelRatio // derived: every pixel of a dense screen
         fillMode: Image.PreserveAspectFit; asynchronous: true
     }
     Icon {

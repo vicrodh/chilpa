@@ -23,26 +23,63 @@ pub(crate) fn validate(bytes: &[u8]) -> Result<(), String> {
     }
     Ok(())
 }
-/// Only a single neutral paint is safe to adapt without changing brand colors.
+/// The paint a shape takes, its own or the nearest above it.
+fn paint<'a>(node: roxmltree::Node<'a, 'a>, name: &str) -> Option<&'a str> {
+    node.ancestors().find_map(|above| above.attribute(name)).map(str::trim)
+}
+
+fn is_shape(node: &roxmltree::Node) -> bool {
+    matches!(node.tag_name().name(), "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon")
+}
+
+/// Whether a shape is drawn, and does not only cut or define others.
+fn is_drawn(node: &roxmltree::Node) -> bool {
+    !node.ancestors().any(|above| matches!(above.tag_name().name(), "defs" | "clipPath" | "mask" | "symbol"))
+}
+
+/// Only a single neutral paint is safe to adapt without changing brand
+/// colors. A shape that names no fill is black, as SVG has it.
 pub(crate) fn monochrome(bytes: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(bytes) else { return false };
     let Ok(document) = roxmltree::Document::parse(text) else { return false };
-    let mut paint = None;
-    for node in document.descendants().filter(|node| node.is_element()) {
+    let mut tone = None;
+    let mut adapts = |value: &str| {
+        let value = value.trim().to_ascii_lowercase();
+        let new = match value.as_str() {
+            "none" => return true,
+            "black" | "#000" | "#000000" | "currentcolor" => 0,
+            "white" | "#fff" | "#ffffff" => 1,
+            _ => return false,
+        };
+        tone.replace(new).is_none_or(|previous| previous == new)
+    };
+    document.descendants().filter(|node| node.is_element()).all(|node| {
         if matches!(node.tag_name().name(), "linearGradient" | "radialGradient" | "mask") { return false; }
-        for attribute in node.attributes().filter(|a| matches!(a.name(), "fill" | "stroke" | "color")) {
-            let value = attribute.value().trim().to_ascii_lowercase();
-            if value == "none" { continue; }
-            let tone = match value.as_str() {
-                "black" | "#000" | "#000000" | "currentcolor" => 0,
-                "white" | "#fff" | "#ffffff" => 1,
-                _ => return false,
-            };
-            if paint.is_some_and(|previous| previous != tone) { return false; }
-            paint = Some(tone);
+        if node.attribute("color").is_some_and(|value| !adapts(value)) { return false; }
+        // A group's paint counts even where its shapes have others, and a
+        // definition may be drawn by a `use`, with a paint of its own.
+        if !is_drawn(&node) || !is_shape(&node) {
+            return ["fill", "stroke"].into_iter().filter_map(|name| node.attribute(name)).all(&mut adapts);
         }
-    }
-    true
+        adapts(paint(node, "fill").unwrap_or("black")) && adapts(paint(node, "stroke").unwrap_or("none"))
+    })
+}
+
+/// Whether a vector lays a ground over its whole square.
+pub(crate) fn grounded(bytes: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(bytes) else { return false };
+    let Ok(document) = roxmltree::Document::parse(text) else { return false };
+    let root = document.root_element();
+    let number = |node: roxmltree::Node, name: &str| node.attribute(name).and_then(|value| value.trim().trim_end_matches("px").parse::<f64>().ok());
+    let view: Vec<f64> = root.attribute("viewBox").unwrap_or_default().split([' ', ',']).filter_map(|value| value.parse().ok()).collect();
+    let (wide, high) = match view.as_slice() {
+        [_, _, wide, high] => (*wide, *high),
+        _ => match (number(root, "width"), number(root, "height")) { (Some(wide), Some(high)) => (wide, high), _ => return false },
+    };
+    document.descendants().filter(|node| node.tag_name().name() == "rect" && is_drawn(node)).any(|node| {
+        let covers = |name: &str, whole: f64| node.attribute(name) == Some("100%") || number(node, name).is_some_and(|size| size >= whole * 0.95);
+        covers("width", wide) && covers("height", high) && paint(node, "fill") != Some("none")
+    })
 }
 #[cfg(test)]
 mod tests {
@@ -52,7 +89,14 @@ mod tests {
         assert!(monochrome(br##"<svg fill="none"><path stroke="#000000" d="M0 0L4 4"/></svg>"##));
         assert!(monochrome(br##"<svg><path fill="#fff"/></svg>"##));
         for source in [r##"<svg><path fill="#f00"/></svg>"##, r##"<svg fill="#000"><path fill="#fff"/></svg>"##,
-            r##"<svg><defs><linearGradient/></defs></svg>"##] { assert!(!monochrome(source.as_bytes())); }
+            r##"<svg><path d="M0 0h24v24H0z"/><path fill="#fff" d="M4 4h8"/></svg>"##, r##"<svg><defs><linearGradient/></defs></svg>"##] { assert!(!monochrome(source.as_bytes())); }
+    }
+    #[test]
+    fn a_ground_is_a_drawn_rectangle_over_the_whole_square() {
+        assert!(grounded(br##"<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="4"/><path fill="#fff"/></svg>"##));
+        assert!(grounded(br##"<svg width="24px" height="24px"><rect width="100%" height="100%" fill="#f00"/></svg>"##));
+        for source in [r#"<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="none"/></svg>"#, r#"<svg viewBox="0 0 24 24"><rect width="8" height="24"/></svg>"#,
+            r#"<svg viewBox="0 0 24 24"><clipPath><rect width="24" height="24"/></clipPath></svg>"#] { assert!(!grounded(source.as_bytes())); }
     }
     #[test]
     fn vector_paths_and_internal_gradients_are_supported_without_external_resources() {
