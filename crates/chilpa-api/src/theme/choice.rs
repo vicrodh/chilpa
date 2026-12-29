@@ -48,8 +48,9 @@ pub struct Entry {
     pub light: bool,
 }
 
-/// Every theme Settings offers, in QBZ's order: its 36 and Chilpa Dark,
-/// Chilpa's own four in the place of QBZ's core four, then Auto and Custom.
+/// Every theme Settings offers, in QBZ's order: its 36 plus Chilpa's
+/// additions, Chilpa's own four in the place of QBZ's core four, then Auto
+/// and Custom.
 pub fn entries() -> Vec<Entry> {
     let mut out: Vec<Entry> = chilpa_theme::theme_list()
         .into_iter()
@@ -406,6 +407,10 @@ mod tests {
         let nord = resolve("nord", false, None);
         assert_eq!(nord.id(), "nord");
         assert!(nord.palette().is_some());
+        let gruvbox = resolve("gruvbox-dark", false, None);
+        assert_eq!(gruvbox.id(), "gruvbox-dark");
+        assert!(gruvbox.dark);
+        assert!(gruvbox.palette().is_some());
     }
 
     #[test]

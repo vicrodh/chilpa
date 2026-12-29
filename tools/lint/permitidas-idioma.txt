@@ -756,6 +756,7 @@ alucard
 ayanami
 catppuccin
 dracula
+gruvbox
 ikari
 iscariot
 kurosaki

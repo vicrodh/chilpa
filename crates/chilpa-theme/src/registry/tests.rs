@@ -191,6 +191,7 @@ mod rows {
             ThemeId::Nord,
             ThemeId::Dracula,
             ThemeId::CatppuccinMocha,
+            ThemeId::GruvboxDark,
             ThemeId::BreezeDark,
             ThemeId::AdwaitaDark,
             ThemeId::Aurora,
@@ -276,6 +277,35 @@ mod a11y_contrast {
         assert!(contrast_ratio(c.accent_text, c.accent) >= NON_TEXT);
         assert!(contrast_ratio(c.danger, c.surface_main) >= AA_NORMAL);
         assert!(contrast_ratio(c.warning, c.surface_main) >= AA_NORMAL);
+    }
+
+    // ---- gruvbox-dark: canonical dark medium palette, readable on surfaces -
+    #[test]
+    fn gruvbox_dark_uses_canonical_palette_and_stays_readable() {
+        let c = palette(ThemeId::GruvboxDark);
+        assert_eq!(c.surface_main, Rgba::rgb(0x28, 0x28, 0x28));
+        assert_eq!(c.surface_card, Rgba::rgb(0x32, 0x30, 0x2f));
+        assert_eq!(c.surface_elevated, Rgba::rgb(0x3c, 0x38, 0x36));
+        assert_eq!(c.text_primary, Rgba::rgb(0xeb, 0xdb, 0xb2));
+        assert_eq!(c.accent, Rgba::rgb(0xfe, 0x80, 0x19));
+        assert_eq!(c.accent_text, Rgba::rgb(0x1d, 0x20, 0x21));
+        assert_eq!(c.success, Rgba::rgb(0xb8, 0xbb, 0x26));
+        assert_eq!(c.favorite, c.danger);
+        assert_eq!(c.focus_ring, c.accent);
+        for bg in [c.surface_main, c.surface_card, c.surface_elevated] {
+            assert!(contrast_ratio(c.text_primary, bg) >= AAA_BODY);
+            assert!(contrast_ratio(c.text_secondary, bg) >= AA_NORMAL);
+            assert!(contrast_ratio(c.text_muted, bg) >= NON_TEXT);
+            assert!(contrast_ratio(c.accent, bg) >= AA_NORMAL);
+            assert!(contrast_ratio(c.success, bg) >= AA_NORMAL);
+            assert!(contrast_ratio(c.warning, bg) >= AA_NORMAL);
+            assert!(contrast_ratio(c.danger, bg) >= NON_TEXT);
+        }
+        assert!(contrast_ratio(c.text_muted, c.surface_main) >= AA_NORMAL);
+        assert!(contrast_ratio(c.text_muted, c.surface_card) >= AA_NORMAL);
+        assert!(contrast_ratio(c.accent_text, c.accent) >= AA_NORMAL);
+        assert!(contrast_ratio(c.accent_text, c.accent_hover) >= AAA_BODY);
+        assert!(contrast_ratio(c.accent_text, c.accent_pressed) >= NON_TEXT);
     }
 
     // ---- wcag-light: body text AAA, accent AAA, status AAA ----------------
@@ -546,14 +576,14 @@ mod a11y_contrast {
         // Count: the registry holds every ThemeId variant. The plan's prose
         // says "32 themes" but counts inconsistently (it variously treats the
         // System meta-entry as in/out). The enum is the source of truth: 4 Core
-        // + 20 Dark + 8 Light + 5 Accessibility = 37 rows. Assert the concrete
+        // + 21 Dark + 8 Light + 5 Accessibility = 38 rows. Assert the concrete
         // breakdown so a future add/remove can't silently drop a row.
         let n_a11y = ALL
             .iter()
             .filter(|id| id.category() == crate::id::ThemeCategory::Accessibility)
             .count();
         assert_eq!(n_a11y, 5, "exactly 5 accessibility themes (P3)");
-        assert_eq!(ALL.len(), 37, "registry must hold every ThemeId row");
+        assert_eq!(ALL.len(), 38, "registry must hold every ThemeId row");
     }
 }
 

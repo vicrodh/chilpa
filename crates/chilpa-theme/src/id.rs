@@ -45,6 +45,7 @@ pub enum ThemeId {
     CatppuccinLatte,
     CatppuccinFrappe,
     CatppuccinMacchiato,
+    GruvboxDark,
     BreezeDark,
     AdwaitaDark,
     Aurora,
@@ -88,6 +89,7 @@ pub const ALL: &[ThemeId] = &[
     ThemeId::CatppuccinLatte,
     ThemeId::CatppuccinFrappe,
     ThemeId::CatppuccinMacchiato,
+    ThemeId::GruvboxDark,
     ThemeId::BreezeDark,
     ThemeId::AdwaitaDark,
     ThemeId::Aurora,
@@ -141,6 +143,7 @@ impl ThemeId {
             ThemeId::CatppuccinLatte => "catppuccin-latte",
             ThemeId::CatppuccinFrappe => "catppuccin-frappe",
             ThemeId::CatppuccinMacchiato => "catppuccin-macchiato",
+            ThemeId::GruvboxDark => "gruvbox-dark",
             ThemeId::BreezeDark => "breeze-dark",
             ThemeId::AdwaitaDark => "adwaita-dark",
             ThemeId::Aurora => "aurora",
@@ -192,6 +195,7 @@ impl ThemeId {
             ThemeId::CatppuccinLatte => "Catppuccin Latte",
             ThemeId::CatppuccinFrappe => "Catppuccin Frappé",
             ThemeId::CatppuccinMacchiato => "Catppuccin Macchiato",
+            ThemeId::GruvboxDark => "Gruvbox Dark",
             ThemeId::BreezeDark => "Breeze Dark",
             ThemeId::AdwaitaDark => "Adwaita Dark",
             ThemeId::Aurora => "Aurora",
@@ -226,7 +230,7 @@ impl ThemeId {
         match self {
             Dark | Oled | Light | System => ThemeCategory::Core,
             ChilpaDark | Warm | Nord | Dracula | TokyoNight | CatppuccinMocha | CatppuccinFrappe
-            | CatppuccinMacchiato | BreezeDark | AdwaitaDark
+            | CatppuccinMacchiato | GruvboxDark | BreezeDark | AdwaitaDark
             | Aurora | Ikari | Ayanami | Iscariot | Stratego | Rumi | Zoey | Mira | Frost
             | Langley => ThemeCategory::Dark,
             // Catppuccin Latte is the LIGHT flavor — groups with the light themes.

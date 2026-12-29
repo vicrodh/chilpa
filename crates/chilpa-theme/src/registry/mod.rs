@@ -68,6 +68,7 @@ pub fn palette(id: ThemeId) -> ThemeColors {
         ThemeId::CatppuccinLatte => catppuccin_latte(),
         ThemeId::CatppuccinFrappe => catppuccin_frappe(),
         ThemeId::CatppuccinMacchiato => catppuccin_macchiato(),
+        ThemeId::GruvboxDark => gruvbox_dark(),
         ThemeId::BreezeDark => breeze_dark(),
         ThemeId::AdwaitaDark => adwaita_dark(),
         ThemeId::Aurora => aurora(),
