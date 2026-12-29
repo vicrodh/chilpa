@@ -4,7 +4,7 @@
 //! edited in Settings. Both are QBZ 2.1.2's (`theme_qt.rs`,
 //! `custom_theme_qt.rs`), without Qt.
 
-use super::{for_choice, parse_color, Theme};
+use super::{for_choice, parse_color, shelf, Theme};
 use chilpa_theme::{palette, AutoSource, CustomThemeBase, ThemeColors, ThemeId};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -48,20 +48,35 @@ pub struct Entry {
     pub light: bool,
 }
 
-/// Every theme Settings offers, in QBZ's order: its 36 plus Chilpa's
+/// The names of the four themes Chilpa draws from its own files, in English.
+pub(super) fn own_name(slug: &str) -> Option<&'static str> {
+    Some(match slug {
+        "dark" => chilpa_i18n::mark("Dark"),
+        "oled" => chilpa_i18n::mark("Dark OLED"),
+        "light" => chilpa_i18n::mark("Light"),
+        "system" => chilpa_i18n::mark("System"),
+        _ => return None,
+    })
+}
+
+/// Every theme Settings offers: Chilpa's, then the ones imported.
+pub fn entries() -> Vec<Entry> {
+    let mut out = own_entries();
+    out.extend(shelf::imported().into_iter().map(|kept| {
+        let light = !Theme::from_palette(&kept.slug, &chilpa_theme::theme_from_base(&kept.base)).dark;
+        Entry { slug: kept.slug, label: kept.name, light }
+    }));
+    out
+}
+
+/// The themes that come with Chilpa, in QBZ's order: its 36 plus Chilpa's
 /// additions, Chilpa's own four in the place of QBZ's core four, then Auto
 /// and Custom.
-pub fn entries() -> Vec<Entry> {
+pub(super) fn own_entries() -> Vec<Entry> {
     let mut out: Vec<Entry> = chilpa_theme::theme_list()
         .into_iter()
         .map(|e| {
-            let label = match e.slug {
-                "dark" => chilpa_i18n::t("Dark"),
-                "oled" => chilpa_i18n::t("Dark OLED"),
-                "light" => chilpa_i18n::t("Light"),
-                "system" => chilpa_i18n::t("System"),
-                _ => e.display_name.to_string(),
-            };
+            let label = own_name(e.slug).map_or_else(|| e.display_name.to_string(), chilpa_i18n::t);
             Entry { slug: e.slug.to_string(), label, light: e.is_light }
         })
         .collect();
@@ -78,8 +93,12 @@ pub fn resolve(choice: &str, system_dark: bool, accent: Option<&str>) -> Theme {
         AUTO => Theme::from_palette(AUTO, &auto::colors()),
         CUSTOM => Theme::from_palette(CUSTOM, &chilpa_theme::theme_from_base(&custom::base())),
         other => match ThemeId::from_slug(other).filter(|_| !OWN.contains(&other)) {
-            Some(id) => Theme::from_palette(other, &palette(id)),
-            None => Theme::built_in(for_choice(other, system_dark)),
+            Some(id) => Theme::registered(id),
+            // An imported theme that was deleted is a choice nobody knows.
+            None => match shelf::colors(other) {
+                Some(base) => Theme::from_palette(other, &chilpa_theme::theme_from_base(&base)),
+                None => Theme::built_in(for_choice(other, system_dark)),
+            },
         },
     };
     if choice != CUSTOM {
@@ -92,22 +111,6 @@ pub fn resolve(choice: &str, system_dark: bool, accent: Option<&str>) -> Theme {
 /// `custom_theme.json` beside the library, everything else derived.
 pub mod custom {
     use super::*;
-
-    /// The base colours' keys, in the editor's reading order (QBZ's
-    /// `TOKEN_KEYS`).
-    pub const KEYS: [&str; 11] = [
-        "surface-main",
-        "surface-card",
-        "surface-elevated",
-        "text-primary",
-        "text-secondary",
-        "accent",
-        "danger",
-        "warning",
-        "success",
-        "border",
-        "favorite",
-    ];
 
     /// How long an edit waits before it is written: a drag sends one per
     /// frame, and its release writes at once anyway.
@@ -211,23 +214,6 @@ pub mod custom {
         }
     }
 
-    fn field<'a>(base: &'a mut CustomThemeBase, key: &str) -> Option<&'a mut String> {
-        Some(match key {
-            "surface-main" => &mut base.surface_main,
-            "surface-card" => &mut base.surface_card,
-            "surface-elevated" => &mut base.surface_elevated,
-            "text-primary" => &mut base.text_primary,
-            "text-secondary" => &mut base.text_secondary,
-            "accent" => &mut base.accent,
-            "danger" => &mut base.danger,
-            "warning" => &mut base.warning,
-            "success" => &mut base.success,
-            "border" => &mut base.border,
-            "favorite" => &mut base.favorite,
-            _ => return None,
-        })
-    }
-
     /// One base colour, from `#rrggbb` (an alpha is dropped). A colour half
     /// typed, or a key nobody knows, changes nothing. True when it changed.
     pub fn set(key: &str, hex: &str) -> bool {
@@ -236,7 +222,7 @@ pub mod custom {
         {
             let mut guard = lock();
             let base = guard.get_or_insert_with(|| read_file().unwrap_or_else(CustomThemeBase::default_oled));
-            let Some(slot) = field(base, key) else { return false };
+            let Some(slot) = base.color_mut(key) else { return false };
             if *slot == hex6 {
                 return false;
             }
@@ -274,10 +260,10 @@ pub mod custom {
     /// The editor's swatches: `{"dark": bool, "colors": {key: "#rrggbb"}}`.
     pub fn state() -> serde_json::Value {
         let mut base = base();
-        let colors: serde_json::Map<String, serde_json::Value> = KEYS
+        let colors: serde_json::Map<String, serde_json::Value> = CustomThemeBase::KEYS
             .iter()
             .map(|key| {
-                let hex = field(&mut base, key).map(|v| v.clone()).unwrap_or_default();
+                let hex = base.color_mut(key).map(|v| v.clone()).unwrap_or_default();
                 // A stored colour that does not parse shows as black.
                 let shown = chilpa_theme::Rgba::from_hex(&hex).map_or_else(|| "#000000".to_string(), |c| chilpa_theme::Rgba::rgb(c.r, c.g, c.b).to_hex());
                 (key.to_string(), serde_json::Value::String(shown))
@@ -387,7 +373,7 @@ mod tests {
 
     #[test]
     fn the_list_puts_the_own_four_first_then_auto_and_custom() {
-        let list = entries();
+        let list = own_entries();
         assert_eq!(list.len(), chilpa_theme::ALL.len() + 2);
         let slugs: Vec<&str> = list.iter().map(|e| e.slug.as_str()).collect();
         assert_eq!(&slugs[..4], ["dark", "oled", "light", "system"]);

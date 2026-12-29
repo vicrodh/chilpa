@@ -288,6 +288,9 @@ msgstr "Uma operação de sincronização ainda usa este perfil."
 msgid "A tag is a word you put on tracks or albums, like “For driving”. Combine a few and you get a list that keeps itself up to date."
 msgstr "Uma tag é uma palavra que você coloca em faixas ou álbuns, como “Para dirigir”. Combine algumas e você tem uma lista que se mantém atualizada sozinha."
 
+msgid "A theme needs a name."
+msgstr "Um tema precisa de um nome."
+
 msgid "A to Z"
 msgstr "A a Z"
 
@@ -1890,6 +1893,9 @@ msgstr "O Chilpa ajusta o dispositivo à taxa de cada faixa. Com o modo exclusiv
 msgid "Chilpa tags"
 msgstr "Tags do Chilpa"
 
+msgid "Chilpa theme"
+msgstr "Tema do Chilpa"
+
 msgid "Chilpa will make smaller covers and backgrounds again when needed."
 msgstr "O Chilpa vai gerar de novo capas e fundos menores quando precisar."
 
@@ -3018,8 +3024,14 @@ msgstr "Excluir a consulta salva “{}”?"
 msgid "Delete the sidecar?"
 msgstr "Excluir o arquivo auxiliar?"
 
+msgid "Delete theme"
+msgstr "Excluir tema"
+
 msgid "Delete track from server?"
 msgstr "Excluir faixa do servidor?"
+
+msgid "Delete {}?"
+msgstr "Excluir {}?"
 
 msgid "Delete “{}” on {}? It leaves the server too."
 msgstr "Excluir “{}” em {}? Ela também sai do servidor."
@@ -3656,6 +3668,9 @@ msgstr "Exportar tags"
 
 msgid "Export tags…"
 msgstr "Exportar tags…"
+
+msgid "Export theme"
+msgstr "Exportar tema"
 
 msgid "Exporting the collection"
 msgstr "Exportando a coleção"
@@ -4646,11 +4661,17 @@ msgstr "Importar tags"
 msgid "Import tags…"
 msgstr "Importar tags…"
 
+msgid "Import theme"
+msgstr "Importar tema"
+
 msgid "Import to library"
 msgstr ""
 
 msgid "Imported"
 msgstr "Importado"
+
+msgid "Import…"
+msgstr "Importar…"
 
 msgid "Impromptu"
 msgstr "Improviso"
@@ -4944,6 +4965,9 @@ msgstr "Ele baixa os modelos. O plugin não informa o tamanho deles."
 
 msgid "It is no longer in the library."
 msgstr "Não está mais na biblioteca."
+
+msgid "It is no longer in the list. The file it was imported from stays."
+msgstr "Ele não aparecerá mais na lista. O arquivo de onde foi importado é mantido."
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "Ela não é lida, e ao salvar fica de fora. Tire-a e escolha a pasta que tem suas músicas."
@@ -10060,6 +10084,9 @@ msgstr "Essa coleção não existe mais."
 msgid "That could not be done with this collection."
 msgstr "Não foi possível fazer isso com esta coleção."
 
+msgid "That file is not a Chilpa theme."
+msgstr "Esse arquivo não é um tema do Chilpa."
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Esse arquivo não é uma imagem JPEG, PNG ou WebP"
 
@@ -10074,6 +10101,9 @@ msgstr "Essa consulta salva não existe mais."
 
 msgid "That tag is gone."
 msgstr "Essa tag não existe mais."
+
+msgid "That theme was made by a newer version of Chilpa."
+msgstr "Esse tema foi criado com uma versão mais recente do Chilpa."
 
 msgid "The 50 best pop songs of all time"
 msgstr "As 50 melhores músicas pop de todos os tempos"
@@ -10525,6 +10555,9 @@ msgstr "A resposta do modelo não era uma lista que o AI Lists consiga ler."
 msgid "The name or email the server knows your account by."
 msgstr "O nome ou e-mail pelo qual o servidor conhece sua conta."
 
+msgid "The name the file carries when you export this theme."
+msgstr "O nome que o arquivo leva quando você exporta este tema."
+
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "A rede está desligada; ligue em Configurações › Integrações"
 
@@ -10877,6 +10910,15 @@ msgstr "Não foi possível gravar na pasta temporária da música dos seus servi
 msgid "The temporary media queue cannot be combined."
 msgstr "A fila temporária de mídia não pode ser combinada."
 
+msgid "The theme file could not be read."
+msgstr "Não foi possível ler o arquivo do tema."
+
+msgid "The theme file could not be written."
+msgstr "Não foi possível gravar o arquivo do tema."
+
+msgid "The theme has no valid color for {}."
+msgstr "O tema não tem uma cor válida para {}."
+
 msgid "The update check failed. Try again."
 msgstr "A busca por atualizações falhou. Tente novamente."
 
@@ -10913,6 +10955,15 @@ msgstr "A música delas se junta à sua. Com todas escolhidas, uma biblioteca cr
 msgid "Theme"
 msgstr "Tema"
 
+msgid "Theme exported as {}."
+msgstr "Tema exportado como {}."
+
+msgid "Theme imported as {}."
+msgstr "Tema importado como {}."
+
+msgid "Theme name"
+msgstr "Nome do tema"
+
 msgid "Theorbo"
 msgstr "Teorba"
 
@@ -10930,6 +10981,9 @@ msgstr "Já existe um arquivo chamado “{}” nesse local."
 
 msgid "There is no previous EQ to restore."
 msgstr "Não há EQ anterior para restaurar."
+
+msgid "There is no room for more themes. Delete one first."
+msgstr "Não há espaço para mais temas. Exclua um primeiro."
 
 msgid "There is not enough free space on the disk for this file."
 msgstr "Não há espaço livre suficiente no disco para este arquivo."
@@ -14573,6 +14627,9 @@ msgstr "{} está lendo de novo a sua biblioteca; a sincronização vem depois."
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} ainda está sincronizando a biblioteca pela primeira vez. Tente de novo quando terminar."
+
+msgid "{} is the name of one of Chilpa's themes. Choose another."
+msgstr "{} é o nome de um tema do Chilpa. Escolha outro."
 
 msgid "{} is turned off."
 msgstr "{} está desativado."

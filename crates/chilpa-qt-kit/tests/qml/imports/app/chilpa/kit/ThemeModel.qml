@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    signal said(string text, bool good)
     property int rev: 0
     property string mode: "system"
     property bool dark: true

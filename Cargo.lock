@@ -612,6 +612,7 @@ dependencies = [
  "chilpa-tag-ideas",
  "chilpa-tags",
  "chilpa-theme",
+ "chilpa-theme-library",
  "chilpa-winshell",
  "flate2",
  "hmac",
@@ -1968,6 +1969,17 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "chilpa-theme-library"
+version = "0.1.6"
+dependencies = [
+ "chilpa-collate",
+ "chilpa-i18n",
+ "chilpa-theme",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

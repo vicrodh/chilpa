@@ -77,6 +77,40 @@ fn from_pal(c: PaletteColor) -> Rgba {
 }
 
 impl CustomThemeBase {
+    /// The base colours' keys, in the editor's reading order (QBZ's
+    /// `TOKEN_KEYS`). A theme file names its colours by them too.
+    pub const KEYS: [&'static str; 11] = [
+        "surface-main",
+        "surface-card",
+        "surface-elevated",
+        "text-primary",
+        "text-secondary",
+        "accent",
+        "danger",
+        "warning",
+        "success",
+        "border",
+        "favorite",
+    ];
+
+    /// The colour a key names, to read or to change.
+    pub fn color_mut(&mut self, key: &str) -> Option<&mut String> {
+        Some(match key {
+            "surface-main" => &mut self.surface_main,
+            "surface-card" => &mut self.surface_card,
+            "surface-elevated" => &mut self.surface_elevated,
+            "text-primary" => &mut self.text_primary,
+            "text-secondary" => &mut self.text_secondary,
+            "accent" => &mut self.accent,
+            "danger" => &mut self.danger,
+            "warning" => &mut self.warning,
+            "success" => &mut self.success,
+            "border" => &mut self.border,
+            "favorite" => &mut self.favorite,
+            _ => return None,
+        })
+    }
+
     /// The seed a fresh custom theme starts from: the default OLED Black palette
     /// reduced to its base tokens. Used when the user first selects "Custom" and
     /// no `custom_theme.json` exists yet.

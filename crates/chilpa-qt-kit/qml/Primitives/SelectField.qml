@@ -14,6 +14,8 @@ Rectangle {
     property var options: []
     property var values: []
     property var marks: []
+    // A glyph before an option, where the chosen one has its check.
+    property var glyphs: []
     property var enabledOptions: []
     property var sources: []
     property var details: []
@@ -47,6 +49,7 @@ Rectangle {
         return -1
     }
     function show() {
+        TipState.hide(field)
         field.highlighted = field.value
         menu.need().open()
     }
@@ -148,10 +151,7 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         anchors.fill: parent
         hoverEnabled: true
-        onClicked: {
-            TipState.hide(field)
-            field.show()
-        }
+        onClicked: field.show()
         // A rich field shows its whole option already.
         onContainsMouseChanged: containsMouse && field.sources.length > 0 && !field.rich
             ? TipState.show(field.options[field.current] || "", field) : TipState.hide(field)
@@ -176,6 +176,7 @@ Rectangle {
                 aiGenerated: field.aiOptions[i] === true,
                 enabled: field.enabledOptions[i] !== false,
                 checked: i === field.current,
+                glyph: field.glyphs[i] || "",
                 rich: field.rich,
                 focused: field.rich && i === field.highlight,
                 leadingSource: field.rich ? field.sources[i] : undefined,

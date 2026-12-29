@@ -25,7 +25,80 @@ TestCase {
 
     function init() {
         ThemeEditor.calls = []
-        ThemeEditor.doc = Object.assign({}, ThemeEditor.doc, { theme: "custom", filter: 0 })
+        ThemeEditor.importAnswer = "user:sea"
+        SystemDialogs.asked = []
+        SystemDialogs.answer = "/themes/chosen.json"
+        chosen.clear()
+        ThemeEditor.doc = Object.assign({}, ThemeEditor.doc, { theme: "custom", filter: 0, favorites: [], imported: false })
+    }
+    SignalSpy { id: chosen; target: picker; signalName: "picked" }
+
+    // Opens the menu of the theme's file and takes one of its lines.
+    function takeFromMenu(line) {
+        mouseClick(findChild(picker, "themeFile"))
+        const menu = findChild(picker, "themeFile").data.map((d) => d.item).find((i) => i && i.objectName === "themeFileMenu")
+        tryCompare(menu, "opened", true)
+        menu.choose(line, 0)
+        tryCompare(menu, "visible", false)
+        return menu
+    }
+
+    function test_the_favorites_come_first_and_wear_a_heart() {
+        const list = findChild(picker, "themeList")
+        mouseClick(findChild(picker, "themeFavorite"))
+        compare(ThemeEditor.calls, ["setFavorite nord true"])
+        compare(list.values, ["nord", "dark", "alucard", "light", "auto", "custom"])
+        compare(list.options[0], "Nord", "the names follow their themes")
+        verify(list.glyphs[0] !== "" && list.glyphs[1] === "")
+        ThemeEditor.setFavorite("light", true)
+        compare(list.values.slice(0, 2), ["nord", "light"], "in the list's order, not the order they were marked")
+        ThemeEditor.setFilter(2)
+        compare(list.values, ["light", "alucard"], "first among the light ones too")
+        ThemeEditor.setFilter(0)
+        mouseClick(findChild(picker, "themeFavorite"))
+        compare(list.values.slice(0, 2), ["light", "dark"])
+    }
+
+    function test_an_imported_theme_is_chosen_and_a_refused_file_changes_nothing() {
+        takeFromMenu(0)
+        compare(SystemDialogs.asked[0].kind, "file")
+        compare(ThemeEditor.calls, ["import /themes/chosen.json"])
+        compare(chosen.count, 1)
+        compare(chosen.signalArguments[0][0], "user:sea")
+        ThemeEditor.importAnswer = ""
+        takeFromMenu(0)
+        compare(chosen.count, 1, "nothing to choose")
+    }
+
+    function test_the_export_suggests_the_theme_s_name() {
+        takeFromMenu(1)
+        compare(SystemDialogs.asked[0].kind, "save")
+        compare(SystemDialogs.asked[0].extra, "Nord.json")
+        compare(ThemeEditor.calls, ["export /themes/chosen.json"])
+    }
+
+    function test_only_an_imported_theme_offers_to_be_deleted_and_asks_first() {
+        compare(takeFromMenu(1).entries.length, 2)
+        ThemeEditor.calls = []
+        ThemeEditor.doc = Object.assign({}, ThemeEditor.doc, { imported: true })
+        compare(takeFromMenu(2).entries.length, 3)
+        compare(ThemeEditor.calls, [], "not before the answer")
+        const dialog = findChild(picker, "themeFile").data.map((d) => d.item).find((i) => i && i.objectName === "themeDelete")
+        tryCompare(dialog, "opened", true)
+        dialog.confirmed()
+        dialog.close()
+        compare(ThemeEditor.calls, ["remove nord"])
+        compare(chosen.signalArguments[0][0], "system")
+        tryCompare(dialog, "visible", false)
+    }
+
+    function test_the_custom_theme_s_name_is_sent_once_it_is_typed() {
+        const field = findChild(panel, "customName")
+        field.focusInput()
+        keyClick(Qt.Key_S)
+        keyClick(Qt.Key_Return)
+        compare(ThemeEditor.calls, ["name s"])
+        compare(field.text, "", "a name that was not kept goes back")
     }
 
     function test_the_filter_cycles_and_keeps_only_its_themes() {

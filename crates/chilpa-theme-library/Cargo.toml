@@ -1,0 +1,15 @@
+[package]
+name = "chilpa-theme-library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+chilpa-collate.workspace = true
+chilpa-i18n.workspace = true
+# The eleven colours a theme file carries and what they are named.
+chilpa-theme.workspace = true
+serde_json = "1"
+# A theme is written beside its place and moved there whole.
+tempfile = "3"

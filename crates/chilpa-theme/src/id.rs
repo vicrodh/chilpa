@@ -66,6 +66,8 @@ pub enum ThemeId {
     DuotoneSnow,
     SnowStorm,
     Kurosaki,
+    Redmond98, // the grey, navy and white of a 1998 desktop
+    Cupertino, // a 2009 music player: blue-grey list, white tracks, pale display
     // --- Accessibility (REDESIGNED in P3) ---
     WcagLight,
     WcagDark,
@@ -109,6 +111,8 @@ pub const ALL: &[ThemeId] = &[
     ThemeId::DuotoneSnow,
     ThemeId::SnowStorm,
     ThemeId::Kurosaki,
+    ThemeId::Redmond98,
+    ThemeId::Cupertino,
     ThemeId::WcagLight,
     ThemeId::WcagDark,
     ThemeId::HighContrast,
@@ -163,6 +167,8 @@ impl ThemeId {
             ThemeId::DuotoneSnow => "duotone-snow",
             ThemeId::SnowStorm => "snow-storm",
             ThemeId::Kurosaki => "kurosaki",
+            ThemeId::Redmond98 => "redmond-98",
+            ThemeId::Cupertino => "cupertino",
             ThemeId::WcagLight => "wcag-light",
             ThemeId::WcagDark => "wcag-dark",
             ThemeId::HighContrast => "high-contrast",
@@ -215,6 +221,8 @@ impl ThemeId {
             ThemeId::DuotoneSnow => "Duotone Snow",
             ThemeId::SnowStorm => "Snow Storm",
             ThemeId::Kurosaki => "Kurosaki",
+            ThemeId::Redmond98 => "Redmond 98",
+            ThemeId::Cupertino => "Cupertino",
             ThemeId::WcagLight => "WCAG Light",
             ThemeId::WcagDark => "WCAG Dark",
             ThemeId::HighContrast => "High Contrast",
@@ -235,7 +243,7 @@ impl ThemeId {
             | Langley => ThemeCategory::Dark,
             // Catppuccin Latte is the LIGHT flavor — groups with the light themes.
             Alucard | CatppuccinLatte | RosePineDawn | BreezeLight | AdwaitaLight | DuotoneSnow
-            | SnowStorm | Kurosaki => ThemeCategory::Light,
+            | SnowStorm | Kurosaki | Redmond98 | Cupertino => ThemeCategory::Light,
             WcagLight | WcagDark | HighContrast | HighContrastLight | Colorblind => {
                 ThemeCategory::Accessibility
             }

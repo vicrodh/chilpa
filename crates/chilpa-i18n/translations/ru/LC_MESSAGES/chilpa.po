@@ -289,6 +289,9 @@ msgstr "Этот профиль ещё используется операцие
 msgid "A tag is a word you put on tracks or albums, like “For driving”. Combine a few and you get a list that keeps itself up to date."
 msgstr "Тег — это слово, которое вы назначаете трекам или альбомам, например «В дорогу». Объедините несколько, и получится список, который сам остаётся актуальным."
 
+msgid "A theme needs a name."
+msgstr "Теме нужно название."
+
 msgid "A to Z"
 msgstr "От А до Я"
 
@@ -1894,6 +1897,9 @@ msgstr "Chilpa устанавливает для устройства часто
 msgid "Chilpa tags"
 msgstr "Теги Chilpa"
 
+msgid "Chilpa theme"
+msgstr "Тема Chilpa"
+
 msgid "Chilpa will make smaller covers and backgrounds again when needed."
 msgstr "При необходимости Chilpa снова создаст уменьшенные обложки и фоны."
 
@@ -3022,8 +3028,14 @@ msgstr "Удалить сохранённый запрос «{}»?"
 msgid "Delete the sidecar?"
 msgstr "Удалить вспомогательный файл?"
 
+msgid "Delete theme"
+msgstr "Удалить тему"
+
 msgid "Delete track from server?"
 msgstr "Удалить трек с сервера?"
+
+msgid "Delete {}?"
+msgstr "Удалить {}?"
 
 msgid "Delete “{}” on {}? It leaves the server too."
 msgstr "Удалить «{}» на {}? Он удалится и с сервера."
@@ -3660,6 +3672,9 @@ msgstr "Экспорт тегов"
 
 msgid "Export tags…"
 msgstr "Экспорт тегов…"
+
+msgid "Export theme"
+msgstr "Экспорт темы"
 
 msgid "Exporting the collection"
 msgstr "Экспорт коллекции"
@@ -4654,11 +4669,17 @@ msgstr "Импорт тегов"
 msgid "Import tags…"
 msgstr "Импорт тегов…"
 
+msgid "Import theme"
+msgstr "Импорт темы"
+
 msgid "Import to library"
 msgstr ""
 
 msgid "Imported"
 msgstr "Импортировано"
+
+msgid "Import…"
+msgstr "Импорт…"
 
 msgid "Impromptu"
 msgstr "Экспромт"
@@ -4953,6 +4974,9 @@ msgstr "Он загрузит свои модели. Плагин не сооб�
 
 msgid "It is no longer in the library."
 msgstr "Этого больше нет в библиотеке."
+
+msgid "It is no longer in the list. The file it was imported from stays."
+msgstr "Её больше не будет в списке. Файл, из которого она импортирована, останется."
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "Она не читается и при сохранении не учитывается. Уберите её и выберите папку с вашими песнями."
@@ -10081,6 +10105,9 @@ msgstr "Этой коллекции больше нет."
 msgid "That could not be done with this collection."
 msgstr "Не удалось выполнить это действие с коллекцией."
 
+msgid "That file is not a Chilpa theme."
+msgstr "Этот файл не является темой Chilpa."
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Этот файл не является изображением JPEG, PNG или WebP"
 
@@ -10095,6 +10122,9 @@ msgstr "Этот сохранённый запрос больше не суще�
 
 msgid "That tag is gone."
 msgstr "Этого тега больше нет."
+
+msgid "That theme was made by a newer version of Chilpa."
+msgstr "Эта тема создана в более новой версии Chilpa."
 
 msgid "The 50 best pop songs of all time"
 msgstr "50 лучших поп-песен всех времён"
@@ -10546,6 +10576,9 @@ msgstr "Ответ модели — не список, который AI Lists �
 msgid "The name or email the server knows your account by."
 msgstr "Имя или адрес электронной почты вашей учётной записи на сервере."
 
+msgid "The name the file carries when you export this theme."
+msgstr "Название, которое получает файл при экспорте этой темы."
+
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "Сеть выключена; включите её в Настройки › Интеграции"
 
@@ -10900,6 +10933,15 @@ msgstr "Не удалось записать во временную папку 
 msgid "The temporary media queue cannot be combined."
 msgstr "Временную очередь медиа нельзя объединять."
 
+msgid "The theme file could not be read."
+msgstr "Не удалось прочитать файл темы."
+
+msgid "The theme file could not be written."
+msgstr "Не удалось записать файл темы."
+
+msgid "The theme has no valid color for {}."
+msgstr "В теме нет допустимого цвета для {}."
+
 msgid "The update check failed. Try again."
 msgstr "Не удалось проверить обновления. Повторите попытку."
 
@@ -10936,6 +10978,15 @@ msgstr "Их музыка добавляется к вашей. Если выб�
 msgid "Theme"
 msgstr "Тема"
 
+msgid "Theme exported as {}."
+msgstr "Тема экспортирована как {}."
+
+msgid "Theme imported as {}."
+msgstr "Тема импортирована как {}."
+
+msgid "Theme name"
+msgstr "Название темы"
+
 msgid "Theorbo"
 msgstr "Теорба"
 
@@ -10953,6 +11004,9 @@ msgstr "Там уже есть файл с именем «{}»."
 
 msgid "There is no previous EQ to restore."
 msgstr "Нет прежнего EQ для восстановления."
+
+msgid "There is no room for more themes. Delete one first."
+msgstr "Больше тем добавить нельзя. Сначала удалите одну."
 
 msgid "There is not enough free space on the disk for this file."
 msgstr "На диске недостаточно свободного места для этого файла."
@@ -14637,6 +14691,9 @@ msgstr "{} заново читает свою библиотеку; затем �
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} ещё впервые синхронизирует свою библиотеку. Попробуйте ещё раз, когда синхронизация закончится."
+
+msgid "{} is the name of one of Chilpa's themes. Choose another."
+msgstr "{} — название одной из тем Chilpa. Выберите другое."
 
 msgid "{} is turned off."
 msgstr "Источник «{}» отключён."

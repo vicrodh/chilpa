@@ -19,7 +19,8 @@
 
 use super::{Rgba, Theme};
 use crate::auto::PaletteColor;
-use crate::{base_from_theme, relative_luminance, CustomThemeBase, ThemeColors};
+use crate::registry::signature;
+use crate::{base_from_theme, palette, relative_luminance, CustomThemeBase, ThemeColors, ThemeId};
 
 type Rgba8 = crate::Rgba;
 
@@ -166,6 +167,16 @@ impl Theme {
         theme
     }
 
+    /// A theme of the registry: its palette, and over it the tokens it
+    /// states itself.
+    pub fn registered(id: ThemeId) -> Theme {
+        let mut theme = Theme::from_palette(id.slug(), &palette(id));
+        for (token, color) in signature(id) {
+            theme.specs.insert(token.to_string(), hex(*color));
+        }
+        theme
+    }
+
     /// The palette this theme was built from, for a generated one.
     pub fn palette(&self) -> Option<&ThemeColors> {
         self.palette.as_ref()
@@ -226,7 +237,6 @@ impl Theme {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{palette, ThemeId};
 
     fn close(a: Rgba, b: Rgba) -> bool {
         (a.r - b.r).abs() < 0.002 && (a.g - b.g).abs() < 0.002 && (a.b - b.b).abs() < 0.002 && (a.a - b.a).abs() < 0.002
@@ -235,12 +245,28 @@ mod tests {
     #[test]
     fn every_registry_theme_resolves_every_token() {
         for id in crate::ALL {
-            let theme = Theme::from_palette(id.slug(), &palette(*id));
+            let theme = Theme::registered(*id);
             for token in super::super::TOKENS {
                 assert!(theme.color(token).is_some(), "{}: {token}", id.slug());
             }
             assert_eq!(theme.id(), id.slug());
         }
+    }
+
+    #[test]
+    fn a_theme_states_its_own_display_stripe_and_knob() {
+        for id in crate::ALL {
+            for (token, _) in signature(*id) {
+                assert!(super::super::TOKENS.contains(token), "{token} is not a token");
+            }
+        }
+        let cupertino = Theme::registered(ThemeId::Cupertino);
+        assert!(close(cupertino.color("surface.lcd").unwrap(), super::super::parse_color("#E5E9D0").unwrap()));
+        let redmond = Theme::registered(ThemeId::Redmond98);
+        let (knob, on) = (narrow(redmond.color("toggle.knob").unwrap()), narrow(redmond.color("accent").unwrap()));
+        let off = narrow(over(redmond.color("state.selected").unwrap(), redmond.color("surface.window").unwrap()));
+        assert!(crate::contrast_ratio(knob, on) >= 3.0, "the knob reads on the navy");
+        assert!(crate::contrast_ratio(knob, off) >= 3.0, "and on the off position");
     }
 
     #[test]

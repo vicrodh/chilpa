@@ -167,3 +167,67 @@ pub(super) fn kurosaki() -> ThemeColors {
     s.build(bg_is_light(s.bg_primary))
 }
 
+/// redmond-98: the colours of a 1998 desktop. White where the content is,
+/// the button grey `#c0c0c0` on everything around it, the navy of an active
+/// title bar as the accent and the end of its gradient as the hover. The
+/// grey is what the text has to clear, so the muted tier is darker than the
+/// `#808080` that desktop greyed text with, which stays for disabled text.
+pub(super) fn redmond_98() -> ThemeColors {
+    let s = StdSpec {
+        bg_primary: Rgba::rgb(0xff, 0xff, 0xff),
+        bg_secondary: Rgba::rgb(0xc0, 0xc0, 0xc0),
+        bg_tertiary: Rgba::rgb(0xc0, 0xc0, 0xc0),
+        bg_hover: Rgba::rgb(0xdf, 0xdf, 0xdf),
+        text_primary: Rgba::rgb(0x00, 0x00, 0x00),
+        text_secondary: Rgba::rgb(0x30, 0x30, 0x30),
+        text_muted: Rgba::rgb(0x48, 0x48, 0x48),
+        text_disabled: Rgba::rgb(0x80, 0x80, 0x80),
+        accent: Rgba::rgb(0x00, 0x00, 0x80),
+        accent_hover: Rgba::rgb(0x10, 0x84, 0xd0),
+        accent_pressed: Rgba::rgb(0x00, 0x00, 0x50),
+        accent_text: Rgba::rgb(0xff, 0xff, 0xff),
+        danger: Rgba::rgb(0xc0, 0x00, 0x00),
+        warning: Rgba::rgb(0x5c, 0x5c, 0x00),
+        border_subtle: Rgba::rgb(0xa0, 0xa0, 0xa0),
+        border_strong: Rgba::rgb(0x80, 0x80, 0x80),
+        ..Default::default()
+    };
+    with_success(s.build(bg_is_light(s.bg_primary)), Rgba::rgb(0x00, 0x60, 0x00))
+}
+
+/// cupertino: a music player of about 2009. The blue-grey of its source
+/// list, white under the tracks, the grey of its toolbar on what is raised
+/// and the blue of a selected row as the accent.
+pub(super) fn cupertino() -> ThemeColors {
+    let s = StdSpec {
+        bg_primary: Rgba::rgb(0xff, 0xff, 0xff),
+        bg_secondary: Rgba::rgb(0xd6, 0xdd, 0xe5),
+        bg_tertiary: Rgba::rgb(0xe8, 0xe8, 0xe8),
+        bg_hover: Rgba::rgb(0xed, 0xf3, 0xfe),
+        text_primary: Rgba::rgb(0x00, 0x00, 0x00),
+        text_secondary: Rgba::rgb(0x3c, 0x42, 0x48),
+        text_muted: Rgba::rgb(0x5f, 0x68, 0x71),
+        text_disabled: Rgba::rgb(0x9a, 0xa3, 0xac),
+        accent: Rgba::rgb(0x38, 0x75, 0xd7),
+        accent_hover: Rgba::rgb(0x5a, 0x93, 0xe6),
+        accent_pressed: Rgba::rgb(0x2a, 0x62, 0xbc),
+        accent_text: Rgba::rgb(0xff, 0xff, 0xff),
+        danger: Rgba::rgb(0xc4, 0x26, 0x1d),
+        warning: Rgba::rgb(0x8a, 0x5a, 0x00),
+        border_subtle: Rgba::rgb(0xb8, 0xc0, 0xc9),
+        border_strong: Rgba::rgb(0x8e, 0x99, 0xa5),
+        ..Default::default()
+    };
+    with_success(s.build(bg_is_light(s.bg_primary)), Rgba::rgb(0x1f, 0x7a, 0x34))
+}
+
+/// A standard row with its own green, tinted as the builder tints it.
+fn with_success(colors: ThemeColors, success: Rgba) -> ThemeColors {
+    ThemeColors {
+        success,
+        success_bg: with_alpha(success, StdSpec::TINT_BG),
+        success_border: with_alpha(success, StdSpec::TINT_BORDER),
+        success_hover: with_alpha(success, StdSpec::TINT_HOVER),
+        ..colors
+    }
+}

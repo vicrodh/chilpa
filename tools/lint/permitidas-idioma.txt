@@ -755,6 +755,7 @@ adwaita
 alucard
 ayanami
 catppuccin
+cupertino
 dracula
 gruvbox
 ikari
@@ -764,6 +765,7 @@ langley
 macchiato
 mira
 nord
+redmond
 rumi
 stratego
 tokyo

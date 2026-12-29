@@ -176,6 +176,8 @@ mod rows {
             ThemeId::DuotoneSnow,
             ThemeId::SnowStorm,
             ThemeId::Kurosaki,
+            ThemeId::Redmond98,
+            ThemeId::Cupertino,
         ] {
             let c = palette(id);
             assert_eq!(c.alpha_pct(8), Rgba::rgba(0, 0, 0, 0x14), "{id:?} should be black-base");
@@ -306,6 +308,35 @@ mod a11y_contrast {
         assert!(contrast_ratio(c.accent_text, c.accent) >= AA_NORMAL);
         assert!(contrast_ratio(c.accent_text, c.accent_hover) >= AAA_BODY);
         assert!(contrast_ratio(c.accent_text, c.accent_pressed) >= NON_TEXT);
+    }
+
+    // ---- the two light themes with grey chrome: text sits on the grey too --
+    #[test]
+    fn the_period_themes_stay_readable_on_their_chrome() {
+        for id in [ThemeId::Redmond98, ThemeId::Cupertino] {
+            let c = palette(id);
+            for bg in [c.surface_main, c.surface_card, c.surface_elevated] {
+                assert!(contrast_ratio(c.text_primary, bg) >= AAA_BODY, "{id:?} primary");
+                assert!(contrast_ratio(c.text_secondary, bg) >= AAA_BODY, "{id:?} secondary");
+                assert!(contrast_ratio(c.text_muted, bg) >= 4.0, "{id:?} muted {:.2}", contrast_ratio(c.text_muted, bg));
+                for hue in [c.accent, c.danger, c.warning, c.success, c.favorite] {
+                    assert!(contrast_ratio(hue, bg) >= NON_TEXT, "{id:?} {} on {}", hue.to_hex(), bg.to_hex());
+                }
+            }
+            for fill in [c.accent, c.accent_hover, c.accent_pressed] {
+                assert!(contrast_ratio(c.accent_text, fill) >= NON_TEXT, "{id:?} on {}", fill.to_hex());
+            }
+        }
+    }
+
+    #[test]
+    fn the_retro_themes_are_the_colors_they_are_named_for() {
+        let redmond = palette(ThemeId::Redmond98);
+        assert_eq!(redmond.surface_card, Rgba::rgb(0xc0, 0xc0, 0xc0));
+        assert_eq!(redmond.accent, Rgba::rgb(0, 0, 0x80));
+        let cupertino = palette(ThemeId::Cupertino);
+        assert_eq!(cupertino.surface_card, Rgba::rgb(0xd6, 0xdd, 0xe5));
+        assert_eq!(cupertino.accent, Rgba::rgb(0x38, 0x75, 0xd7));
     }
 
     // ---- wcag-light: body text AAA, accent AAA, status AAA ----------------
@@ -576,14 +607,14 @@ mod a11y_contrast {
         // Count: the registry holds every ThemeId variant. The plan's prose
         // says "32 themes" but counts inconsistently (it variously treats the
         // System meta-entry as in/out). The enum is the source of truth: 4 Core
-        // + 21 Dark + 8 Light + 5 Accessibility = 38 rows. Assert the concrete
+        // + 21 Dark + 10 Light + 5 Accessibility = 40 rows. Assert the concrete
         // breakdown so a future add/remove can't silently drop a row.
         let n_a11y = ALL
             .iter()
             .filter(|id| id.category() == crate::id::ThemeCategory::Accessibility)
             .count();
         assert_eq!(n_a11y, 5, "exactly 5 accessibility themes (P3)");
-        assert_eq!(ALL.len(), 38, "registry must hold every ThemeId row");
+        assert_eq!(ALL.len(), 40, "registry must hold every ThemeId row");
     }
 }
 
