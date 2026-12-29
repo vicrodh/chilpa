@@ -32,8 +32,8 @@ use cxx_qt::{CxxQtType as _, Threading as _};
 use cxx_qt_lib::{QString, QUrl};
 use std::pin::Pin;
 use std::collections::VecDeque;
+use crate::pages::{Pages, PAGE};
 
-const PAGE: usize = 60;
 #[derive(Clone, PartialEq)]
 struct Request { kind: String, key: String, text: String, options: String, revision: i32 }
 impl Request {
@@ -49,7 +49,7 @@ pub struct DiscoveryRust {
     pending: VecDeque<usize>,
     active: Option<usize>,
     query: Option<Request>,
-    pages: VecDeque<(usize, Vec<String>)>,
+    pages: Pages,
     window: (usize, usize),
     refreshing: bool,
     generation: chilpa_qt_kit::album_pages::Generation,
@@ -85,9 +85,7 @@ impl qobject::DiscoveryModel {
     }
     pub fn entry(&self, index: i32, _revision: i32) -> QString {
         if index < 0 { return QString::from("{}"); }
-        let index = index as usize;
-        self.rust().pages.iter().find(|(page, _)| *page == index / PAGE)
-            .and_then(|(_, rows)| rows.get(index % PAGE)).map_or_else(|| QString::from("{}"), |row| QString::from(row.as_str()))
+        QString::from(self.rust().pages.row(index as usize).unwrap_or("{}"))
     }
     pub fn queue(&self, key: &QString, action: &QString, label: &QString) {
         let (key, action, label) = (key.to_string(), action.to_string(), label.to_string());
@@ -122,7 +120,7 @@ impl qobject::DiscoveryModel {
         self.as_mut().rust_mut().pending.clear();
         let (first,last) = self.rust().window;
         for page in first..=last {
-            if self.rust().active != Some(page) && !self.rust().pages.iter().any(|(held, _)| *held == page) {
+            if self.rust().active != Some(page) && !self.rust().pages.has(page) {
                 self.as_mut().rust_mut().pending.push_back(page);
                 if self.rust().pending.len() == 2 { break; }
             }
@@ -140,7 +138,7 @@ impl qobject::DiscoveryModel {
         chilpa_qt_kit::worker::submit_checked(move |reader| {
             let document = ticket.current().then(|| match reader {
                 Ok(reader) => {
-                    let mut value = reader.discovery_page_options(&request.kind, &request.key, &request.text, &request.options, page);
+                    let mut value = reader.discovery_page_shown(&request.kind, &request.key, &request.text, &request.options, page, Some(request.revision));
                     if let Some(items) = value["items"].as_array_mut() { for item in items { image_urls(item); } }
                     image_urls(&mut value["summary"]);
                     value
@@ -154,11 +152,10 @@ impl qobject::DiscoveryModel {
                     if let Some(document) = document {
                         if model.rust().refreshing && page == 0 {
                             model.as_mut().rust_mut().refreshing = false;
-                            model.as_mut().rust_mut().pages.clear();
+                            model.as_mut().rust_mut().pages.age();
                         }
                         let rows = document["items"].as_array().into_iter().flatten().map(|row| row.to_string()).collect();
-                        if model.rust().pages.len() == 8 { model.as_mut().rust_mut().pages.pop_front(); }
-                        model.as_mut().rust_mut().pages.push_back((page, rows));
+                        model.as_mut().rust_mut().pages.put(page, rows);
                         if page == 0 {
                             if document.get("error").is_some() { model.as_mut().rust_mut().query = None; }
                             model.as_mut().set_count(document["total"].as_u64().unwrap_or(0).min(i32::MAX as u64) as i32);

@@ -226,4 +226,17 @@ TestCase {
         const screen = Math.ceil(view.height / 56)
         tryVerify(() => { const last = list.model.seeks[list.model.seeks.length - 1]; return last && last.first <= 100 - screen + 1 && last.last >= 100 + 2 * screen - 1 })
     }
+
+    function test_rows_not_read_yet_are_a_skeleton() {
+        const shown = open({mode: "compositions"})
+        shown.model.document = JSON.stringify({total: 40, works: 40, items: [{kind: "work", name: "Suite", work: "s", composers: ["Someone"], recordings: 1}]})
+        const rows = findChild(shown.page, "discoveryEntries")
+        tryVerify(() => rows && rows.itemAtIndex(2) !== null)
+        const read = rows.itemAtIndex(0), waiting = rows.itemAtIndex(2)
+        verify(read.contentItem.visible && findChild(read, "discoveryWorkWaiting") === null)
+        verify(!waiting.contentItem.visible, "no name, composer or count made up for it")
+        const place = findChild(waiting, "discoveryWorkWaiting")
+        verify(place && place.visible && place.width === waiting.width)
+        compare(waiting.enabled, false)
+    }
 }

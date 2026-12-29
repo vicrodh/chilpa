@@ -330,6 +330,12 @@ impl Reader {
     }
 
     pub fn discovery_page_options(&self, kind: &str, key: &str, text: &str, options: &str, page: usize) -> Value {
+        self.discovery_page_shown(kind, key, text, options, page, None)
+    }
+
+    /// The same, for a window that shows its `revision` of the library: a long
+    /// list is read once for all the pages of it asked for at that revision.
+    pub fn discovery_page_shown(&self, kind: &str, key: &str, text: &str, options: &str, page: usize, revision: Option<i32>) -> Value {
         let Some(options) = options::Options::parse(options) else { return json!({"error":chilpa_i18n::t("Invalid discovery options."), "items":[], "total":0}); };
         if kind == "album_genres" && (key.len() > 32 || text.len() > 1024) {
             return json!({"error":chilpa_i18n::t("Invalid discovery selection."),"items":[],"total":0});
@@ -376,7 +382,7 @@ impl Reader {
                 _ => Beside::Group(&selected.ensemble),
             };
             let classical_only = options.classical && composer.is_empty() && conductor.is_empty() && ensemble.is_empty();
-            let asked = works::Asked { composer, conductor, ensemble, text: &text, classical: classical_only, by_album: options.group == "album",
+            let asked = works::Asked { composer, conductor, ensemble, text: &text, classical: classical_only, by_album: options.group == "album", shown: revision,
                 excluded: options.excluded_sources.as_deref().unwrap_or(&selected.excluded_sources) };
             return self.compositions_page_filtered(&asked, page, &options, &index, Some(&stamp));
         }

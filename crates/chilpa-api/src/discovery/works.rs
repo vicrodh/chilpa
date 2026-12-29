@@ -12,7 +12,7 @@ use chilpa_library::classical::known_work;
 use chilpa_library::work_order;
 use chilpa_library::work_titles::{common_album_work_prefixes, split_work_section, standalone_classical_work, work_from_part_or_movement};
 use serde_json::{json, Value};
-use std::{collections::{BTreeMap, BTreeSet, HashMap, HashSet}, sync::Arc};
+use std::{collections::{BTreeMap, BTreeSet, HashMap, HashSet}, sync::{Arc, OnceLock}};
 
 #[cfg(test)]
 fn work_of(item: &SourceItem) -> Option<String> {
@@ -198,6 +198,8 @@ pub(super) struct Asked<'a> {
     /// With their place on each album.
     pub by_album: bool,
     pub excluded: &'a [String],
+    /// The revision of the library the window shows, when a window asks.
+    pub shown: Option<i32>,
 }
 
 impl Asked<'_> {
@@ -216,6 +218,8 @@ pub(crate) struct WorkList {
     rows: Vec<Listed>,
     copies: WorkCopies,
     sources: Vec<Value>,
+    /// The albums they are recorded on, read when a page groups by them.
+    titles: OnceLock<HashMap<i64, String>>,
 }
 
 /// The sources there are, by the name rows carry: empty for this computer.
@@ -286,9 +290,9 @@ impl Reader {
             let copies = self.copies_using(index, asked.excluded)?;
             let rows = self.compositions_ordered_using(asked, &copies, index, &genres, &classical)?
                 .into_iter().map(|(work, of_genre)| Listed::new(work, of_genre)).collect();
-            Ok(Arc::new(WorkList { rows, copies, sources: self.discovery_sources_using(index) }))
+            Ok(Arc::new(WorkList { rows, copies, sources: self.discovery_sources_using(index), titles: OnceLock::new() }))
         };
-        match stamp { Some(stamp) => self.cached_works(asked.key(), (stamp, index), read), None => read() }
+        match stamp { Some(stamp) => self.cached_works(asked.key(), asked.shown, stamp, read), None => read() }
     }
 
     pub(super) fn compositions_page_filtered(&self, asked: &Asked<'_>, page: usize, options: &Options, index: &SourceIndex, stamp: Option<&crate::library_sources::Stamp>) -> Value {
@@ -303,8 +307,9 @@ impl Reader {
         // Whether any work of the whole result has them: empty columns stay hidden.
         let columns = json!({"date": works.iter().any(|row| row.work.composed_year.is_some()),
             "instrumentation": works.iter().any(|row| row.work.instrumentation.as_deref().is_some_and(|text| !text.trim().is_empty()))});
-        let titles = if group == "album" { self.recorded_album_titles(&works, index) } else { HashMap::new() };
-        let groups = work_order::arrange(&mut works, order, group, !asked.composer.is_empty(), &titles, |row| &row.work);
+        let ungrouped = HashMap::new();
+        let titles = if group == "album" { list.titles.get_or_init(|| self.recorded_album_titles(&list.rows, index)) } else { &ungrouped };
+        let groups = work_order::arrange(&mut works, order, group, !asked.composer.is_empty(), titles, |row| &row.work);
         let window = page.saturating_mul(PAGE)..page.saturating_add(1).saturating_mul(PAGE);
         let mut heads = BTreeMap::new();
         let mut shown = Vec::with_capacity(PAGE);
@@ -348,7 +353,7 @@ impl Reader {
     }
 
     /// The titles of the albums these works are recorded on.
-    fn recorded_album_titles(&self, works: &[&Listed], index: &SourceIndex) -> HashMap<i64, String> {
+    fn recorded_album_titles(&self, works: &[Listed], index: &SourceIndex) -> HashMap<i64, String> {
         let wanted: BTreeSet<i64> = works.iter().flat_map(|row| row.work.album_ids.iter().copied()).collect();
         let mut titles: HashMap<i64, String> = index.items.iter().filter(|item| item.album < 0 && !item.album_title.is_empty() && wanted.contains(&item.album))
             .map(|item| (item.album, item.album_title.clone())).collect();

@@ -817,3 +817,20 @@ fn the_pages_of_a_list_are_read_once_until_the_library_changes() {
     reader.lib.connection().execute("UPDATE tracks SET present = 0 WHERE id = 5", []).unwrap();
     assert_eq!(page(0)["total"], 1);
 }
+
+#[test]
+fn a_window_s_list_outlives_the_plays_written_while_it_is_scrolled() {
+    let (reader, _) = copied();
+    let page = |at, revision| reader.discovery_page_shown("compositions", "", "", r#"{"group":"album"}"#, at, Some(revision));
+    assert!(page(0, 7)["total"].as_u64().unwrap() > 0);
+    let first = reader.held_works().unwrap();
+    reader.lib.connection().execute("UPDATE tracks SET added_at = added_at + 1 WHERE id = 1", []).unwrap();
+    // Another screen of the same reader notices the write and forgets its own.
+    reader.discovery_page_options("labels", "", "", "{}", 0);
+    page(1, 7);
+    page(0, 7);
+    assert!(Arc::ptr_eq(&first, &reader.held_works().unwrap()), "a write that changes nothing shown reads nothing again");
+    reader.lib.connection().execute("UPDATE tracks SET present = 0 WHERE id = 5", []).unwrap();
+    page(0, 8);
+    assert!(!Arc::ptr_eq(&first, &reader.held_works().unwrap()), "the window says when the library changed");
+}

@@ -104,6 +104,8 @@ Item {
             readonly property var modelData: table.dataSource ? table.decoded(table.dataSource.entry(index, table.dataSource.revision)) : table.entries[index] || ({})
             // The row that heads the works of a composer, an album or a form.
             readonly property bool group: modelData.kind === "group"
+            // Not read yet: only its place is drawn.
+            readonly property bool waiting: !modelData.kind
             readonly property bool actionable: !!modelData.kind && !group
             readonly property var composers: modelData.composers || []
             readonly property var performers: modelData.performers || []
@@ -135,8 +137,8 @@ Item {
             enabled: actionable || group && modelData.group !== "form" && !!modelData.name
             width: rows.width; height: Metrics.rowRich; padding: 0
             hoverEnabled: true
-            Accessible.name: title
-            Accessible.description: group ? groupDetails : [credit, releaseYear, folded, quantity, length, sources,
+            Accessible.name: waiting ? I18n.tr("Loading…", I18n.rev) : title
+            Accessible.description: waiting ? "" : group ? groupDetails : [credit, releaseYear, folded, quantity, length, sources,
                 table.recordings ? "" : I18n.trCount("{} track", "{} tracks", modelData.tracks || 0, I18n.rev)].filter(Boolean).join(" · ")
             onClicked: table.activated(modelData)
             Keys.onReturnPressed: clicked()
@@ -150,7 +152,9 @@ Item {
                     : row.index % 2 && !row.group ? Theme.color.surfacePanel : "transparent"
                 FocusRing { visible: row.activeFocus }
             }
+            WorkRowSkeleton { anchors.fill: parent; active: row.waiting; inset: table.inset; coverSize: table.coverSize; nameWidth: table.nameWidth; creditWidth: table.creditWidth }
             contentItem: Row {
+                visible: !row.waiting
                 Item {
                     width: table.nameWidth
                     height: row.height

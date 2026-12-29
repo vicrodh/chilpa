@@ -161,6 +161,7 @@ TitledFlow {
     DiscoveryRouteState { mode: "compositions" }
     DiscoveryFreshness { mode: "labels" }
     WorkContextMenu {}
+    WorkRowSkeleton { width: Metrics.discoveryEntryWidth * 2; height: Metrics.rowRich; nameWidth: Metrics.discoveryEntryWidth; creditWidth: Metrics.discoveryEntryWidth } // derived: a name and a credit side by side
     GenreArtistShelf { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; key:'{"kind":"genre","name":"Jazz"}'; cards: Component { ArtistCardGrid { anchors.fill:parent; artists:parent.artists } } }
     DiscoveryTracks { width: Metrics.discoveryEntryWidth * 2; height: Metrics.queueMin } // derived: the same two-card preview width
     DiscoveryAlbums { width:Metrics.settingsMaxWidth; height:Metrics.queueMin }
