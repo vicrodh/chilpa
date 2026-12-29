@@ -49,6 +49,13 @@ impl Library {
             .query_map(rusqlite::params![name.trim(), limit as i64], |row| Ok((row.get(0)?, row.get(1)?)))?.collect()
     }
 
+    /// Titles of the records of that album artist, one of each.
+    pub fn titles_of_artist(&self, name: &str, limit: usize) -> rusqlite::Result<Vec<String>> {
+        self.db.prepare("SELECT min(title) FROM albums WHERE album_artist = ?1 COLLATE NOCASE AND trim(coalesce(title, '')) <> ''
+              GROUP BY lower(title) ORDER BY min(id) LIMIT ?2")?
+            .query_map(rusqlite::params![name.trim(), limit as i64], |row| row.get(0))?.collect()
+    }
+
     pub fn is_composer(&self, name: &str) -> rusqlite::Result<bool> {
         self.db.query_row("SELECT EXISTS(SELECT 1 FROM composers WHERE name = ?1 COLLATE NOCASE)", [name.trim()], |row| row.get(0))
     }
@@ -71,6 +78,8 @@ mod tests {
         library.set_artist_artwork("Pictured", Some("/x.jpg")).unwrap();
         library.set_album_artwork(3, Some("/y.jpg")).unwrap();
         assert_eq!(library.composers_without_picture().unwrap(), ["Bach"]);
+        assert_eq!(library.titles_of_artist(" a ", 2).unwrap(), ["Bare", "Covered"]);
+        assert!(library.titles_of_artist("B", 2).unwrap().is_empty());
         assert_eq!(library.labels_shown().unwrap().iter().map(|label| label.to_lowercase()).collect::<Vec<_>>(), ["ecm", "verve"]);
         assert_eq!(library.records_to_cover().unwrap(), [RecordToCover { id: 1, title: "Bare".into(), artist: "A".into(), mbid: "id".into(), year: 1990 }]);
         library.connection().execute_batch("UPDATE tracks SET artist = 'Gould', title = 'Aria' WHERE id = 1; UPDATE tracks SET artist = 'Hahn', title = 'Chaconne' WHERE id = 2; UPDATE tracks SET artist = 'Off' WHERE id = 4;").unwrap();

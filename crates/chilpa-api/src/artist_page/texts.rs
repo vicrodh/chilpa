@@ -53,7 +53,7 @@ impl crate::Chilpa {
         let spawned = std::thread::Builder::new().name("chilpa-biography".into()).spawn(move || {
             if !allowed { return done(BiographyAnswer::Off); }
             let http = crate::metadata::worker::Network::new();
-            let found = chilpa_meta::biography::wikipedia(&chilpa_meta::Net::musicbrainz(&http), &name, &id,
+            let found = chilpa_meta::biography::wikipedia(&chilpa_meta::Net::musicbrainz(&http), &name, &id, &|| crate::portraits::records(&name),
                 &languages(chilpa_i18n::current_language()), &|| !going.load(Ordering::Acquire));
             if !going.load(Ordering::Acquire) { return; }
             done(match found {

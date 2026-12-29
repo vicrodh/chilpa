@@ -197,8 +197,9 @@ pub(crate) fn keep_portrait_in(folder: PathBuf, address: &str, domains: &[String
 
 pub(crate) const LABELS: &str = "labels";
 pub(crate) const COMPOSERS: &str = "composers";
+pub(crate) const BACKDROPS: &str = "backdrops";
 
-/// Where the pictures found of labels and composers are kept for good: with
+/// Where the pictures found of labels, composers and pages are kept for good: with
 /// the listener's data, which no cache is emptied of.
 pub(crate) fn for_good(kind: &str) -> PathBuf { chilpa_dirs::data().join("found-pictures").join(kind) }
 
@@ -209,6 +210,14 @@ pub(crate) fn kept_for_good(kind: &str, address: &str) -> Option<String> {
         let cached = PathBuf::from(kept_portrait(address)?);
         store_in(for_good(kind), address, cached.extension()?.to_str()?, &std::fs::read(&cached).ok()?)
     })
+}
+
+/// The wide picture of a page, as it comes, kept for good.
+pub(crate) fn keep_backdrop(address: &str, domains: &[String]) -> Option<String> {
+    if !chilpa_core::worker_url_allowed(address, domains) { return None; }
+    if let Some(path) = kept_for_good(BACKDROPS, address) { return Some(path); }
+    let (bytes, extension) = fetch_approved(address, domains)?;
+    store_in(for_good(BACKDROPS), address, extension, &bytes)
 }
 
 /// The logo at that address on a ground of its own, kept for good.

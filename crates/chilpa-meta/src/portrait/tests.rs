@@ -59,7 +59,7 @@ fn a_lookup_follows_identity_relations_and_returns_attribution() {
         .json(r#"{"entities":{"Q42":{"claims":{"P18":[{"rank":"normal","mainsnak":{"datavalue":{"value":"Portrait.jpg"}}}]}}}}"#)
         .json(&image("CC BY-SA 4.0").to_string());
     let net = Net::free(&http);
-    let id = identify(&net, "Known name", &|| false).unwrap().unwrap();
+    let id = identify(&net, "Known name", &Vec::new, &|| false).unwrap().unwrap();
     let portrait = lookup(&net, &id, &|| false).unwrap().unwrap();
     assert_eq!((portrait.mbid.as_str(),portrait.entity.as_str(),portrait.file.as_str()), (FIRST,"Q42","Portrait.jpg"));
     assert_eq!(http.asked().len(), 4);
@@ -72,8 +72,19 @@ fn a_busy_musicbrainz_is_asked_again_and_not_once_nobody_waits() {
     let busy = || crate::http::testing::Canned::new().status(503, &[], b"busy")
         .json(&json!({"artists":[{"id":FIRST,"name":"Known name","score":100}]}).to_string());
     let http = busy();
-    assert_eq!(identify(&Net::free(&http), "Known name", &|| false).unwrap().as_deref(), Some(FIRST));
+    assert_eq!(identify(&Net::free(&http), "Known name", &Vec::new, &|| false).unwrap().as_deref(), Some(FIRST));
     let http = busy();
-    assert!(identify(&Net::free(&http), "Known name", &|| true).is_err());
+    assert!(identify(&Net::free(&http), "Known name", &Vec::new, &|| true).is_err());
     assert!(http.asked().is_empty());
+}
+
+#[test]
+fn of_several_artists_of_a_name_the_records_of_the_listener_say_which() {
+    let search = json!({"artists":[{"id":FIRST,"name":"Iron Maiden","score":100},{"id":SECOND,"name":"Iron Maiden","score":69}]}).to_string();
+    let group = json!({"release-groups":[{"title":"A Matter of Life and Death","artist-credit":[{"artist":{"id":FIRST}}]}]}).to_string();
+    let http = crate::http::testing::Canned::new().json(&search).json(&group);
+    let records = || vec!["A Matter Of Life And Death".to_string()];
+    assert_eq!(identify(&Net::free(&http), "Iron Maiden", &records, &|| false).unwrap().as_deref(), Some(FIRST));
+    let http = crate::http::testing::Canned::new().json(&search);
+    assert_eq!(identify(&Net::free(&http), "Iron Maiden", &Vec::new, &|| false).unwrap(), None);
 }

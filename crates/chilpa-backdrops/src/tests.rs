@@ -26,6 +26,7 @@ impl Host for Lent {
     fn identifies(&self) -> bool { true }
     fn known(&self, _: &str) -> Option<String> { self.0.known.clone() }
     fn found(&self, _: &str) -> Option<String> { self.0.found.clone() }
+    fn records(&self, _: &str) -> Vec<String> { Vec::new() }
     fn http(&self) -> Box<dyn Http> { Box::new(Wire(self.0.clone())) }
     fn kept(&self, _: &str) -> Option<String> { None }
     fn keep(&self, address: &str) -> Option<String> {

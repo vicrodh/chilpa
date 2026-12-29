@@ -2,7 +2,8 @@
 //! an orchestra or an ensemble, from fanart.tv through Chilpa's proxy.
 //!
 //! The picture belongs to a MusicBrainz identity, never to a name alone: a
-//! name two artists share finds nothing. What one page of a name found
+//! name two artists share finds nothing, unless the listener's records tell
+//! them apart. A picture found stays. What one page of a name found
 //! serves the other pages of it, the library's and each source's, unless
 //! they say they are of different people. One worker reads one page at a
 //! time and ends when nothing waits; a page that closes takes its request
@@ -29,6 +30,8 @@ pub trait Host: Send + Sync + 'static {
     fn known(&self, name: &str) -> Option<String>;
     /// The identity an earlier search found for that name, asking nobody.
     fn found(&self, name: &str) -> Option<String>;
+    /// Titles of the records the listener has of that artist.
+    fn records(&self, name: &str) -> Vec<String>;
     fn http(&self) -> Box<dyn chilpa_meta::Http>;
     /// The picture at that address if it is on disk already.
     fn kept(&self, address: &str) -> Option<String>;
@@ -36,6 +39,8 @@ pub trait Host: Send + Sync + 'static {
     fn keep(&self, address: &str) -> Option<String>;
     /// Where the index of answers lives.
     fn index(&self) -> PathBuf;
+    /// The index before that one, whose pictures are taken over.
+    fn before(&self) -> Option<PathBuf> { None }
 }
 
 /// A page's hold on its picture: dropping it cancels the work.
@@ -111,11 +116,10 @@ impl Shared {
         let name = job.name.to_lowercase();
         let mine = key_of(job.own, &id, &name);
         let mut key = mine.clone();
-        let offline = !self.host.allowed();
         let known = self.indexed(|index| {
-            let own = index.get(&key, offline);
+            let own = index.get(&key);
             if own.as_ref().is_some_and(|addresses| !addresses.is_empty()) { return own; }
-            let Some((other, addresses)) = index.shared(&name, &id, offline) else { return own; };
+            let Some((other, addresses)) = index.shared(&name, &id) else { return own; };
             key = other;
             Some(addresses)
         });
@@ -132,7 +136,7 @@ impl Shared {
                 self.indexed(|index| {
                     if key != mine { index.put(mine.clone(), found.clone(), transient); }
                     index.put(key.clone(), found, transient);
-                    index.get(&key, false)
+                    index.get(&key)
                 })?
             }
             None => return None,
@@ -165,7 +169,7 @@ impl Shared {
         let http = self.host.http();
         let id = if !id.is_empty() { id } else {
             if !self.host.identifies() { return Err(()); }
-            match portrait::identify(&Net::musicbrainz(http.as_ref()), &job.name, &|| !job.wanted()) {
+            match portrait::identify(&Net::musicbrainz(http.as_ref()), &job.name, &|| self.host.records(&job.name), &|| !job.wanted()) {
                 Ok(Some(id)) => id,
                 Ok(None) => return Ok(Default::default()),
                 // The page's portrait asks at the same time and may have been told.
@@ -179,7 +183,7 @@ impl Shared {
 
     fn indexed<T>(&self, with: impl FnOnce(&mut index::Index) -> T) -> T {
         let mut index = self.index.lock().unwrap_or_else(|error| error.into_inner());
-        with(index.get_or_insert_with(|| index::Index::open(self.host.index())))
+        with(index.get_or_insert_with(|| index::Index::open(self.host.index(), self.host.before())))
     }
 }
 

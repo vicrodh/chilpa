@@ -32,13 +32,18 @@ fn plain(text: &str) -> String {
 pub fn unique(found: &Value, name: &str) -> Option<String> {
     if found["artists"][0]["score"].as_u64().unwrap_or(0) < 95 { return None; }
     let best = artist::confident(found, name)?;
+    let candidates = homonyms(found, name);
+    (candidates.len() == 1 && candidates.contains(&best)).then_some(best)
+}
+
+/// Everybody a search found under exactly that name.
+fn homonyms(found: &Value, name: &str) -> std::collections::BTreeSet<String> {
     let wanted = plain(name);
-    let candidates: std::collections::HashSet<_> = found["artists"].as_array()?.iter().filter(|row| {
+    found["artists"].as_array().into_iter().flatten().filter(|row| {
         std::iter::once(row["name"].as_str().unwrap_or_default()).chain(
                 row["aliases"].as_array().into_iter().flatten().filter_map(|alias| alias["name"].as_str()))
                 .any(|name| plain(name) == wanted)
-    }).filter_map(|row| row["id"].as_str().filter(|id| is_uuid(id))).collect();
-    (candidates.len() == 1 && candidates.contains(best.as_str())).then_some(best)
+    }).filter_map(|row| row["id"].as_str().filter(|id| is_uuid(id))).map(str::to_string).collect()
 }
 
 pub(crate) fn entity(artist: &Value) -> Option<String> {
@@ -96,12 +101,17 @@ pub fn commons_url(file: &str) -> String {
     format!("https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&titles={}&iiprop=url%7Cextmetadata&iiurlwidth=800&iiextmetadatafilter=Artist%7CLicenseShortName%7CLicenseUrl", encode(&format!("File:{file}")))
 }
 
-/// Who `name` is, when only one artist carries it. A busy MusicBrainz is
-/// asked again, until `stopped` says nobody waits.
-pub fn identify(net: &Net, name: &str, stopped: &dyn Fn() -> bool) -> Result<Option<String>, Failure> {
+/// Who `name` is: the only artist who carries it, or of several the one who
+/// made the `records` the listener has under it. A busy MusicBrainz is asked
+/// again, until `stopped` says nobody waits.
+pub fn identify(net: &Net, name: &str, records: &dyn Fn() -> Vec<String>, stopped: &dyn Fn() -> bool) -> Result<Option<String>, Failure> {
     if name.trim().is_empty() || name.len() > 512 { return Ok(None); }
     let Some(url) = artist::search_url(name, 5) else { return Ok(None); };
-    Ok(unique(&get_within(net, &url, None, stopped)?, name))
+    let found = get_within(net, &url, None, stopped)?;
+    if let Some(id) = unique(&found, name) { return Ok(Some(id)); }
+    let homonyms = homonyms(&found, name);
+    if homonyms.len() < 2 { return Ok(None); }
+    crate::namesake::told(net, name, &homonyms, &records(), stopped)
 }
 
 /// The free portrait of the artist `id`.

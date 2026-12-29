@@ -24,6 +24,7 @@ pub mod identity;
 pub mod label;
 pub mod musicbrainz;
 pub mod music_link;
+pub mod namesake;
 pub mod proxy;
 pub mod portrait;
 pub mod release;

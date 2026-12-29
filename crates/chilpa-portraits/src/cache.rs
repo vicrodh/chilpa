@@ -11,19 +11,13 @@ const OLDER: u64 = 1024 * 1024;
 
 pub(super) fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64) }
 
-/// The names whose absence is asked again.
-type Anew = fn() -> Option<Vec<String>>;
-
 /// With `lasting`, a portrait found stays known.
-pub(super) struct Cache { path: PathBuf, lasting: bool, anew: Anew, db: OnceLock<Mutex<Option<Connection>>> }
+pub(super) struct Cache { path: PathBuf, lasting: bool, db: OnceLock<Mutex<Option<Connection>>> }
 impl Cache {
-    pub(super) fn new(path: PathBuf, lasting: bool) -> Self { Self { path, lasting, anew: || None, db: OnceLock::new() } }
-
-    /// Forgets the absence of those names, once in the life of the index.
-    pub(super) fn asking_anew(self, anew: Anew) -> Self { Self { anew, ..self } }
+    pub(super) fn new(path: PathBuf, lasting: bool) -> Self { Self { path, lasting, db: OnceLock::new() } }
 
     fn with<T>(&self, work: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Option<T> {
-        let db = self.db.get_or_init(|| Mutex::new(open(&self.path, self.anew).ok()));
+        let db = self.db.get_or_init(|| Mutex::new(open(&self.path).ok()));
         let db = db.lock().unwrap_or_else(|error| error.into_inner());
         work(db.as_ref()?).ok()
     }
@@ -59,7 +53,7 @@ impl Before {
     pub fn get(&self, key: &str) -> Option<Option<Portrait>> { self.0.get(key, false) }
 }
 
-fn open(path: &Path, anew: Anew) -> rusqlite::Result<Connection> {
+fn open(path: &Path) -> rusqlite::Result<Connection> {
     if let Some(folder) = path.parent() { let _ = std::fs::create_dir_all(folder); }
     let db = Connection::open(path)?;
     db.busy_timeout(std::time::Duration::from_secs(2))?;
@@ -74,12 +68,10 @@ fn open(path: &Path, anew: Anew) -> rusqlite::Result<Connection> {
             db.execute("INSERT OR IGNORE INTO portraits(key, expires, info) VALUES (?1, ?2, ?3)", params![key, expires, info])?;
         }
     }
-    if version < 2 {
-        let Some(names) = anew() else { return Ok(db); };
-        let work = db.unchecked_transaction()?;
-        for name in names { work.execute("DELETE FROM portraits WHERE key = ?1 AND info IS NULL", [super::key_of(&name)])?; }
-        work.execute_batch("PRAGMA user_version = 2;")?;
-        work.commit()?;
+    if version < 3 {
+        // Who had none before there was a new way to look is asked again, once:
+        // a name several artists carry was nobody's until their records told them apart.
+        db.execute_batch("BEGIN IMMEDIATE; DELETE FROM portraits WHERE info IS NULL; PRAGMA user_version = 3; COMMIT;")?;
     }
     Ok(db)
 }
@@ -125,16 +117,15 @@ mod tests {
     fn an_absence_kept_before_a_new_way_to_look_is_asked_again_once() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("portraits.db");
-        let open = |anew| Cache::new(path.clone(), true).asking_anew(anew);
-        let before = Cache::new(path.clone(), true);
-        for name in [":debussy", ":opeth"] { before.put(name, None, false); }
+        let open = || Cache::new(path.clone(), true);
+        let before = open();
+        before.put(":exodus", None, false);
         before.put(":bach", Some(&Portrait::default()), false);
-        let anew: Anew = || Some(vec!["Debussy".into(), "Bach".into()]);
-        assert!(open(|| None).get(":debussy", false).is_some(), "the names could not be read");
-        let cache = open(anew);
-        assert!(cache.get(":debussy", false).is_none() && cache.get(":opeth", false).is_some() && matches!(cache.get(":bach", false), Some(Some(_))));
-        cache.put(":debussy", None, false);
-        assert!(open(anew).get(":debussy", false).is_some(), "only once");
+        before.with(|db| db.execute_batch("PRAGMA user_version = 2;")).unwrap();
+        let cache = open();
+        assert!(cache.get(":exodus", false).is_none() && matches!(cache.get(":bach", false), Some(Some(_))));
+        cache.put(":exodus", None, false);
+        assert!(open().get(":exodus", false).is_some(), "only once");
     }
 
     #[test]

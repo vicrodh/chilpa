@@ -28,8 +28,14 @@ impl Host for Lent {
     fn held(&self, name: &str, id: &str) -> Option<PortraitImage> { composers::found().held(name, id) }
     fn settled(&self, name: &str, image: &PortraitImage) { composers::settle(name, image); }
     fn wrote(&self, name: &str) -> Vec<(String, String)> { composers::wrote(name) }
-    fn asked_anew(&self) -> fn() -> Option<Vec<String>> { composers::names }
+    fn records(&self, name: &str) -> Vec<String> { records(name) }
     fn index(&self) -> std::path::PathBuf { chilpa_core::artwork_cache().join("portrait-index.db") }
+}
+
+/// Titles of the listener's records of an artist, which tell them from others of that name.
+pub(crate) fn records(name: &str) -> Vec<String> {
+    chilpa_library::Library::open_read_only(&chilpa_library::Library::default_path())
+        .and_then(|library| library.titles_of_artist(name, chilpa_meta::namesake::RECORDS)).unwrap_or_default()
 }
 
 /// The portrait of an artist; `done` gets it off the caller's thread.

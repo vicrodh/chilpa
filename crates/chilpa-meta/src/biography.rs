@@ -18,10 +18,11 @@ fn article(entity: &Value, languages: &[String]) -> Option<(String, String)> {
 }
 
 /// The opening of the artist's article, in the first of `languages` that
-/// has one. `id` is who the artist is when that is known already.
-pub fn wikipedia(net: &Net, name: &str, id: &str, languages: &[String], stopped: &dyn Fn() -> bool) -> Result<Option<Biography>, Failure> {
+/// has one. `id` is who the artist is when that is known already; if not, the
+/// `records` the listener has of them tell them from others of that name.
+pub fn wikipedia(net: &Net, name: &str, id: &str, records: &dyn Fn() -> Vec<String>, languages: &[String], stopped: &dyn Fn() -> bool) -> Result<Option<Biography>, Failure> {
     let id = if is_uuid(id) { id.to_ascii_lowercase() } else {
-        let Some(id) = identify(net, name, stopped)? else { return Ok(None) };
+        let Some(id) = identify(net, name, records, stopped)? else { return Ok(None) };
         id
     };
     let links = get_within(net, &format!("https://musicbrainz.org/ws/2/artist/{id}?inc=url-rels&fmt=json"), None, stopped)?;
@@ -59,9 +60,9 @@ mod tests {
     #[test]
     fn the_article_of_the_identity_is_read_in_the_first_language_that_has_one() {
         let wire = Wire::default();
-        let found = wikipedia(&Net::free(&wire), "David Bowie", ID, &["es".into(), "en".into()], &|| false).unwrap().unwrap();
+        let found = wikipedia(&Net::free(&wire), "David Bowie", ID, &Vec::new, &["es".into(), "en".into()], &|| false).unwrap().unwrap();
         assert_eq!((found.text.as_str(), found.url.as_str()), ("English singer.", "https://en.wikipedia.org/wiki/David_Bowie"));
         assert!(wire.0.lock().unwrap()[2].starts_with("https://en.wikipedia.org/w/api.php?"));
-        assert_eq!(wikipedia(&Net::free(&wire), "David Bowie", ID, &["es".into()], &|| false).unwrap(), None, "no article in it");
+        assert_eq!(wikipedia(&Net::free(&wire), "David Bowie", ID, &Vec::new, &["es".into()], &|| false).unwrap(), None, "no article in it");
     }
 }

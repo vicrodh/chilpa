@@ -1,5 +1,5 @@
 //! What the pictures behind a person's page borrow from the application:
-//! its network and policy, its picture cache and what its library knows.
+//! its network and policy, its picture folder and what its library knows.
 use crate::Chilpa;
 use chilpa_backdrops::{Backdrops, Host};
 pub use chilpa_backdrops::Request as BackdropRequest;
@@ -21,9 +21,11 @@ impl Host for Lent {
     }
     fn found(&self, name: &str) -> Option<String> { super::portraits().identity(name).or_else(|| super::composers::found().identity(name)) }
     fn http(&self) -> Box<dyn chilpa_meta::Http> { Box::new(crate::metadata::worker::Network::new()) }
-    fn kept(&self, address: &str) -> Option<String> { crate::pictures::kept(address) }
-    fn keep(&self, address: &str) -> Option<String> { crate::pictures::keep_approved(address, &["fanart.tv".into()]) }
-    fn index(&self) -> PathBuf { chilpa_core::artwork_cache().join("backdrop-index.json") }
+    fn kept(&self, address: &str) -> Option<String> { crate::pictures::kept_for_good(crate::pictures::BACKDROPS, address) }
+    fn keep(&self, address: &str) -> Option<String> { crate::pictures::keep_backdrop(address, &["fanart.tv".into()]) }
+    fn records(&self, name: &str) -> Vec<String> { super::records(name) }
+    fn index(&self) -> PathBuf { crate::pictures::for_good(crate::pictures::BACKDROPS).join("index.json") }
+    fn before(&self) -> Option<PathBuf> { Some(chilpa_core::artwork_cache().join("backdrop-index.json")) }
 }
 
 /// The picture behind the page of `name`, which is of the library when `own`

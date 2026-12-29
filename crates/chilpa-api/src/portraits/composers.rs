@@ -16,7 +16,7 @@ impl Host for Composers {
     /// What was found of them as artists is not asked again.
     fn known(&self, key: &str) -> Option<Option<Portrait>> { super::portraits().known(key) }
     fn wrote(&self, name: &str) -> Vec<(String, String)> { wrote(name) }
-    fn asked_anew(&self) -> fn() -> Option<Vec<String>> { names }
+    fn records(&self, name: &str) -> Vec<String> { super::records(name) }
 }
 
 pub(crate) fn found() -> &'static Portraits {
@@ -30,9 +30,6 @@ fn read<T>(work: impl FnOnce(&chilpa_library::Library) -> rusqlite::Result<T>) -
 
 /// Tracks of a composer, which say who they are when their name does not.
 pub(super) fn wrote(name: &str) -> Vec<(String, String)> { read(|library| library.tracks_written_by(name, 2)).unwrap_or_default() }
-
-/// Everybody that new way of looking can find.
-pub(super) fn names() -> Option<Vec<String>> { read(|library| library.composers_without_picture()) }
 
 /// Keeps for good the picture just found of somebody, if they are a composer.
 pub(super) fn settle(name: &str, image: &PortraitImage) {
