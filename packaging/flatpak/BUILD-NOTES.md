@@ -86,7 +86,7 @@ of the build read `2026-11-08 (9b186e0cb)` ([built]).
   (`crates/chilpa-qt-devices/tests/storage_events.cpp`).
 - QML imports used at runtime: QtQuick, QtQuick.Controls.Basic,
   QtQuick.Effects, QtQuick.Window, QtQuick.Dialogs, QtQuick.Controls.impl,
-  QtQml, QtQml.Models ([read] `crates/*/qml`). SVG images are drawn from QML,
+  QtQml, QtQml.Models, Qt.labs.qmlmodels ([read] `crates/*/qml`). SVG images are drawn from QML,
   so the QtSvg image format plugin is needed (the AUR package depends on
   `qt6-svg`, [read] `packaging/aur/chilpa-bin/PKGBUILD:22`); the runtime has
   `lib/plugins/imageformats/libqsvg.so` ([built]).

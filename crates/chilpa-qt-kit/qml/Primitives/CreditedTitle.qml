@@ -14,6 +14,8 @@ Item {
     property string note
     readonly property string beside: [credit, composer, note].filter(Boolean).join(" · ")
     property bool richCredits: false
+    // Cut at the column with links or without, so they come and go unseen.
+    property bool cutCredits: richCredits
     function linkAt(from, x, y) {
         const point = creditText.mapFromItem(from, x, y)
         return creditText.visible ? creditText.linkAt(point.x, point.y) : ""
@@ -57,8 +59,8 @@ Item {
         // not elide: the markup carries the row's color and the text is cut at its column.
         text: line.richCredits ? TextLinks.render(line.beside, "", color, color) : line.beside
         textFormat: line.richCredits ? Text.RichText : Text.PlainText
-        clip: line.richCredits && contentWidth > width
-        elide: Text.ElideRight
+        clip: line.cutCredits && contentWidth > width
+        elide: line.cutCredits ? Text.ElideNone : Text.ElideRight
         font.pointSize: Type.meta
         color: Theme.color.textTertiary
     }

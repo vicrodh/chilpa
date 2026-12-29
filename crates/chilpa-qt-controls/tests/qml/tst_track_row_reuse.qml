@@ -174,7 +174,7 @@ TestCase {
         }
         compare(findChild(row, "creditedText").text, data.title)
         compare(findChild(row, "titleCredit").visible, data.credits !== "", "the credit of row " + i)
-        compare(row.artistLabel.textFormat, data.credits !== "" ? Text.RichText : Text.PlainText, "the artist format of row " + i)
+        compare(row.artistLabel.textFormat, row.linked ? Text.RichText : Text.PlainText, "the artist format of row " + i)
         verify(row.artistLabel.text.includes(data.artist), "row " + i + " artist: " + row.artistLabel.text)
         if (row.albumText.visible) compare(row.albumText.text, data.album)
         for (const cell of [data.duration, data.quality, String(data.plays)])
@@ -219,6 +219,24 @@ TestCase {
         }
     }
 
+    // The movements of a work stand between its header and a line: a row that
+    // changed its kind would lay out all of itself again in the middle of a scroll.
+    function test_a_recycled_row_keeps_its_kind() {
+        tracks.clear()
+        for (let i = 0; i < 300; ++i) tracks.append(Object.assign(entry(i), { rowKind: i % 6 === 0 ? 1 : i % 6 === 5 ? 3 : 0 }))
+        view.forceLayout()
+        const kinds = new Map()
+        let back = 0
+        // Short of the end, which moves as rows of other heights come in.
+        for (const share of [0.3, 0.7, 0.2]) {
+            sweep(at(share))
+            for (const row of slots().filter(row => row.visible)) {
+                if (kinds.has(row)) { compare(row.rowKind, kinds.get(row).kind, "the kind of row " + row.index); back += kinds.get(row).index !== row.index }
+                kinds.set(row, { kind: row.rowKind, index: row.index })
+            }
+        }
+        verify(back > 0, "the rows on screen came back from the pool")
+    }
     function test_scrolling_reuses_every_row_body_data() {
         return [{ tag: "compact", rich: false, height: Metrics.rowCompact }, { tag: "rich", rich: true, height: Metrics.rowRich }]
     }

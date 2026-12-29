@@ -1,4 +1,5 @@
 import QtQuick
+import Qt.labs.qmlmodels
 import QtQuick.Controls.Basic
 import app.chilpa
 import app.chilpa.kit
@@ -170,7 +171,18 @@ Item {
             viewportHovered: pointer.containsMouse
         }
 
-        delegate: TrackRow {
+        delegate: list.snapshotRows ? track : kinds
+        // Each kind of row is recycled among its own: a track that comes back as the header of
+        // a work, or the line after it, works out all of itself again while the list moves.
+        DelegateChooser {
+            id: kinds
+            role: "rowKind"
+            DelegateChoice { roleValue: 0; delegate: track }
+            DelegateChoice { roleValue: 3; Row {} }
+            DelegateChoice { Row {} }
+        }
+        Component { id: track; Row {} }
+        component Row: TrackRow {
             required property var model
             // Hidden columns and pooled rows read no optional roles, a pooled row answers no pointer and lets its cover go, and a list that scrolls itself keeps each built body through its pool.
             resident: !list.fitContent && !list.viewport

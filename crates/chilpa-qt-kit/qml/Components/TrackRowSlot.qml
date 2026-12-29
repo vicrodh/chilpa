@@ -18,6 +18,9 @@ Item {
     property bool header: false
     property bool canRate: false
     property var credits: ({})
+    // Its credits carry their links, from the first time one is looked for.
+    property bool linked: false
+    onCreditsChanged: linked = false
     property Component content
     readonly property int contentBuilds: body.builds
     readonly property Item sourceBadge: body.item ? body.item.sourceBadge : null
@@ -30,6 +33,7 @@ Item {
     function groupActionAt(from, x, y) { return body.item ? body.item.groupActionAt(from, x, y) : 0 }
     function creditAt(from, x, y) {
         if (header || !credits.links) return null
+        linked = true
         let link = creditedTitle ? creditedTitle.linkAt(from, x, y) : ""
         const label = artistLabel
         if (!link && label && label.visible) {
@@ -44,8 +48,12 @@ Item {
         return point.x >= 0 && point.y >= 0 && point.x < Math.min(label.width, label.contentWidth) && point.y < label.height
     }
     function containsArtist(x, y) {
-        const label = artistLabel, point = label ? label.mapFromItem(slot, x, y) : null
-        return !header && containsLabel(slot, label, x, y) && (!credits.links || label.linkAt(point.x, point.y) !== "")
+        const label = artistLabel
+        if (header || !containsLabel(slot, label, x, y)) return false
+        if (!credits.links) return true
+        linked = true
+        const point = label.mapFromItem(slot, x, y)
+        return label.linkAt(point.x, point.y) !== ""
     }
     function ratingAt(x, y) {
         const stars = body.item ? body.item.ratingStars : null

@@ -83,6 +83,10 @@ TrackRowSlot {
         readonly property alias sourceBadge: badge
         readonly property alias end: rowEnd
         readonly property alias ratingStars: rowFacts.ratingStars
+        // Names look the same with links or without; the links cost several times the layout,
+        // so a row has them only once the pointer asks for one (TrackRowSlot.linked).
+        function credited(markup) { return !markup || row.linked ? markup || "" : TextLinks.words(markup) }
+        function names(markup, plain, tone) { return !row.credits.links ? plain : row.linked ? TextLinks.render(markup, "", tone, tone) : TextLinks.words(markup) }
         readonly property Item headerComposerLabel: groupHeader.composerLabel
         readonly property Item groupActionArea: groupHeader.actionArea
         function groupActionAt(from, x, y) { return groupHeader.actionAt(from, x, y) }
@@ -161,10 +165,10 @@ TrackRowSlot {
                     title: row.title
                     explicitContent: row.explicitContent
                     aiGenerated: row.aiGenerated
-                    credit: row.credits.featured_html || ""
-                    composer: !Prefs.trackComposers || row.cols.composer > 0 ? "" : row.credits.links ? row.credits.composer_html || "" : row.composer || ""
+                    credit: content.credited(row.credits.featured_html)
+                    composer: !Prefs.trackComposers || row.cols.composer > 0 ? "" : row.credits.links ? content.credited(row.credits.composer_html) : row.composer || ""
                     note: row.note
-                    richCredits: !!row.credits.links
+                    richCredits: row.linked; cutCredits: !!row.credits.links
                     titleSize: row.rich ? Type.bodyLarge : Type.row
                     titleWeight: row.rich ? Type.medium : Type.regular
                 }
@@ -173,11 +177,11 @@ TrackRowSlot {
                     objectName: "trackPerformingArtistsRich"
                     width: parent.width
                     visible: row.rich && !row.cols.sheet
-                    text: !visible ? "" : row.credits.links ? TextLinks.render(row.credits.artist_html, "", color, color) : row.artist
-                    textFormat: row.credits.links ? Text.RichText : Text.PlainText
+                    text: !visible ? "" : content.names(row.credits.artist_html, row.artist, color)
+                    textFormat: row.linked ? Text.RichText : Text.PlainText
                     // Rich text does not elide: it is cut at its column.
                     clip: !!row.credits.links && contentWidth > width
-                    elide: Text.ElideRight
+                    elide: row.credits.links ? Text.ElideNone : Text.ElideRight
                     font.pointSize: Type.meta
                     color: row.artistHovered ? Theme.color.textPrimary : Theme.color.textSecondary
                 }
@@ -190,11 +194,11 @@ TrackRowSlot {
                 width: row.cols.artistW - Metrics.gap12
                 visible: width > 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.credits.links ? TextLinks.render(row.credits.artist_html, "", color, color) : row.artist
-                textFormat: row.credits.links ? Text.RichText : Text.PlainText
+                text: !visible ? "" : content.names(row.credits.artist_html, row.artist, color)
+                textFormat: row.linked ? Text.RichText : Text.PlainText
                 // Rich text does not elide: it is cut at its column.
                 clip: !!row.credits.links && contentWidth > width
-                elide: Text.ElideRight
+                elide: row.credits.links ? Text.ElideNone : Text.ElideRight
                 font.pointSize: Type.row
                 color: Theme.color.textPrimary
             }

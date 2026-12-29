@@ -38,7 +38,11 @@ TestCase {
         return Qt.point(0,0)
     }
     function clickLink(label, target, surface) {
+        // Where the link is; the row is then clicked as it stands, with none yet.
+        const row = surface === list ? list.rows.itemAtIndex(0) : null
+        if (row) row.linked = true
         const p = pointFor(label,target)
+        if (row) row.linked = false
         const at = label.mapToItem(surface,p.x,p.y)
         mouseClick(surface,at.x,at.y)
     }
@@ -51,11 +55,28 @@ TestCase {
         Prefs.trackComposers = true
         verify(title.text.includes("Writer"))
         verify(!title.text.includes("Composer:"), "the name stands alone, with no label")
-        verify(title.textFormat === Text.RichText)
         verify(title.contentWidth <= title.width + 1 || title.clip, "the credit stays inside its column or is cut there")
+        list.rows.itemAtIndex(0).linked = true
+        verify(title.textFormat === Text.RichText)
         verify(title.text.includes("color:"), "each anchor carries the row's color, not Qt's link color")
         clickLink(title,"2",list)
         compare(Navigation.went,["source","fixture native:artist:writer"])
+    }
+    function test_names_look_the_same_before_the_pointer_brings_their_links() {
+        Prefs.trackComposers = true
+        const row = list.rows.itemAtIndex(0), title = findChild(row, "titleCredit"), artist = findChild(row, "trackPerformingArtists")
+        for (const label of [title, artist]) {
+            compare(label.textFormat, Text.PlainText)
+            verify(!label.text.includes("<"), label.text)
+        }
+        waitForRendering(list)
+        const before = grabImage(row)
+        verify(row.creditAt(list, 0, 0) === null)
+        for (const label of [title, artist]) compare(label.textFormat, Text.RichText)
+        waitForRendering(list)
+        verify(grabImage(row).equals(before), "the links change nothing that is seen")
+        list.showArtist = false
+        compare(artist.text, "", "a column that is not shown lays out nothing")
     }
     function test_album_without_artist_column_keeps_featured_link_by_title() {
         list.showArtist = false
