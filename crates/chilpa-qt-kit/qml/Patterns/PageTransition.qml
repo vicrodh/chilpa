@@ -7,7 +7,8 @@ import "../Components"
 Item {
     id: transition
     property string route: ""
-    property string retainedScreen: ""
+    // The screens that stay while the place inside them changes.
+    property var retainedScreens: []
     property string componentRoute: ""
     readonly property var requested: componentRoute.split("\u001f")
     readonly property string screen: requested.length > 1 ? requested[1] : ""
@@ -57,8 +58,8 @@ Item {
             return
         const current = frontA ? first : second
         const from = committedRoute.split("\u001f"), to = route.split("\u001f")
-        if (!force && phase === "content" && current.item && retainedScreen && from[0] === to[0]
-                && from[1] === retainedScreen && to[1] === retainedScreen && current.sourceComponent === sourceComponent) {
+        if (!force && phase === "content" && current.item && from[0] === to[0]
+                && from[1] === to[1] && retainedScreens.includes(to[1]) && current.sourceComponent === sourceComponent) {
             generation += 1
             settleReveal()
             Qt.callLater(retarget, generation)

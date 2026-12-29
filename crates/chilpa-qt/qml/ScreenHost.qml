@@ -25,7 +25,7 @@ import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
 PageTransition {
     id: host
     visible: !Immersive.open
-    retainedScreen: "folders"
+    retainedScreens: ["folders", "settings"]
     property bool panelAside: false
     Binding { target: CardLayout; property: "viewportWidth"; value: host.width }
     Connections { target: Navigation; function onRouteRequested() { host.request(true) } }

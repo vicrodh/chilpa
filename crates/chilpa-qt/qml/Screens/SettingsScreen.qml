@@ -30,13 +30,19 @@ import "qrc:/qt/qml/app/chilpa/sonic/qml/Patterns" as Sonic
 Item {
     id: page
     // The list the user scrolls: the settings, or the plugins', servers' or developer tools' own.
-    readonly property var scrollView: section === "plugins" ? pluginManager.scrollView : sectionPage.item?.scrollView ?? list
-    readonly property string scrollScope: section === "plugins" ? pluginManager.section : ""
+    readonly property var scrollView: section === "plugins" ? pluginManager.item?.scrollView ?? null : sectionPage.item?.scrollView ?? list
+    readonly property string scrollScope: section === "plugins" ? pluginManager.item?.section ?? "" : ""
     property Component purchaseCard: null
     property string routeSection: ""
     property bool leaving: false
     readonly property string section: routeSection !== "" ? routeSection : SettingsModel.sections[0]
     onLeavingChanged: if (leaving && Navigation.section !== "sources" && actions.editingServerKey !== "") { Servers.cancel(); actions.editingServerKey = "" }
+    // The page stays when its section changes: what was open in the one before leaves with it.
+    onSectionChanged: {
+        search.text = ""
+        if (adding.opened) adding.close()
+        if (editing.opened) editing.close()
+    }
     property alias focusKey: seeking.key
     property alias focusRow: seeking.row
     function go(setting) { search.text = ""; seeking.go(setting) }
@@ -151,10 +157,13 @@ Item {
         NumberAnimation on opacity { id: fade; running: false; from: 1; to: 0; duration: Motion.arrival; easing.type: Easing.InQuad }
     }
 
-    PluginManager {
+    // Built when its section is opened, not with every other one.
+    Loader {
         id: pluginManager
-        visible: page.section === "plugins" && search.text === ""
-        purchaseCard: page.purchaseCard
+        active: page.section === "plugins"
+        asynchronous: true
+        visible: active && search.text === ""
+        sourceComponent: PluginManager { purchaseCard: page.purchaseCard }
         anchors.top: title.bottom
         anchors.topMargin: Metrics.section
         anchors.bottom: parent.bottom

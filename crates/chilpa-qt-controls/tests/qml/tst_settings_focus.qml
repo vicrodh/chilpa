@@ -56,6 +56,19 @@ TestCase {
         compare(sampleHighlight.target, row)
         compare(Visit.recall("settings.focus", null), null)
     }
+    // Settings keeps its page when the section changes: the same seeker arrives.
+    function test_the_page_that_stays_goes_to_the_row_of_its_new_section() {
+        const page = create("appearance")
+        page.go({section: "library", key: "library.folders"})
+        page.section = "library"
+        tryCompare(page, "row", 1)
+        compare(sampleHighlight.target, row)
+        compare(Visit.recall("settings.focus", null), null)
+        page.section = "audio"
+        compare(page.key, "")
+        compare(page.row, -1)
+        compare(sampleHighlight.target, null, "the next section has no row lit")
+    }
     function test_an_interrupted_navigation_clears_its_search_target() {
         const previous = create("appearance")
         previous.go({section: "library", key: "library.folders"})

@@ -31,6 +31,14 @@ TestCase {
         findChild(page, "settingsSearch").text = ""
         rows.clear()
     }
+    // The page stays when the section changes, and nothing typed goes with it.
+    function test_another_section_starts_without_the_search() {
+        findChild(page, "settingsSearch").text = "theme"
+        page.routeSection = "audio"
+        compare(findChild(page, "settingsSearch").text, "")
+        verify(page.scrollView.visible)
+        page.routeSection = "appearance"
+    }
     function test_each_section_names_the_list_it_scrolls_data() { return [{tag: "plugins"}, {tag: "sources"}, {tag: "developers"}] }
     function test_each_section_names_the_list_it_scrolls(data) {
         page.routeSection = data.tag

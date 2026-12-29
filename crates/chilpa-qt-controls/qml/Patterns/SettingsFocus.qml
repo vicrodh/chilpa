@@ -29,14 +29,22 @@ Item {
         if (target && (Navigation.screen !== "settings" || Navigation.section !== target.section))
             Visit.keep("settings.focus", null)
     }
-    Component.onCompleted: {
+    // The page stays when its section changes, so it arrives more than once.
+    function arrive() {
         const target = Visit.recall("settings.focus", null)
-        if (target?.section === section) {
-            key = target.key
-            Visit.keep("settings.focus", null)
-            seeking.restart()
-        }
+        seeking.stop()
+        seeking.tries = 0
+        key = ""
+        row = -1
+        highlight.target = null
+        if (target?.section !== section) return
+        key = target.key
+        Visit.keep("settings.focus", null)
+        seeking.restart()
     }
+    property bool mounted: false
+    onSectionChanged: if (mounted) arrive()
+    Component.onCompleted: { mounted = true; arrive() }
     Timer {
         id: seeking
         property int tries: 0

@@ -215,7 +215,7 @@ TestCase {
 
     function test_navigation_inside_a_retained_screen_keeps_its_tree_and_viewport() {
         Motion.reduced = true
-        pages.retainedScreen = "folders"
+        pages.retainedScreens = ["folders"]
         pages.sourceComponent = scrolling
         pages.route = "0\u001ffolders\u001f0\u001f/music"
         tryCompare(pages, "committedRoute", pages.route)
@@ -239,9 +239,26 @@ TestCase {
         verify(pages.item !== shell)
     }
 
+    function test_every_retained_screen_keeps_its_own_tree_and_not_the_others() {
+        Motion.reduced = true
+        pages.retainedScreens = ["folders", "settings"]
+        pages.sourceComponent = scrolling
+        pages.route = "0\u001fsettings\u001f0\u001faudio"
+        tryCompare(pages, "committedRoute", pages.route)
+        const shell = pages.item
+        pages.route = "0\u001fsettings\u001f0\u001flibrary"
+        compare(pages.phase, "content", "the section's name stays on screen")
+        tryCompare(pages, "committedRoute", pages.route)
+        compare(pages.item, shell)
+        pages.route = "0\u001ffolders\u001f0\u001f/beside"
+        compare(pages.phase, "acknowledging", "one retained screen does not stand for another")
+        tryCompare(pages, "committedRoute", pages.route)
+        verify(pages.item !== shell)
+    }
+
     function test_rapid_retained_routes_cannot_retarget_a_page_after_it_has_left() {
         Motion.reduced = true
-        pages.retainedScreen = "folders"
+        pages.retainedScreens = ["folders"]
         pages.sourceComponent = scrolling
         pages.route = "0\u001ffolders\u001f0\u001f/origin"
         tryCompare(pages, "committedRoute", pages.route)
@@ -262,7 +279,7 @@ TestCase {
 
     function cleanup() {
         Motion.reduced = true
-        pages.retainedScreen = ""
+        pages.retainedScreens = []
         pages.route = ""
         pages.sourceComponent = null
         pages.start()

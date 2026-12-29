@@ -440,6 +440,19 @@ impl qobject::SettingsPage {
         self.reload();
     }
 
+    /// Forgets the rows of another section and what was said under them: two
+    /// sections of as many rows are not one whose values changed.
+    fn start_over(mut self: Pin<&mut Self>) {
+        // SAFETY: the reset is begun and ended around the change, as Qt asks.
+        unsafe { self.as_mut().begin_reset_model() };
+        {
+            let mut this = self.as_mut().rust_mut();
+            this.rows.clear();
+            (this.report, this.said, this.plugin_link) = (None, None, None);
+        }
+        unsafe { self.as_mut().end_reset_model() };
+    }
+
     /// Updates values in place when row count is stable, preserving open controls.
     fn reload(mut self: Pin<&mut Self>) {
         let before = self.rust().rows.len();
@@ -484,6 +497,7 @@ impl qobject::SettingsPage {
 impl cxx_qt::Initialize for qobject::SettingsPage {
     fn initialize(mut self: Pin<&mut Self>) {
         self.as_mut().on_section_changed(|mut m| {
+            m.as_mut().start_over();
             m.as_mut().reload();
             // One that was started elsewhere is followed from here too.
             if m.section().to_string() == "library" && app::with(|api| api.library_work_going()) { m.watch_analysis(); }

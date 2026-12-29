@@ -12,7 +12,7 @@ TestCase {
     width: 1280
     height: 720
 
-    PageTransition { id: pages; anchors.fill: parent; retainedScreen: "folders" }
+    PageTransition { id: pages; anchors.fill: parent; retainedScreens: ["folders"] }
     Component { id: folders; FoldersScreen { routeKey: pages.routeKeyOf(parent) } }
 
     // Back to a folder in the same screen: its place is held through the settle window while the
