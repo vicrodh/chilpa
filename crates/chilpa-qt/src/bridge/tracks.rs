@@ -793,8 +793,9 @@ impl qobject::TrackListModel {
         let _ = self.qt_thread().queue(|model| model.reload());
     }
 
-    fn home_arrived(self: Pin<&mut Self>, asked: u64, rows: chilpa_api::HomeRows) {
-        if asked == self.rust().asked {
+    /// Taken also when it was asked again since: the newer rows follow.
+    fn home_arrived(self: Pin<&mut Self>, limit: usize, rows: chilpa_api::HomeRows) {
+        if self.rust().kind.to_string() == "mostPlayed" && self.rust().limit.max(1) as usize == limit {
             if let chilpa_api::HomeRows::Tracks(tracks) = rows {
                 self.show("mostPlayed".into(), Rows::Loaded(tracks.into_iter().map(Entry::Track).collect()), None, Vec::new());
             }
@@ -820,9 +821,9 @@ impl qobject::TrackListModel {
             self.as_mut().rust_mut().asked = asked;
             let (thread, revision) = (self.qt_thread(), self.rust().filter_rev);
             let cached = app::with(|api| api.home_section(&kind, limit, revision, move |rows| {
-                let _ = thread.queue(move |model| model.home_arrived(asked, rows));
+                let _ = thread.queue(move |model| model.home_arrived(limit, rows));
             }));
-            if let Some(rows) = cached { self.home_arrived(asked, rows); }
+            if let Some(rows) = cached { self.home_arrived(limit, rows); }
             return;
         }
         if matches!(kind.as_str(), "tracks" | "discovery") {

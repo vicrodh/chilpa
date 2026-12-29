@@ -325,11 +325,11 @@ impl qobject::AlbumGridModel {
         if matches!(kind.as_str(), "recentlyPlayed" | "recentlyPlayedEverywhere" | "recentlyAdded") {
             let generation = self.rust().generation.wrapping_add(1);
             self.as_mut().rust_mut().generation = generation;
-            let (thread, revision) = (self.qt_thread(), self.rust().content_rev);
+            let (thread, revision, asked) = (self.qt_thread(), self.rust().content_rev, identity.clone());
             let cached = app::with(|api| api.home_section(&kind, limit, revision, move |rows| {
-                let _ = thread.queue(move |model| model.home_arrived(generation, rows));
+                let _ = thread.queue(move |model| model.home_arrived(&asked, limit, rows));
             }));
-            if let Some(rows) = cached { self.home_arrived(generation, rows); }
+            if let Some(rows) = cached { self.home_arrived(&identity, limit, rows); }
             return;
         }
         let mut choices = None;
@@ -399,8 +399,9 @@ impl qobject::AlbumGridModel {
         if let Some(choices) = choices { self.set_choices(QString::from(&choices)); }
     }
 
-    fn home_arrived(self: Pin<&mut Self>, generation: u64, rows: chilpa_api::HomeRows) {
-        if generation == self.rust().generation {
+    /// Taken also when it was asked again since: the newer rows follow.
+    fn home_arrived(self: Pin<&mut Self>, asked: &Identity, limit: usize, rows: chilpa_api::HomeRows) {
+        if self.rust().identity() == *asked && self.rust().limit.max(1) as usize == limit {
             if let chilpa_api::HomeRows::Albums(rows) = rows { self.show(Albums::Loaded(rows)); }
         }
     }

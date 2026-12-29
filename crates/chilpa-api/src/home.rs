@@ -22,6 +22,8 @@ struct Entry {
     stamp: (i32, i32),
     fetched: Instant,
     ticket: u64,
+    /// The question the rows held answered, or the first one of this entry.
+    held: u64,
     pending: bool,
     valid: bool,
 }
@@ -46,7 +48,7 @@ impl Cache {
             self.entries.remove(&oldest);
         }
         self.next = self.next.wrapping_add(1);
-        let entry = self.entries.entry(key.clone()).or_insert(Entry { rows: None, stamp, fetched: now, ticket: 0, pending: false, valid: false });
+        let entry = self.entries.entry(key.clone()).or_insert(Entry { rows: None, stamp, fetched: now, ticket: 0, held: self.next, pending: false, valid: false });
         entry.ticket = self.next;
         entry.stamp = stamp;
         entry.pending = true;
@@ -54,11 +56,16 @@ impl Cache {
         (entry.rows.clone(), Some(entry.ticket))
     }
     fn finish(&mut self, key: &Key, ticket: u64, rows: HomeRows, now: Instant) -> Vec<Arrived> {
-        if let Some(entry) = self.entries.get_mut(key).filter(|entry| entry.ticket == ticket) {
+        // Rows a newer question overtook are kept while it is answered: with
+        // notices faster than the reading, there would never be any.
+        if let Some(entry) = self.entries.get_mut(key).filter(|entry| ticket >= entry.held) {
             entry.rows = Some(rows);
+            entry.held = ticket;
             entry.fetched = now;
-            entry.pending = false;
-            entry.valid = true;
+            if entry.ticket == ticket {
+                entry.pending = false;
+                entry.valid = true;
+            }
         }
         self.waiting.remove(&ticket).unwrap_or_default()
     }
@@ -71,6 +78,16 @@ impl Cache {
             entry.pending = false;
         }
         (rows, self.waiting.remove(&ticket).unwrap_or_default())
+    }
+    /// Whether a newer question of the section waits behind this one, which
+    /// then answers whoever asked this.
+    fn overtaken(&mut self, key: &Key, ticket: u64) -> bool {
+        let Some(newer) = self.entries.get(key).filter(|entry| entry.pending && entry.ticket != ticket).map(|entry| entry.ticket) else { return false };
+        let mut asked = self.waiting.remove(&ticket).unwrap_or_default();
+        let behind = self.waiting.entry(newer).or_default();
+        asked.append(behind);
+        *behind = asked;
+        true
     }
     fn subscribe(&mut self, key: &Key, arrived: Arrived) {
         if let Some(entry) = self.entries.get(key).filter(|entry| entry.pending) {
@@ -86,6 +103,15 @@ struct Pending {
     ticket: Option<u64>,
 }
 impl Pending {
+    /// This question when its turn to be read comes, unless it was asked
+    /// again meanwhile.
+    fn on_turn(mut self) -> Option<Self> {
+        if self.cache.lock().unwrap().overtaken(&self.key, self.ticket?) {
+            self.ticket = None;
+            return None;
+        }
+        Some(self)
+    }
     fn complete(mut self, rows: HomeRows) {
         let ticket = self.ticket.take().unwrap();
         let waiting = self.cache.lock().unwrap().finish(&self.key, ticket, rows.clone(), Instant::now());
@@ -149,6 +175,7 @@ impl Chilpa {
             if self.home.worker.is_none() { self.home.worker = self.query_worker(); }
             if let Some(worker) = &self.home.worker {
                 let accepted = worker.submit(move |reader| {
+                    let Some(pending) = pending.on_turn() else { return };
                     let rows = reader.home_section(&key.0, key.1);
                     pending.complete(rows);
                 });
@@ -245,11 +272,51 @@ mod tests {
         let (mut cache, key, now) = (Cache::default(), Key("recentlyPlayed".into(), 18), Instant::now());
         let old = cache.ask(&key, (0, 0), now).1.unwrap();
         let new = cache.ask(&key, (0, 1), now).1.unwrap();
-        cache.finish(&key, old, empty(), now);
-        assert!(cache.entries[&key].rows.is_none());
-        cache.finish(&key, new, empty(), now);
+        cache.finish(&key, new, HomeRows::Json("new".into()), now);
+        cache.finish(&key, old, HomeRows::Json("old".into()), now);
+        assert!(matches!(&cache.entries[&key].rows, Some(HomeRows::Json(rows)) if rows == "new"));
         assert!(cache.ask(&key, (0, 1), now).1.is_none());
         assert!(cache.ask(&key, (0, 2), now).1.is_some());
+    }
+    /// Notices that come faster than a section is read: covers arriving and
+    /// sources answering while the window opens.
+    #[test]
+    fn a_section_asked_again_while_it_is_read_shows_what_was_read() {
+        let (mut cache, key, now) = (Cache::default(), Key("recentlyPlayedEverywhere".into(), 24), Instant::now());
+        let read = cache.ask(&key, (0, 0), now).1.unwrap();
+        cache.ask(&key, (0, 1), now).1.unwrap();
+        cache.finish(&key, read, empty(), now);
+        let (rows, ticket) = cache.ask(&key, (0, 2), now);
+        assert!(rows.is_some(), "what was read is shown while it is read again");
+        assert!(ticket.is_some(), "and it is not taken for the newest");
+    }
+    #[test]
+    fn a_question_asked_again_before_its_turn_is_read_once() {
+        let (cache, key) = (Arc::new(Mutex::new(Cache::default())), Key("recentlyPlayedEverywhere".into(), 24));
+        let (sent, received) = std::sync::mpsc::channel();
+        let mut waiting: Vec<_> = (0..5).map(|n| {
+            let request = pending(&cache, &key, (0, n));
+            let sent = sent.clone();
+            cache.lock().unwrap().subscribe(&key, Box::new(move |_| sent.send(n).unwrap()));
+            request
+        }).collect();
+        let last = waiting.pop().unwrap();
+        for request in waiting { assert!(request.on_turn().is_none(), "a newer question stands for it"); }
+        assert!(received.try_recv().is_err(), "nobody is answered with nothing");
+        last.on_turn().unwrap().complete(empty());
+        let mut answered: Vec<_> = received.try_iter().collect();
+        assert_eq!(answered.last(), Some(&4), "the newest question is answered last, and stays");
+        answered.sort_unstable();
+        assert_eq!(answered, [0, 1, 2, 3, 4], "everyone who asked is answered");
+    }
+    #[test]
+    fn rows_read_before_a_section_was_cleared_do_not_come_back() {
+        let (mut cache, key, now) = (Cache::default(), Key("recentlyPlayed".into(), 18), Instant::now());
+        let before = cache.ask(&key, (0, 0), now).1.unwrap();
+        cache.entries.clear();
+        cache.ask(&key, (0, 1), now).1.unwrap();
+        cache.finish(&key, before, empty(), now);
+        assert!(cache.entries[&key].rows.is_none());
     }
     #[test]
     fn section_count_stays_bounded() {
