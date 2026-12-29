@@ -89,6 +89,8 @@ pub fn palette(id: ThemeId) -> ThemeColors {
         ThemeId::DuotoneSnow => duotone_snow(),
         ThemeId::SnowStorm => snow_storm(),
         ThemeId::Kurosaki => kurosaki(),
+        ThemeId::Redmond98 => redmond_98(),
+        ThemeId::Cupertino => cupertino(),
         // --- Accessibility (REDESIGNED in P3): final verified palettes from
         // 99-MIGRATION-PLAN.md Part B (adversarial corrections folded in). ---
         ThemeId::WcagLight => wcag_light(),
@@ -96,6 +98,26 @@ pub fn palette(id: ThemeId) -> ThemeColors {
         ThemeId::HighContrast => high_contrast(),
         ThemeId::HighContrastLight => high_contrast_light(),
         ThemeId::Colorblind => colorblind(),
+    }
+}
+
+/// The white of a sunken field, and the bevel's shadow grey: black is lost on
+/// the navy and white on the off position.
+const REDMOND_98: &[(&str, Rgba)] =
+    &[("surface.lcd", Rgba::rgb(0xff, 0xff, 0xff)), ("toggle.knob", Rgba::rgb(0x80, 0x80, 0x80))];
+
+/// The pale green-yellow display and the blue stripe of the track list.
+const CUPERTINO: &[(&str, Rgba)] =
+    &[("surface.lcd", Rgba::rgb(0xe5, 0xe9, 0xd0)), ("state.stripe", Rgba::rgb(0xed, 0xf3, 0xfe))];
+
+/// The window tokens a theme states itself, where the palette's rule would
+/// lose what the theme is known by: the display of the player, the stripe of
+/// a list, or a switch's knob that has to read on a very dark accent.
+pub(crate) fn signature(id: ThemeId) -> &'static [(&'static str, Rgba)] {
+    match id {
+        ThemeId::Redmond98 => REDMOND_98,
+        ThemeId::Cupertino => CUPERTINO,
+        _ => &[],
     }
 }
 
