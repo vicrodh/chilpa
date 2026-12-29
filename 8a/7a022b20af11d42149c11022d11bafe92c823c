@@ -1,0 +1,3 @@
+review: claude sonnet subagent 1 (2026-12-29), docs/borradores/dsd-windows-buses-2026-12-29.md: not safe (buses it does not name were sent DoP), closed by the next commit on chilpa-wasapi
+review: claude sonnet subagents 2 and 3 (2026-12-29), read with that commit: safe
+smoke: owner 2026-12-29 NOT HEARD YET: the owner ordered this push to test it on the Windows machine; no DSD was played on Windows with it
