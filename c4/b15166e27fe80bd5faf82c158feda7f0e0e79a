@@ -1,0 +1,4 @@
+review: claude sonnet subagent 1 (2026-12-29), docs/borradores/he-aac-paquete-danado-2026-12-29.md: safe
+review: claude sonnet subagent 2 (2026-12-29), fresh, reading only: safe; minor: a burst of damage costs up to 3 more packets
+test: chilpa-decode suite, 0 failed
+smoke: owner 2026-12-29, release 20261229-4f73985c8 (sha256 b6b7637d...734a): "los cambios estan bien"; whether HE-AAC was played on this binary was not said, it was on the one before (e3afd5ef)
