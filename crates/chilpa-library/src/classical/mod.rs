@@ -9,9 +9,11 @@ mod attribution;
 mod catalogue;
 pub mod facts;
 mod known_works;
+mod standing;
 pub use attribution::Attribution;
 pub use catalogue::{catalogue_number, CatalogueNumber};
 pub use known_works::known_work;
+pub use standing::stands;
 
 const COMPOSERS: &str = include_str!("../../data/classical-composers.tsv");
 

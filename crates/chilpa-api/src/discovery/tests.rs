@@ -484,6 +484,33 @@ fn a_composer_with_a_classical_record_shows_only_that_records_works_with_the_swi
     assert_eq!(names_of(&all, "name"), ["Air", "Mass in B minor"]);
 }
 
+/// An anime's record has a genre for the Bach on it, on every track; another
+/// has one classical piece among its songs.
+#[test]
+fn a_classical_piece_makes_nobody_else_on_its_record_a_classical_composer() {
+    let lib = chilpa_library::Library::in_memory().unwrap();
+    lib.connection().execute_batch("INSERT INTO sources(id,provider,instance) VALUES (1,'local','default');
+        INSERT INTO albums(id,title,album_artist) VALUES (1,'Impact','Various'),(2,'Hits','Various'),(3,'Series','Orchestra');
+        INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,duration_ms,added_at) VALUES
+        (1,1,'/1','Air','Orchestra',1,1000,1), (2,1,'/2','Fly Me to the Moon','Singer',1,1000,1),
+        (3,1,'/3','Clair de lune','Pianist',2,1000,1), (4,1,'/4','Hit Song','Band',2,1000,1),
+        (5,1,'/5','Main Theme','Orchestra',3,1000,1), (6,1,'/6','A Tune','Fiddler',3,1000,1);").unwrap();
+    for (id, genres, composer) in [
+        (1, &["Anime", "Classical", "J-Pop"][..], "Johann Sebastian Bach"), (2, &["Anime", "Classical", "J-Pop"], "Bart Howard"),
+        (3, &["Classical"], "Claude Debussy"), (4, &["Pop"], "Song Writer"),
+        (5, &["Classical"], "Michael Kamen"), (6, &["Classical"], "Traditional"),
+    ] {
+        lib.set_track_genres(id, &genres.iter().map(|genre| genre.to_string()).collect::<Vec<_>>()).unwrap();
+        lib.set_track_composers(id, &[composer.into()]).unwrap();
+    }
+    lib.rebuild_composers().unwrap();
+    let reader = Reader::of(lib);
+    let classical = reader.discovery_page_options("composers", "", "", r#"{"classical":true}"#, 0);
+    assert_eq!(names_of(&classical, "name"), ["Claude Debussy", "Johann Sebastian Bach", "Michael Kamen"]);
+    let all = reader.discovery_page_options("composers", "", "", r#"{"classical":false}"#, 0);
+    assert_eq!(all["total"], 6, "the others stay with the switch off");
+}
+
 /// "R. Williams" writes songs: his page, his works and his row in Composers
 /// carry nothing of Vaughan Williams, who keeps his own.
 #[test]

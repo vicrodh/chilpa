@@ -206,7 +206,8 @@ impl Reader {
         let genres = super::genres::Inventory::new(&tags).matching("Classical");
         let mut found = Classical::new(&genres, self.lib.classical_composers().unwrap_or_default());
         let credited: Vec<String> = index.items.iter().filter(|item| found.genre(&item.genres))
-            .flat_map(|item| item.composers.iter().map(|name| classical::composer_credited_as(name, true))).collect();
+            .flat_map(|item| item.composers.iter().map(|name| classical::composer_credited_as(name, true))
+                .filter(|name| chilpa_library::classical::stands(name, &item.genres))).collect();
         found.add_composers(&credited);
         (genres, found)
     }

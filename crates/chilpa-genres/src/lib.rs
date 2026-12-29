@@ -64,5 +64,17 @@ pub fn any_classical<S: AsRef<str>>(genres: &[S]) -> bool {
     genres.iter().any(|genre| is_classical(genre.as_ref()))
 }
 
+/// Whether any of these genres places a track outside the Classical family:
+/// one the tree recognizes elsewhere, or one of the screen (soundtracks,
+/// scores, anime), which the tree does not have. A tag nobody recognizes
+/// says nothing.
+pub fn any_other_family<S: AsRef<str>>(genres: &[S]) -> bool {
+    const SCREEN: &[&str] = &["soundtrack", "filmscore", "filmmusic", "originalscore", "stageandscreen", "anime", "videogame", "gamemusic"];
+    genres.iter().map(AsRef::as_ref).any(|genre| {
+        let key = genre_key(genre);
+        !is_classical(genre) && (SCREEN.iter().any(|word| key.contains(word)) || resolve(genre).node.is_some())
+    })
+}
+
 #[cfg(test)]
 mod one_decider_tests;

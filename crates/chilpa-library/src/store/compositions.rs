@@ -386,11 +386,26 @@ impl Library {
         Ok(())
     }
 
-    /// The composers credited on a classical record (`composer_identity`).
+    /// The composers the Classical switch lists: of the ones credited on a
+    /// classical record (`composer_identity`), those with a track that makes
+    /// them one ([`crate::classical::stands`]). The rest of the record says
+    /// nothing of them.
     pub fn classical_composers(&self) -> rusqlite::Result<Vec<String>> {
-        let mut statement = self.db.prepare("SELECT name FROM composers WHERE classical = 1 ORDER BY name")?;
-        let rows = statement.query_map([], |row| row.get::<_, String>(0))?.collect();
-        rows
+        let mut statement = self.db.prepare(
+            "SELECT DISTINCT c.name, (SELECT json_group_array(name) FROM (SELECT g.name FROM track_genres tg
+                JOIN genres g ON g.id = tg.genre_id WHERE tg.track_id = t.id ORDER BY g.name))
+             FROM composers c JOIN track_composers tc ON tc.composer_id = c.id JOIN tracks t ON t.id = tc.track_id
+             WHERE c.classical = 1 AND t.present = 1 ORDER BY c.name",
+        )?;
+        let mut rows = statement.query([])?;
+        let mut found: Vec<String> = Vec::new();
+        while let Some(row) = rows.next()? {
+            let name: String = row.get(0)?;
+            if found.last() == Some(&name) { continue; }
+            let genres: Vec<String> = serde_json::from_str(&row.get::<_, String>(1)?).unwrap_or_default();
+            if crate::classical::stands(&name, &genres) { found.push(name); }
+        }
+        Ok(found)
     }
 
     /// Every part of the selected work, in recording/disc/track order.

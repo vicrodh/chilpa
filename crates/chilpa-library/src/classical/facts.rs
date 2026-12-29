@@ -91,8 +91,8 @@ pub fn work_facts(work: &crate::store::compositions::Composition) -> Facts {
     facts
 }
 
-/// Which composers and works are classical: a composer the library credits
-/// on a record of the Classical family, or on a source item of it, and a
+/// Which composers and works are classical: a composer with a track, of the
+/// library or a source, that makes them one ([`super::stands`]), and a
 /// work with a track of a classical genre (the Classical switch). A name the
 /// table knows, even written as the table writes it, is not enough. Reading
 /// a source item's work from its title also takes a work by such a composer
