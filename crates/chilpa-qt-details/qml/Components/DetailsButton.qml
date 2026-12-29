@@ -10,7 +10,8 @@ IconButton {
     objectName: "albumDetails"
     round: true
     tone: contrasted ? "overlay" : "secondary"
-    glyph: Icons.user
+    glyph: Lucide.bookHeadphones
+    iconFamily: Lucide.font
     checked: Details.open
     tip: I18n.tr("Details", I18n.rev)
     onClicked: Details.open ? Details.open = false : Details.show()
