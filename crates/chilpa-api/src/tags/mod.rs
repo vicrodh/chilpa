@@ -298,9 +298,10 @@ impl Chilpa {
     /// Where the library is and what the listener chose, for the ideas of the
     /// Tags page: `Moods::on` as its switch says it, whatever its plugin does.
     pub fn tag_ideas_given(&mut self) -> (std::path::PathBuf, Given) {
-        let mention = self.preference("ui.tags.mentionMoods").as_deref() != Some("false") && !matches!(self.moods.face(), chilpa_moods::Face::Unavailable { .. });
+        let offers = chilpa_moods::OFFERS_TAGS;
+        let mention = offers && self.preference("ui.tags.mentionMoods").as_deref() != Some("false") && !matches!(self.moods.face(), chilpa_moods::Face::Unavailable { .. });
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |now| now.as_nanos() as u64);
-        (chilpa_library::Library::default_path(), Given { moods: self.moods.on() == Some(true), suggest: self.moods.prefs().suggest_tags(), mention, seed })
+        (chilpa_library::Library::default_path(), Given { moods: self.moods.on() == Some(true), suggest: self.moods.prefs().suggest_tags(), copies: offers, mention, seed })
     }
 }
 

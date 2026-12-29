@@ -247,7 +247,7 @@ fn another_speed_or_other_tracks_do_not_leave_it_paused_and_hear_nothing_twice()
     open.until("it goes on", |document| document["face"] == "hearing" && document["tracks"]["done"] == 3);
     // Nobody played or kept any of them.
     open.moods.set_tracks(Tracks::Played).unwrap();
-    assert_eq!(open.moods.choices(), json!({"tracks": "played", "speed": "faster", "suggest_tags": true}));
+    assert_eq!(open.moods.choices(), json!({"tracks": "played", "speed": "faster", "suggest_tags": crate::OFFERS_TAGS}));
     // The track it was at is heard to its end, and no other.
     open.face("preparing");
     open.ears.let_hear(1);

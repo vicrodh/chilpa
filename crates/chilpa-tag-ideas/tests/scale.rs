@@ -123,7 +123,7 @@ fn the_ideas_of_a_large_library_are_there_at_once() {
         println!("made in {:.0?}", start.elapsed());
     }
     let library = Library::open_read_only(&path).unwrap();
-    let with = Given { moods: true, suggest: true, mention: true, seed: 1 };
+    let with = Given { moods: true, suggest: true, copies: true, mention: true, seed: 1 };
     let without = Given { moods: false, ..with };
     let model = library.sonic_shown().unwrap().unwrap();
     let recordings = library.recordings().unwrap();
@@ -212,7 +212,7 @@ fn what_a_visit_leaves_in_memory() {
         for (what, moods) in [("with Moods", true), ("again", true), ("without", false), ("with Moods, the last", true)] {
             std::fs::write("/proc/self/clear_refs", "5").unwrap();
             let clock = Instant::now();
-            drop(page(&library, &Given { moods, suggest: true, mention: true, seed: 1 }).unwrap());
+            drop(page(&library, &Given { moods, suggest: true, copies: true, mention: true, seed: 1 }).unwrap());
             let took = clock.elapsed();
             std::thread::sleep(Duration::from_secs(10));
             said(what, took, start);

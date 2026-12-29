@@ -17,7 +17,7 @@ pub(super) struct Shelf {
     moods: HashMap<i64, &'static str>,
 }
 
-pub(super) const WITH: Given = Given { moods: true, suggest: true, mention: true, seed: 1 };
+pub(super) const WITH: Given = Given { moods: true, suggest: true, copies: true, mention: true, seed: 1 };
 pub(super) const WITHOUT: Given = Given { moods: false, ..WITH };
 
 impl Shelf {

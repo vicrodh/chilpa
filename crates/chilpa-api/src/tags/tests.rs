@@ -107,7 +107,7 @@ fn on(api: &mut Chilpa, on: bool) {
 }
 
 #[test]
-fn the_menu_has_the_moods_of_the_tracks_while_moods_is_on() {
+fn the_menu_offers_no_mood_as_a_tag_and_one_taken_by_hand_is_like_any_other() {
     let mut api = api();
     hear(&mut api, 7, [0.1, 0.1, 0.95, 0.1, 0.1, 0.1]);
     hear(&mut api, 8, [0.1; 6]);
@@ -117,8 +117,9 @@ fn the_menu_has_the_moods_of_the_tracks_while_moods_is_on() {
     on(&mut api, false);
     assert_eq!(entry(&mut api, "tracks", "[7]", &relaxed), Value::Null);
     on(&mut api, true);
-    assert_eq!(entry(&mut api, "tracks", "[7]", &relaxed)["act"], json!("tags:word:mood.relaxed"));
-    assert_eq!(entry(&mut api, "tracks", "[8]", &relaxed), Value::Null, "not a relaxed track");
+    assert_eq!(entry(&mut api, "tracks", "[7]", &relaxed), Value::Null, "how it sounds is not what the listener calls it");
+    let (_, given) = api.tag_ideas_given();
+    assert_eq!((given.moods, given.suggest, given.copies, given.mention), (true, false, false, false), "nor does the page");
     let taken = parsed(api.tags_call_json("tags:word:mood.relaxed", "tracks", "[7]"));
     assert!(taken["tag"].as_i64().is_some(), "{taken}");
     let tags = api.library().unwrap().tags().unwrap();

@@ -31,7 +31,7 @@ pub use editor::Editor;
 pub use face::Face;
 pub use host::{bytes_under, Fault, Host, Installed, Word};
 pub use pace::Meter;
-pub use prefs::{Prefs, Speed, Store, Tracks, ON, SPEED, SUGGEST_TAGS, TRACKS};
+pub use prefs::{Prefs, Speed, Store, Tracks, OFFERS_TAGS, ON, SPEED, SUGGEST_TAGS, TRACKS};
 pub use run::{Moods, Said};
 pub use setup::{Consent, Setup, State, Why};
 pub use settings::{Item, Kind, FORGET, GROUPS, INFINITE, PROGRESS};

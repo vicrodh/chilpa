@@ -3,7 +3,7 @@
 //! turns it into rows of its own kind. Nothing here waits, and the library is
 //! read as for the page, by whoever looks.
 
-use crate::prefs::{flag, Speed, Tracks, ON, SPEED, SUGGEST_TAGS, TRACKS};
+use crate::prefs::{flag, Speed, Tracks, OFFERS_TAGS, ON, SPEED, SUGGEST_TAGS, TRACKS};
 use crate::run::Moods;
 use crate::words::{self, Row};
 
@@ -72,7 +72,7 @@ impl Moods {
             }
             TRACKS => choice(self.prefs().tracks().key(), words::tracks()),
             SPEED => choice(self.prefs().speed().key(), words::speeds()),
-            SUGGEST_TAGS => choice(flag(self.prefs().suggest_tags()), Vec::new()),
+            SUGGEST_TAGS => Row { hidden: !on || !OFFERS_TAGS, ..choice(flag(self.prefs().suggest_tags()), Vec::new()) },
             FORGET => {
                 self.look();
                 let bytes = self.bytes().unwrap_or(0);

@@ -8,6 +8,10 @@ pub const ON: &str = "moods.on";
 pub const TRACKS: &str = "moods.tracks";
 pub const SPEED: &str = "moods.speed";
 pub const SUGGEST_TAGS: &str = "moods.suggestTags";
+/// Whether Moods offers tags at all. Unplugged: it goes by how a track
+/// sounds, and a tag may say who sings, where it was played or when. What the
+/// listener chose stays kept for when it comes back.
+pub const OFFERS_TAGS: bool = false;
 /// The listener cancelled the models' download, and has not asked for it
 /// since. The plugin forgets it with its process.
 pub(crate) const MODELS_CANCELLED: &str = "moods.modelsCancelled";
@@ -116,7 +120,7 @@ impl Prefs {
     }
 
     pub fn suggest_tags(&self) -> bool {
-        self.flag(SUGGEST_TAGS).unwrap_or(true)
+        OFFERS_TAGS && self.flag(SUGGEST_TAGS).unwrap_or(true)
     }
 
     pub fn set_suggest_tags(&self, on: bool) -> Result<(), String> {
@@ -196,7 +200,7 @@ mod tests {
     fn what_was_never_chosen_has_its_default_and_what_was_is_read_back() {
         let store = World::new();
         let prefs = Prefs::new(store.clone());
-        assert_eq!((prefs.tracks(), prefs.speed(), prefs.suggest_tags()), (Tracks::Everything, Speed::Quiet, true));
+        assert_eq!((prefs.tracks(), prefs.speed(), prefs.suggest_tags()), (Tracks::Everything, Speed::Quiet, OFFERS_TAGS));
         prefs.set_tracks(Tracks::Played).unwrap();
         prefs.set_speed(Speed::Faster).unwrap();
         prefs.set_suggest_tags(false).unwrap();

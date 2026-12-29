@@ -14,6 +14,8 @@ pub struct Given {
     pub moods: bool,
     /// "Suggest tags" is on. Off, the page is as without Moods.
     pub suggest: bool,
+    /// Copies of a tagged recording may be offered.
+    pub copies: bool,
     /// Moods may be mentioned where it is off: "Don't show again" was not
     /// pressed, and there is one for this system.
     pub mention: bool,
@@ -113,6 +115,7 @@ fn put_together(library: &Library, given: &Given) -> Result<Page> {
             ready::shuffle(&mut ideas, &recordings, given.seed);
             sections.push(Section::Ready(ideas));
         }
+        State::Tags if !given.copies => {}
         State::Tags => {
             let recordings = library.recordings_at_once()?;
             sections.push(Section::Copies(copies(library, &library.tag_words()?, &library.tagged_tracks()?, &recordings, &Refused::read(library)?)?));
