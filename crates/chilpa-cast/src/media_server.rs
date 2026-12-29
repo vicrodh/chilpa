@@ -53,8 +53,12 @@ pub struct MediaServer {
     /// Requests that reached the server, whatever they asked for.
     requests: Arc<AtomicU64>,
 }
+/// The address of this machine a renderer reaches.
+pub fn interface_to(renderer: SocketAddr) -> Result<IpAddr> {
+    let routed = route(renderer)?.ip();
+    Ok(crate::near::beside(renderer.ip(), routed).map_or(routed, |near| near.address))
+}
 /// Ask the routing table without sending a UDP datagram.
-pub fn interface_to(renderer: SocketAddr) -> Result<IpAddr> { route(renderer).map(|address| address.ip()) }
 fn route(renderer: SocketAddr) -> Result<SocketAddr> {
     let bind = if renderer.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
     let socket = UdpSocket::bind(bind).map_err(|_| Error::Network)?;
@@ -65,13 +69,23 @@ impl MediaServer {
     pub fn start(renderer: SocketAddr) -> Result<Self> { Self::start_guarded(renderer, None) }
     pub fn start_guarded(renderer: SocketAddr, generation: Option<Arc<AtomicU64>>) -> Result<Self> {
         let mut address = route(renderer)?;
+        let near = crate::near::beside(renderer.ip(), address.ip());
+        if let Some(near) = &near {
+            crate::trace::event("cast.http", "same_network", format_args!("interface={} instead_of_a_tunnel=true", near.interface));
+            address.set_ip(near.address);
+        }
         let mut bytes = [0; 16];
         getrandom::fill(&mut bytes).map_err(|_| Error::Entropy)?;
         let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
         let (preferred, fallback) = if renderer.is_ipv4() { ("0.0.0.0:9876", "0.0.0.0:0") } else { ("[::]:9876", "[::]:0") };
-        let server = Server::http(preferred).or_else(|error| {
+        let listen = |at: &str| -> std::result::Result<Server, Box<dyn std::error::Error + Send + Sync>> {
+            let listener = std::net::TcpListener::bind(at)?;
+            if let Some(near) = &near { near.keep(&listener); }
+            Server::from_listener(listener, None)
+        };
+        let server = listen(preferred).or_else(|error| {
             crate::trace::event("cast.http", "port_fallback", format_args!("port=9876 error={}", crate::trace::redact(&error.to_string())));
-            Server::http(fallback)
+            listen(fallback)
         }).map_err(|_| Error::Network)?;
         address.set_port(server.server_addr().to_ip().ok_or(Error::Network)?.port());
         let current = Arc::new(Mutex::new(None));

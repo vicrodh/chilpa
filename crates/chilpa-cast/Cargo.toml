@@ -29,6 +29,8 @@ futures-util = "0.3"
 tokio = { version = "1", features = ["rt", "sync", "time", "net"] }
 tempfile = "3"
 tiny_http = "0.12"
+# Which of this machine's networks a renderer is on.
+if-addrs = "0.15"
 
 [target.'cfg(target_os = "android")'.dependencies]
 openssl = { version = "0.10", features = ["vendored"] }
@@ -37,6 +39,8 @@ openssl = { version = "0.10", features = ["vendored"] }
 tokio = { version = "1", features = ["rt", "macros"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# Keeps the answers to a renderer on the network it is on.
+socket2 = { version = "0.6", features = ["all"] }
 # native-tls uses the system OpenSSL here.
 [target.'cfg(target_os = "windows")'.dependencies]
 # native-tls uses Schannel here.

@@ -6,6 +6,7 @@ pub mod discovery;
 pub mod end;
 pub mod manual;
 pub mod media_server;
+mod near;
 pub mod registry;
 pub mod trace;
 
