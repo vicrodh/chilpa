@@ -487,6 +487,14 @@ mod tests {
     }
 
     #[test]
+    fn every_card_has_its_picture() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../chilpa-qt-about/assets");
+        for card in deck(Kind::Welcome).into_iter().chain(["0.1.2"].into_iter().flat_map(news)) {
+            assert!(assets.join(card.image).is_file(), "{} is not among the pictures", card.image);
+        }
+    }
+
+    #[test]
     fn version_0_1_2_brings_one_card_in_dark_ink_with_a_footer() {
         for version in ["0.1.2", "0.1.2-rc.1"] {
             let cards = news(version);
