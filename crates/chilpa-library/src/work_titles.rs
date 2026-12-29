@@ -25,6 +25,10 @@ const SECTION_WORDS: &[&str] = &[
 /// second book of a composer's preludes, and not a stretch of one work.
 const BOOK_WORDS: &[&str] = &["book", "buch", "livre", "libro"];
 
+/// Words that divide an act, or a one-act work such as "Das Rheingold". Only a
+/// work tag is divided by them; in a title a scene names a movement.
+const SCENE_WORDS: &[&str] = &["scene", "szene", "scène", "scena", "escena"];
+
 /// Catalogue prefixes that identify a classical work by number.
 const NUMBERED_PREFIXES: &[&str] = &[
     "op", "opus", "bwv", "k", "kv", "hob", "d", "rv", "hwv", "wwv", "buxwv", "twv", "woo", "s",
@@ -222,11 +226,14 @@ fn part_ordinal(text: &str, is_classical: bool) -> Option<u32> {
 
 /// 1-based ordinal when `text` starts with a classical section marker such as
 /// "Pt. 1", "Part Two", "Erster Teil", "Erstes Buch", or "1. Teil".
-fn section_marker_ordinal(text: &str) -> Option<u32> {
+fn section_marker_ordinal(text: &str) -> Option<u32> { marker_ordinal(text, SECTION_WORDS) }
+
+/// The ordinal of a marker made of one of `words` and a number, in either order.
+fn marker_ordinal(text: &str, words: &[&str]) -> Option<u32> {
     let head: String = text.chars().take_while(|c| c.is_alphanumeric() || matches!(c, 'º' | '°')).collect();
     let rest = &text[head.len()..];
     let lower = head.to_lowercase();
-    if SECTION_WORDS.contains(&lower.as_str()) {
+    if words.contains(&lower.as_str()) {
         let after = rest.trim_start_matches('.').trim_start();
         let next: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
         return numeral(&next).or_else(|| spelled_number(&next));
@@ -234,12 +241,12 @@ fn section_marker_ordinal(text: &str) -> Option<u32> {
     if let Some(ord) = ordinal_word(&head) {
         let after = rest.trim_start();
         let next: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
-        return SECTION_WORDS.contains(&next.to_lowercase().as_str()).then_some(ord);
+        return words.contains(&next.to_lowercase().as_str()).then_some(ord);
     }
     if let Some(ord) = numeral(&head) {
         if let Some(after) = rest.strip_prefix('.').map(str::trim_start) {
             let next: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
-            return SECTION_WORDS.contains(&next.to_lowercase().as_str()).then_some(ord);
+            return words.contains(&next.to_lowercase().as_str()).then_some(ord);
         }
     }
     None
@@ -299,17 +306,17 @@ pub fn work_of_part(title: &str) -> Option<&str> { split_of_part(title, false).m
 pub fn top_level_part_ordinal(title: &str) -> Option<u32> { split_of_part(title, true).map(|(_, ord)| ord) }
 
 /// Splits a classical section suffix (", Erster Teil", ", Pt. 2", " - Teil 2",
-/// ": Act I") off an explicit work tag, returning the base work title and the
+/// ": Act I", " / Act 3", ": Scene II") off an explicit work tag, returning the base work title and the
 /// section's 1-based ordinal. A book, or a part with a catalogue number of its
 /// own, is a work by itself and stays whole.
 pub fn split_work_section(work: &str) -> Option<(&str, u32)> {
     let mut best: Option<(usize, u32)> = None;
-    for separator in SEPARATORS.iter().copied().chain(std::iter::once(", ")) {
+    for separator in SEPARATORS.iter().copied().chain([", ", " / "]) {
         let mut from = 0;
         while let Some(at) = work[from..].find(separator) {
             let at = from + at;
             let part = work[at + separator.len()..].trim_start();
-            if let Some(ord) = section_marker_ordinal(part) {
+            if let Some(ord) = section_marker_ordinal(part).or_else(|| marker_ordinal(part, SCENE_WORDS)) {
                 if best.is_none_or(|(seen, _)| at < seen) { best = Some((at, ord)); }
                 break;
             }

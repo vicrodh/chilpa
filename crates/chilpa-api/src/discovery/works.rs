@@ -6,6 +6,7 @@
 use super::{classical::{self, work_facts, Classical}, performers, Beside, Selection, PAGE};
 use crate::{library_sources::{SourceIndex, SourceItem}, Reader, Snapshot, Totals};
 use chilpa_library::store::{compositions::{Composition, Place, work_key}, query::fold};
+use chilpa_library::classical::known_work;
 use chilpa_library::work_order;
 use chilpa_library::work_titles::{common_album_work_prefixes, split_work_section, standalone_classical_work, work_from_part_or_movement};
 use serde_json::{json, Value};
@@ -74,6 +75,9 @@ fn resolve_source_works(index: &SourceIndex, classical: &Classical) -> HashMap<u
                 resolved.insert(idx, (work, None));
             }
         }
+    }
+    for (idx, (work, _)) in &mut resolved {
+        if let Some(known) = known_work(work, &index.items[*idx].composers) { *work = known.to_string(); }
     }
     resolved
 }

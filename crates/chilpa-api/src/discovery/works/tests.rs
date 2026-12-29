@@ -723,3 +723,17 @@ fn explicit_source_work_tags_with_sections_merge_and_preserve_recording_counts()
     assert_eq!(page["total"], 1);
     assert_eq!(page["items"][0]["name"], "Cocaine, Part 2");
 }
+
+#[test]
+fn a_source_work_joins_the_library_s_with_or_without_its_catalogue_number() {
+    let reader = reader();
+    reader.lib.connection().execute("UPDATE tracks SET work = 'Lohengrin'", []).unwrap();
+    reader.lib.set_track_composers(1, &["Richard Wagner".into()]).unwrap();
+    reader.lib.rebuild_composers().unwrap();
+    let tagged = |track: i64, album: i64, work: &str| SourceItem { album, work: work.into(), composers: vec!["Richard Wagner".into()], ..source(track, 1) };
+    let index = SourceIndex::new(vec![tagged(-1, -10, "Lohengrin, WWV 75"), tagged(-2, -11, "Lohengrin")], vec![]);
+    let (works, total) = reader.discovery_compositions_using("Richard Wagner", "", 0, &index).unwrap();
+    assert_eq!((total, works[0].title.as_str(), works[0].tracks, works[0].recordings), (1, "Lohengrin, WWV 75", 3, 3));
+    let selection = Selection { kind: "work".into(), work: works[0].key.clone(), ..Default::default() };
+    assert_eq!(reader.work_parts_using(&selection, &index).unwrap().len(), 3);
+}

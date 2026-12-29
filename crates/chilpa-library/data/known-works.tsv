@@ -1,0 +1,18 @@
+# Works that releases tag both with and without their catalogue number.
+# Columns: composer, catalogue number, titles ("|"); the first title is the one
+# shown. Only a title that names one single work of its composer belongs here:
+# "Lohengrin" does, "Lyric Pieces" (ten opus numbers) does not.
+Richard Wagner	WWV 49	Rienzi
+Richard Wagner	WWV 63	Der fliegende Holländer
+Richard Wagner	WWV 70	Tannhäuser
+Richard Wagner	WWV 75	Lohengrin
+Richard Wagner	WWV 86A	Das Rheingold
+Richard Wagner	WWV 86B	Die Walküre
+Richard Wagner	WWV 86C	Siegfried
+Richard Wagner	WWV 86D	Götterdämmerung
+Richard Wagner	WWV 90	Tristan und Isolde
+Richard Wagner	WWV 96	Die Meistersinger von Nürnberg
+Richard Wagner	WWV 111	Parsifal
+Johann Sebastian Bach	BWV 772–786	15 Inventions
+Johann Sebastian Bach	BWV 787–801	15 Sinfonias
+Carl Philipp Emanuel Bach	Wq. 140	Duet for Flute and Violin in E minor, H. 598|Duet for Flute and Violin

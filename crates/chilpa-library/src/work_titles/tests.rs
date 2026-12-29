@@ -206,6 +206,13 @@ fn explicit_work_tags_strip_section_suffixes_only_when_classical() {
         ("Parsifal, Erster Aufzug", "Parsifal", 1),
         ("Das Wohltemperierte Klavier, 1. Teil", "Das Wohltemperierte Klavier", 1),
         ("Symphony No. 3, 2. Abteilung", "Symphony No. 3", 2),
+        ("Parsifal, WWV 111 / Act 3", "Parsifal, WWV 111", 3),
+        ("Die Walküre, WWV 86B / Dritter Akt", "Die Walküre, WWV 86B", 3),
+        ("Tannhäuser, WWV 70 - Paris version / Act 1", "Tannhäuser, WWV 70 - Paris version", 1),
+        ("Das Rheingold: Scene IV", "Das Rheingold", 4),
+        ("Das Rheingold: Scene I. Vorspiel", "Das Rheingold", 1),
+        ("Das Rheingold / Zweite Szene", "Das Rheingold", 2),
+        ("Die Walküre, Act II Scene 1", "Die Walküre", 2),
     ] {
         assert_eq!(split_work_section(work), Some((expected_base, expected_ord)), "{work}");
         assert_eq!(work_without_section(work, true), expected_base, "{work}");
@@ -222,6 +229,8 @@ fn explicit_work_tags_strip_section_suffixes_only_when_classical() {
         "Das Wohltemperierte Klavier, Teil 2, BWV 870–893",
         "Préludes, Book 1",
         "Années de pèlerinage, 2. Buch",
+        "Scenes from Goethe's Faust",
+        "Kyrie / Gloria",
     ] {
         assert_eq!(split_work_section(unchanged), None, "{unchanged}");
         assert_eq!(work_without_section(unchanged, true), unchanged, "{unchanged}");

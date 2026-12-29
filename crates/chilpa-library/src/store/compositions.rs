@@ -136,6 +136,7 @@ pub fn canonical_work_key(key: &str) -> String {
     }) else {
         return key.to_string();
     };
+    let title = crate::classical::known_work(&title, &authors).map_or(title, str::to_string);
     work_key(&title, &authors, parts.pop().unwrap_or(Value::Null))
 }
 
@@ -166,6 +167,13 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
         let classical_flag: i64 = ctx.get(1)?;
         Ok(crate::work_titles::work_without_section(&work, classical_flag != 0).to_string())
     })?;
+    db.create_scalar_function("chilpa_known_work", 2, flags, |ctx| {
+        let title: String = ctx.get(0)?;
+        if title.is_empty() { return Ok(title); }
+        let authors: String = ctx.get(1)?;
+        let authors: Vec<String> = serde_json::from_str(&authors).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
+        Ok(crate::classical::known_work(&title, &authors).map_or(title, str::to_string))
+    })?;
     db.create_scalar_function("chilpa_work_section_ordinal", 2, flags, |ctx| {
         let work: String = ctx.get(0)?;
         let classical_flag: i64 = ctx.get(1)?;
@@ -181,12 +189,14 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
 
 // Display credits stay separate from the normalized comparison key. Unknown
 // authors cannot make unrelated records share an identity. `works` puts the
-// blacklist's condition where `/* shown */` stands, or nothing.
+// blacklist's condition where `/* shown */` stands, or nothing. The first two
+// steps are materialized: SQLite would otherwise read a track's composers and
+// work out its title again for every expression that names them.
 const WORKS: &str = "WITH classical_tracks(track_id) AS (
     SELECT DISTINCT tg.track_id FROM track_genres tg
     JOIN genres g ON g.id = tg.genre_id
     WHERE g.name IN (SELECT value FROM json_each(?3))
-), tagged AS (
+), tagged AS MATERIALIZED (
     SELECT t.id, t.album_id, t.title AS track_title, coalesce(t.release_disc, t.disc_number, 0) AS disc,
         coalesce(t.track_number, 0) AS number,
         coalesce(nullif(trim(coalesce(rw.title, '')), ''), trim(coalesce(t.work, ''))) AS work,
@@ -218,9 +228,9 @@ const WORKS: &str = "WITH classical_tracks(track_id) AS (
         OR (instr(t.title, ': ') > 0 OR instr(t.title, ' - ') > 0 OR instr(t.title, ' – ') > 0 OR instr(t.title, ' — ') > 0
             OR t.id IN (SELECT track_id FROM classical_tracks))
             AND EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
-), credited AS (
+), credited AS MATERIALIZED (
     SELECT id, album_id, track_title, disc, number,
-        CASE WHEN work <> '' THEN chilpa_work_base(work, classical_work) ELSE chilpa_title_work(track_title, composers, classical) END AS title,
+        chilpa_known_work(CASE WHEN work <> '' THEN chilpa_work_base(work, classical_work) ELSE chilpa_title_work(track_title, composers, classical) END, composers) AS title,
         artist, duration_ms, source, composers, classical,
         work_type, catalogue_number, composed_year, instrumentation, has_section,
         section_title,
@@ -240,17 +250,19 @@ pub(super) fn works(shown: super::blacklist::Shown) -> String {
 // A local album holds one recording per run of parts: the part ordinal
 // starting again at 1 after a higher one opens the next. This is the rule
 // `assign_recording_runs` applies to the recordings page. A part without an
-// ordinal never opens a run; the first part of an album always does.
+// ordinal never opens a run; the first part of an album always does. A part's
+// run is how many opened up to it, so a filter that leaves some parts out
+// still counts the recording.
 const RUNS: &str = ", sequenced AS (
     SELECT id, album_id, title, duration_ms, source, composers, classical, work_key,
         work_type, catalogue_number, composed_year, instrumentation, has_section,
         coalesce(album_id, -id) AS recording_album, disc, number,
-        coalesce(section_ordinal, movement_number, chilpa_part_ordinal(track_title)) AS ord,
-        row_number() OVER (PARTITION BY work_key, coalesce(album_id, -id) ORDER BY disc, number, id) AS pos
+        coalesce(section_ordinal, movement_number, chilpa_part_ordinal(track_title)) AS ord
     FROM identified
-), turns(id) AS (
-    SELECT id FROM (
-        SELECT id, ord, lag(ord) OVER (PARTITION BY work_key, recording_album ORDER BY disc, number, id) AS previous_ordinal
+), turns AS MATERIALIZED (
+    SELECT work_key, recording_album, disc, number, id FROM (
+        SELECT work_key, recording_album, disc, number, id, ord,
+            lag(ord) OVER (PARTITION BY work_key, recording_album ORDER BY disc, number, id) AS previous_ordinal
         FROM sequenced WHERE ord IS NOT NULL
     ) WHERE ord = 1 AND previous_ordinal > 1
 ) ";
@@ -260,7 +272,9 @@ const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(comp
         (SELECT 1 FROM json_each(composers) WHERE instr(chilpa_fold(value), chilpa_fold(?2)) > 0))";
 
 const SUMMARY: &str = "SELECT work_key, min(title), composers, count(DISTINCT recording_album), count(*),
-    sum((pos = 1) + (id IN (SELECT id FROM turns))),
+    count(DISTINCT recording_album || ':' || (SELECT count(*) FROM turns
+        WHERE turns.work_key = sequenced.work_key AND turns.recording_album = sequenced.recording_album
+            AND (turns.disc, turns.number, turns.id) <= (sequenced.disc, sequenced.number, sequenced.id))),
     sum(max(0, duration_ms)), min(id), json_group_array(DISTINCT source), max(classical),
     max(work_type), max(catalogue_number), max(composed_year), max(instrumentation), max(has_section),
     json_group_array(DISTINCT CASE WHEN recording_album > 0 THEN recording_album ELSE 0 END), '[]'
@@ -958,6 +972,36 @@ mod tests {
         lib.db.execute_batch("DELETE FROM track_composers WHERE track_id IN (5, 6); DELETE FROM tracks WHERE id IN (5, 6);").unwrap();
         let (works, _) = lib.compositions("Gustav Mahler", "", 0).unwrap();
         assert_eq!(works[0].tracks, 4);
+        assert_eq!(works[0].recordings, 1);
+    }
+
+    #[test]
+    fn a_work_tagged_with_and_without_its_catalogue_number_is_one_work() {
+        let lib = library();
+        lib.db.execute_batch("INSERT INTO composers(id,name) VALUES (7,'Richard Wagner'), (8,'Edvard Grieg');
+            INSERT INTO tracks(id,source_id,external_id,title,album_id,work,added_at) VALUES
+            (40,1,'/40','a',1,'Lohengrin',1), (41,1,'/41','b',2,'Lohengrin, WWV 75',1),
+            (42,1,'/42','c',1,'Siegfried',1), (43,1,'/43','d',2,'Siegfried Idyll',1),
+            (44,1,'/44','e',1,'Lohengrin',1),
+            (45,1,'/45','f',1,'Lyric Pieces, Op. 12',1), (46,1,'/46','g',2,'Lyric Pieces, Op. 38',1), (47,1,'/47','h',2,'Lyric Pieces',1);
+            INSERT INTO track_composers(track_id,composer_id) VALUES (40,7),(41,7),(42,7),(43,7),(44,1),(45,8),(46,8),(47,8);").unwrap();
+        let (works, _) = lib.compositions("Richard Wagner", "", 0).unwrap();
+        assert_eq!(works.iter().map(|work| (work.title.as_str(), work.tracks)).collect::<Vec<_>>(),
+            [("Lohengrin, WWV 75", 2), ("Siegfried Idyll", 1), ("Siegfried, WWV 86C", 1)]);
+        let saved = work_key("Lohengrin", &["Richard Wagner".to_string()], Value::Null);
+        assert_eq!(lib.composition_parts(&saved).unwrap().len(), 2, "a work saved under its old key opens whole");
+        assert_eq!(lib.compositions("First writer", "Lohengrin", 0).unwrap().0[0].title, "Lohengrin", "another composer's work keeps its title");
+        assert_eq!(lib.compositions("Edvard Grieg", "", 0).unwrap().1, 3);
+    }
+
+    #[test]
+    fn a_recording_counts_for_a_conductor_whom_its_first_part_does_not_credit() {
+        let lib = library();
+        lib.db.execute_batch("INSERT INTO track_credits(track_id, role, name, entity_key, source, ordering) VALUES (2,'conductor','Baton','baton','tag',0);").unwrap();
+        let mut seen = Vec::new();
+        lib.visit_compositions_filtered("", "Baton", "".into(), "", false, &[], false, |work| seen.push((work.tracks, work.recordings))).unwrap();
+        assert_eq!(seen, [(1, 1)]);
+        let (works, _) = lib.compositions_filtered("", "Baton", "", "", 0).unwrap();
         assert_eq!(works[0].recordings, 1);
     }
 }

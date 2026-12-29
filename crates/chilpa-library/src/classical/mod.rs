@@ -8,8 +8,10 @@ use std::sync::{OnceLock, RwLock};
 mod attribution;
 mod catalogue;
 pub mod facts;
+mod known_works;
 pub use attribution::Attribution;
 pub use catalogue::{catalogue_number, CatalogueNumber};
+pub use known_works::known_work;
 
 const COMPOSERS: &str = include_str!("../../data/classical-composers.tsv");
 
