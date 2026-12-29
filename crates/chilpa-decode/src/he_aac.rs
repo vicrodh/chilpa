@@ -37,6 +37,12 @@ pub(crate) struct HeAacDecoder {
     /// Packets in a row that came out in another shape than the first.
     changed: u8,
     decoder: AacDecoder,
+    /// The element its packets open with, once one said it, and whether that
+    /// is certain: the stream says the same, or a second packet did.
+    element: Option<u8>,
+    certain: bool,
+    /// Packets in a row that opened with the other one.
+    strays: u8,
     /// What the first packet turned out to be, for every one after it.
     spec: Option<SignalSpec>,
     output: AudioBuffer<f32>,
@@ -45,6 +51,48 @@ pub(crate) struct HeAacDecoder {
 /// Whether the stream says it is one, also at the rate of its core.
 fn says(config: &StreamConfig) -> bool {
     config.sbr || config.ext_rate_signalled
+}
+
+/// The elements a packet opens with: one channel, or a pair of them.
+const SINGLE: u8 = 0;
+const PAIR: u8 = 1;
+
+/// The first element with sound in a packet, past the data and the fill that
+/// may go before it. None when it is neither of the two or cannot be found.
+fn first_element(bytes: &[u8]) -> Option<u8> {
+    let mut at = 0;
+    let take = |at: &mut usize, bits: usize| {
+        let mut value = 0;
+        for _ in 0..bits {
+            value = value << 1 | usize::from(bytes.get(*at / 8)? >> (7 - *at % 8) & 1);
+            *at += 1;
+        }
+        Some(value)
+    };
+    loop {
+        match take(&mut at, 3)? {
+            opens @ (0 | 1) => return Some(opens as u8),
+            4 => {
+                let aligned = take(&mut at, 5)? & 1 == 1;
+                let mut count = take(&mut at, 8)?;
+                if count == 255 {
+                    count += take(&mut at, 8)?;
+                }
+                if aligned {
+                    at = at.next_multiple_of(8);
+                }
+                at += count * 8;
+            }
+            6 => {
+                let mut count = take(&mut at, 4)?;
+                if count == 15 {
+                    count = 14 + take(&mut at, 8)?;
+                }
+                at += count * 8;
+            }
+            _ => return None,
+        }
+    }
 }
 
 impl HeAacDecoder {
@@ -68,6 +116,9 @@ impl HeAacDecoder {
             config,
             tries: TRIES,
             changed: 0,
+            element: None,
+            certain: false,
+            strays: 0,
             spec: None,
             output: AudioBuffer::new(MAX_FRAMES as u64, SignalSpec::new(48_000, Channels::FRONT_LEFT)),
         })
@@ -77,6 +128,7 @@ impl HeAacDecoder {
     pub(crate) fn reset(&mut self) {
         self.start_over();
         self.output.clear();
+        (self.changed, self.strays) = (0, 0);
     }
 
     /// A decoder of the stream as it is known. A damaged packet can leave the
@@ -90,6 +142,9 @@ impl HeAacDecoder {
         self.output.clear();
         if packet.data.len() > MAX_PACKET {
             return decode_error("he-aac: packet exceeds its bounds");
+        }
+        if self.stray(&packet.data) {
+            return decode_error("he-aac: a packet of another element");
         }
         let unit = self.unit(&packet.data)?;
         let (channels, frames) = (usize::from(unit.channels), unit.frames());
@@ -118,6 +173,31 @@ impl HeAacDecoder {
             }
         }
         Ok(self.output.as_audio_buffer_ref())
+    }
+
+    /// Whether a packet opens with another element than the track's. The
+    /// library lays its output out again for good on such a packet, without an
+    /// error and with as many channels, and the ones after it play silent: it
+    /// must not see it. Several in a row are how the stream is from there on.
+    fn stray(&mut self, bytes: &[u8]) -> bool {
+        let Some(opens) = first_element(bytes) else { return false };
+        if self.element == Some(opens) {
+            (self.certain, self.strays) = (true, 0);
+            return false;
+        }
+        if self.certain {
+            self.strays += 1;
+            if self.strays < TRIES {
+                return true;
+            }
+        }
+        if self.element.is_some() {
+            self.start_over();
+        }
+        let said = if self.config.channels() == 1 { SINGLE } else { PAIR };
+        (self.certain, self.strays) = (self.certain || opens == said, 0);
+        self.element = Some(opens);
+        false
     }
 
     /// A packet that came out with other channels or another rate: one is
@@ -194,6 +274,89 @@ mod tests {
             }
         }
         (sums, went_on)
+    }
+
+    /// The bits of `text`, spaces aside, padded to whole bytes.
+    fn packed(text: &str) -> Vec<u8> {
+        let bits: Vec<u8> = text.bytes().filter(|b| *b != b' ').map(|b| b - b'0').collect();
+        bits.chunks(8).map(|eight| eight.iter().enumerate().fold(0, |byte, (at, bit)| byte | bit << (7 - at))).collect()
+    }
+
+    /// Whole packets of silence that open with one channel and with a pair:
+    /// the element, its tag, its gain and empty window, then the end.
+    fn silent(pair: bool) -> Vec<u8> {
+        packed(if pair { "001 0000 1 00000000000 00 01100100 000 01100100 000 111" } else { "000 0000 01100100 00000000000 000 111" })
+    }
+
+    /// A stream of pairs and one of single channels, each with whether the
+    /// element that is not its own is the pair.
+    fn both() -> [(&'static str, CodecParameters, Vec<Packet>, bool); 2] {
+        [("explicit.mp4", false), ("stereo-explicit.mp4", true)].map(|(name, pair)| {
+            let (params, packets) = read(name);
+            assert!(packets.iter().all(|packet| first_element(&packet.data) == Some(if pair { SINGLE } else { PAIR })), "{name}");
+            (name, params, packets, pair)
+        })
+    }
+
+    #[test]
+    fn a_damaged_packet_that_reads_well_silences_nothing_after_it() {
+        for (name, params, packets, pair) in both() {
+            assert!(HeAacDecoder::of(&params).unwrap().unit(&silent(pair)).is_ok(), "{name}: the packet reads well");
+            let mut hurt = packets.clone();
+            let at = packets.len() / 3;
+            hurt[at].data = silent(pair).into();
+            // From the second packet after it: nothing of the upper half waits
+            // for the stream to say again how it is rebuilt.
+            let (whole, _) = loudness(&params, &packets, at + 2);
+            let (heard, went_on) = loudness(&params, &hurt, at + 2);
+            assert!(went_on, "{name}: the track ended");
+            for channel in 0..2 {
+                let kept = heard[channel] / whole[channel];
+                assert!((0.95..1.05).contains(&kept), "{name}: channel {channel} keeps {kept:.3} of its energy");
+            }
+        }
+    }
+
+    #[test]
+    fn a_first_packet_that_is_damage_does_not_decide_the_track() {
+        for (name, params, packets, pair) in both() {
+            let mut hurt = packets.clone();
+            hurt[0].data = silent(pair).into();
+            let ((whole, _), (heard, went_on)) = (loudness(&params, &packets, 12), loudness(&params, &hurt, 12));
+            assert!(went_on, "{name}: the track ended");
+            for channel in 0..2 {
+                let kept = heard[channel] / whole[channel];
+                assert!((0.95..1.05).contains(&kept), "{name}: channel {channel} keeps {kept:.3} of its energy");
+            }
+        }
+    }
+
+    #[test]
+    fn a_stream_that_opens_otherwise_than_it_says_is_still_played() {
+        let (params, _) = read("stereo-explicit.mp4");
+        let (_, packets) = read("explicit.mp4");
+        let mut decoder = HeAacDecoder::of(&params).unwrap();
+        assert!(packets.iter().take(8).all(|packet| decoder.decode(packet).is_ok()), "from its first packet");
+        // One that becomes so halfway is damage at first, and then the stream.
+        let mut decoder = HeAacDecoder::of(&params).unwrap();
+        let (_, pairs) = read("stereo-explicit.mp4");
+        assert!(pairs.iter().take(8).all(|packet| decoder.decode(packet).is_ok()));
+        let read: Vec<bool> = packets.iter().take(8).map(|packet| decoder.decode(packet).is_ok()).collect();
+        assert_eq!(read, [false, false, false, true, true, true, true, true]);
+    }
+
+    #[test]
+    fn the_first_element_is_found_past_fill_and_data() {
+        assert_eq!(first_element(&silent(false)), Some(SINGLE));
+        assert_eq!(first_element(&silent(true)), Some(PAIR));
+        // Fill of two bytes; a long fill of fifteen; data, aligned, of one byte.
+        assert_eq!(first_element(&packed("110 0010 0000000000000000 001 0000")), Some(PAIR));
+        assert_eq!(first_element(&packed(&format!("110 1111 00000001 {} 000 0000", "0".repeat(120)))), Some(SINGLE));
+        assert_eq!(first_element(&packed("110 0000 100 0000 1 00000001 0 11111111 001 0000")), Some(PAIR));
+        // The end, a channel map, and packets that end too soon.
+        for none in ["111 00000", "101 00000", "110 1111 11111111", "11", ""] {
+            assert_eq!(first_element(&packed(none)), None, "{none:?}");
+        }
     }
 
     #[test]
