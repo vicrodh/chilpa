@@ -139,7 +139,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: Icons.stack2
                     tip: I18n.tr("Go to source", I18n.rev)
-                    onClicked: Navigation.goOrigin(Player.origin)
+                    onClicked: PlayingRoutes.openSource(Navigation, Visit, Player.origin)
                 }
 
                 CreditLine {

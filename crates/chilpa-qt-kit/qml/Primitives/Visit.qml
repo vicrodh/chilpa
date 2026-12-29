@@ -24,5 +24,8 @@ QtObject {
     // a place on its way goes no further, as when the user moves it.
     property var memories: []
     function near(item, outer) { for (let up = item; up; up = up.parent) if (up === outer) return true; return false }
-    function moved(view) { for (const memory of memories) if (view && memory.viewport && (near(view, memory.viewport) || near(memory.viewport, view))) memory.cancel() }
+    // The visit whose list brings the playing track into view, as "Go to source" asks; -1 for none.
+    property double sought: -1
+    property int moves: 0
+    function moved(view) { ++moves; for (const memory of memories) if (view && memory.viewport && (near(view, memory.viewport) || near(memory.viewport, view))) memory.cancel() }
 }

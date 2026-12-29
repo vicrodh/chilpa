@@ -81,6 +81,7 @@ Item {
     // queue is read again on every change; the same list stays where it was.
     property alias place: keptViewport.place
     Tools.TrackListViewport { id: keptViewport; model: list.model; view: view }
+    Tools.PlayingSeek { host: keptViewport; model: list.model; view: view; visit: Navigation.visit; inset: list.bottomInset }
     function positionAt(row, mode) { keptViewport.positionAt(row, mode) }
     function jumpTo(row) { keptViewport.jumpTo(row) }
     function identity() { return keptViewport.identity() }

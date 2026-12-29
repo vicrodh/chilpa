@@ -18,3 +18,12 @@ function openCredit(sources, navigation, target, place) {
     else if (target.entry) navigation.goKey("sourceEntry", target.entry)
     else navigation.openCredit(target.credit, place)
 }
+
+// Opens the list that plays, at its playing track. A search has no list of its own.
+function openSource(navigation, visit, origin) {
+    if (!origin) return
+    navigation.goOrigin(origin)
+    let screen = ""
+    try { screen = JSON.parse(origin).screen } catch (_) {}
+    visit.sought = screen === "search" ? -1 : navigation.visit
+}

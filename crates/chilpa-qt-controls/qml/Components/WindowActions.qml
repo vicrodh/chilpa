@@ -3,6 +3,7 @@ import app.chilpa
 import app.chilpa.controls
 import app.chilpa.details
 import app.chilpa.sources
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/PlayingRoutes.js" as PlayingRoutes
 
 // Menu items, shortcuts and command lines share this action dispatcher.
@@ -40,7 +41,7 @@ QtObject {
     }
 
     function openCurrentSource() {
-        if (Player.origin !== "") Navigation.goOrigin(Player.origin)
+        PlayingRoutes.openSource(Navigation, Visit, Player.origin)
     }
 
     function run(action, args) {

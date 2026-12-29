@@ -577,9 +577,15 @@ impl qobject::TrackListModel {
     }
 
     pub fn playing_row(&self) -> i32 {
+        let this = self.rust();
+        if this.queue_keys.is_empty() {
+            if this.playing.is_empty() { return -1; }
+            let playing = app::with(|api| api.playing_track_id());
+            return this.rows.playing_row(&this.playing, playing).map_or(-1, |row| row as i32);
+        }
         let playing = app::with(|api| api.listen_playing_key());
         if playing.is_empty() { return -1; }
-        self.rust().queue_keys.iter().position(|key| key == &playing).map_or(-1, |row| row as i32)
+        this.queue_keys.iter().position(|key| key == &playing).map_or(-1, |row| row as i32)
     }
 
     pub fn selected_any_row(&self) -> i32 {

@@ -40,6 +40,15 @@ impl Rows {
         }
     }
 
+    /// The first row that lists what plays: by its file where the rows are
+    /// loaded, and by its id in a snapshot, whose pages are not read for it.
+    pub fn playing_row(&self, path: &str, id: i64) -> Option<usize> {
+        match self {
+            Self::Loaded(rows) => rows.iter().position(|entry| matches!(entry, Entry::Track(track) if track.path == path)),
+            Self::Snapshot { .. } => (id != 0).then(|| self.row_of(id)).flatten(),
+        }
+    }
+
     /// Drops from a selection the ids these rows no longer list.
     pub fn keep_listed(&self, selected: &mut HashSet<i64>) {
         if selected.is_empty() { return; }
@@ -116,6 +125,14 @@ mod tests {
             disc: 0, number: 0, position: String::new(), duration_ms: 0, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(),
             available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), section: String::new(), root_work_id: 0, composer_target: String::new(),
             groups: None, explicit: None, ai_generated: None, credits: None }
+    }
+
+    #[test]
+    fn what_plays_is_found_without_reading_a_snapshot() {
+        let snapshot = Rows::Snapshot { ids: Rc::new(chilpa_api::Snapshot { ids: vec![4, -9, 7], ..Default::default() }), pages: Rc::new(RefCell::new(chilpa_api::PageCache::default())) };
+        assert_eq!((snapshot.playing_row("source:7", 7), snapshot.playing_row("elsewhere", 0), snapshot.playing_row("source:8", 8)), (Some(2), None, None));
+        let loaded = Rows::Loaded(vec![Entry::Track(track(4)), Entry::Track(track(7))]);
+        assert_eq!((loaded.playing_row("source:7", 0), loaded.playing_row("source:8", 8)), (Some(1), None));
     }
 
     #[test]

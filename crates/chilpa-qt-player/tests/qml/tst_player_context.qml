@@ -1,6 +1,7 @@
 import QtQuick
 import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns"
 import QtTest
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import app.chilpa
 import app.chilpa.immersive
 import app.chilpa.controls
@@ -100,6 +101,10 @@ TestCase {
             const artist = findChild(lcd, "playerArtist")
             const album = findChild(lcd, "playerAlbum")
             verify(origin.visible)
+            Visit.sought = -1
+            origin.clicked()
+            compare(Visit.sought, Navigation.visit, "its list is asked for the playing track")
+            Visit.sought = -1
             const center = origin.mapToItem(lcd, 0, origin.height / 2).y
             verify(Math.abs(center - artist.mapToItem(lcd, 0, artist.height / 2).y) < 1)
             verify(Math.abs(center - album.mapToItem(lcd, 0, album.height / 2).y) < 1)

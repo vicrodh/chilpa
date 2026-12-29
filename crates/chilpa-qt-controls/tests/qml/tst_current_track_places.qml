@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.controls
 import app.chilpa.sources
 import "../../qml/Components"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 TestCase {
     name: "CurrentTrackPlaces"
@@ -36,7 +37,13 @@ TestCase {
 
     function test_the_source_opens_where_playback_started() {
         Player.origin = "fixture-origin"
-        both("nav.current.source", "source", () => compare(Navigation.went, ["origin", "fixture-origin"]))
+        Navigation.visit = 7
+        both("nav.current.source", "source", () => {
+            compare(Navigation.went, ["origin", "fixture-origin"])
+            compare(Visit.sought, 7, "its list is asked for the playing track")
+            Visit.sought = -1
+        })
+        Navigation.visit = 0
     }
 
     function test_without_an_origin_the_source_opens_nothing() {
