@@ -6,5 +6,6 @@
 
 pub mod choice;
 mod settings;
+pub mod shelf;
 
 pub use chilpa_theme::tokens::{for_choice, parse_color, Rgba, Shadow, Theme, BUILT_IN, TOKENS};

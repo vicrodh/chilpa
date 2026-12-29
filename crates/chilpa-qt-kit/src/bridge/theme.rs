@@ -69,6 +69,10 @@ pub mod qobject {
         #[qinvokable]
         fn refresh(self: Pin<&mut ThemeModel>);
 
+        /// What a theme's file ended in, for the window to say.
+        #[qsignal]
+        fn said(self: Pin<&mut ThemeModel>, text: &QString, good: bool);
+
         #[cxx_name = "mode"]
         fn mode(self: &ThemeModel) -> QString;
         #[cxx_name = "setMode"]

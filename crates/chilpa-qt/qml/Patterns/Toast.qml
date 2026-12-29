@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Effects
 import app.chilpa
+import app.chilpa.kit
 import app.chilpa.servers
 import app.chilpa.graphics
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -92,6 +93,11 @@ Item {
             toast.noticeSeen = notice.seq
             toast.show(notice.text, false, true)
         }
+    }
+
+    Connections {
+        target: ThemeModel
+        function onSaid(text, good) { toast.show(text, false, good) }
     }
 
     Connections {

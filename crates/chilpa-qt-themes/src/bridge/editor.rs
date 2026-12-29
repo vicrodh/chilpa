@@ -52,6 +52,23 @@ pub mod qobject {
         /// Writes the custom theme now: a drag ended, a colour was typed.
         #[qinvokable]
         fn flush(self: Pin<&mut ThemeEditor>);
+        /// Marks a theme as a favorite, or takes the mark away.
+        #[qinvokable]
+        fn set_favorite(self: Pin<&mut ThemeEditor>, slug: &QString, on: bool);
+        /// Names the custom theme for its export. A name of Chilpa's themes
+        /// is refused, and the window says so.
+        #[qinvokable]
+        fn set_name(self: Pin<&mut ThemeEditor>, name: &QString);
+        /// Brings a theme in from a file: the slug to choose, or nothing when
+        /// it could not, which the window says.
+        #[qinvokable]
+        fn import_file(self: Pin<&mut ThemeEditor>, path: &QString) -> QString;
+        /// Writes the theme chosen to a file.
+        #[qinvokable]
+        fn export_file(self: Pin<&mut ThemeEditor>, path: &QString, system_dark: bool);
+        /// Deletes an imported theme. True when it is gone.
+        #[qinvokable]
+        fn remove(self: Pin<&mut ThemeEditor>, slug: &QString) -> bool;
         /// A colour from hue, saturation, value and alpha, each 0 to 1: what
         /// the colour picker paints.
         #[qinvokable]
@@ -94,6 +111,11 @@ fn rgb(hue: f64, saturation: f64, value: f64) -> (f64, f64, f64) {
     };
     let m = v - c;
     (r + m, g + m, b + m)
+}
+
+/// The window's toast says it: these answers have no place on the page.
+fn say(text: String, good: bool) {
+    theme::ask(move |theme| theme.said(&QString::from(&text), good));
 }
 
 impl qobject::ThemeEditor {
@@ -158,6 +180,50 @@ impl qobject::ThemeEditor {
 
     pub fn flush(self: Pin<&mut Self>) {
         custom::flush();
+    }
+
+    pub fn set_favorite(self: Pin<&mut Self>, slug: &QString, on: bool) {
+        let slug = slug.to_string();
+        app::with(|api| api.mark_theme(&slug, on));
+        self.reload();
+    }
+
+    pub fn set_name(self: Pin<&mut Self>, name: &QString) {
+        let name = name.to_string();
+        if let Err(why) = app::with(|api| api.name_custom_theme(&name)) {
+            say(why, false);
+        }
+        self.reload();
+    }
+
+    pub fn import_file(self: Pin<&mut Self>, path: &QString) -> QString {
+        let path = path.to_string();
+        match app::with(|api| api.import_theme(&path)) {
+            Ok((slug, done)) => {
+                say(done, true);
+                self.reload();
+                QString::from(&slug)
+            }
+            Err(why) => {
+                say(why, false);
+                QString::default()
+            }
+        }
+    }
+
+    pub fn export_file(self: Pin<&mut Self>, path: &QString, system_dark: bool) {
+        let path = path.to_string();
+        match app::with(|api| api.export_theme(&path, system_dark)) {
+            Ok(done) => say(done, true),
+            Err(why) => say(why, false),
+        }
+    }
+
+    pub fn remove(self: Pin<&mut Self>, slug: &QString) -> bool {
+        let slug = slug.to_string();
+        let gone = app::with(|api| api.delete_theme(&slug));
+        self.reload();
+        gone
     }
 
     pub fn hsv(&self, hue: f64, saturation: f64, value: f64, alpha: f64) -> QColor {

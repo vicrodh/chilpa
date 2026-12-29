@@ -288,6 +288,9 @@ msgstr ""
 msgid "A tag is a word you put on tracks or albums, like “For driving”. Combine a few and you get a list that keeps itself up to date."
 msgstr ""
 
+msgid "A theme needs a name."
+msgstr ""
+
 msgid "A to Z"
 msgstr ""
 
@@ -1884,6 +1887,9 @@ msgstr ""
 msgid "Chilpa tags"
 msgstr ""
 
+msgid "Chilpa theme"
+msgstr ""
+
 msgid "Chilpa will make smaller covers and backgrounds again when needed."
 msgstr ""
 
@@ -3012,8 +3018,14 @@ msgstr "Delete the saved query “{}”?"
 msgid "Delete the sidecar?"
 msgstr ""
 
+msgid "Delete theme"
+msgstr ""
+
 msgid "Delete track from server?"
 msgstr "Delete track from server?"
+
+msgid "Delete {}?"
+msgstr ""
 
 msgid "Delete “{}” on {}? It leaves the server too."
 msgstr ""
@@ -3649,6 +3661,9 @@ msgid "Export tags"
 msgstr ""
 
 msgid "Export tags…"
+msgstr ""
+
+msgid "Export theme"
 msgstr ""
 
 msgid "Exporting the collection"
@@ -4640,10 +4655,16 @@ msgstr ""
 msgid "Import tags…"
 msgstr ""
 
+msgid "Import theme"
+msgstr ""
+
 msgid "Import to library"
 msgstr ""
 
 msgid "Imported"
+msgstr ""
+
+msgid "Import…"
 msgstr ""
 
 msgid "Impromptu"
@@ -4937,6 +4958,9 @@ msgid "It downloads its models. The plugin does not say how large they are."
 msgstr ""
 
 msgid "It is no longer in the library."
+msgstr ""
+
+msgid "It is no longer in the list. The file it was imported from stays."
 msgstr ""
 
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
@@ -10048,6 +10072,9 @@ msgstr ""
 msgid "That could not be done with this collection."
 msgstr ""
 
+msgid "That file is not a Chilpa theme."
+msgstr ""
+
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr ""
 
@@ -10061,6 +10088,9 @@ msgid "That saved query no longer exists."
 msgstr "That saved query no longer exists."
 
 msgid "That tag is gone."
+msgstr ""
+
+msgid "That theme was made by a newer version of Chilpa."
 msgstr ""
 
 msgid "The 50 best pop songs of all time"
@@ -10510,6 +10540,9 @@ msgstr ""
 msgid "The name or email the server knows your account by."
 msgstr ""
 
+msgid "The name the file carries when you export this theme."
+msgstr ""
+
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr ""
 
@@ -10862,6 +10895,15 @@ msgstr ""
 msgid "The temporary media queue cannot be combined."
 msgstr ""
 
+msgid "The theme file could not be read."
+msgstr ""
+
+msgid "The theme file could not be written."
+msgstr ""
+
+msgid "The theme has no valid color for {}."
+msgstr ""
+
 msgid "The update check failed. Try again."
 msgstr "The update check failed. Try again."
 
@@ -10898,6 +10940,15 @@ msgstr ""
 msgid "Theme"
 msgstr ""
 
+msgid "Theme exported as {}."
+msgstr ""
+
+msgid "Theme imported as {}."
+msgstr ""
+
+msgid "Theme name"
+msgstr ""
+
 msgid "Theorbo"
 msgstr ""
 
@@ -10915,6 +10966,9 @@ msgstr ""
 
 msgid "There is no previous EQ to restore."
 msgstr "There is no previous EQ to restore."
+
+msgid "There is no room for more themes. Delete one first."
+msgstr ""
 
 msgid "There is not enough free space on the disk for this file."
 msgstr ""
@@ -14560,6 +14614,9 @@ msgid "{} is reading its library again; the sync follows."
 msgstr ""
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
+msgstr ""
+
+msgid "{} is the name of one of Chilpa's themes. Choose another."
 msgstr ""
 
 msgid "{} is turned off."

@@ -11,8 +11,8 @@ import "../Components"
 // from, the image when that is the source, the desktop it reads and a way
 // to generate it again. The custom theme's: starting from the colours on
 // screen, its polarity, and its eleven base colours with their picker.
-// There is no save, no list of custom themes and no import: one custom
-// theme, written as it is edited, as in QBZ.
+// There is no save: one custom theme, written as it is edited, as in QBZ.
+// Its name is for the file it is exported to, from the menu of the picker.
 Item {
     id: panel
 
@@ -90,6 +90,20 @@ Item {
             ThemeEditor.fold("custom", !folded)
         }
 
+        ThemeOptionRow {
+            width: parent.width
+            title: I18n.tr("Theme name", I18n.rev)
+            description: I18n.tr("The name the file carries when you export this theme.", I18n.rev)
+            TextField {
+                objectName: "customName"
+                placeholder: I18n.tr("Name", I18n.rev)
+                // Set again after each answer: a refused name goes back.
+                readonly property string kept: panel.doc.custom ? panel.doc.custom.name || "" : ""
+                onKeptChanged: if (!editing) text = kept
+                Component.onCompleted: text = kept
+                onEditingFinished: if (text !== kept) { ThemeEditor.setName(text); text = kept }
+            }
+        }
         ThemeOptionRow {
             width: parent.width
             title: I18n.tr("Start from current theme", I18n.rev)

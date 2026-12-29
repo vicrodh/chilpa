@@ -19,7 +19,7 @@ impl Chilpa {
         crate::sandbox::prefers_dark()
     }
 
-    fn chosen_theme(&self) -> String {
+    pub(super) fn chosen_theme(&self) -> String {
         self.preference(THEME).unwrap_or_else(|| "system".to_string())
     }
 
@@ -62,6 +62,9 @@ impl Chilpa {
             "title": title,
             "filter": self.preference(FILTER).and_then(|f| f.parse::<u8>().ok()).unwrap_or(0).min(2),
             "light": light,
+            "favorites": self.favorite_themes(),
+            "imported": self.chose_imported(),
+            "file": self.theme_file_name(),
             "auto": {
                 "sources": [chilpa_i18n::t("System Colors"), chilpa_i18n::t("Wallpaper Sync"), chilpa_i18n::t("Custom Image")],
                 "source": source,
@@ -70,6 +73,7 @@ impl Chilpa {
                 "folded": folded(AUTO_FOLDED),
             },
             "custom": {
+                "name": self.custom_theme_name(),
                 "state": custom::state(),
                 "folded": folded(CUSTOM_FOLDED),
             },
