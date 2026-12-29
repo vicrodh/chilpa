@@ -206,7 +206,6 @@ fn explicit_work_tags_strip_section_suffixes_only_when_classical() {
         ("Parsifal, Erster Aufzug", "Parsifal", 1),
         ("Das Wohltemperierte Klavier, 1. Teil", "Das Wohltemperierte Klavier", 1),
         ("Symphony No. 3, 2. Abteilung", "Symphony No. 3", 2),
-        ("Die Kunst der Fuge, Erstes Buch", "Die Kunst der Fuge", 1),
     ] {
         assert_eq!(split_work_section(work), Some((expected_base, expected_ord)), "{work}");
         assert_eq!(work_without_section(work, true), expected_base, "{work}");
@@ -218,6 +217,11 @@ fn explicit_work_tags_strip_section_suffixes_only_when_classical() {
         "Nocturnes, Op. 9: No. 2",
         "Act I",
         "A, Part 1",
+        "The Well-Tempered Clavier, Book I, BWV 846–869",
+        "The Well-Tempered Clavier, Book II, BWV 870–893",
+        "Das Wohltemperierte Klavier, Teil 2, BWV 870–893",
+        "Préludes, Book 1",
+        "Années de pèlerinage, 2. Buch",
     ] {
         assert_eq!(split_work_section(unchanged), None, "{unchanged}");
         assert_eq!(work_without_section(unchanged, true), unchanged, "{unchanged}");

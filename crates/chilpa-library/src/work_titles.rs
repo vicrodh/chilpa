@@ -21,6 +21,10 @@ const SECTION_WORDS: &[&str] = &[
     "act", "akt", "acte", "atto", "acto", "aufzug",
 ];
 
+/// The section words that name a book: a collection of its own, such as the
+/// second book of a composer's preludes, and not a stretch of one work.
+const BOOK_WORDS: &[&str] = &["book", "buch", "livre", "libro"];
+
 /// Catalogue prefixes that identify a classical work by number.
 const NUMBERED_PREFIXES: &[&str] = &[
     "op", "opus", "bwv", "k", "kv", "hob", "d", "rv", "hwv", "wwv", "buxwv", "twv", "woo", "s",
@@ -296,7 +300,8 @@ pub fn top_level_part_ordinal(title: &str) -> Option<u32> { split_of_part(title,
 
 /// Splits a classical section suffix (", Erster Teil", ", Pt. 2", " - Teil 2",
 /// ": Act I") off an explicit work tag, returning the base work title and the
-/// section's 1-based ordinal.
+/// section's 1-based ordinal. A book, or a part with a catalogue number of its
+/// own, is a work by itself and stays whole.
 pub fn split_work_section(work: &str) -> Option<(&str, u32)> {
     let mut best: Option<(usize, u32)> = None;
     for separator in SEPARATORS.iter().copied().chain(std::iter::once(", ")) {
@@ -312,6 +317,10 @@ pub fn split_work_section(work: &str) -> Option<(&str, u32)> {
         }
     }
     let (at, ord) = best?;
+    let section = &work[at..];
+    let is_book = section.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).take(2)
+        .any(|word| BOOK_WORDS.contains(&word.to_lowercase().as_str()));
+    if is_book || has_catalogue(section) { return None; }
     let base = work[..at].trim().trim_end_matches([',', ';']).trim();
     (base.chars().filter(|c| c.is_alphabetic()).count() >= 3).then_some((base, ord))
 }
