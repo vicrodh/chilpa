@@ -8,6 +8,7 @@ mod album_population;
 mod labels;
 pub(crate) use labels::letter_groups;
 mod works;
+pub(crate) use works::WorkList;
 mod repertoire;
 use chilpa_library::{classical::facts as classical, store::performers::Beside};
 use chilpa_repertoire::performers;
@@ -350,7 +351,11 @@ impl Reader {
             Err(error) => return json!({"error":error,"items":[],"total":0}),
         };
         if kind == "genre_plugins" { return self.genre_plugin_page(key, &selected, page); }
-        if kind == "recordings" { return self.recordings_page_ordered(&selected, &text, page, options.descending(), &index); }
+        if kind == "recordings" {
+            let mut selected = selected;
+            if let Some(excluded) = &options.excluded_sources { selected.excluded_sources.clone_from(excluded); }
+            return self.recordings_page_ordered(&selected, &text, page, options.descending(), &index);
+        }
         if selected.kind.is_empty() && performers::kind_of(kind).is_some() {
             return performers::list(&self.lib, &self.classical_using(&index).0, kind, &selected.role, &text, &options.order, page, options.classical);
         }
@@ -371,7 +376,9 @@ impl Reader {
                 _ => Beside::Group(&selected.ensemble),
             };
             let classical_only = options.classical && composer.is_empty() && conductor.is_empty() && ensemble.is_empty();
-            return self.compositions_page_filtered(composer, conductor, ensemble, &text, page, (&options.order, &options.group), classical_only, &index);
+            let asked = works::Asked { composer, conductor, ensemble, text: &text, classical: classical_only, by_album: options.group == "album",
+                excluded: options.excluded_sources.as_deref().unwrap_or(&selected.excluded_sources) };
+            return self.compositions_page_filtered(&asked, page, &options, &index, Some(&stamp));
         }
         if kind == "labels" {
             let excluded: &[String] = options.excluded_sources.as_deref().unwrap_or(&selected.excluded_sources);

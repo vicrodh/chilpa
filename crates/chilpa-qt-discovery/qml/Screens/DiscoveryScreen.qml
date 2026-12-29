@@ -43,7 +43,7 @@ Item {
 
     readonly property alias collectionKey: route.collectionKey
     readonly property var about: route.decode(results.document)
-    readonly property string queryIdentity: JSON.stringify([route.queryKind, route.collectionKey, find.text, find.sorting, find.grouping, find.scope, find.classical])
+    readonly property string queryIdentity: JSON.stringify([route.queryKind, route.collectionKey, find.text, find.sorting, find.grouping, find.scope, find.classical, route.workTableListing ? [find.excludedSources, find.periods, find.forms] : []])
     readonly property bool queryPending: route.needsMetadata && (requestedIdentity !== queryIdentity || results.loading || !Array.isArray(about.items))
     readonly property string failure: !queryPending && route.needsMetadata && about.error ? about.error : content.item?.error || ""
     readonly property bool waiting: failure === "" && (queryPending || !content.item || content.item.ready === false)
@@ -58,14 +58,14 @@ Item {
     function restore() {
         const state = route.loadVisit()
         positions = state.positions || {}; tab = state.tab || 0; route.landing = state.landing ?? state.version === undefined
-        find.text = state.text || ""; find.order = state.order || ""; find.scope = state.scope || "all"; find.classical = state.classical ?? (!route.selected.all && ["compositions", "instruments", "conductors", "ensembles"].includes(mode))
+        find.recall(state); find.classical = state.classical ?? (!route.selected.all && ["compositions", "instruments", "conductors", "ensembles"].includes(mode))
         sourceOverride = state.sourceOverride === true
-        find.excludedSources = route.selected.excluded_sources || state.excludedSources || []
+        find.excludedSources = route.work && state.excludedSources || route.selected.excluded_sources || state.excludedSources || []
         restoredPosition = positions[tab] || state.position || 0; restoring = restoredPosition > 0
         schedule()
     }
     function remember() {
-        route.saveVisit({version: 2, landing: route.landing, tab: tab, order: find.order, scope: find.scope, classical: find.classical, sourceOverride: sourceOverride, excludedSources: find.excludedSources, text: find.text, positions: positions, position: positions[tab] || 0})
+        route.saveVisit({version: 2, landing: route.landing, tab: tab, order: find.order, scope: find.scope, classical: find.classical, periods: find.periods, forms: find.forms, sourceOverride: sourceOverride, excludedSources: find.excludedSources, text: find.text, positions: positions, position: positions[tab] || 0})
     }
     function land() { if (!queryPending) changeTab(route.landed(find.text)) }
     onQueryPendingChanged: if (route.landing) Qt.callLater(land)
@@ -97,7 +97,7 @@ Item {
     Connections { target: content.item; function onReadyChanged() { Qt.callLater(discoveryPage.restoreViewport) } }
     Component.onCompleted: { restore(); updateContent(); settle.triggered() }
     Component.onDestruction: remember()
-    onRouteKeyChanged: { playSelection = false; sourceOverride = false; tab = route.defaultTab; route.landing = true; find.text = ""; find.excludedSources = route.decode(routeKey).excluded_sources || []; if (results) results.cancel(); schedule() }
+    onRouteKeyChanged: { playSelection = false; sourceOverride = false; tab = route.defaultTab; route.landing = true; find.text = ""; find.periods = []; find.forms = []; find.excludedSources = route.decode(routeKey).excluded_sources || []; if (results) results.cancel(); schedule() }
     onVisibleChanged: {
         if (visible) { restoredPosition = positions[tab] || 0; restoring = restoredPosition > 0 }
         updateContent()
@@ -119,7 +119,7 @@ Item {
         onTriggered: if (discoveryPage.visible && route.needsMetadata) {
             discoveryPage.requestedIdentity = discoveryPage.queryIdentity
             const key = route.collectionKey
-            results.request(route.queryKind, key, find.text, JSON.stringify({order: find.sorting, group: find.grouping || undefined, scope: find.scope, classical: find.classicalChoice && find.classical || undefined, excluded_sources: route.decode(key).excluded_sources}), Library.contentRev + (discoveryPage.mode === "labels" ? Library.rev : 0) + Library.remoteRev + Artwork.rev)
+            results.request(route.queryKind, key, find.text, JSON.stringify({order: find.sorting, group: find.grouping || undefined, scope: find.scope, classical: find.classicalChoice && find.classical || undefined, excluded_sources: route.workTableListing ? find.excludedSources : route.decode(key).excluded_sources, periods: route.workTableListing && !route.recordingsListing ? find.periods : undefined, forms: route.workTableListing && !route.recordingsListing ? find.forms : undefined}), Library.contentRev + (discoveryPage.mode === "labels" ? Library.rev : 0) + Library.remoteRev + Artwork.rev)
         }
     }
     Backdrop {
@@ -154,7 +154,7 @@ Item {
             repertoire: route.repertoire; overview: route.overview; recording: !!route.selected.recording; genreKey: route.genre && !route.selected.recording ? discoveryPage.routeKey : ""
             viewMode: route.viewMode
             tracks: route.detail && !route.roleEntity && discoveryPage.tab === (route.genre ? 3 : 2)
-            sources: discoveryPage.about.sources || []
+            sources: discoveryPage.about.sources || []; filters: discoveryPage.about.filters || ({})
             onViewModeChosen: next => { route.showAs(next); discoveryPage.restoredPosition = discoveryPage.positions[discoveryPage.tab] || 0; discoveryPage.restoring = discoveryPage.restoredPosition > 0 }
             onSourcesChosen: excluded => {
                 discoveryPage.sourceOverride = true
@@ -236,7 +236,7 @@ Item {
     Component {
         id: workTable
         DiscoveryWorkTable {
-            recordings: route.recordingsListing; workSelection: route.selected
+            recordings: route.recordingsListing; workSelection: route.selected; excludedSources: find.excludedSources
             scrollbarOverlay: discoveryPage; columns: discoveryPage.about.columns || ({})
             ready: !results.loading && Array.isArray(discoveryPage.about.items)
             dataSource: results

@@ -1,6 +1,6 @@
 //! Who is credited as playing what in the library's works, for the page of
 //! instruments. Read-only; which credit is an instrument is the caller's.
-use super::{compositions::works, Library};
+use super::Library;
 use rusqlite::params;
 
 /// A credit of one recording of a work: on how many of its tracks there it
@@ -32,7 +32,6 @@ impl Library {
     /// The works with a player credited as one of `details`, one row per
     /// recording and credit. Only the records that have one are read.
     pub fn work_players(&self, classical: &[String], details: &[String]) -> rusqlite::Result<Vec<Played>> {
-        let shown = self.blacklist_shown()?;
         let sql = format!("{}, credited_players AS (
                 SELECT track_id, role, lower(role_detail) AS detail FROM track_credits
                 WHERE role IN ('soloist', 'performer') AND role_detail IN (SELECT value FROM json_each(?4))
@@ -52,7 +51,7 @@ impl Library {
             JOIN sizes s ON s.work_key = w.work_key AND s.recording = coalesce(w.album_id, -w.id)
             WHERE (?1 = ?2)
             GROUP BY w.work_key, s.recording, p.role, p.detail",
-            works(shown).replacen("WHERE t.present = 1", "WHERE coalesce(t.album_id, -t.id) IN (
+            self.works_in(Default::default())?.replacen("WHERE t.present = 1", "WHERE coalesce(t.album_id, -t.id) IN (
                 SELECT coalesce(c.album_id, -c.id) FROM track_credits k JOIN tracks c ON c.id = k.track_id
                 WHERE k.role IN ('soloist', 'performer') AND k.role_detail IN (SELECT value FROM json_each(?4))) AND t.present = 1", 1));
         let list = |names: &[String]| serde_json::to_string(names).unwrap_or_else(|_| "[]".into());

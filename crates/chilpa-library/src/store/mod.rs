@@ -64,6 +64,7 @@ mod classical_records;
 pub(crate) mod composer_identity;
 pub mod metadata;
 pub mod compositions;
+pub mod work_copies;
 pub mod work_players;
 pub mod performers;
 mod discovery;
@@ -168,6 +169,7 @@ pub struct Library {
     related: std::cell::RefCell<Option<related::Profiles>>,
     extra_candidates: std::cell::RefCell<Option<Filter>>,
     candidate_changes: std::cell::Cell<u64>,
+    copies: work_copies::Held,
 }
 
 /// A transaction of one's own, or somebody else's.
@@ -254,7 +256,7 @@ impl Library {
         // statistics of an empty database and would keep them until its next
         // scan, which may be never.
         schema::update_statistics_if_stale(&db)?;
-        let lib = Self { db, versions: Default::default(), related: Default::default(), extra_candidates: Default::default(), candidate_changes: Default::default() };
+        let lib = Self { db, versions: Default::default(), related: Default::default(), extra_candidates: Default::default(), candidate_changes: Default::default(), copies: Default::default() };
         // Genres an earlier scan stored joined are split once, here: files
         // that did not change are never read again to do it.
         lib.split_stored_genres()?;
@@ -293,7 +295,7 @@ impl Library {
                 Some(format!("library reader needs schema version {}, found {version}; open the main library first", schema::VERSION)),
             ));
         }
-        Ok(Self { db, versions: Default::default(), related: Default::default(), extra_candidates: Default::default(), candidate_changes: Default::default() })
+        Ok(Self { db, versions: Default::default(), related: Default::default(), extra_candidates: Default::default(), candidate_changes: Default::default(), copies: Default::default() })
     }
 
     /// I keep every query for one page on the same committed SQLite snapshot.
@@ -324,7 +326,7 @@ impl Library {
         schema::apply_pragmas_waiting(&db, wait)?;
         let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version != schema::VERSION { return Err(rusqlite::Error::InvalidQuery); }
-        Ok(Self { db, versions: Default::default(), related: Default::default(), extra_candidates: Default::default(), candidate_changes: Default::default() })
+        Ok(Self { db, versions: Default::default(), related: Default::default(), extra_candidates: Default::default(), candidate_changes: Default::default(), copies: Default::default() })
     }
 
     /// The file it is in. `None` in memory.
@@ -351,7 +353,7 @@ impl Library {
         query::register(&db)?;
         schema::apply_pragmas(&db)?;
         schema::migrate(&db)?;
-        Ok(Self { db, versions: Default::default(), related: Default::default(), extra_candidates: Default::default(), candidate_changes: Default::default() })
+        Ok(Self { db, versions: Default::default(), related: Default::default(), extra_candidates: Default::default(), candidate_changes: Default::default(), copies: Default::default() })
     }
 
     /// Lets the planner see the library it actually has.

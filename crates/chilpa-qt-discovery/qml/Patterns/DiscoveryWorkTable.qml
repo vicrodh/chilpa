@@ -16,6 +16,7 @@ Item {
     property var dataSource: null
     property bool recordings: false
     property var workSelection: ({})
+    property var excludedSources: []
     // {date, instrumentation}: whether the result has any value for them.
     property var columns: ({})
     // The page whose margin holds the scrollbar: hover reaches it there.
@@ -27,8 +28,8 @@ Item {
     readonly property real countWidth: counts ? Metrics.discoveryTableCountWidth + Metrics.gap12 : 0
     readonly property real factWidth: Metrics.discoveryTableCountWidth * 1.5 + Metrics.gap12 // derived: a word such as "Renaissance" beside a count column
     readonly property var factKeys: recordings ? [] : [columns.date ? "date" : "", "period", "form", columns.instrumentation ? "instrumentation" : ""].filter(Boolean)
-    readonly property bool facts: counts && width >= Metrics.discoveryTableCountsMin + factKeys.length * factWidth
-    readonly property int countColumns: recordings ? 2 : 1
+    readonly property bool facts: counts && width >= Metrics.discoveryTableCountsMin + countWidth + factKeys.length * factWidth
+    readonly property int countColumns: recordings ? 3 : 2
     readonly property real inset: Metrics.gap12
     readonly property real coverSize: Metrics.rowRich - Metrics.gap12
     readonly property real arrowWidth: Metrics.iconSm + inset * 2 // derived: icon and two insets
@@ -38,9 +39,9 @@ Item {
     // The columns after the name.
     function cell(key, title, wide) { return {key:key, title:title, wide:wide, count:wide === countWidth} }
     readonly property var cells: !counts ? [] : recordings
-        ? [cell("credit", I18n.tr("Performer", I18n.rev), creditWidth), cell("parts", I18n.tr("Parts", I18n.rev), countWidth), cell("length", I18n.tr("Duration", I18n.rev), countWidth)]
+        ? [cell("credit", I18n.tr("Performer", I18n.rev), creditWidth), cell("parts", I18n.tr("Parts", I18n.rev), countWidth), cell("length", I18n.tr("Duration", I18n.rev), countWidth), cell("sources", I18n.tr("Source", I18n.rev), countWidth)]
         : [cell("credit", I18n.tr("Composer", I18n.rev), creditWidth)].concat(facts ? factKeys.map(key => cell(key, factTitle(key), factWidth)) : [])
-            .concat([cell("recordings", I18n.tr("Recordings", I18n.rev), countWidth)])
+            .concat([cell("recordings", I18n.tr("Recordings", I18n.rev), countWidth), cell("sources", I18n.tr("Source", I18n.rev), countWidth)])
     signal activated(var entry)
     signal queueRequested(string key, string action, string label)
     function factTitle(key) {
@@ -59,7 +60,8 @@ Item {
     }
     function requestVisible() {
         if (!visible || !dataSource || total === 0) return
-        dataSource.seek(Math.max(0, Math.floor(rows.contentY / Metrics.rowRich)), Math.ceil((rows.contentY + rows.height) / Metrics.rowRich) + 1)
+        // A screen more on each side: rows are there before they come in.
+        dataSource.seek(Math.max(0, Math.floor((rows.contentY - rows.height) / Metrics.rowRich)), Math.ceil((rows.contentY + rows.height * 2) / Metrics.rowRich) + 1)
     }
     onTotalChanged: Qt.callLater(requestVisible)
     onVisibleChanged: if (visible) Qt.callLater(requestVisible)
@@ -112,7 +114,8 @@ Item {
             readonly property string credit: table.recordings ? modelData.artist || ""
                 : composers.join(" · ") || I18n.tr("Composer not tagged", I18n.rev)
             readonly property string length: table.duration(modelData.duration)
-            readonly property string sources: table.recordings ? modelData.source || "" : (modelData.sources || []).join(", ")
+            readonly property var sourceList: modelData.sources || []
+            readonly property string sources: sourceList.map(source => source.label).join(", ")
             readonly property string quantity: table.recordings
                 ? I18n.trCount("{} part", "{} parts", modelData.tracks || 0, I18n.rev)
                 : I18n.trCount("{} recording", "{} recordings", modelData.recordings || 0, I18n.rev)
@@ -120,11 +123,12 @@ Item {
             // Facts not shown in a column of their own go to the details line.
             readonly property string folded: table.recordings || table.facts ? ""
                 : ["date", "period", "form", "instrumentation"].map(key => (modelData[key] || {}).label || "").filter(Boolean).join(" · ")
-            readonly property bool inViewport: table.visible && row.y + row.height > rows.contentY && row.y < rows.contentY + rows.height
+            // The rows made ahead of the view draw their covers before they come in.
+            readonly property bool inViewport: table.visible && row.y + row.height > rows.contentY - rows.cacheBuffer && row.y < rows.contentY + rows.height + rows.cacheBuffer
             readonly property string title: modelData.name || (!group ? "" : modelData.group === "album" ? I18n.tr("No album tracks", I18n.rev) : modelData.group === "form" ? I18n.tr("Form not known", I18n.rev) : I18n.tr("Composer not tagged", I18n.rev))
             readonly property string groupDetails: group ? [modelData.detail || "", I18n.trCount("{} composition", "{} compositions", modelData.count || 0, I18n.rev)].filter(Boolean).join(" · ") : ""
             function value(key) {
-                return key === "parts" ? String(modelData.tracks || 0) : key === "length" ? length
+                return key === "sources" ? "" : key === "parts" ? String(modelData.tracks || 0) : key === "length" ? length
                     : key === "recordings" ? String(modelData.recordings || 0) : (modelData[key] || {}).label || ""
             }
             objectName: (group ? "discoveryGroup:" : "discoveryEntry:") + (modelData.name || "")
@@ -174,7 +178,7 @@ Item {
                             objectName: "discoveryWorkDetails"
                             width: parent.width
                             visible: text !== ""
-                            text: row.group ? row.groupDetails : [table.counts ? "" : row.credit, row.releaseYear, row.folded, row.sources,
+                            text: row.group ? row.groupDetails : [table.counts ? "" : row.credit, row.releaseYear, row.folded, table.counts ? "" : row.sources,
                                 !table.counts || !table.recordings ? row.length : "",
                                 table.counts ? "" : row.quantity].filter(Boolean).join(" · ")
                             textFormat: Text.PlainText; elide: Text.ElideRight
@@ -206,6 +210,25 @@ Item {
                             if (composerLinks) table.activated({kind: "composer", name: row.composers[Number(link)] || ""})
                             else if (roleLinks) { const chosen = row.structuredCredits[Number(link)]; if (chosen) table.activated(chosen) }
                         }
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: Metrics.gap4
+                            Repeater {
+                                model: modelData.key === "sources" ? row.sourceList.slice(0, row.sourceList.length > 4 ? 3 : 4) : []
+                                SourceIcon {
+                                    required property var modelData
+                                    objectName: "discoveryWorkSource"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    sourceInfo: modelData
+                                }
+                            }
+                            Text {
+                                visible: modelData.key === "sources" && row.sourceList.length > 4
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "+" + (row.sourceList.length - 3)
+                                font.pointSize: Type.meta; color: Theme.color.textSecondary
+                            }
+                        }
                         HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
                         // A recording's performers, all of them when the line is cut short.
                         CutNamesTip {
@@ -230,6 +253,7 @@ Item {
     WorkContextMenu {
         id: contextMenu
         objectName: "workContextMenu"
+        excludedSources: table.excludedSources
         onOpenRequested: entry => table.activated(entry)
         onQueueRequested: (key, action, label) => table.queueRequested(key, action, label)
     }

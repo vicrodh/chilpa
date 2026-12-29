@@ -1,6 +1,6 @@
 //! Who conducts, plays and sings the library's classical works, for the
 //! page of performers and the lists it opens. Read-only.
-use super::{compositions::works, Library};
+use super::Library;
 use rusqlite::params;
 
 /// The tracks that credit the person at `name`, a parameter, as conductor,
@@ -38,6 +38,10 @@ impl<'a> From<&'a str> for Beside<'a> {
     fn from(name: &'a str) -> Self { Beside::Group(name) }
 }
 
+impl Default for Beside<'_> {
+    fn default() -> Self { Beside::Group("") }
+}
+
 impl Beside<'_> {
     pub fn is_empty(self) -> bool { matches!(self, Beside::Group(name) if name.trim().is_empty()) }
 
@@ -61,7 +65,7 @@ impl Library {
             FROM identified i JOIN track_credits c ON c.track_id = i.id
             WHERE ?1 = ?2 AND i.work_key IN (SELECT work_key FROM kinds) AND c.role IN (SELECT value FROM json_each(?4))
                 AND (c.role <> 'performer' OR c.role_detail IN (SELECT value FROM json_each(?5))){}",
-            works(shown), shown.name("c.name"));
+            self.works_in(Default::default())?, shown.name("c.name"));
         let list = |names: &[String]| serde_json::to_string(names).unwrap_or_else(|_| "[]".into());
         let mut statement = self.db.prepare(&sql)?;
         let rows = statement.query_map(params!["", "", list(classical), serde_json::to_string(roles).unwrap_or_default(), list(details)], |row| Ok(Credit {

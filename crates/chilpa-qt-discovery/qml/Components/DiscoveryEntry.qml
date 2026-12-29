@@ -11,6 +11,8 @@ Button {
     id: card
     property var entry: ({})
     property string detail: ""
+    // A line of its own above the detail: a composer's years and period.
+    property string about: ""
     property bool activeImages: true
     signal openAlbum(int album)
     // A right click, or the menu key, on a composer or a genre: where its menu opens.
@@ -29,7 +31,7 @@ Button {
     padding: genre || personCard ? 0 : Metrics.gap16
     hoverEnabled: true
     Accessible.name: entry.name || ""
-    Accessible.description: detail
+    Accessible.description: [about, detail].filter(Boolean).join(" · ")
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
     Keys.onMenuPressed: if (personCard || genre) menuRequested(width / 2, height / 2) // derived: the card's centre
@@ -43,7 +45,7 @@ Button {
     contentItem: Item {
         Loader {
             id: portrait
-            width: Math.min(parent.width - Metrics.gap24, parent.height - Metrics.cardTextHeight - Metrics.cardTextGap)
+            width: Math.min(parent.width - Metrics.gap24, parent.height - Metrics.cardTextHeight - Metrics.cardTextGap - (card.composer ? Metrics.gap20 : 0))
             height: width; anchors.top: parent.top; anchors.topMargin: Metrics.gap12; anchors.horizontalCenter: parent.horizontalCenter
             active: card.genre || card.personCard
             visible: active
@@ -94,7 +96,8 @@ Button {
             anchors.topMargin: Metrics.cardTextGap; anchors.margins: Metrics.gap8
             visible: card.genre || card.personCard; spacing: Metrics.gap4
             Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: card.entry.name || ""; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.body; font.weight: Type.semibold; color: Theme.color.textPrimary }
-            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: card.detail; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.meta; color: Theme.color.textSecondary }
+            Text { objectName: "discoveryEntryAbout"; visible: text !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: card.about; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.meta; color: Theme.color.textSecondary }
+            Text { objectName: "discoveryEntryDetail"; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: card.detail; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.meta; color: Theme.color.textSecondary }
         }
         Icon {
             id: icon

@@ -9,6 +9,7 @@ MenuCascade {
     id: menu
     property string selectionKey: ""
     property string entryLabel: ""
+    property var excludedSources: []
     signal openRequested(var entry)
     signal queueRequested(string key, string action, string label)
 
@@ -28,6 +29,7 @@ MenuCascade {
             : {kind: "work", name: entry.name || "", work: entry.work || "", composers: entry.composers || []}
         // Under an album, a work is that album's recording of it.
         if (target.kind === "work" && !target.recording && entry.recording) Object.assign(target, {recording: entry.recording, recordingTitle: entry.recordingTitle || "", album: entry.album || 0})
+        if (!target.recording && excludedSources.length > 0) target.excluded_sources = excludedSources
         selectionKey = JSON.stringify(target)
         entryLabel = entry.name || ""
         title = entryLabel

@@ -2,7 +2,7 @@
 //! composers; an unattributed title stays within its record. A track without
 //! a work tag joins a work only when its title prints one before a part
 //! marker ("Work: I. Part") and it has a composer; no composer is inferred.
-use super::{performers::Beside, Library};
+use super::{performers::Beside, work_copies::WorkScope, Library};
 use rusqlite::{params, Connection, functions::FunctionFlags};
 use serde_json::{json, Value};
 
@@ -188,11 +188,11 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
 }
 
 // Display credits stay separate from the normalized comparison key. Unknown
-// authors cannot make unrelated records share an identity. `works` puts the
+// authors cannot make unrelated records share an identity. `works_in` puts the
 // blacklist's condition where `/* shown */` stands, or nothing. The first two
 // steps are materialized: SQLite would otherwise read a track's composers and
 // work out its title again for every expression that names them.
-const WORKS: &str = "WITH classical_tracks(track_id) AS (
+pub(super) const WORKS: &str = "WITH classical_tracks(track_id) AS (
     SELECT DISTINCT tg.track_id FROM track_genres tg
     JOIN genres g ON g.id = tg.genre_id
     WHERE g.name IN (SELECT value FROM json_each(?3))
@@ -241,11 +241,6 @@ const WORKS: &str = "WITH classical_tracks(track_id) AS (
     SELECT *, chilpa_work_key(title, composers, coalesce(album_id, -id)) AS work_key
     FROM credited WHERE title <> ''
 ) ";
-
-/// `WORKS` with the blacklist's condition where `/* shown */` stands.
-pub(super) fn works(shown: super::blacklist::Shown) -> String {
-    WORKS.replacen("/* shown */", &shown.track("t"), 1)
-}
 
 // A local album holds one recording per run of parts: the part ordinal
 // starting again at 1 after a higher one opens the next. This is the rule
@@ -319,11 +314,7 @@ fn composition(row: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
 impl Library {
     /// A header count does not materialize or sort a page of work cards.
     pub fn composition_count(&self, composer: &str, text: &str) -> rusqlite::Result<usize> {
-        self.composition_count_shown(self.blacklist_shown()?, composer, text)
-    }
-
-    fn composition_count_shown(&self, shown: super::blacklist::Shown, composer: &str, text: &str) -> rusqlite::Result<usize> {
-        self.db.query_row(&format!("{} SELECT count(DISTINCT work_key) FROM identified{CONDITION}", works(shown)),
+        self.db.query_row(&format!("{} SELECT count(DISTINCT work_key) FROM identified{CONDITION}", self.works_in(WorkScope::default())?),
             params![composer, text.trim(), "[]"], |row| row.get::<_, i64>(0).map(|total| total as usize))
     }
 
@@ -331,10 +322,9 @@ impl Library {
     /// SQLite owns grouping temporaries; only the requested page crosses here.
     pub fn compositions(&self, composer: &str, text: &str, page: usize) -> rusqlite::Result<(Vec<Composition>, usize)> {
         let condition = CONDITION;
-        let shown = self.blacklist_shown()?;
-        let total = self.composition_count_shown(shown, composer, text)?;
+        let total = self.composition_count(composer, text)?;
         let sql = format!("{}{RUNS} {SUMMARY}{condition}
-            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER, work_key LIMIT ?4 OFFSET ?5", works(shown));
+            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER, work_key LIMIT ?4 OFFSET ?5", self.works_in(WorkScope::default())?);
         let mut statement = self.db.prepare(&sql)?;
         let rows = statement.query_map(params![composer, text.trim(), "[]", PAGE_SIZE as i64, page.saturating_mul(PAGE_SIZE).min(i64::MAX as usize) as i64], composition)?.collect::<rusqlite::Result<Vec<_>>>()?;
         Ok((rows, total))
@@ -348,7 +338,7 @@ impl Library {
 
     /// `classical` names the genres whose tracks mark a work as classical.
     pub fn visit_compositions_ordered(&self, composer: &str, text: &str, descending: bool, classical: &[String], mut visit: impl FnMut(Composition)) -> rusqlite::Result<()> {
-        self.visit_compositions_filtered(composer, "", "".into(), text, descending, classical, false, &mut visit)
+        self.visit_compositions_filtered(WorkScope::default(), composer, "", "".into(), text, descending, classical, false, &mut visit)
     }
 
     /// Stream ordered works filtered by composer, conductor, ensemble, and text,
@@ -356,6 +346,7 @@ impl Library {
     #[allow(clippy::too_many_arguments)]
     pub fn visit_compositions_filtered(
         &self,
+        scope: WorkScope<'_>,
         composer: &str,
         conductor: &str,
         ensemble: Beside<'_>,
@@ -375,7 +366,7 @@ impl Library {
         let summary = if places { SUMMARY.replacen("'[]'", PLACES, 1) } else { SUMMARY.to_string() };
         let sql = format!("{}{RUNS} {summary}{CONDITION}{role_filter}
             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER {direction}, work_key {direction}",
-            works(self.blacklist_shown()?));
+            self.works_in(scope)?);
         let mut statement = self.db.prepare(&sql)?;
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
         if role_filter.is_empty() {
@@ -416,11 +407,11 @@ impl Library {
     /// Every part of the selected work, with `classical` genres evaluated for
     /// title-parsed works.
     pub fn composition_parts_in_genres(&self, key: &str, classical: &[String]) -> rusqlite::Result<Vec<CompositionPart>> {
-        self.composition_parts_filtered(key, classical, "", "")
+        self.composition_parts_filtered(WorkScope::default(), key, classical, "", "")
     }
 
     /// Every part of the selected work, optionally filtered by conductor or ensemble key.
-    pub fn composition_parts_filtered(&self, key: &str, classical: &[String], conductor: &str, ensemble: &str) -> rusqlite::Result<Vec<CompositionPart>> {
+    pub fn composition_parts_filtered(&self, scope: WorkScope<'_>, key: &str, classical: &[String], conductor: &str, ensemble: &str) -> rusqlite::Result<Vec<CompositionPart>> {
         let sql = format!(
             "{} SELECT t.id, coalesce(t.album_id, 0), coalesce(nullif(a.title, ''), t.title),
                 t.artist, coalesce(a.album_artist, ''), t.title, coalesce(t.release_disc, t.disc_number, 0),
@@ -433,7 +424,7 @@ impl Library {
                AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))
              ORDER BY a.year, a.title_key, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id",
-            works(self.blacklist_shown()?)
+            self.works_in(scope)?
         );
         let mut statement = self.db.prepare(&sql)?;
         let work_id = canonical_work_key(key);
@@ -495,18 +486,18 @@ impl Library {
         if conductor.trim().is_empty() && ensemble.trim().is_empty() {
             return self.compositions(composer, text, page);
         }
-        let shown = self.blacklist_shown()?;
+        let works = self.works_in(WorkScope::default())?;
         let role_filter = " AND (?4 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = id AND tc.role = 'conductor' AND tc.entity_key = chilpa_fold(?4)))
             AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))";
         let total: usize = self.db.query_row(
-            &format!("{} SELECT count(DISTINCT work_key) FROM identified{CONDITION}{role_filter}", works(shown)),
+            &format!("{} SELECT count(DISTINCT work_key) FROM identified{CONDITION}{role_filter}", works),
             params![composer, text.trim(), "[]", conductor.trim(), ensemble.trim()],
             |row| row.get::<_, i64>(0).map(|n| n as usize),
         )?;
         let sql = format!(
             "{}{RUNS} {SUMMARY}{CONDITION}{role_filter}
              GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER, work_key LIMIT ?6 OFFSET ?7",
-            works(shown)
+            works
         );
         let mut statement = self.db.prepare(&sql)?;
         let rows = statement
@@ -617,7 +608,7 @@ impl Library {
              WHERE t.id IN (SELECT value FROM json_each(?1))
              ORDER BY a.year, a.title_key, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id",
-            works(self.blacklist_shown()?)
+            self.works_in(WorkScope::default())?
         );
         let mut statement = self.db.prepare(&sql)?;
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
@@ -723,10 +714,12 @@ mod tests {
 
     #[test]
     fn the_blacklist_has_one_place_in_the_works() {
-        use crate::store::blacklist::Shown;
         assert_eq!(WORKS.matches("/* shown */").count(), 1);
-        assert_eq!(works(Shown::default()), WORKS.replacen("/* shown */", "", 1), "nothing hidden, nothing added");
-        assert!(works(Shown { tracks: true, ..Shown::default() }).contains("s.enabled = 1 AND t.id NOT IN (SELECT track_id FROM blacklist_hidden_tracks) AND (trim("));
+        let lib = library();
+        let works = || lib.works_in(WorkScope::default()).unwrap();
+        assert_eq!(works(), WORKS.replacen("/* shown */", "", 1), "nothing hidden, nothing added");
+        lib.db.execute("INSERT INTO blacklist_hidden_tracks(track_id) VALUES (1)", []).unwrap();
+        assert!(works().contains("s.enabled = 1 AND t.id NOT IN (SELECT track_id FROM blacklist_hidden_tracks) AND (trim("));
     }
 
     #[test]
@@ -919,7 +912,7 @@ mod tests {
         assert_eq!(works[0].catalogue_number.as_deref(), Some("K. 492"));
         assert!(works[0].has_sections);
 
-        let parts = lib.composition_parts_filtered(&works[0].key, &[], "Sir Georg Solti", "").unwrap();
+        let parts = lib.composition_parts_filtered(WorkScope::default(), &works[0].key, &[], "Sir Georg Solti", "").unwrap();
         assert_eq!(parts.len(), 1);
         assert_eq!(parts[0].section_title.as_deref(), Some("Act I"));
         assert_eq!(parts[0].part_title.as_deref(), Some("No. 1 Duettino"));
@@ -1014,7 +1007,7 @@ mod tests {
         let lib = library();
         lib.db.execute_batch("INSERT INTO track_credits(track_id, role, name, entity_key, source, ordering) VALUES (2,'conductor','Baton','baton','tag',0);").unwrap();
         let mut seen = Vec::new();
-        lib.visit_compositions_filtered("", "Baton", "".into(), "", false, &[], false, |work| seen.push((work.tracks, work.recordings))).unwrap();
+        lib.visit_compositions_filtered(WorkScope::default(), "", "Baton", "".into(), "", false, &[], false, |work| seen.push((work.tracks, work.recordings))).unwrap();
         assert_eq!(seen, [(1, 1)]);
         let (works, _) = lib.compositions_filtered("", "Baton", "", "", 0).unwrap();
         assert_eq!(works[0].recordings, 1);

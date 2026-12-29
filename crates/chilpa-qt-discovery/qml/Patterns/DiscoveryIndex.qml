@@ -18,7 +18,8 @@ Item {
     property Item scrollbarOverlay: null
     readonly property bool portraits: kind === "composers" || kind === "genres" || kind === "conductors" || kind === "ensembles" || kind === "soloists"
     readonly property int entryWidth: portraits ? Metrics.sceneCardWidth : Metrics.discoveryEntryWidth
-    readonly property int entryHeight: portraits ? Metrics.sceneCardHeight : Metrics.discoveryEntryHeight
+    // A composer has a line for who they were and one for what there is.
+    readonly property int entryHeight: kind === "composers" ? Metrics.sceneCardHeight + Metrics.gap20 : portraits ? Metrics.sceneCardHeight : Metrics.discoveryEntryHeight
     readonly property alias scrollView: grid
     signal activated(var entry)
     function decoded(row) { try { return JSON.parse(row || "{}") } catch (_) { return {} } }
@@ -38,7 +39,6 @@ Item {
             return [entry.artist || "", entry.source || "", I18n.trCount("{} part", "{} parts", entry.tracks || 0, I18n.rev), seconds > 0 ? duration : ""].filter(Boolean).join(" · ")
         }
         if (entry.kind === "work") return (entry.composers || []).join(" · ") || I18n.tr("Composer not tagged", I18n.rev)
-        if (entry.kind === "composer" && entry.years) return [entry.years, entry.period].filter(Boolean).join(" · ")
         if (entry.kind === "conductor" || entry.kind === "soloist") return [
             (entry.works || 0) > 0 ? I18n.trCount("{} work", "{} works", entry.works, I18n.rev) : "",
             I18n.trCount("{} album", "{} albums", entry.albums || 0, I18n.rev)
@@ -55,6 +55,7 @@ Item {
         }
         return I18n.trCount("{} album", "{} albums", entry.albums || 0, I18n.rev)
     }
+    function about(entry) { return entry.kind === "composer" ? [entry.years, entry.period].filter(Boolean).join(" · ") : "" }
     GridView {
         id: grid
         objectName: "discoveryEntries"
@@ -81,7 +82,7 @@ Item {
                 objectName: "discoveryEntry:" + (cell.modelData.name || "")
                 width: parent.width - Metrics.gap12; height: parentView.entryHeight
                 activeImages: grid.visible && cell.y + cell.height > grid.contentY && cell.y < grid.contentY + grid.height
-                entry: modelData; detail: parentView.detail(modelData)
+                entry: modelData; about: parentView.about(modelData); detail: parentView.detail(modelData)
                 enabled: !!modelData.kind
                 onClicked: parentView.activated(modelData)
                 onMenuRequested: (x, y) => {

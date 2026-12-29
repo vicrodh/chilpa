@@ -744,8 +744,8 @@ TestCase {
         const page = createTemporaryObject(maker, this, {width:560,mode:"compositions",routeKey:JSON.stringify({
             kind:"work",name:"Suite",work:"work:3",composers:["Writer"]})})
         findChild(page, "discoveryModel").document = JSON.stringify({total:2,items:[
-            {kind:"recording",name:"First record",artist:"Quartet",recording:"first",source:"Fixture",year:1987,tracks:3,duration:125000,album:-7},
-            {kind:"recording",name:"Second record",artist:"Pianist",recording:"second",source:"Local",tracks:2,duration:4000000,album:3}
+            {kind:"recording",name:"First record",artist:"Quartet",recording:"first",source:"Fixture",sources:[{label:"Fixture",icon:"",local:false}],year:1987,tracks:3,duration:125000,album:-7},
+            {kind:"recording",name:"Second record",artist:"Pianist",recording:"second",source:"Local",sources:[{label:"Local",icon:"",local:true}],tracks:2,duration:4000000,album:3}
         ]})
         const view = findChild(page, "discoveryEntries")
         tryVerify(() => !!view.itemAtIndex(1))
@@ -756,7 +756,8 @@ TestCase {
         verify(findChild(first, "discoveryWorkArt"))
         compare(findChild(second, "discoveryWorkDetails").text, "Pianist · Local · 1:06:40 · 2 parts")
         page.width = 1100
-        tryCompare(findChild(first, "discoveryWorkDetails"), "text", "1987 · Fixture")
+        tryCompare(findChild(first, "discoveryWorkDetails"), "text", "1987")
+        compare(findChild(first, "discoveryWorkSource").sourceInfo.label, "Fixture")
         first.forceActiveFocus()
         keyClick(Qt.Key_Return)
         const selected = JSON.parse(Navigation.went[1])
@@ -888,7 +889,10 @@ TestCase {
         const view = findChild(page, "discoveryEntries")
         tryVerify(() => !!findChild(view, "discoveryEntry:Composer"))
         const card = findChild(view, "discoveryEntry:Composer")
-        compare(card.detail, "1685–1750 · Baroque")
+        const about = findChild(card, "discoveryEntryAbout"), albums = findChild(card, "discoveryEntryDetail")
+        compare([about.text, albums.text], ["1685–1750 · Baroque", "3 albums"])
+        verify(albums.visible && about.mapToItem(card, 0, about.height).y <= albums.mapToItem(card, 0, 0).y)
+        verify(albums.mapToItem(card, 0, albums.height).y <= card.height, "both lines stay on the card")
         mouseClick(card, card.width / 2, card.height / 2, Qt.RightButton)
         tryVerify(() => findChild(page, "composerPictureMenu")?.opened === true)
         compare(Navigation.went.length, 0, "a right click does not open the composer")

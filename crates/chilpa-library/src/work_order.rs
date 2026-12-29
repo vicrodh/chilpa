@@ -7,12 +7,6 @@ use crate::store::compositions::Composition;
 use std::cmp::{Ordering, Reverse};
 use std::collections::HashMap;
 
-/// Whether `order` is the one works already stream in, up or down.
-pub fn by_name(order: &str) -> bool { !matches!(base(order), "composer" | "recordings" | "catalogue") }
-
-/// Whether every work is needed before the first row is known.
-pub fn whole(order: &str, group: &str) -> bool { !by_name(order) || matches!(group, "composer" | "album" | "form") }
-
 fn base(order: &str) -> &str { order.strip_suffix("-desc").or_else(|| order.strip_suffix("-asc")).unwrap_or(order) }
 
 fn authors(work: &Composition) -> String {
@@ -191,8 +185,6 @@ mod tests {
         assert_eq!(ordered("composer-desc"), "3 Dances,Ave,Pair,4 Duets,Loose", "a work without a composer stays last");
         assert_eq!(ordered("recordings"), "4 Duets,Ave,Loose,3 Dances,Pair");
         assert_eq!(ordered("recordings-asc"), "3 Dances,Pair,Loose,4 Duets,Ave");
-        assert!(by_name("name-desc") && by_name("") && by_name("albums") && !by_name("composer-desc") && !by_name("recordings-asc"));
-        assert!(whole("catalogue", "") && whole("name", "form") && whole("album", "album") && !whole("name-desc", ""));
     }
 
     const BACH: &str = "Johann Sebastian Bach";

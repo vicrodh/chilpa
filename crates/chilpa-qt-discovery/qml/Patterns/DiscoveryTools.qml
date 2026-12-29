@@ -25,6 +25,10 @@ ScreenHead {
     property bool detail: false
     property var sources: []
     property var excludedSources: []
+    // What compositions can be narrowed by, and the periods and forms chosen.
+    property var filters: ({})
+    property var periods: []
+    property var forms: []
     // Composers, compositions and performers of the classical tradition only,
     // as Roon opens them; the other choice shows every one.
     property bool classical: true
@@ -51,8 +55,14 @@ ScreenHead {
     readonly property string ownOrder: grouping === "album" ? "album" : compositions && (composer || grouping !== "") ? "catalogue" : "name"
     // The order in use: one chosen on another tab or grouping may not exist on this one.
     readonly property string sorting: orders.some(choice => choice.value === order.replace(/-(asc|desc)$/, "")) ? order : ownOrder
+    // What was chosen when the page was left.
+    function recall(state) {
+        text = state.text || ""; order = state.order || ""; scope = state.scope || "all"
+        periods = state.periods || []; forms = state.forms || []
+    }
+    readonly property bool narrowed: workFilters.visible && workFilters.narrowed
     // What an empty listing says, for the search, the switch and the mode.
-    readonly property string emptyText: text !== "" ? I18n.tr("No matches. Try another search.", I18n.rev)
+    readonly property string emptyText: narrowed ? I18n.tr("No results found", I18n.rev) : text !== "" ? I18n.tr("No matches. Try another search.", I18n.rev)
         : mode === "genres" ? I18n.tr("No genres with albums in this selection", I18n.rev)
         : mode === "labels" ? I18n.tr("No labels with albums in this selection", I18n.rev)
         : classicalChoice && classical && performers ? I18n.tr("Nobody is credited on a classical work here yet. Choose All to see every credit.", I18n.rev)
@@ -112,6 +122,15 @@ ScreenHead {
             {value:"library",text:I18n.tr("In my library", I18n.rev)},
             {value:"tags",text:I18n.tr("My genre tags", I18n.rev)}]
         onPicked: value => { tools.scope = value; tools.queryChanged() }
+    }
+    WorkFilters {
+        id: workFilters
+        objectName: "workFilters"
+        anchors.verticalCenter: parent.verticalCenter
+        visible: tools.listing && !tools.recording && (tools.compositions || tools.mode === "compositions" && tools.work)
+        offered: tools.filters; excluded: tools.excludedSources; periods: tools.periods; forms: tools.forms
+        onSourcesChosen: excluded => tools.sourcesChosen(excluded)
+        onChosen: (periods, forms) => { tools.periods = periods; tools.forms = forms; tools.queryChanged() }
     }
     GenreSources {
         anchors.verticalCenter: parent.verticalCenter

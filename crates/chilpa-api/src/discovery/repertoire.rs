@@ -1,5 +1,5 @@
 //! The pages of periods, performers and instruments, from what this reader has.
-use super::works::Columns;
+use super::works::Asked;
 use crate::{library_sources::SourceIndex, Reader};
 use chilpa_repertoire::{instruments, performers, periods};
 use serde_json::{json, Value};
@@ -23,7 +23,7 @@ impl Reader {
     pub(crate) fn instruments_page(&self, only: &str, index: &SourceIndex) -> Result<Value, String> {
         let (genres, classical) = self.classical_using(index);
         self.read_ahead_classical_records(index, &classical);
-        let (found, _) = self.compositions_ordered_using("", "", "", "", 0..usize::MAX, index, false, &genres, &classical, false, false, &mut Columns::default())?;
+        let found = self.compositions_ordered_using(&Asked::default(), &self.copies_using(index, &[])?, index, &genres, &classical)?;
         let works: Vec<_> = found.into_iter().filter(|(work, of_genre)| classical.work(&work.composers, *of_genre)).map(|(work, _)| instruments::Work {
             key: work.key, title: work.title, composers: work.composers, instrumentation: work.instrumentation, recordings: work.recordings,
         }).collect();

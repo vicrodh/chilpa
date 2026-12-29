@@ -156,4 +156,74 @@ TestCase {
         mouseClick(head, 80, head.height / 2)
         compare([Navigation.page, Navigation.selectedId], ["album", -12])
     }
+    readonly property var offered: ({
+        sources: [{key: "local:default", label: "Local"}, {key: "server:x", label: "Attic"}],
+        periods: [{value: "baroque", label: "Baroque", count: 3}, {value: "romantic", label: "Romantic", count: 2}],
+        forms: [{value: "suite", label: "Suite", count: 1}, {value: "sonata", label: "Sonata", count: 4}]})
+    function test_works_are_narrowed_by_source_period_and_form() {
+        const list = open({mode: "compositions"})
+        const button = findChild(list.page, "workFilters")
+        verify(button.visible)
+        list.model.document = JSON.stringify({items: [{kind: "work", name: "Suite", work: "s", composers: ["Someone"], recordings: 1,
+            sources: [{label: "Local", icon: "", local: true}, {label: "Attic", icon: "", local: false}]}], total: 1, works: 1, filters: offered})
+        tryVerify(() => !list.page.queryPending)
+        compare(button.narrowed, false)
+        button.clicked()
+        const panel = findChild(list.page, "workFiltersPanel")
+        tryVerify(() => panel.opened)
+        const chip = value => findChild(panel.contentItem, "workFilter:" + value)
+        compare(chip("baroque").text, "Baroque · 3")
+        verify(chip("local:default").active && !chip("baroque").active)
+        chip("baroque").clicked()
+        tryVerify(() => (asked(list.model).periods || []).join() === "baroque")
+        // The choices stay on screen while the answer is on its way.
+        list.model.document = "{}"
+        verify(chip("romantic"))
+        chip("suite").clicked()
+        chip("local:default").clicked()
+        tryVerify(() => (asked(list.model).excluded_sources || []).join() === "local:default")
+        compare([asked(list.model).periods, asked(list.model).forms], [["baroque"], ["suite"]])
+        verify(button.narrowed)
+        // A work opens on the same sources.
+        list.page.open({kind: "work", name: "Suite", work: "s", composers: ["Someone"]})
+        compare(JSON.parse(Navigation.went[1]).excluded_sources, ["local:default"])
+        list.page.destroy(); wait(1)
+        const again = open({mode: "compositions"})
+        compare([asked(again.model).periods, asked(again.model).forms, asked(again.model).excluded_sources], [["baroque"], ["suite"], ["local:default"]])
+        findChild(findChild(again.page, "workFiltersPanel").contentItem, "workFiltersReset").clicked()
+        tryVerify(() => asked(again.model).excluded_sources.length === 0 && asked(again.model).periods.length === 0)
+    }
+    function test_nothing_left_by_the_filters_says_so() {
+        const list = open({mode: "compositions"})
+        const button = findChild(list.page, "workFilters")
+        button.chosen(["medieval"], [])
+        tryVerify(() => (asked(list.model).periods || []).length === 1)
+        list.model.document = JSON.stringify({items: [], total: 0, works: 0, filters: offered})
+        tryVerify(() => !list.page.queryPending)
+        compare(findChild(list.page, "workFilters").narrowed, true)
+    }
+    function test_a_work_shows_each_source_that_has_it() {
+        const list = open({mode: "compositions"})
+        const sources = Array.from({length: 6}, (_, at) => ({label: "Source " + at, icon: "", local: at === 0}))
+        list.model.document = JSON.stringify({total: 2, works: 2, items: [
+            {kind: "work", name: "Two", work: "t", composers: ["Someone"], recordings: 1, sources: sources.slice(0, 2)},
+            {kind: "work", name: "Six", work: "x", composers: ["Someone"], recordings: 1, sources: sources}]})
+        tryVerify(() => !list.page.waiting)
+        waitForRendering(list.page)
+        const icons = name => {
+            const found = [], walk = item => { if (item.objectName === "discoveryWorkSource") found.push(item.sourceInfo.label); for (const child of item.children) walk(child) }
+            walk(findChild(list.page, "discoveryEntry:" + name)); return found
+        }
+        compare(icons("Two"), ["Source 0", "Source 1"])
+        compare(icons("Six"), ["Source 0", "Source 1", "Source 2"])
+    }
+    function test_rows_are_asked_for_before_they_come_in() {
+        const list = open({mode: "compositions"})
+        list.model.document = JSON.stringify({total: 400, works: 400, items: [{kind: "work", name: "A", work: "a", composers: [], recordings: 1}]})
+        tryVerify(() => !list.page.waiting)
+        const view = findChild(list.page, "discoveryEntries")
+        view.contentY = 100 * 56
+        const screen = Math.ceil(view.height / 56)
+        tryVerify(() => { const last = list.model.seeks[list.model.seeks.length - 1]; return last && last.first <= 100 - screen + 1 && last.last >= 100 + 2 * screen - 1 })
+    }
 }

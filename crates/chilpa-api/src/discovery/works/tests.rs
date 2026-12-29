@@ -17,6 +17,11 @@ fn source(id: i64, number: i64) -> SourceItem {
         number:Some(number), disc:Some(1), duration_ms:1000, year:Some(2007), saved_album:true, playable:true, ..Default::default() }
 }
 
+fn listed(reader: &Reader, composer: &str, page: usize, order: &str, group: &str, index: &SourceIndex) -> Value {
+    let options = Options { order: order.into(), group: group.into(), ..Default::default() };
+    reader.compositions_page_filtered(&Asked { composer, by_album: group == "album", ..Default::default() }, page, &options, index, None)
+}
+
 #[test]
 fn source_works_merge_with_sql_tags_without_discarding_their_interpretations() {
     let reader = reader();
@@ -49,6 +54,8 @@ fn absent_composers_never_merge_across_source_and_library_identity_spaces() {
     reader.lib.connection().execute("DELETE FROM track_composers", []).unwrap();
     let mut a = source(-1,1); a.composers.clear(); a.album = -1;
     let mut b = a.clone(); b.track = -2; b.plugin = "other".into();
+    // Another record, not the other source's copy of it.
+    (b.album, b.album_title) = (-2, "Another interpretation".into());
     let index = SourceIndex::new(vec![a,b], vec![]);
     let (works, total) = reader.discovery_compositions_using("", "", 0, &index).unwrap();
     assert_eq!((works.len(), total), (3,3));
@@ -546,7 +553,7 @@ fn compositions_are_ordered_and_gathered_by_composer_and_by_album() {
         work: work.into(), album, album_title: title.into(), composers: vec![composer.into()], album_artist: "Player".into(), ..source(track, 1) };
     let index = SourceIndex::new(vec![make(-1, -11, "Volume 10", "Zadok", "Writer"), make(-2, -12, "Volume 9", "Zadok", "Writer"),
         make(-3, -12, "Volume 9", "Aria", "Author")], vec![]);
-    let page = |order: &str, group: &str, at: usize| reader.compositions_page_filtered("", "", "", "", at, (order, group), false, &index);
+    let page = |order: &str, group: &str, at: usize| listed(&reader, "", at, order, group, &index);
     let names = |page: &Value| page["items"].as_array().unwrap().iter().map(|row| format!("{}{}", if row["kind"] == "group" { "#" } else { "" }, row["name"].as_str().unwrap())).collect::<Vec<_>>();
     assert_eq!(names(&page("name", "", 0)), ["Aria", "Suite", "Zadok"]);
     assert_eq!(names(&page("recordings", "", 0)), ["Zadok", "Aria", "Suite"]);
@@ -567,7 +574,7 @@ fn a_grouped_list_keeps_its_place_from_one_page_to_the_next() {
     let reader = reader();
     let items = (1..=PAGE as i64 + 5).map(|n| SourceItem { work: format!("Work {n}"), album: -11, composers: vec!["Author".into()], ..source(-n, n) }).collect();
     let index = SourceIndex::new(items, vec![]);
-    let page = |at: usize| reader.compositions_page_filtered("Author", "", "", "", at, ("name", "composer"), false, &index);
+    let page = |at: usize| listed(&reader, "Author", at, "name", "composer", &index);
     let (first, second) = (page(0), page(1));
     assert_eq!((first["items"].as_array().unwrap().len(), second["items"].as_array().unwrap().len()), (PAGE, 6));
     assert_eq!((&first["items"][0]["kind"], &first["items"][PAGE - 1]["name"], &second["items"][0]["name"]), (&json!("group"), &json!("Work 59"), &json!("Work 60")));
@@ -596,7 +603,7 @@ fn under_an_album_a_work_is_that_albums_recording_in_its_own_order() {
     for track in 10..13 { reader.lib.set_track_composers(track, &["Writer".into()]).unwrap(); }
     reader.lib.rebuild_composers().unwrap();
     let index = SourceIndex::new(vec![source(-1, 1), source(-2, 2)], vec![]);
-    let page = reader.compositions_page_filtered("", "", "", "", 0, ("album", "album"), false, &index);
+    let page = listed(&reader, "", 0, "album", "album", &index);
     let rows: Vec<_> = page["items"].as_array().unwrap().iter().map(|row| (row["name"].as_str().unwrap(), row["duration"].as_u64(), row["recordings"].as_u64(), row["artwork"].as_str())).collect();
     assert_eq!(rows, [("Local interpretation", None, None, Some("/covers/local.jpg")), ("Suite", Some(500), Some(3), Some("/covers/local.jpg")),
         ("Source interpretation", None, None, Some("")), ("Suite", Some(2000), Some(3), None),
@@ -607,7 +614,7 @@ fn under_an_album_a_work_is_that_albums_recording_in_its_own_order() {
         (row["recordingTitle"].as_str().unwrap().to_string(), snapshot(reader.work_parts_using(&chosen, &index).unwrap()).ids)
     };
     assert_eq!([plays(1), plays(3), plays(6)], [("Local interpretation".into(), vec![1]), ("Source interpretation".into(), vec![-1, -2]), ("Violin Alone".into(), vec![12])]);
-    let forms = reader.compositions_page_filtered("", "", "", "", 0, ("catalogue", "form"), false, &index);
+    let forms = listed(&reader, "", 0, "catalogue", "form", &index);
     assert_eq!(forms["items"].as_array().unwrap().iter().map(|row| row["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Suite", "Suite", "", "Zadok"]);
     assert!(forms["items"][1]["recording"].is_null());
 }
@@ -736,4 +743,77 @@ fn a_source_work_joins_the_library_s_with_or_without_its_catalogue_number() {
     assert_eq!((total, works[0].title.as_str(), works[0].tracks, works[0].recordings), (1, "Lohengrin, WWV 75", 3, 3));
     let selection = Selection { kind: "work".into(), work: works[0].key.clone(), ..Default::default() };
     assert_eq!(reader.work_parts_using(&selection, &index).unwrap().len(), 3);
+}
+
+fn copied() -> (Reader, SourceIndex) {
+    let lib = chilpa_library::Library::in_memory().unwrap();
+    lib.connection().execute_batch("INSERT INTO sources(id,provider,instance,label,icon) VALUES (1,'local','default','',''),(2,'subsonic','x','Attic','navidrome');
+        INSERT INTO albums(id,title,album_artist,folder) VALUES (1,'Duologues','Trio','a'),(2,'Duologues','Trio','b'),(3,'Songs','Voice','c');
+        INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,track_number,work,added_at,duration_ms) VALUES
+        (1,1,'/1','I','Trio',1,1,'Suite in C',1,60000),(2,1,'/2','II','Trio',1,2,'Suite in C',1,60000),
+        (3,2,'3','I','Trio',2,1,'Suite in C',1,60000),(4,2,'4','II','Trio',2,2,'Suite in C',1,60000),
+        (5,1,'/5','I','Voice',3,1,'Sonata in D',1,60000);").unwrap();
+    for (id, name) in [(1, "Johann Sebastian Bach"), (2, "Johann Sebastian Bach"), (3, "Anonymous"), (4, "Anonymous"), (5, "Wolfgang Amadeus Mozart")] {
+        lib.set_track_composers(id, &[name.into()]).unwrap();
+    }
+    lib.rebuild_composers().unwrap();
+    let mut items = vec![source(-1, 1), source(-2, 2)];
+    for item in &mut items {
+        (item.work, item.composers) = ("Suite in C".into(), vec!["Johann Sebastian Bach".into()]);
+        (item.album_title, item.album_artist, item.duration_ms) = ("Duologues".into(), "Trio".into(), 60_000);
+    }
+    (Reader::of(lib), SourceIndex::new(items, vec![]))
+}
+
+#[test]
+fn a_record_in_three_sources_is_one_row_that_names_the_three() {
+    let (reader, index) = copied();
+    let page = listed(&reader, "", 0, "name", "", &index);
+    assert_eq!(page["total"], 2);
+    let suite = &page["items"][1];
+    assert_eq!((&suite["name"], &suite["recordings"], &suite["tracks"], &suite["composers"][0]), (&json!("Suite in C"), &json!(1), &json!(2), &json!("Johann Sebastian Bach")));
+    let labels = |row: &Value| row["sources"].as_array().unwrap().iter().map(|source| source["label"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(labels(suite), ["Local", "Attic", "guest"]);
+    assert_eq!((&suite["sources"][0]["local"], &suite["sources"][1]["icon"]), (&json!(true), &json!("navidrome")));
+
+    let mut selection = Selection { kind: "work".into(), work: suite["work"].as_str().unwrap().into(), ..Default::default() };
+    let found = reader.recordings_page_ordered(&selection, "", 0, false, &index);
+    assert_eq!((&found["total"], labels(&found["items"][0])), (&json!(1), vec!["Local".to_string(), "Attic".into(), "guest".into()]));
+    assert_eq!(snapshot(reader.work_parts_using(&selection, &index).unwrap()).ids, [1, 2], "it plays once");
+    // A page left open on the source's own copy still opens it.
+    selection.recording = json!(["source:guest", -10, 0]).to_string();
+    assert_eq!(snapshot(reader.work_parts_using(&selection, &index).unwrap()).ids, [-1, -2]);
+    selection.recording.clear();
+    selection.excluded_sources = vec!["local:default".into(), "subsonic:x".into()];
+    assert_eq!(snapshot(reader.work_parts_using(&selection, &index).unwrap()).ids, [-1, -2]);
+}
+
+#[test]
+fn works_are_narrowed_by_period_form_and_source() {
+    let (reader, index) = copied();
+    let page = |options: &str| reader.discovery_page_options("compositions", "", "", options, 0);
+    let names = |page: &Value| page["items"].as_array().unwrap().iter().map(|row| row["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let all = listed(&reader, "", 0, "name", "", &index);
+    assert_eq!(all["filters"]["periods"].as_array().unwrap().iter().map(|choice| &choice["value"]).collect::<Vec<_>>(), ["baroque", "classical"]);
+    let forms = page(r#"{"periods":["baroque"]}"#);
+    assert_eq!((names(&forms), &forms["works"]), (vec!["Suite in C".to_string()], &json!(1)));
+    assert_eq!(forms["filters"]["periods"].as_array().unwrap().len(), 2, "the other periods can still be chosen");
+    assert_eq!(forms["filters"]["forms"].as_array().unwrap().iter().map(|choice| (&choice["value"], &choice["count"])).collect::<Vec<_>>(), [(&json!("suite"), &json!(1))]);
+    assert_eq!(names(&page(r#"{"forms":["sonata"]}"#)), ["Sonata in D"]);
+    let server = page(r#"{"excluded_sources":["local:default"]}"#);
+    assert_eq!((names(&server), &server["items"][0]["composers"][0]), (vec!["Suite in C".to_string()], &json!("Anonymous")));
+}
+
+#[test]
+fn the_pages_of_a_list_are_read_once_until_the_library_changes() {
+    let (reader, _) = copied();
+    let page = |at| reader.discovery_page_options("compositions", "", "", "{}", at);
+    assert_eq!(page(0)["total"], 2);
+    let held = |reader: &Reader| reader.held_works().unwrap();
+    let first = held(&reader);
+    page(1);
+    reader.discovery_page_options("compositions", "", "", r#"{"periods":["baroque"],"order":"composer"}"#, 0);
+    assert!(Arc::ptr_eq(&first, &held(&reader)), "another page, order or filter reads nothing again");
+    reader.lib.connection().execute("UPDATE tracks SET present = 0 WHERE id = 5", []).unwrap();
+    assert_eq!(page(0)["total"], 1);
 }

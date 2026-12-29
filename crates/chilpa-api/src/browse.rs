@@ -394,6 +394,8 @@ struct RefreshCache {
     library_counts: Option<LibraryCounts>,
     /// The Labels screen's rows, and the sources they were counted without.
     labels: Option<(Vec<String>, LabelCounts)>,
+    /// The works of the list last read, and what was asked of it.
+    works: Option<(String, std::sync::Arc<crate::discovery::WorkList>)>,
 }
 
 /// Each label and how many records its page shows, by name.
@@ -783,6 +785,26 @@ impl Reader {
             self.refresh_cache.borrow_mut().labels = Some((excluded.to_vec(), labels.clone()));
         }
         Ok(labels)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn held_works(&self) -> Option<std::sync::Arc<crate::discovery::WorkList>> {
+        self.refresh_cache.borrow().works.as_ref().map(|(_, works)| works.clone())
+    }
+
+    /// The works `asked` for: `read` once per revision, however many pages
+    /// of them are asked for. The next list takes this one's place.
+    pub(crate) fn cached_works(&self, asked: String, (stamp, index): (&crate::library_sources::Stamp, &crate::library_sources::SourceIndex),
+        read: impl FnOnce() -> Result<std::sync::Arc<crate::discovery::WorkList>, String>) -> Result<std::sync::Arc<crate::discovery::WorkList>, String> {
+        let before = self.settle_cache(stamp, index);
+        let held = self.refresh_cache.borrow().works.as_ref().filter(|(what, _)| before.is_some() && *what == asked).map(|(_, works)| works.clone());
+        if let Some(works) = held { return Ok(works); }
+        self.refresh_cache.borrow_mut().works = None;
+        let works = read()?;
+        if before.is_some() && self.lib.read_revision().ok() == before {
+            self.refresh_cache.borrow_mut().works = Some((asked, works.clone()));
+        }
+        Ok(works)
     }
 
     pub(crate) fn library_snapshot(&self, filter: &Filter, order: TrackOrder, index: &crate::library_sources::SourceIndex,

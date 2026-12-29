@@ -50,7 +50,9 @@ QtObject {
         : I18n.tr("Compositions", I18n.rev)
     readonly property string memory: "discovery." + mode + "." + routeKey + (visit ? "\u001f" + visit : "")
     // The reader resolves inherited sources from the album. Its answer updates the picker without changing the requested route.
-    readonly property string collectionKey: (mode !== "genres" && mode !== "labels") || selected.albumScope === true && !sourceOverride
+    readonly property string collectionKey: work && excludedSources.length + (selected.excluded_sources || []).length > 0
+        ? JSON.stringify(Object.assign({}, selected, {excluded_sources: excludedSources}))
+        : (mode !== "genres" && mode !== "labels") || selected.albumScope === true && !sourceOverride
         ? routeKey
         : JSON.stringify(Object.assign({}, selected, {excluded_sources: excludedSources}, selected.albumScope ? {albumScope: false} : {}))
     readonly property var breadcrumb: (selected.trail || []).length > 1 ? selected.trail : about.breadcrumb || selected.trail || []
@@ -122,6 +124,8 @@ QtObject {
         const next = entry.kind === "genre" && entry.key ? Object.assign({}, decode(entry.key)) : {kind: entry.kind, name: entry.name, work: entry.work || "", composers: entry.composers || []}
         // Under an album, a work is that album's recording of it.
         if (entry.kind === "work" && entry.recording) Object.assign(next, {recording: entry.recording, recordingTitle: entry.recordingTitle || "", album: entry.album || 0})
+        // What a work opens on is read from the same sources.
+        if (entry.kind === "work" && excludedSources.length > 0) next.excluded_sources = excludedSources
         if (entry.kind === "genre") {
             next.trail = (breadcrumb || []).concat([entry.name]); next.excluded_sources = excludedSources
             if (next.albumScope !== undefined) next.albumScope = false

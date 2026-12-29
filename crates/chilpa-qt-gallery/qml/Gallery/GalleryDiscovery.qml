@@ -125,7 +125,15 @@ TitledFlow {
     }
     ArtistContext { width: Metrics.settingsMaxWidth; info: ({title:"Artist",genres:["Jazz","Soul Jazz"],compositions:8}) }
     DiscoveryEntry { width: Metrics.discoveryEntryWidth; entry: ({kind:"genre",name:"Personal shelf"}); detail:"A genre without an image" }
-    DiscoveryEntry { width: Metrics.sceneCardWidth; activeImages:false; entry: ({kind:"composer",name:"Composer"}); detail:"3 albums" }
+    DiscoveryEntry { width: Metrics.sceneCardWidth; activeImages:false; entry: ({kind:"composer",name:"Composer"}); about:"1685–1750 · Baroque"; detail:"3 albums" }
+    WorkFilters {
+        periods: ["baroque"]
+        offered: ({sources:[{key:"local:default",label:"Local"},{key:"server:x",label:"Attic"}],
+            periods:[{value:"baroque",label:"Baroque",count:3},{value:"romantic",label:"Romantic",count:2}],
+            forms:[{value:"suite",label:"Suite",count:1},{value:"sonata",label:"Sonata",count:4}]})
+        onChosen: (chosenPeriods, chosenForms) => { periods = chosenPeriods; forms = chosenForms }
+        onSourcesChosen: chosen => excluded = chosen
+    }
     DiscoveryEntry { width: Metrics.discoveryEntryWidth; activeImages:false; entry: ({kind:"label",name:"Blue Note"}); detail:"5 albums" }
     LabelLogo { width: Metrics.discoveryLogoWidth; name: "Blue Note"; activeImages: false }
     DiscoveryMosaic { width: Metrics.discoveryEntryWidth; height: Metrics.discoveryGenreHeight; tint: 3 }
@@ -143,9 +151,9 @@ TitledFlow {
     DiscoveryWorkTable {
         width: Metrics.settingsMaxWidth; height: Metrics.queueMin
         columns: ({date:true})
-        entries: [{kind:"work",name:"Suite",composers:["Composer"],recordings:3,tracks:12,duration:2500000,sources:["Local"],
+        entries: [{kind:"work",name:"Suite",composers:["Composer"],recordings:3,tracks:12,duration:2500000,sources:[{label:"Local",icon:"",local:true}],
                    form:{value:"suite",label:"Suite",source:"title"},period:{value:"baroque",label:"Baroque",source:"composers"},date:{value:"1720",label:"1720",source:"catalogue"}},
-                  {kind:"work",name:"Overture",composers:["Composer","Second composer"],recordings:2,tracks:2,duration:450000,sources:["Local","Source"]}]
+                  {kind:"work",name:"Overture",composers:["Composer","Second composer"],recordings:2,tracks:2,duration:450000,sources:[{label:"Local",icon:"",local:true},{label:"Source",icon:"",local:false}]}]
     }
     ComposerHeader { width:Metrics.settingsMaxWidth; name:"Composer"; about:({years:"1685–1750",period:"Baroque"}); works:12; activeImages:false }
     EntityPictureMenu { width:Metrics.discoveryEntryWidth; height:Metrics.rowRich }
