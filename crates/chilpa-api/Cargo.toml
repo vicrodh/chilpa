@@ -76,6 +76,8 @@ chilpa-servers.workspace = true
 chilpa-i18n.workspace = true
 # The theme palettes and their colour math, from QBZ.
 chilpa-theme.workspace = true
+# Imported themes, their file, the protected names and the favorites.
+chilpa-theme-library.workspace = true
 # Output profiles per device and the switch when one comes or goes.
 chilpa-output-routing.workspace = true
 # The window's controls, where they are the system's.

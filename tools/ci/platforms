@@ -48,6 +48,7 @@ ENGINE = [
     "chilpa-sonic",
     "chilpa-infinite",
     "chilpa-tag-ideas",
+    "chilpa-theme-library",
     "chilpa-artist-notes",
     "chilpa-metadata-form",
     "chilpa-discord",
