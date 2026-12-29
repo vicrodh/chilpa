@@ -19,3 +19,7 @@ zip = { version = "8.6", default-features = false, features = ["deflate"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[dev-dependencies]
+# Its tests are built alone, without the window that asks for libopus.
+chilpa-core = { workspace = true, features = ["bundled-opus"] }

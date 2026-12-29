@@ -304,11 +304,12 @@ mod tests {
 
     /// Where case does not tell names apart, the old name of a renamed file
     /// still opens it. No such volume is at hand in a test, so the walk is
-    /// given by hand: a name that opens the file and that it does not list.
+    /// given by hand: a name that opens the file and that it does not list. The
+    /// two names differ in more than case, or a Mac makes one file of them.
     #[test]
     fn a_name_that_opens_the_file_and_is_not_listed_is_not_another_file() {
         let dir = tempfile::tempdir().unwrap();
-        let (old, new) = (dir.path().join("Song.wav"), dir.path().join("song.wav"));
+        let (old, new) = (dir.path().join("One.wav"), dir.path().join("Two.wav"));
         std::fs::write(&old, b"music").unwrap();
         std::fs::hard_link(&old, &new).unwrap();
         let meta = std::fs::metadata(&new).unwrap();

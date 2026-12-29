@@ -17,6 +17,8 @@ tempfile = "3"
 url = "2"
 
 [dev-dependencies]
+# Its tests are built alone, without the window that asks for libopus.
+chilpa-core = { workspace = true, features = ["bundled-opus"] }
 tiny_http = "0.12"
 # The headers a signer is handed, in the same build the client uses.
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
