@@ -89,7 +89,7 @@ impl StagedPackage {
         let mut total = 0u64;
         for index in 0..archive.len() {
             let mut file = archive.by_index(index).map_err(|_| "The plugin archive is invalid or encrypted.")?;
-            let relative = portable_path(file.name())?;
+            let relative = portable_path(&file.name().map_err(|_| "The plugin archive is invalid or encrypted.")?)?;
             if !paths.insert(relative.to_string_lossy().to_ascii_lowercase()) {
                 return Err("The plugin archive contains conflicting paths.".into());
             }

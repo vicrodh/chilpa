@@ -152,7 +152,7 @@ fn unpack(cache: &Path, item: &Artifact, bytes: &[u8]) -> Result<Bootstrap, Fail
     let mut size = 0u64;
     for index in 0..archive.len() {
         let file = archive.by_index(index).map_err(|_| Failure::Archive)?;
-        crate::plugin_package::portable_path(file.name()).map_err(|_| Failure::Archive)?;
+        crate::plugin_package::portable_path(&file.name().map_err(|_| Failure::Archive)?).map_err(|_| Failure::Archive)?;
         if file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o120000) { return Err(Failure::Archive); }
         size = size.saturating_add(file.size());
         if size > MAX_EXPANDED { return Err(Failure::Archive); }

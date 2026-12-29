@@ -114,7 +114,7 @@ url = "2"
 # nothing new is compiled.
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
 roxmltree = "0.21"
-zip = { version = "8.6", default-features = false, features = ["deflate"] }
+zip = { version = "9.10", default-features = false, features = ["deflate"] }
 tar = "0.4"
 flate2 = "1"
 
