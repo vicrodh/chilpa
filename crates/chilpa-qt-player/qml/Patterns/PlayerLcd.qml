@@ -5,6 +5,7 @@ import app.chilpa.sources
 import app.chilpa.controls
 import app.chilpa.immersive
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/PlayingRoutes.js" as PlayingRoutes
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/controls/qml/Components" as AudioParts
@@ -182,10 +183,10 @@ Rectangle {
                         enabled: (lcd.parentSource !== "" || Player.albumId !== 0)
                         onTapped: {
                             const source = lcd.parentSource
-                            const open = function() { Sources.command("playing_parent", "", ""); Navigation.goKey("source", source) }
+                            const albumId = Player.albumId
+                            const open = function() { PlayingRoutes.openAlbum(Sources, Navigation, source, albumId) }
                             const window = lcd.Window.window
-                            if (!source) Navigation.go("album", Player.albumId)
-                            else if (typeof window?.deferNavigation === "function") window.deferNavigation(open)
+                            if (source && typeof window?.deferNavigation === "function") window.deferNavigation(open)
                             else open()
                         }
                     }

@@ -154,6 +154,8 @@ mod tests {
         let (source, parent) = app.playing_media_parent().expect("catalog playback keeps its parent without visiting episode details");
         assert_eq!(source, row.source);
         assert_eq!(parent.id, row.id);
+        assert_eq!(app.now.album_id, 0);
+        assert!(app.command_line_json(":go album").contains("nav.go"), "an episode's album is its parent page");
         app.sources.detail = None;
         app.sources_command("playing_parent", "", "");
         assert_eq!(app.sources.trail.last().unwrap().id, row.id);
