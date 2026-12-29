@@ -98,6 +98,17 @@ fn composers_agree(group: &[TrackRow]) -> bool {
     credited.all(|keys| keys == first)
 }
 
+/// How long those tracks last together; empty when none says.
+fn length_of(tracks: &[TrackRow]) -> String {
+    let ms: u64 = tracks.iter().map(|track| track.duration_ms).sum();
+    if ms > 0 { crate::format::clock(ms) } else { String::new() }
+}
+
+/// The line that says the work above is over, once.
+fn close_work(entries: &mut Vec<TrackEntry>, under_work: &mut bool) {
+    if std::mem::take(under_work) { entries.push(TrackEntry::Header(GroupHeader { rule: true, ..GroupHeader::default() })); }
+}
+
 /// Those tracks, in disc order, with a header before each disc: its
 /// number, its name and its cover when it has them, and how many of its
 /// songs follow.
@@ -105,11 +116,13 @@ pub(crate) fn with_headers(rows: Vec<TrackRow>, discs: &[Disc], show_discs: bool
     let mut entries = Vec::with_capacity(rows.len() + discs.len());
     let mut current = None;
     let mut index = 0;
+    let mut under_work = false;
     while index < rows.len() {
         let track = &rows[index];
         let number = track.disc.max(1);
         if show_discs && current != Some(number) {
             current = Some(number);
+            under_work = false;
             let songs = rows[index..].iter().take_while(|row| row.disc.max(1) == number).count();
             let disc = discs.iter().find(|disc| disc.number == number);
             entries.push(TrackEntry::Header(GroupHeader {
@@ -121,6 +134,7 @@ pub(crate) fn with_headers(rows: Vec<TrackRow>, discs: &[Disc], show_discs: bool
         }
         let work = track.work.trim();
         if work.is_empty() {
+            close_work(&mut entries, &mut under_work);
             entries.push(TrackEntry::Track(track.clone()));
             index += 1;
             continue;
@@ -135,8 +149,10 @@ pub(crate) fn with_headers(rows: Vec<TrackRow>, discs: &[Disc], show_discs: bool
         let agree = composers_agree(group);
         if (!same_title || shared) && (agree || !shared) {
             let credited = group.iter().find(|row| !row.composer.trim().is_empty()).unwrap_or(track);
+            under_work = true;
             entries.push(TrackEntry::Header(GroupHeader {
                 label: work.to_string(),
+                meta: length_of(group),
                 work: true,
                 depth: 0,
                 composer: composer_names(&credited.composer).join(", "),
@@ -149,14 +165,10 @@ pub(crate) fn with_headers(rows: Vec<TrackRow>, discs: &[Disc], show_discs: bool
                 let row = &group[pos];
                 let section = row.section.trim();
                 if agree && !section.is_empty() && previous_section != Some(section) {
-                    let section_ms: u64 = group[pos..]
-                        .iter()
-                        .take_while(|next| next.section.trim() == section)
-                        .map(|next| next.duration_ms)
-                        .sum();
+                    let last = group[pos..].iter().take_while(|next| next.section.trim() == section).count();
                     entries.push(TrackEntry::Header(GroupHeader {
                         label: section.to_string(),
-                        meta: if section_ms > 0 { crate::format::clock(section_ms) } else { String::new() },
+                        meta: length_of(&group[pos..pos + last]),
                         work: true,
                         depth: 1,
                         ..GroupHeader::default()
@@ -169,6 +181,7 @@ pub(crate) fn with_headers(rows: Vec<TrackRow>, discs: &[Disc], show_discs: bool
                 pos += 1;
             }
         } else {
+            close_work(&mut entries, &mut under_work);
             for row in group {
                 entries.push(TrackEntry::Track(row.clone()));
             }
@@ -255,7 +268,7 @@ mod tests {
             _ => None,
         }).collect();
         assert_eq!(headers, [
-            ("The Marriage of Figaro", true, 0, ""),
+            ("The Marriage of Figaro", true, 0, "9:00"),
             ("Act I", true, 1, "5:00"),
             ("Act II", true, 1, "4:00"),
         ]);
@@ -317,6 +330,20 @@ mod tests {
         let headers: Vec<_> = entries.iter().filter_map(|entry| match entry { TrackEntry::Header(head) => Some(head), _ => None }).collect();
         assert_eq!(headers.iter().map(|head| head.label.as_str()).collect::<Vec<_>>(), ["Das Rheingold", "Scene 1"]);
         assert!(headers.iter().all(|head| head.work && head.composer == "Richard Wagner"));
+    }
+
+    #[test]
+    fn a_line_closes_a_work_only_before_a_track_that_is_not_of_one() {
+        let suite = row(1, "Suite", "Writer");
+        let song = |disc| { let mut song = row(disc, "", "Writer"); song.title = "Song".into(); song };
+        let shape = |rows: Vec<TrackRow>, discs: bool| with_headers(rows, &[], discs).iter().map(|entry| match entry {
+            TrackEntry::Header(head) if head.rule => '-', TrackEntry::Header(head) if head.work => 'W', TrackEntry::Header(_) => 'D', TrackEntry::Track(_) => 't',
+        }).collect::<String>();
+        assert_eq!(shape(vec![song(1), suite.clone(), suite.clone(), song(1), song(1)], false), "tWtt-tt");
+        assert_eq!(shape(vec![suite.clone(), row(1, "Mass", "Writer")], false), "WtWt", "a work's own header parts it from the one before");
+        assert_eq!(shape(vec![suite.clone(), song(2)], true), "DWtDt", "a disc's too");
+        let mut named = row(1, "Song", "Writer"); named.title = "Song".into();
+        assert_eq!(shape(vec![suite.clone(), suite, named], false), "Wtt-t", "a song that is its own work stands under none");
     }
 
     #[test]

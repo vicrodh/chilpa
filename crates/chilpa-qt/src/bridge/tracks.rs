@@ -280,7 +280,7 @@ impl TrackListRust {
 
     /// Tracks belonging to a loaded group. A disc includes its work sections;
     /// a work includes nested sections of greater depth and stops at the next
-    /// sibling work or disc header.
+    /// sibling work, disc header or line that closes it.
     fn group_paths(&self, row: usize) -> Vec<String> {
         let Rows::Loaded(entries) = &self.rows else {
             return Vec::new();
@@ -288,7 +288,7 @@ impl TrackListRust {
         let Some(Entry::Header(group)) = entries.get(row) else { return Vec::new() };
         entries[row + 1..].iter().take_while(|entry| match entry {
             Entry::Header(next) => {
-                if !group.work { next.work } else { next.work && next.depth > group.depth }
+                if !group.work { next.work || next.rule } else { next.work && next.depth > group.depth }
             }
             Entry::Track(_) => true,
         }).filter_map(|entry| match entry {
@@ -303,7 +303,7 @@ fn role_value(list: &TrackListRust, row: usize, role: i32) -> QVariant {
         return QVariant::default();
     };
     let track = match &at {
-        // A divider is kind 1; a header that stands for a record, with
+        // A divider is kind 1, the line after a work 3; a header that stands for a record, with
         // its cover and its artist, is kind 2.
         At::Header(header) => {
             return chilpa_qt_kit::track_roles::header(header, role);

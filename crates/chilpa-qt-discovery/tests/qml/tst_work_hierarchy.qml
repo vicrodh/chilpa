@@ -48,7 +48,7 @@ TestCase {
         verify(root.implicitHeight > section.implicitHeight)
         const rootTitle = findChild(root, "workHeaderTitle")
         const sectionTitle = findChild(section, "workHeaderTitle")
-        const sectionMeta = findChild(section, "workSectionMeta")
+        const sectionMeta = findChild(section, "workLength")
         verify(sectionTitle.parent.x > rootTitle.parent.x)
         verify(sectionTitle.font.pointSize < rootTitle.font.pointSize)
         verify(sectionMeta.visible)

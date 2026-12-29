@@ -28,15 +28,32 @@ Item {
     // Colors the cover's place while it has none.
     property int tint: of ? of.index : 0
 
+    // The line that closes the work above, and nothing else.
+    property bool rule: of ? of.headerRule === true : false
+    // What it offers, as the list's pointer names it: 1 plays, 2 shuffles, 3 queues.
+    readonly property var actions: work || record ? [1, 3] : [1, 2, 3]
+    readonly property int actionSize: work || record ? Metrics.button24 : Metrics.button30
+    readonly property real actionsWidth: discActions ? discButtons.width + Metrics.gap12 + Metrics.gap10 : 0 // derived: the buttons, a gap before them and the edge after
+
     readonly property bool covered: art.toString() !== ""
     readonly property bool sectionWork: work && !record && depth > 0
     readonly property Item composerLabel: composerName
     readonly property Item actionArea: discButtons
 
-    implicitHeight: record ? Metrics.rowRecord : sectionWork ? Metrics.rowGroup : work ? Metrics.rowWork : Metrics.rowGroup
+    implicitHeight: rule ? Metrics.rowRule : record ? Metrics.rowRecord : sectionWork ? Metrics.rowGroup : work ? Metrics.rowWork : Metrics.rowGroup
+
+    Rectangle {
+        objectName: "workEnd"
+        visible: head.rule
+        x: Metrics.gap12
+        width: head.width - Metrics.gap12 - Metrics.gap10
+        anchors.verticalCenter: parent.verticalCenter
+        height: Metrics.hairline
+        color: Theme.color.strokeHairline
+    }
 
     Row {
-        visible: !head.record && !head.work
+        visible: !head.record && !head.work && !head.rule
         width: parent.width - (head.discActions ? discButtons.width + Metrics.gap12 : 0)
         anchors.verticalCenter: parent.verticalCenter
         spacing: Metrics.gap8
@@ -79,56 +96,45 @@ Item {
         }
     }
 
-    Row {
+    TrackGroupButtons {
         id: discButtons
         visible: head.discActions
+        actions: head.actions
+        size: head.actionSize
+        hovered: head.actionHovered
         x: head.width - width - Metrics.gap10
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Metrics.gap4
-        Repeater {
-            model: [Icons.playerPlayFilled, Icons.arrowsShuffle, Icons.playlistAdd]
-            Rectangle {
-                required property int index
-                required property string modelData
-                width: Metrics.button30
-                height: Metrics.button30
-                radius: Metrics.button30
-                color: head.actionHovered === index + 1 ? Theme.color.stateHover : Theme.color.fillField
-                Icon {
-                    anchors.centerIn: parent
-                    glyph: modelData
-                    filled: index === 0
-                    size: Metrics.iconMd
-                    color: Theme.color.textPrimary
-                }
-            }
-        }
+        // A work's stand on the line of its title.
+        y: head.work && !head.record ? workRow.y + (workTitle.height - height) / 2 : (head.height - height) / 2
+    }
+
+    Text {
+        id: workLength
+        objectName: "workLength"
+        visible: head.work && !head.record && text !== ""
+        x: head.width - width - (head.discActions ? head.actionsWidth : Metrics.gap10)
+        y: workRow.y + (workTitle.height - height) / 2
+        text: head.meta
+        font.pointSize: Type.meta
+        color: Theme.color.textTertiary
     }
 
     Row {
+        id: workRow
         visible: head.work && !head.record
         x: head.sectionWork ? Metrics.gap24 : Metrics.gap12
         y: head.sectionWork ? Metrics.gap6 : Metrics.gap14
-        width: parent.width - x
+        width: (workLength.visible ? workLength.x - Metrics.gap12 : head.width - head.actionsWidth) - x
         height: (head.sectionWork ? Metrics.rowGroup - Metrics.gap6 : Metrics.rowWork - Metrics.gap14) - Metrics.gap4
         spacing: 0
         Text {
+            id: workTitle
             objectName: "workHeaderTitle"
-            width: Math.min(implicitWidth, Math.max(0, parent.width - (!head.sectionWork && head.composer !== "" ? prefix.implicitWidth + composerName.implicitWidth + suffix.implicitWidth : head.sectionWork && head.meta !== "" ? sectionMeta.implicitWidth + Metrics.gap8 : 0)))
+            width: Math.min(implicitWidth, Math.max(0, parent.width - (!head.sectionWork && head.composer !== "" ? prefix.implicitWidth + composerName.implicitWidth + suffix.implicitWidth : 0)))
             text: head.label
             elide: Text.ElideRight
             font.pointSize: head.sectionWork ? Type.meta : Type.body
             font.weight: head.sectionWork ? Type.semibold : Type.bold
             color: head.sectionWork ? Theme.color.textSecondary : Theme.color.textPrimary
-        }
-        Text {
-            id: sectionMeta
-            objectName: "workSectionMeta"
-            visible: head.sectionWork && head.meta !== ""
-            leftPadding: Metrics.gap8
-            text: head.meta
-            font.pointSize: Type.meta
-            color: Theme.color.textTertiary
         }
         Text {
             id: prefix
@@ -159,7 +165,7 @@ Item {
 
     Row {
         visible: head.record
-        width: parent.width
+        width: parent.width - head.actionsWidth
         anchors.verticalCenter: parent.verticalCenter
         spacing: Metrics.gap12
 

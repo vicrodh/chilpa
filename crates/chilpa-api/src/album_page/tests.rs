@@ -146,6 +146,17 @@ fn a_record_s_rows_are_found_by_what_is_typed_with_the_headers_they_stand_under(
         TrackEntry::Track(t) => t.title.clone(),
     }).collect();
     assert_eq!(matched, ["[0:Disc 1]", "[0:Figaro]", "[1:Act II]", "Porgi, amor"]);
+
+    let rule = || TrackEntry::Header(crate::GroupHeader { rule: true, ..Default::default() });
+    let closed = vec![header("Disc 1", false), header("Suite", true), TrackEntry::Track(row(20, "Air", "Suite")), rule(), TrackEntry::Track(row(21, "Song of air", "")),
+        header("Mass", true), TrackEntry::Track(row(22, "Kyrie", "Mass"))];
+    let found = |typed: &str| entries_matching(closed.clone(), typed).iter().map(|e| match e {
+        TrackEntry::Header(h) if h.rule => "-".to_string(), TrackEntry::Header(h) => h.label.clone(), TrackEntry::Track(t) => t.title.clone(),
+    }).collect::<Vec<_>>();
+    assert_eq!(found("air"), ["Disc 1", "Suite", "Air", "-", "Song of air"]);
+    assert_eq!(found("song"), ["Disc 1", "Song of air"], "no line under nothing, and still under its disc");
+    assert_eq!(found("suite"), ["Disc 1", "Suite", "Air"], "a song after a work is not of it");
+    assert_eq!(found("haydn eisenstadt").len(), closed.len());
 }
 
 #[test]

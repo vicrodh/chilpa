@@ -2,8 +2,9 @@ import QtQuick
 import app.chilpa.kit
 import "../Theme"
 
-// The header's content stays behind the list's one pointer. Its disc
-// actions are drawn here and that pointer resolves their clicks.
+// The header's content stays behind the list's one pointer. Its actions
+// are drawn here and that pointer resolves their clicks: a button with a
+// pointer of its own would take the hover away from the list.
 Item {
     id: header
     required property var row
@@ -16,11 +17,10 @@ Item {
         if (!buttons || !buttons.visible) return 0
         const point = buttons.mapFromItem(from, x, y)
         if (point.y < 0 || point.y >= buttons.height) return 0
-        for (let index = 0; index < 3; index++) {
-            const left = index * (Metrics.button30 + Metrics.gap4)
-            if (point.x >= left && point.x < left + Metrics.button30) return index + 1
-        }
-        return 0
+        const size = content.item.actionSize, step = size + Metrics.gap4
+        const index = Math.floor(point.x / step)
+        const shown = content.item.actions
+        return index >= 0 && index < shown.length && point.x - index * step < size ? shown[index] : 0
     }
 
     x: row.cols.indexX
@@ -34,7 +34,7 @@ Item {
             objectName: "groupHeader"
             of: header.row
             composer: Prefs.trackComposers ? header.row.headerComposer : ""
-            discActions: header.actionsEnabled && !header.row.headerWork && !header.row.record
+            discActions: header.actionsEnabled && header.row.headerRule !== true
             actionHovered: header.row.actionHovered
         }
     }

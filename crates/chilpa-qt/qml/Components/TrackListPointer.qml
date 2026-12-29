@@ -64,12 +64,14 @@ MouseArea {
         rows.albumHovered = containsMouse && onAlbum(rows.hovered, mouseX, mouseY) ? rows.hovered : -1
         const pending = again.running, item = pointed = rows.hovered >= 0 ? rows.itemAtIndex(rows.hovered) : null
         if (!pending) again.stop() // the row it points at now was read with it: one look a scroll step
-        const badge = item && !item.header && cols.sourceWidth > 0 && mouseX >= cols.sourceX && mouseX < cols.sourceX + cols.sourceWidth ? item.sourceBadge : null
+        const group = item && item.header && containsMouse ? groupActionAt(rows.hovered, mouseX, mouseY) : 0
+        const badge = group > 0 ? item.groupActionArea : item && !item.header && cols.sourceWidth > 0 && mouseX >= cols.sourceX && mouseX < cols.sourceX + cols.sourceWidth ? item.sourceBadge : null
         if (sourceTip && sourceTip !== badge) TipState.hide(sourceTip)
         sourceTip = badge
-        if (badge) TipState.show(item.sourceName, badge, item.trackId)
+        if (group > 0) TipState.show([I18n.tr("Play this group", I18n.rev), I18n.tr("Shuffle", I18n.rev), I18n.tr("Queue this group", I18n.rev)][group - 1], badge, group)
+        else if (badge) TipState.show(item.sourceName, badge, item.trackId)
         rows.ratingHovered = ratingAt(rows.hovered, mouseX, mouseY)
-        rows.actionHovered = containsMouse ? (groupActionAt(rows.hovered, mouseX, mouseY) || actionAt(rows.hovered, mouseX, mouseY)) : 0
+        rows.actionHovered = containsMouse ? (group || actionAt(rows.hovered, mouseX, mouseY)) : 0
         rows.moveHovered = containsMouse ? moveAt(rows.hovered, mouseX, mouseY) : 0
     }
     // The arrow at that point of a row kept in its own order: before the
@@ -139,7 +141,7 @@ MouseArea {
     onClicked: (mouse) => {
         const row = rowAt(mouse.y), header = rows.itemAtIndex(row)
         // A slot whose track left the list takes no click: no cursor, selection or menu.
-        if (row < 0 || carry.dropped || !header || !header.header && !host.model.isTrack(row))
+        if (row < 0 || carry.dropped || !header || header.headerRule || !header.header && !host.model.isTrack(row))
             return
         const groupAction = groupActionAt(row, mouse.x, mouse.y)
         if (mouse.button === Qt.LeftButton && groupAction > 0) {
@@ -201,6 +203,7 @@ MouseArea {
         const header = row >= 0 ? rows.itemAtIndex(row) : null
         if (!header || !header.header && !host.model.isTrack(row) || groupActionAt(row, mouse.x, mouse.y) || onHeaderComposer(header, mouse.x, mouse.y))
             return
+        if (header.headerRule) return
         if (creditAt(row, mouse.x, mouse.y) || onAlbum(row, mouse.x, mouse.y) || onArtist(row, mouse.x, mouse.y))
             return
         // A second quick press on an arrow is one more step, not a play.

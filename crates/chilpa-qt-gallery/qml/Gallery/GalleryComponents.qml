@@ -104,7 +104,6 @@ TitledFlow {
         TrackList { width: parent.width; height: implicitHeight; fitContent: true; reorderable: true; model: most }
         // The list's own pointer, shown by the lists above; here it takes nothing.
         TrackListPointer { enabled: false }
-        TrackGroupActions { row: 0; item: ({ headerLabel: "Disc 1" }); model: most }
         AlbumGrid { id: grid; width: parent.width; height: implicitHeight; fitContent: true; model: added }
         AlbumCarousel { width: parent.width; title: "From same artist"; model: added }
         Row {
@@ -144,7 +143,9 @@ TitledFlow {
             row: ({ header: true, headerWork: false, record: false, headerLabel: "Disc 2", headerMeta: "9 songs", headerComposer: "", headerComposerTarget: "", artist: "", art: "", index: 2, actionHovered: 0, width: section.width, height: Metrics.rowGroup, cols: { indexX: 0 } })
             actionsEnabled: true
         }
-        TrackGroupHeader { width: section.width; work: true; label: "Das Rheingold, Scene 1"; composer: "Richard Wagner"; composerTarget: "artist:Richard Wagner" }
+        TrackGroupHeader { width: section.width; work: true; label: "Das Rheingold, Scene 1"; composer: "Richard Wagner"; composerTarget: "artist:Richard Wagner"; meta: "24:16"; discActions: true }
+        TrackGroupHeader { width: section.width; rule: true }
+        TrackGroupButtons { hovered: 1 }
         TrackGroupHeader { width: section.width; record: true; label: "Low Orbit \u2014 Live"; artist: "Mora Vale"; meta: "2019 \u00b7 Disc 2 \u00b7 9 tracks" }
         Repeater {
             // Resting, playing, selection-mode, selected, unavailable and

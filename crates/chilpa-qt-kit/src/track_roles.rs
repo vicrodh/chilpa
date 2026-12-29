@@ -4,7 +4,7 @@ use cxx_qt_lib::{QString, QVariant};
 
 pub fn header(header: &chilpa_api::GroupHeader, role: i32) -> QVariant {
     match role - 256 {
-        0 => QVariant::from(&if header.record { 2i32 } else { 1i32 }),
+        0 => QVariant::from(&if header.rule { 3i32 } else if header.record { 2i32 } else { 1i32 }),
         3 => QVariant::from(&QString::from(&header.artist)),
         11 => QVariant::from(&QString::from(&header.label)),
         12 => QVariant::from(&QString::from(&header.meta)),

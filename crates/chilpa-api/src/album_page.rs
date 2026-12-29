@@ -124,7 +124,13 @@ pub fn entries_matching(entries: Vec<TrackEntry>, typed: &str) -> Vec<TrackEntry
     let (mut disc, mut root_work, mut section_work) = (String::new(), String::new(), String::new());
     for entry in entries {
         if let TrackEntry::Header(head) = &entry {
-            if head.work {
+            pending.retain(|held| !matches!(held, TrackEntry::Header(h) if h.rule));
+            if head.rule {
+                pending.retain(|held| !matches!(held, TrackEntry::Header(h) if h.work));
+                (root_work, section_work) = (String::new(), String::new());
+                // With nothing of the work above left, there is nothing to part from.
+                if !matches!(kept.last(), Some(TrackEntry::Track(row)) if !row.work.trim().is_empty()) || !pending.is_empty() { continue; }
+            } else if head.work {
                 pending.retain(|held| !matches!(held, TrackEntry::Header(h) if h.work && h.depth >= head.depth));
                 if head.depth == 0 {
                     root_work = folded(&format!("{} {}", head.label, head.composer));

@@ -110,6 +110,8 @@ pub struct GroupHeader {
     pub record: bool,
     /// A work boundary, drawn as a title with an optional composer.
     pub work: bool,
+    /// Nothing but the line after a work, before a track that is not of it.
+    pub rule: bool,
     /// Work hierarchy depth: 0 for a root work, 1 for a section or act.
     pub depth: u8,
     pub composer: String,

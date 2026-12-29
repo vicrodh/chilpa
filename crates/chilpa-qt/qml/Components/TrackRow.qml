@@ -61,14 +61,16 @@ TrackRowSlot {
     // The arrow under the pointer: 1 up, 2 down, 0 neither.
     property int moveHovered: 0
 
-    // A header: a divider (1), or one that stands for a record (2).
+    // A header: a divider (1), one that stands for a record (2), or a line (3).
     header: rowKind !== 0
     canRate: trackId !== 0
     readonly property bool record: rowKind === 2
+    // Nothing but the line that closes the work above it.
+    readonly property bool headerRule: rowKind === 3
     readonly property bool rich: cols.rich
 
     width: cols.width
-    height: record ? Metrics.rowRecord : headerWork && headerDepth > 0 ? Metrics.rowGroup : headerWork ? Metrics.rowWork : header ? Metrics.rowGroup : rich ? Metrics.rowRich : Metrics.rowCompact
+    height: headerRule ? Metrics.rowRule : record ? Metrics.rowRecord : headerWork && headerDepth > 0 ? Metrics.rowGroup : headerWork ? Metrics.rowWork : header ? Metrics.rowGroup : rich ? Metrics.rowRich : Metrics.rowCompact
     readonly property real motionOpacity: available ? 1 : Metrics.disabledOpacity; opacity: motionOpacity // what an arrival fades in to (MotionListView)
 
     content: Item {

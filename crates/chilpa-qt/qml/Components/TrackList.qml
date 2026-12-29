@@ -235,13 +235,4 @@ Item {
     CreditLine { id: credit; visible: false } // where each artist of a row's credit is; one for the list
     TrackMenu { id: actions; objectName: "trackMenu"; model: list.model; rowAction: list.rowAction; onRowActed: row => list.rowActed(row) }
     QueueMenu { id: discMenu; model: list.model; z: 3 }
-
-    // Work and record groups keep the existing compact toolbar.
-    TrackGroupActions {
-        viewport: view
-        enabled: list.groupActionsEnabled
-        model: list.model
-        x: list.width - width - Metrics.gap12
-        z: 2
-    }
 }
