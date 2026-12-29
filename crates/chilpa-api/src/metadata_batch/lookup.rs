@@ -212,8 +212,9 @@ impl Session {
             .prefix("lookup-")
             .tempdir_in(self.directory())
             .map_err(|error| error.to_string())?;
-        let response = beets::lookup(runtime, directory.path(), &request, cancel)
+        let mut response = beets::lookup(runtime, directory.path(), &request, cancel)
             .map_err(crate::metadata::beets::said)?;
+        crate::metadata::beets::readable(&crate::metadata::worker::Network::new(), &mut response.candidates, cancel);
         let mut headers = Vec::new();
         let operation = || {
             self.manifest

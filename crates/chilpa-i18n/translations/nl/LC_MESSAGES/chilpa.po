@@ -1030,6 +1030,9 @@ msgstr "Hoesweergave"
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "Albumhoezen, gegenereerde afbeeldingen, plug-indata en andere tijdelijke bestanden."
 
+msgid "As MusicBrainz gives them"
+msgstr "Zoals MusicBrainz ze geeft"
+
 msgid "As they are"
 msgstr "Zoals ze zijn"
 
@@ -1185,6 +1188,9 @@ msgstr "Automatisch volgen"
 
 msgid "Auto-tail"
 msgstr "Automatisch volgen"
+
+msgid "Automatic"
+msgstr "Automatisch"
 
 msgid "Automatic beets installation is not available on this platform."
 msgstr ""
@@ -5222,6 +5228,9 @@ msgstr "Nieuwste uitgave"
 msgid "Latest run"
 msgstr "Laatste uitvoering"
 
+msgid "Latin letters"
+msgstr "Latijnse letters"
+
 msgid "Layout"
 msgstr "Indeling"
 
@@ -6058,6 +6067,9 @@ msgstr "Geef deze preset een naam."
 
 msgid "Name your music your way"
 msgstr "Benoem je muziek op jouw manier"
+
+msgid "Names of composers and works"
+msgstr "Namen van componisten en werken"
 
 msgid "Native DSD"
 msgstr "Native DSD"
@@ -10146,6 +10158,9 @@ msgstr "Het adres waarop je de server in een browser opent, met de poort, en de 
 
 msgid "The album of this track is not known."
 msgstr "Het album van dit nummer is niet bekend."
+
+msgid "The alphabet a lookup writes them in. Automatic keeps the ones your language writes and gives the rest in Latin letters."
+msgstr "Het schrift waarin een zoekopdracht ze schrijft. Automatisch behoudt wat je taal schrijft en geeft de rest in Latijnse letters."
 
 msgid "The beets installer could not be downloaded. Try again."
 msgstr ""

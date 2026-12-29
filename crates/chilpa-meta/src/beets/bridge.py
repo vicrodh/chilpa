@@ -144,7 +144,8 @@ def candidate(match, item_ids, fitted):
             raise AdapterError("invalid_mapping")
         mappings.append({"track": item_ids[id(item)], "index": positions[id(track)],
                          "composers": strings(getattr(track, "composers", None)),
-                         "work": text(getattr(track, "work", ""))})
+                         "composer_ids": strings(getattr(track, "composers_ids", None)),
+                         "work": text(getattr(track, "work", "")), "work_id": text(getattr(track, "mb_workid", ""))})
     whole = float(match.distance)
     if not math.isfinite(distance) or not math.isfinite(whole):
         raise AdapterError("invalid_score")

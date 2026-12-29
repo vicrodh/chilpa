@@ -9,8 +9,8 @@ fn candidate() -> Candidate {
         label:String::new(), catalog_number:String::new(), catalog_numbers:vec![], country:String::new(), barcode:String::new(),
         discs:1, media_titles:vec![], release_group_id:id.into(), url:String::new(), tracks:(1..=2).map(|number| engine::ReleaseTrack {
             disc:1, number, title:format!("Found {number}"), duration_ms:1000, credits:vec![], recording_id:id.into(), track_id:id.into(),
-        }).collect() }, mappings:vec![engine::Mapping { track:1, index:1, composers:vec!["Writer".into()], work:"Suite".into() },
-            engine::Mapping { track:2, index:0, composers:vec![], work:String::new() }] }
+        }).collect() }, mappings:vec![engine::Mapping { track:1, index:1, composers:vec!["Writer".into()], work:"Suite".into(), composer_ids:vec![], work_id:String::new() },
+            engine::Mapping { track:2, index:0, composers:vec![], work:String::new(), composer_ids:vec![], work_id:String::new() }] }
 }
 
 fn ready() -> Editor {

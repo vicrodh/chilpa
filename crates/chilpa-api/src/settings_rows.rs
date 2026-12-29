@@ -112,6 +112,7 @@ pub(crate) fn fixed(key: &str) -> Vec<(&'static str, String)> {
         }
         "storage.remoteLimitMb" => vec![("100", "100 MiB".into()), ("200", "200 MiB".into()), ("500", "500 MiB".into()), ("1024", "1 GiB".into())],
         "library.metaSrc" => vec![("musicbrainz", "MusicBrainz".to_string()), ("discogs", "Discogs".to_string()), ("embedded", chilpa_i18n::t("Embedded tags only"))],
+        crate::metadata::beets::NAME_SCRIPT => vec![("auto", chilpa_i18n::t("Automatic")), ("original", chilpa_i18n::t("As MusicBrainz gives them")), ("latin", chilpa_i18n::t("Latin letters"))],
         "audio.dsdMode" => vec![("native", chilpa_i18n::t("Native DSD")), ("dop", chilpa_i18n::t("DSD over PCM (DoP)")), ("pcm", chilpa_i18n::t("Convert to PCM"))],
         "desktop.trayIcon" => vec![("auto", chilpa_i18n::t("Auto")), ("mono-light", chilpa_i18n::t("Mono light")), ("mono-dark", chilpa_i18n::t("Mono dark")), ("color", chilpa_i18n::t("Color"))],
         _ => Vec::new(),
@@ -119,7 +120,7 @@ pub(crate) fn fixed(key: &str) -> Vec<(&'static str, String)> {
 }
 
 
-const DEFAULTS: &[(&str, &str)] = &[("appearance.density", "compact"), ("appearance.font", "inter"), ("appearance.albumHeader", "full"), (crate::ambient::MODE, "off"), (crate::mini::DEFAULT_VIEW, "remember"), (crate::immersive::DEFAULT_VIEW, "remember"), (crate::immersive::SEARCH_ACTION, "replace"), ("navigation.albumClick", "page"), ("navigation.playlistArtwork", "icon"), ("library.metaSrc", "musicbrainz")];
+const DEFAULTS: &[(&str, &str)] = &[("appearance.density", "compact"), ("appearance.font", "inter"), ("appearance.albumHeader", "full"), (crate::ambient::MODE, "off"), (crate::mini::DEFAULT_VIEW, "remember"), (crate::immersive::DEFAULT_VIEW, "remember"), (crate::immersive::SEARCH_ACTION, "replace"), ("navigation.albumClick", "page"), ("navigation.playlistArtwork", "icon"), ("library.metaSrc", "musicbrainz"), (crate::metadata::beets::NAME_SCRIPT, "auto")];
 
 impl Chilpa {
     /// Does what a button of Settings asks for, whole, and answers what its
@@ -149,7 +150,7 @@ impl Chilpa {
     /// of keys: the window's bridge hands over what it does not know by
     /// name. `false` for a key nobody takes.
     pub fn adjust(&mut self, key: &str, value: &str) -> bool {
-        if self.mood_setting(key, value) || self.beets_setting(key,value) || self.discogs_setting(key,value) || self.updates_setting(key,value) || self.scrobble_setting(key, value) {return true;}
+        if self.mood_setting(key, value) || self.beets_setting(key,value) || self.name_script_setting(key, value) || self.discogs_setting(key,value) || self.updates_setting(key,value) || self.scrobble_setting(key, value) {return true;}
         if key == "storage.remoteLimitMb" {
             if !crate::storage_cache::set_limit(value) { return false }
             self.remember_preference(key, value);
@@ -675,6 +676,19 @@ mod dsd_tests {
         assert_eq!(row.values, crate::player_layout::LAYOUTS);
         assert_eq!(row.options.len(), row.values.len());
         assert_eq!(row.value, api.player_layout());
+    }
+
+    #[test]
+    fn the_letters_of_names_are_chosen_among_three_and_kept() {
+        let mut api = Chilpa::new();
+        let key = crate::metadata::beets::NAME_SCRIPT;
+        let row = |api: &mut Chilpa| api.settings_rows("library", &RowNotes::default()).0.into_iter().find(|row| row.key == key).unwrap();
+        assert_eq!((row(&mut api).value.as_str(), row(&mut api).values.len()), ("auto", 3));
+        assert!(api.adjust(key, "latin"));
+        assert_eq!(row(&mut api).value, "latin");
+        assert_eq!(crate::metadata::beets::wanted_names().script, chilpa_meta::names::Script::Latin);
+        assert!(!api.adjust(key, "runes"));
+        assert_eq!(row(&mut api).value, "latin");
     }
 
     #[test]

@@ -237,8 +237,13 @@ fn run(job: Job, http: &dyn Http, credential: &discogs::CredentialProvider,accou
         Job::Load { session, turn, provider, id, stop } => {
             let stopped = || stop.load(Ordering::Acquire);
             let release = match provider {
-                Provider::MusicBrainz => musicbrainz::release_with_works(&Net::musicbrainz(http), &id,
-                    &mut chilpa_meta::work_graph::GraphCache::default(), &mut chilpa_meta::work_graph::Budget::per_release(&stopped)),
+                Provider::MusicBrainz => {
+                    let (net, mut works) = (Net::musicbrainz(http), chilpa_meta::work_graph::GraphCache::default());
+                    musicbrainz::release_with_works(&net, &id, &mut works, &mut chilpa_meta::work_graph::Budget::per_release(&stopped)).map(|mut release| {
+                        chilpa_meta::names::spell(&net, &mut release, &works.heard, &super::beets::wanted_names(), &stopped);
+                        release
+                    })
+                }
                 Provider::Discogs => discogs::release(&discogs_session, &id),
             };
             Done::Loaded { session, turn, account_epoch, release }

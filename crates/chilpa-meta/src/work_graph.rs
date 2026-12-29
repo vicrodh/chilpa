@@ -37,6 +37,8 @@ pub struct WorkNode {
 /// Bounded in-memory cache of resolved MusicBrainz work nodes (512 works / 2 MiB).
 #[derive(Default)]
 pub struct GraphCache {
+    /// The people and the works that were read, with their ids.
+    pub heard: crate::names::Heard,
     nodes: BTreeMap<String, WorkNode>,
     bytes: usize,
 }
@@ -253,13 +255,15 @@ fn fetch_work(net: &Net, id: &str, cache: &mut GraphCache, budget: &mut Budget<'
     if !budget.spend() {
         return Ok(None);
     }
-    let url = format!("{}/work/{id}?inc=artist-rels+work-rels&fmt=json", musicbrainz::API);
+    let url = format!("{}/work/{id}?inc=artist-rels+work-rels+aliases&fmt=json", musicbrainz::API);
     let value = musicbrainz::get_within(net, &url, Some(budget.until), budget.stopped).inspect_err(|failure| {
         if matches!(failure, Failure::Busy(_) | Failure::Unreachable(_)) {
             budget.exhaust();
         }
     })?;
     let node = parse_work_node(&value).ok_or_else(|| Failure::Unexpected("invalid work payload".into()))?;
+    cache.heard.relations(&value);
+    cache.heard.work_called(&node.title, &value);
     cache.insert(node.clone());
     Ok(Some(node))
 }
@@ -411,6 +415,7 @@ pub fn enrich_release(
             track_idx += 1;
             let recording = &raw_track["recording"];
             let relations = recording["relations"].as_array();
+            cache.heard.relations(recording);
 
             for relation in relations.into_iter().flatten() {
                 let rel_type = relation["type"].as_str().unwrap_or_default();
@@ -499,7 +504,7 @@ mod tests {
 
         let mut map = HashMap::new();
         map.insert(
-            format!("{}/work/{leaf_id}?inc=artist-rels+work-rels&fmt=json", musicbrainz::API),
+            format!("{}/work/{leaf_id}?inc=artist-rels+work-rels+aliases&fmt=json", musicbrainz::API),
             json!({
                 "id": leaf_id,
                 "title": "No. 1 Duettino",
@@ -510,7 +515,7 @@ mod tests {
             }),
         );
         map.insert(
-            format!("{}/work/{section_id}?inc=artist-rels+work-rels&fmt=json", musicbrainz::API),
+            format!("{}/work/{section_id}?inc=artist-rels+work-rels+aliases&fmt=json", musicbrainz::API),
             json!({
                 "id": section_id,
                 "title": "Act I",
@@ -523,7 +528,7 @@ mod tests {
             }),
         );
         map.insert(
-            format!("{}/work/{root_opera_id}?inc=artist-rels+work-rels&fmt=json", musicbrainz::API),
+            format!("{}/work/{root_opera_id}?inc=artist-rels+work-rels+aliases&fmt=json", musicbrainz::API),
             json!({
                 "id": root_opera_id,
                 "title": "The Marriage of Figaro",
@@ -723,7 +728,7 @@ mod tests {
         let mut map = HashMap::new();
         for n in 1..=8 {
             map.insert(
-                format!("{}/work/{}?inc=artist-rels+work-rels&fmt=json", musicbrainz::API, id(n)),
+                format!("{}/work/{}?inc=artist-rels+work-rels+aliases&fmt=json", musicbrainz::API, id(n)),
                 json!({
                     "id": id(n),
                     "title": format!("Work {n}"),

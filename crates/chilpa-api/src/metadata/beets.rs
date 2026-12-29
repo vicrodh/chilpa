@@ -42,6 +42,9 @@ impl Slot {
     }
 }
 
+/// The setting for the alphabet of composers and works.
+pub(crate) const NAME_SCRIPT: &str = "library.nameScript";
+
 struct Permit(Arc<AtomicBool>);
 impl Drop for Permit { fn drop(&mut self) { self.0.store(false, Ordering::Release); } }
 
@@ -66,7 +69,9 @@ impl Task {
             let root = chilpa_dirs::cache().join("beets");
             std::fs::create_dir_all(&root).map_err(|_| Error::LookupFailed)?;
             let workspace = tempfile::Builder::new().prefix("lookup-").tempdir_in(root).map_err(|_| Error::LookupFailed)?;
-            engine::lookup(&self.runtime, workspace.path(), &request, &self.slot.cancelled)
+            let mut response = engine::lookup(&self.runtime, workspace.path(), &request, &self.slot.cancelled)?;
+            readable(http, &mut response.candidates, &self.slot.cancelled);
+            Ok(response)
         })();
         self.slot.finish(result);
         self.slot.clone()
@@ -129,6 +134,17 @@ pub(crate) fn hit(candidate: &Candidate) -> Hit {
         artist:chilpa_meta::display(&from.credits.iter().map(credit).collect::<Vec<_>>()), date:from.date.clone(),
         tracks:from.tracks.len() as u16, country:from.country.clone(), label:from.label.clone(), catalog_number:from.catalog_number.clone(),
         format:candidate.format.clone(), score:candidate.score, release_group_id:from.release_group_id.clone(), discs:candidate.discs.clone() }
+}
+
+/// Composers and works in the alphabet Settings asks for.
+pub(crate) fn readable(http: &dyn chilpa_meta::Http, candidates: &mut [Candidate], cancelled: &AtomicBool) {
+    chilpa_meta::names::spell_candidates(&chilpa_meta::Net::musicbrainz(http), candidates, &wanted_names(), &|| cancelled.load(Ordering::Acquire));
+}
+
+/// The alphabet names are wanted in.
+pub(crate) fn wanted_names() -> chilpa_meta::names::Wanted {
+    let chosen = chilpa_core::settings::load().window.get(NAME_SCRIPT).cloned().unwrap_or_default();
+    chilpa_meta::names::Wanted { script: chilpa_meta::names::Script::from_name(&chosen), language: chilpa_i18n::current_language().into() }
 }
 
 /// What Chilpa's own search finds goes to beets to be scored as well, by
@@ -199,6 +215,12 @@ impl Chilpa {
     pub(crate) fn metadata_beets_network_changed(&mut self) {
         self.metadata_batch_network_changed();
         if self.metadata.beets.enabled && self.metadata.beets.busy() && !self.metadata.beets.probing { self.metadata_cancel_lookup(); }
+    }
+    /// The alphabet of composers and works, taken by the next lookup.
+    pub(crate) fn name_script_setting(&mut self, key: &str, value: &str) -> bool {
+        let known = key == NAME_SCRIPT && matches!(value, "auto" | "original" | "latin");
+        if known { self.remember_preference(key, value); }
+        known
     }
     pub(crate) fn metadata_preference_changed(&mut self, key: &str) {
         if key == "library.metaSrc" && self.metadata_lookups_off() { self.metadata_beets_network_changed(); }

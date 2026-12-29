@@ -1030,6 +1030,9 @@ msgstr "Vista de portada"
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "Portadas, imágenes generadas, datos de plugins y otros archivos temporales."
 
+msgid "As MusicBrainz gives them"
+msgstr "Como los da MusicBrainz"
+
 msgid "As they are"
 msgstr "Tal cual"
 
@@ -1185,6 +1188,9 @@ msgstr "Seguir la letra"
 
 msgid "Auto-tail"
 msgstr "Seguir automáticamente"
+
+msgid "Automatic"
+msgstr "Automático"
 
 msgid "Automatic beets installation is not available on this platform."
 msgstr "La instalación automática de beets no está disponible en esta plataforma."
@@ -5222,6 +5228,9 @@ msgstr "Último lanzamiento"
 msgid "Latest run"
 msgstr "Última sesión"
 
+msgid "Latin letters"
+msgstr "Letras latinas"
+
 msgid "Layout"
 msgstr "Diseño"
 
@@ -6058,6 +6067,9 @@ msgstr "Ponle un nombre al preset."
 
 msgid "Name your music your way"
 msgstr "Nombra tu música a tu manera"
+
+msgid "Names of composers and works"
+msgstr "Nombres de compositores y obras"
 
 msgid "Native DSD"
 msgstr "DSD nativo"
@@ -10146,6 +10158,9 @@ msgstr "La dirección con la que abres el servidor en un navegador, con su puert
 
 msgid "The album of this track is not known."
 msgstr "No se sabe de qué álbum es esta pista."
+
+msgid "The alphabet a lookup writes them in. Automatic keeps the ones your language writes and gives the rest in Latin letters."
+msgstr "El alfabeto en que los escribe una búsqueda. Automático deja los que escribe tu idioma y pasa el resto a letras latinas."
 
 msgid "The beets installer could not be downloaded. Try again."
 msgstr "No se pudo descargar el instalador de beets. Inténtalo de nuevo."

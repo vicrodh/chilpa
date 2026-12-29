@@ -1035,6 +1035,9 @@ msgstr "封面檢視"
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "封面、產生的圖片、外掛資料與其他暫存檔案。"
 
+msgid "As MusicBrainz gives them"
+msgstr "依 MusicBrainz 原樣"
+
 msgid "As they are"
 msgstr "保持原樣"
 
@@ -1190,6 +1193,9 @@ msgstr "自動跟隨"
 
 msgid "Auto-tail"
 msgstr "自動追蹤"
+
+msgid "Automatic"
+msgstr "自動"
 
 msgid "Automatic beets installation is not available on this platform."
 msgstr "此平台不支援自動安裝 beets。"
@@ -5219,6 +5225,9 @@ msgstr "最新發行"
 msgid "Latest run"
 msgstr "最近一次執行"
 
+msgid "Latin letters"
+msgstr "拉丁字母"
+
 msgid "Layout"
 msgstr "版面"
 
@@ -6055,6 +6064,9 @@ msgstr "為此預設命名。"
 
 msgid "Name your music your way"
 msgstr "用你的方式為音樂命名"
+
+msgid "Names of composers and works"
+msgstr "作曲家與作品名稱"
 
 msgid "Native DSD"
 msgstr "原生 DSD（Native DSD）"
@@ -10133,6 +10145,9 @@ msgstr "你在瀏覽器中開啟伺服器的位址（包括連接埠）以及 Ch
 
 msgid "The album of this track is not known."
 msgstr "不知道此曲目所屬的專輯。"
+
+msgid "The alphabet a lookup writes them in. Automatic keeps the ones your language writes and gives the rest in Latin letters."
+msgstr "查詢寫入名稱時使用的文字。「自動」會保留以你的語言文字書寫的名稱，其餘改用拉丁字母。"
 
 msgid "The beets installer could not be downloaded. Try again."
 msgstr "無法下載 beets 安裝程式，請再試一次。"

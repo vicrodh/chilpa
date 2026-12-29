@@ -293,12 +293,20 @@ pub const SECTIONS: &[Section] = &[
             },
             Group {
                 title: Chilpa::mark("Metadata"),
-                settings: &[setting(
-                    "library.metaSrc",
-                    Chilpa::mark("Look records up in"),
-                    Chilpa::mark("The provider for Chilpa's lookup engine. Embedded tags only disables online lookup for both engines."),
-                    Control::Select,
-                )],
+                settings: &[
+                    setting(
+                        "library.metaSrc",
+                        Chilpa::mark("Look records up in"),
+                        Chilpa::mark("The provider for Chilpa's lookup engine. Embedded tags only disables online lookup for both engines."),
+                        Control::Select,
+                    ),
+                    setting(
+                        crate::metadata::beets::NAME_SCRIPT,
+                        Chilpa::mark("Names of composers and works"),
+                        Chilpa::mark("The alphabet a lookup writes them in. Automatic keeps the ones your language writes and gives the rest in Latin letters."),
+                        Control::Select,
+                    ),
+                ],
             },
             Group {
                 title: Chilpa::mark("Metadata search engine"),

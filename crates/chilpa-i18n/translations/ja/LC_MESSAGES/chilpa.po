@@ -1027,6 +1027,9 @@ msgstr "アートワーク表示"
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "アートワーク、生成された画像、プラグインのデータ、その他の一時ファイル。"
 
+msgid "As MusicBrainz gives them"
+msgstr "MusicBrainzのまま"
+
 msgid "As they are"
 msgstr "そのまま"
 
@@ -1182,6 +1185,9 @@ msgstr "自動追従"
 
 msgid "Auto-tail"
 msgstr "自動で追従"
+
+msgid "Automatic"
+msgstr "自動"
 
 msgid "Automatic beets installation is not available on this platform."
 msgstr ""
@@ -5211,6 +5217,9 @@ msgstr "最新リリース"
 msgid "Latest run"
 msgstr "直近の実行"
 
+msgid "Latin letters"
+msgstr "ラテン文字"
+
 msgid "Layout"
 msgstr "レイアウト"
 
@@ -6047,6 +6056,9 @@ msgstr "このプリセットに名前を付けてください。"
 
 msgid "Name your music your way"
 msgstr "好きな言葉で音楽を分類"
+
+msgid "Names of composers and works"
+msgstr "作曲家と作品の名前"
 
 msgid "Native DSD"
 msgstr "ネイティブDSD"
@@ -10125,6 +10137,9 @@ msgstr "ブラウザでサーバーを開くときのアドレス（ポートを
 
 msgid "The album of this track is not known."
 msgstr "このトラックのアルバムは不明です。"
+
+msgid "The alphabet a lookup writes them in. Automatic keeps the ones your language writes and gives the rest in Latin letters."
+msgstr "検索が名前を書き込むときの文字です。自動では、使用言語の文字で書かれた名前はそのまま残し、それ以外はラテン文字にします。"
 
 msgid "The beets installer could not be downloaded. Try again."
 msgstr ""

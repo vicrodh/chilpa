@@ -1033,6 +1033,9 @@ msgstr "Вид обложки"
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "Обложки, созданные изображения, данные плагинов и другие временные файлы."
 
+msgid "As MusicBrainz gives them"
+msgstr "Как в MusicBrainz"
+
 msgid "As they are"
 msgstr "Как есть"
 
@@ -1188,6 +1191,9 @@ msgstr "Автопрокрутка"
 
 msgid "Auto-tail"
 msgstr "Автопрокрутка"
+
+msgid "Automatic"
+msgstr "Автоматически"
 
 msgid "Automatic beets installation is not available on this platform."
 msgstr ""
@@ -5233,6 +5239,9 @@ msgstr "Последний релиз"
 msgid "Latest run"
 msgstr "Последний запуск"
 
+msgid "Latin letters"
+msgstr "Латиница"
+
 msgid "Layout"
 msgstr "Макет"
 
@@ -6069,6 +6078,9 @@ msgstr "Назовите этот пресет."
 
 msgid "Name your music your way"
 msgstr "Называйте музыку по-своему"
+
+msgid "Names of composers and works"
+msgstr "Имена композиторов и названия произведений"
 
 msgid "Native DSD"
 msgstr "Нативный DSD"
@@ -10167,6 +10179,9 @@ msgstr "Адрес, по которому вы открываете сервер
 
 msgid "The album of this track is not known."
 msgstr "Альбом этого трека неизвестен."
+
+msgid "The alphabet a lookup writes them in. Automatic keeps the ones your language writes and gives the rest in Latin letters."
+msgstr "Алфавит, которым их записывает поиск. «Автоматически» оставляет то, что пишется на вашем языке, а остальное даёт латиницей."
 
 msgid "The beets installer could not be downloaded. Try again."
 msgstr ""

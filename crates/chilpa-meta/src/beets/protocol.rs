@@ -92,7 +92,12 @@ pub struct Release {
     pub release_group_id:String, pub url:String, pub tracks:Vec<ReleaseTrack>,
 }
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub struct Mapping { pub track:i64, pub index:usize, pub composers:Vec<String>, pub work:String }
+pub struct Mapping {
+    pub track:i64, pub index:usize, pub composers:Vec<String>, pub work:String,
+    /// Their ids, one for each composer or none at all.
+    #[serde(default)] pub composer_ids:Vec<String>,
+    #[serde(default)] pub work_id:String,
+}
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Candidate {
     pub release:Release,
