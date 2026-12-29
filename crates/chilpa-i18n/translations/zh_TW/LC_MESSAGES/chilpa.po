@@ -10098,8 +10098,8 @@ msgstr "史上最棒的 50 首流行歌曲"
 msgid "The API key the server knows Chilpa by."
 msgstr "伺服器用來識別 Chilpa 的 API 金鑰。"
 
-msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
-msgstr "DAC 製造商提供的專屬驅動程式，可讓 Chilpa 獨佔存取該裝置。開啟獨佔模式並將 DSD 設為原生輸出時，1-bit 音訊將原封不動地傳送至 DAC。"
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With DSD set to native, one-bit audio reaches the DAC as it is."
+msgstr "DAC 製造商提供的專屬驅動程式，可讓 Chilpa 獨佔存取該裝置。將 DSD 設為原生輸出時，1-bit 音訊將原封不動地傳送至 DAC。"
 
 msgid "The Discogs account changed. Search again."
 msgstr "Discogs 帳號已變更。請重新搜尋。"

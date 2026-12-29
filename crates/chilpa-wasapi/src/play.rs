@@ -556,7 +556,9 @@ fn write_period(open: &Open, stream: StreamFormat, shared: &Shared, ring: &mut V
     let frame_bytes = stream.frame_bytes().max(1);
     let period = open.buffer as usize;
     let dop = shared.dop.load(Ordering::SeqCst);
-    let music = one_bit::music_frames(period, ring.len() / frame_bytes, dop, shared.draining.load(Ordering::SeqCst));
+    let (word, channels) = (stream.sample_format.bytes(), usize::from(stream.channels.max(1)));
+    let first = if dop { one_bit::opening_marker(|at| ring.get(at).copied(), word, channels) } else { None };
+    let (lead, music) = one_bit::period_split(period, ring.len() / frame_bytes, first, *marker);
     let data = match unsafe { open.render.GetBuffer(open.buffer) } {
         Ok(data) => data,
         Err(e) if e.code() == AUDCLNT_E_BUFFER_TOO_LARGE => return Ok(None),
@@ -571,15 +573,19 @@ fn write_period(open: &Open, stream: StreamFormat, shared: &Shared, ring: &mut V
     // SAFETY: Windows handed out room for a whole period of the stream's
     // format at `data`, valid until ReleaseBuffer below.
     let out = unsafe { std::slice::from_raw_parts_mut(data, period * frame_bytes) };
-    let bytes = music * frame_bytes;
-    for (slot, byte) in out[..bytes].iter_mut().zip(ring.drain(..bytes)) {
+    let start = lead * frame_bytes;
+    let bytes = start + music * frame_bytes;
+    if lead > 0 {
+        *marker = one_bit::fill_dop_silence(&mut out[..start], word, channels, *marker);
+    }
+    for (slot, byte) in out[start..bytes].iter_mut().zip(ring.drain(..bytes - start)) {
         *slot = byte;
     }
     if dop {
-        if bytes > 0 {
+        if music > 0 {
             *marker = out[bytes - 1];
         }
-        *marker = one_bit::fill_dop_silence(&mut out[bytes..], stream.sample_format.bytes(), usize::from(stream.channels.max(1)), *marker);
+        *marker = one_bit::fill_dop_silence(&mut out[bytes..], word, channels, *marker);
     } else {
         // Zero is silence in every integer format here and in float.
         out[bytes..].fill(0);

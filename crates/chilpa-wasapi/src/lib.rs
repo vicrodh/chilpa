@@ -134,22 +134,22 @@ impl OutputBackend for Wasapi {
         })
     }
 
-    /// One-bit audio in PCM words goes to a device whose bus is not one that
-    /// plays it as noise and whose exclusive mode takes 24 bits at the
+    /// One-bit audio in PCM words goes to a device shown to be on USB
+    /// (`one_bit::carries_dop`) and whose exclusive mode takes 24 bits at the
     /// carrier's rate; the core asks this for an exclusive route alone. A
     /// device nobody can ask carries nothing. The answer is logged with its
     /// reason: refused, the track is converted and nothing else says why.
     fn untouched_caps(&self, id: &str) -> Option<DeviceCaps> {
-        let bus = read::bus(id);
-        let allowed = bus.as_deref().is_some_and(one_bit::carries_dop);
+        let buses = read::buses(id);
+        let allowed = one_bit::carries_dop(&buses);
         let caps = if allowed { read::cases(id).ok().and_then(|cases| read::dop_caps(&cases)) } else { None };
         let takes = |rate: u32| caps.as_ref().is_some_and(|caps| caps.sample_rates.contains(&rate));
         chilpa_audio::diagnostics::trace(
             "output",
             "dop_checked",
             format_args!(
-                "bus={} allowed={allowed} word={:?} dsd64={} dsd128={} dsd256={}",
-                bus.as_deref().unwrap_or("unknown"),
+                "buses={} allowed={allowed} word={:?} dsd64={} dsd128={} dsd256={}",
+                if buses.is_empty() { "unknown".to_string() } else { buses.join(">") },
                 caps.as_ref().and_then(|caps| caps.formats.first()),
                 takes(176_400), takes(352_800), takes(705_600),
             ),

@@ -346,8 +346,17 @@ pub fn caps(id: &str) -> windows::core::Result<DeviceCaps> {
 /// `USB\VID_262A&PID_1A0B&MI_01\...` under the Macaron's endpoint,
 /// `HDAUDIO\FUNC_01&VEN_10EC...` under the board's, `HDAUDIO\FUNC_01&VEN_10DE...`
 /// under the monitor's.
+#[cfg(test)]
 pub fn bus(id: &str) -> Option<String> {
-    parent_bus(id).filter(|bus| !bus.is_empty()).or_else(|| enumerator(id))
+    buses(id).into_iter().next()
+}
+
+/// Every bus from that endpoint's device up to the root of the device tree,
+/// the device's own first: `TUSBAUDIO_ENUM`, `USB`, `USB`, `PCI`... for a DAC
+/// on its maker's driver. Empty when nothing answers.
+pub fn buses(id: &str) -> Vec<String> {
+    let climbed = parent_buses(id);
+    if climbed.first().is_some_and(|bus| !bus.is_empty()) { climbed } else { enumerator(id).into_iter().collect() }
 }
 
 /// The bus as the endpoint's own properties say it, for when the device tree
@@ -362,26 +371,34 @@ fn enumerator(id: &str) -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
-fn parent_bus(id: &str) -> Option<String> {
+/// Far above any real tree: one that loops ends here.
+const TREE_DEPTH: usize = 32;
+
+fn parent_buses(id: &str) -> Vec<String> {
     use windows::Win32::Devices::DeviceAndDriverInstallation::{
         CM_Get_Device_IDW, CM_Get_Parent, CM_Locate_DevNodeW, CM_LOCATE_DEVNODE_NORMAL, CR_SUCCESS,
     };
     let node = wide(&format!("SWD\\MMDEVAPI\\{id}"));
-    let mut endpoint = 0u32;
-    if unsafe { CM_Locate_DevNodeW(&mut endpoint, PCWSTR(node.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) } != CR_SUCCESS {
-        return None;
+    let mut at = 0u32;
+    let mut buses = Vec::new();
+    if unsafe { CM_Locate_DevNodeW(&mut at, PCWSTR(node.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) } != CR_SUCCESS {
+        return buses;
     }
-    let mut parent = 0u32;
-    if unsafe { CM_Get_Parent(&mut parent, endpoint, 0) } != CR_SUCCESS {
-        return None;
+    while buses.len() < TREE_DEPTH {
+        let mut parent = 0u32;
+        if unsafe { CM_Get_Parent(&mut parent, at, 0) } != CR_SUCCESS {
+            break;
+        }
+        let mut buffer = [0u16; 512];
+        if unsafe { CM_Get_Device_IDW(parent, &mut buffer, 0) } != CR_SUCCESS {
+            break;
+        }
+        let length = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+        let name = String::from_utf16_lossy(&buffer[..length]);
+        buses.push(name.split('\\').next().unwrap_or_default().to_string());
+        at = parent;
     }
-    let mut buffer = [0u16; 512];
-    if unsafe { CM_Get_Device_IDW(parent, &mut buffer, 0) } != CR_SUCCESS {
-        return None;
-    }
-    let length = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
-    let parent_id = String::from_utf16_lossy(&buffer[..length]);
-    Some(parent_id.split('\\').next().unwrap_or_default().to_string())
+    buses
 }
 
 /// What reaches the wire untouched in exclusive mode for one-bit audio

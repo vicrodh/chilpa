@@ -10111,8 +10111,8 @@ msgstr "Las 50 mejores canciones de pop de todos los tiempos"
 msgid "The API key the server knows Chilpa by."
 msgstr "La clave de API con la que el servidor reconoce a Chilpa."
 
-msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
-msgstr "El driver del fabricante del DAC, que le deja el aparato solo a Chilpa. Con el modo exclusivo activado y DSD en nativo, el audio de un bit llega al DAC tal cual."
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With DSD set to native, one-bit audio reaches the DAC as it is."
+msgstr "El driver del fabricante del DAC, que le deja el aparato solo a Chilpa. Con DSD en nativo, el audio de un bit llega al DAC tal cual."
 
 msgid "The Discogs account changed. Search again."
 msgstr "La cuenta de Discogs cambió. Busca de nuevo."

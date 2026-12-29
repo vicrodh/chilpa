@@ -154,7 +154,7 @@ impl OutputBackend for Asio {
             provider: String::new(),
             fidelity: Fidelity::Exact,
             caveat: chilpa_i18n::t(
-                "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is.",
+                "The DAC maker's own driver, holding the device for Chilpa alone. With DSD set to native, one-bit audio reaches the DAC as it is.",
             ),
         }
     }

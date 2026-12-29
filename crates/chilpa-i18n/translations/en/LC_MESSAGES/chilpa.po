@@ -10111,7 +10111,7 @@ msgstr ""
 msgid "The API key the server knows Chilpa by."
 msgstr ""
 
-msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With DSD set to native, one-bit audio reaches the DAC as it is."
 msgstr ""
 
 msgid "The Discogs account changed. Search again."

@@ -10132,7 +10132,7 @@ msgstr "50 лучших поп-песен всех времён"
 msgid "The API key the server knows Chilpa by."
 msgstr "Ключ API, по которому сервер узнаёт Chilpa."
 
-msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With DSD set to native, one-bit audio reaches the DAC as it is."
 msgstr ""
 
 msgid "The Discogs account changed. Search again."
