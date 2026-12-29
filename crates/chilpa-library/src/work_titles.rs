@@ -180,12 +180,12 @@ fn spelled_number(word: &str) -> Option<u32> {
 
 fn ordinal_word(word: &str) -> Option<u32> {
     match fold(word).as_str() {
-        "first" | "erste" | "erster" => Some(1),
-        "second" | "zweite" | "zweiter" => Some(2),
-        "third" | "dritte" | "dritter" => Some(3),
-        "fourth" | "vierte" | "vierter" => Some(4),
-        "fifth" | "funfte" | "funfter" => Some(5),
-        "sixth" | "sechste" | "sechster" => Some(6),
+        "first" | "1st" | "erste" | "erster" | "erstes" => Some(1),
+        "second" | "2nd" | "zweite" | "zweiter" | "zweites" => Some(2),
+        "third" | "3rd" | "dritte" | "dritter" | "drittes" => Some(3),
+        "fourth" | "4th" | "vierte" | "vierter" | "viertes" => Some(4),
+        "fifth" | "5th" | "funfte" | "funfter" | "funftes" => Some(5),
+        "sixth" | "6th" | "sechste" | "sechster" | "sechstes" => Some(6),
         _ => None,
     }
 }
@@ -216,13 +216,11 @@ fn part_ordinal(text: &str, is_classical: bool) -> Option<u32> {
     None
 }
 
-/// 1-based ordinal when `text` after a comma opens a classical top-level section:
-/// ", Pt. 1", ", Part Two", ", Erste Abteilung", ", I. Kyrie".
-/// Never matches ", No. 2" or ", Scene 1".
-fn comma_section_ordinal(text: &str) -> Option<u32> {
+/// 1-based ordinal when `text` starts with a classical section marker such as
+/// "Pt. 1", "Part Two", "Erster Teil", "Erstes Buch", or "1. Teil".
+fn section_marker_ordinal(text: &str) -> Option<u32> {
     let head: String = text.chars().take_while(|c| c.is_alphanumeric() || matches!(c, 'º' | '°')).collect();
     let rest = &text[head.len()..];
-    if let Some(ord) = roman_with_sub_letter(&head, true) { return rest.starts_with(['.', ')']).then_some(ord); }
     let lower = head.to_lowercase();
     if SECTION_WORDS.contains(&lower.as_str()) {
         let after = rest.trim_start_matches('.').trim_start();
@@ -234,7 +232,27 @@ fn comma_section_ordinal(text: &str) -> Option<u32> {
         let next: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
         return SECTION_WORDS.contains(&next.to_lowercase().as_str()).then_some(ord);
     }
+    if let Some(ord) = numeral(&head) {
+        if let Some(after) = rest.strip_prefix('.').map(str::trim_start) {
+            let next: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
+            return SECTION_WORDS.contains(&next.to_lowercase().as_str()).then_some(ord);
+        }
+    }
     None
+}
+
+/// 1-based ordinal when `text` after a comma opens a classical top-level section:
+/// ", Pt. 1", ", Part Two", ", Erste Abteilung", ", I. Kyrie".
+/// Never matches ", No. 2" or ", Scene 1".
+fn comma_section_ordinal(text: &str) -> Option<u32> {
+    let head: String = text.chars().take_while(|c| c.is_alphanumeric() || matches!(c, 'º' | '°')).collect();
+    let rest = &text[head.len()..];
+    if let Some(ord) = roman_with_sub_letter(&head, true) {
+        if rest.starts_with(['.', ')']) {
+            return Some(ord);
+        }
+    }
+    section_marker_ordinal(text)
 }
 
 const SEPARATORS: &[&str] = &[": ", " - ", " – ", " — "];
@@ -275,6 +293,36 @@ pub fn work_of_part(title: &str) -> Option<&str> { split_of_part(title, false).m
 
 /// Top-level 1-based part ordinal right after the first part marker.
 pub fn top_level_part_ordinal(title: &str) -> Option<u32> { split_of_part(title, true).map(|(_, ord)| ord) }
+
+/// Splits a classical section suffix (", Erster Teil", ", Pt. 2", " - Teil 2",
+/// ": Act I") off an explicit work tag, returning the base work title and the
+/// section's 1-based ordinal.
+pub fn split_work_section(work: &str) -> Option<(&str, u32)> {
+    let mut best: Option<(usize, u32)> = None;
+    for separator in SEPARATORS.iter().copied().chain(std::iter::once(", ")) {
+        let mut from = 0;
+        while let Some(at) = work[from..].find(separator) {
+            let at = from + at;
+            let part = work[at + separator.len()..].trim_start();
+            if let Some(ord) = section_marker_ordinal(part) {
+                if best.is_none_or(|(seen, _)| at < seen) { best = Some((at, ord)); }
+                break;
+            }
+            from = at + separator.len();
+        }
+    }
+    let (at, ord) = best?;
+    let base = work[..at].trim().trim_end_matches([',', ';']).trim();
+    (base.chars().filter(|c| c.is_alphabetic()).count() >= 3).then_some((base, ord))
+}
+
+/// Returns an explicit work tag trimmed, stripping a classical section suffix
+/// only when `is_classical` is true.
+pub fn work_without_section(work: &str, is_classical: bool) -> &str {
+    let trimmed = work.trim();
+    if !is_classical { return trimmed; }
+    split_work_section(trimmed).map_or(trimmed, |(base, _)| base)
+}
 
 fn folded_words(text: &str) -> String {
     fold(text).chars().filter(|c| c.is_alphanumeric()).collect()

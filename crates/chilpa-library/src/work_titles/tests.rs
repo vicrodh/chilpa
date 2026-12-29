@@ -187,3 +187,43 @@ fn non_classical_titles_with_a_songwriter_credit_name_no_work() {
         assert_eq!(work_from_title_classical(title, &pop, false), None, "{title}");
     }
 }
+
+#[test]
+fn explicit_work_tags_strip_section_suffixes_only_when_classical() {
+    let mahler = "Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\"";
+    for (work, expected_base, expected_ord) in [
+        ("Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\", Erster Teil", mahler, 1),
+        ("Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\", Zweiter Teil", mahler, 2),
+        ("Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\", Zweiter Teil: Schlußszene aus \"Faust\"", mahler, 2),
+        ("Symphony No. 3 in D Minor, Erste Abteilung", "Symphony No. 3 in D Minor", 1),
+        ("Symphony No. 3 in D Minor, Zweite Abteilung", "Symphony No. 3 in D Minor", 2),
+        ("St Matthew Passion, BWV 244, Pt. 1", "St Matthew Passion, BWV 244", 1),
+        ("St Matthew Passion, BWV 244, Pt. 2", "St Matthew Passion, BWV 244", 2),
+        ("Messiah, Part One", "Messiah", 1),
+        ("Messiah, Part Two", "Messiah", 2),
+        ("Christmas Oratorio, BWV 248 - Teil 2", "Christmas Oratorio, BWV 248", 2),
+        ("Lohengrin, WWV 75: Act I", "Lohengrin, WWV 75", 1),
+        ("Parsifal, Erster Aufzug", "Parsifal", 1),
+        ("Das Wohltemperierte Klavier, 1. Teil", "Das Wohltemperierte Klavier", 1),
+        ("Symphony No. 3, 2. Abteilung", "Symphony No. 3", 2),
+        ("Die Kunst der Fuge, Erstes Buch", "Die Kunst der Fuge", 1),
+    ] {
+        assert_eq!(split_work_section(work), Some((expected_base, expected_ord)), "{work}");
+        assert_eq!(work_without_section(work, true), expected_base, "{work}");
+    }
+
+    for unchanged in [
+        "Symphony No. 5 in C minor, Op. 67",
+        "Nocturne, Op. 9, No. 2",
+        "Nocturnes, Op. 9: No. 2",
+        "Act I",
+        "A, Part 1",
+    ] {
+        assert_eq!(split_work_section(unchanged), None, "{unchanged}");
+        assert_eq!(work_without_section(unchanged, true), unchanged, "{unchanged}");
+    }
+
+    for non_classical in ["Cocaine, Part 2", "Hello, Act I", "Symphony No. 8, Erster Teil"] {
+        assert_eq!(work_without_section(non_classical, false), non_classical, "{non_classical}");
+    }
+}

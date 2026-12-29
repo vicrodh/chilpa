@@ -161,6 +161,17 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
         let authors: Vec<String> = serde_json::from_str(&authors).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
         Ok(crate::work_titles::work_from_title_classical(&title, &authors, true).unwrap_or_default())
     })?;
+    db.create_scalar_function("chilpa_work_base", 2, flags, |ctx| {
+        let work: String = ctx.get(0)?;
+        let classical_flag: i64 = ctx.get(1)?;
+        Ok(crate::work_titles::work_without_section(&work, classical_flag != 0).to_string())
+    })?;
+    db.create_scalar_function("chilpa_work_section_ordinal", 2, flags, |ctx| {
+        let work: String = ctx.get(0)?;
+        let classical_flag: i64 = ctx.get(1)?;
+        if classical_flag == 0 { return Ok(None); }
+        Ok(crate::work_titles::split_work_section(&work).map(|(_, ord)| i64::from(ord)))
+    })?;
     db.create_scalar_function("chilpa_work_key", 3, flags, |ctx| {
         let authors: String = ctx.get(1)?;
         let authors: Vec<String> = serde_json::from_str(&authors).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
@@ -185,6 +196,9 @@ const WORKS: &str = "WITH classical_tracks(track_id) AS (
             JOIN track_composers tc ON tc.composer_id = c.id
             WHERE tc.track_id = t.id ORDER BY c.name COLLATE NATURAL_ORDER, c.id)) AS composers,
         t.id IN (SELECT track_id FROM classical_tracks) AS classical,
+        (t.id IN (SELECT track_id FROM classical_tracks)
+            OR EXISTS (SELECT 1 FROM track_composers tc JOIN composers c ON c.id = tc.composer_id
+                WHERE tc.track_id = t.id AND c.classical = 1)) AS classical_work,
         coalesce(nullif(rw.work_type, ''), nullif(t.work_type, '')) AS work_type,
         coalesce(nullif(rw.catalogue_number, ''), nullif(rw.opus, ''), nullif(t.opus, '')) AS catalogue_number,
         rw.composed_year AS composed_year,
@@ -205,10 +219,13 @@ const WORKS: &str = "WITH classical_tracks(track_id) AS (
             OR t.id IN (SELECT track_id FROM classical_tracks))
             AND EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
 ), credited AS (
-    SELECT id, album_id, track_title, disc, number, CASE WHEN work <> '' THEN work ELSE chilpa_title_work(track_title, composers, classical) END AS title,
+    SELECT id, album_id, track_title, disc, number,
+        CASE WHEN work <> '' THEN chilpa_work_base(work, classical_work) ELSE chilpa_title_work(track_title, composers, classical) END AS title,
         artist, duration_ms, source, composers, classical,
         work_type, catalogue_number, composed_year, instrumentation, has_section,
-        section_title, section_ordinal, movement_number, movement_total, part_title
+        section_title,
+        coalesce(section_ordinal, CASE WHEN work <> '' THEN chilpa_work_section_ordinal(work, classical_work) END) AS section_ordinal,
+        movement_number, movement_total, part_title
     FROM tagged
 ), identified AS (
     SELECT *, chilpa_work_key(title, composers, coalesce(album_id, -id)) AS work_key
@@ -228,7 +245,7 @@ const RUNS: &str = ", sequenced AS (
     SELECT id, album_id, title, duration_ms, source, composers, classical, work_key,
         work_type, catalogue_number, composed_year, instrumentation, has_section,
         coalesce(album_id, -id) AS recording_album, disc, number,
-        coalesce(movement_number, chilpa_part_ordinal(track_title)) AS ord,
+        coalesce(section_ordinal, movement_number, chilpa_part_ordinal(track_title)) AS ord,
         row_number() OVER (PARTITION BY work_key, coalesce(album_id, -id) ORDER BY disc, number, id) AS pos
     FROM identified
 ), turns(id) AS (
@@ -902,5 +919,45 @@ mod tests {
         assert_eq!(role_parts.len(), 1);
         assert_eq!(role_parts[0].work_title, "The Marriage of Figaro");
         assert_eq!(role_parts[0].part.section_title.as_deref(), Some("Act I"));
+    }
+
+    #[test]
+    fn explicit_classical_work_tags_strip_section_suffixes_and_track_section_ordinals() {
+        let lib = Library::in_memory().unwrap();
+        lib.db.execute_batch("
+            INSERT INTO sources(id, provider, instance) VALUES (1, 'local', 'default');
+            INSERT INTO albums(id, title, album_artist) VALUES (1, 'Mahler 8', 'Orchestra'), (2, 'Pop Album', 'Band');
+            INSERT INTO composers(id, name, classical) VALUES (1, 'Gustav Mahler', 1), (2, 'Pop Writer', 0);
+            INSERT INTO tracks(id, source_id, external_id, title, album_id, disc_number, track_number, work, added_at) VALUES
+                (1, 1, '/1', 'I. Hymnus', 1, 1, 1, 'Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\", Erster Teil', 1),
+                (2, 1, '/2', 'II. Allegro', 1, 1, 2, 'Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\", Erster Teil', 1),
+                (3, 1, '/3', 'I. Adagio', 1, 1, 3, 'Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\", Zweiter Teil', 1),
+                (4, 1, '/4', 'II. Finale', 1, 1, 4, 'Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\", Zweiter Teil', 1),
+                (5, 1, '/5', 'I. Hymnus', 1, 2, 1, 'Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\", Erster Teil', 1),
+                (6, 1, '/6', 'I. Adagio', 1, 2, 2, 'Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\", Zweiter Teil', 1),
+                (7, 1, '/7', 'Cocaine, Part 2', 2, 1, 1, 'Cocaine, Part 2', 1);
+            INSERT INTO track_composers(track_id, composer_id) VALUES
+                (1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (7, 2);
+        ").unwrap();
+
+        let (works, total) = lib.compositions("", "", 0).unwrap();
+        assert_eq!(total, 2);
+        let symphony = works.iter().find(|w| w.composers == ["Gustav Mahler"]).unwrap();
+        assert_eq!(symphony.title, "Symphony No. 8 in E-Flat Major \"Symphony of a Thousand\"");
+        assert_eq!(symphony.tracks, 6);
+        assert_eq!(symphony.recordings, 2, "two full performances on the same album");
+        let parts = lib.composition_parts(&symphony.key).unwrap();
+        assert_eq!(parts.iter().map(|p| p.id).collect::<Vec<_>>(), [1, 2, 3, 4, 5, 6]);
+        assert_eq!(parts.iter().map(|p| p.section_ordinal).collect::<Vec<_>>(), [Some(1), Some(1), Some(2), Some(2), Some(1), Some(2)]);
+
+        let pop = works.iter().find(|w| w.composers == ["Pop Writer"]).unwrap();
+        assert_eq!(pop.title, "Cocaine, Part 2");
+        assert_eq!(pop.tracks, 1);
+
+        // Single performance where Part 2 restarts at I. counts as 1 recording.
+        lib.db.execute_batch("DELETE FROM track_composers WHERE track_id IN (5, 6); DELETE FROM tracks WHERE id IN (5, 6);").unwrap();
+        let (works, _) = lib.compositions("Gustav Mahler", "", 0).unwrap();
+        assert_eq!(works[0].tracks, 4);
+        assert_eq!(works[0].recordings, 1);
     }
 }

@@ -7,7 +7,7 @@ use super::{classical::{self, work_facts, Classical}, performers, Beside, Select
 use crate::{library_sources::{SourceIndex, SourceItem}, Reader, Snapshot, Totals};
 use chilpa_library::store::{compositions::{Composition, Place, work_key}, query::fold};
 use chilpa_library::work_order;
-use chilpa_library::work_titles::{common_album_work_prefixes, standalone_classical_work, work_from_part_or_movement};
+use chilpa_library::work_titles::{common_album_work_prefixes, split_work_section, standalone_classical_work, work_from_part_or_movement};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -18,20 +18,28 @@ fn work_of(item: &SourceItem) -> Option<String> {
     chilpa_library::work_titles::work_from_title(&item.title, &item.composers)
 }
 
-fn resolve_source_works(index: &SourceIndex, classical: &Classical) -> HashMap<usize, String> {
+fn resolve_source_works(index: &SourceIndex, classical: &Classical) -> HashMap<usize, (String, Option<u32>)> {
     let mut resolved = HashMap::new();
     let mut pending_by_album: HashMap<(&str, i64), Vec<(usize, &SourceItem)>> = HashMap::new();
     let mut all_by_album: HashMap<(&str, i64), Vec<(usize, &SourceItem)>> = HashMap::new();
     for (idx, item) in index.items.iter().enumerate().filter(|(_, item)| item.track != 0) {
         if item.album != 0 { all_by_album.entry((item.plugin.as_str(), item.album)).or_default().push((idx, item)); }
+        let is_classical = classical.work(&item.composers, classical.genre(&item.genres));
         let tagged = item.work.trim();
         if !tagged.is_empty() {
-            resolved.insert(idx, tagged.to_string());
+            let entry = if is_classical {
+                match split_work_section(tagged) {
+                    Some((base, ord)) => (base.to_string(), Some(ord)),
+                    None => (tagged.to_string(), None),
+                }
+            } else {
+                (tagged.to_string(), None)
+            };
+            resolved.insert(idx, entry);
             continue;
         }
-        let is_classical = classical.work(&item.composers, classical.genre(&item.genres));
         if let Some(work) = work_from_part_or_movement(&item.title, &item.composers, is_classical) {
-            resolved.insert(idx, work);
+            resolved.insert(idx, (work, None));
             continue;
         }
         if is_classical && !item.composers.is_empty() {
@@ -61,9 +69,9 @@ fn resolve_source_works(index: &SourceIndex, classical: &Classical) -> HashMap<u
         };
         for (idx, item) in group {
             if let Some(prefix) = prefixes.get(&(idx as i64)) {
-                resolved.insert(idx, prefix.clone());
+                resolved.insert(idx, (prefix.clone(), None));
             } else if let Some(work) = standalone_classical_work(&item.title, &item.composers) {
-                resolved.insert(idx, work);
+                resolved.insert(idx, (work, None));
             }
         }
     }
@@ -81,28 +89,38 @@ fn key(item: &SourceItem) -> String { key_of(item, &work_of(item).unwrap_or_defa
 /// numbers count, and the key breaks a tie.
 fn rank(title: &str, key: &str) -> (String, String) { (chilpa_collate::natural_key(&title.to_lowercase()), key.to_string()) }
 
+struct PartRef<'a> {
+    plugin: &'a str,
+    album: i64,
+    disc: i64,
+    number: i64,
+    track: i64,
+    title: &'a str,
+    section_ordinal: Option<u32>,
+}
+
 struct Remote<'a> {
     first: &'a SourceItem,
     title: String,
     albums: HashSet<i64>,
     places: Vec<Place>,
-    part_refs: Vec<(&'a str, i64, i64, i64, i64, &'a str)>,
+    part_refs: Vec<PartRef<'a>>,
     sources: BTreeSet<&'a str>,
     tracks: usize,
     duration_ms: u64,
     classical_genre: bool,
 }
 
-fn count_recording_runs(parts: &mut [(&str, i64, i64, i64, i64, &str)]) -> usize {
-    parts.sort_by_key(|(plugin, album, disc, number, id, _)| (*plugin, if *album != 0 { *album } else { -*id }, *disc, *number, *id));
+fn count_recording_runs(parts: &mut [PartRef<'_>]) -> usize {
+    parts.sort_by_key(|part| (part.plugin, if part.album != 0 { part.album } else { -part.track }, part.disc, part.number, part.track));
     let (mut total, mut idx) = (0usize, 0usize);
     while idx < parts.len() {
-        let (plugin, album) = (parts[idx].0, parts[idx].1);
+        let (plugin, album) = (parts[idx].plugin, parts[idx].album);
         if album == 0 { total += 1; idx += 1; continue; }
         total += 1;
         let mut max_ordinal = 0u32;
-        while idx < parts.len() && parts[idx].0 == plugin && parts[idx].1 == album {
-            if let Some(ord) = chilpa_library::work_titles::top_level_part_ordinal(parts[idx].5) {
+        while idx < parts.len() && parts[idx].plugin == plugin && parts[idx].album == album {
+            if let Some(ord) = parts[idx].section_ordinal.or_else(|| chilpa_library::work_titles::top_level_part_ordinal(parts[idx].title)) {
                 if ord == 1 && max_ordinal > 1 { total += 1; max_ordinal = 1; } else { max_ordinal = max_ordinal.max(ord); }
             }
             idx += 1;
@@ -127,7 +145,7 @@ fn remote<'a>(index: &'a SourceIndex, composer: &str, text: &str, classical: &Cl
     for (idx, item) in index.items.iter().enumerate().filter(|(_, item)| item.track != 0) {
         let context = chilpa_genres::any_classical(&item.genres);
         if !composer.is_empty() && !item.composers.iter().any(|name| classical::composer_key(&classical::composer_credited_as(name, context)) == composer) { continue; }
-        let Some(title) = resolved.get(&idx).cloned() else { continue };
+        let Some((title, section_ordinal)) = resolved.get(&idx).cloned() else { continue };
         if !fold(&title).contains(&text) && !item.composers.iter().any(|name| fold(name).contains(&text)) { continue; }
         let at = rank(&title, &key_of(item, &title));
         let work = works.entry(at).or_insert_with(|| Remote { first: item, title: title.clone(), albums: HashSet::new(), places: Vec::new(), part_refs: Vec::new(),
@@ -136,7 +154,15 @@ fn remote<'a>(index: &'a SourceIndex, composer: &str, text: &str, classical: &Cl
         if item.album != 0 { work.albums.insert(item.album); }
         Place { album: item.album, disc: item.disc.unwrap_or(0), number: item.number.unwrap_or(0), track: item.track, tracks: 1, duration_ms: item.duration_ms,
             plugin: item.plugin.clone(), source: source_label(&labels, &item.plugin).to_owned() }.count(&mut work.places);
-        work.part_refs.push((&item.plugin, item.album, item.disc.unwrap_or(0), item.number.unwrap_or(0), item.track, item.title.as_str()));
+        work.part_refs.push(PartRef {
+            plugin: &item.plugin,
+            album: item.album,
+            disc: item.disc.unwrap_or(0),
+            number: item.number.unwrap_or(0),
+            track: item.track,
+            title: item.title.as_str(),
+            section_ordinal,
+        });
         work.sources.insert(&item.plugin);
         work.tracks += 1;
         work.duration_ms += item.duration_ms;
@@ -403,9 +429,10 @@ impl Reader {
                 .map(|row| Self::part_from_composition(String::new(), String::new(), Vec::new(), row, &local))
                 .collect();
             if selected.conductor.is_empty() && selected.ensemble.is_empty() {
-                for (_, item) in index.items.iter().enumerate().filter(|(idx, item)| {
-                    item.track != 0 && resolved.get(idx).is_some_and(|work| key_of(item, work) == work_id)
+                for (idx, item) in index.items.iter().enumerate().filter(|(idx, item)| {
+                    item.track != 0 && resolved.get(idx).is_some_and(|(work, _)| key_of(item, work) == work_id)
                 }) {
+                    let section_ordinal = resolved.get(&idx).and_then(|(_, ord)| *ord).map(i64::from);
                     list.push(Part {
                         id: item.track, album: item.album,
                         name: if item.album_title.is_empty() { item.title.clone() } else { item.album_title.clone() },
@@ -415,7 +442,7 @@ impl Reader {
                         duration: item.duration_ms, source: format!("source:{}", item.plugin),
                         source_name: source_label(&labels, &item.plugin).to_owned(), year: item.year,
                         recording_key: String::new(), work_key: String::new(), work_title: String::new(),
-                        composers: Vec::new(), section_title: None, section_ordinal: None,
+                        composers: Vec::new(), section_title: None, section_ordinal,
                         movement_number: None, movement_total: None, part_title: None,
                         conductors: Vec::new(), ensembles: Vec::new(), soloists: Vec::new(),
                     });
@@ -575,9 +602,12 @@ fn assign_recording_runs(parts: &mut [Part]) {
         }
         let (mut run, mut max_ordinal) = (0usize, 0u32);
         while idx < parts.len() && parts[idx].work_key == work_key && parts[idx].source == source && parts[idx].album == album {
-            let ord = parts[idx].movement_number
+            let ord = parts[idx].section_ordinal
                 .and_then(|n| u32::try_from(n).ok())
                 .filter(|&n| n > 0)
+                .or_else(|| parts[idx].movement_number
+                    .and_then(|n| u32::try_from(n).ok())
+                    .filter(|&n| n > 0))
                 .or_else(|| chilpa_library::work_titles::top_level_part_ordinal(&parts[idx].track_title));
             if let Some(ord) = ord {
                 if ord == 1 && max_ordinal > 1 { run += 1; max_ordinal = 1; } else { max_ordinal = max_ordinal.max(ord); }
