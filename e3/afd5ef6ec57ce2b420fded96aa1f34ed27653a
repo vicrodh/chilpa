@@ -1,0 +1,4 @@
+review: claude sonnet subagent 1 (2026-12-29), docs/borradores/he-aac-paquete-danado-2026-12-29.md: not safe (a damaged packet of the other element silenced what followed), closed by c4b15166
+review: claude sonnet subagent 2 (2026-12-29), read with c4b15166: safe
+test: chilpa-decode suite, the damaged-packet tests fail without the check
+smoke: owner 2026-12-29, Fosi ZH3, release 20261229-4b5346b94 (sha256 ff468c30...1c87), plugin Tidal 0.3.3: a 96 kbps AAC album sounds, Next and dragging the bar work ("Arrastrar la barra funciona perfecto")
