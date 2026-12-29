@@ -6,7 +6,6 @@ import "qrc:/qt/qml/app/chilpa/dsp/qml/Components" as DspUi
 import app.chilpa.kit
 import app.chilpa.ambient
 import app.chilpa.controls
-import app.chilpa.details
 import app.chilpa.mini
 import app.chilpa.immersive
 import app.chilpa.waveform
@@ -37,8 +36,6 @@ Item {
     function reveal(which) {
         if (which === "queue")
             SettingsModel.queueOpen = true
-        else if (which === "details")
-            Details.open = true
         else
             SettingsModel.lyricsOpen = true
         showPanel()
@@ -235,18 +232,6 @@ Item {
             onClicked: castPicker.show(this)
         }
         DspUi.DspControl {}
-        IconButton {
-            id: detailsButton
-            objectName: "playerDetails"
-            // By the other controls, not by the card as it is: the card gives
-            // this button its room, so asking it would turn it off and on.
-            readonly property real others: actions.children.reduce((sum, item) => sum + (item !== detailsButton && item.visible ? item.width + actions.spacing : 0), 0)
-            visible: bar.width - transport.x - transport.width - lcd.beside * 2 - others - width - actions.anchors.rightMargin >= Metrics.playerCardMin // derived: a gap on each side of the card
-            tip: I18n.tr("Details", I18n.rev)
-            glyph: Icons.user
-            checked: Details.open && !bar.panelAside
-            onClicked: bar.panelAside ? bar.reveal("details") : Details.open = !Details.open
-        }
         IconButton {
             tip: I18n.tr("Lyrics", I18n.rev)
             glyph: Icons.quote

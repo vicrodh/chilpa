@@ -4206,6 +4206,12 @@ msgstr "前回の続きから再生しますか？"
 msgid "Go to"
 msgstr "移動先"
 
+msgid "Go to Current Album"
+msgstr "再生中のアルバムへ移動"
+
+msgid "Go to Current Artist"
+msgstr "再生中のアーティストへ移動"
+
 msgid "Go to album"
 msgstr "アルバムへ移動"
 
@@ -4226,12 +4232,6 @@ msgstr "ログを開く"
 
 msgid "Go to podcast"
 msgstr "ポッドキャストへ移動"
-
-msgid "Go to Current Album"
-msgstr "再生中のアルバムへ移動"
-
-msgid "Go to Current Artist"
-msgstr "再生中のアーティストへ移動"
 
 msgid "Go to release"
 msgstr "リリースへ移動"
@@ -6332,9 +6332,6 @@ msgstr "項目はまだありません。アルバム、トラック、プレイ
 
 msgid "No label"
 msgstr "レーベルなし"
-
-msgid "No label info"
-msgstr "レーベル情報なし"
 
 msgid "No labels with albums in this selection"
 msgstr "この選択にはアルバムのあるレーベルがありません"

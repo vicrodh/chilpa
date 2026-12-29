@@ -46,6 +46,11 @@ Rectangle {
         if (item.ref && panel.plugin) Navigation.goKey("source", panel.plugin + " native:" + item.ref)
         else if (item.local === true) Navigation.openArtist(item.title)
     }
+    // The library's label goes by its name, a source's by its reference.
+    function openLabel(item) {
+        if (panel.local) Navigation.goKey("labels", JSON.stringify({ kind: "label", name: item.title }))
+        else Navigation.goKey("source", panel.plugin + " native:" + item.ref)
+    }
     // A name only: the library's artist when it has one, else the source's
     // best match by name.
     function openByName(name) {
@@ -157,11 +162,10 @@ Rectangle {
                 OriginRow { objectName: "artistSceneDoor"; key: panel.origin && panel.origin.person ? I18n.tr("BORN IN", I18n.rev) : I18n.tr("FOUNDED IN", I18n.rev); value: panel.origin ? panel.origin.place || "" : ""; door: value !== "" && (panel.origin.tags || []).length > 0; onActivated: panel.sceneRequested() }
                 OriginRow { key: panel.origin && panel.origin.person ? I18n.tr("DIED", I18n.rev) : I18n.tr("DISBANDED", I18n.rev); value: panel.origin ? panel.origin.end || "" : "" }
             }
-            Heading { text: I18n.tr("LABELS", I18n.rev) }
-            Text { visible: panel.labels.length === 0; leftPadding: Metrics.gap8; text: I18n.tr("No label info", I18n.rev); font.pointSize: Type.body; color: Theme.color.textTertiary }
+            Heading { objectName: "artistLabels"; visible: panel.labels.length > 0; text: I18n.tr("LABELS", I18n.rev) }
             Repeater {
                 model: panel.labels
-                Link { required property var modelData; glyph: Icons.disc; name: modelData.title || ""; navigable: !!modelData.ref && panel.plugin !== ""; onActivated: Navigation.goKey("source", panel.plugin + " native:" + modelData.ref) }
+                Link { required property var modelData; glyph: Icons.disc; name: modelData.title || ""; navigable: panel.local || !!modelData.ref && panel.plugin !== ""; onActivated: panel.openLabel(modelData) }
             }
             Heading { visible: panel.similar.length > 0; text: I18n.tr("SIMILAR ARTISTS", I18n.rev) }
             Repeater {

@@ -4211,6 +4211,12 @@ msgstr "¿Sigues donde te quedaste?"
 msgid "Go to"
 msgstr "Ir a"
 
+msgid "Go to Current Album"
+msgstr "Ir al álbum actual"
+
+msgid "Go to Current Artist"
+msgstr "Ir al artista actual"
+
 msgid "Go to album"
 msgstr "Ir al disco"
 
@@ -4231,12 +4237,6 @@ msgstr "Ir a los registros"
 
 msgid "Go to podcast"
 msgstr "Ir al podcast"
-
-msgid "Go to Current Album"
-msgstr "Ir al álbum actual"
-
-msgid "Go to Current Artist"
-msgstr "Ir al artista actual"
 
 msgid "Go to release"
 msgstr "Ir al lanzamiento"
@@ -6343,9 +6343,6 @@ msgstr "Todavía no hay elementos. Agrega discos, pistas y playlists desde sus m
 
 msgid "No label"
 msgstr "Sin sello"
-
-msgid "No label info"
-msgstr "Sin datos de sello"
 
 msgid "No labels with albums in this selection"
 msgstr "No hay sellos con álbumes en esta selección"

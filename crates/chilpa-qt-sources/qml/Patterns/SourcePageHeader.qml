@@ -212,6 +212,7 @@ Column {
                         onClicked: Sources.command("native", header.info.plugin, JSON.stringify({action:"library",ref:header.info.ref,on:!header.info.in_library}))
                     }
                     IconButton { objectName: "albumInformation"; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.infoCircle; tip: I18n.tr("Information", I18n.rev); onClicked: header.externalInformation ? header.information() : biography.open() }
+                    DetailsButton { visible: !!header.record && header.info.kind !== "playlist"; contrasted: header.contrasted }
                     IconButton { visible: !!header.record; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.checkbox; checked: header.selecting; tip: header.selecting ? I18n.tr("Finish selecting", I18n.rev) : I18n.tr("Select tracks", I18n.rev); onClicked: header.selectToggle() }
                     IconButton {
                         id: actions; visible: !!header.record; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.dots; tip: I18n.tr("Album actions", I18n.rev)

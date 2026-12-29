@@ -4211,6 +4211,12 @@ msgstr "Continuar de onde você parou?"
 msgid "Go to"
 msgstr "Ir para"
 
+msgid "Go to Current Album"
+msgstr "Ir para o álbum atual"
+
+msgid "Go to Current Artist"
+msgstr "Ir para o artista atual"
+
 msgid "Go to album"
 msgstr "Ir para o álbum"
 
@@ -4231,12 +4237,6 @@ msgstr "Ir para os registros"
 
 msgid "Go to podcast"
 msgstr "Ir para o podcast"
-
-msgid "Go to Current Album"
-msgstr "Ir para o álbum atual"
-
-msgid "Go to Current Artist"
-msgstr "Ir para o artista atual"
 
 msgid "Go to release"
 msgstr "Ir para o lançamento"
@@ -6343,9 +6343,6 @@ msgstr "Ainda não há itens. Adicione discos, faixas e playlists pelos menus de
 
 msgid "No label"
 msgstr "Sem gravadora"
-
-msgid "No label info"
-msgstr "Sem informação da gravadora"
 
 msgid "No labels with albums in this selection"
 msgstr "Nenhuma gravadora com álbuns nesta seleção"

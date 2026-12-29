@@ -4214,6 +4214,12 @@ msgstr "要從上次停下的地方繼續嗎？"
 msgid "Go to"
 msgstr "前往"
 
+msgid "Go to Current Album"
+msgstr "前往目前專輯"
+
+msgid "Go to Current Artist"
+msgstr "前往目前演出者"
+
 msgid "Go to album"
 msgstr "前往專輯"
 
@@ -4234,12 +4240,6 @@ msgstr "前往記錄"
 
 msgid "Go to podcast"
 msgstr "前往 Podcast"
-
-msgid "Go to Current Album"
-msgstr "前往目前專輯"
-
-msgid "Go to Current Artist"
-msgstr "前往目前演出者"
 
 msgid "Go to release"
 msgstr "前往發行版本"
@@ -6340,9 +6340,6 @@ msgstr "尚無項目。請從專輯、曲目和播放清單的選單加入。"
 
 msgid "No label"
 msgstr "無廠牌"
-
-msgid "No label info"
-msgstr "無廠牌資訊"
 
 msgid "No labels with albums in this selection"
 msgstr "此選取範圍內沒有包含專輯的廠牌"

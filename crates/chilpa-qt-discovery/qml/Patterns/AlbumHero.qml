@@ -207,6 +207,7 @@ Item {
                     onClicked: hero.shuffle()
                 }
                 IconButton { objectName: "albumInformation"; glyph: Icons.infoCircle; round: true; tone: hero.contrasted ? "overlay" : "secondary"; tip: I18n.tr("Information", I18n.rev); onClicked: hero.information() }
+                DetailsButton { contrasted: hero.contrasted }
                 MarkButtons {
                     kind: "album"
                     key: hero.detail.selectedId !== 0 ? hero.detail.selectedId.toString() : ""

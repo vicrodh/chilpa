@@ -4211,6 +4211,12 @@ msgstr "Dort weitermachen, wo du aufgehört hast?"
 msgid "Go to"
 msgstr "Gehe zu"
 
+msgid "Go to Current Album"
+msgstr "Zum aktuellen Album"
+
+msgid "Go to Current Artist"
+msgstr "Zum aktuellen Interpreten"
+
 msgid "Go to album"
 msgstr "Zum Album"
 
@@ -4231,12 +4237,6 @@ msgstr "Zu den Protokollen"
 
 msgid "Go to podcast"
 msgstr "Zum Podcast"
-
-msgid "Go to Current Album"
-msgstr "Zum aktuellen Album"
-
-msgid "Go to Current Artist"
-msgstr "Zum aktuellen Interpreten"
 
 msgid "Go to release"
 msgstr "Zur Veröffentlichung"
@@ -6343,9 +6343,6 @@ msgstr "Noch keine Elemente. Füge Alben, Titel und Playlists über ihre Menüs 
 
 msgid "No label"
 msgstr "Ohne Label"
-
-msgid "No label info"
-msgstr "Keine Label-Informationen"
 
 msgid "No labels with albums in this selection"
 msgstr "Keine Labels mit Alben in dieser Auswahl"

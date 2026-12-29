@@ -135,6 +135,19 @@ TestCase {
         Details.open = false
         header.cardId = 0
     }
+    function test_the_page_of_a_record_opens_its_details() {
+        header.record = {artistInformation:"{}",genreLinks:"{}",versions:"[]",selectedId:-7}
+        const button = findChild(header, "albumDetails")
+        waitForRendering(header)
+        verify(button.visible)
+        mouseClick(button)
+        verify(Details.open && button.checked)
+        compare(Details.front, "details")
+        mouseClick(button)
+        verify(!Details.open && !button.checked)
+        header.info = Object.assign({}, header.info, {kind:"playlist"})
+        verify(!button.visible, "a playlist has none")
+    }
     // A record's description keeps two lines, and "Read more" closes the
     // second only when there is more to read.
     function test_a_long_description_ends_in_read_more() {

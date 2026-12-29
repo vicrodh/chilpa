@@ -25,6 +25,7 @@ Item {
         PersonRow { width: Metrics.rightPanel; activeImages: false; person: ({ name: "Example Conductor", roles: "Conductor, Soloist", target: "artist", key: "Example Conductor" }) }
         PersonRow { width: Metrics.rightPanel; activeImages: false; person: ({ name: "Someone without a page", roles: "Choir" }) }
         PanelSection { text: "A section" }
+        DetailsButton {}
         RecordAddresses { width: Metrics.rightPanel; label: ({ name: "Example Records", target: "" }); sites: [{ name: "MusicBrainz" }, { name: "Discogs" }, { name: "Last.fm" }] }
         FoldedPanel { width: Metrics.rightPanel; title: "Folded to its title" }
         // With nothing to show, and the plan its card would follow.

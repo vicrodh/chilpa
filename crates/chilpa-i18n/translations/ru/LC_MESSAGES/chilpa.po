@@ -4216,6 +4216,12 @@ msgstr "Продолжить с того места, где вы останов�
 msgid "Go to"
 msgstr "Перейти к"
 
+msgid "Go to Current Album"
+msgstr "Перейти к текущему альбому"
+
+msgid "Go to Current Artist"
+msgstr "Перейти к текущему исполнителю"
+
 msgid "Go to album"
 msgstr "Перейти к альбому"
 
@@ -4236,12 +4242,6 @@ msgstr "Перейти к журналам"
 
 msgid "Go to podcast"
 msgstr "Перейти к подкасту"
-
-msgid "Go to Current Album"
-msgstr "Перейти к текущему альбому"
-
-msgid "Go to Current Artist"
-msgstr "Перейти к текущему исполнителю"
 
 msgid "Go to release"
 msgstr "Перейти к релизу"
@@ -6354,9 +6354,6 @@ msgstr "Элементов пока нет. Добавляйте альбомы,
 
 msgid "No label"
 msgstr "Без лейбла"
-
-msgid "No label info"
-msgstr "Нет информации о лейбле"
 
 msgid "No labels with albums in this selection"
 msgstr "В этой выборке нет лейблов с альбомами"

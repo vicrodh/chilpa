@@ -354,7 +354,6 @@ QtObject {
     readonly property int playerNoVolume: 660
     // What the song's card keeps beside the button for the details; with
     // less than this the bar goes without that button.
-    readonly property int playerCardMin: 240
     readonly property int qualityTooltipWidth: 320
     readonly property int qualityTooltipLabel: 68
     readonly property int shadowElevatedY: 12
@@ -370,6 +369,7 @@ QtObject {
     readonly property int rowHeader: 24
     readonly property int rowGroup: 34
     readonly property int rowWork: 40
+    readonly property int rowRule: 16
     // A header that stands for a record among several: its cover and
     // three lines beside it.
     readonly property int rowRecord: 72
