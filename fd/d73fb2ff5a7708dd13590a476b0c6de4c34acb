@@ -1,0 +1,4 @@
+review: claude sonnet subagent 2 (2026-12-29): round 1 not safe (a frame put into the end of a PCM track before DoP), closed in this same commit before it was made; round 2 safe
+review: claude sonnet subagent 3 (2026-12-29), fresh, reading only: safe
+test: one_bit tests run on Linux 6 of 6; checked for x86_64-pc-windows-gnu
+smoke: owner 2026-12-29 NOT HEARD YET: the owner ordered this push to test it on the Windows machine; no DSD was played on Windows with it
