@@ -34,7 +34,7 @@ pub use albums_view::{artist_cards, artist_cards_ordered, grid_rows, mixes_sourc
 mod portraits;
 pub use portraits::{request_artist_portrait, request_backdrop, request_label_logo, BackdropRequest, PortraitImage, PortraitOutcome, PortraitReach, PortraitRequest};
 mod genre_art;
-pub use genre_art::{request_genre_art, GenreArtRequest};
+pub use genre_art::{fetch_genre_art_ahead, request_genre_art, GenreArtRequest};
 pub use tracks_view::{group_of, reload_withdraws_ready, section_at, FoundTracks, TrackGroups, TracksQuery};
 mod queries;
 pub use queries::QueryWorker;

@@ -139,6 +139,7 @@ impl qobject::DiscoveryModel {
             let document = ticket.current().then(|| match reader {
                 Ok(reader) => {
                     let mut value = reader.discovery_page_shown(&request.kind, &request.key, &request.text, &request.options, page, Some(request.revision));
+                    chilpa_api::fetch_genre_art_ahead(&value);
                     if let Some(items) = value["items"].as_array_mut() { for item in items { image_urls(item); } }
                     image_urls(&mut value["summary"]);
                     value

@@ -140,10 +140,15 @@ pub(crate) fn keep(address: &str) -> Option<String> {
     keep_matching(address, Duration::from_secs(8), |_| true)
 }
 
-/// The same, keeping only bytes whose SHA-256 is `digest`. A larger file
-/// gets a longer wait; the size limit stays.
-pub(crate) fn keep_digest(address: &str, digest: &str, timeout: Duration) -> Option<String> {
-    keep_matching(address, timeout, |bytes| matches_digest(bytes, digest))
+/// The genre image at that address, kept for good if its SHA-256 is
+/// `digest`. A card is made no larger than it is drawn; a header, wide as a
+/// page, stays as it comes and gets the longer wait its size asks for.
+pub(crate) fn keep_genre(address: &str, digest: &str, card: bool) -> Option<String> {
+    if let Some(path) = kept_for_good(GENRES, address) { return Some(path); }
+    let (bytes, extension) = fetch_matching(address, Duration::from_secs(30), |bytes| matches_digest(bytes, digest))?;
+    let small = card.then(|| portrait_sized(&bytes)).flatten();
+    let (bytes, extension) = small.map_or((bytes, extension), |small| (small, "jpg"));
+    store_in(for_good(GENRES), address, extension, &bytes)
 }
 
 fn matches_digest(bytes: &[u8], digest: &str) -> bool {
@@ -155,6 +160,11 @@ fn keep_matching(address: &str, timeout: Duration, wanted: impl Fn(&[u8]) -> boo
     if let Some(kept) = kept(address) {
         return Some(kept);
     }
+    let (bytes, extension) = fetch_matching(address, timeout, wanted)?;
+    store(address, extension, &bytes)
+}
+
+fn fetch_matching(address: &str, timeout: Duration, wanted: impl Fn(&[u8]) -> bool) -> Option<(Vec<u8>, &'static str)> {
     let asked = chilpa_core::Fetch {
         url: address,
         user_agent: "Chilpa",
@@ -164,8 +174,7 @@ fn keep_matching(address: &str, timeout: Duration, wanted: impl Fn(&[u8]) -> boo
         authorization: None,
     };
     let got = chilpa_core::fetch(&asked).ok().filter(|reply| reply.status == 200 && wanted(&reply.body))?;
-    let (bytes, extension) = drawable(got.body)?;
-    store(address, extension, &bytes)
+    drawable(got.body)
 }
 
 /// Guest artwork obeys the installation's domain permissions on every hop.
@@ -198,8 +207,9 @@ pub(crate) fn keep_portrait_in(folder: PathBuf, address: &str, domains: &[String
 pub(crate) const LABELS: &str = "labels";
 pub(crate) const COMPOSERS: &str = "composers";
 pub(crate) const BACKDROPS: &str = "backdrops";
+pub(crate) const GENRES: &str = "genres";
 
-/// Where the pictures found of labels, composers and pages are kept for good: with
+/// Where the pictures found of labels, composers, genres and pages are kept for good: with
 /// the listener's data, which no cache is emptied of.
 pub(crate) fn for_good(kind: &str) -> PathBuf { chilpa_dirs::data().join("found-pictures").join(kind) }
 
