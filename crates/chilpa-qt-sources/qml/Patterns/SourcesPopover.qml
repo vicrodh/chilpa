@@ -134,6 +134,12 @@ Popup {
                     onToggled: column => popover.paneToggled(column)
                     onReordered: columns => popover.panesReordered(columns)
                 }
+                Chip {
+                    objectName: "favoritesOnly"
+                    text: I18n.tr("Favorites", I18n.rev)
+                    active: Library.favoritesOnly
+                    onClicked: Library.toggleFilter("favorite", "")
+                }
                 Text {
                     text: I18n.tr("Quality", I18n.rev)
                     font.pointSize: Type.small

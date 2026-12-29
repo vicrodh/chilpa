@@ -26,6 +26,22 @@ TestCase {
 
     function init() { test.asked = [] }
 
+    function test_favorites_are_a_filter_of_the_library_and_not_of_the_sources() {
+        without.open()
+        tryVerify(() => without.opened)
+        const chip = findChild(without.contentItem, "favoritesOnly")
+        verify(chip.visible && !chip.active)
+        mouseClick(chip)
+        compare(JSON.stringify(Library.asked.pop()), JSON.stringify(["favorite", ""]))
+        Library.favoritesOnly = true
+        verify(chip.active)
+        Library.favoritesOnly = false
+        without.close()
+        sourcesOnly.open()
+        tryVerify(() => sourcesOnly.opened)
+        verify(!findChild(sourcesOnly.contentItem, "favoritesOnly").visible)
+        sourcesOnly.close()
+    }
     function test_a_toggle_asks_for_its_column() {
         withPanes.open()
         tryVerify(() => withPanes.opened)

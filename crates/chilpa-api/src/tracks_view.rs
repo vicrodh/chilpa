@@ -37,6 +37,7 @@ impl TracksQuery {
             excluded_sources: extras.excluded_sources.clone(),
             qualities: extras.qualities.clone(),
             formats: extras.formats.clone(),
+            favorites: extras.favorites,
             track_ratings: if crate::rating_switch::on() { self.ratings.clone() } else { Vec::new() },
             grouped_by: if self.grouped() && self.group != "plays" { self.group.clone() } else { String::new() },
             sheet,

@@ -275,6 +275,7 @@ pub(crate) struct Prepared {
     excluded: Vec<String>,
     qualities: Vec<String>,
     formats: Vec<String>,
+    favorites: bool,
     words: Vec<String>,
     /// The conditions stacked beyond the columns, and the time a relative
     /// date counts back from.
@@ -306,6 +307,7 @@ impl Prepared {
             excluded,
             qualities: f.qualities.clone(),
             formats: folded(f.formats.iter().cloned()),
+            favorites: f.favorites,
             words: f.text.to_lowercase().split_whitespace().map(String::from).collect(),
             query: f.query.clone(),
             now: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64),
@@ -342,6 +344,7 @@ impl Prepared {
         if self.excluded.contains(&item.plugin) { return false; }
         if !self.qualities.is_empty() && !self.qualities.iter().any(|q| q == item.tier) { return false; }
         if !self.formats.is_empty() && !self.formats.iter().any(|q| q == item.format) { return false; }
+        if self.favorites && !item.favorite_album && !self.sheet.source_favorites.contains(&item.track) { return false; }
         self.words.iter().all(|word| names.text.contains(word.as_str()))
             && self.query.as_ref().is_none_or(|node| query::holds(node, item, stars, self.now))
     }

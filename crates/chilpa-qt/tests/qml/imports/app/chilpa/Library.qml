@@ -11,7 +11,7 @@ QtObject {
     property var excludedSources: []; property var qualities: []; property var formats: []
     property bool albumless: false
     function showAlbumless(on) { albumless = on; busy = true; Qt.callLater(() => { busy = false; ++rev }) }
-    property bool extraFiltered: false; property bool groupVersions: false
+    property bool extraFiltered: false; property bool favoritesOnly: false; property bool groupVersions: false
     property var chosen: []
     function clearColumn(column) { chosen.push([column, ""]) }
     function clear() { albumless = false; queryText = ""; extraFiltered = false; queries = ["", "", "", "", "", "", "", "", "", ""] }

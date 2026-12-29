@@ -38,7 +38,7 @@ Item {
     // Where each letter starts, read again each time the list arrives.
     property var letters: []
     property int sourceFilterRev: 0
-    readonly property string sourceFilterScope: JSON.stringify([Array.from(Library.excludedSources), Array.from(Library.qualities), Array.from(Library.formats)])
+    readonly property string sourceFilterScope: JSON.stringify([Array.from(Library.excludedSources), Array.from(Library.qualities), Array.from(Library.formats), Library.favoritesOnly])
     onSourceFilterScopeChanged: ++sourceFilterRev
 
     TrackListModel {

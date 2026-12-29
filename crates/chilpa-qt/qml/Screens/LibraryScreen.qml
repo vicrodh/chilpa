@@ -21,7 +21,7 @@ Item {
     readonly property string scrollScope: Library.albumless ? "albumless" : ""
     // The user's own choice (a pane, a search, the sources, the order, the grouping) is the page's answer
     // and ends a place on its way; a refresh from a scan or a sync, Library.rev alone, does not.
-    readonly property string chosen: JSON.stringify([Library.queryText, Library.queries, Library.excludedSources, Library.qualities, Library.formats, Library.order, page.group])
+    readonly property string chosen: JSON.stringify([Library.queryText, Library.queries, Library.excludedSources, Library.qualities, Library.formats, Library.favoritesOnly, Library.order, page.group])
     onChosenChanged: Visit.moved(page.scrollView)
 
     // The filter columns turned on in the sources popover, kept.

@@ -53,6 +53,8 @@ pub struct Filter {
     pub excluded_sources: Vec<String>,
     pub qualities: Vec<String>,
     pub formats: Vec<String>,
+    /// Only what is marked: a track, or the record it is on.
+    pub favorites: bool,
     /// Who made the record or plays on one of its tracks: an artist's page,
     /// where a compilation they are on counts as theirs too.
     pub performer: Option<String>,
@@ -102,6 +104,7 @@ impl Filter {
     }
 
     pub fn toggle_extra(&mut self, kind: &str, key: &str) {
+        if kind == "favorite" { self.favorites = !self.favorites; return; }
         let values = match kind {
             "source" => &mut self.excluded_sources,
             "quality" => &mut self.qualities,
@@ -115,10 +118,11 @@ impl Filter {
         self.excluded_sources.clear();
         self.qualities.clear();
         self.formats.clear();
+        self.favorites = false;
     }
 
     pub fn extra_filtered(&self) -> bool {
-        !(self.excluded_sources.is_empty() && self.qualities.is_empty() && self.formats.is_empty())
+        self.favorites || !(self.excluded_sources.is_empty() && self.qualities.is_empty() && self.formats.is_empty())
     }
 }
 
@@ -472,6 +476,9 @@ pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec
     if !f.excluded_sources.is_empty() {
         sql.push_str(&format!(" AND t.source_id NOT IN (SELECT id FROM sources WHERE provider || ':' || instance IN ({}))", marks(f.excluded_sources.len())));
         args.extend(f.excluded_sources.iter().cloned().map(|v| Box::new(v) as Box<dyn ToSql>));
+    }
+    if f.favorites {
+        sql.push_str(" AND (t.id IN (SELECT track_id FROM track_favorites) OR t.album_id IN (SELECT album_id FROM album_favorites))");
     }
     let ext = |name: &str| format!("substr(t.external_id, -{}) = '.{name}' COLLATE NOCASE", name.len() + 1);
     let format_clause = |name: &str| match name {
@@ -1357,6 +1364,30 @@ mod tracks_view_tests {
     use super::*;
     use crate::store::letters::letter_of;
     use rusqlite::params;
+
+    #[test]
+    fn favorites_leave_the_marked_tracks_and_those_of_a_marked_record() {
+        use super::super::favorites::FavoriteTarget;
+        let lib = library();
+        let all = lib.browse_ids(&Filter::default(), TrackOrder::Artist).unwrap();
+        let ids = |filter: &Filter| lib.browse_ids(filter, TrackOrder::Artist).unwrap().ids;
+        let mut only = Filter::default();
+        only.toggle_extra("favorite", "");
+        assert!(only.favorites && only.extra_filtered());
+        assert!(ids(&only).is_empty(), "nothing is marked yet");
+        let track = all.ids[0];
+        lib.set_favorite(FavoriteTarget::Track(track), true).unwrap();
+        assert_eq!(ids(&only), [track]);
+        let record = *all.album_ids.last().unwrap();
+        lib.set_favorite(FavoriteTarget::Album(record), true).unwrap();
+        let mut expected = ids(&Filter { album: Some(record), ..Filter::default() });
+        expected.push(track); expected.sort(); expected.dedup();
+        let mut found = ids(&only); found.sort();
+        assert_eq!(found, expected);
+        assert_eq!(lib.with_browse_candidates(&only, || ids(&only).len()).unwrap(), expected.len(), "the shared candidates say the same");
+        only.reset_extra();
+        assert!(!only.extra_filtered());
+    }
 
     fn library() -> Library {
         let lib = Library::in_memory().unwrap();

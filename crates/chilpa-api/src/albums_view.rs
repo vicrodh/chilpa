@@ -108,6 +108,8 @@ impl Reader {
 
     fn albums_view_selection(&self, order: &str, group: &str, text: &str, extras: &Filter, index: &crate::library_sources::SourceIndex, selection: Selection<'_>) -> AlbumsFound {
         let Selection { favorites_only, within } = selection;
+        // Of records, the ones marked: a marked track does not mark its record.
+        let favorites_only = favorites_only || extras.favorites;
         let (name, turned) = turned_order(order);
         let order = AlbumSort::from_name(name);
         let mut ids = self.lib.album_ids_matching(order, text).unwrap_or_default();

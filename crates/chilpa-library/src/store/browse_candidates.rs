@@ -10,7 +10,7 @@ impl Library {
         if self.extra_candidates.borrow().is_some() { return Ok(read()); }
         let extra = Filter {
             excluded_sources: filter.excluded_sources.clone(), qualities: filter.qualities.clone(),
-            formats: filter.formats.clone(), ..Default::default()
+            formats: filter.formats.clone(), favorites: filter.favorites, ..Default::default()
         };
         // Only what these columns say: each listing's own clause hides what the
         // blacklist hides, and a record opened by itself still shows all of it.
@@ -45,7 +45,7 @@ impl Library {
         let shown = if filter.album.is_none() { self.blacklist_shown()? } else { super::blacklist::Shown::default() };
         let prepared = self.extra_candidates.borrow();
         if prepared.as_ref().is_some_and(|extra| extra.excluded_sources == filter.excluded_sources
-            && extra.qualities == filter.qualities && extra.formats == filter.formats) {
+            && extra.qualities == filter.qualities && extra.formats == filter.formats && extra.favorites == filter.favorites) {
             let mut columns = filter.clone();
             columns.reset_extra();
             let (mut sql, args) = super::browse::clause(&columns, shown);

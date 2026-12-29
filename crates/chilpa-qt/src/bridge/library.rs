@@ -31,6 +31,7 @@ pub mod qobject {
         #[qproperty(QStringList, source_icons)]
         #[qproperty(QStringList, qualities)] #[qproperty(QStringList, formats)]
         #[qproperty(bool, extra_filtered)]
+        #[qproperty(bool, favorites_only)]
         #[qproperty(bool, group_versions)]
         #[qproperty(bool, group_sources)]
         #[qproperty(bool, artist_group_versions)]
@@ -98,6 +99,7 @@ pub struct LibraryRust {
     source_keys: QStringList, source_labels: QStringList, source_counts: QStringList, source_icons: QStringList,
     excluded_sources: QStringList, qualities: QStringList, formats: QStringList,
     extra_filtered: bool,
+    favorites_only: bool,
     group_versions: bool,
     group_sources: bool,
     query_text: QString,
@@ -194,14 +196,15 @@ impl qobject::Library {
     }
 
     fn publish_extra(mut self: Pin<&mut Self>) {
-        let (sources, qualities, formats, active) = browse::read(|s| (
+        let (sources, qualities, formats, active, favorites) = browse::read(|s| (
             strings(s.filter.excluded_sources.clone()), strings(s.filter.qualities.clone()),
-            strings(s.filter.formats.clone()), s.filter.extra_filtered(),
+            strings(s.filter.formats.clone()), s.filter.extra_filtered(), s.filter.favorites,
         ));
         self.as_mut().set_excluded_sources(sources);
         self.as_mut().set_qualities(qualities);
         self.as_mut().set_formats(formats);
         self.as_mut().set_extra_filtered(active);
+        self.as_mut().set_favorites_only(favorites);
     }
 
     pub fn order(&self) -> QString {
