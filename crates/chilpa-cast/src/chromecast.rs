@@ -69,7 +69,9 @@ impl RemoteTransport for Chromecast {
             self.send(&self.transport.clone(), CONNECTION, &json!({"type":"CONNECT"}))?;
         }
         self.media_session = None;
-        let reply = self.media(json!({"type":"LOAD","sessionId":self.session,"autoplay":true,"currentTime":0,"media":{"contentId":url,"contentType":mime,"streamType":"BUFFERED","metadata":{"metadataType":3,"title":m.title,"artist":m.artist,"albumName":m.album}}}))?;
+        let mut metadata = json!({"metadataType":3,"title":m.title,"artist":m.artist,"albumName":m.album});
+        if !m.artwork.is_empty() { metadata["images"] = json!([{"url":m.artwork}]); }
+        let reply = self.media(json!({"type":"LOAD","sessionId":self.session,"autoplay":true,"currentTime":0,"media":{"contentId":url,"contentType":mime,"streamType":"BUFFERED","metadata":metadata}}))?;
         self.media_session = reply["status"][0]["mediaSessionId"].as_i64();
         if self.media_session.is_none() { return Err(Error::Protocol); }
         if reply["status"][0]["idleReason"] == "ERROR" { return Err(Error::Unsupported); }

@@ -92,6 +92,31 @@ fn self_signed_receiver_loads_controls_reports_and_closes_without_audio() {
     for name in ["LAUNCH", "LOAD", "PLAY", "PAUSE", "SEEK", "SET_VOLUME", "GET_STATUS", "STOP", "CLOSE", "PONG"] { assert!(calls.contains(&name.to_string()), "missing {name}"); }
 }
 #[test]
+fn album_art_is_sent_on_load_updated_on_track_change_and_omitted_when_missing() {
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
+    let capture = seen.clone();
+    let (addr, worker) = receiver(move |request, _| {
+        if request["type"] == "LOAD" {
+            capture.lock().unwrap().push(request["media"]["metadata"].clone());
+        }
+        json!({"type":"MEDIA_STATUS","status":[{"mediaSessionId":42,"playerState":"PLAYING"}]})
+    });
+    let mut cast = Chromecast::connect(addr).unwrap();
+    let first = "http://127.0.0.1:9876/audio/tok/1/cover.jpg";
+    let second = "http://127.0.0.1:9876/audio/tok/2/cover.png";
+    cast.load("http://127.0.0.1/audio/test/1", "audio/flac", &Metadata { title: "One".into(), artwork: first.into(), ..Default::default() }).unwrap();
+    cast.load("http://127.0.0.1/audio/test/2", "audio/flac", &Metadata { title: "Two".into(), artwork: second.into(), ..Default::default() }).unwrap();
+    cast.load("http://127.0.0.1/audio/test/3", "audio/flac", &Metadata { title: "Three".into(), ..Default::default() }).unwrap();
+    cast.disconnect().unwrap();
+    let _ = worker.join().unwrap();
+    let loads = seen.lock().unwrap();
+    assert_eq!(loads.len(), 3);
+    assert_eq!(loads[0]["images"], json!([{"url": first}]));
+    assert_eq!(loads[1]["images"], json!([{"url": second}]));
+    assert!(loads[2].get("images").is_none(), "missing artwork must omit images: {}", loads[2]);
+}
+
+#[test]
 fn malformed_cast_frames_are_bounded() {
     assert!(wire::receive(&mut std::io::Cursor::new(u32::MAX.to_be_bytes())).is_err());
     assert!(wire::receive(&mut std::io::Cursor::new([0,0,0,3,18,255,255])).is_err());
