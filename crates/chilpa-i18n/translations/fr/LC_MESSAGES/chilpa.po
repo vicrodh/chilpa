@@ -11150,9 +11150,6 @@ msgstr "Cette sortie est occupée. Arrêtez la lecture avant de la vérifier."
 msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it."
 msgstr "Cette sortie reçoit le DSD converti en PCM. Le DoP exige le mode exclusif et un DAC qui le décode."
 
-msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
-msgstr ""
-
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "Cette sortie reçoit le DSD converti en PCM. Seule une carte sur hw le reçoit tel quel ; le choix fait pour la carte est conservé."
 

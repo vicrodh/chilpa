@@ -11135,9 +11135,6 @@ msgstr "此輸出忙碌中。檢查前請先停止播放。"
 msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it."
 msgstr "此輸出接受轉換為 PCM 的 DSD。DoP 需要獨佔模式以及能解碼的 DAC。"
 
-msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
-msgstr "此輸出裝置會將 DSD 轉換為 PCM 播放。若要透過驅動程式輸出原生 DSD，請開啟獨佔模式。"
-
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "此輸出接受轉換為 PCM 的 DSD。僅有 hw 上的音效卡能原樣接收；為該音效卡選擇的設定會被保留。"
 

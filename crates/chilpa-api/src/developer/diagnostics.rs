@@ -47,10 +47,9 @@ impl Chilpa {
             row(chilpa_i18n::mark("Track bit depth"), "", &now.quality.bits.map(|value|value.to_string()).unwrap_or_default(), false),
             row(chilpa_i18n::mark("Track sample rate"), "", &now.quality.rate_hz.map(|value|format!("{value} Hz")).unwrap_or_default(), false),
         ];
-        let (output, _) = self.chosen_output();
-        let (_, route) = self.output_route();
+        let (device, route) = self.output_route();
         let audio = vec![
-            device_row(chilpa_i18n::mark("Selected output"), &saved.output, &output),
+            device_row(chilpa_i18n::mark("Selected output"), &saved.output, &device),
             device_row(chilpa_i18n::mark("Requested output route"), "", &route),
             row(chilpa_i18n::mark("Exclusive mode"), &self.routing.option("audio.exclusive"), "", false),
             row(chilpa_i18n::mark("Gapless playback"), &pref("playback.gapless", ""), "", false),

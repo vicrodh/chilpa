@@ -430,8 +430,8 @@ impl Chilpa {
                     return;
                 }
                 // Only a card on hw, a Mac's output or a Windows endpoint
-                // alone, or an ASIO driver with the device alone, takes DSD
-                // untouched. Anywhere else it plays converted, and the row
+                // alone, or an ASIO driver, which always has the device
+                // alone, takes DSD untouched. Anywhere else it plays converted, and the row
                 // says so instead of going away: a hidden row left the
                 // choice made for the card looking like the one in force.
                 // A Mac's output and a Windows endpoint have no native DSD
@@ -439,7 +439,7 @@ impl Chilpa {
                 // Chilpa sends it no DoP.
                 let dop_only = matches!(stack.as_str(), "coreaudio" | "wasapi");
                 let asio = stack == "asio";
-                let direct = (stack == "alsa" && self.alsa_plugin() == "hw") || ((dop_only || asio) && self.exclusive());
+                let direct = (stack == "alsa" && self.alsa_plugin() == "hw") || asio || (dop_only && self.exclusive());
                 let mode = self.dsd_mode();
                 for (value, label) in fixed(&row.key) {
                     if (dop_only && value == "native") || (asio && value == "dop") {
@@ -454,8 +454,6 @@ impl Chilpa {
                     row.control = "fixed".into();
                     row.description = if dop_only {
                         chilpa_i18n::t("This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it.")
-                    } else if asio {
-                        chilpa_i18n::t("This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode.")
                     } else {
                         chilpa_i18n::t("This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept.")
                     };
@@ -677,6 +675,23 @@ mod dsd_tests {
         assert_eq!(row.values, crate::player_layout::LAYOUTS);
         assert_eq!(row.options.len(), row.values.len());
         assert_eq!(row.value, api.player_layout());
+    }
+
+    #[test]
+    fn an_asio_driver_offers_native_dsd_with_no_switch_to_turn_on_first() {
+        // The driver always has the device alone, and the exclusive switch
+        // cannot be moved for it: nothing there may lock this row.
+        let mut api = Chilpa::new();
+        let output = "asio:{00000000-0000-0000-0000-000000000000}";
+        assert!(!api.exclusive(), "nobody turned it on");
+        let mut row = Row { key: "audio.dsdMode".into(), control: "select".into(), ..Row::default() };
+        api.fill(&mut row, output, &RowNotes::default());
+        assert_eq!(row.control, "select");
+        assert_eq!(row.values, ["native", "pcm"]);
+        // A Windows endpoint is shared until it is asked for alone.
+        let mut row = Row { key: "audio.dsdMode".into(), control: "select".into(), ..Row::default() };
+        api.fill(&mut row, "wasapi:{0.0.0.00000000}.{0}", &RowNotes::default());
+        assert_eq!(row.control, "fixed");
     }
 
     #[test]

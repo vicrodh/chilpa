@@ -29,6 +29,7 @@
 //! the device is started only once something is in it, `Stop` is not
 //! leaving, and a client that failed is never initialized again.
 
+use crate::one_bit;
 use chilpa_audio::format::{SampleFormat, StreamFormat};
 use chilpa_audio::sink::{AudioSink, SinkError};
 use std::collections::VecDeque;
@@ -83,6 +84,9 @@ struct Shared {
     /// A drain is waiting: an exclusive stream that never filled its first
     /// period starts with what it has, padded.
     draining: AtomicBool,
+    /// The track being written is DSD in PCM words: a gap is filled with DSD
+    /// silence under valid markers, never with zeros.
+    dop: AtomicBool,
 }
 
 impl Shared {
@@ -129,6 +133,7 @@ impl WasapiSink {
             flush: AtomicBool::new(false),
             failed: Mutex::new(None),
             draining: AtomicBool::new(false),
+            dop: AtomicBool::new(false),
         });
         let leave = Arc::new(AtomicBool::new(true));
         let mut sink = WasapiSink { id: id.to_string(), stream, exclusive, shared, thread: None, leave, suspended: false };
@@ -209,6 +214,10 @@ impl AudioSink for WasapiSink {
         let take = free.min(frames.len() / frame_bytes);
         ring.extend(&frames[..take * frame_bytes]);
         Ok(take)
+    }
+
+    fn set_dop(&mut self, dop: bool) {
+        self.shared.dop.store(dop, Ordering::SeqCst);
     }
 
     fn held(&self) -> u64 {
@@ -543,15 +552,17 @@ fn feed(open: &Open, stream: StreamFormat, shared: &Shared, leave: &AtomicBool) 
 /// `None` when the device has no free period after all: an event left
 /// over from before a `Stop` wakes the thread once more than the device
 /// asked, and Windows answers that `GetBuffer` with `BUFFER_TOO_LARGE`.
-fn write_period(open: &Open, ring: &mut VecDeque<u8>, frame_bytes: usize) -> Result<Option<u32>, SinkError> {
+fn write_period(open: &Open, stream: StreamFormat, shared: &Shared, ring: &mut VecDeque<u8>, marker: &mut u8) -> Result<Option<u32>, SinkError> {
+    let frame_bytes = stream.frame_bytes().max(1);
     let period = open.buffer as usize;
-    let music = period.min(ring.len() / frame_bytes);
+    let dop = shared.dop.load(Ordering::SeqCst);
+    let music = one_bit::music_frames(period, ring.len() / frame_bytes, dop, shared.draining.load(Ordering::SeqCst));
     let data = match unsafe { open.render.GetBuffer(open.buffer) } {
         Ok(data) => data,
         Err(e) if e.code() == AUDCLNT_E_BUFFER_TOO_LARGE => return Ok(None),
         Err(e) => return Err(error_of("GetBuffer", e.code())),
     };
-    if music == 0 {
+    if music == 0 && !dop {
         // The cheap path Windows documents for a period of nothing.
         unsafe { open.render.ReleaseBuffer(open.buffer, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) }
             .map_err(|e| error_of("ReleaseBuffer", e.code()))?;
@@ -564,8 +575,15 @@ fn write_period(open: &Open, ring: &mut VecDeque<u8>, frame_bytes: usize) -> Res
     for (slot, byte) in out[..bytes].iter_mut().zip(ring.drain(..bytes)) {
         *slot = byte;
     }
-    // Zero is silence in every integer format here and in float.
-    out[bytes..].fill(0);
+    if dop {
+        if bytes > 0 {
+            *marker = out[bytes - 1];
+        }
+        *marker = one_bit::fill_dop_silence(&mut out[bytes..], stream.sample_format.bytes(), usize::from(stream.channels.max(1)), *marker);
+    } else {
+        // Zero is silence in every integer format here and in float.
+        out[bytes..].fill(0);
+    }
     unsafe { open.render.ReleaseBuffer(open.buffer, 0) }.map_err(|e| error_of("ReleaseBuffer", e.code()))?;
     Ok(Some(music as u32))
 }
@@ -600,6 +618,8 @@ fn feed_exclusive(open: &Open, stream: StreamFormat, shared: &Shared, leave: &At
     // Music frames of the last two periods handed over: the one playing and
     // the one queued behind it.
     let mut in_device = [0u32; 2];
+    // The marker of the last DoP frame handed over.
+    let mut marker = 0u8;
     while !leave.load(Ordering::SeqCst) {
         let paused = shared.paused.load(Ordering::SeqCst);
         if paused && running {
@@ -620,7 +640,7 @@ fn feed_exclusive(open: &Open, stream: StreamFormat, shared: &Shared, leave: &At
             if primes_now(paused, running, primed, ring.len() / frame_bytes, period, draining) {
                 // Filled before `Start`: started empty, the first periods are
                 // heard as dropouts (QBZ measured two on every start).
-                if let Some(music) = write_period(open, &mut ring, frame_bytes)? {
+                if let Some(music) = write_period(open, stream, shared, &mut ring, &mut marker)? {
                     in_device = [music, 0];
                     primed = true;
                 }
@@ -656,7 +676,7 @@ fn feed_exclusive(open: &Open, stream: StreamFormat, shared: &Shared, leave: &At
         if !writes_on_event(shared.flush.load(Ordering::SeqCst), shared.paused.load(Ordering::SeqCst)) {
             continue;
         }
-        if let Some(music) = write_period(open, &mut ring, frame_bytes)? {
+        if let Some(music) = write_period(open, stream, shared, &mut ring, &mut marker)? {
             in_device = [music, in_device[0]];
             shared.padding.store(u64::from(in_device[0] + in_device[1]), Ordering::SeqCst);
         }

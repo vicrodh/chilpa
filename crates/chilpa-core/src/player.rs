@@ -617,6 +617,12 @@ fn panic_text(panic: &(dyn std::any::Any + Send)) -> String {
     }
 }
 
+/// Whether an output of that stack is Chilpa's alone while it plays: asked
+/// for, or a driver that never shares, for which there is nothing to ask.
+fn holds_alone(stack: chilpa_audio::backend::BackendKind, exclusive: bool) -> bool {
+    exclusive || stack == chilpa_audio::backend::BackendKind::Asio
+}
+
 fn play(
     launch: &crate::launch::Launch,
     device: &str,
@@ -675,7 +681,7 @@ fn play(
     // what its wire takes untouched: converted, DoP is loud noise.
     let (direct_dsd, direct_caps) = match crate::backends::resolve(device) {
         Some((stack, _)) if stack.kind() == chilpa_audio::backend::BackendKind::Alsa => (true, None),
-        Some((stack, bare)) if exclusive => match stack.untouched_caps(&bare) {
+        Some((stack, bare)) if holds_alone(stack.kind(), exclusive) => match stack.untouched_caps(&bare) {
             Some(exact) => (true, Some(exact)),
             None => (false, None),
         },

@@ -31,6 +31,12 @@ const PKEY_DEVICE_FRIENDLY_NAME: PROPERTYKEY = PROPERTYKEY {
     pid: 14,
 };
 
+/// The bus that reported the device. `PKEY_Device_EnumeratorName`.
+const PKEY_DEVICE_ENUMERATOR: PROPERTYKEY = PROPERTYKEY {
+    fmtid: windows::core::GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0),
+    pid: 24,
+};
+
 /// How the device is attached, so that a USB DAC does not read the same as
 /// the chip on the board. `PKEY_AudioEndpoint_FormFactor`.
 const PKEY_ENDPOINT_FORM_FACTOR: PROPERTYKEY = PROPERTYKEY {
@@ -341,6 +347,22 @@ pub fn caps(id: &str) -> windows::core::Result<DeviceCaps> {
 /// `HDAUDIO\FUNC_01&VEN_10EC...` under the board's, `HDAUDIO\FUNC_01&VEN_10DE...`
 /// under the monitor's.
 pub fn bus(id: &str) -> Option<String> {
+    parent_bus(id).filter(|bus| !bus.is_empty()).or_else(|| enumerator(id))
+}
+
+/// The bus as the endpoint's own properties say it, for when the device tree
+/// does not answer.
+fn enumerator(id: &str) -> Option<String> {
+    let _com = Apartment::enter().ok()?;
+    let all: IMMDeviceEnumerator = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.ok()?;
+    let wide = wide(id);
+    let device = unsafe { all.GetDevice(PCWSTR(wide.as_ptr())) }.ok()?;
+    let store = unsafe { device.OpenPropertyStore(STGM_READ) }.ok()?;
+    let name = text_of(&unsafe { store.GetValue(&PKEY_DEVICE_ENUMERATOR) }.ok()?);
+    (!name.is_empty()).then_some(name)
+}
+
+fn parent_bus(id: &str) -> Option<String> {
     use windows::Win32::Devices::DeviceAndDriverInstallation::{
         CM_Get_Device_IDW, CM_Get_Parent, CM_Locate_DevNodeW, CM_LOCATE_DEVNODE_NORMAL, CR_SUCCESS,
     };
@@ -360,17 +382,6 @@ pub fn bus(id: &str) -> Option<String> {
     let length = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
     let parent_id = String::from_utf16_lossy(&buffer[..length]);
     Some(parent_id.split('\\').next().unwrap_or_default().to_string())
-}
-
-/// Whether one-bit audio in PCM words may be sent to a device on that bus.
-///
-/// Only USB, where DACs that decode DoP live. The codec on the board and
-/// HDMI to a receiver take 24 bits at 176.4 kHz in exclusive mode just as
-/// well and play DoP as what it is to them, PCM: loud broadband noise. A
-/// Mac leaves its own speakers out the same way. Optical (S/PDIF) outputs
-/// stay out for now, though a DAC behind one may decode DoP; to revisit.
-pub fn carries_dop(bus: &str) -> bool {
-    bus.eq_ignore_ascii_case("USB")
 }
 
 /// What reaches the wire untouched in exclusive mode for one-bit audio
@@ -519,15 +530,6 @@ mod tests {
         let caps = dop_caps(&cases).unwrap();
         assert_eq!(caps.formats, vec![SampleFormat::S32], "DSD128 reaches the DAC only in 32");
         assert_eq!(caps.sample_rates, vec![176_400, 352_800]);
-    }
-
-    #[test]
-    fn dop_goes_to_usb_alone() {
-        assert!(carries_dop("USB"));
-        assert!(carries_dop("usb"));
-        assert!(!carries_dop("HDAUDIO"), "the board's codec and HDMI play DoP as noise");
-        assert!(!carries_dop("SWD"));
-        assert!(!carries_dop(""), "a bus Windows would not name carries nothing");
     }
 
     #[test]

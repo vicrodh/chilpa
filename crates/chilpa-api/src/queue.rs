@@ -353,7 +353,8 @@ impl Chilpa {
             "facade",
             "launch_submitted",
             format_args!(
-                "device={device:?} tracks={} first={:?} paused={paused} gapless={gapless} normalize={normalize} exclusive={exclusive}",
+                "device={device:?} name={:?} tracks={} first={:?} paused={paused} gapless={gapless} normalize={normalize} exclusive={exclusive}",
+                self.output_names(device).0,
                 tracks.len(),
                 tracks.first()
             ),

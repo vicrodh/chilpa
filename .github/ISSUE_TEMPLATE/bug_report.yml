@@ -119,7 +119,7 @@ body:
         If they are relevant and available, choose Report an issue > Review
         and copy logs, inspect the redacted report, then choose Copy report.
         Paste it below or attach the exported text file. The same review is
-        available under Settings > Developers > View logs > Review and share.
+        available under Settings > Developers > Diagnostics > Review and export.
         Nothing is uploaded automatically. Review terminal output for secrets
         before sharing it when Chilpa cannot start.
       placeholder: |

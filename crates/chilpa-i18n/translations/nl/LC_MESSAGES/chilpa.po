@@ -11150,9 +11150,6 @@ msgstr "Deze uitvoer is bezet. Stop het afspelen voordat u deze controleert."
 msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it."
 msgstr "Deze uitvoer krijgt DSD dat naar PCM is omgezet. DoP vereist de exclusieve modus en een DAC die het decodeert."
 
-msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
-msgstr ""
-
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "Deze uitvoer krijgt DSD dat naar PCM is omgezet. Alleen een kaart op hw krijgt het ongewijzigd; wat voor de kaart is gekozen, blijft behouden."
 

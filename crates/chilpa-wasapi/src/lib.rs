@@ -23,6 +23,7 @@
 // that only compiles on its platform is the shape ADR-010 asks for.
 #![cfg(target_os = "windows")]
 
+mod one_bit;
 mod play;
 mod read;
 
@@ -133,14 +134,27 @@ impl OutputBackend for Wasapi {
         })
     }
 
-    /// One-bit audio in PCM words goes only to a USB device whose exclusive
-    /// mode takes 24 bits in 32 at the carrier's rate; the core asks this
-    /// for an exclusive route alone. A device nobody can ask carries nothing.
+    /// One-bit audio in PCM words goes to a device whose bus is not one that
+    /// plays it as noise and whose exclusive mode takes 24 bits at the
+    /// carrier's rate; the core asks this for an exclusive route alone. A
+    /// device nobody can ask carries nothing. The answer is logged with its
+    /// reason: refused, the track is converted and nothing else says why.
     fn untouched_caps(&self, id: &str) -> Option<DeviceCaps> {
-        if !read::carries_dop(&read::bus(id)?) {
-            return None;
-        }
-        read::dop_caps(&read::cases(id).ok()?)
+        let bus = read::bus(id);
+        let allowed = bus.as_deref().is_some_and(one_bit::carries_dop);
+        let caps = if allowed { read::cases(id).ok().and_then(|cases| read::dop_caps(&cases)) } else { None };
+        let takes = |rate: u32| caps.as_ref().is_some_and(|caps| caps.sample_rates.contains(&rate));
+        chilpa_audio::diagnostics::trace(
+            "output",
+            "dop_checked",
+            format_args!(
+                "bus={} allowed={allowed} word={:?} dsd64={} dsd128={} dsd256={}",
+                bus.as_deref().unwrap_or("unknown"),
+                caps.as_ref().and_then(|caps| caps.formats.first()),
+                takes(176_400), takes(352_800), takes(705_600),
+            ),
+        );
+        caps
     }
 
     fn volume(&self, id: &str) -> Option<Knob> {

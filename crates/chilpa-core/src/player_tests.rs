@@ -1308,3 +1308,13 @@ fn an_output_that_never_takes_audio_fails_the_track_and_the_next_order_plays() {
         let _ = std::fs::remove_file(path);
     }
 }
+
+#[test]
+fn an_asio_driver_is_asked_for_native_dsd_without_the_exclusive_switch() {
+    use chilpa_audio::backend::BackendKind;
+    assert!(holds_alone(BackendKind::Asio, false), "the switch is fixed for it, so it cannot be a condition");
+    for shared in [BackendKind::Wasapi, BackendKind::CoreAudio, BackendKind::PipeWire] {
+        assert!(!holds_alone(shared, false), "{shared:?}: converted by a mixer, DoP is loud noise");
+        assert!(holds_alone(shared, true));
+    }
+}
