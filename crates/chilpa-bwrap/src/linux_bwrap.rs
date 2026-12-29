@@ -38,6 +38,16 @@ fn bind_store(command: &mut Command, system: &Path) -> bool {
     stored
 }
 
+/// What a native plugin sees of the host outside `/usr`, where it exists.
+/// The certificates and the resolver: openSUSE's `/etc/ssl/certs` is a link
+/// into `/var/lib/ca-certificates`, and NixOS links both through `/etc/static`.
+/// The loader's cache and configuration too: a native binary links libraries
+/// that live outside /usr/lib on some systems (libgcc_s under the compiler's
+/// folder), found only through them.
+const SHARED: [&str; 11] = ["/etc/ssl", "/etc/ca-certificates", "/etc/pki", "/var/lib/ca-certificates",
+    "/etc/resolv.conf", "/etc/hosts", "/etc/nsswitch.conf", "/etc/ld.so.cache", "/etc/ld.so.conf",
+    "/etc/ld.so.conf.d", "/etc/static"];
+
 /// Where a native plugin finds its writable folders inside its namespace.
 const GUEST_DATA: &str = "/data";
 const GUEST_CACHE: &str = "/cache";
@@ -174,14 +184,7 @@ fn launch_with(paths: &NativePaths, export: Option<Exposed>, name: &str, memory_
         .args(["--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
             "--symlink", "usr/bin", "/bin", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]);
     let stored = bind_store(&mut command, &system);
-    // The loader's cache and configuration too: a native binary links
-    // libraries that live outside /usr/lib on some systems (libgcc_s under
-    // the compiler's folder), found only through them.
-    // NixOS links the certificates and the resolver through /etc/static.
-    for shared in ["/etc/ssl", "/etc/ca-certificates", "/etc/pki", "/etc/resolv.conf", "/etc/hosts", "/etc/nsswitch.conf",
-        "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d", "/etc/static"] {
-        command.args(["--ro-bind-try", shared, shared]);
-    }
+    for shared in SHARED { command.args(["--ro-bind-try", shared, shared]); }
     command.arg("--ro-bind").arg(&folder).arg("/plugin")
         .arg("--bind").arg(&data).arg(GUEST_DATA)
         .arg("--bind").arg(&cache).arg(GUEST_CACHE);
@@ -234,6 +237,18 @@ mod tests {
     fn a_native_plugin_sees_only_its_folders() {
         let root = tempfile::tempdir().unwrap();
         crate::conformance::a_native_plugin_sees_only_its_folders(&Bwrap, root.path(), &|_| PathBuf::from("/export"));
+    }
+
+    #[test]
+    fn a_plugin_reads_the_certificates_of_every_distribution() {
+        // The folders the certificates' links lead to: Debian and Arch,
+        // Fedora, openSUSE and NixOS.
+        for folder in ["/etc/ssl", "/etc/ca-certificates", "/etc/pki", "/var/lib/ca-certificates", "/etc/static"] {
+            assert!(SHARED.contains(&folder), "{folder}");
+        }
+        let Ok(certificates) = Path::new("/etc/ssl/certs").canonicalize() else { return };
+        assert!(certificates.starts_with("/usr") || certificates.starts_with(STORE) || SHARED.iter().any(|shared| certificates.starts_with(shared)),
+            "this system keeps them in {}, which a plugin does not see", certificates.display());
     }
 
     #[test]
