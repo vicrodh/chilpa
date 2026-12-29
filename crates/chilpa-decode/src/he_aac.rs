@@ -34,6 +34,8 @@ pub(crate) struct HeAacDecoder {
     params: CodecParameters,
     config: StreamConfig,
     tries: u8,
+    /// Packets in a row that came out in another shape than the first.
+    changed: u8,
     decoder: AacDecoder,
     /// What the first packet turned out to be, for every one after it.
     spec: Option<SignalSpec>,
@@ -65,6 +67,7 @@ impl HeAacDecoder {
             params: params.clone(),
             config,
             tries: TRIES,
+            changed: 0,
             spec: None,
             output: AudioBuffer::new(MAX_FRAMES as u64, SignalSpec::new(48_000, Channels::FRONT_LEFT)),
         })
@@ -72,8 +75,15 @@ impl HeAacDecoder {
 
     /// Forgets the audio decoded, not what the stream turned out to be.
     pub(crate) fn reset(&mut self) {
-        self.decoder = AacDecoder::with_stream_config(self.config.clone());
+        self.start_over();
         self.output.clear();
+    }
+
+    /// A decoder of the stream as it is known. A damaged packet can leave the
+    /// one in use with other channels or another rate for good, and with them
+    /// the packets after it play silent or not at all.
+    fn start_over(&mut self) {
+        self.decoder = AacDecoder::with_stream_config(self.config.clone());
     }
 
     pub(crate) fn decode(&mut self, packet: &Packet) -> Result<AudioBufferRef<'_>> {
@@ -86,15 +96,16 @@ impl HeAacDecoder {
         let mask = match channels {
             1 => Channels::FRONT_LEFT,
             2 => Channels::FRONT_LEFT | Channels::FRONT_RIGHT,
-            _ => return unsupported_error("he-aac: unsupported channel count"),
+            _ => return self.another_shape(),
         };
         if unit.sample_rate == 0 || !(1..=MAX_FRAMES).contains(&frames) || unit.samples.iter().any(|sample| !sample.is_finite()) {
+            self.start_over();
             return decode_error("he-aac: invalid decoded samples");
         }
         let spec = SignalSpec::new(unit.sample_rate, mask);
         match self.spec {
-            Some(known) if known != spec => return unsupported_error("he-aac: the stream changed inside a track"),
-            Some(_) => {}
+            Some(known) if known != spec => return self.another_shape(),
+            Some(_) => self.changed = 0,
             None => {
                 self.output = AudioBuffer::new(MAX_FRAMES as u64, spec);
                 self.spec = Some(spec);
@@ -109,8 +120,23 @@ impl HeAacDecoder {
         Ok(self.output.as_audio_buffer_ref())
     }
 
+    /// A packet that came out with other channels or another rate: one is
+    /// damage and is skipped, several in a row are a stream that changed.
+    fn another_shape(&mut self) -> Result<AudioBufferRef<'_>> {
+        self.start_over();
+        self.changed += 1;
+        if self.changed >= TRIES {
+            return unsupported_error("he-aac: the stream changed inside a track");
+        }
+        decode_error("he-aac: a packet of another shape")
+    }
+
     fn unit(&mut self, bytes: &[u8]) -> Result<rusty_aac::DecodedAudio> {
-        self.decoder.decode(bytes, None).map_err(|_| Error::DecodeError("he-aac: invalid access unit"))
+        let unit = self.decoder.decode(bytes, None);
+        if unit.is_err() && !bytes.is_empty() {
+            self.start_over();
+        }
+        unit.map_err(|_| Error::DecodeError("he-aac: invalid access unit"))
     }
 
     /// The track this packet shows not to be HE-AAC, to be given back to the
@@ -134,5 +160,65 @@ impl HeAacDecoder {
         self.config.ps = usize::from(first.channels) > self.config.channels();
         self.reset();
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use symphonia::core::{formats::FormatOptions, io::MediaSourceStream, meta::MetadataOptions, probe::Hint};
+
+    fn read(name: &str) -> (CodecParameters, Vec<Packet>) {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/he-aac").join(name);
+        let stream = MediaSourceStream::new(Box::new(std::fs::File::open(path).unwrap()), Default::default());
+        let mut format = symphonia::default::get_probe()
+            .format(&Hint::new(), stream, &FormatOptions::default(), &MetadataOptions::default()).unwrap().format;
+        let params = format.default_track().unwrap().codec_params.clone();
+        (params, std::iter::from_fn(|| format.next_packet().ok()).collect())
+    }
+
+    /// How loud each channel is over the packets after `from`, and whether
+    /// every packet either played or was skipped.
+    fn loudness(params: &CodecParameters, packets: &[Packet], from: usize) -> ([f64; 2], bool) {
+        let mut decoder = HeAacDecoder::of(params).unwrap();
+        let (mut sums, mut went_on) = ([0f64; 2], true);
+        for (at, packet) in packets.iter().enumerate() {
+            match decoder.decode(packet) {
+                Ok(AudioBufferRef::F32(heard)) if at > from => {
+                    for (sum, plane) in sums.iter_mut().zip(heard.planes().planes()) {
+                        *sum += plane.iter().map(|sample| f64::from(sample * sample)).sum::<f64>();
+                    }
+                }
+                Ok(_) | Err(Error::DecodeError(_)) => {}
+                Err(_) => went_on = false,
+            }
+        }
+        (sums, went_on)
+    }
+
+    #[test]
+    fn one_damaged_packet_silences_nothing_after_it() {
+        // What a damaged packet can pass for: another element first (a single
+        // channel, a pair, a channel map) or a frame with a header of its own.
+        let (params, packets) = read("stereo-unsaid.mp4");
+        for hurt_at in 42..47 {
+            let from = hurt_at + 24;
+            let (whole, _) = loudness(&params, &packets, from);
+            for kind in ["single", "pair", "map", "header"] {
+                let mut hurt = packets.clone();
+                let mut data = hurt[hurt_at].data.to_vec();
+                match kind {
+                    "header" => data[..7].copy_from_slice(&[0xFF, 0xF1, 0x4C, 0x80, 0x20, 0x1F, 0xFC]),
+                    _ => data[0] = data[0] & 0x1F | ["single", "pair", "", "", "", "map"].iter().position(|id| *id == kind).unwrap() as u8 * 0x20,
+                }
+                hurt[hurt_at].data = data.into();
+                let (heard, went_on) = loudness(&params, &hurt, from);
+                assert!(went_on, "{kind} at {hurt_at}: the track ended");
+                for channel in 0..2 {
+                    let kept = heard[channel] / whole[channel];
+                    assert!((0.95..1.05).contains(&kept), "{kind} at {hurt_at}: channel {channel} keeps {kept:.3} of its energy");
+                }
+            }
+        }
     }
 }
