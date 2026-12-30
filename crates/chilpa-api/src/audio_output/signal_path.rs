@@ -51,7 +51,9 @@ impl crate::Chilpa {
     fn conversion_said(&self) -> String {
         use engine::Transform::*;
         let Some(route) = self.audio_output.route.as_ref().filter(|_| !self.casting.active()) else { return String::new() };
-        route.delivery.transforms.iter().filter(|t| matches!(t, DsdToPcm | Downmixed { .. } | Narrowed { .. }))
+        // A lossy decoder's fixed word is no resolution of the track.
+        let lossy = self.now.quality.tier == crate::Tier::Lossy;
+        route.delivery.transforms.iter().filter(|t| matches!(t, DsdToPcm | Downmixed { .. }) || !lossy && matches!(t, Narrowed { .. }))
             .map(|t| super::view::transform(*t)).collect::<Vec<_>>().join("\n")
     }
 

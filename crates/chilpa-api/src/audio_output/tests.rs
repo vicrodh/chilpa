@@ -158,6 +158,11 @@ fn queue_path_is_read_only_and_keeps_downstream_uncertainty() {
     api.audio_output.route.as_mut().unwrap().delivery.transforms = vec![engine::Transform::Narrowed { from_bits:24, to_bits:16 }];
     let converted: Value = serde_json::from_str(&api.audio_signal_path()).unwrap();
     assert_eq!(converted["status"], "processed", "observed conversion wins over a stale unchanged flag");
+    assert!(!converted["conversion"].as_str().unwrap().is_empty(), "a lossless word was cut");
+    api.now.quality = chilpa_library::quality::Quality::of_file("a.ogg", None, Some(44_100));
+    api.audio_output.route.as_mut().unwrap().delivery.transforms = vec![engine::Transform::Narrowed { from_bits: 32, to_bits: 16 }];
+    let lossy: Value = serde_json::from_str(&api.audio_signal_path()).unwrap();
+    assert_eq!(lossy["conversion"], "", "a lossy track had no 32 bits to lose");
     for _ in 0..10 { let _ = api.audio_signal_path(); }
     assert!(!api.audio_output.shown);
     assert!(api.audio_output.pending.is_none());
