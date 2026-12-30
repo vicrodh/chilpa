@@ -35,6 +35,8 @@ TestCase {
         verify(!glyph.activeFocus, "a click left the focus ring over the glyph")
         AudioOutput.close()
         glyph.forceActiveFocus()
+        for (const part of glyph.children)
+            verify(!(part.visible && part.border && part.border.width > 0), "a ring is drawn over the glyph")
         keyClick(Qt.Key_Return)
         compare(AudioOutput.shown,true); compare(AudioOutput.tab,"now")
         AudioOutput.close()

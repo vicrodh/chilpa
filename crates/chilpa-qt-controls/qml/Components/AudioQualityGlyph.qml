@@ -17,9 +17,7 @@ QualityIcon {
     Keys.onReturnPressed: showNow()
     Keys.onEnterPressed: showNow()
     Keys.onSpacePressed: showNow()
-    // A click leaves the keyboard where it was: the focus ring, drawn over a
-    // glyph this small, stayed on it as a filled disc once the panel closed.
+    // No focus ring: over a glyph this small it reads as a filled disc.
     TapHandler { margin: Metrics.gap8; onTapped: quality.showNow() }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-    FocusRing {}
 }
