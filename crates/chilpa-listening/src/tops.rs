@@ -7,7 +7,7 @@ use chilpa_library::store::listening::{ListenBucket, ListenDimension, ListenFilt
 use chilpa_library::Library;
 use serde_json::{json, Value};
 
-use crate::source_catalog::Catalog;
+use crate::Sources;
 
 /// I read the source id and a length-checked reference, including its colons.
 fn source_key<'a>(key: &'a str, prefix: &str) -> Option<(i64, &'a str)> {
@@ -36,13 +36,13 @@ pub(crate) fn artist_rows(lib: &Library, buckets: impl IntoIterator<Item = Liste
         .collect()
 }
 
-pub(crate) fn albums(lib: &Library, catalog: &Catalog, filter: &ListenFilter, limit: usize) -> Vec<Value> {
-    album_rows(lib, catalog, top(lib, filter, ListenDimension::Album, limit))
+pub(crate) fn albums(lib: &Library, sources: &dyn Sources, filter: &ListenFilter, limit: usize) -> Vec<Value> {
+    album_rows(lib, sources, top(lib, filter, ListenDimension::Album, limit))
 }
 
 /// Each record of a ranking with its plays, its time, its cover and where
 /// it opens: the library's record, or the source's card.
-pub(crate) fn album_rows(lib: &Library, catalog: &Catalog, buckets: impl IntoIterator<Item = ListenBucket>) -> Vec<Value> {
+pub(crate) fn album_rows(lib: &Library, sources: &dyn Sources, buckets: impl IntoIterator<Item = ListenBucket>) -> Vec<Value> {
     buckets.into_iter()
         .map(|b| {
             let id = b.key.as_deref().and_then(|k| k.strip_prefix("album:")).and_then(|id| id.parse::<i64>().ok());
@@ -50,8 +50,7 @@ pub(crate) fn album_rows(lib: &Library, catalog: &Catalog, buckets: impl IntoIte
             let source = b.key.as_deref().and_then(|key| source_key(key, "source:"))
                 .and_then(|(source_id, reference)| {
                     let (provider, plugin) = lib.listening_source(source_id).ok().flatten()?;
-                    if provider != crate::source_opener::PROVIDER { return None; }
-                    catalog.card_by_identity(&plugin, reference).and_then(|card| catalog.card(card.id))
+                    sources.record(&provider, &plugin, reference)
                 });
             let art = album.as_ref().and_then(|a| a.artwork_path.clone()).filter(|art| !art.is_empty())
                 .or_else(|| source.as_ref().map(|c| c.art.clone()).filter(|art| !art.is_empty()))
@@ -70,7 +69,7 @@ pub(crate) fn album_rows(lib: &Library, catalog: &Catalog, buckets: impl IntoIte
         .collect()
 }
 
-pub(crate) fn tracks(lib: &Library, catalog: &Catalog, filter: &ListenFilter, limit: usize) -> Vec<Value> {
+pub(crate) fn tracks(lib: &Library, sources: &dyn Sources, filter: &ListenFilter, limit: usize) -> Vec<Value> {
     top(lib, filter, ListenDimension::Track, limit)
         .map(|b| {
             let id = b.key.as_deref().and_then(|k| k.strip_prefix("track:")).and_then(|id| id.parse::<i64>().ok());
@@ -78,21 +77,16 @@ pub(crate) fn tracks(lib: &Library, catalog: &Catalog, filter: &ListenFilter, li
             let source = b.key.as_deref().and_then(|key| source_key(key, ""))
                 .and_then(|(source_id, reference)| {
                     let (provider, plugin) = lib.listening_source(source_id).ok().flatten()?;
-                    (provider == crate::source_opener::PROVIDER).then(|| {
-                        let path = crate::source_opener::entry_of(&plugin, reference);
-                        let track = catalog.track_by_path(&path);
-                        if track.as_ref().is_none_or(|(_, art)| art.is_empty()) { catalog.want_art_of(&path); }
-                        track
-                    }).flatten()
+                    sources.track(&provider, &plugin, reference)
                 });
             let art = track.as_ref().and_then(|t| t.artwork_path.clone()).filter(|art| !art.is_empty())
-                .or_else(|| source.as_ref().map(|(_, art)| art.clone()).filter(|art| !art.is_empty()))
+                .or_else(|| source.as_ref().map(|t| t.art.clone()).filter(|art| !art.is_empty()))
                 .or_else(|| b.key.as_deref().and_then(|key| source_key(key, ""))
                     .and_then(|(source_id, reference)| lib.listening_source_art(source_id, reference, false).ok().flatten()))
                 .unwrap_or_default();
             json!({
                 "title": b.label,
-                "artist": track.as_ref().map(|t| t.artist.clone()).or_else(|| source.as_ref().map(|(t, _)| t.artist.clone())).unwrap_or_default(),
+                "artist": track.as_ref().map(|t| t.artist.clone()).or_else(|| source.as_ref().map(|t| t.artist.clone())).unwrap_or_default(),
                 "art": art,
                 "plays": b.metrics.plays,
                 "listened_ms": b.metrics.listened_ms,

@@ -60,13 +60,7 @@ list_changes
 list_duration
 listen
 listening
-listening_export
-listening_mosaic
-listening_period
-listening_ranking
-listening_recap
 listening_stats
-listening_tops
 lyrics_client
 lyrics_service
 lyrics_view

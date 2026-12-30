@@ -584,6 +584,7 @@ dependencies = [
  "chilpa-kept-art",
  "chilpa-label-logos",
  "chilpa-library",
+ "chilpa-listening",
  "chilpa-lyrics",
  "chilpa-meta",
  "chilpa-metadata-form",
@@ -1029,6 +1030,16 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "chilpa-listening"
+version = "0.1.6"
+dependencies = [
+ "chilpa-i18n",
+ "chilpa-library",
+ "chilpa-models",
+ "serde_json",
 ]
 
 [[package]]

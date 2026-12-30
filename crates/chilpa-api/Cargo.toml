@@ -45,6 +45,8 @@ chilpa-visualizer.workspace = true
 chilpa-stream-relay.workspace = true
 # The services listens are sent to.
 chilpa-scrobble.workspace = true
+# What the play log says, as the stats screens show it.
+chilpa-listening.workspace = true
 chilpa-plugin-catalogs.workspace = true
 chilpa-plugin-center.workspace = true
 chilpa-revisions.workspace = true

@@ -4,10 +4,10 @@
 
 use chilpa_library::store::listening::{ListenDimension, ListenFilter, ListenOrder};
 use chilpa_library::Library;
+use chilpa_models::durations;
 use serde_json::{json, Value};
 
-use crate::listening_period as period;
-use crate::listening_tops as tops;
+use crate::{period, tops, Sources};
 
 /// The days from `from` to `to`, both whole and both given as "2026-10-09":
 /// the filter that reads them and the two days as they were understood. An
@@ -46,54 +46,50 @@ pub(crate) fn bounds(lib: &Library) -> (String, String) {
     (first, today)
 }
 
-impl crate::Chilpa {
-    /// One page of the ranking of `kind`, "artists", "albums" or "genres",
-    /// over the days from `from` to `to` (either may be empty for no
-    /// bound): `page` from 1, with 20, 50 or 100 entries, most played
-    /// first, each with its place, its plays and the time it was heard.
-    pub fn listening_ranking_json(&mut self, kind: &str, from: &str, to: &str, page: i64, per_page: i64) -> String {
-        let catalog = self.catalog.clone();
-        let Some(dimension) = dimension(kind) else { return "{}".into() };
-        let Some(lib) = self.library() else { return "{}".into() };
-        let per_page = if matches!(per_page, 20 | 50 | 100) { per_page as usize } else { 50 };
-        let (filter, from, to) = span(lib, from, to);
-        let read = |page: usize| lib.listening_ranking(&filter, dimension, ListenOrder::Plays, (page - 1) * per_page, per_page).unwrap_or_default();
-        let mut page = page.max(1) as usize;
-        let (mut buckets, total) = read(page);
-        let pages = (total as usize).div_ceil(per_page).max(1);
-        // A page past the last, as after a narrower span, is the last.
-        if page > pages {
-            page = pages;
-            buckets = read(page).0;
-        }
-        // The first of the whole ranking sets how long a bar is on every page.
-        let most = lib.listening_ranking(&filter, dimension, ListenOrder::Plays, 0, 1).ok()
-            .and_then(|(first, _)| first.first().map(|b| b.metrics.plays)).unwrap_or(0);
-        let mut rows: Vec<Value> = match dimension {
-            ListenDimension::Artist => tops::artist_rows(lib, buckets),
-            ListenDimension::Album => tops::album_rows(lib, &catalog, buckets),
-            _ => buckets.into_iter().map(|b| json!({"name": b.label, "plays": b.metrics.plays, "listened_ms": b.metrics.listened_ms})).collect(),
-        };
-        for (at, row) in rows.iter_mut().enumerate() {
-            let listened = row["listened_ms"].as_u64().unwrap_or(0);
-            row["rank"] = json!((page - 1) * per_page + at + 1);
-            row["listened"] = json!(crate::format::span(listened));
-        }
-        let (first, today) = bounds(lib);
-        json!({
-            "kind": kind, "from": from, "to": to, "first": first, "today": today,
-            "page": page, "pages": pages, "per_page": per_page, "total": total, "most": most, "rows": rows,
-        })
-        .to_string()
+/// One page of the ranking of `kind`, "artists", "albums" or "genres",
+/// over the days from `from` to `to` (either may be empty for no
+/// bound): `page` from 1, with 20, 50 or 100 entries, most played
+/// first, each with its place, its plays and the time it was heard.
+pub fn page(lib: &Library, sources: &dyn Sources, kind: &str, from: &str, to: &str, page: i64, per_page: i64) -> String {
+    let Some(dimension) = dimension(kind) else { return "{}".into() };
+    let per_page = if matches!(per_page, 20 | 50 | 100) { per_page as usize } else { 50 };
+    let (filter, from, to) = span(lib, from, to);
+    let read = |page: usize| lib.listening_ranking(&filter, dimension, ListenOrder::Plays, (page - 1) * per_page, per_page).unwrap_or_default();
+    let mut page = page.max(1) as usize;
+    let (mut buckets, total) = read(page);
+    let pages = (total as usize).div_ceil(per_page).max(1);
+    // A page past the last, as after a narrower span, is the last.
+    if page > pages {
+        page = pages;
+        buckets = read(page).0;
     }
+    // The first of the whole ranking sets how long a bar is on every page.
+    let most = lib.listening_ranking(&filter, dimension, ListenOrder::Plays, 0, 1).ok()
+        .and_then(|(first, _)| first.first().map(|b| b.metrics.plays)).unwrap_or(0);
+    let mut rows: Vec<Value> = match dimension {
+        ListenDimension::Artist => tops::artist_rows(lib, buckets),
+        ListenDimension::Album => tops::album_rows(lib, sources, buckets),
+        _ => buckets.into_iter().map(|b| json!({"name": b.label, "plays": b.metrics.plays, "listened_ms": b.metrics.listened_ms})).collect(),
+    };
+    for (at, row) in rows.iter_mut().enumerate() {
+        let listened = row["listened_ms"].as_u64().unwrap_or(0);
+        row["rank"] = json!((page - 1) * per_page + at + 1);
+        row["listened"] = json!(durations::span(listened));
+    }
+    let (first, today) = bounds(lib);
+    json!({
+        "kind": kind, "from": from, "to": to, "first": first, "today": today,
+        "page": page, "pages": pages, "per_page": per_page, "total": total, "most": most, "rows": rows,
+    })
+    .to_string()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::NoSources;
 
-    fn listened(api: &mut crate::Chilpa, track: i64, at: i64) {
-        let lib = api.library().unwrap();
+    fn listened(lib: &Library, track: i64, at: i64) {
         let context = lib.listen_context(track).unwrap();
         lib.record_listen(&chilpa_library::store::listening::ListenEvent {
             context, started_at: at, played_ms: 1000, duration_ms: 1000, skipped: false,
@@ -114,8 +110,7 @@ mod tests {
 
     #[test]
     fn a_ranking_page_numbers_its_entries_from_the_whole_ranking() {
-        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
-        let lib = api.library().unwrap();
+        let lib = Library::in_memory().unwrap();
         let source = lib.source_id("local", "default").unwrap();
         lib.connection().execute_batch(&format!(
             "INSERT INTO tracks(id, source_id, external_id, title, artist, added_at) VALUES
@@ -125,18 +120,18 @@ mod tests {
         // at noon, so the day is the same in any time zone.
         let day = 20_000 * 86_400 + 43_200;
         for (track, at) in [(9101, day + 10), (9101, day + 20), (9102, day + 30)] {
-            listened(&mut api, track, at);
+            listened(&lib, track, at);
         }
         let date = period::iso(20_000);
-        let doc: Value = serde_json::from_str(&api.listening_ranking_json("artists", &date, &date, 2, 20)).unwrap();
+        let doc: Value = serde_json::from_str(&page(&lib, &NoSources, "artists", &date, &date, 2, 20)).unwrap();
         assert_eq!(doc["total"], 2);
         assert_eq!(doc["page"], 1, "a page past the last is the last");
         assert_eq!(doc["rows"].as_array().unwrap().len(), 2, "and shows what the last holds");
-        let doc: Value = serde_json::from_str(&api.listening_ranking_json("artists", &date, &date, 1, 20)).unwrap();
+        let doc: Value = serde_json::from_str(&page(&lib, &NoSources, "artists", &date, &date, 1, 20)).unwrap();
         let names: Vec<(&str, u64)> = doc["rows"].as_array().unwrap().iter().map(|r| (r["name"].as_str().unwrap(), r["rank"].as_u64().unwrap())).collect();
         assert_eq!(names, [("Ranked First", 1), ("Ranked Second", 2)]);
         assert_eq!(doc["most"], 2);
-        assert_eq!(doc["rows"][0]["listened"], crate::format::span(2000));
-        assert_eq!(api.listening_ranking_json("tracks", "", "", 1, 20), "{}", "only artists, records and genres are ranked");
+        assert_eq!(doc["rows"][0]["listened"], durations::span(2000));
+        assert_eq!(page(&lib, &NoSources, "tracks", "", "", 1, 20), "{}", "only artists, records and genres are ranked");
     }
 }

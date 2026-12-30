@@ -31,6 +31,7 @@ members = [
     "crates/chilpa-visualizer",
     "crates/chilpa-stream-relay",
     "crates/chilpa-scrobble",
+    "crates/chilpa-listening",
     "crates/chilpa-plugin-catalogs",
     "crates/chilpa-backdrops",
     "crates/chilpa-cover-maker",
@@ -157,6 +158,7 @@ chilpa-graphics-boot = { path = "crates/chilpa-graphics-boot" }
 chilpa-visualizer = { path = "crates/chilpa-visualizer" }
 chilpa-stream-relay = { path = "crates/chilpa-stream-relay" }
 chilpa-scrobble = { path = "crates/chilpa-scrobble" }
+chilpa-listening = { path = "crates/chilpa-listening" }
 chilpa-plugin-catalogs = { path = "crates/chilpa-plugin-catalogs" }
 chilpa-portraits = { path = "crates/chilpa-portraits" }
 chilpa-artist-notes = { path = "crates/chilpa-artist-notes" }

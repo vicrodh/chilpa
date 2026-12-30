@@ -89,12 +89,7 @@ pub(crate) fn shape(document: &mut Value) {
     document["artist"] = json!(true);
 }
 
-/// How a month is named in a date of birth; the day and the year are
-/// numbers.
-pub(crate) const MONTHS: [&str; 12] = [
-    i18n::mark("Jan"), i18n::mark("Feb"), i18n::mark("Mar"), i18n::mark("Apr"), i18n::mark("May"), i18n::mark("Jun"),
-    i18n::mark("Jul"), i18n::mark("Aug"), i18n::mark("Sep"), i18n::mark("Oct"), i18n::mark("Nov"), i18n::mark("Dec"),
-];
+pub(crate) use chilpa_listening::MONTHS;
 
 /// "1990", "May 1990" or "14 May 1990", as much as is known; the holes
 /// are day, month and year, for a language to join as it does.
