@@ -150,7 +150,12 @@ fn queue_path_is_read_only_and_keeps_downstream_uncertainty() {
     let unchanged: Value = serde_json::from_str(&api.audio_signal_path()).unwrap();
     assert_eq!(unchanged["status"], "unchanged");
     assert_eq!(unchanged["stages"][3]["mode"], "Mode not reported", "unchanged engine samples do not certify exclusive acquisition");
-    api.audio_output.route.as_mut().unwrap().delivery.transforms.push(engine::Transform::Narrowed { from_bits:24, to_bits:16 });
+    assert_eq!(unchanged["conversion"], "");
+    api.audio_output.route.as_mut().unwrap().delivery.transforms = vec![engine::Transform::DsdToPcm,
+        engine::Transform::Downmixed { from_channels: 6, to_channels: 2 }, engine::Transform::Quantized { to_bits: 32 }];
+    let mixed: Value = serde_json::from_str(&api.audio_signal_path()).unwrap();
+    assert_eq!(mixed["conversion"], "DSD converted to PCM\nMixed from 6 to 2 channels");
+    api.audio_output.route.as_mut().unwrap().delivery.transforms = vec![engine::Transform::Narrowed { from_bits:24, to_bits:16 }];
     let converted: Value = serde_json::from_str(&api.audio_signal_path()).unwrap();
     assert_eq!(converted["status"], "processed", "observed conversion wins over a stale unchanged flag");
     for _ in 0..10 { let _ = api.audio_signal_path(); }

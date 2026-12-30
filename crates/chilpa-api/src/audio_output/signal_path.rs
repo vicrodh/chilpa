@@ -42,7 +42,17 @@ impl crate::Chilpa {
             stages.push(json!({"label":chilpa_i18n::t("System mixer"),"value":chilpa_i18n::t("Mixed output")}));
         }
         stages.push(json!({"label":chilpa_i18n::t("Device"),"value":name,"mode":mode,"detail":current["readbackScope"]}));
-        json!({"status":status,"summary":summary,"detail":current["summary"],"stages":stages}).to_string()
+        json!({"status":status,"summary":summary,"detail":current["summary"],"conversion":self.conversion_said(),"stages":stages}).to_string()
+    }
+
+    /// What the track lost on its way to the output, one change a line, for
+    /// the quality tooltip. A word widened loses nothing, and a lossy track
+    /// rounded into integers had no exact ones to lose: neither is said.
+    fn conversion_said(&self) -> String {
+        use engine::Transform::*;
+        let Some(route) = self.audio_output.route.as_ref().filter(|_| !self.casting.active()) else { return String::new() };
+        route.delivery.transforms.iter().filter(|t| matches!(t, DsdToPcm | Downmixed { .. } | Narrowed { .. }))
+            .map(|t| super::view::transform(*t)).collect::<Vec<_>>().join("\n")
     }
 
     /// What Chilpa does to the samples, one stage per change and in the

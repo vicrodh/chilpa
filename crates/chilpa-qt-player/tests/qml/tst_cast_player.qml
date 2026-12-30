@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa
+import app.chilpa.controls
 import app.chilpa.sources
 import "../../qml/Patterns"
 import "../../../chilpa-qt-kit/qml/Theme"
@@ -66,6 +67,21 @@ TestCase {
         }
         Cast.active = false
         compare(indicator.glyph, Icons.waveSquare)
+    }
+    function test_the_tooltip_says_what_was_converted() {
+        const indicator = findChild(lcd, "playbackIndicator")
+        const said = findChild(tip, "qualityConversion")
+        const mixed = "DSD converted to PCM\nMixed from 6 to 2 channels"
+        AudioOutput.pathAnswer = JSON.stringify({conversion: mixed})
+        mouseMove(indicator, indicator.width / 2, indicator.height / 2)
+        tryCompare(tip, "visible", true)
+        compare(said.text, mixed)
+        verify(said.visible && said.lineCount >= 2 && !said.truncated)
+        verify(said.mapToItem(tip, 0, said.height).y <= tip.height)
+        AudioOutput.pathAnswer = JSON.stringify({conversion: ""})
+        Player.path = Player.path + "-next"
+        tryCompare(said, "visible", false)
+        AudioOutput.pathAnswer = "{}"
     }
     function test_both_podcast_context_links_open_the_parent() {
         Sources.show({playing_parent: "fixture-media", onAir: "fixture-media episode"})

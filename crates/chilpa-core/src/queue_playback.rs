@@ -178,10 +178,19 @@ fn dsd_track(
 }
 
 fn pcm_track(reader: Box<dyn DsdSource>, caps: &DeviceCaps) -> Result<(Source, Delivery), PlayError> {
+    let recorded = reader.info().channels;
     let converter = DsdPcmConverter::new(reader, DEFAULT_GAIN_DB)
         .map_err(|e| PlayError::Unreadable(e.to_string()))?;
     let request = StreamFormat::new(SampleFormat::F32, converter.output_rate(), converter.channels());
     let mut delivery = negotiate(request, caps, Policy::AllowAnything).map_err(PlayError::Negotiation)?;
+    if recorded > converter.channels() {
+        // Said as a PCM track in more channels says it: what it was, and
+        // that the converter mixed it.
+        delivery.requested.channels = recorded;
+        delivery.transforms.insert(0, chilpa_audio::negotiate::Transform::Downmixed {
+            from_channels: recorded, to_channels: converter.channels(),
+        });
+    }
     delivery.transforms.insert(0, chilpa_audio::negotiate::Transform::DsdToPcm);
     Ok((Source::DsdPcm(converter), delivery))
 }

@@ -35,7 +35,11 @@ fn pattern(place: usize) -> u8 {
 /// A two channel DSF at `rate`, `samples` one-bit samples long, in blocks of
 /// `block` bytes a channel, each byte of its audio as `fill` says.
 fn dsf_with(name: &str, rate: u32, samples: u64, block: u32, fill: &dyn Fn(usize) -> u8) -> PathBuf {
-    let channels = 2u32;
+    dsf_in(name, 2, rate, samples, block, fill)
+}
+
+/// The same in `channels` channels: two, or the six of a 5.1 record.
+fn dsf_in(name: &str, channels: u32, rate: u32, samples: u64, block: u32, fill: &dyn Fn(usize) -> u8) -> PathBuf {
     let per_channel = ((samples / 8) as usize).div_ceil(block as usize) * block as usize;
     let data_len = per_channel * channels as usize;
     let data_chunk = 12 + data_len as u64;
@@ -48,7 +52,7 @@ fn dsf_with(name: &str, rate: u32, samples: u64, block: u32, fill: &dyn Fn(usize
     out.extend_from_slice(&52u64.to_le_bytes());
     out.extend_from_slice(&1u32.to_le_bytes());
     out.extend_from_slice(&0u32.to_le_bytes());
-    out.extend_from_slice(&2u32.to_le_bytes());
+    out.extend_from_slice(&(if channels == 6 { 7u32 } else { channels }).to_le_bytes());
     out.extend_from_slice(&channels.to_le_bytes());
     out.extend_from_slice(&rate.to_le_bytes());
     out.extend_from_slice(&1u32.to_le_bytes());
@@ -623,6 +627,43 @@ fn dsd_asked_untouched_is_converted_where_it_cannot_go_untouched() {
         assert!(delivery.transforms.contains(&Transform::DsdToPcm), "{mode:?}, direct {direct}");
         assert!(!delivery.nothing_was_converted(), "and nothing calls it bit-perfect");
         let _ = std::fs::remove_file(track);
+    }
+}
+
+#[test]
+fn a_dsd_record_in_six_channels_says_it_was_mixed_to_two() {
+    // A card of two channels that takes DoP and the native format: neither
+    // carries six, so the record is converted, and the path says both steps.
+    let caps = DeviceCaps {
+        sample_rates: vec![88_200, 176_400],
+        formats: vec![SampleFormat::S24In32, SampleFormat::DsdU32Be],
+        channels: vec![2],
+        probed: true,
+    };
+    for (channels, mixed) in [(6u32, true), (2, false)] {
+        for mode in [DsdMode::Native, DsdMode::Dop, DsdMode::Pcm] {
+            let track = dsf_in("six-channels", channels, RATE, u64::from(RATE) / 10, 4096, &|_| 0x69);
+            let controls = Controls::new();
+            controls.dsd_mode.set(mode);
+            controls.direct_dsd.set(true);
+            let mut delivery = None;
+            play_queue_with(
+                &SharedQueue::new(vec![track.clone()]),
+                &caps,
+                Policy::AllowAnything,
+                &controls,
+                |format| Ok(Swallow(format)),
+                &mut |_, _, opened| delivery = Some(opened.clone()),
+                &mut |_, _| {},
+            )
+            .unwrap_or_else(|e| panic!("{channels} channels, {mode:?}: the queue runs, not {e:?}"));
+            let delivery = delivery.expect("the track started");
+            let downmixed = Transform::Downmixed { from_channels: 6, to_channels: 2 };
+            assert_eq!(delivery.transforms.contains(&downmixed), mixed, "{channels} channels, {mode:?}");
+            assert_eq!((delivery.requested.channels, delivery.opened.channels), (channels as u16, 2));
+            if mixed { assert_eq!(delivery.transforms[..2], [Transform::DsdToPcm, downmixed]); }
+            let _ = std::fs::remove_file(track);
+        }
     }
 }
 

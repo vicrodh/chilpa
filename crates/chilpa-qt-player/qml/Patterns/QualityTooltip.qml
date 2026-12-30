@@ -5,6 +5,7 @@ import app.chilpa
 import app.chilpa.dsp
 import "qrc:/qt/qml/app/chilpa/dsp/qml/Components" as DspUi
 import app.chilpa.kit
+import app.chilpa.controls
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -18,6 +19,15 @@ Item {
     readonly property var castState: JSON.parse(Cast.snapshot || "{}")
     // Who serves what plays: the library, or a server or source by name.
     readonly property string sourceName: JSON.parse(Sources.snapshot || "{}").playing_source || I18n.tr("Local", I18n.rev)
+
+    // What changed the samples on the way out, one change a line. Read as the
+    // tooltip shows and as what plays changes under it.
+    property string conversion: ""
+    readonly property string heard: [Player.path, Player.outputFormat, Player.device].join("\n")
+    function readConversion() { conversion = visible ? JSON.parse(AudioOutput.signalPath() || "{}").conversion || "" : "" }
+    onVisibleChanged: readConversion()
+    onHeardChanged: readConversion()
+    Component.onCompleted: readConversion()
 
     width: Metrics.qualityTooltipWidth
     height: lines.implicitHeight + Metrics.gap12 * 2 // derived: padding above and below
@@ -131,6 +141,28 @@ Item {
                     font.pointSize: Type.small
                     color: Theme.color.textSecondary
                 }
+            }
+        }
+        Row {
+            visible: tip.conversion !== "" && !Cast.active
+            readonly property real labelWidth: visible ? processing.implicitWidth : 0
+            width: parent.width
+            spacing: Metrics.gap8
+            Text {
+                id: processing
+                width: lines.labelWidth
+                text: I18n.tr("Processing", I18n.rev)
+                font.pointSize: Type.small
+                color: Theme.color.textTertiary
+            }
+            Text {
+                objectName: "qualityConversion"
+                width: parent.width - lines.labelWidth - parent.spacing
+                text: tip.conversion
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                font.pointSize: Type.small
+                color: Theme.color.textSecondary
             }
         }
         DspUi.DspQualityNote { width: parent.width; casting: Cast.active }
