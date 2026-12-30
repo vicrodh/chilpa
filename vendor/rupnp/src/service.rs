@@ -11,7 +11,7 @@ use bytes::Bytes;
 use futures_core::stream::Stream;
 #[cfg(feature = "subscribe")]
 use genawaiter::sync::{Co, Gen};
-use http_body_util::Empty;
+use http_body_util::{BodyExt, Empty};
 use hyper_util::{client::legacy::Client, rt::TokioExecutor};
 #[cfg(feature = "subscribe")]
 use tokio::{
@@ -141,12 +141,15 @@ impl Service {
             .request(request)
             .await?;
         let status = response.status();
+        if status == http::StatusCode::INTERNAL_SERVER_ERROR {
+            let doc = read_soap_fault_body(response.into_body(), status).await?;
+            return parse_action_response(status, &doc, action);
+        }
+        if status != http::StatusCode::OK {
+            return Err(Error::HttpErrorCode(status));
+        }
         let doc = response.into_body().bytes().await?;
-        let doc = match std::str::from_utf8(&doc) {
-            Ok(text) => text,
-            Err(_) if status != 200 => return Err(Error::HttpErrorCode(status)),
-            Err(err) => return Err(err.into()),
-        };
+        let doc = std::str::from_utf8(&doc)?;
         parse_action_response(status, doc, action)
     }
 
@@ -361,14 +364,35 @@ fn parse_service_endpoint(node: Node<'_, '_>) -> Result<PathAndQuery> {
     }
 }
 
+const SOAP_FAULT_BODY_LIMIT: usize = 64 * 1024;
+
+async fn read_soap_fault_body<B>(body: B, status: http::StatusCode) -> Result<String>
+where
+    B: hyper::body::Body<Data = Bytes>,
+    B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
+{
+    let collected = http_body_util::Limited::new(body, SOAP_FAULT_BODY_LIMIT)
+        .collect()
+        .await
+        .map_err(|_| Error::HttpErrorCode(status))?;
+    std::str::from_utf8(&collected.to_bytes())
+        .map(str::to_owned)
+        .map_err(|_| Error::HttpErrorCode(status))
+}
+
 fn parse_action_response(
     status: http::StatusCode,
     doc: &str,
     action: &str,
 ) -> Result<HashMap<String, String>> {
+    if status != http::StatusCode::OK && status != http::StatusCode::INTERNAL_SERVER_ERROR {
+        return Err(Error::HttpErrorCode(status));
+    }
+
+    let is_500 = status == http::StatusCode::INTERNAL_SERVER_ERROR;
     let document = match Document::parse(doc) {
         Ok(parsed) => parsed,
-        Err(_) if status != 200 => return Err(Error::HttpErrorCode(status)),
+        Err(_) if is_500 => return Err(Error::HttpErrorCode(status)),
         Err(err) => return Err(err.into()),
     };
     let response = match utils::find_root(&document, "Body", "UPnP Response")
@@ -376,7 +400,7 @@ fn parse_action_response(
         .and_then(|body| body.first_element_child())
     {
         Some(node) => node,
-        None if status != 200 => return Err(Error::HttpErrorCode(status)),
+        None if is_500 => return Err(Error::HttpErrorCode(status)),
         None => {
             return Err(Error::XmlMissingElement(
                 "Body".to_string(),
@@ -386,9 +410,13 @@ fn parse_action_response(
     };
 
     if response.tag_name().name().eq_ignore_ascii_case("Fault") {
-        return Err(UPnPError::from_fault_node(response)?.into());
+        return match UPnPError::from_fault_node(response) {
+            Ok(upnp) => Err(upnp.into()),
+            Err(_) if is_500 => Err(Error::HttpErrorCode(status)),
+            Err(err) => Err(err),
+        };
     }
-    if status != 200 {
+    if is_500 {
         return Err(Error::HttpErrorCode(status));
     }
 
@@ -405,26 +433,33 @@ fn parse_action_response(
 #[cfg(test)]
 mod soap_fault_tests {
     use super::*;
+    use http_body_util::Full;
 
-    #[test]
-    fn http_500_soap_fault_returns_upnp_error_code() {
-        let xml = r#"<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+    fn soap_fault_xml(code: &str) -> String {
+        format!(
+            r#"<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
   <s:Body>
     <s:Fault>
       <faultcode>s:Client</faultcode>
       <faultstring>UPnPError</faultstring>
       <detail>
         <UPnPError xmlns="urn:schemas-upnp-org:control-1-0">
-          <errorCode>714</errorCode>
+          <errorCode>{code}</errorCode>
           <errorDescription>Illegal MIME-type</errorDescription>
         </UPnPError>
       </detail>
     </s:Fault>
   </s:Body>
-</s:Envelope>"#;
+</s:Envelope>"#
+        )
+    }
+
+    #[test]
+    fn http_500_soap_fault_returns_upnp_error_code() {
+        let xml = soap_fault_xml("714");
         let err = parse_action_response(
             http::StatusCode::INTERNAL_SERVER_ERROR,
-            xml,
+            &xml,
             "SetAVTransportURI",
         )
         .unwrap_err();
@@ -441,6 +476,57 @@ mod soap_fault_tests {
             "plain server error",
             "SetAVTransportURI",
         )
+        .unwrap_err();
+        match err {
+            Error::HttpErrorCode(code) => assert_eq!(code, http::StatusCode::INTERNAL_SERVER_ERROR),
+            other => panic!("expected HttpErrorCode(500), got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn http_500_malformed_soap_fault_keeps_http_status_error() {
+        let xml = r#"<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <s:Fault>
+      <faultcode>s:Client</faultcode>
+    </s:Fault>
+  </s:Body>
+</s:Envelope>"#;
+        let err = parse_action_response(
+            http::StatusCode::INTERNAL_SERVER_ERROR,
+            xml,
+            "SetAVTransportURI",
+        )
+        .unwrap_err();
+        match err {
+            Error::HttpErrorCode(code) => assert_eq!(code, http::StatusCode::INTERNAL_SERVER_ERROR),
+            other => panic!("expected HttpErrorCode(500), got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn non_500_error_with_soap_fault_xml_keeps_http_status_error() {
+        let xml = soap_fault_xml("714");
+        for status in [
+            http::StatusCode::NOT_FOUND,
+            http::StatusCode::SERVICE_UNAVAILABLE,
+        ] {
+            let err = parse_action_response(status, &xml, "SetAVTransportURI").unwrap_err();
+            match err {
+                Error::HttpErrorCode(code) => assert_eq!(code, status),
+                other => panic!("expected HttpErrorCode({status}), got {:?}", other),
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn oversized_http_500_body_is_capped_to_http_status_error() {
+        let oversized = vec![b'a'; SOAP_FAULT_BODY_LIMIT + 1];
+        let err = read_soap_fault_body(
+            Full::new(Bytes::from(oversized)),
+            http::StatusCode::INTERNAL_SERVER_ERROR,
+        )
+        .await
         .unwrap_err();
         match err {
             Error::HttpErrorCode(code) => assert_eq!(code, http::StatusCode::INTERNAL_SERVER_ERROR),
