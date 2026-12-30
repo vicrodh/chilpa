@@ -105,7 +105,7 @@ fn is_drawn(path: &Path) -> bool {
 mod tests {
     use super::*;
 
-    const AVIF: &[u8] = include_bytes!("../covers/avif/fixtures/quadrants-420-limited.avif");
+    const AVIF: &[u8] = include_bytes!("../../../chilpa-pictures/src/covers/avif/fixtures/quadrants-420-limited.avif");
 
     #[test]
     fn a_cover_is_kept_by_what_its_bytes_are() {

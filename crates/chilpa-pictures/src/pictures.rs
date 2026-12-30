@@ -41,7 +41,7 @@ fn folder() -> PathBuf {
 
 /// Where the portraits of people are, apart from the covers: those of a
 /// whole library would push the covers out (`storage_cache`).
-pub(crate) const PORTRAITS: &str = "portraits";
+pub const PORTRAITS: &str = "portraits";
 /// The longest side a portrait is kept at: the page of an artist draws it
 /// at 200, twice that on a dense screen.
 const PORTRAIT_SIDE: u32 = 640;
@@ -107,7 +107,7 @@ fn name_of(address: &str) -> String {
 }
 
 /// The picture at that address if it is already on disk.
-pub(crate) fn kept(address: &str) -> Option<String> { kept_in(folder(), address) }
+pub fn kept(address: &str) -> Option<String> { kept_in(folder(), address) }
 
 fn kept_in(dir: PathBuf, address: &str) -> Option<String> {
     if address.is_empty() {
@@ -124,7 +124,7 @@ fn kept_in(dir: PathBuf, address: &str) -> Option<String> {
 
 fn store(address: &str, extension: &str, bytes: &[u8]) -> Option<String> { store_in(folder(), address, extension, bytes) }
 
-pub(crate) fn store_in(dir: PathBuf, address: &str, extension: &str, bytes: &[u8]) -> Option<String> {
+pub fn store_in(dir: PathBuf, address: &str, extension: &str, bytes: &[u8]) -> Option<String> {
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join(format!("{}.{}", name_of(address), extension));
     let mut temporary = tempfile::NamedTempFile::new_in(&dir).ok()?;
@@ -136,14 +136,14 @@ pub(crate) fn store_in(dir: PathBuf, address: &str, extension: &str, bytes: &[u8
 
 /// The picture at that address, on disk. Fetched the first time and read
 /// from the cache after. `None` when there is none to show.
-pub(crate) fn keep(address: &str) -> Option<String> {
+pub fn keep(address: &str) -> Option<String> {
     keep_matching(address, Duration::from_secs(8), |_| true)
 }
 
 /// The genre image at that address, kept for good if its SHA-256 is
 /// `digest`. A card is made no larger than it is drawn; a header, wide as a
 /// page, stays as it comes and gets the longer wait its size asks for.
-pub(crate) fn keep_genre(address: &str, digest: &str, card: bool) -> Option<String> {
+pub fn keep_genre(address: &str, digest: &str, card: bool) -> Option<String> {
     if let Some(path) = kept_for_good(GENRES, address) { return Some(path); }
     let (bytes, extension) = fetch_matching(address, Duration::from_secs(30), |bytes| matches_digest(bytes, digest))?;
     let small = card.then(|| portrait_sized(&bytes)).flatten();
@@ -178,7 +178,7 @@ fn fetch_matching(address: &str, timeout: Duration, wanted: impl Fn(&[u8]) -> bo
 }
 
 /// Guest artwork obeys the installation's domain permissions on every hop.
-pub(crate) fn keep_approved(address: &str, domains: &[String]) -> Option<String> {
+pub fn keep_approved(address: &str, domains: &[String]) -> Option<String> {
     if !chilpa_core::worker_url_allowed(address, domains) { return None; }
     if let Some(path) = kept(address) { return Some(path); }
     let (bytes, extension) = fetch_approved(address, domains)?;
@@ -187,35 +187,35 @@ pub(crate) fn keep_approved(address: &str, domains: &[String]) -> Option<String>
 
 /// The portrait at that address if it is on disk, also where portraits were
 /// kept before they had a folder.
-pub(crate) fn kept_portrait(address: &str) -> Option<String> {
+pub fn kept_portrait(address: &str) -> Option<String> {
     kept_in(chilpa_core::artwork_cache().join(PORTRAITS), address).or_else(|| kept(address))
 }
 
 /// As `keep_approved`, no larger than a page draws it.
-pub(crate) fn keep_portrait(address: &str, domains: &[String]) -> Option<String> {
+pub fn keep_portrait(address: &str, domains: &[String]) -> Option<String> {
     if !chilpa_core::worker_url_allowed(address, domains) { return None; }
     if let Some(path) = kept_portrait(address) { return Some(path); }
     keep_portrait_in(chilpa_core::artwork_cache().join(PORTRAITS), address, domains)
 }
 
-pub(crate) fn keep_portrait_in(folder: PathBuf, address: &str, domains: &[String]) -> Option<String> {
+pub fn keep_portrait_in(folder: PathBuf, address: &str, domains: &[String]) -> Option<String> {
     let (bytes, extension) = fetch_approved(address, domains)?;
     let (bytes, extension) = portrait_sized(&bytes).map_or((bytes, extension), |small| (small, "jpg"));
     store_in(folder, address, extension, &bytes)
 }
 
-pub(crate) const LABELS: &str = "labels";
-pub(crate) const COMPOSERS: &str = "composers";
-pub(crate) const BACKDROPS: &str = "backdrops";
-pub(crate) const GENRES: &str = "genres";
+pub const LABELS: &str = "labels";
+pub const COMPOSERS: &str = "composers";
+pub const BACKDROPS: &str = "backdrops";
+pub const GENRES: &str = "genres";
 
 /// Where the pictures found of labels, composers, genres and pages are kept for good: with
 /// the listener's data, which no cache is emptied of.
-pub(crate) fn for_good(kind: &str) -> PathBuf { chilpa_dirs::data().join("found-pictures").join(kind) }
+pub fn for_good(kind: &str) -> PathBuf { chilpa_dirs::data().join("found-pictures").join(kind) }
 
 /// The picture of that address kept for good. One that only the cache has
 /// is taken from there.
-pub(crate) fn kept_for_good(kind: &str, address: &str) -> Option<String> {
+pub fn kept_for_good(kind: &str, address: &str) -> Option<String> {
     kept_in(for_good(kind), address).or_else(|| {
         let cached = PathBuf::from(kept_portrait(address)?);
         store_in(for_good(kind), address, cached.extension()?.to_str()?, &std::fs::read(&cached).ok()?)
@@ -223,7 +223,7 @@ pub(crate) fn kept_for_good(kind: &str, address: &str) -> Option<String> {
 }
 
 /// The wide picture of a page, as it comes, kept for good.
-pub(crate) fn keep_backdrop(address: &str, domains: &[String]) -> Option<String> {
+pub fn keep_backdrop(address: &str, domains: &[String]) -> Option<String> {
     if !chilpa_core::worker_url_allowed(address, domains) { return None; }
     if let Some(path) = kept_for_good(BACKDROPS, address) { return Some(path); }
     let (bytes, extension) = fetch_approved(address, domains)?;
@@ -231,13 +231,13 @@ pub(crate) fn keep_backdrop(address: &str, domains: &[String]) -> Option<String>
 }
 
 /// The logo at that address on a ground of its own, kept for good.
-pub(crate) fn keep_logo(address: &str, domains: &[String]) -> Option<String> {
+pub fn keep_logo(address: &str, domains: &[String]) -> Option<String> {
     if !chilpa_core::worker_url_allowed(address, domains) { return None; }
     if let Some(path) = kept_for_good(LABELS, address) { return Some(path); }
     keep_as_logo(address, &chilpa_label_logos::grounded(&fetch_approved(address, domains)?.0)?)
 }
 
-pub(crate) fn keep_as_logo(address: &str, logo: &[u8]) -> Option<String> {
+pub fn keep_as_logo(address: &str, logo: &[u8]) -> Option<String> {
     store_in(for_good(LABELS), address, "jpg", logo)
 }
 
@@ -272,7 +272,7 @@ fn fetch_approved(address: &str, domains: &[String]) -> Option<(Vec<u8>, &'stati
 }
 
 /// The same, off the caller's thread: `then` gets the path if there is one.
-pub(crate) fn keep_later(address: String, then: impl FnOnce(String) + Send + 'static) {
+pub fn keep_later(address: String, then: impl FnOnce(String) + Send + 'static) {
     let _ = std::thread::Builder::new().name("chilpa-pictures".into()).spawn(move || {
         if let Some(path) = keep(&address) {
             then(path);

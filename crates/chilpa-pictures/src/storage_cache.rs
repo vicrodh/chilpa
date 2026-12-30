@@ -28,13 +28,13 @@ static MAINTENANCE: Mutex<()> = Mutex::new(());
 static USAGE: OnceLock<Mutex<Usage>> = OnceLock::new();
 
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Count {
+pub struct Count {
     pub files: u64,
     pub bytes: u64,
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct Usage {
+pub struct Usage {
     pub ready: bool,
     pub remote: Count,
     pub pinned: Count,
@@ -49,7 +49,7 @@ impl Usage {
     }
 }
 
-pub(crate) fn start(saved_mb: Option<&str>) {
+pub fn start(saved_mb: Option<&str>) {
     REMOTE_MB.store(parse_mb(saved_mb).unwrap_or(DEFAULT_REMOTE_MB), Ordering::Relaxed);
     trim_later();
     request_scan();
@@ -60,27 +60,27 @@ fn parse_mb(value: Option<&str>) -> Option<u64> {
     [100, 200, 500, 1024].contains(&value).then_some(value)
 }
 
-pub(crate) fn set_limit(value: &str) -> bool {
+pub fn set_limit(value: &str) -> bool {
     let Some(mb) = parse_mb(Some(value)) else { return false };
     REMOTE_MB.store(mb, Ordering::Relaxed);
     trim_later();
     true
 }
 
-pub(crate) fn limit_mb() -> u64 { REMOTE_MB.load(Ordering::Relaxed) }
+pub fn limit_mb() -> u64 { REMOTE_MB.load(Ordering::Relaxed) }
 
-pub(crate) fn note_stored(bytes: u64) {
+pub fn note_stored(bytes: u64) {
     if STORED.fetch_add(bytes, Ordering::Relaxed).saturating_add(bytes) >= TRIM_AFTER_BYTES {
         STORED.store(0, Ordering::Relaxed);
         trim_later();
     }
 }
 
-pub(crate) fn usage() -> Usage {
+pub fn usage() -> Usage {
     USAGE.get_or_init(|| Mutex::new(Usage::default())).lock().map(|state| state.clone()).unwrap_or_default()
 }
 
-pub(crate) fn request_scan() {
+pub fn request_scan() {
     if SCANNING.swap(true, Ordering::AcqRel) {
         SCAN_AGAIN.store(true, Ordering::Release);
         return
@@ -97,7 +97,7 @@ pub(crate) fn request_scan() {
     if spawned.is_err() { SCANNING.store(false, Ordering::Release); }
 }
 
-pub(crate) fn trim_later() {
+pub fn trim_later() {
     if WORKING.swap(true, Ordering::AcqRel) {
         TRIM_AGAIN.store(true, Ordering::Release);
         return
@@ -116,7 +116,7 @@ pub(crate) fn trim_later() {
     if spawned.is_err() { WORKING.store(false, Ordering::Release); }
 }
 
-pub(crate) fn clear(kind: &str) -> bool {
+pub fn clear(kind: &str) -> bool {
     if !matches!(kind, "remote" | "derivatives") { return false }
     let kind = kind.to_owned();
     std::thread::Builder::new().name("chilpa-cache-clear".into()).spawn(move || {
@@ -133,7 +133,7 @@ fn clear_in(root: &Path, database: &Path, kind: &str) {
         prune(&[portrait_dir(root)], 0, &Default::default());
     } else {
         prune(&derivative_dirs(root), 0, &Default::default());
-        crate::chosen_artwork::moving::clear(root);
+        crate::moving::clear(root);
     }
 }
 
@@ -151,7 +151,7 @@ fn scan_usage(root: &Path, database: &Path) -> Usage {
         let first = parts.next().map(|part| part.as_os_str().to_string_lossy());
         let category = match first.as_deref() {
             Some("artwork") if parts.next().is_some_and(|part| part.as_os_str() == "remote" || part.as_os_str() == crate::pictures::PORTRAITS) => &mut usage.remote,
-            Some("artwork") if relative.starts_with(Path::new("artwork").join(crate::chosen_artwork::moving::FOLDER)) => &mut usage.derivatives,
+            Some("artwork") if relative.starts_with(Path::new("artwork").join(crate::moving::FOLDER)) => &mut usage.derivatives,
             Some("artwork") => &mut usage.embedded,
             Some("covers" | "contained-covers" | "atmosphere") => &mut usage.derivatives,
             _ => &mut usage.other,
@@ -326,7 +326,7 @@ mod tests {
     #[test]
     fn covers_converted_to_move_are_generated_images_and_go_with_them() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("artwork").join(crate::chosen_artwork::moving::FOLDER);
+        let folder = dir.path().join("artwork").join(crate::moving::FOLDER);
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("one.strip"), [1_u8; 10]).unwrap();
         std::fs::write(dir.path().join("artwork").join("cover.jpg"), [1_u8; 7]).unwrap();

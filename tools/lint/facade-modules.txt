@@ -26,7 +26,6 @@ browse_refresh_tests
 casting
 chosen_artwork
 commands
-covers
 credits
 desktop
 desktop_relay
@@ -82,7 +81,6 @@ open_link
 open_media
 outputs
 paths
-pictures
 playback_view
 player_events
 player_layout
@@ -148,7 +146,6 @@ sources
 source_search
 stall
 startup_chain
-storage_cache
 stream_relay
 svg_icon
 tags
