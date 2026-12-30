@@ -63,10 +63,11 @@ pub fn release(holder: &Holder) -> Result<()> {
 #[cfg(not(target_os = "linux"))]
 pub fn release(_holder: &Holder) -> Result<()> { Err(invalid("releasing a player is only available on Linux")) }
 
-#[cfg(target_os = "linux")]
-fn run_for(args: &[&str], limit: Duration) -> bool {
+/// Runs one tool to its end, quietly, and says whether it succeeded in time.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) fn run_for<A: AsRef<std::ffi::OsStr>>(args: &[A], limit: Duration) -> bool {
     use std::process::{Command, Stdio};
-    let Ok(mut child) = Command::new(args[0]).args(&args[1..])
+    let Ok(mut child) = Command::new(&args[0]).args(&args[1..])
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() else { return false };
     let started = Instant::now();
     loop {

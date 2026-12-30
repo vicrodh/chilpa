@@ -59,6 +59,16 @@ pub(super) fn mounted() -> Result<Vec<Volume>> {
     Ok(rows)
 }
 
+/// Asked of the mount itself, so a card swapped since the listing never answers for the old one.
+#[cfg(target_os = "linux")]
+pub(super) fn block_node(mount: &std::path::Path) -> Option<PathBuf> {
+    use std::os::unix::fs::MetadataExt;
+    let device = std::fs::metadata(mount).ok()?.dev();
+    let node = std::fs::canonicalize(chilpa_dirs::block_device_node(&format!("{}:{}", libc::major(device), libc::minor(device)))?).ok()?;
+    let node = std::path::Path::new("/dev").join(node.file_name()?);
+    node.exists().then_some(node)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
