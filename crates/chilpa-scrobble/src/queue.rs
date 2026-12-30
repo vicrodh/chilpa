@@ -58,7 +58,7 @@ pub(crate) struct Service {
     pub submit: fn(&str, Kind, &[Listen]) -> Result<(), Failure>,
 }
 
-pub(crate) enum Order {
+pub enum Order {
     Playing(Listen),
     /// What sounds now, when it changed without a track starting: the
     /// latest copy of the track while it plays, none once it stopped,
@@ -656,7 +656,7 @@ mod tests {
 
     #[test]
     fn a_switch_turned_off_while_a_backlog_goes_stops_the_rest_and_reads_back_off() {
-        static SWITCH: Mutex<Option<crate::scrobble::Handle>> = Mutex::new(None);
+        static SWITCH: Mutex<Option<crate::Handle>> = Mutex::new(None);
         static BATCHES: Mutex<usize> = Mutex::new(0);
         let mut w = worker("chilpa-scrobble-off-midway", |_, _, _| {
             *BATCHES.lock().unwrap() += 1;
@@ -668,7 +668,7 @@ mod tests {
         }, 250);
         w.status.lock().unwrap().enabled = true;
         let (orders, inbox) = mpsc::channel();
-        *SWITCH.lock().unwrap() = Some(crate::scrobble::Handle { orders, status: w.status.clone() });
+        *SWITCH.lock().unwrap() = Some(crate::Handle { orders, status: w.status.clone() });
         w.flush(&inbox);
         assert_eq!(*BATCHES.lock().unwrap(), 1, "the batch going went, and no other");
         assert_eq!(w.pending.len(), 150, "the rest waits for the switch");

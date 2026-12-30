@@ -584,6 +584,7 @@ dependencies = [
  "chilpa-kept-art",
  "chilpa-label-logos",
  "chilpa-library",
+ "chilpa-listening",
  "chilpa-lyrics",
  "chilpa-meta",
  "chilpa-metadata-form",
@@ -602,23 +603,25 @@ dependencies = [
  "chilpa-portraits",
  "chilpa-repertoire",
  "chilpa-revisions",
+ "chilpa-scrobble",
  "chilpa-secrets",
  "chilpa-servers",
  "chilpa-sidebar",
  "chilpa-smart-lists",
  "chilpa-sonic",
  "chilpa-stream",
+ "chilpa-stream-relay",
  "chilpa-sync",
  "chilpa-tag-ideas",
  "chilpa-tags",
  "chilpa-theme",
  "chilpa-theme-library",
+ "chilpa-visualizer",
  "chilpa-winshell",
  "flate2",
  "hmac",
  "image",
  "libc",
- "md-5",
  "native-tls",
  "rand 0.10.3",
  "rav1d",
@@ -1027,6 +1030,16 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "chilpa-listening"
+version = "0.1.6"
+dependencies = [
+ "chilpa-i18n",
+ "chilpa-library",
+ "chilpa-models",
+ "serde_json",
 ]
 
 [[package]]
@@ -1853,6 +1866,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-scrobble"
+version = "0.1.6"
+dependencies = [
+ "chilpa-core",
+ "chilpa-diagnostics",
+ "chilpa-i18n",
+ "chilpa-secrets",
+ "chilpa-tags",
+ "md-5",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "chilpa-secrets"
 version = "0.1.6"
 dependencies = [
@@ -1924,6 +1952,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-stream-relay"
+version = "0.1.6"
+dependencies = [
+ "base64 0.22.1",
+ "chilpa-i18n",
+ "chilpa-plugin",
+ "chilpa-stream",
+ "rand 0.10.3",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "chilpa-sync"
 version = "0.1.6"
 dependencies = [
@@ -1985,6 +2026,15 @@ dependencies = [
 [[package]]
 name = "chilpa-upnp-locate"
 version = "0.1.6"
+
+[[package]]
+name = "chilpa-visualizer"
+version = "0.1.6"
+dependencies = [
+ "chilpa-audio",
+ "image",
+ "serde_json",
+]
 
 [[package]]
 name = "chilpa-wasapi"

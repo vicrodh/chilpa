@@ -39,6 +39,14 @@ chilpa-plugin.workspace = true
 chilpa-plays.workspace = true
 chilpa-app-updates.workspace = true
 chilpa-graphics-boot.workspace = true
+# What the visualizers draw of the audio.
+chilpa-visualizer.workspace = true
+# A process plugin's own stream, read for the engine through its channel.
+chilpa-stream-relay.workspace = true
+# The services listens are sent to.
+chilpa-scrobble.workspace = true
+# What the play log says, as the stats screens show it.
+chilpa-listening.workspace = true
 chilpa-plugin-catalogs.workspace = true
 chilpa-plugin-center.workspace = true
 chilpa-revisions.workspace = true
@@ -103,8 +111,6 @@ rav1d = { version = "1.1", default-features = false, features = ["bitdepth_8", "
 # A new server's instance id, which nobody can guess.
 rand = "0.10"
 tempfile = "3"
-# The signature the Audioscrobbler API asks for; the build chilpa-servers has.
-md-5 = "0.10"
 sha2 = "0.10"
 # The signature on requests to Chilpa's own services; the build already in the tree.
 hmac = "0.12"
@@ -119,6 +125,8 @@ tar = "0.4"
 flate2 = "1"
 
 [dev-dependencies]
+# The services with no thread behind them.
+chilpa-scrobble = { workspace = true, features = ["idle"] }
 # The simulated BluOS player.
 chilpa-cast = { workspace = true, features = ["simulated"] }
 chilpa-audio.workspace = true

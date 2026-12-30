@@ -1,16 +1,17 @@
 //! A year of listening as a mosaic: a square a day, a column a week, each
 //! square as strong as the day was played against the year's busiest.
 //!
-//! The facade lays it out -- which column and row a day falls on, where a
+//! It is laid out here -- which column and row a day falls on, where a
 //! month's name goes, how strong a square is -- so what draws it only
 //! places squares.
 
 use chilpa_i18n as i18n;
 use chilpa_library::store::listening::{ListenDimension, ListenFilter, ListenOrder};
+use chilpa_library::Library;
 use serde_json::{json, Value};
 
-use crate::listening_period::{self as period, Kind, Period};
-use crate::listening_stats::{day_label, month_name, WEEKDAYS};
+use crate::period::{self as period, Kind, Period};
+use crate::report::{day_label, month_name, WEEKDAYS};
 
 /// How many strengths a played day has; a day with nothing is 0.
 const LEVELS: u64 = 4;
@@ -53,44 +54,41 @@ fn layout(this: &Period, today: i64, week_start: usize, plays: &std::collections
     (cells, months, most)
 }
 
-impl crate::Chilpa {
-    /// The mosaic of the year that holds `anchor` (a local date; empty or
-    /// in the future is today), `back` years before it (after it, below
-    /// zero), with weeks starting
-    /// on `first_day` as Qt counts it, Monday 1 to Sunday 7.
-    pub fn stats_mosaic_json(&mut self, anchor: &str, back: i64, first_day: i64) -> String {
-        let Some(lib) = self.library() else { return "{}".into() };
-        let week_start = (first_day - 1).rem_euclid(7) as usize;
-        let today = lib.local_days(0, 1).ok().and_then(|days| days.first().and_then(|d| period::parse(d))).unwrap_or(0);
-        let (now_year, ..) = period::civil_from_days(today);
-        let first_year = lib.listening_first_day().ok().flatten().and_then(|day| period::parse(&day)).map_or(now_year, |day| period::civil_from_days(day).0);
-        let day = period::parse(anchor).filter(|&d| d <= today).unwrap_or(today);
-        let year = (period::civil_from_days(day).0 - back).clamp(first_year.min(now_year), now_year);
-        let this = Period::holding(Kind::Year, period::days_from_civil(year, 1, 1), week_start);
-        let filter = ListenFilter {
-            from: lib.local_date_start(&period::iso(this.first)).ok(),
-            until: lib.local_date_start(&period::iso(this.end)).ok(),
-            ..ListenFilter::default()
-        };
-        let plays: std::collections::HashMap<String, u64> = lib
-            .listening_buckets(&filter, ListenDimension::Day, ListenOrder::Key, 1000)
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|b| b.key.map(|key| (key, b.metrics.plays)))
-            .collect();
-        let (cells, months, most) = layout(&this, today, week_start, &plays);
-        let rows: Vec<String> = (0..7).map(|i| i18n::t(WEEKDAYS[(week_start + i) % 7])).collect();
-        json!({
-            "year": year,
-            "earlier": year > first_year,
-            "later": year < now_year,
-            "columns": cells.last().and_then(|cell| cell["column"].as_i64()).unwrap_or(0) + 1,
-            "cells": cells, "months": months, "rows": rows,
-            "most": most, "levels": LEVELS,
-            "plays": plays.values().sum::<u64>(),
-        })
-        .to_string()
-    }
+/// The mosaic of the year that holds `anchor` (a local date; empty or
+/// in the future is today), `back` years before it (after it, below
+/// zero), with weeks starting
+/// on `first_day` as Qt counts it, Monday 1 to Sunday 7.
+pub fn year(lib: &Library, anchor: &str, back: i64, first_day: i64) -> String {
+    let week_start = (first_day - 1).rem_euclid(7) as usize;
+    let today = lib.local_days(0, 1).ok().and_then(|days| days.first().and_then(|d| period::parse(d))).unwrap_or(0);
+    let (now_year, ..) = period::civil_from_days(today);
+    let first_year = lib.listening_first_day().ok().flatten().and_then(|day| period::parse(&day)).map_or(now_year, |day| period::civil_from_days(day).0);
+    let day = period::parse(anchor).filter(|&d| d <= today).unwrap_or(today);
+    let year = (period::civil_from_days(day).0 - back).clamp(first_year.min(now_year), now_year);
+    let this = Period::holding(Kind::Year, period::days_from_civil(year, 1, 1), week_start);
+    let filter = ListenFilter {
+        from: lib.local_date_start(&period::iso(this.first)).ok(),
+        until: lib.local_date_start(&period::iso(this.end)).ok(),
+        ..ListenFilter::default()
+    };
+    let plays: std::collections::HashMap<String, u64> = lib
+        .listening_buckets(&filter, ListenDimension::Day, ListenOrder::Key, 1000)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|b| b.key.map(|key| (key, b.metrics.plays)))
+        .collect();
+    let (cells, months, most) = layout(&this, today, week_start, &plays);
+    let rows: Vec<String> = (0..7).map(|i| i18n::t(WEEKDAYS[(week_start + i) % 7])).collect();
+    json!({
+        "year": year,
+        "earlier": year > first_year,
+        "later": year < now_year,
+        "columns": cells.last().and_then(|cell| cell["column"].as_i64()).unwrap_or(0) + 1,
+        "cells": cells, "months": months, "rows": rows,
+        "most": most, "levels": LEVELS,
+        "plays": plays.values().sum::<u64>(),
+    })
+    .to_string()
 }
 
 #[cfg(test)]

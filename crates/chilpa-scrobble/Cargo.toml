@@ -1,0 +1,29 @@
+[package]
+name = "chilpa-scrobble"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Services with no thread behind them, for the tests of whoever drives them.
+idle = []
+
+[dependencies]
+# The shared request, with its limits and Chilpa's own signature.
+chilpa-core.workspace = true
+# What a file's tags say of a listen.
+chilpa-tags.workspace = true
+# Seals the credential of each account.
+chilpa-secrets.workspace = true
+chilpa-diagnostics.workspace = true
+chilpa-i18n.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The signature the Audioscrobbler API asks for.
+md-5 = "0.10"
+url = "2"
+
+[dev-dependencies]
+# Its tests are built alone, without the window that asks for libopus.
+chilpa-core = { workspace = true, features = ["bundled-opus"] }

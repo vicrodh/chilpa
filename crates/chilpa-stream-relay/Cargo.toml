@@ -1,0 +1,20 @@
+[package]
+name = "chilpa-stream-relay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# What a plugin's channel answers when it does not answer a read.
+chilpa-plugin.workspace = true
+chilpa-i18n.workspace = true
+base64 = "0.22"
+# The token of an address, which nobody can guess.
+rand = "0.10"
+serde_json = "1"
+url = "2"
+
+[dev-dependencies]
+# The engine's own reader, which must read a relayed stream byte for byte.
+chilpa-stream.workspace = true

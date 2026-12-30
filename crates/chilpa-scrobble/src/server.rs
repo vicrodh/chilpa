@@ -23,7 +23,7 @@ pub(super) fn origin(typed: &str) -> Option<String> {
 
 /// An account's parts as the one text that is sealed: a line each. No part
 /// holds a line break: an address, a key and a session never do.
-pub(super) fn pack(parts: &[&str]) -> String {
+pub fn pack(parts: &[&str]) -> String {
     parts.join("\n")
 }
 

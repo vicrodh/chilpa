@@ -1,4 +1,4 @@
-//! The visualizer as the facade runs it: the producer over the tap, the
+//! The visualizer as the window draws it: the producer over the tap, the
 //! cells that keep the latest frame of each stream, the wake of the
 //! window's drain, and the pack the shader scenes read. Port of QBZ's
 //! `viz_qt.rs` without the Qt half: the window owns a thread that parks,
@@ -14,8 +14,8 @@
 //! covers it. The pack ticks once per fresh bars frame, which is the
 //! producer's cadence, so its envelopes decay at 30 Hz and not faster.
 
-use chilpa_core::tap::Tap;
-use chilpa_core::visualizer::{self, Controls, Frame, Sink, BARS, ENERGY_BANDS, GONIOMETER, OSCILLOSCOPE, WAVE_POINTS};
+use chilpa_audio::tap::Tap;
+use chilpa_audio::visualizer::{self, Controls, Frame, Sink, BARS, ENERGY_BANDS, GONIOMETER, OSCILLOSCOPE, WAVE_POINTS};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::Thread;
@@ -33,7 +33,7 @@ pub const BAR: u32 = 0b10;
 /// stays seamless across the wrap.
 const PHASE_WRAP: f32 = 4096.0;
 
-/// The facade's handle on the visualizer; clones share one state.
+/// The handle on the visualizer; clones share one state.
 #[derive(Clone)]
 pub struct Visualizer(Arc<Shared>);
 
@@ -488,13 +488,6 @@ impl Pack {
             e[0], e[1], e[2], e[3], e[4], self.spectral_peak,
             bands[0], bands[1], bands[2], bands[3], bands[4], bands[5], bands[6], bands[7],
         )
-    }
-}
-
-impl crate::Chilpa {
-    /// The visualizer's handle, for the window's drain.
-    pub fn visualizer(&self) -> Visualizer {
-        self.visualizer.clone()
     }
 }
 

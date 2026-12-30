@@ -100,7 +100,7 @@ fn added(at: i64, now: i64) -> Filed {
     if age < 31 * DAY { return span(1, chilpa_i18n::t("This month")); }
     if age < 92 * DAY { return span(2, chilpa_i18n::t("Last 3 months")); }
     if age < 365 * DAY { return span(3, chilpa_i18n::t("Last 12 months")); }
-    let (year, _, _) = crate::listening_period::civil_from_days(at.div_euclid(DAY));
+    let (year, _, _) = chilpa_listening::period::civil_from_days(at.div_euclid(DAY));
     Filed { rank: (0, 10_000 - year, String::new()), label: year.to_string() }
 }
 
