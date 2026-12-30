@@ -371,11 +371,11 @@ fn what_off_stopped_goes_on_even_when_chilpa_closes_on_the_way_back() {
     open.idles();
     {
         let mut facts = open.world.facts();
-        (facts.models, facts.stuck) = (false, true);
+        (facts.models, facts.fetching) = (false, true);
     }
     open.moods.ask();
     open.face("models");
-    open.world.facts().stuck = false;
+    open.world.facts().fetching = false;
     let mut open = open.reopen();
     open.ears.let_hear(20);
     open.until("all heard", |document| {
@@ -395,7 +395,7 @@ fn what_off_stopped_goes_on_by_whatever_way_moods_is_ready_again() {
     open.idles();
     {
         let mut facts = open.world.facts();
-        (facts.models, facts.stuck) = (false, true);
+        (facts.models, facts.fetching) = (false, true);
     }
     open.moods.ask();
     open.face("models");
@@ -404,7 +404,7 @@ fn what_off_stopped_goes_on_by_whatever_way_moods_is_ready_again() {
     open.face("missing");
     {
         let mut facts = open.world.facts();
-        (facts.models, facts.enabled, facts.stuck) = (true, true, false);
+        (facts.models, facts.enabled, facts.fetching) = (true, true, false);
     }
     open.world.plugins_approve();
     open.moods.plugin_changed();
@@ -439,14 +439,14 @@ fn what_the_listener_paused_waits_for_them_over_an_off_and_an_on() {
 #[test]
 fn what_the_question_promised_is_done_once_moods_is_ready_even_after_closing() {
     let world = World::new();
-    world.facts().stuck = true;
+    world.facts().fetching = true;
     let mut open = Open::new(world, 2);
     open.moods.ask();
     let asked = open.face("confirming");
     open.moods.accept(asked["confirming"]["revision"].as_u64().unwrap());
     open.face("models");
     assert_eq!(open.began, 0);
-    open.world.facts().stuck = false;
+    open.world.facts().fetching = false;
     let mut open = open.reopen();
     open.ears.let_hear(2);
     open.face("finished");

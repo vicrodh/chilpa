@@ -96,6 +96,9 @@ pub(crate) struct Facts {
     pub(crate) hung: bool,
     /// Its download never moves.
     pub(crate) stuck: bool,
+    /// Its download goes on for as long as the test wants it: no time
+    /// passes, so it neither ends nor stalls.
+    pub(crate) fetching: bool,
     /// It says nothing of a download that was cancelled, as after a restart.
     pub(crate) mute: bool,
     pub(crate) clock: Duration,
@@ -313,7 +316,7 @@ impl World {
         let mut facts = self.facts();
         (facts.offline, facts.no_runtime) = (false, false);
         (facts.fail_package, facts.fail_approval, facts.fail_models, facts.fail_saving) = (false, false, false, false);
-        (facts.broken, facts.hung, facts.stuck, facts.mute, facts.others) = (false, false, false, false, 0);
+        (facts.broken, facts.hung, facts.stuck, facts.fetching, facts.mute, facts.others) = (false, false, false, false, false, 0);
         facts.offer = Some(entry());
         facts.published = Some(entry());
         facts.package = Some(manifest("0.1.4", usual()));
@@ -760,7 +763,10 @@ impl Host for World {
 
     fn wait(&self, time: Duration) {
         self.at("wait", true);
-        {
+        let held = self.facts().fetching;
+        if held {
+            std::thread::sleep(Duration::from_millis(1));
+        } else {
             let mut facts = self.facts();
             facts.clock += time;
             match facts.download {
