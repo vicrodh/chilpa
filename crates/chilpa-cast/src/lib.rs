@@ -116,6 +116,18 @@ pub trait RemoteTransport {
         let _ = (url, protocol_info, metadata);
         Err(Error::Unsupported)
     }
+    /// Starts a queue with this track so a transport that supports preloading
+    /// can transition to subsequent tracks without stopping.
+    fn load_queue(&mut self, url: &str, mime: &str, metadata: &Metadata, preload_time: f64) -> Result<()> {
+        let _ = (url, mime, metadata, preload_time);
+        Err(Error::Unsupported)
+    }
+    /// Appends a track to the active queue with the requested preload lead time
+    /// in seconds.
+    fn queue_next(&mut self, url: &str, mime: &str, metadata: &Metadata, preload_time: f64) -> Result<()> {
+        let _ = (url, mime, metadata, preload_time);
+        Err(Error::Unsupported)
+    }
     fn play(&mut self) -> Result<()>;
     fn pause(&mut self) -> Result<()>;
     fn stop(&mut self) -> Result<()>;
