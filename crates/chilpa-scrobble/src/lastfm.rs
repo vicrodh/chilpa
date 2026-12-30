@@ -105,7 +105,7 @@ fn failure(code: i64, message: &str) -> Failure {
 /// The address of the cover Last.fm shows for a song, the largest it gives.
 /// `None` when it does not know the song or has no cover for it; an error when
 /// that could not be asked: no network, a limit, the service failing.
-pub(crate) fn track_cover(artist: &str, title: &str) -> Result<Option<String>, Failure> {
+pub fn track_cover(artist: &str, title: &str) -> Result<Option<String>, Failure> {
     let mut params = Map::new();
     params.insert("artist".into(), json!(artist));
     params.insert("track".into(), json!(title));
@@ -120,7 +120,7 @@ pub(crate) fn track_cover(artist: &str, title: &str) -> Result<Option<String>, F
 /// The songs Last.fm holds like this one, most alike first, at most
 /// `limit`, as artist and title. Empty when it does not know the song;
 /// `None` when it could not be asked.
-pub(crate) fn similar_tracks(artist: &str, title: &str, limit: usize) -> Option<Vec<(String, String)>> {
+pub fn similar_tracks(artist: &str, title: &str, limit: usize) -> Option<Vec<(String, String)>> {
     let mut params = Map::new();
     params.insert("artist".into(), json!(artist));
     params.insert("track".into(), json!(title));
@@ -148,7 +148,7 @@ fn similar_in(reply: &Value) -> Vec<(String, String)> {
 /// What Last.fm says of an artist: a short biography, where it came from,
 /// and the artists it holds similar, most alike first. `None` when it does
 /// not know the artist; an error when it could not be asked.
-pub(crate) fn artist_info(name: &str) -> Result<Option<ArtistInfo>, ()> {
+pub fn artist_info(name: &str) -> Result<Option<ArtistInfo>, ()> {
     let mut params = Map::new();
     params.insert("artist".into(), json!(name));
     params.insert("autocorrect".into(), json!("1"));
@@ -170,7 +170,7 @@ fn info_in(status: u64, reply: &Value) -> Result<Option<ArtistInfo>, ()> {
     Ok(Some(ArtistInfo { bio, similar, url: artist["url"].as_str().unwrap_or_default().to_string() }))
 }
 
-pub(crate) struct ArtistInfo {
+pub struct ArtistInfo {
     pub bio: String,
     pub similar: Vec<String>,
     pub url: String,

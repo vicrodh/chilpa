@@ -602,6 +602,7 @@ dependencies = [
  "chilpa-portraits",
  "chilpa-repertoire",
  "chilpa-revisions",
+ "chilpa-scrobble",
  "chilpa-secrets",
  "chilpa-servers",
  "chilpa-sidebar",
@@ -620,7 +621,6 @@ dependencies = [
  "hmac",
  "image",
  "libc",
- "md-5",
  "native-tls",
  "rand 0.10.3",
  "rav1d",
@@ -1852,6 +1852,21 @@ dependencies = [
  "chilpa-i18n",
  "dst-decoder",
  "encoding_rs",
+]
+
+[[package]]
+name = "chilpa-scrobble"
+version = "0.1.6"
+dependencies = [
+ "chilpa-core",
+ "chilpa-diagnostics",
+ "chilpa-i18n",
+ "chilpa-secrets",
+ "chilpa-tags",
+ "md-5",
+ "serde",
+ "serde_json",
+ "url",
 ]
 
 [[package]]

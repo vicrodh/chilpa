@@ -90,7 +90,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then cargo test --locked -q -p chilpa-cover-film --features video; fi
           cargo test --locked -q -p chilpa-moods
           cargo test --locked -q -p chilpa-plays --lib
-          cargo test --locked -q -p chilpa-app-updates -p chilpa-graphics-boot -p chilpa-visualizer -p chilpa-stream-relay --lib
+          cargo test --locked -q -p chilpa-app-updates -p chilpa-graphics-boot -p chilpa-visualizer -p chilpa-stream-relay -p chilpa-scrobble --lib
           cargo test --locked -q -p chilpa-plugin-catalogs --lib
           cargo test --locked -q -p chilpa-plugin-center --lib
           cargo test --locked -q -p chilpa-revisions --lib

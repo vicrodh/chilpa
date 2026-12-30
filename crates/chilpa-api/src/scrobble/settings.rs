@@ -6,7 +6,8 @@
 //! key, a button. Connected, it shows whose account it is with the way out,
 //! and its switch.
 
-use super::{Chosen, ScrobbleStatus};
+use super::ScrobbleStatus;
+use chilpa_scrobble::{pack, Chosen};
 
 /// One row of a chosen service, from its key: `integrations.<id>.<part>`.
 fn parse(key: &str) -> Option<(Chosen, &str)> {
@@ -37,8 +38,8 @@ impl crate::Chilpa {
             _ => {
                 let typed = |part: &str| self.preference(&format!("integrations.{}.{part}", which.id())).unwrap_or_default();
                 let with = match which {
-                    Chosen::Koito => super::server::pack(&[&typed("url"), value.trim()]),
-                    Chosen::Gnufm => super::server::pack(&[&typed("url"), &typed("key"), value.trim()]),
+                    Chosen::Koito => pack(&[&typed("url"), value.trim()]),
+                    Chosen::Gnufm => pack(&[&typed("url"), &typed("key"), value.trim()]),
                     Chosen::Librefm => String::new(),
                 };
                 self.connect_chosen(which, with);
