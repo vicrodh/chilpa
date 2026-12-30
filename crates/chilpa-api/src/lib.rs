@@ -165,7 +165,7 @@ pub mod ambient;
 pub mod immersive;
 pub mod mini;
 pub mod seek_waveform;
-pub mod visualizer;
+pub use chilpa_visualizer as visualizer;
 pub mod wallpaper;
 pub mod open_media;
 mod open_link;

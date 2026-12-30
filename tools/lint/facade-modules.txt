@@ -166,7 +166,6 @@ track_sheet
 tracks_view
 tray
 vi_keys
-visualizer
 volume
 wallpaper
 web_sign_in

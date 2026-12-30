@@ -39,6 +39,8 @@ chilpa-plugin.workspace = true
 chilpa-plays.workspace = true
 chilpa-app-updates.workspace = true
 chilpa-graphics-boot.workspace = true
+# What the visualizers draw of the audio.
+chilpa-visualizer.workspace = true
 chilpa-plugin-catalogs.workspace = true
 chilpa-plugin-center.workspace = true
 chilpa-revisions.workspace = true

@@ -613,6 +613,7 @@ dependencies = [
  "chilpa-tags",
  "chilpa-theme",
  "chilpa-theme-library",
+ "chilpa-visualizer",
  "chilpa-winshell",
  "flate2",
  "hmac",
@@ -1985,6 +1986,15 @@ dependencies = [
 [[package]]
 name = "chilpa-upnp-locate"
 version = "0.1.6"
+
+[[package]]
+name = "chilpa-visualizer"
+version = "0.1.6"
+dependencies = [
+ "chilpa-audio",
+ "image",
+ "serde_json",
+]
 
 [[package]]
 name = "chilpa-wasapi"

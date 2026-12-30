@@ -6,6 +6,7 @@
 
 use crate::settings_rows::SettingsRow;
 use crate::Chilpa;
+use chilpa_visualizer::tunnel;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
@@ -67,6 +68,13 @@ pub struct CoverColors {
     pub tunnel: String,
 }
 
+impl Chilpa {
+    /// The visualizer's handle, for the window's drain.
+    pub fn visualizer(&self) -> chilpa_visualizer::Visualizer {
+        self.visualizer.clone()
+    }
+}
+
 /// I decode once and share bounded samples between every cover-color consumer.
 pub fn colors_of(path: &Path) -> Option<CoverColors> {
     let modified = std::fs::metadata(path).ok().and_then(|m| m.modified().ok());
@@ -78,7 +86,7 @@ pub fn colors_of(path: &Path) -> Option<CoverColors> {
     let tiny = sample(16);
     let (primary, secondary) = spectrum_colors(&tiny);
     let triad = Triad { primary: hex(primary), secondary: hex(secondary), accent: hex(lyrics_accent_color(&tiny)), glow: glow_hex(glow_color(&sample(8))) };
-    let tunnel = crate::visualizer::tunnel::line_palette_json(&crate::visualizer::tunnel::line_palette(&sample(crate::visualizer::tunnel::SAMPLE_SIZE)));
+    let tunnel = tunnel::line_palette_json(&tunnel::line_palette(&sample(tunnel::SAMPLE_SIZE)));
     let colors = CoverColors { triad, tunnel };
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some((path.to_path_buf(), modified, colors.clone()));
     Some(colors)
