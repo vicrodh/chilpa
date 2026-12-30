@@ -52,6 +52,25 @@ fn a_refused_file_is_skipped_and_the_rest_of_the_sync_goes_on() {
     assert!(review(&desk, &mut card, &inputs, &lists, &[]).unwrap().actions().is_empty());
 }
 
+/// The end of a sync tells the updates it did not do from the copies: a new cover takes the
+/// place of the one there, and a new track does not.
+#[test]
+fn a_skipped_file_says_whether_it_was_to_replace_another() {
+    let mut card = Memory::new("Chilpa");
+    let mut desk = Computer::new(&mut card, 'a', "desk");
+    let one = desk.input("one", b"first audio");
+    let cover = [desk.cover(b"picture")];
+    let first = review(&desk, &mut card, std::slice::from_ref(&one), &[], &cover).unwrap();
+    desk.sync(&mut card, &first).unwrap();
+    let bad = desk.input("bad", b"POISON audio");
+    let cover = [desk.cover(b"POISON picture")];
+    card.fail_write = Some((b"POISON".to_vec(), ErrorKind::InvalidFilename));
+    let plan = review(&desk, &mut card, &[one, bad], &[], &cover).unwrap();
+    let mut skipped: Vec<_> = desk.sync(&mut card, &plan).unwrap().into_iter().map(|file| (file.kind == AssetKind::Cover, file.replaces)).collect();
+    skipped.sort();
+    assert_eq!(skipped, [(false, false), (true, true)]);
+}
+
 /// With "remove unselected" off the older copy is nobody's to remove, and the playlist still names it.
 #[test]
 fn a_playlist_names_the_older_copy_that_stays_by_choice() {

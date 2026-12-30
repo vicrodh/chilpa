@@ -6,8 +6,7 @@ use serde_json::{json, Value};
 
 impl Service {
     pub(super) fn finish_sync(&mut self, synced: Synced) {
-        let updated = |path: &str| self.rows.iter().any(|row| row.change == "update" && row.path == path);
-        let updates = synced.skipped.iter().filter(|file| updated(file.path.as_str())).count();
+        let updates = synced.skipped.iter().filter(|file| file.replaces).count();
         let status = &mut self.status;
         status.updates = status.updates.saturating_sub(updates);
         status.copies = status.copies.saturating_sub(synced.skipped.len() - updates);
@@ -39,7 +38,8 @@ impl Service {
         if !matches!(status.phase.as_str(), "done" | "ejecting") { return Value::Null; }
         let copied = if status.written == 0 { String::new() } else { i18n::t_args("{} copied", &[&crate::device_sync::bytes(status.written)]) };
         let next = if status.ejected { i18n::t("You can disconnect the storage now. If the player does not show the new music, update its music library.") }
-            else if self.ejectable() || status.phase == "ejecting" { i18n::t("Eject the storage before you disconnect it. If the player does not show the new music, update its music library.") }
+            // A mounted storage has to be ejected first, also where only the system can do it.
+            else if status.destination.starts_with("volume:") { i18n::t("Eject the storage before you disconnect it. If the player does not show the new music, update its music library.") }
             else { i18n::t("You can disconnect the player when no other program uses it. If it does not show the new music, update its music library.") };
         let skipped = if status.skipped_count == 0 { String::new() } else {
             i18n::tf("{} file was not copied. The next review tries it again.", "{} files were not copied. The next review tries them again.",
@@ -81,8 +81,8 @@ mod tests {
         ChangeRow { action: change.into(), change, playlist: false, kind: "media".into(), reason: String::new(), reason_label: String::new(), origin: String::new(),
             origin_label: String::new(), approval: String::new(), storage: false, title: String::new(), artist: String::new(), album: String::new(), size: String::new(), path: path.into() }
     }
-    fn skipped(path: &str) -> Skipped {
-        Skipped { path: RelativePath::new(path).unwrap(), kind: AssetKind::Media, title: "Song".into(), artist: "Artist".into(), reason: SkipReason::Refused, detail: "too long".into() }
+    fn skipped(path: &str, replaces: bool) -> Skipped {
+        Skipped { path: RelativePath::new(path).unwrap(), kind: AssetKind::Media, replaces, title: "Song".into(), artist: "Artist".into(), reason: SkipReason::Refused, detail: "too long".into() }
     }
     fn service() -> Service {
         let mut service = Service::new("absent-library".into(), "absent-profiles".into());
@@ -94,7 +94,9 @@ mod tests {
     #[test]
     fn the_end_counts_only_what_was_done_and_names_what_was_not() {
         let mut service = service();
-        service.finish_sync(Synced { skipped: vec![skipped("Music/b"), skipped("Music/c")], kept_removals: 1, written: 1 << 20 });
+        // Leaving the view lets go of the rows while the sync goes on.
+        service.rows = Vec::new();
+        service.finish_sync(Synced { skipped: vec![skipped("Music/b", true), skipped("Music/c", false)], kept_removals: 1, written: 1 << 20 });
         let status = service.status();
         assert_eq!((status.copies, status.updates, status.removals, status.skipped_count), (1, 0, 0, 2));
         assert_eq!((status.skipped[0].title.as_str(), status.skipped[0].path.as_str()), ("Song · Artist", "Music/b"));
@@ -102,6 +104,9 @@ mod tests {
         assert_eq!(ending["copied"], "1.0 MiB copied");
         assert_eq!(ending["skipped"], "2 files were not copied. The next review tries them again.");
         assert_eq!(ending["can_eject"], false, "a player has nothing to eject");
+        assert!(ending["next"].as_str().unwrap().starts_with("You can disconnect the player"));
+        service.status.destination = "volume:card".into();
+        assert!(service.ending()["next"].as_str().unwrap().starts_with("Eject the storage before"), "also where Chilpa cannot eject it");
     }
 
     #[test]
