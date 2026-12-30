@@ -27,6 +27,81 @@ pub fn capacity(path: &Path) -> Result<u64> {
     Ok((info.f_blocks as u64).saturating_mul(info.f_frsize as u64))
 }
 
+/// FAT keeps a file's length in 32 bits, so 4 GiB is one byte too many.
+const FAT_LIMIT: u64 = u32::MAX as u64;
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub fn max_file_bytes(path: &Path) -> Result<Option<u64>> {
+    let path = c_string_path(path)?;
+    let mut info = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // statfs gets an initialized C string and enough writable space for its output.
+    if unsafe { libc::statfs(path.as_ptr(), info.as_mut_ptr()) } != 0 { return Err(std::io::Error::last_os_error().into()); }
+    let kind = unsafe { info.assume_init() }.f_type;
+    Ok((kind as i64 == libc::MSDOS_SUPER_MAGIC as i64).then_some(FAT_LIMIT))
+}
+#[cfg(target_os = "macos")]
+pub fn max_file_bytes(path: &Path) -> Result<Option<u64>> {
+    let path = c_string_path(path)?;
+    let mut info = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // statfs gets an initialized C string and enough writable space for its output.
+    if unsafe { libc::statfs(path.as_ptr(), info.as_mut_ptr()) } != 0 { return Err(std::io::Error::last_os_error().into()); }
+    let info = unsafe { info.assume_init() };
+    let kind = unsafe { std::ffi::CStr::from_ptr(info.f_fstypename.as_ptr()) };
+    Ok((kind.to_bytes() == b"msdos").then_some(FAT_LIMIT))
+}
+#[cfg(windows)]
+pub fn max_file_bytes(path: &Path) -> Result<Option<u64>> {
+    use windows_sys::Win32::Storage::FileSystem::{GetVolumeInformationW, GetVolumePathNameW};
+    let (path, mut root, mut kind) = (wide(path), [0u16; 1024], [0u16; 64]);
+    if unsafe { GetVolumePathNameW(path.as_ptr(), root.as_mut_ptr(), root.len() as u32) } == 0 { return Err(std::io::Error::last_os_error().into()); }
+    let code = unsafe { GetVolumeInformationW(root.as_ptr(), std::ptr::null_mut(), 0, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), kind.as_mut_ptr(), kind.len() as u32) };
+    if code == 0 { return Err(std::io::Error::last_os_error().into()); }
+    let end = kind.iter().position(|unit| *unit == 0).unwrap_or(kind.len());
+    Ok(matches!(String::from_utf16_lossy(&kind[..end]).as_str(), "FAT" | "FAT32").then_some(FAT_LIMIT))
+}
+
+/// Offset and length of reads that go past the Windows cache; at least a sector of any card.
+pub const ALIGNMENT: usize = 4096;
+
+/// A file opened so its bytes come from the storage and not from what the system kept of writing
+/// it. The memory inside a card reader is out of reach.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub fn open_uncached(path: &Path) -> Result<std::fs::File> {
+    use std::os::fd::AsRawFd;
+    let file = std::fs::File::open(path)?;
+    // Only pages already written out can be dropped.
+    file.sync_all()?;
+    let code = unsafe { libc::posix_fadvise(file.as_raw_fd(), 0, 0, libc::POSIX_FADV_DONTNEED) };
+    if code != 0 { return Err(std::io::Error::from_raw_os_error(code).into()); }
+    Ok(file)
+}
+#[cfg(target_os = "macos")]
+pub fn open_uncached(path: &Path) -> Result<std::fs::File> {
+    use std::os::fd::AsRawFd;
+    let file = std::fs::File::open(path)?;
+    file.sync_all()?;
+    let length = file.metadata()?.len() as usize;
+    if length > 0 {
+        // F_NOCACHE alone still answers from pages already in memory: they are invalidated first.
+        unsafe {
+            let map = libc::mmap(std::ptr::null_mut(), length, libc::PROT_READ, libc::MAP_SHARED, file.as_raw_fd(), 0);
+            if map == libc::MAP_FAILED { return Err(std::io::Error::last_os_error().into()); }
+            let code = libc::msync(map, length, libc::MS_INVALIDATE);
+            let error = std::io::Error::last_os_error();
+            libc::munmap(map, length);
+            if code != 0 { return Err(error.into()); }
+        }
+    }
+    if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_NOCACHE, 1) } == -1 { return Err(std::io::Error::last_os_error().into()); }
+    Ok(file)
+}
+#[cfg(windows)]
+pub fn open_uncached(path: &Path) -> Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    // FILE_FLAG_NO_BUFFERING: whole sectors, straight from the storage.
+    Ok(std::fs::OpenOptions::new().read(true).custom_flags(0x2000_0000).open(path)?)
+}
+
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn rename_new(from: &Path, to: &Path) -> Result<()> {
     let (from_c, to_c) = (c_string_path(from)?, c_string_path(to)?);
