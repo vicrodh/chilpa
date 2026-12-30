@@ -136,37 +136,18 @@ impl Service {
             .header("SOAPAction", soap_action)
             .body(body)
             .expect("infallible");
-        let doc = Client::builder(TokioExecutor::new())
+        let response = Client::builder(TokioExecutor::new())
             .build_http()
             .request(request)
-            .await?
-            .err_if_not_200()?
-            .into_body()
-            .bytes()
             .await?;
-        let doc = std::str::from_utf8(&doc)?;
-
-        let document = Document::parse(doc)?;
-        let response = utils::find_root(&document, "Body", "UPnP Response")?
-            .first_element_child()
-            .ok_or_else(|| {
-                Error::XmlMissingElement("Body".to_string(), format!("{action}Response"))
-            })?;
-
-        if response.tag_name().name().eq_ignore_ascii_case("Fault") {
-            return Err(UPnPError::from_fault_node(response)?.into());
-        }
-
-        let values: HashMap<_, _> = response
-            .children()
-            .filter(Node::is_element)
-            .filter_map(|node| -> Option<(String, String)> {
-                node.text()
-                    .map(|text| (node.tag_name().name().to_string(), text.to_string()))
-            })
-            .collect();
-
-        Ok(values)
+        let status = response.status();
+        let doc = response.into_body().bytes().await?;
+        let doc = match std::str::from_utf8(&doc) {
+            Ok(text) => text,
+            Err(_) if status != 200 => return Err(Error::HttpErrorCode(status)),
+            Err(err) => return Err(err.into()),
+        };
+        parse_action_response(status, doc, action)
     }
 
     #[cfg(feature = "subscribe")]
@@ -377,5 +358,93 @@ fn parse_service_endpoint(node: Node<'_, '_>) -> Result<PathAndQuery> {
             format!("/{text}").parse().map_err(|_| Error::invalid_response(error))
         }
         Err(error) => Err(Error::invalid_response(error)),
+    }
+}
+
+fn parse_action_response(
+    status: http::StatusCode,
+    doc: &str,
+    action: &str,
+) -> Result<HashMap<String, String>> {
+    let document = match Document::parse(doc) {
+        Ok(parsed) => parsed,
+        Err(_) if status != 200 => return Err(Error::HttpErrorCode(status)),
+        Err(err) => return Err(err.into()),
+    };
+    let response = match utils::find_root(&document, "Body", "UPnP Response")
+        .ok()
+        .and_then(|body| body.first_element_child())
+    {
+        Some(node) => node,
+        None if status != 200 => return Err(Error::HttpErrorCode(status)),
+        None => {
+            return Err(Error::XmlMissingElement(
+                "Body".to_string(),
+                format!("{action}Response"),
+            ))
+        }
+    };
+
+    if response.tag_name().name().eq_ignore_ascii_case("Fault") {
+        return Err(UPnPError::from_fault_node(response)?.into());
+    }
+    if status != 200 {
+        return Err(Error::HttpErrorCode(status));
+    }
+
+    Ok(response
+        .children()
+        .filter(Node::is_element)
+        .filter_map(|node| {
+            node.text()
+                .map(|text| (node.tag_name().name().to_string(), text.to_string()))
+        })
+        .collect())
+}
+
+#[cfg(test)]
+mod soap_fault_tests {
+    use super::*;
+
+    #[test]
+    fn http_500_soap_fault_returns_upnp_error_code() {
+        let xml = r#"<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <s:Fault>
+      <faultcode>s:Client</faultcode>
+      <faultstring>UPnPError</faultstring>
+      <detail>
+        <UPnPError xmlns="urn:schemas-upnp-org:control-1-0">
+          <errorCode>714</errorCode>
+          <errorDescription>Illegal MIME-type</errorDescription>
+        </UPnPError>
+      </detail>
+    </s:Fault>
+  </s:Body>
+</s:Envelope>"#;
+        let err = parse_action_response(
+            http::StatusCode::INTERNAL_SERVER_ERROR,
+            xml,
+            "SetAVTransportURI",
+        )
+        .unwrap_err();
+        match err {
+            Error::UPnPError(upnp) => assert_eq!(upnp.err_code(), 714),
+            other => panic!("expected UPnPError(714), got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn http_500_without_soap_fault_keeps_http_status_error() {
+        let err = parse_action_response(
+            http::StatusCode::INTERNAL_SERVER_ERROR,
+            "plain server error",
+            "SetAVTransportURI",
+        )
+        .unwrap_err();
+        match err {
+            Error::HttpErrorCode(code) => assert_eq!(code, http::StatusCode::INTERNAL_SERVER_ERROR),
+            other => panic!("expected HttpErrorCode(500), got {:?}", other),
+        }
     }
 }
