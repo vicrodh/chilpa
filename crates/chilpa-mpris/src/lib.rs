@@ -17,7 +17,7 @@ pub mod tray;
 mod types;
 pub mod wayland_window;
 
-pub use server::{spawn, Handle};
+pub use server::{spawn, spawn_with_identity, Handle, Identity};
 pub use types::{MediaEvent, PlaybackStatus, TrackMeta};
 
 /// The application's name on the bus and the name of its desktop entry.

@@ -24,6 +24,24 @@ use crate::APP_ID;
 
 const IDENTITY: &str = "Chilpa";
 
+/// Identity published on the session bus for MPRIS (`org.mpris.MediaPlayer2.<app_id>`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Identity {
+    pub app_id: String,
+    pub identity: String,
+    pub desktop_entry: String,
+}
+
+impl Default for Identity {
+    fn default() -> Self {
+        Self {
+            app_id: APP_ID.to_string(),
+            identity: IDENTITY.to_string(),
+            desktop_entry: APP_ID.to_string(),
+        }
+    }
+}
+
 /// Monotonic counter so each track gets a distinct `mpris:trackid` object path
 /// (helps clients detect track changes).
 static TRACK_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -140,6 +158,8 @@ fn build_metadata(meta: &TrackMeta) -> Metadata {
 struct Mpris {
     on_event: EventCb,
     state: Arc<Mutex<State>>,
+    identity: String,
+    desktop_entry: String,
 }
 
 impl Mpris {
@@ -176,11 +196,11 @@ impl RootInterface for Mpris {
         Ok(false)
     }
     async fn identity(&self) -> fdo::Result<String> {
-        Ok(IDENTITY.to_string())
+        Ok(self.identity.clone())
     }
     /// The GNOME app-icon fix: GNOME resolves the icon from this property.
     async fn desktop_entry(&self) -> fdo::Result<String> {
-        Ok(APP_ID.to_string())
+        Ok(self.desktop_entry.clone())
     }
     async fn supported_uri_schemes(&self) -> fdo::Result<Vec<String>> {
         Ok(vec![])
@@ -345,10 +365,20 @@ async fn apply(server: &Server<Mpris>, state: &Arc<Mutex<State>>, update: Update
     }
 }
 
-/// Starts the MPRIS server on a thread of its own. `None` if the thread
-/// cannot start. The name is registered on that thread: a failure there is
-/// written down, and the player goes on without media controls.
+/// Starts the MPRIS server on a thread of its own with the default Chilpa
+/// identity. `None` if the thread cannot start.
 pub fn spawn(on_event: impl Fn(MediaEvent) + Send + Sync + 'static) -> Option<Handle> {
+    spawn_with_identity(Identity::default(), on_event)
+}
+
+/// Starts the MPRIS server on a thread of its own with a custom bus name,
+/// display identity, and desktop entry. `None` if the thread cannot start.
+/// The name is registered on that thread: a failure there is written down,
+/// and the player goes on without media controls.
+pub fn spawn_with_identity(
+    identity: Identity,
+    on_event: impl Fn(MediaEvent) + Send + Sync + 'static,
+) -> Option<Handle> {
     let (tx, rx) = async_channel::unbounded::<Update>();
     let on_event: EventCb = Arc::new(on_event);
 
@@ -361,11 +391,17 @@ pub fn spawn(on_event: impl Fn(MediaEvent) + Send + Sync + 'static) -> Option<Ha
                 position: Time::ZERO,
                 stamped: std::time::Instant::now(),
             }));
-            let imp = Mpris { on_event, state: state.clone() };
-            let server = match Server::new(APP_ID, imp).await {
+            let imp = Mpris {
+                on_event,
+                state: state.clone(),
+                identity: identity.identity,
+                desktop_entry: identity.desktop_entry,
+            };
+            let app_id = identity.app_id;
+            let server = match Server::new(&app_id, imp).await {
                 Ok(s) => s,
                 Err(e) => {
-                    eprintln!("chilpa: mpris: org.mpris.MediaPlayer2.{APP_ID} could not be registered: {e}");
+                    eprintln!("chilpa: mpris: org.mpris.MediaPlayer2.{app_id} could not be registered: {e}");
                     return;
                 }
             };
@@ -388,5 +424,39 @@ pub fn spawn(on_event: impl Fn(MediaEvent) + Send + Sync + 'static) -> Option<Ha
             eprintln!("chilpa: mpris: its thread could not start: {e}");
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_identity_matches_chilpa() {
+        let id = Identity::default();
+        assert_eq!(id.app_id, APP_ID);
+        assert_eq!(id.identity, IDENTITY);
+        assert_eq!(id.desktop_entry, APP_ID);
+    }
+
+    #[test]
+    fn root_interface_reports_configured_identity() {
+        let state = Arc::new(Mutex::new(State {
+            metadata: Metadata::new(),
+            status: MprisStatus::Stopped,
+            volume: 1.0,
+            position: Time::ZERO,
+            stamped: std::time::Instant::now(),
+        }));
+        let mpris = Mpris {
+            on_event: Arc::new(|_| {}),
+            state,
+            identity: "Custom Player".to_string(),
+            desktop_entry: "org.example.CustomPlayer".to_string(),
+        };
+        let (identity, desktop_entry) =
+            pollster::block_on(async { (mpris.identity().await.unwrap(), mpris.desktop_entry().await.unwrap()) });
+        assert_eq!(identity, "Custom Player");
+        assert_eq!(desktop_entry, "org.example.CustomPlayer");
     }
 }
