@@ -1,7 +1,9 @@
 //! Display album quality as a fallback without promoting it to a track fact.
 use super::store::{CardKind, Format, Store, Track};
 use std::borrow::Cow;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// How many resolved streams keep the codec their plugin declared: the ones
 /// playing and read ahead, with room to spare.
@@ -31,6 +33,70 @@ impl Streams {
             self.0.pop_front();
         }
         self.0.push_back((path.to_string(), codec.to_ascii_lowercase(), kbps));
+    }
+}
+
+/// How many tracks are asked about at once, and how many wait: about what a
+/// tall window shows. Past that the row asked for longest ago gives way.
+const ASKED_AT_ONCE: usize = 2;
+const WAITING: usize = 64;
+/// One track that cannot be read says nothing of the others; this many in a
+/// row say the source does not answer now.
+const FAILURES: usize = 3;
+const REST: Duration = Duration::from_secs(60);
+const ASK_AGAIN: Duration = Duration::from_secs(300);
+
+/// The rows whose quality is asked of their source, the last one shown
+/// first. A row asks once, as it is drawn: one that finds the source busy has
+/// to wait here, or it stays without its quality until it plays.
+#[derive(Default)]
+pub(super) struct Asked {
+    waiting: Vec<(i64, String)>,
+    running: usize,
+    since: HashMap<i64, Instant>,
+    failures: HashMap<String, (usize, Instant)>,
+}
+
+impl Asked {
+    fn resting(&self, plugin: &str, now: Instant) -> bool {
+        self.failures.get(plugin).is_some_and(|(count, at)| *count >= FAILURES && now.duration_since(*at) < REST)
+    }
+
+    fn want(&mut self, id: i64, plugin: &str, now: Instant) {
+        self.since.retain(|_, at| now.duration_since(*at) < ASK_AGAIN);
+        if self.since.contains_key(&id) || self.resting(plugin, now) {
+            return;
+        }
+        self.waiting.retain(|(waiting, _)| *waiting != id);
+        if self.waiting.len() >= WAITING {
+            self.waiting.remove(0);
+        }
+        self.waiting.push((id, plugin.to_string()));
+    }
+
+    fn next(&mut self, now: Instant) -> Option<i64> {
+        if self.running >= ASKED_AT_ONCE {
+            return None;
+        }
+        let (id, _) = self.waiting.pop()?;
+        self.since.insert(id, now);
+        self.running += 1;
+        Some(id)
+    }
+
+    fn done(&mut self, plugin: &str, answered: bool, now: Instant) {
+        self.running = self.running.saturating_sub(1);
+        if answered {
+            self.failures.remove(plugin);
+            return;
+        }
+        let failed = self.failures.entry(plugin.to_string()).or_insert((0, now));
+        // A rest that ended starts the count again.
+        if failed.0 >= FAILURES { failed.0 = 0; }
+        *failed = (failed.0 + 1, now);
+        if failed.0 >= FAILURES {
+            self.waiting.retain(|(_, waiting)| waiting != plugin);
+        }
     }
 }
 
@@ -77,6 +143,44 @@ impl Store {
 }
 
 impl super::Catalog {
+    /// Read technical metadata for a displayed row without opening audio.
+    pub fn want_quality(self: &Arc<Self>, id: i64) {
+        let Some(natives) = self.natives() else { return };
+        let mut inner = self.lock();
+        let Some(track) = inner.store.tracks.get(&id) else { return };
+        let whole = |f: &Format| f.rate.is_some() && (f.bits.is_some() || matches!(f.codec.as_str(), "aac" | "mp3" | "m4a"));
+        if track.format.as_ref().is_some_and(whole) || track.metadata["ref"].as_str().unwrap_or_default().is_empty() { return; }
+        let plugin = track.plugin.clone();
+        if !natives.has_track_quality(&plugin) || !natives.is_native(&plugin) { return; }
+        inner.asked.want(id, &plugin, Instant::now());
+        drop(inner);
+        self.ask_quality(&natives);
+    }
+
+    /// Asks for the rows that wait, as many at once as may be.
+    fn ask_quality(self: &Arc<Self>, natives: &Arc<crate::natives::Natives>) {
+        loop {
+            let mut inner = self.lock();
+            let Some(id) = inner.asked.next(Instant::now()) else { return };
+            let known = inner.store.tracks.get(&id).map(|track| (track.plugin.clone(), track.metadata["ref"].as_str().unwrap_or_default().to_string()));
+            // Its source was forgotten while it waited.
+            let Some((plugin, reference)) = known else { inner.asked.done("", true, Instant::now()); continue };
+            drop(inner);
+            let (catalog, natives) = (self.clone(), natives.clone());
+            std::thread::spawn(move || {
+                let result = natives.call(&plugin, "track.quality", serde_json::json!({"ref": reference}), Duration::from_secs(20));
+                let mut inner = catalog.lock();
+                inner.asked.done(&plugin, result.is_ok(), Instant::now());
+                if let (true, Some(format)) = (natives.is_native(&plugin), result.ok().as_ref().and_then(super::native::format)) {
+                    if let Some(track) = inner.store.tracks.get_mut(&id) { track.format = Some(format); inner.dirty = true; }
+                }
+                drop(inner);
+                catalog.changed();
+                catalog.ask_quality(&natives);
+            });
+        }
+    }
+
     /// A badge only borrows stored quality; it never schedules metadata or artwork.
     pub(crate) fn card_quality(&self, id: i64) -> crate::Quality {
         let inner = self.lock();
@@ -278,6 +382,42 @@ mod tests {
         assert_eq!(after.1,before.1);
         assert_eq!(catalog.entity_revision(playlist),after);
         assert!(catalog.lock().store.tracks.get(&unknown).unwrap().format.is_none());
+    }
+
+    #[test]
+    fn every_row_shown_is_asked_about_and_the_last_one_shown_first() {
+        let (mut asked, now) = (Asked::default(), Instant::now());
+        for id in 1..=5 { asked.want(id, "p", now); }
+        assert_eq!((asked.next(now), asked.next(now), asked.next(now)), (Some(5), Some(4), None), "two at once");
+        asked.want(5, "p", now);
+        asked.done("p", true, now);
+        assert_eq!(asked.next(now), Some(3), "the rest waited, and one being asked is not asked twice");
+        asked.done("p", true, now);
+        asked.done("p", true, now);
+        assert_eq!((asked.next(now), asked.next(now), asked.next(now)), (Some(2), Some(1), None));
+        for id in 100..100 + 2 * WAITING as i64 { asked.want(id, "p", now); }
+        assert_eq!(asked.waiting.len(), WAITING);
+    }
+
+    #[test]
+    fn a_track_that_fails_does_not_stop_the_others_and_a_source_that_does_not_answer_rests() {
+        let (mut asked, now) = (Asked::default(), Instant::now());
+        for id in 1..=9 { asked.want(id, "p", now); }
+        asked.want(20, "other", now);
+        asked.next(now);
+        asked.done("other", true, now);
+        for left in [8, 7] {
+            asked.next(now);
+            asked.done("p", false, now);
+            assert_eq!(asked.waiting.len(), left);
+        }
+        asked.next(now);
+        asked.done("p", false, now);
+        assert!(asked.waiting.is_empty());
+        asked.want(30, "p", now);
+        assert!(asked.waiting.is_empty(), "it rests");
+        asked.want(30, "p", now + REST);
+        assert_eq!(asked.waiting.len(), 1);
     }
 
     #[test]

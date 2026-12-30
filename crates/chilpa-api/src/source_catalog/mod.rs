@@ -133,9 +133,7 @@ struct Inner {
     index_epoch: u64,
     genres: genres::State,
     composers: composers::State,
-    quality_requested: HashMap<i64, Instant>,
-    quality_blocked: HashMap<String, Instant>,
-    quality_running: usize,
+    asked: track_quality::Asked,
     streams: track_quality::Streams,
     store: Store,
     published: Store,
@@ -1060,34 +1058,6 @@ impl Catalog {
         if inner.loaded && inner.store.drawn.insert(plugin.to_string(), drawn) != Some(drawn) {
             inner.dirty = true;
         }
-    }
-
-    /// Read technical metadata for a displayed row without opening audio.
-    pub fn want_quality(self: &Arc<Self>, id: i64) {
-        let Some(natives) = self.natives() else { return };
-        let mut inner = self.lock();
-        let Some(track) = inner.store.tracks.get(&id) else { return };
-        if track.format.as_ref().is_some_and(|f| f.rate.is_some() && (f.bits.is_some() || matches!(f.codec.as_str(),"aac"|"mp3"|"m4a"))) { return; }
-        let (plugin, reference) = (track.plugin.clone(), track.metadata["ref"].as_str().unwrap_or_default().to_string());
-        if reference.is_empty() || !natives.has_track_quality(&plugin) || !natives.is_native(&plugin) || inner.quality_running >= 2 { return; }
-        if inner.quality_blocked.get(&plugin).is_some_and(|at| at.elapsed().as_secs()<60) || inner.quality_requested.get(&id).is_some_and(|at| at.elapsed().as_secs()<300) { return; }
-        inner.quality_requested.retain(|_,at| at.elapsed().as_secs()<300);
-        inner.quality_requested.insert(id,Instant::now()); inner.quality_running += 1;
-        drop(inner);
-        let catalog = self.clone();
-        std::thread::spawn(move || {
-            let result = natives.call(&plugin,"track.quality",serde_json::json!({"ref":reference}),std::time::Duration::from_secs(20));
-            let mut inner = catalog.lock(); inner.quality_running = inner.quality_running.saturating_sub(1);
-            if natives.is_native(&plugin) {
-                match result {
-                    Ok(answer) => if let Some(format) = native::format(&answer) {
-                        if let Some(track) = inner.store.tracks.get_mut(&id) { track.format = Some(format); inner.dirty = true; }
-                    },
-                    Err(_) => { inner.quality_blocked.insert(plugin,Instant::now()); }
-                }
-            }
-            drop(inner); catalog.changed();
-        });
     }
 
     /// Keep the format actually decoded instead of a generic catalog label.
