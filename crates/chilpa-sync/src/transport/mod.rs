@@ -40,6 +40,15 @@ pub trait Transport {
     fn with_storage(&mut self, _use_storage: &mut dyn FnMut(&mut dyn Transport, &RelativePath) -> Result<()>) -> Result<bool> {
         Ok(false)
     }
+    /// The largest file the storage can hold, when its format has a limit worth a warning.
+    fn max_file_bytes(&mut self) -> Result<Option<u64>> { Ok(None) }
+    /// Removes a folder only if it holds nothing at all, in one step the storage itself refuses
+    /// otherwise. False when it stays. A transport without such a step never removes one.
+    fn remove_empty_dir(&mut self, _path: &RelativePath) -> Result<bool> { Ok(false) }
+    /// The fingerprint of what the storage holds, never of what this computer remembers writing.
+    fn verify(&mut self, path: &RelativePath, cancel: &Cancellation, progress: &mut (dyn FnMut(u64) + Send)) -> Result<Option<Fingerprint>> {
+        self.fingerprint_with_progress(path, cancel, progress)
+    }
     /// The storage's total size, when the transport knows it.
     fn capacity_bytes(&mut self) -> Result<Option<u64>> { Ok(None) }
 

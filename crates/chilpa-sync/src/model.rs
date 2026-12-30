@@ -112,6 +112,9 @@ pub struct Progress {
     pub current_path: String,
     pub transferred_bytes: u64,
     pub verifying: bool,
+    /// Bytes of the whole sync, done and to do. A copy read back counts twice.
+    pub done_bytes: u64,
+    pub total_bytes: u64,
 }
 
 /// I report completed units within the named review stage, never simulated transfer bytes.

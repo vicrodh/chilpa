@@ -90,14 +90,23 @@ impl Stamp {
 }
 
 /// I hash the bytes consumed by the transport in the same pass, using its existing buffer.
-pub(crate) struct DigestReader<R> { input: R, hash: HashWriter }
+pub(crate) struct DigestReader<R> { input: R, hash: HashWriter, end: End }
+/// How the reading of a source went, whatever the storage made of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum End { Open, Reached, Failed }
 impl<R: Read> DigestReader<R> {
-    pub fn new(input: R, cancel: &Cancellation) -> Self { Self { input, hash:HashWriter::new(cancel) } }
+    pub fn new(input: R, cancel: &Cancellation) -> Self { Self { input, hash:HashWriter::new(cancel), end:End::Open } }
+    pub fn end(&self) -> End { self.end }
     pub fn finish(self) -> Fingerprint { self.hash.finish() }
 }
 impl<R: Read> Read for DigestReader<R> {
     fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
-        let count = self.input.read(bytes)?;
+        let count = match self.input.read(bytes) {
+            Ok(count) => count,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => return Err(error),
+            Err(error) => { self.end = End::Failed; return Err(error); }
+        };
+        if count == 0 && !bytes.is_empty() { self.end = End::Reached; }
         self.hash.write_all(&bytes[..count])?;
         Ok(count)
     }

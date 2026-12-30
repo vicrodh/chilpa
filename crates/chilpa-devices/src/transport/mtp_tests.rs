@@ -164,7 +164,7 @@ impl Computer {
     }
     fn sync(&mut self, device: &mut Mtp, plan: &chilpa_sync::Plan, cancel: &Cancellation, progress: &mut (dyn FnMut(chilpa_sync::Progress) + Send)) -> chilpa_sync::Result<()> {
         let all = chilpa_sync::Approvals { managed: true, other: true, foreign: true };
-        chilpa_sync::synchronize_with_approvals(&mut self.state, device, plan, plan.id(), all, false, cancel, progress)
+        chilpa_sync::synchronize_with_approvals(&mut self.state, device, plan, plan.id(), all, false, cancel, progress).map(|_| ())
     }
 }
 

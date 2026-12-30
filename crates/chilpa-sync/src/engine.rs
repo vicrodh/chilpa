@@ -166,14 +166,17 @@ pub fn synchronize_with_verification(state: &mut State, transport: &mut dyn Tran
     approved_plan: &str, approve_removals: bool, verify_copies: bool, cancel: &Cancellation,
     progress: &mut (dyn FnMut(Progress) + Send)) -> Result<()> {
     let approvals = crate::Approvals { managed: approve_removals, other: false, foreign: false };
-    synchronize_with_approvals(state, transport, plan, approved_plan, approvals, verify_copies, cancel, progress)
+    synchronize_with_approvals(state, transport, plan, approved_plan, approvals, verify_copies, cancel, progress).map(|_| ())
 }
 
 /// Each group of removals needs its own approval. Copied bytes are read back only when
 /// requested; removing managed files never downloads audio.
+///
+/// A file that fails by itself is skipped and comes back in the list; a storage that fails, fills
+/// up or disconnects stops the sync, whose journal then waits for `recover`.
 pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transport, plan: &Plan,
     approved_plan: &str, approvals: crate::Approvals, verify_copies: bool, cancel: &Cancellation,
-    progress: &mut (dyn FnMut(Progress) + Send)) -> Result<()> {
+    progress: &mut (dyn FnMut(Progress) + Send)) -> Result<crate::Synced> {
     transport.set_cancellation(cancel);
     transport.end_review();
     let removals = plan.removals();
@@ -190,30 +193,41 @@ pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transpo
     for source in plan.source_guards.iter().chain(plan.operations.iter().filter_map(|op| op.source.as_ref())) {
         cancel.check()?; source.check()?;
     }
-    if plan.operations.is_empty() { return finish(state, transport, plan, cancel); }
+    if plan.operations.is_empty() { return finish(state, transport, plan, &Left::default(), cancel).map(|()| crate::Synced::default()); }
     let free = transport.available_bytes()?;
-    // What a remote source measures beyond what its owner said counts too.
-    let longer = plan.operations.iter().filter_map(|op| match (&op.source, &op.desired) {
-        (Some(crate::model::Source::Remote { recipe }), Some(wanted)) => plan.render.as_deref()?.arrived(recipe).map(|length| length.saturating_sub(wanted.size())),
-        _ => None,
-    }).fold(0u64, u64::saturating_add);
-    let required = plan.required_bytes().saturating_add(longer);
+    // What a remote source measures, rather than what its owner said, is what gets written.
+    let sizes: Vec<u64> = plan.operations.iter().map(|op| match (&op.source, &op.desired) {
+        (_, None) => 0,
+        (Some(crate::model::Source::Remote { recipe }), Some(wanted)) => plan.render.as_deref().and_then(|render| render.arrived(recipe)).unwrap_or(wanted.size()),
+        (_, Some(wanted)) => wanted.size(),
+    }).collect();
+    let steps = plan.operations.iter().zip(&sizes).map(|(op, size)| (*size, op.previous.as_ref().map_or(0, |previous| previous.size)));
+    let reserve = if plan.operations.iter().any(|op| op.desired.is_some()) { crate::SPACE_RESERVE } else { 0 };
+    let required = crate::transfer::peak(steps).saturating_add(reserve);
     if free < required { return Err(crate::Error::Space { required, available:free }); }
+    let passes = if verify_copies { 2 } else { 1 };
+    let (total_files, total_bytes) = (plan.actions().len(), sizes.iter().fold(0u64, |sum, size| sum.saturating_add(size.saturating_mul(passes))));
+    let at = |completed_files: usize, path: &RelativePath, done_bytes: u64, transferred_bytes: u64, verifying: bool|
+        Progress { completed_files, total_files, current_path:path.to_string(), transferred_bytes, verifying, done_bytes, total_bytes };
     for operation in &plan.operations {
         cancel.check()?;
-        progress(Progress { completed_files:0, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
+        progress(at(0, &operation.path, 0, 0, false));
         if !scoped(transport, operation.storage, |t| matches_metadata(t, &operation.path, operation.previous.as_ref()))? {
             return Err(conflict(format!("device content changed after preview at {}", operation.path)));
         }
     }
     state.start(&plan.operations)?;
     let pending = state.pending()?;
+    let mut left = Left::default();
+    let (mut synced, mut emptied) = (crate::Synced::default(), std::collections::BTreeSet::new());
+    let mut done = 0u64;
     for (index, (position, pending)) in pending.iter().enumerate() {
         cancel.check()?;
         check_target(transport, &plan.target, cancel)?;
+        progress(at(index, &pending.operation.path, done, 0, false));
+        let share = sizes[index].saturating_mul(passes);
         if pending.operation.storage {
             let operation = &pending.operation;
-            progress(Progress { completed_files:index, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
             // A removal outside the sync root: the same journal and steps, on the storage's own paths.
             scoped(transport, true, |t| {
                 if !matches_metadata(t, &operation.path, operation.previous.as_ref())? {
@@ -226,53 +240,59 @@ pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transpo
             state.published(operation)?;
             scoped(transport, true, |t| { t.published(&operation.path, cancel)?; t.remove_file(&pending.backup) })?;
             state.finished(*position)?;
-            progress(Progress { completed_files:index + 1, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
+            progress(at(index + 1, &operation.path, done, 0, false));
+            continue;
+        }
+        // What a skipped copy was to take the place of stays, and so does the cover beside it.
+        if left.keeps(plan, index, &pending.operation) {
+            state.finished(*position)?;
+            left.untouched.insert(pending.operation.path.clone());
+            synced.kept_removals += 1;
+            progress(at(index + 1, &pending.operation.path, done, 0, false));
             continue;
         }
         let mut staged = pending.clone();
-        let operation = &mut staged.operation;
-        progress(Progress { completed_files:index, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
-        if let Some(wanted) = &mut operation.desired {
-            let source = operation.source.as_ref().ok_or_else(|| invalid("sync operation has no source"))?;
-            if let Some(parent) = pending.stage.parent() { transport.create_dir_all(&parent)?; }
-            // A remote source is as long as what arrived, not as its owner said at review.
-            if let crate::model::Source::Remote { recipe } = source {
-                if let Some(length) = plan.render.as_deref().and_then(|render| render.arrived(recipe)) {
-                    wanted.source_stamp = wanted.source_stamp.as_ref().map(|stamp| stamp.sized(length));
+        if staged.operation.desired.is_some() {
+            let rewritten = left.rewrite(plan, &mut staged.operation, cancel)?;
+            let path = staged.operation.path.clone();
+            let size = sizes[index];
+            let outcome = crate::transfer::stage(transport, &mut staged, plan.render.as_deref(), verify_copies, cancel, &mut |bytes, verifying| {
+                let read = if verifying { size.saturating_add(bytes) } else { bytes };
+                progress(at(index, &path, done.saturating_add(read.min(share)), bytes, verifying));
+            })?;
+            // The source is checked once more where nothing on the storage has moved yet.
+            let outcome = match (outcome, &staged.operation.source) {
+                (crate::transfer::Staged::Ready, Some(source)) => match source.check() {
+                    Ok(()) => crate::transfer::Staged::Ready,
+                    Err(error) => crate::transfer::Staged::Failed(crate::SkipReason::Source, error),
+                },
+                (outcome, _) => outcome,
+            };
+            if let crate::transfer::Staged::Failed(reason, error) = outcome {
+                cancel.check()?;
+                // Without a registry nothing says later that the file is missing: the sync stops.
+                if plan.shared.is_none() { return Err(error); }
+                discard_stage(transport, pending)?;
+                state.finished(*position)?;
+                left.skip(plan, &path);
+                if let Some(crate::Action::Copy { info, .. }) = plan.actions().get(index) {
+                    synced.skipped.push(crate::Skipped { path:path.clone(), kind:info.kind, title:info.title.clone(), artist:info.artist.clone(), reason, detail:error.to_string() });
                 }
+                done = done.saturating_add(share);
+                progress(at(index + 1, &path, done, 0, false));
+                continue;
             }
-            let mut input = source.reader(plan.render.as_deref())?;
-            let mut hashed = crate::source::DigestReader::new(&mut input, cancel);
-            let written = transport.write_new(&pending.stage, &mut hashed, wanted.size(), cancel, &mut |bytes| {
-                progress(Progress { completed_files:index, total_files:plan.actions().len(),
-                    current_path:operation.path.to_string(), transferred_bytes:bytes, verifying:false });
-            });
-            cancel.check()?;
-            written?;
-            let digest = hashed.finish();
-            input.check()?;
-            if digest.size != wanted.size() || wanted.fingerprint.as_ref().is_some_and(|expected| expected != &digest) {
-                return Err(conflict("sync source changed after review"));
-            }
-            wanted.fingerprint = Some(digest);
-            let valid = if verify_copies {
-                transport.fingerprint_with_progress(&pending.stage, cancel, &mut |bytes| {
-                    progress(Progress { completed_files:index, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:bytes, verifying:true });
-                })?.as_ref() == wanted.fingerprint.as_ref()
-            } else { matches_metadata(transport, &pending.stage, wanted.fingerprint.as_ref())? };
-            if !valid {
-                return Err(conflict(format!("transferred bytes failed verification at {}", operation.path)));
-            }
+            // The journal holds a digest where it held the bytes of a playlist it no longer writes.
+            if rewritten { staged.operation.source = None; }
         }
         // The real digest becomes durable before any destination or backup rename.
-        if operation.desired.is_some() { state.staged(*position, &staged)?; }
+        if staged.operation.desired.is_some() { state.staged(*position, &staged)?; }
         let operation = &staged.operation;
         cancel.check()?;
         check_target(transport, &plan.target, cancel)?;
         if !matches_metadata(transport, &operation.path, operation.previous.as_ref())? {
             return Err(conflict(format!("device content changed before publication at {}", operation.path)));
         }
-        if let Some(source) = &operation.source { source.check()?; }
         if operation.previous.is_some() {
             if let Some(parent) = pending.backup.parent() { transport.create_dir_all(&parent)?; }
             transport.rename_new(&operation.path, &pending.backup)?;
@@ -288,17 +308,70 @@ pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transpo
         transport.published(&operation.path, cancel)?;
         if operation.previous.is_some() { transport.remove_file(&pending.backup)?; }
         state.finished(*position)?;
-        progress(Progress { completed_files:index + 1, total_files:plan.actions().len(),
-            current_path:operation.path.to_string(), transferred_bytes:operation.desired.as_ref().map_or(0, |m| m.size()), verifying:false });
+        if operation.desired.is_none() { emptied.extend(operation.path.parent()); }
+        synced.written = synced.written.saturating_add(operation.desired.as_ref().map_or(0, |m| m.size()));
+        done = done.saturating_add(share);
+        progress(at(index + 1, &operation.path, done, operation.desired.as_ref().map_or(0, |m| m.size()), false));
     }
-    finish(state, transport, plan, cancel)
+    finish(state, transport, plan, &left, cancel)?;
+    if plan.shared.is_some() { sweep(transport, emptied); }
+    Ok(synced)
 }
 
-fn finish(state: &mut State, transport: &mut dyn Transport, plan: &Plan, cancel: &Cancellation) -> Result<()> {
-    match &plan.shared { Some(shared) => crate::plan::finish(state, transport, shared, cancel), None => Ok(()) }
+/// What a sync that skipped files leaves as it was.
+#[derive(Default)]
+struct Left {
+    /// Paths whose copy was skipped.
+    skipped: std::collections::BTreeSet<RelativePath>,
+    /// Those, and the removals that were not done because of them.
+    untouched: std::collections::BTreeSet<RelativePath>,
+    /// Folders, without case, where an older copy stayed.
+    folders: std::collections::BTreeSet<String>,
+}
+impl Left {
+    fn skip(&mut self, plan: &Plan, path: &RelativePath) {
+        self.skipped.insert(path.clone());
+        self.untouched.insert(path.clone());
+        // Covers leave before the music beside them, so their folders are known from here on.
+        let older = plan.shared.iter().flat_map(|shared| &shared.follows).filter(|(_, newer)| *newer == path);
+        self.folders.extend(older.filter_map(|(older, _)| older.parent()).map(|folder| crate::fold_case(folder.as_str())));
+    }
+    fn keeps(&self, plan: &Plan, index: usize, operation: &crate::state::Operation) -> bool {
+        if self.skipped.is_empty() || operation.desired.is_some() { return false; }
+        if plan.shared.as_ref().and_then(|shared| shared.follows.get(&operation.path)).is_some_and(|newer| self.skipped.contains(newer)) { return true; }
+        let folder = operation.path.parent().map(|folder| crate::fold_case(folder.as_str())).unwrap_or_default();
+        self.folders.contains(&folder) && matches!(plan.actions().get(index),
+            Some(crate::Action::Remove { info, .. }) if info.kind == crate::AssetKind::Cover && info.reason == crate::Reason::Unselected)
+    }
+    /// A playlist names no file this sync did not place. True when it had to change for that.
+    fn rewrite(&self, plan: &Plan, operation: &mut crate::state::Operation, cancel: &Cancellation) -> Result<bool> {
+        let (Some(crate::model::Source::Bytes(bytes)), Some(shared)) = (&operation.source, &plan.shared) else { return Ok(false) };
+        if self.skipped.is_empty() { return Ok(false); }
+        let older = |newer: &RelativePath| shared.follows.iter().find(|(_, path)| *path == newer).map(|(older, _)| older.clone());
+        let Some(bytes) = crate::transfer::without(bytes, &self.skipped, older) else { return Ok(false) };
+        if let Some(wanted) = &mut operation.desired { wanted.fingerprint = Some(crate::model::fingerprint(&mut bytes.as_slice(), cancel)?); }
+        operation.source = Some(crate::model::Source::Bytes(bytes));
+        Ok(true)
+    }
 }
 
-fn matches_metadata(transport: &mut dyn Transport, path: &RelativePath, expected: Option<&crate::Fingerprint>) -> Result<bool> {
+/// Folders of music or playlists this sync took the last file from go too, the deepest first. The
+/// storage refuses one that holds anything; one that stays harms nothing, so no answer is an error.
+fn sweep(transport: &mut dyn Transport, emptied: std::collections::BTreeSet<RelativePath>) {
+    for folder in emptied.into_iter().rev() {
+        let mut folder = Some(folder);
+        while let Some(path) = folder.filter(|path| path.under("Music") || path.under("Playlists")) {
+            if !transport.remove_empty_dir(&path).unwrap_or(false) { break; }
+            folder = path.parent();
+        }
+    }
+}
+
+fn finish(state: &mut State, transport: &mut dyn Transport, plan: &Plan, left: &Left, cancel: &Cancellation) -> Result<()> {
+    match &plan.shared { Some(shared) => crate::plan::finish(state, transport, shared, &left.skipped, &left.untouched, cancel), None => Ok(()) }
+}
+
+pub(crate) fn matches_metadata(transport: &mut dyn Transport, path: &RelativePath, expected: Option<&crate::Fingerprint>) -> Result<bool> {
     Ok(match (transport.stat(path)?, expected) {
         (None, None) => true,
         (Some(info), Some(expected)) => !info.directory && info.size == expected.size,

@@ -27,6 +27,9 @@ pub struct Request<'a> {
     /// Makes the bytes of inputs that are not files of their own; None copies files only.
     pub render: Option<std::sync::Arc<dyn crate::Render>>,
 }
+/// A selected track larger than any file the storage's format can hold.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TooLarge { pub title: String, pub artist: String, pub size: u64 }
 /// What a finished sync records after its last operation.
 pub(crate) struct Shared {
     pub instance: Instance,
@@ -35,6 +38,8 @@ pub(crate) struct Shared {
     pub adopt: Vec<(RelativePath, Managed)>,
     pub forget: Vec<RelativePath>,
     pub copied: Vec<RelativePath>,
+    /// Files that leave because a copy of this plan takes their place elsewhere, each with it.
+    pub follows: BTreeMap<RelativePath, RelativePath>,
     pub changed: bool,
 }
 
@@ -63,11 +68,30 @@ impl Draft {
         self.actions.push(Action::Remove { path:path.clone(), bytes:size, info:ActionInfo { key:String::new(), kind, title, artist, album, origin, reason, approval, storage } });
         self.operations.push(Operation { path:path.clone(), previous:Some(previous), desired:None, source:None, storage });
     }
-    fn copy(&mut self, required: &mut u64, path: &RelativePath, record: &Managed, source: &Source, previous: Option<Fingerprint>) -> Result<()> {
-        *required = required.checked_add(record.size()).ok_or_else(|| invalid("sync size overflow"))?;
+    /// Free bytes this order of steps needs.
+    fn needed(&self) -> u64 {
+        crate::transfer::peak(self.operations.iter().map(|op| (op.desired.as_ref().map_or(0, Managed::size), op.previous.as_ref().map_or(0, |previous| previous.size))))
+    }
+    /// What nobody wants leaves before the copies. A file whose track is copied elsewhere leaves
+    /// right after that copy, never before, and the covers of its folder at the end.
+    fn removals_first(&mut self, follows: &BTreeMap<RelativePath, RelativePath>) {
+        let folder = |path: &RelativePath| path.parent().map(|folder| fold_case(folder.as_str())).unwrap_or_default();
+        let waiting: BTreeSet<String> = follows.keys().map(folder).collect();
+        let (mut first, mut copies, mut last) = (Vec::new(), Vec::new(), Vec::new());
+        let mut after = BTreeMap::<&RelativePath, Vec<_>>::new();
+        for step in std::mem::take(&mut self.operations).into_iter().zip(std::mem::take(&mut self.actions)) {
+            let (operation, action) = &step;
+            if operation.desired.is_some() { copies.push(step); continue; }
+            if let Some(newer) = follows.get(&operation.path).filter(|_| !operation.storage) { after.entry(newer).or_default().push(step); continue; }
+            let cover = matches!(action, Action::Remove { info, .. } if info.kind == AssetKind::Cover);
+            if cover && !operation.storage && waiting.contains(&folder(&operation.path)) { last.push(step); } else { first.push(step); }
+        }
+        let copies = copies.into_iter().flat_map(|step| { let older = after.remove(&step.0.path).unwrap_or_default(); std::iter::once(step).chain(older) }).collect::<Vec<_>>();
+        (self.operations, self.actions) = first.into_iter().chain(copies).chain(last).unzip();
+    }
+    fn copy(&mut self, path: &RelativePath, record: &Managed, source: &Source, previous: Option<Fingerprint>) {
         self.actions.push(Action::Copy { path:path.clone(), bytes:record.size(), replaces:previous.is_some(), info:ActionInfo::of(record, path) });
         self.operations.push(Operation { path:path.clone(), previous, desired:Some(record.clone()), source:Some(source.clone()), storage:false });
-        Ok(())
     }
 }
 
@@ -110,7 +134,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     for (path, record) in &known { if record.kind == AssetKind::Media { by_key.entry(record.key.as_str()).or_default().push((path, record)); } }
     // Folded: the walk may list a kept track's folder in another case or form than the history
     // holds it (macOS lists FAT and exFAT names decomposed), and the registry takes the walk's.
-    let kept: BTreeSet<String> = request.kept.iter().filter_map(|key| by_key.get(key.as_str())).flatten().map(|(path, _)| fold_case(path.as_str())).collect();
+    let mut kept: BTreeSet<String> = request.kept.iter().filter_map(|key| by_key.get(key.as_str())).flatten().map(|(path, _)| fold_case(path.as_str())).collect();
     let keepers = registry::keepers(&base);
     let holders = registry::holders(&base, &keepers);
     let sizes: BTreeSet<u64> = base.files.values().filter(|r| r.kind == AssetKind::Media).map(|r| r.size).collect();
@@ -122,6 +146,10 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let mut desired = BTreeMap::<RelativePath, (Managed, Source)>::new();
     let mut claimed_by_name = BTreeMap::<RelativePath, Fingerprint>::new();
     let mut tracks = BTreeMap::<&str, RelativePath>::new();
+    let limit = transport.max_file_bytes()?;
+    let mut too_large = Vec::new();
+    // The older copies such tracks keep: a playlist goes on naming them.
+    let mut older_large = BTreeMap::<&str, RelativePath>::new();
     let (mut metadata, mut selected) = (0usize, 0u64);
     let total = request.inputs.len();
     for (index, input) in request.inputs.iter().enumerate() {
@@ -148,6 +176,14 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
             (None, Some((_, stamp))) => rendition.as_ref().map_or_else(|| stamp.clone(), |r| stamp.sized(r.length)),
             (None, None) => return Err(invalid("a sync source has no file")),
         };
+        if limit.is_some_and(|limit| stamp.size > limit) {
+            too_large.push((input.id.as_str(), TooLarge { title:input.title.clone(), artist:input.artist.clone(), size:stamp.size }));
+            kept.extend(by_key.get(input.id.as_str()).into_iter().flatten().map(|(path, _)| fold_case(path.as_str())));
+            let older = by_key.get(input.id.as_str()).into_iter().flatten().map(|(path, record)| (spelling.spell(path), record))
+                .find(|(path, record)| present.get(path) == Some(&record.size()) && !registry::non_keeper(&base, &keepers, path));
+            if let Some((path, _)) = older { older_large.insert(input.id.as_str(), path); }
+            continue;
+        }
         selected = selected.checked_add(stamp.size).ok_or_else(|| invalid("sync size overflow"))?;
         let previous = by_key.get(input.id.as_str()).and_then(|rows| rows.iter().copied().find(|(_, record)|
             record.source_stamp.as_ref().is_some_and(|known| *known == stamp || (remote.is_some() && known.same_version(&stamp))) && record.title == input.title && record.artist == input.artist && record.album == input.album));
@@ -157,7 +193,11 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         // Hashing a rendition would mean making all of it; it is compared by its stamp alone.
         if let (None, None, Some((source, _)), true) = (&digest, &rendition, &file, sizes.contains(&stamp.size) || named_sizes.contains(&stamp.size)) {
             progress(ReviewProgress { stage:"matching", completed:index, total, current_path:shown, selected_bytes:selected });
-            digest = Some(cache.fingerprint(source, cancel, true)?);
+            digest = match cache.fingerprint(source, cancel, true) {
+                // The copy meets the same failure, and there it costs this track alone.
+                Err(crate::Error::Io(_)) if cancel.check().is_ok() => None,
+                found => Some(found?),
+            };
         }
         if let Some((source, stamp)) = &file { stamp.check(source)?; }
         // History keeps the spelling this computer planned; the storage may list the file in its own.
@@ -200,18 +240,22 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         tracks.insert(input.id.as_str(), path);
     }
     progress(ReviewProgress { stage:"sources", completed:total, total, current_path:String::new(), selected_bytes:selected });
-    let mut lists = BTreeSet::new();
+    let oversized: BTreeSet<&str> = too_large.iter().map(|(id, _)| *id).filter(|id| !older_large.contains_key(id)).collect();
+    let mut lists = BTreeMap::<&str, RelativePath>::new();
     for (index, playlist) in request.playlists.iter().enumerate() {
         progress(ReviewProgress { stage:"playlists", completed:index, total:request.playlists.len(), current_path:playlist.name.clone(), selected_bytes:selected });
         cancel.check()?;
-        if playlist.id.is_empty() || playlist.id.len() > 4096 || !lists.insert(playlist.id.as_str()) {
+        if playlist.id.is_empty() || playlist.id.len() > 4096 || lists.contains_key(playlist.id.as_str()) {
             return Err(invalid("sync playlist identities must be unique and nonempty"));
         }
-        let bytes = super::playlist_bytes(playlist, |id| tracks.get(id))?;
+        let fits = playlist.tracks.iter().any(|id| oversized.contains(id.as_str())).then(|| Playlist {
+            tracks:playlist.tracks.iter().filter(|id| !oversized.contains(id.as_str())).cloned().collect(), ..playlist.clone() });
+        let bytes = super::playlist_bytes(fits.as_ref().unwrap_or(playlist), |id| tracks.get(id).or_else(|| older_large.get(id)))?;
         metadata = metadata.saturating_add(bytes.len() * 2 + playlist.id.len() + playlist.name.len() + 512);
         if metadata > MAX_METADATA_BYTES { return Err(invalid("sync selection exceeds its metadata budget")); }
         let path = spelling.plan(&RelativePath::new(format!("Playlists/{}--{}.m3u8", component(&playlist.name), &hash_text(&playlist.id)[..16]))?);
         let digest = fingerprint(&mut bytes.as_slice(), cancel)?;
+        lists.insert(playlist.id.as_str(), path.clone());
         desired.insert(path, (Managed { fingerprint:Some(digest), source_stamp:None, kind:AssetKind::Playlist, key:playlist.id.clone(),
             title:playlist.name.clone(), artist:String::new(), album:String::new() }, Source::Bytes(bytes)));
     }
@@ -247,7 +291,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let now = registry::now();
     let mut next = base.clone();
     let mut draft = Draft { operations:Vec::new(), actions:Vec::new(), removals:Removals::default() };
-    let (mut required, mut unchanged, mut adopted, mut released, mut kept_staged) = (0u64, 0usize, 0usize, 0usize, 0usize);
+    let (mut unchanged, mut adopted, mut released, mut kept_staged) = (0usize, 0usize, 0usize, 0usize);
     let mut already_removed = Vec::new();
     let (mut guards, mut adopt, mut forget, mut copied) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut done = 0;
@@ -274,20 +318,29 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
                 }
                 // A playlist or cover only this computer wants, changed here: it is replaced.
                 (Some(size), Some(stored), _) if size == stored.size && stored.claims.iter().all(|claim| claim == me) => {
-                    draft.copy(&mut required, path, record, source, Some(Fingerprint { size:stored.size, sha256:stored.sha256.clone() }))?;
+                    draft.copy(path, record, source, Some(Fingerprint { size:stored.size, sha256:stored.sha256.clone() }));
                     next.files.insert(path.clone(), Record { claims:BTreeSet::from([me.to_owned()]), ..planned(record, stored.origin.clone(), stored.added) });
                     copied.push(path.clone());
                 }
                 (Some(_), Some(_), _) => return Err(conflict(format!("another Chilpa keeps other content at {path}"))),
                 (Some(_), None, _) => return Err(conflict(format!("unowned or externally changed file at {path}"))),
                 (None, _, _) => {
-                    draft.copy(&mut required, path, record, source, None)?;
+                    draft.copy(path, record, source, None);
                     next.files.insert(path.clone(), Record { claims:BTreeSet::from([me.to_owned()]), ..planned(record, me.to_owned(), now) });
                     copied.push(path.clone());
                 }
             }
         }
     }
+    // A track or playlist whose copy goes elsewhere this time, by the path it leaves. Without case:
+    // the history can hold a path in another spelling than the registry.
+    let placed: BTreeSet<&RelativePath> = copied.iter().collect();
+    let moved: BTreeMap<String, &RelativePath> = known.iter().filter_map(|(path, record)| {
+        let newer = match record.kind { AssetKind::Media => tracks.get(record.key.as_str()), AssetKind::Playlist => lists.get(record.key.as_str()), AssetKind::Cover => None }?;
+        (newer != path && placed.contains(newer)).then(|| (fold_case(path.as_str()), newer))
+    }).collect();
+    let mut follows = BTreeMap::new();
+    let mut leaving = (0usize, base.files.values().filter(|record| record.kind == AssetKind::Media && record.claims.contains(me)).count());
     // This computer gives up what it no longer selects; a file leaves only when nobody claims it.
     // Music kept by "remove unselected" being off keeps its folder's cover.
     let mut stays: BTreeSet<String> = desired.iter().filter(|(_, (r, _))| r.kind == AssetKind::Media).filter_map(|(p, _)| p.parent())
@@ -298,6 +351,8 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         let duplicate = registry::non_keeper(&base, &keepers, path);
         if stored.kind == AssetKind::Media && (!request.remove_unselected || kept.contains(&fold_case(path.as_str()))) && !duplicate {
             if let Some(folder) = path.parent() { stays.insert(fold_case(folder.as_str())); }
+            // Should its newer copy be skipped, a playlist names this one.
+            if let Some(newer) = moved.get(&fold_case(path.as_str())) { follows.insert(path.clone(), (*newer).clone()); }
             continue;
         }
         retiring.push((path, stored, duplicate));
@@ -308,6 +363,11 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         if stored.kind == AssetKind::Cover && path.parent().is_some_and(|folder| stays.contains(&fold_case(folder.as_str()))) { continue; }
         let entry = next.files.get_mut(path).ok_or_else(|| conflict(format!("{path} left the registry during review")))?;
         entry.claims.remove(me);
+        match moved.get(&fold_case(path.as_str())) {
+            Some(newer) => { follows.insert(path.clone(), (*newer).clone()); }
+            None if stored.kind == AssetKind::Media && !duplicate => leaving.0 += 1,
+            None => (),
+        }
         if entry.claims.is_empty() {
             next.files.remove(path);
             draft.remove(path, Some(stored), stored.size, Fingerprint { size:stored.size, sha256:stored.sha256.clone() },
@@ -387,33 +447,52 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     for path in known.keys() { if !base.files.contains_key(path) && !desired.contains_key(path) { forget.push(path.clone()); } }
     if draft.operations.len() > MAX_ASSETS { return Err(invalid("too many sync changes in one batch")); }
     registry::check_budget(&next)?;
-    if draft.operations.iter().any(|op| op.desired.is_some()) { required = required.checked_add(SPACE_RESERVE).ok_or_else(|| invalid("sync size overflow"))?; }
+    let reserve = if draft.operations.iter().any(|op| op.desired.is_some()) { SPACE_RESERVE } else { 0 };
     progress(ReviewProgress { stage:"space", completed:done, total:desired.len(), current_path:String::new(), selected_bytes:selected });
     cancel.check()?;
     let available = transport.available_bytes()?;
     cancel.check()?;
+    // Music comes in before other music goes, so a cut leaves more, not less. When that does not
+    // fit, what leaves goes first.
+    let mut required = draft.needed().saturating_add(reserve);
+    if available < required {
+        draft.removals_first(&follows);
+        required = draft.needed().saturating_add(reserve);
+    }
     if !draft.operations.is_empty() && available < required { return Err(crate::Error::Space { required, available }); }
     if cache.bytes_hashed > 0 || cache.learned { cache.save_merged(state)?; }
     let changed = !draft.operations.is_empty() || !adopt.is_empty() || !forget.is_empty() || next.files != base.files || next.instances != base.instances;
     Ok(Plan { id:crate::token(), target, revision:state.revision()?, operations:draft.operations, actions:draft.actions, required_bytes:required,
         unchanged, source_bytes_hashed:cache.bytes_hashed, metadata_review:true, source_guards:guards, render:request.render.clone(), removals:draft.removals,
-        adopted, released, kept_staged, already_removed, kept_covers, available, instances:base.instances.clone(),
-        shared:Some(Shared { instance:request.instance.clone(), base_revision:base.revision, next, adopt, forget, copied, changed }) })
+        adopted, released, kept_staged, already_removed, kept_covers, available, too_large:too_large.into_iter().map(|(_, track)| track).collect(), leaving, instances:base.instances.clone(),
+        shared:Some(Shared { instance:request.instance.clone(), base_revision:base.revision, next, adopt, forget, copied, follows, changed }) })
 }
 
 /// Records what a finished sync left: published digests, claims taken and given up, then the
-/// registry, written over the revision its review read.
-pub(crate) fn finish(state: &mut State, transport: &mut dyn Transport, shared: &Shared, cancel: &Cancellation) -> Result<()> {
+/// registry, written over the revision its review read. What a skipped copy left `untouched`
+/// keeps the row it had, or none.
+pub(crate) fn finish(state: &mut State, transport: &mut dyn Transport, shared: &Shared, skipped: &BTreeSet<RelativePath>,
+    untouched: &BTreeSet<RelativePath>, cancel: &Cancellation) -> Result<()> {
     if !shared.changed { return Ok(()); }
     let published = state.files()?;
     let mut next = shared.next.clone();
-    for path in &shared.copied {
+    let mut forget = shared.forget.clone();
+    if !skipped.is_empty() {
+        let base = registry::read(transport, cancel)?.unwrap_or_default();
+        // An older copy another computer also wants was not a removal, only a claim given up.
+        let older: BTreeSet<&RelativePath> = shared.follows.iter().filter(|(_, newer)| skipped.contains(*newer)).map(|(older, _)| older).collect();
+        for path in untouched.iter().chain(older.iter().copied()) {
+            match base.files.get(path) { Some(record) => { next.files.insert(path.clone(), record.clone()); } None => { next.files.remove(path); } }
+        }
+        forget.retain(|path| !older.contains(path));
+    }
+    for path in shared.copied.iter().filter(|path| !skipped.contains(*path)) {
         let digest = published.get(path).ok_or_else(|| conflict(format!("{path} has no published record")))?.digest()?.clone();
         let record = next.files.get_mut(path).ok_or_else(|| conflict(format!("{path} left the planned registry")))?;
         record.sha256 = digest.sha256;
         record.size = digest.size;
     }
-    state.settle(&shared.adopt, &shared.forget)?;
+    state.settle(&shared.adopt, &forget)?;
     registry::commit(transport, shared.base_revision, next, &shared.instance, cancel)
 }
 

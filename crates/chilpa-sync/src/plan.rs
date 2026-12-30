@@ -1,7 +1,7 @@
 mod shared;
 pub(crate) mod source_cache;
 
-pub use shared::{review, Cover, Removal, Request};
+pub use shared::{review, Cover, Removal, Request, TooLarge};
 pub(crate) use shared::finish;
 
 use crate::{component, conflict, invalid, model::{fingerprint, hash_text, Source}, state::{Managed, Operation},
@@ -61,6 +61,8 @@ pub struct Plan {
     already_removed: Vec<(bool, RelativePath)>,
     kept_covers: usize,
     available: u64,
+    too_large: Vec<TooLarge>,
+    leaving: (usize, usize),
     instances: BTreeMap<String, String>,
     pub(crate) shared: Option<shared::Shared>,
 }
@@ -91,6 +93,11 @@ impl Plan {
     pub fn already_removed(&self) -> &[(bool, RelativePath)] { &self.already_removed }
     /// Album folders that already had a picture, so no cover was planned.
     pub fn kept_covers(&self) -> usize { self.kept_covers }
+    /// Selected tracks this storage's format cannot hold; an older copy of one stays.
+    pub fn too_large(&self) -> &[TooLarge] { &self.too_large }
+    /// Tracks of this computer that leave because they are no longer selected, of those it has
+    /// there. One that only changes its place does not leave.
+    pub fn leaving(&self) -> (usize, usize) { self.leaving }
     pub fn available_bytes(&self) -> u64 { self.available }
     pub fn instance_name(&self, id: &str) -> Option<&str> { self.instances.get(id).map(String::as_str) }
 }
@@ -253,7 +260,7 @@ fn prepare_inner(state: &State, transport: &mut dyn Transport, inputs: &[Input],
     let removals = Removals { managed: operations.iter().filter(|op| op.desired.is_none()).count(), ..Removals::default() };
     Ok(Plan { id:crate::token(), target, revision:state.revision()?, operations, actions, required_bytes, unchanged,
         source_bytes_hashed:source_cache.bytes_hashed, metadata_review, source_guards, render:None,
-        removals, adopted:0, released:0, kept_staged:0, already_removed:Vec::new(), kept_covers:0, available, instances:BTreeMap::new(), shared:None })
+        removals, adopted:0, released:0, kept_staged:0, already_removed:Vec::new(), kept_covers:0, available, too_large:Vec::new(), leaving:(0, 0), instances:BTreeMap::new(), shared:None })
 }
 
 fn destination(transport: &mut dyn Transport, path: &RelativePath, known: Option<&Managed>,

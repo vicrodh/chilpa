@@ -8,6 +8,9 @@ use crate::{recover, synchronize_with_approvals, Action, Approvals, AssetKind, C
 const ALL: Approvals = Approvals { managed: true, other: true, foreign: true };
 const COVER: &str = "Chilpa/Music/Artist/Album/cover.jpg";
 
+#[path = "skip_tests.rs"]
+mod skip;
+
 struct Computer { _profile: tempfile::TempDir, sources: tempfile::TempDir, state: State, instance: Instance }
 impl Computer {
     fn new(card: &mut Memory, id: char, name: &str) -> Self {
@@ -30,8 +33,8 @@ impl Computer {
         let request = Request { instance: &self.instance, inputs, playlists: &[], covers, removals: &[], kept: &[], remove_unselected: remove, render: None };
         crate::review(&self.state, card, &request, &Cancellation::default(), &mut |_| ()).unwrap()
     }
-    fn sync(&mut self, card: &mut Memory, plan: &Plan) -> crate::Result<()> {
-        synchronize_with_approvals(&mut self.state, card, plan, plan.id(), ALL, false, &Cancellation::default(), &mut |_| ())
+    fn sync(&mut self, card: &mut Memory, plan: &Plan) -> crate::Result<Vec<crate::Skipped>> {
+        synchronize_with_approvals(&mut self.state, card, plan, plan.id(), ALL, false, &Cancellation::default(), &mut |_| ()).map(|synced| synced.skipped)
     }
 }
 
