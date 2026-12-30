@@ -581,6 +581,7 @@ dependencies = [
  "chilpa-graphics-boot",
  "chilpa-i18n",
  "chilpa-infinite",
+ "chilpa-keep-awake",
  "chilpa-kept-art",
  "chilpa-label-logos",
  "chilpa-library",
@@ -985,6 +986,15 @@ dependencies = [
  "chilpa-i18n",
  "jack",
  "libc",
+]
+
+[[package]]
+name = "chilpa-keep-awake"
+version = "0.1.6"
+dependencies = [
+ "chilpa-dirs",
+ "windows-sys 0.61.2",
+ "zbus 5.19.0",
 ]
 
 [[package]]
