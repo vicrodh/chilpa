@@ -1,6 +1,6 @@
 //! I keep browsing independent of selection writes and preview tokens.
 use super::{Browser, Outcome, Service, UiError};
-use crate::device_sync::failure;
+use crate::failure;
 use serde_json::json;
 
 impl Service {
@@ -16,7 +16,7 @@ impl Service {
         let bookmark = self.browser.as_ref().map(Browser::bookmark);
         self.browse_at(&self.browse_source.clone(), bookmark)
     }
-    fn browse_at(&mut self, source: &str, bookmark: Option<crate::device_sync::browser::Bookmark>) -> Result<(), UiError> {
+    fn browse_at(&mut self, source: &str, bookmark: Option<crate::browser::Bookmark>) -> Result<(), UiError> {
         self.idle()?;
         let pick = if source == "recorded" {
             None

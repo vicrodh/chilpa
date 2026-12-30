@@ -24,7 +24,7 @@ pub struct Destination {
     pub capacity: String,
     pub writable: bool,
     #[serde(skip)]
-    pub(crate) profiles: Vec<String>,
+    pub profiles: Vec<String>,
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct ChangeRow {
@@ -50,7 +50,7 @@ pub struct ChangeRow {
     pub size: String,
     pub path: String,
 }
-pub(crate) struct Ready {
+pub struct Ready {
     pub plan: Plan,
     pub profile: Profile,
     pub destination: String,
@@ -65,7 +65,7 @@ pub(crate) struct Ready {
 
 /// The local folder a sync to this destination writes into, or `None` for a
 /// device that has no local path. `volume` is the resolved `volume:` destination.
-pub(crate) fn local_target(root: &Root, destination: &str, volume: Option<&chilpa_devices::volumes::Volume>) -> Option<PathBuf> {
+pub fn local_target(root: &Root, destination: &str, volume: Option<&chilpa_devices::volumes::Volume>) -> Option<PathBuf> {
     if destination.starts_with("volume:") {
         let volume = volume?;
         return Some(volume.path.join(discovery::folder(root, Some(volume))));
@@ -76,7 +76,7 @@ pub(crate) fn local_target(root: &Root, destination: &str, volume: Option<&chilp
     }
 }
 
-pub(crate) fn transport(root: &Root, destination: &str, create: bool, cancel: &Cancellation) -> Result<Box<dyn Transport>, UiError> {
+pub fn transport(root: &Root, destination: &str, create: bool, cancel: &Cancellation) -> Result<Box<dyn Transport>, UiError> {
     cancel.check().map_err(UiError::from)?;
     if destination.starts_with("volume:") {
         let volume = chilpa_devices::volumes::Volume::resolve(destination).map_err(UiError::from)?;
@@ -111,7 +111,7 @@ pub(crate) fn transport(root: &Root, destination: &str, create: bool, cancel: &C
 }
 
 /// The connected storage still carries this profile's marker.
-pub(crate) fn matching(device: &mut dyn Transport, profile: &Profile, cancel: &Cancellation) -> Result<(), UiError> {
+pub fn matching(device: &mut dyn Transport, profile: &Profile, cancel: &Cancellation) -> Result<(), UiError> {
     let identity = chilpa_sync::inspect_target(device, cancel).map_err(UiError::from)?;
     if identity.as_ref().map(|t| t.id.as_str()) != Some(profile.target_id.as_str()) {
         return Err(failure(chilpa_i18n::mark("The selected storage changed or disconnected."), ""));
@@ -150,7 +150,7 @@ fn checked_state(
     chilpa_sync::pair(&mut state, transport, &profile.name, cancel).map_err(UiError::from)?;
     Ok(state)
 }
-pub(crate) fn add(
+pub fn add(
     store: &Store,
     destination: &str,
     name: &str,
@@ -205,7 +205,7 @@ pub(crate) fn add(
     store.remember_profile(&profile.id)?;
     Ok(profile)
 }
-pub(crate) fn save_selection(
+pub fn save_selection(
     store: &Store,
     id: &str,
     picks: Vec<Pick>,
@@ -261,7 +261,7 @@ fn recovered(store: &Store, profile: &Profile, device: &mut dyn Transport, recov
     Ok(state)
 }
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn prepare(
+pub fn prepare(
     store: &Store,
     library: &Path,
     access: &super::Access,
@@ -297,7 +297,7 @@ pub(crate) fn prepare(
     let sources = Arc::new(chilpa_device_sources::Sources::default());
     let instance = super::instance::load(&store.directory)?;
     // Podcast episodes were appended to the inputs after the selection, so they have no wants.
-    let art = chilpa_device_sources::covers(&wants, cancel, &mut report, crate::covers::cover_derivative)?;
+    let art = chilpa_device_sources::covers(&wants, cancel, &mut report, chilpa_pictures::covers::cover_derivative)?;
     let mut gone = None;
     let plan = loop {
         super::servers::measure(library, access, folder, &state, &songs, gone.as_ref(), &sources, &mut inputs, &mut left_out, cancel, &mut report)?;
@@ -330,7 +330,7 @@ pub(crate) fn prepare(
 /// away when the sync succeeds; after one that did not, the next sync finds
 /// there what had arrived.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn apply(
+pub fn apply(
     store: &Store,
     library: &Path,
     access: &super::Access,
@@ -386,7 +386,7 @@ pub(crate) fn apply(
     if synced.skipped.is_empty() { chilpa_device_sources::clear(folder); }
     Ok(synced)
 }
-pub(crate) fn rows(plan: &Plan) -> Vec<ChangeRow> {
+pub fn rows(plan: &Plan) -> Vec<ChangeRow> {
     use chilpa_sync::{Approval, AssetKind, Origin, Reason};
     plan.actions().iter().map(|action| {
         let (path, size, info, label, approval) = match action {
@@ -411,7 +411,7 @@ pub(crate) fn rows(plan: &Plan) -> Vec<ChangeRow> {
         }
     }).collect()
 }
-pub(crate) fn default_library() -> PathBuf {
+pub fn default_library() -> PathBuf {
     chilpa_library::Library::default_path()
 }
 
@@ -487,7 +487,7 @@ mod recovery_tests {
 #[cfg(test)]
 mod hand_picked_tests {
     use super::*;
-    use crate::device_sync::inventory::{classify, Inventory, Snapshot};
+    use crate::inventory::{classify, Inventory, Snapshot};
     use chilpa_sync::{Approvals, RelativePath, Removal, Request};
 
     /// A folder chosen by hand that sits on a card, reached as that card: Device lists, stages and

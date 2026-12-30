@@ -2,7 +2,7 @@ use super::{
     Browser, UiError,
     navigation::{index, unavailable},
 };
-use crate::device_sync::failure;
+use crate::failure;
 use chilpa_sync::RelativePath;
 use std::collections::BTreeMap;
 

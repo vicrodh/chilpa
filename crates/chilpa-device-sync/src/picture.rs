@@ -28,7 +28,7 @@ pub(crate) fn save(store: &Store, profile: &str, source: &Path) -> Result<(), Ui
     use std::io::Write;
     let [jpeg, png] = paths(store, profile)?;
     let saving = chilpa_i18n::mark("I could not save the device picture.");
-    let fitted = crate::covers::with_upright_cover(source, shrink)
+    let fitted = chilpa_pictures::covers::with_upright_cover(source, shrink)
         .ok_or_else(|| failure(chilpa_i18n::mark("Choose a JPEG, PNG, WebP or BMP picture."), ""))?;
     let (target, stale) = match fitted {
         Fitted::Opaque(_) => (&jpeg, &png),

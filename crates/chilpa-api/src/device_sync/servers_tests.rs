@@ -1,7 +1,10 @@
 //! A playlist of a server goes to a player: from the server through a folder
 //! that goes away, from the offline copy, and not at all when it is there.
 use super::*;
-use crate::device_sync::{catalog::Pick, work, Store};
+use crate::device_sync::{work, Pick, Store, UiError};
+use chilpa_library::Library;
+use chilpa_sync::Cancellation;
+use std::path::{Path, PathBuf};
 use crate::servers::offline::{fixture, keep_offline, silence};
 use chilpa_sync::Approvals;
 use std::io::{Read, Write};
@@ -69,7 +72,7 @@ fn playlist(library: &Library, track: &Track) -> String {
 fn a_servers_playlist_passes_through_a_folder_that_goes_away_and_is_not_asked_for_again() {
     let (address, asked, whole) = server();
     let (root, library, keys, track) = fixture(&address);
-    let (path, access) = (root.path().join("library.sqlite3"), Access(Some(Arc::new(keys))));
+    let (path, access) = (root.path().join("library.sqlite3"), access(Some(Arc::new(keys))));
     let player = Player::new(&playlist(&library, &track));
     let ready = player.review(&path, &access);
     assert_eq!((ready.tracks, ready.left_out.len(), whole.load(Ordering::Relaxed)), (1, 0, 0), "a review downloads nothing");
@@ -89,7 +92,7 @@ fn an_offline_copy_goes_to_the_player_and_stays_where_it_was() {
     let (root, library, keys, track) = fixture(&address);
     keep_offline(&library, &root.path().join("OfflineFolder"), &keys, &track);
     let before = asked.load(Ordering::Relaxed);
-    let (path, access) = (root.path().join("library.sqlite3"), Access(Some(Arc::new(keys))));
+    let (path, access) = (root.path().join("library.sqlite3"), access(Some(Arc::new(keys))));
     let player = Player::new(&playlist(&library, &track));
     let ready = player.review(&path, &access);
     player.sync(&path, &access, ready).unwrap();
@@ -104,7 +107,7 @@ fn an_offline_copy_goes_to_the_player_and_stays_where_it_was() {
 fn a_silent_server_leaves_its_songs_off_and_removes_none_already_there() {
     let (address, _, _) = server();
     let (root, library, keys, track) = fixture(&address);
-    let (path, access) = (root.path().join("library.sqlite3"), Access(Some(Arc::new(keys))));
+    let (path, access) = (root.path().join("library.sqlite3"), access(Some(Arc::new(keys))));
     let key = playlist(&library, &track);
     let player = Player::new(&key);
     let ready = player.review(&path, &access);
@@ -122,7 +125,7 @@ fn a_silent_server_leaves_its_songs_off_and_removes_none_already_there() {
 fn a_song_erased_on_the_player_whose_server_is_gone_does_not_stop_the_sync() {
     let (address, _, _) = server();
     let (root, library, keys, track) = fixture(&address);
-    let (path, access) = (root.path().join("library.sqlite3"), Access(Some(Arc::new(keys))));
+    let (path, access) = (root.path().join("library.sqlite3"), access(Some(Arc::new(keys))));
     let player = Player::new(&playlist(&library, &track));
     let ready = player.review(&path, &access);
     player.sync(&path, &access, ready).unwrap();
@@ -149,7 +152,7 @@ fn a_song_that_does_not_come_is_left_off_by_the_next_review() {
             else { b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" });
     });
     let (root, library, keys, track) = fixture(&address);
-    let (path, access) = (root.path().join("library.sqlite3"), Access(Some(Arc::new(keys))));
+    let (path, access) = (root.path().join("library.sqlite3"), access(Some(Arc::new(keys))));
     let player = Player::new(&playlist(&library, &track));
     let ready = player.review(&path, &access);
     assert!(player.sync(&path, &access, ready).is_err());

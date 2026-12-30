@@ -70,7 +70,7 @@ pub fn options(library: &Path) -> Result<Vec<OptionRow>, UiError> {
             },
         });
     }
-    for query in crate::saved_queries::list()
+    for query in chilpa_saved_queries::catalog::list()
         .map_err(|e| failure(chilpa_i18n::mark("I could not read the saved queries."), e))?
         .entries
     {
@@ -110,7 +110,7 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
                 Pick::Episode { .. } => continue,
                 Pick::Playlist{id,key,..}=>{let(name,ids)=library.export_playlist(key).map_err(|e|failure(chilpa_i18n::mark("A selected playlist or one of its tracks is missing. I kept the device unchanged."),e))?;(id.clone(),name,ids)}
                 Pick::Query{id,name,expression}=>{
-                    let filter=Filter{query:crate::library_query::read(expression).map_err(|e|failure(chilpa_i18n::mark("The device query cannot be read."),e))?,..Default::default()};
+                    let filter=Filter{query:chilpa_saved_queries::read(expression).map_err(|e|failure(chilpa_i18n::mark("The device query cannot be read."),e))?,..Default::default()};
                     let tracks=library.browse_tracks(&filter,TrackOrder::Album,MAX_ASSETS+1).map_err(|e|failure(chilpa_i18n::mark("I could not resolve the device query."),e))?;
                     (id.clone(),name.clone(),tracks.into_iter().map(|t|t.id).collect())
                 }

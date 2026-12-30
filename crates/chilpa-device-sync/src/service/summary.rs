@@ -1,12 +1,12 @@
 //! I turn a review into the counts and sizes the window shows before a sync.
 use super::{Service, Status};
-use crate::device_sync::work::Ready;
+use crate::work::Ready;
 
 impl Status {
     /// Whether the job this status began with is a sync or the recovery of one.
-    pub(in crate::device_sync) fn syncing(&self) -> bool { matches!(self.job.as_str(), "transferring" | "recovering") }
+    pub(crate) fn syncing(&self) -> bool { matches!(self.job.as_str(), "transferring" | "recovering") }
     /// Most of the music this computer keeps there would leave: worth a second look.
-    pub(in crate::device_sync) fn most_leaves(&self) -> bool { self.leaving >= 25 && self.leaving.saturating_mul(2) > self.leaving_of }
+    pub(crate) fn most_leaves(&self) -> bool { self.leaving >= 25 && self.leaving.saturating_mul(2) > self.leaving_of }
     pub(super) fn forget_review(&mut self) {
         (self.adopted, self.released, self.covers, self.kept_covers, self.duplicates, self.kept_staged) = (0, 0, 0, 0, 0, 0);
         (self.removals_managed, self.removals_other, self.removals_foreign) = (0, 0, 0);

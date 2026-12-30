@@ -1,7 +1,7 @@
 //! I read the paired storage for the Device view and keep the removals the person chose until a
 //! review lists them. Nothing here removes a file.
 use super::{Outcome, Service, UiError};
-use crate::device_sync::{catalog::Root, failure, inventory::{self, Class, Inventory}};
+use crate::{catalog::Root, failure, inventory::{self, Class, Inventory}};
 use serde_json::json;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -33,7 +33,7 @@ impl Service {
         self.picture_error = None;
     }
     pub(super) fn staged_removals(&self) -> Vec<chilpa_sync::Removal> { self.staged.iter().map(|staged| staged.removal.clone()).collect() }
-    pub(in crate::device_sync) fn device_kind(&self) -> &'static str {
+    pub(crate) fn device_kind(&self) -> &'static str {
         self.profile().map_or("player", |profile| device_kind(&self.status.destination, &profile.root))
     }
     /// I list the whole storage behind the selected profile once; nothing refreshes it by itself.
@@ -187,10 +187,10 @@ impl Service {
         let staged_keys: BTreeSet<_> = self.staged.iter().map(|staged| (staged.removal.storage, &staged.removal.path)).collect();
         document["unstaged_count"] = json!(self.inventory.as_ref().map_or(0, |inventory| inventory.unstaged_count(&staged_keys)));
         document["staged_count"] = json!(self.staged.len());
-        document["staged_bytes"] = json!(crate::device_sync::bytes(bytes));
+        document["staged_bytes"] = json!(crate::bytes(bytes));
         document["staged"] = json!(self.staged.iter().take(200).map(|staged| json!({
             "path":staged.removal.path.as_str(),"storage":staged.removal.storage,"title":staged.title,"origin":staged.class.key(),
-            "origin_label":crate::device_sync::origin_label(staged.class.key(), &staged.instance),"size":crate::device_sync::bytes(staged.removal.size)
+            "origin_label":crate::origin_label(staged.class.key(), &staged.instance),"size":crate::bytes(staged.removal.size)
         })).collect::<Vec<_>>());
         document.to_string()
     }
@@ -199,12 +199,12 @@ impl Service {
         self.idle()?;
         let profile = self.status.profile.clone();
         if profile.is_empty() { return Err(failure(chilpa_i18n::mark("Choose a saved device profile."), "")); }
-        let source = crate::device_sync::catalog::local_path(source).map_err(|_| failure(chilpa_i18n::mark("Choose a picture file."), ""))?;
+        let source = crate::catalog::local_path(source).map_err(|_| failure(chilpa_i18n::mark("Choose a picture file."), ""))?;
         let previous = self.status.clone();
         self.picture_error = None;
         self.launch("picture", move |store, _, _| {
             // A picture that cannot be used is not a sync failure: the status stays as it was.
-            let error = crate::device_sync::picture::save(&store, &profile, &source).err();
+            let error = crate::picture::save(&store, &profile, &source).err();
             Ok(Outcome::Pictured(previous, error))
         })
     }
@@ -212,20 +212,20 @@ impl Service {
         self.idle()?;
         if self.status.profile.is_empty() { return Err(failure(chilpa_i18n::mark("Choose a saved device profile."), "")); }
         self.picture_error = None;
-        crate::device_sync::picture::clear(&self.store, &self.status.profile)?;
+        crate::picture::clear(&self.store, &self.status.profile)?;
         self.revision += 1;
         Ok(())
     }
-    pub(in crate::device_sync) fn picture_error(&self) -> Option<&UiError> { self.picture_error.as_ref() }
-    pub(in crate::device_sync) fn device_picture(&self) -> (String, u64) {
-        crate::device_sync::picture::url(&self.store, &self.status.profile)
+    pub(crate) fn picture_error(&self) -> Option<&UiError> { self.picture_error.as_ref() }
+    pub(crate) fn device_picture(&self) -> (String, u64) {
+        crate::picture::url(&self.store, &self.status.profile)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device_sync::inventory::{Item, Kind, Snapshot, Space};
+    use crate::inventory::{Item, Kind, Snapshot, Space};
     use std::{collections::BTreeMap, path::Path, sync::mpsc::sync_channel};
 
     fn item(full: &str) -> Item {
@@ -324,7 +324,7 @@ mod tests {
         assert_eq!(counts(&service), (Some(2), Some(2)), "a failed sync loses nothing the person chose");
         finish(&mut service, Ok(Outcome::Applied(Default::default())));
         assert_eq!(counts(&service), (Some(0), None));
-        let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Card".into(),
+        let profile = crate::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Card".into(),
             root: Root::Mtp { folder: "Chilpa".into() }, picks: vec![], remove_unselected: false, revision: 0 };
         for change in ["added", "selected"] {
             let mut service = checked(directory.path());
@@ -390,13 +390,13 @@ mod tests {
         let mut device = chilpa_devices::transport::Mounted::open(&folder).unwrap();
         let mut state = chilpa_sync::State::open(&directory.path().join("sync.sqlite3")).unwrap();
         chilpa_sync::pair(&mut state, &mut device, "Player", &cancel).unwrap();
-        let instance = crate::device_sync::instance::load(directory.path()).unwrap();
+        let instance = crate::instance::load(directory.path()).unwrap();
         let removals = service.staged_removals();
         let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
         let plan = chilpa_sync::review(&state, &mut device, &request, &cancel, &mut |_| ()).unwrap();
-        let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
+        let profile = crate::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
             root: Root::Mounted { path: folder.clone() }, picks: vec![], remove_unselected: false, revision: 0 };
-        *service.review_result.lock().unwrap() = (true, Some(crate::device_sync::work::Ready { plan, profile: profile.clone(),
+        *service.review_result.lock().unwrap() = (true, Some(crate::work::Ready { plan, profile: profile.clone(),
             destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), left_out: Vec::new(), _episode_files: None, songs: Default::default(), sources: Default::default() }));
         finish(&mut service, Ok(Outcome::Prepared(profile)));
         assert_eq!(service.status.phase, "review");
@@ -414,13 +414,13 @@ mod tests {
         let mut device = chilpa_devices::transport::Mounted::open(&folder).unwrap();
         let mut state = chilpa_sync::State::open(&directory.join("sync.sqlite3")).unwrap();
         chilpa_sync::pair(&mut state, &mut device, "Player", &cancel).unwrap();
-        let instance = crate::device_sync::instance::load(directory).unwrap();
+        let instance = crate::instance::load(directory).unwrap();
         let removals = service.staged_removals();
         let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
         let plan = chilpa_sync::review(&state, &mut device, &request, &cancel, &mut |_| ()).unwrap();
-        let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
+        let profile = crate::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
             root: Root::Mounted { path: folder }, picks: vec![], remove_unselected: false, revision: 0 };
-        *service.review_result.lock().unwrap() = (true, Some(crate::device_sync::work::Ready { plan, profile: profile.clone(),
+        *service.review_result.lock().unwrap() = (true, Some(crate::work::Ready { plan, profile: profile.clone(),
             destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), left_out: Vec::new(), _episode_files: None, songs: Default::default(), sources: Default::default() }));
         finish(service, Ok(Outcome::Prepared(profile)));
     }
@@ -524,9 +524,9 @@ mod tests {
     fn the_profile_list_and_device_draw_a_folder_chosen_by_hand_on_a_card_alike() {
         let directory = tempfile::tempdir().unwrap();
         let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
-        let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Card".into(),
+        let profile = crate::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Card".into(),
             root: Root::Mounted { path: "/media/card/Chilpa".into() }, picks: vec![], remove_unselected: false, revision: 0 };
-        service.destinations.push(crate::device_sync::work::Destination { id: "volume:card".into(), name: String::new(), storage: String::new(),
+        service.destinations.push(crate::work::Destination { id: "volume:card".into(), name: String::new(), storage: String::new(),
             available: String::new(), capacity: String::new(), writable: true, profiles: vec![profile.id.clone()] });
         (service.status.profile, service.status.destination) = (profile.id.clone(), "volume:card".into());
         service.catalog.profiles.push(profile);
@@ -547,7 +547,7 @@ mod tests {
         let mut service = with_profile(directory.path());
         let (_sender, receiver) = sync_channel(1);
         service.pending = Some(receiver);
-        let target = crate::device_sync::picture::path(&service.store, &service.status.profile).unwrap();
+        let target = crate::picture::path(&service.store, &service.status.profile).unwrap();
         std::fs::create_dir_all(target.parent().unwrap()).unwrap();
         std::fs::write(&target, b"kept").unwrap();
         assert!(service.clear_device_picture().is_err());

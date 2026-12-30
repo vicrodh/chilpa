@@ -29,7 +29,7 @@ ROOT_FILES = {"lib"}
 
 # The facade's size on 2026-12-30, when the scrobbling left, with the room
 # the lock had before.
-MAX_LOC_FACADE_RUST = 142_600
+MAX_LOC_FACADE_RUST = 135_800
 
 
 def module_of(name):

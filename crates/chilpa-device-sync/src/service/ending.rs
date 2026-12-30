@@ -33,10 +33,10 @@ impl Service {
     fn ejectable(&self) -> bool {
         self.status.phase == "done" && !self.status.ejected && self.status.destination.starts_with("volume:") && chilpa_devices::eject::supported()
     }
-    pub(in crate::device_sync) fn ending(&self) -> Value {
+    pub(crate) fn ending(&self) -> Value {
         let status = &self.status;
         if !matches!(status.phase.as_str(), "done" | "ejecting") { return Value::Null; }
-        let copied = if status.written == 0 { String::new() } else { i18n::t_args("{} copied", &[&crate::device_sync::bytes(status.written)]) };
+        let copied = if status.written == 0 { String::new() } else { i18n::t_args("{} copied", &[&crate::bytes(status.written)]) };
         let next = if status.ejected { i18n::t("You can disconnect the storage now. If the player does not show the new music, update its music library.") }
             // A mounted storage has to be ejected first, also where only the system can do it.
             else if status.destination.starts_with("volume:") { i18n::t("Eject the storage before you disconnect it. If the player does not show the new music, update its music library.") }
@@ -74,7 +74,7 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device_sync::work::{ChangeRow, Destination};
+    use crate::work::{ChangeRow, Destination};
     use chilpa_sync::{AssetKind, RelativePath, Skipped};
 
     fn row(change: &'static str, path: &str) -> ChangeRow {

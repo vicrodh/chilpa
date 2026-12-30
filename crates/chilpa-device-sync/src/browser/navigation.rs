@@ -1,5 +1,5 @@
 use super::{Browser, UiError};
-use crate::device_sync::failure;
+use crate::failure;
 use sha2::{Digest, Sha256};
 
 pub(crate) struct Bookmark {
@@ -147,7 +147,7 @@ pub(super) fn unavailable() -> UiError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device_sync::browser::Track;
+    use crate::browser::Track;
     use chilpa_sync::Cancellation;
 
     fn browser(names: &[&str]) -> Browser {

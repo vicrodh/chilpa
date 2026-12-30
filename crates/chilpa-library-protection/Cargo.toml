@@ -1,0 +1,11 @@
+[package]
+name = "chilpa-library-protection"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Where the preferences are kept.
+chilpa-core.workspace = true
+chilpa-i18n.workspace = true

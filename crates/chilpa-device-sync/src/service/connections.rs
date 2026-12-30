@@ -1,11 +1,11 @@
 use super::{Root, Service};
 
 impl Service {
-    pub(in crate::device_sync) fn selected_storage_matches(&self) -> bool {
+    pub(crate) fn selected_storage_matches(&self) -> bool {
         self.profile().is_some_and(|profile| self.destinations.iter().any(|destination|
             destination.id == self.status.destination && destination.writable && destination.profiles.contains(&profile.id)))
     }
-    pub(in crate::device_sync) fn storage_notice(&self) -> String {
+    pub(crate) fn storage_notice(&self) -> String {
         let Some(profile) = self.profile() else { return String::new() };
         if self.selected_storage_matches() { return String::new(); }
         match self.destinations.iter().find(|destination| destination.id == self.status.destination) {
@@ -36,7 +36,7 @@ mod tests {
         assert!(!service.status.busy);
     }
     use super::*;
-    use crate::device_sync::{Profile, work::Destination};
+    use crate::{Profile, work::Destination};
     fn destination(id: &str, profile: &str) -> Destination {
         Destination { id:id.into(), name:String::new(), storage:String::new(), available:String::new(), capacity:String::new(), writable:true, profiles:if profile.is_empty() {vec![]} else {vec![profile.into()]} }
     }
@@ -55,8 +55,8 @@ mod tests {
         let mut player = destination("usb-1/2", &profile.id);
         (player.name, player.storage, player.available, player.capacity) = ("FiiO M21".into(), "SanDisk microSD".into(), "57.0 GiB".into(), "238.5 GiB".into());
         service.destinations = vec![player, destination("volume:reader", "")];
-        service.options = vec![crate::device_sync::OptionRow { id:"query:1".into(), name:"Jazz".into(), description:"genre:Jazz".into(), checked:true, art:String::new(),
-            pick:crate::device_sync::Pick::Query { id:"query:1".into(), name:"Jazz".into(), expression:"genre:Jazz".into() } }];
+        service.options = vec![crate::OptionRow { id:"query:1".into(), name:"Jazz".into(), description:"genre:Jazz".into(), checked:true, art:String::new(),
+            pick:crate::Pick::Query { id:"query:1".into(), name:"Jazz".into(), expression:"genre:Jazz".into() } }];
         let document: serde_json::Value = serde_json::from_str(&service.catalog_page_json("", "all", 0)).unwrap();
         let rows = &document["destinations"];
         assert_eq!((rows[0]["player"].as_str(), rows[0]["storage"].as_str(), rows[0]["available"].as_str(), rows[0]["capacity"].as_str()),
@@ -84,7 +84,7 @@ mod tests {
     #[test]
     fn mtp_reader_and_restart_keep_distinct_profiles_and_wait_for_the_matching_storage() {
         let directory = tempfile::tempdir().unwrap();
-        let store = crate::device_sync::Store { directory:directory.path().join("profiles") };
+        let store = crate::Store { directory:directory.path().join("profiles") };
         let profiles: Vec<_> = [("a", "b", "Player"), ("c", "d", "Reader")].into_iter().map(|(id, target, name)| Profile {
             id:id.repeat(32), target_id:target.repeat(32), name:name.into(), root:Root::Mtp { folder:"Chilpa".into() },
             picks:vec![], remove_unselected:true, revision:0,
@@ -153,7 +153,7 @@ mod tests {
         assert_eq!(service.revision(), revision, "unchanged connections do not rebuild catalogs");
         service.status.phase = "error".into();
         service.status.plan.clear();
-        service.status.error = Some(crate::device_sync::UiError { message:"Recovery required".into(), detail:String::new(), recovery:true, release:None });
+        service.status.error = Some(crate::UiError { message:"Recovery required".into(), detail:String::new(), recovery:true, release:None });
         let previous = service.status.clone();
         let destinations = service.destinations.clone();
         finish(&mut service, super::super::Outcome::Connections(destinations, None, previous));
@@ -165,7 +165,7 @@ mod tests {
         let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
         service.status.destination = "mounted".into();
         service.status.phase = "error".into();
-        service.status.error = Some(crate::device_sync::UiError { message:"Recovery required".into(), detail:String::new(), recovery:true, release:None });
+        service.status.error = Some(crate::UiError { message:"Recovery required".into(), detail:String::new(), recovery:true, release:None });
         let previous = service.status.clone();
         finish(&mut service, super::super::Outcome::Reopened(vec![], super::super::library::Labels::new(), vec![destination("mounted", "")], None, previous));
         assert_eq!(service.status.phase, "error");
@@ -174,7 +174,7 @@ mod tests {
     #[test]
     fn last_profile_is_persisted_separately_from_the_compatible_catalog() {
         let directory = tempfile::tempdir().unwrap();
-        let store = crate::device_sync::Store { directory:directory.path().to_path_buf() };
+        let store = crate::Store { directory:directory.path().to_path_buf() };
         let id = "d".repeat(32);
         store.remember_profile(&id).unwrap();
         assert_eq!(store.active_profile(), Some(id));
@@ -208,7 +208,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
         let profile = "a".repeat(32);
-        service.catalog.profiles.push(Profile { id:profile.clone(), target_id:"b".repeat(32), name:"Card".into(), root:Root::Mtp { folder:"Chilpa".into() }, picks:vec![crate::device_sync::Pick::Playlist { id:"playlist".into(), name:"Evening".into(), key:"local:list".into() }], remove_unselected:false, revision:0 });
+        service.catalog.profiles.push(Profile { id:profile.clone(), target_id:"b".repeat(32), name:"Card".into(), root:Root::Mtp { folder:"Chilpa".into() }, picks:vec![crate::Pick::Playlist { id:"playlist".into(), name:"Evening".into(), key:"local:list".into() }], remove_unselected:false, revision:0 });
         service.status.profile = profile.clone();
         service.destinations = vec![destination("volume:card-reader", &profile)];
         service.align_destination();
@@ -229,11 +229,11 @@ mod tests {
         let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
         service.destinations = vec![destination("volume:reader", ""), destination("mounted", "")];
         let held = chilpa_devices::holder::Held { holder: chilpa_devices::holder::Holder::Kde, node: "/dev/bus/usb/003/025".into() };
-        service.status.error = Some(crate::device_sync::held(held.clone(), Some("FiiO M21")));
+        service.status.error = Some(crate::held(held.clone(), Some("FiiO M21")));
         service.select_destination("volume:reader").unwrap();
         assert_eq!(service.status.destination, "volume:reader");
         assert_eq!(service.status.error.as_ref().and_then(|error| error.release.clone()), Some(held), "Release the player stays offered");
-        service.status.error = Some(crate::device_sync::failure("The player stopped answering.", ""));
+        service.status.error = Some(crate::failure("The player stopped answering.", ""));
         service.select_destination("mounted").unwrap();
         assert!(service.status.error.is_none(), "any other error leaves with the storage it was about");
     }
@@ -272,7 +272,7 @@ mod tests {
     fn the_folder_choice_names_no_kind_of_storage() {
         let directory = tempfile::tempdir().unwrap();
         let service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
-        let folder = crate::device_sync::work::mounted_for(&service.catalog);
+        let folder = crate::work::mounted_for(&service.catalog);
         assert_eq!(folder.id, "mounted");
         assert!(!folder.storage.to_lowercase().contains("memory card"), "{}", folder.storage);
     }

@@ -572,6 +572,7 @@ dependencies = [
  "chilpa-core",
  "chilpa-cover-maker",
  "chilpa-device-sources",
+ "chilpa-device-sync",
  "chilpa-devices",
  "chilpa-diagnostics",
  "chilpa-dirs",
@@ -584,6 +585,7 @@ dependencies = [
  "chilpa-kept-art",
  "chilpa-label-logos",
  "chilpa-library",
+ "chilpa-library-protection",
  "chilpa-listening",
  "chilpa-lyrics",
  "chilpa-meta",
@@ -604,6 +606,7 @@ dependencies = [
  "chilpa-portraits",
  "chilpa-repertoire",
  "chilpa-revisions",
+ "chilpa-saved-queries",
  "chilpa-scrobble",
  "chilpa-secrets",
  "chilpa-servers",
@@ -879,6 +882,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-device-sync"
+version = "0.1.6"
+dependencies = [
+ "chilpa-core",
+ "chilpa-device-sources",
+ "chilpa-devices",
+ "chilpa-dirs",
+ "chilpa-i18n",
+ "chilpa-keep-awake",
+ "chilpa-library",
+ "chilpa-library-protection",
+ "chilpa-pictures",
+ "chilpa-saved-queries",
+ "chilpa-sync",
+ "chilpa-tags",
+ "image",
+ "rand 0.10.3",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "url",
+]
+
+[[package]]
 name = "chilpa-devices"
 version = "0.1.6"
 dependencies = [
@@ -1038,6 +1067,14 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "chilpa-library-protection"
+version = "0.1.6"
+dependencies = [
+ "chilpa-core",
+ "chilpa-i18n",
 ]
 
 [[package]]
@@ -1890,6 +1927,18 @@ dependencies = [
  "chilpa-i18n",
  "dst-decoder",
  "encoding_rs",
+]
+
+[[package]]
+name = "chilpa-saved-queries"
+version = "0.1.6"
+dependencies = [
+ "chilpa-core",
+ "chilpa-i18n",
+ "chilpa-library",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -51,6 +51,9 @@ chilpa-scrobble.workspace = true
 chilpa-listening.workspace = true
 # The covers and pictures kept on disk.
 chilpa-pictures.workspace = true
+chilpa-saved-queries.workspace = true
+chilpa-library-protection.workspace = true
+chilpa-device-sync.workspace = true
 chilpa-plugin-catalogs.workspace = true
 chilpa-plugin-center.workspace = true
 chilpa-revisions.workspace = true

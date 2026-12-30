@@ -33,6 +33,9 @@ members = [
     "crates/chilpa-scrobble",
     "crates/chilpa-listening",
     "crates/chilpa-pictures",
+    "crates/chilpa-saved-queries",
+    "crates/chilpa-library-protection",
+    "crates/chilpa-device-sync",
     "crates/chilpa-plugin-catalogs",
     "crates/chilpa-backdrops",
     "crates/chilpa-cover-maker",
@@ -162,6 +165,9 @@ chilpa-stream-relay = { path = "crates/chilpa-stream-relay" }
 chilpa-scrobble = { path = "crates/chilpa-scrobble" }
 chilpa-listening = { path = "crates/chilpa-listening" }
 chilpa-pictures = { path = "crates/chilpa-pictures" }
+chilpa-saved-queries = { path = "crates/chilpa-saved-queries" }
+chilpa-library-protection = { path = "crates/chilpa-library-protection" }
+chilpa-device-sync = { path = "crates/chilpa-device-sync" }
 chilpa-plugin-catalogs = { path = "crates/chilpa-plugin-catalogs" }
 chilpa-portraits = { path = "crates/chilpa-portraits" }
 chilpa-artist-notes = { path = "crates/chilpa-artist-notes" }

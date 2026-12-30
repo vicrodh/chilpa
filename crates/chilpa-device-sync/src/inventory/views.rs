@@ -1,7 +1,7 @@
 //! Pages one device snapshot by view and origin, 200 rows at a time, and holds the person's
 //! removal checks. Rows are built only for the page shown.
 use super::{art::parent, Class, Item, Kind, Snapshot, Space};
-use crate::device_sync::{failure, UiError};
+use crate::{failure, UiError};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -221,8 +221,8 @@ impl Inventory {
             Entry::Folder(folder) => (format!("folder:{folder}"), "folder", leaf(folder), count("{} file", "{} files", indices.len()), "", String::new(), true, String::new()),
         };
         json!({"id":id,"kind":kind,"title":title,"detail":detail,"origin":origin,
-            "origin_label":crate::device_sync::origin_label(origin, instance),"origin_tag":crate::device_sync::origin_tag(origin),
-            "cover":cover,"art":art,"size":crate::device_sync::bytes(size),"size_bytes":size,
+            "origin_label":crate::origin_label(origin, instance),"origin_tag":crate::origin_tag(origin),
+            "cover":cover,"art":art,"size":crate::bytes(size),"size_bytes":size,
             "checked":!stageable.is_empty() && stageable.iter().all(|index| self.checked.contains(index)),
             "stageable":!stageable.is_empty(),"duplicate":indices.iter().any(|index| self.items[*index].duplicate),"open":open,"path":path})
     }
@@ -236,10 +236,10 @@ impl Inventory {
         let location = [self.artist.map(|a| self.artists[a].0.clone()), self.album.map(|a| self.albums[a].title.clone()), (!self.folder.is_empty()).then(|| self.folder.clone())]
             .into_iter().flatten().collect::<Vec<_>>().join(" › ");
         json!({"loaded":true,"kind":self.kind,"view":self.view,"origin":self.origin.map_or("all", Class::key),"query":self.query,
-            "page":page,"pages":pages,"total":entries.len(),"rows":rows,"bytes":bytes,"bytes_text":crate::device_sync::bytes(bytes),"no_cover":no_cover,"location":location,
+            "page":page,"pages":pages,"total":entries.len(),"rows":rows,"bytes":bytes,"bytes_text":crate::bytes(bytes),"no_cover":no_cover,"location":location,
             "can_back":self.album.is_some() || self.artist.is_some() || !self.folder.is_empty(),
             "complete":self.space.complete,"space":super::space_json(&self.space),
-            "checked_count":self.checked.len(),"checked_bytes":crate::device_sync::bytes(checked_bytes)})
+            "checked_count":self.checked.len(),"checked_bytes":crate::bytes(checked_bytes)})
     }
 }
 
@@ -270,7 +270,7 @@ mod tests {
         view.set_origin("other").unwrap();
         let other = view.document();
         assert_eq!(other["total"], 1);
-        assert_eq!(other["rows"][0]["origin_label"], crate::device_sync::origin_label("other", "mini"));
+        assert_eq!(other["rows"][0]["origin_label"], crate::origin_label("other", "mini"));
     }
 
     #[test]
@@ -355,7 +355,7 @@ mod tests {
         let mut view = Inventory::new(Snapshot { items, space: Space::default(), covers }, "card");
         let albums = view.document();
         assert_eq!((albums["bytes"].as_u64(), albums["no_cover"].as_u64()), (Some(20), Some(1)));
-        assert_eq!(albums["bytes_text"], crate::device_sync::bytes(20));
+        assert_eq!(albums["bytes_text"], crate::bytes(20));
         view.set_origin("this").unwrap();
         let mine = view.document();
         assert_eq!((mine["bytes"].as_u64(), mine["no_cover"].as_u64()), (Some(10), Some(0)), "the filter counts too");

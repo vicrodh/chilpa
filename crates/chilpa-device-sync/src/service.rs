@@ -105,7 +105,7 @@ enum Outcome {
     Connections(Vec<Destination>, Option<UiError>, Status),
     Reopened(Vec<OptionRow>, library::Labels, Vec<Destination>, Option<UiError>, Status),
     Browsed(Result<Browser, UiError>),
-    Inventory(Result<crate::device_sync::inventory::Inventory, UiError>),
+    Inventory(Result<crate::inventory::Inventory, UiError>),
     PlaylistRead(Option<UiError>),
     Saved(Profile),
     Selected(Vec<OptionRow>),
@@ -147,7 +147,7 @@ pub struct Service {
     browser_error: Option<UiError>,
     reading_playlist: bool,
     playlist_result: Arc<Mutex<Option<Browser>>>,
-    inventory: Option<crate::device_sync::inventory::Inventory>,
+    inventory: Option<crate::inventory::Inventory>,
     device_previous: Option<Status>,
     device_error: Option<UiError>,
     picture_error: Option<UiError>,
@@ -651,7 +651,7 @@ impl Service {
     /// chosen in Device reach past that folder (`outside`), it also refuses a card that holds or
     /// sits in a library folder.
     fn protected(&self, profile: &Profile, destination: &str, outside: bool) -> Result<(), UiError> {
-        if !crate::library_protection::Protection::kept().on { return Ok(()); }
+        if !chilpa_library_protection::Protection::kept().on { return Ok(()); }
         let card = destination.starts_with("volume:");
         let volume = if card { chilpa_devices::volumes::Volume::resolve(destination).ok() } else { None };
         if outside && card && volume.is_none() { return Err(failure(chilpa_i18n::mark("Connect the storage paired with this profile."), "")); }

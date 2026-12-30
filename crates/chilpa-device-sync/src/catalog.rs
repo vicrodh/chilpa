@@ -119,7 +119,7 @@ impl Catalog {
                         if expression.len() > 16 * 1024 {
                             return Err(damaged());
                         }
-                        crate::library_query::read(expression).map_err(|e| {
+                        chilpa_saved_queries::read(expression).map_err(|e| {
                             failure(chilpa_i18n::mark("The device query cannot be read."), e)
                         })?;
                     }

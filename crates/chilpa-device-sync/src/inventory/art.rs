@@ -1,7 +1,7 @@
 //! The cover a player will show for each album folder: inside this computer's copied files, a
 //! picture beside them, none, or unknown without reading the player.
 use super::{Class, Item, Kind};
-use crate::device_sync::UiError;
+use crate::UiError;
 use chilpa_sync::Cancellation;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -54,7 +54,7 @@ pub(crate) fn states_with(library: &Path, items: &[Item], cancel: &Cancellation,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device_sync::inventory::{Class, Kind};
+    use crate::inventory::{Class, Kind};
 
     fn item(full: &str, class: Class, kind: Kind, key: Option<&str>) -> Item {
         Item { full: full.into(), path: chilpa_sync::RelativePath::new(full).unwrap(), storage: false, size: 1, class, instance: String::new(), kind,

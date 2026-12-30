@@ -21,8 +21,8 @@ impl Service {
 }
 
 /// `4 of 10 files · 1.2 GiB of 3.0 GiB · 20.0 MiB/s · About 2 min left`
-pub(in crate::device_sync) fn transfer_text(status: &Status) -> String {
-    let bytes = crate::device_sync::bytes;
+pub(crate) fn transfer_text(status: &Status) -> String {
+    let bytes = crate::bytes;
     let moved = if status.total_bytes > 0 { i18n::t_args("{} of {}", &[&bytes(status.done_bytes.min(status.total_bytes)), &bytes(status.total_bytes)]) }
         else { status.transferred.clone() };
     let mut text = i18n::t_args("{} of {} files · {}", &[&status.completed.to_string(), &status.total.to_string(), &moved]);

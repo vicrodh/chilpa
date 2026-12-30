@@ -1,6 +1,6 @@
 //! I match known storage markers, never a USB port, name or first volume.
 use super::{Destination, Root, UiError};
-use crate::device_sync::{bytes, catalog::Catalog, failure};
+use crate::{bytes, catalog::Catalog, failure};
 use chilpa_sync::{Cancellation, RelativePath};
 
 pub(super) fn folder(root: &Root, volume: Option<&chilpa_devices::volumes::Volume>) -> String {
@@ -116,8 +116,8 @@ fn busy_or(problem: chilpa_sync::Error, device: &chilpa_devices::transport::mtp:
         let holders = chilpa_devices::holder::find(node);
         let name = player_name(device);
         eprintln!("devices: {} is held by {holders:?} through {}", name.as_deref().unwrap_or("unnamed player"), node.display());
-        if let Some(holder) = crate::device_sync::discovery_holder(holders) {
-            return crate::device_sync::held(chilpa_devices::holder::Held { holder, node: node.clone() }, name.as_deref());
+        if let Some(holder) = crate::discovery_holder(holders) {
+            return crate::held(chilpa_devices::holder::Held { holder, node: node.clone() }, name.as_deref());
         }
     }
     UiError::from(problem)

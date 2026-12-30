@@ -22,7 +22,7 @@ pub(super) fn ids(library: &Library, pick: &Pick) -> Result<Vec<i64>, UiError> {
         Pick::Tracks { keys, .. } => library.export_track_ids(keys),
         Pick::Query { expression, .. } => {
             let filter = Filter {
-                query: crate::library_query::read(expression).map_err(|e| {
+                query: chilpa_saved_queries::read(expression).map_err(|e| {
                     failure(chilpa_i18n::mark("The device query cannot be read."), e)
                 })?,
                 ..Default::default()

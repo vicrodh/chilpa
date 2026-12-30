@@ -177,25 +177,6 @@ fn in_document_portal(path: &str) -> bool {
     }
 }
 
-/// Whether the sandbox hides where memory cards and USB drives are mounted:
-/// none of those places is there.
-pub(crate) fn removable_media_hidden() -> bool {
-    sandboxed() && !chilpa_dirs::removable_media_roots().iter().any(|root| root.is_dir())
-}
-
-/// What the devices screen says while the sandbox hides them, naming the
-/// folder the sandbox would have to be given. Empty when nothing is hidden.
-pub(crate) fn removable_media_notice() -> String {
-    if !removable_media_hidden() {
-        return String::new();
-    }
-    let root = chilpa_dirs::removable_media_roots().into_iter().next().unwrap_or_default();
-    chilpa_i18n::t_args(
-        "Chilpa's sandbox hides memory cards and USB drives. Choose a folder on one, or allow Chilpa to read {}.",
-        &[&root.display().to_string()],
-    )
-}
-
 impl crate::Chilpa {
     /// Each library folder as its screens show it (see [`HostPaths`]).
     pub(crate) fn shown_paths(&mut self, paths: &[String]) -> Vec<String> {
@@ -276,12 +257,6 @@ mod tests {
         let paths: Vec<String> = document("Music").into_iter().chain(["/srv/music".to_string()]).collect();
         assert_eq!(host.shown(&paths, || None), paths);
         assert!(!host.absorb());
-    }
-
-    #[test]
-    fn outside_a_sandbox_every_card_is_listed_and_nothing_is_said() {
-        assert!(!removable_media_hidden());
-        assert!(removable_media_notice().is_empty());
     }
 
     #[test]
