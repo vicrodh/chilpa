@@ -1411,3 +1411,15 @@ han
 OZAWA
 PROKOFIEV
 qmlmodels
+# Pieces of file cache, mapping and power names from libc and IOKit.
+fadvise
+fadv
+dontneed
+msdos
+fstypename
+nocache
+msync
+munmap
+mincore
+prot
+iopm

@@ -26,6 +26,9 @@ pub fn mounted() -> Result<Vec<Volume>> {
     if std::env::var("CHILPA_DEVICE_TEST_MOUNTED_ONLY").as_deref() == Ok("1") { return Ok(Vec::new()); }
     native::mounted()
 }
+/// The block device behind a mounted volume, as `/dev` names it.
+#[cfg(target_os = "linux")]
+pub(crate) fn block_node(volume: &Volume) -> Option<PathBuf> { native::block_node(&volume.path) }
 impl Volume {
     pub fn resolve(id: &str) -> Result<Self> {
         mounted()?.into_iter().find(|volume| volume.id == id)

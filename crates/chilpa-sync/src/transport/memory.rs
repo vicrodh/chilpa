@@ -14,12 +14,15 @@ pub(crate) struct Memory {
     pub lose_rename_from: Option<String>,
     /// Full paths listed but marked unreadable, as a name this system cannot open.
     pub unreadable: BTreeSet<String>,
+    pub max_file: Option<u64>,
+    /// Writing a file whose bytes contain these fails as a full, a broken or a picky storage.
+    pub fail_write: Option<(Vec<u8>, std::io::ErrorKind)>,
     root: String,
     whole: bool,
 }
 impl Memory {
     pub fn new(root: &str) -> Self {
-        let mut memory = Self { files: BTreeMap::new(), folders: BTreeSet::new(), capacity: 1 << 40, fail_removal: 0, lose_rename_from: None, unreadable: BTreeSet::new(), root: root.into(), whole: false };
+        let mut memory = Self { files: BTreeMap::new(), folders: BTreeSet::new(), capacity: 1 << 40, fail_removal: 0, lose_rename_from: None, unreadable: BTreeSet::new(), max_file: None, fail_write: None, root: root.into(), whole: false };
         memory.add_folders(root);
         memory
     }
@@ -44,6 +47,13 @@ impl Transport for Memory {
         Ok(self.capacity.saturating_sub(self.files.values().map(|bytes| bytes.len() as u64).sum()))
     }
     fn capacity_bytes(&mut self) -> Result<Option<u64>> { Ok(Some(self.capacity)) }
+    fn max_file_bytes(&mut self) -> Result<Option<u64>> { Ok(self.max_file) }
+    fn remove_empty_dir(&mut self, path: &RelativePath) -> Result<bool> {
+        let full = self.full(path);
+        let inside = format!("{full}/");
+        if self.files.keys().chain(&self.folders).any(|other| other.starts_with(&inside)) { return Ok(false); }
+        Ok(self.folders.remove(&full))
+    }
     fn stat(&mut self, path: &RelativePath) -> Result<Option<Entry>> {
         let full = self.full(path);
         Ok(self.files.get(&full).map(|bytes| Entry { size: bytes.len() as u64, directory: false })
@@ -66,6 +76,11 @@ impl Transport for Memory {
         if self.files.contains_key(&full) { return Err(conflict("memory destination exists")); }
         let mut bytes = Vec::new();
         input.read_to_end(&mut bytes)?;
+        if let Some((marked, kind)) = &self.fail_write {
+            if bytes.windows(marked.len()).any(|part| part == marked.as_slice()) { return Err(std::io::Error::from(*kind).into()); }
+        }
+        let free = self.available_bytes()?;
+        if bytes.len() as u64 > free { return Err(std::io::Error::from(std::io::ErrorKind::StorageFull).into()); }
         self.put(&full, &bytes);
         Ok(())
     }

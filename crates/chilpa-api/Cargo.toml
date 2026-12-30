@@ -14,6 +14,8 @@ bundled-opus = ["chilpa-core/bundled-opus"]
 chilpa-dirs.workspace = true
 chilpa-sync.workspace = true
 chilpa-devices.workspace = true
+# The computer stays awake while music is copied to a player.
+chilpa-keep-awake.workspace = true
 # What a device sync copies that is not a file of this computer.
 chilpa-device-sources.workspace = true
 chilpa-core.workspace = true

@@ -74,7 +74,7 @@ Item {
         if (phase === "cancelling") interrupted = lastPhase
         lastPhase = phase
         if (previous === "loading" && status.error?.recovery === true) { show("changes"); return }
-        if (["browsing", "reconnecting", "reading", "picture", "releasing", "loading"].includes(previous)) return
+        if (["browsing", "reconnecting", "reading", "picture", "releasing", "loading", "ejecting"].includes(previous)) return
         if (["review", "transferring", "done"].includes(phase) || status.error?.recovery === true) show("changes")
     }
     function openPairing(id) {

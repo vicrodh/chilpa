@@ -465,6 +465,8 @@ impl Transport for Mtp {
         cancel.check()?;
         Ok(())
     }
+    // An empty folder stays over MTP (`remove_empty_dir`): deleting one there deletes whatever it
+    // holds, and some players leave files written a moment ago out of the listing.
     fn rename_new(&mut self, from: &RelativePath, to: &RelativePath) -> Result<()> {
         self.end_review();
         if from.parent() != to.parent() { return Err(invalid("MTP publication needs staging in the same folder")); }

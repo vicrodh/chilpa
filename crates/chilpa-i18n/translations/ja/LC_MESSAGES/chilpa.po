@@ -350,6 +350,12 @@ msgstr "Chilpaについて"
 msgid "About this composer"
 msgstr ""
 
+msgid "About {} h {} min left"
+msgstr "残り約{}時間{}分"
+
+msgid "About {} min left"
+msgstr "残り約{}分"
+
 msgid "Accent"
 msgstr "アクセント"
 
@@ -1799,6 +1805,9 @@ msgstr "Chilpaはこのリンクを読み取れません"
 msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
 msgstr "Chilpaはこのフォルダーにのみコピーします。ほかの場所にあるファイルは、選択して承認した場合にのみ削除されます。"
 
+msgid "Chilpa could not eject the storage. Close what uses it and try again."
+msgstr "ストレージを取り出せませんでした。使用中のアプリを閉じて、もう一度お試しください。"
+
 msgid "Chilpa could not read the library."
 msgstr "Chilpa はライブラリを読み取れませんでした。"
 
@@ -2626,6 +2635,9 @@ msgstr "問題の診断に役立つよう、個人情報を除去したログを
 
 msgid "Copy track, album and artist"
 msgstr "トラック、アルバム、アーティストをコピー"
+
+msgid "Copying music to a player"
+msgstr "プレーヤーに音楽をコピーしています"
 
 msgid "Copyright"
 msgstr "著作権"
@@ -3475,6 +3487,12 @@ msgstr "どちらかのジャンル：カンマは「または」"
 
 msgid "Eject"
 msgstr "取り出す"
+
+msgid "Eject the storage before you disconnect it. If the player does not show the new music, update its music library."
+msgstr "取り外す前にストレージを取り出してください。新しい音楽がプレーヤーに表示されない場合は、プレーヤーのライブラリを更新してください。"
+
+msgid "Ejecting…"
+msgstr "取り出し中…"
 
 msgid "Elevated"
 msgstr "浮き出し"
@@ -5282,6 +5300,9 @@ msgstr "権利情報"
 
 msgid "Length"
 msgstr "長さ"
+
+msgid "Less than a minute left"
+msgstr "残り1分未満"
 
 msgid "Letters"
 msgstr "Letters"
@@ -9917,6 +9938,9 @@ msgstr "同期をキャンセルしました"
 msgid "Sync complete"
 msgstr "同期が完了しました"
 
+msgid "Sync complete, with files left out"
+msgstr "同期完了（コピーできなかったファイルあり）"
+
 msgid "Sync favorites"
 msgstr "お気に入りを同期"
 
@@ -10228,6 +10252,9 @@ msgstr "接続は暗号化されていません。"
 msgid "The copy could not be put back: {}"
 msgstr "コピーを戻せませんでした: {}"
 
+msgid "The copy did not match the original."
+msgstr "コピーが元のファイルと一致しませんでした。"
+
 msgid "The copy from before the update is at {}."
 msgstr "更新前のコピーは {} にあります。"
 
@@ -10326,6 +10353,9 @@ msgstr ""
 
 msgid "The file is no longer in the current selection."
 msgstr ""
+
+msgid "The file on this computer could not be read or changed after the review."
+msgstr "このコンピューターのファイルを読み取れなかったか、確認後に変更されました。"
 
 msgid "The file or its sidecar changed after preview. Reopen the selection before saving it."
 msgstr ""
@@ -10865,6 +10895,9 @@ msgstr "ソースの接続が切れました。再試行する前にプレイリ
 msgid "The source library is still loading. Please try again."
 msgstr "ソースのライブラリはまだ読み込み中です。もう一度お試しください。"
 
+msgid "The storage does not accept this file's name or size."
+msgstr "ストレージがこのファイルの名前またはサイズに対応していません。"
+
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "歌っている行が丸ごと点灯します。CPUを節約できます。"
 
@@ -10965,8 +10998,8 @@ msgstr "これ以上テーマを追加できません。先に 1 つ削除して
 msgid "There is not enough free space on the disk for this file."
 msgstr "このファイルを保存できる空き容量がディスクにありません。"
 
-msgid "There is not enough space for this selection and its temporary files."
-msgstr "この選択内容と一時ファイルに必要な空き容量がありません。"
+msgid "There is not enough space: {} more needed for this selection and its temporary files."
+msgstr "空き容量が足りません。この選択と一時ファイルにはあと {} 必要です。"
 
 msgid "There is room for {} smart playlists, and all are taken."
 msgstr "スマートプレイリストは{}件までで、すでに上限に達しています。"
@@ -12476,6 +12509,12 @@ msgstr "バックアップはご自身の責任で行ってください。これ
 
 msgid "You can also tag from the menu of any track or album."
 msgstr "どのトラックやアルバムのメニューからもタグを付けられます。"
+
+msgid "You can disconnect the player when no other program uses it. If it does not show the new music, update its music library."
+msgstr "ほかのプログラムが使用していなければ、プレーヤーを取り外せます。新しい音楽が表示されない場合は、プレーヤーのライブラリを更新してください。"
+
+msgid "You can disconnect the storage now. If the player does not show the new music, update its music library."
+msgstr "ストレージを取り外せます。新しい音楽がプレーヤーに表示されない場合は、プレーヤーのライブラリを更新してください。"
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
 msgstr "この画面から移動しても、転送は自動で完了します。キャンセルしても、コピー済みのものは保持され、復旧できます。"
@@ -14371,6 +14410,12 @@ msgid "{} condition"
 msgid_plural "{} conditions"
 msgstr[0] "{} 件の条件"
 
+msgid "{} copied"
+msgstr "{} をコピーしました"
+
+msgid "{} copied · {} updated · {} removed · {} unchanged"
+msgstr "コピー {} · 更新 {} · 削除 {} · 変更なし {}"
+
 msgid "{} copy"
 msgid_plural "{} copies"
 msgstr[0] "{}件のコピー"
@@ -14481,6 +14526,10 @@ msgstr[0] ""
 msgid "{} file waits to be removed"
 msgid_plural "{} files wait to be removed"
 msgstr[0] "{}個のファイルが削除待ちです"
+
+msgid "{} file was not copied. The next review tries it again."
+msgid_plural "{} files were not copied. The next review tries them again."
+msgstr[0] "{}個のファイルをコピーできませんでした。次回の確認で再試行します。"
 
 msgid "{} file whose tags disagree"
 msgid_plural "{} files whose tags disagree"
@@ -14677,6 +14726,9 @@ msgstr "このうち{}トラックが、{}個のプレイリストから削除�
 
 msgid "{} of the list's tracks are gone"
 msgstr "リストの{}トラックがなくなっています"
+
+msgid "{} of the {} songs this computer keeps there will leave the player."
+msgstr "{}曲がプレーヤーから削除されます（このコンピューターが同期している{}曲中）。"
 
 msgid "{} of the {} tracks it was sent"
 msgstr "{} / 送信された{}トラック"
@@ -14880,6 +14932,10 @@ msgstr[0] "{} トラックはこのコンピューター上のファイルでは
 msgid "{} track is not copied this time, its file is not at hand:"
 msgid_plural "{} tracks are not copied this time, their files are not at hand:"
 msgstr[0] "今回は{}曲をコピーしません（ファイルを利用できません）："
+
+msgid "{} track is over 4 GB, more than this storage's FAT32 format holds in one file, and is not copied:"
+msgid_plural "{} tracks are over 4 GB, more than this storage's FAT32 format holds in one file, and are not copied:"
+msgstr[0] "{}曲が4 GBを超えています。このストレージのFAT32形式では1ファイルに保存できないため、コピーされません:"
 
 msgid "{} track matches"
 msgid_plural "{} tracks match"

@@ -358,6 +358,12 @@ msgstr "關於 Chilpa"
 msgid "About this composer"
 msgstr "關於這位作曲者"
 
+msgid "About {} h {} min left"
+msgstr "剩餘約 {} 小時 {} 分鐘"
+
+msgid "About {} min left"
+msgstr "剩餘約 {} 分鐘"
+
 msgid "Accent"
 msgstr "聲調"
 
@@ -1807,6 +1813,9 @@ msgstr "Chilpa 無法讀取此連結"
 msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
 msgstr "Chilpa 只會複製到此資料夾。其他位置的檔案，必須由你選取並核准後才會移除。"
 
+msgid "Chilpa could not eject the storage. Close what uses it and try again."
+msgstr "Chilpa 無法退出儲存空間。請關閉正在使用它的程式，然後再試一次。"
+
 msgid "Chilpa could not read the library."
 msgstr "Chilpa 無法讀取音樂庫。"
 
@@ -2634,6 +2643,9 @@ msgstr "複製已遮罩的日誌以協助診斷問題。分享前可先檢視。
 
 msgid "Copy track, album and artist"
 msgstr "複製曲目、專輯與演出者"
+
+msgid "Copying music to a player"
+msgstr "正在將音樂複製到播放器"
 
 msgid "Copyright"
 msgstr "版權"
@@ -3483,6 +3495,12 @@ msgstr "任一類型：逗號表示「或」"
 
 msgid "Eject"
 msgstr "退出光碟"
+
+msgid "Eject the storage before you disconnect it. If the player does not show the new music, update its music library."
+msgstr "中斷連線前請先退出儲存空間。如果播放器未顯示新音樂，請更新其音樂庫。"
+
+msgid "Ejecting…"
+msgstr "正在退出…"
 
 msgid "Elevated"
 msgstr "高音質"
@@ -5290,6 +5308,9 @@ msgstr "法律資訊"
 
 msgid "Length"
 msgstr "長度"
+
+msgid "Less than a minute left"
+msgstr "剩餘不到一分鐘"
 
 msgid "Letters"
 msgstr "字母"
@@ -9925,6 +9946,9 @@ msgstr "同步已取消"
 msgid "Sync complete"
 msgstr "同步完成"
 
+msgid "Sync complete, with files left out"
+msgstr "同步完成，但有檔案未複製"
+
 msgid "Sync favorites"
 msgstr "同步最愛"
 
@@ -10236,6 +10260,9 @@ msgstr "此連線未加密。"
 msgid "The copy could not be put back: {}"
 msgstr "無法還原副本：{}"
 
+msgid "The copy did not match the original."
+msgstr "複本與原始檔案不符。"
+
 msgid "The copy from before the update is at {}."
 msgstr "更新前的副本位於 {}。"
 
@@ -10334,6 +10361,9 @@ msgstr "讀取中繼資料期間，檔案內容已發生變更。"
 
 msgid "The file is no longer in the current selection."
 msgstr "該檔案已不在目前的選取範圍內。"
+
+msgid "The file on this computer could not be read or changed after the review."
+msgstr "無法讀取這台電腦上的檔案，或檔案在檢查後已變更。"
 
 msgid "The file or its sidecar changed after preview. Reopen the selection before saving it."
 msgstr "預覽後檔案或其附屬檔案已發生變更。儲存前請重新開啟選取範圍。"
@@ -10873,6 +10903,9 @@ msgstr "來源已斷開連線。重試前請檢查播放清單。"
 msgid "The source library is still loading. Please try again."
 msgstr "來源的資料庫仍在載入中，請再試一次。"
 
+msgid "The storage does not accept this file's name or size."
+msgstr "儲存空間不接受此檔案的名稱或大小。"
+
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "演唱的歌詞整行亮起。可節省 CPU。"
 
@@ -10973,8 +11006,8 @@ msgstr "無法再加入更多主題。請先刪除一個。"
 msgid "There is not enough free space on the disk for this file."
 msgstr "磁碟可用空間不足，無法儲存此檔案。"
 
-msgid "There is not enough space for this selection and its temporary files."
-msgstr "沒有足夠的空間存放此選取內容及其暫存檔案。"
+msgid "There is not enough space: {} more needed for this selection and its temporary files."
+msgstr "空間不足：此選擇及其暫存檔還需要 {}。"
 
 msgid "There is room for {} smart playlists, and all are taken."
 msgstr "最多可有 {} 個智慧播放清單，目前已滿。"
@@ -12484,6 +12517,12 @@ msgstr "您需自行負責備份。此為輔助工具，而非系統復原工具
 
 msgid "You can also tag from the menu of any track or album."
 msgstr "你也可以從任何曲目或專輯的選單加標籤。"
+
+msgid "You can disconnect the player when no other program uses it. If it does not show the new music, update its music library."
+msgstr "沒有其他程式使用播放器時即可中斷連線。如果未顯示新音樂，請更新其音樂庫。"
+
+msgid "You can disconnect the storage now. If the player does not show the new music, update its music library."
+msgstr "現在可以中斷儲存空間的連線。如果播放器未顯示新音樂，請更新其音樂庫。"
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
 msgstr "您可以離開此畫面：傳輸會自行完成。取消後會保留已複製的內容，並可復原。"
@@ -14379,6 +14418,12 @@ msgid "{} condition"
 msgid_plural "{} conditions"
 msgstr[0] "{} 個條件"
 
+msgid "{} copied"
+msgstr "已複製 {}"
+
+msgid "{} copied · {} updated · {} removed · {} unchanged"
+msgstr "已複製 {} · 已更新 {} · 已移除 {} · 未變更 {}"
+
 msgid "{} copy"
 msgid_plural "{} copies"
 msgstr[0] "{} 個副本"
@@ -14489,6 +14534,10 @@ msgstr[0] "已儲存 {} 個檔案"
 msgid "{} file waits to be removed"
 msgid_plural "{} files wait to be removed"
 msgstr[0] "{} 個檔案等待移除"
+
+msgid "{} file was not copied. The next review tries it again."
+msgid_plural "{} files were not copied. The next review tries them again."
+msgstr[0] "{} 個檔案未複製。下次檢查會再試一次。"
 
 msgid "{} file whose tags disagree"
 msgid_plural "{} files whose tags disagree"
@@ -14685,6 +14734,9 @@ msgstr "其 {} 首曲目將從您的 {} 個播放清單中移除。"
 
 msgid "{} of the list's tracks are gone"
 msgstr "清單中有 {} 首曲目已遺失"
+
+msgid "{} of the {} songs this computer keeps there will leave the player."
+msgstr "將從播放器移除 {} 首歌曲（這台電腦在該處共保留 {} 首）。"
 
 msgid "{} of the {} tracks it was sent"
 msgstr "{} 首，選自傳送給模型的 {} 首曲目"
@@ -14888,6 +14940,10 @@ msgstr[0] "{} 首曲目不是這台電腦上的檔案，已略過；XSPF 或 JSO
 msgid "{} track is not copied this time, its file is not at hand:"
 msgid_plural "{} tracks are not copied this time, their files are not at hand:"
 msgstr[0] "這次有 {} 首曲目不會複製，其檔案目前無法取得："
+
+msgid "{} track is over 4 GB, more than this storage's FAT32 format holds in one file, and is not copied:"
+msgid_plural "{} tracks are over 4 GB, more than this storage's FAT32 format holds in one file, and are not copied:"
+msgstr[0] "{} 首曲目超過 4 GB，超出此儲存空間 FAT32 格式的單檔上限，因此不會複製："
 
 msgid "{} track matches"
 msgid_plural "{} tracks match"

@@ -210,6 +210,12 @@ impl Transport for Adb {
         text(&self.selector, &format!("{}rm {} && sync", self.guarded(path), quoted(&self.path(path))))?;
         Ok(())
     }
+    /// `rmdir` itself refuses a folder that holds anything.
+    fn remove_empty_dir(&mut self, path: &RelativePath) -> Result<bool> {
+        self.alive()?;
+        let answer = text(&self.selector, &format!("{}if rmdir {} 2>/dev/null; then echo GONE; else echo STAYS; fi", self.guarded(path), quoted(&self.path(path))))?;
+        Ok(answer.trim() == "GONE")
+    }
     fn published(&mut self, path: &RelativePath, cancel: &Cancellation) -> Result<()> {
         self.alive()?;
         let mut uri = String::from("file://");

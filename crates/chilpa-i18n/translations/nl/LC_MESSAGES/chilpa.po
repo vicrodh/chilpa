@@ -351,6 +351,12 @@ msgstr "Over Chilpa"
 msgid "About this composer"
 msgstr ""
 
+msgid "About {} h {} min left"
+msgstr "Nog ongeveer {} u {} min"
+
+msgid "About {} min left"
+msgstr "Nog ongeveer {} min"
+
 msgid "Accent"
 msgstr "Accent"
 
@@ -1803,6 +1809,9 @@ msgstr "Chilpa kan deze link niet lezen"
 msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
 msgstr "Chilpa kopieert alleen naar deze map. Bestanden elders worden alleen verwijderd als je ze kiest en goedkeurt."
 
+msgid "Chilpa could not eject the storage. Close what uses it and try again."
+msgstr "Chilpa kon de opslag niet uitwerpen. Sluit wat deze gebruikt en probeer het opnieuw."
+
 msgid "Chilpa could not read the library."
 msgstr "Chilpa kon de bibliotheek niet lezen."
 
@@ -2630,6 +2639,9 @@ msgstr "Kopieer de logs met afgeschermde gegevens om het probleem te helpen onde
 
 msgid "Copy track, album and artist"
 msgstr "Nummer, album en artiest kopiëren"
+
+msgid "Copying music to a player"
+msgstr "Muziek naar een speler kopiëren"
 
 msgid "Copyright"
 msgstr "Copyright"
@@ -3479,6 +3491,12 @@ msgstr "Een van beide genres: een komma betekent ‘of’"
 
 msgid "Eject"
 msgstr "Uitwerpen"
+
+msgid "Eject the storage before you disconnect it. If the player does not show the new music, update its music library."
+msgstr "Werp de opslag uit voordat je deze loskoppelt. Toont de speler de nieuwe muziek niet, werk dan zijn muziekbibliotheek bij."
+
+msgid "Ejecting…"
+msgstr "Uitwerpen…"
 
 msgid "Elevated"
 msgstr "Verhoogd"
@@ -5293,6 +5311,9 @@ msgstr "Juridische gegevens"
 
 msgid "Length"
 msgstr "Lengte"
+
+msgid "Less than a minute left"
+msgstr "Nog minder dan een minuut"
 
 msgid "Letters"
 msgstr "Letters"
@@ -9936,6 +9957,9 @@ msgstr "Synchronisatie geannuleerd"
 msgid "Sync complete"
 msgstr "Synchronisatie voltooid"
 
+msgid "Sync complete, with files left out"
+msgstr "Synchronisatie voltooid, met overgeslagen bestanden"
+
 msgid "Sync favorites"
 msgstr "Favorieten synchroniseren"
 
@@ -10249,6 +10273,9 @@ msgstr "De verbinding is niet versleuteld."
 msgid "The copy could not be put back: {}"
 msgstr "De kopie kon niet worden teruggezet: {}"
 
+msgid "The copy did not match the original."
+msgstr "De kopie kwam niet overeen met het origineel."
+
 msgid "The copy from before the update is at {}."
 msgstr "De kopie van vóór de update staat in {}."
 
@@ -10347,6 +10374,9 @@ msgstr ""
 
 msgid "The file is no longer in the current selection."
 msgstr ""
+
+msgid "The file on this computer could not be read or changed after the review."
+msgstr "Het bestand op deze computer kon niet worden gelezen of is na de controle gewijzigd."
 
 msgid "The file or its sidecar changed after preview. Reopen the selection before saving it."
 msgstr ""
@@ -10887,6 +10917,9 @@ msgstr "De bron is losgekoppeld. Controleer de afspeellijst voordat je het opnie
 msgid "The source library is still loading. Please try again."
 msgstr "De bibliotheek van de bron laadt nog. Probeer het opnieuw."
 
+msgid "The storage does not accept this file's name or size."
+msgstr "De opslag accepteert de naam of grootte van dit bestand niet."
+
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "De gezongen regel licht in zijn geheel op. Bespaart CPU."
 
@@ -10988,8 +11021,8 @@ msgstr "Er is geen ruimte voor meer thema's. Verwijder er eerst een."
 msgid "There is not enough free space on the disk for this file."
 msgstr "Er is niet genoeg vrije ruimte op de schijf voor dit bestand."
 
-msgid "There is not enough space for this selection and its temporary files."
-msgstr "Er is niet genoeg ruimte voor deze selectie en de bijbehorende tijdelijke bestanden."
+msgid "There is not enough space: {} more needed for this selection and its temporary files."
+msgstr "Niet genoeg ruimte: er is nog {} nodig voor deze selectie en de tijdelijke bestanden."
 
 msgid "There is room for {} smart playlists, and all are taken."
 msgstr "Er is plaats voor {} slimme afspeellijsten en die zijn allemaal bezet."
@@ -12502,6 +12535,12 @@ msgstr "Je bent zelf verantwoordelijk voor je back-ups. Dit is een hulpmiddel, g
 
 msgid "You can also tag from the menu of any track or album."
 msgstr "Je kunt ook taggen via het menu van elk nummer of album."
+
+msgid "You can disconnect the player when no other program uses it. If it does not show the new music, update its music library."
+msgstr "Je kunt de speler loskoppelen als geen ander programma hem gebruikt. Toont hij de nieuwe muziek niet, werk dan zijn muziekbibliotheek bij."
+
+msgid "You can disconnect the storage now. If the player does not show the new music, update its music library."
+msgstr "Je kunt de opslag nu loskoppelen. Toont de speler de nieuwe muziek niet, werk dan zijn muziekbibliotheek bij."
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
 msgstr "Je kunt dit scherm verlaten: de overdracht wordt vanzelf afgerond. Bij annuleren blijft wat al is gekopieerd behouden en kan de synchronisatie worden hersteld."
@@ -14413,6 +14452,12 @@ msgid_plural "{} conditions"
 msgstr[0] "{} voorwaarde"
 msgstr[1] "{} voorwaarden"
 
+msgid "{} copied"
+msgstr "{} gekopieerd"
+
+msgid "{} copied · {} updated · {} removed · {} unchanged"
+msgstr "{} gekopieerd · {} bijgewerkt · {} verwijderd · {} ongewijzigd"
+
 msgid "{} copy"
 msgid_plural "{} copies"
 msgstr[0] "{} kopie"
@@ -14538,6 +14583,11 @@ msgid "{} file waits to be removed"
 msgid_plural "{} files wait to be removed"
 msgstr[0] "{} bestand wacht op verwijdering"
 msgstr[1] "{} bestanden wachten op verwijdering"
+
+msgid "{} file was not copied. The next review tries it again."
+msgid_plural "{} files were not copied. The next review tries them again."
+msgstr[0] "{} bestand is niet gekopieerd. De volgende controle probeert het opnieuw."
+msgstr[1] "{} bestanden zijn niet gekopieerd. De volgende controle probeert ze opnieuw."
 
 msgid "{} file whose tags disagree"
 msgid_plural "{} files whose tags disagree"
@@ -14756,6 +14806,9 @@ msgstr "{} van de nummers verdwijnen uit {} van je afspeellijsten."
 
 msgid "{} of the list's tracks are gone"
 msgstr "{} van de nummers in de lijst zijn verdwenen"
+
+msgid "{} of the {} songs this computer keeps there will leave the player."
+msgstr "{} van de {} nummers die deze computer daar bijhoudt, verdwijnen van de speler."
 
 msgid "{} of the {} tracks it was sent"
 msgstr "{} van de {} nummers die het kreeg"
@@ -14982,6 +15035,11 @@ msgid "{} track is not copied this time, its file is not at hand:"
 msgid_plural "{} tracks are not copied this time, their files are not at hand:"
 msgstr[0] "{} nummer wordt deze keer niet gekopieerd, het bestand is niet beschikbaar:"
 msgstr[1] "{} nummers worden deze keer niet gekopieerd, de bestanden zijn niet beschikbaar:"
+
+msgid "{} track is over 4 GB, more than this storage's FAT32 format holds in one file, and is not copied:"
+msgid_plural "{} tracks are over 4 GB, more than this storage's FAT32 format holds in one file, and are not copied:"
+msgstr[0] "{} nummer is groter dan 4 GB, meer dan het FAT32-formaat van deze opslag per bestand toelaat, en wordt niet gekopieerd:"
+msgstr[1] "{} nummers zijn groter dan 4 GB, meer dan het FAT32-formaat van deze opslag per bestand toelaat, en worden niet gekopieerd:"
 
 msgid "{} track matches"
 msgid_plural "{} tracks match"

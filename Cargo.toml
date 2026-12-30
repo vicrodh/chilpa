@@ -68,6 +68,7 @@ members = [
     "crates/chilpa-cd",
     "crates/chilpa-alsa",
     "crates/chilpa-mpris",
+    "crates/chilpa-keep-awake",
     "crates/chilpa-web-sign-in",
     "crates/chilpa-pipewire",
     "crates/chilpa-pulse",
@@ -199,6 +200,7 @@ chilpa-sacd = { path = "crates/chilpa-sacd" }
 chilpa-cd = { path = "crates/chilpa-cd" }
 chilpa-alsa = { path = "crates/chilpa-alsa" }
 chilpa-mpris = { path = "crates/chilpa-mpris" }
+chilpa-keep-awake = { path = "crates/chilpa-keep-awake" }
 chilpa-pipewire = { path = "crates/chilpa-pipewire" }
 chilpa-pulse = { path = "crates/chilpa-pulse" }
 chilpa-jack = { path = "crates/chilpa-jack" }

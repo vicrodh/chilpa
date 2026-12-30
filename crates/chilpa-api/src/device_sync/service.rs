@@ -11,7 +11,10 @@ use chilpa_sync::Cancellation;
 mod browsing;
 mod connections;
 pub(super) mod device;
+mod ending;
 mod summary;
+mod transfer;
+pub(super) use transfer::transfer_text;
 use serde::Serialize;
 use std::{
     collections::{HashSet, VecDeque},
@@ -63,6 +66,31 @@ pub struct Status {
     pub copy_bytes: u64,
     pub removal_bytes: u64,
     pub available_after: u64,
+    /// Bytes of the whole sync, done and to do; a copy read back counts twice.
+    pub done_bytes: u64,
+    pub total_bytes: u64,
+    /// Bytes a second and seconds to go; 0 and none until there is enough to say.
+    pub speed: u64,
+    pub seconds_left: Option<u64>,
+    /// Tracks of this computer that leave because they are no longer selected, of those it has there.
+    pub leaving: usize,
+    pub leaving_of: usize,
+    /// Up to 20 selected tracks over the storage's file size limit, and how many there are.
+    pub too_large: Vec<String>,
+    pub too_large_count: usize,
+    /// What the last sync could not copy: up to 200 files, and how many there are.
+    pub skipped: Vec<SkippedRow>,
+    pub skipped_count: usize,
+    pub written: u64,
+    pub ejected: bool,
+}
+/// A file a sync went on without.
+#[derive(Clone, Debug, Serialize)]
+pub struct SkippedRow {
+    pub title: String,
+    pub reason: String,
+    pub detail: String,
+    pub path: String,
 }
 enum Outcome {
     Refreshed(
@@ -82,7 +110,9 @@ enum Outcome {
     Saved(Profile),
     Selected(Vec<OptionRow>),
     Prepared(Profile),
-    Applied,
+    Applied(chilpa_sync::Synced),
+    /// The storage that was ejected, or why it was not.
+    Ejected(Status, String, Option<UiError>),
     Pictured(Status, Option<UiError>),
 }
 pub struct Service {
@@ -93,6 +123,9 @@ pub struct Service {
     options: Vec<OptionRow>,
     available_options: Vec<OptionRow>,
     rows: Vec<ChangeRow>,
+    /// The one kind of change the list shows, or none for all.
+    shown: Option<&'static str>,
+    transfer: transfer::Transfer,
     status: Status,
     ready: Option<Ready>,
     review_result: Arc<Mutex<(bool, Option<Ready>)>>,
@@ -146,6 +179,8 @@ impl Service {
             options: Vec::new(),
             available_options: Vec::new(),
             rows: Vec::new(),
+            shown: None,
+            transfer: Default::default(),
             status: Status {
                 phase: "idle".into(),
                 ..Default::default()
@@ -202,10 +237,21 @@ impl Service {
             .iter()
             .find(|p| p.id == self.status.profile)
     }
-    pub fn change_page(&self, offset: usize, limit: usize) -> &[ChangeRow] {
-        let start = offset.min(self.rows.len());
-        let end = start.saturating_add(limit.min(200)).min(self.rows.len());
-        &self.rows[start..end]
+    /// The changes of the kind in view.
+    fn changes_shown(&self) -> impl Iterator<Item = &ChangeRow> {
+        self.rows.iter().filter(|row| self.shown.is_none_or(|kind| row.change == kind))
+    }
+    pub fn change_page(&self, offset: usize, limit: usize) -> Vec<&ChangeRow> {
+        self.changes_shown().skip(offset).take(limit.min(200)).collect()
+    }
+    /// How many changes the list shows; `change_count` is all of them.
+    pub fn shown_count(&self) -> usize { self.changes_shown().count() }
+    pub fn shown_changes(&self) -> &'static str { self.shown.unwrap_or("") }
+    /// Shows one kind of change, or all again when that kind is already the one shown.
+    pub fn show_changes(&mut self, kind: &str) {
+        let kind = ["copy", "update", "remove"].into_iter().find(|known| *known == kind);
+        self.shown = kind.filter(|_| kind != self.shown);
+        self.revision += 1;
     }
     pub fn change_count(&self) -> usize {
         self.rows.len()
@@ -225,6 +271,7 @@ impl Service {
         self.close_browser();
         self.ready = None;
         self.rows.clear();
+        self.shown = None;
         self.status.plan.clear();
         self.status.phase = "idle".into();
         self.status.error = None;
@@ -256,6 +303,7 @@ impl Service {
         self.status.selected_bytes.clear();
         if let Ok(mut slot) = self.review_progress.lock() { *slot = None; }
         self.status.transferred.clear();
+        self.start_transfer();
         if let Ok(mut slot) = self.progress.lock() {
             *slot = None;
         }
@@ -658,13 +706,14 @@ impl Service {
         self.protected(&ready.profile, &ready.destination, outside)?;
         self.close_browser();
         let ready = self.ready.take().unwrap();
+        self.shown = None;
         let total = ready.plan.actions().len();
         let (progress, fetching, access) = (self.progress.clone(), self.review_progress.clone(), self.access.clone());
         let approvals = chilpa_sync::Approvals { managed, other, foreign };
         self.launch("transferring", move |store, library, cancel| {
+            let _awake = chilpa_keep_awake::Awake::hold(&chilpa_i18n::t("Copying music to a player"));
             let folder = super::servers::folder(&ready.profile.id);
-            work::apply(&store, &library, &access, &folder, ready, approvals, verify_copies, &cancel, &progress, &fetching)?;
-            Ok(Outcome::Applied)
+            work::apply(&store, &library, &access, &folder, ready, approvals, verify_copies, &cancel, &progress, &fetching).map(Outcome::Applied)
         })?;
         self.status.total = total;
         self.status.current = self.rows.first().map(|row| row.title.clone()).unwrap_or_default();
@@ -777,26 +826,26 @@ impl Service {
                 changed = true;
             }
         }
-        if let Ok(mut slot) = self.progress.lock() {
-            if let Some(p) = slot.take() {
-                self.status.review_stage.clear();
-                self.status.completed = p.completed_files;
-                self.status.total = p.total_files;
-                self.status.transferred = super::bytes(p.transferred_bytes);
-                self.status.verifying = p.verifying;
-                self.status.current = self
-                    .rows
-                    .get(p.completed_files)
-                    .filter(|r| r.path == p.current_path)
-                    .or_else(|| {
-                        self.rows
-                            .get(p.completed_files.saturating_sub(1))
-                            .filter(|r| r.path == p.current_path)
-                    })
-                    .map(|r| r.title.clone())
-                    .unwrap_or_default();
-                changed = true;
-            }
+        let reported = self.progress.lock().ok().and_then(|mut slot| slot.take());
+        if let Some(p) = reported {
+            self.status.review_stage.clear();
+            self.status.completed = p.completed_files;
+            self.status.total = p.total_files;
+            self.status.transferred = super::bytes(p.transferred_bytes);
+            self.status.verifying = p.verifying;
+            self.measure_transfer(p.done_bytes, p.total_bytes);
+            self.status.current = self
+                .rows
+                .get(p.completed_files)
+                .filter(|r| r.path == p.current_path)
+                .or_else(|| {
+                    self.rows
+                        .get(p.completed_files.saturating_sub(1))
+                        .filter(|r| r.path == p.current_path)
+                })
+                .map(|r| r.title.clone())
+                .unwrap_or_default();
+            changed = true;
         }
         let result = self.pending.as_ref().map(Receiver::try_recv);
         let outcome = match result {
@@ -940,6 +989,7 @@ impl Service {
                     };
                     self.forget_removed(ready.plan.already_removed());
                     self.rows = work::rows(&ready.plan);
+                    self.shown = None;
                     self.status.plan = ready.plan.id().into();
                     self.status.copies = ready
                         .plan
@@ -982,12 +1032,11 @@ impl Service {
                     self.picture_error = error;
                     catalog_changed = true;
                 }
-                Ok(Outcome::Applied) => {
-                    self.status.completed = self.status.total;
-                    self.status.phase = "done".into();
-                    self.status.plan.clear();
+                Ok(Outcome::Applied(synced)) => {
+                    self.finish_sync(synced);
                     self.forget_device();
                 }
+                Ok(Outcome::Ejected(previous, storage, error)) => self.finish_eject(previous, &storage, error),
                 Err(error) => {
                     self.reading_playlist = false;
                     self.browse_previous = None;
@@ -1171,7 +1220,7 @@ mod tests {
             assert_eq!((view["label"].as_str(), view["error"]["message"].as_str()), (Some(label), Some(message)), "{job}, cancelled: {cancelled}");
         }
         let mut service = Service::new(directory.path().join("library"), directory.path().join("profiles"));
-        service.launch("preparing", |_, _, _| Ok(Outcome::Applied)).unwrap();
+        service.launch("preparing", |_, _, _| Ok(Outcome::Applied(Default::default()))).unwrap();
         assert_eq!(service.status.job, "preparing", "a job is named when it begins");
         while service.idle().is_err() { std::thread::sleep(std::time::Duration::from_millis(5)); }
     }

@@ -26,7 +26,7 @@ Item {
         const phase = status.phase || "idle"
         if (phase === "review" || ((status.plan || "") !== "" && ["reconnecting", "browsing", "picture"].includes(phase))) return "ready"
         if (phase === "preparing" || phase === "downloading" || (phase === "cancelling" && !!status.review_stage)) return "reviewing"
-        return ["transferring", "cancelling", "done", "cancelled", "error"].includes(phase) ? "progress" : "before"
+        return ["transferring", "cancelling", "done", "ejecting", "cancelled", "error"].includes(phase) ? "progress" : "before"
     }
     // A review offers Cancel while it runs, and so does a transfer; the screen offers it for the rest.
     readonly property bool offersCancel: mode === "reviewing" || (mode === "progress" && working)

@@ -64,6 +64,8 @@ QtObject {
     function apply(token,managed,other,foreign,verifyCopies) { lastAction = ["apply",token,managed,other,foreign,verifyCopies] }
     function cancel() { lastAction = ["cancel"] }
     function changePage(at) { page = at; lastAction = ["page",at] }
+    function showChanges(kind) { lastAction = ["show",kind] }
+    function eject() { lastAction = ["eject"] }
     function browse(source) {
         lastAction = ["browse",source]
         music = {source:source,title:source === "recorded" ? "Player SD" : "Evening music",recorded:source === "recorded",notice:source === "recorded" ? "Last synced with Chilpa. Files changed elsewhere may differ." : "",can_back:source !== "recorded",level:"albums",rows:[{id:"album:0",title:"Record",detail:"Artist · 2 tracks",kind:"album",open:true}],page:0,pages:1}

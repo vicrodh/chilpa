@@ -37,7 +37,7 @@ impl Computer {
     }
     fn sync(&mut self, card: &Path, plan: &Plan, approvals: Approvals) -> Result<()> {
         let mut device = self.open(card);
-        synchronize_with_approvals(&mut self.state, device.as_mut(), plan, plan.id(), approvals, false, &Cancellation::default(), &mut |_| ())
+        synchronize_with_approvals(&mut self.state, device.as_mut(), plan, plan.id(), approvals, false, &Cancellation::default(), &mut |_| ()).map(|_| ())
     }
 }
 const ALL: Approvals = Approvals { managed: true, other: true, foreign: true };

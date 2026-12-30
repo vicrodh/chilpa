@@ -1,5 +1,6 @@
 //! I adapt mounted volumes and USB protocols to the core's storage contract.
 //! The planner never links platform APIs or chooses a transport on its own.
+pub mod eject;
 pub mod holder;
 pub mod transport;
 pub mod volumes;

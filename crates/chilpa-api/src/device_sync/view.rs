@@ -93,7 +93,7 @@ impl Service {
                 .unwrap_or_else(crate::sandbox::removable_media_notice),
             "removable_notice":crate::sandbox::removable_media_notice(),
             "device_kind":self.device_kind(),"device_picture":picture,"device_picture_version":picture_version,"device_picture_error":self.picture_error(),
-            "change_count":self.change_count(),"page_count":self.change_count().div_ceil(200).max(1)}).to_string()
+            "change_count":self.change_count(),"change_shown":self.shown_changes(),"page_count":self.shown_count().div_ceil(200).max(1)}).to_string()
     }
     pub fn status_json(&self) -> String {
         let status = self.status();
@@ -105,6 +105,7 @@ impl Service {
             "pairing" => i18n::mark("Adding storage…"),
             "forgetting" => i18n::mark("Removing saved profile…"),
             "releasing" => i18n::mark("Releasing the player…"),
+            "ejecting" => i18n::mark("Ejecting…"),
             "saving" => i18n::mark("Saving selection…"),
             "selecting" => i18n::mark("Reading Library selection…"),
             "browsing" => i18n::mark("Loading music…"),
@@ -116,6 +117,7 @@ impl Service {
             "transferring" if status.verifying => i18n::mark("Verifying copied files…"),
             "transferring" => i18n::mark("Syncing music…"),
             "cancelling" => i18n::mark("Cancelling…"),
+            "done" if status.skipped_count > 0 => i18n::mark("Sync complete, with files left out"),
             "done" => i18n::mark("Sync complete"),
             // A stopped job is named by what stopped: only a sync was a sync, and so is the
             // interrupted one a review found.
@@ -148,7 +150,8 @@ impl Service {
         value["label"] = json!(i18n::t(label));
         value["review_note"] = json!(if status.metadata_review {i18n::t("Quick review by size")} else {String::new()});
         value["summary"] = json!(i18n::t_args(
-            if status.metadata_review {i18n::mark("{} to copy · {} to update · {} to remove · {} already present")} else {i18n::mark("{} to copy · {} to update · {} to remove · {} unchanged")},
+            if matches!(status.phase.as_str(), "done" | "ejecting") {i18n::mark("{} copied · {} updated · {} removed · {} unchanged")}
+            else if status.metadata_review {i18n::mark("{} to copy · {} to update · {} to remove · {} already present")} else {i18n::mark("{} to copy · {} to update · {} to remove · {} unchanged")},
             &[
                 &status.copies.to_string(),
                 &status.updates.to_string(),
@@ -158,17 +161,16 @@ impl Service {
         ));
         value["progress"] = json!(if status.total == 0 {
             0.0
+        } else if status.total_bytes > 0 && status.phase != "done" {
+            status.done_bytes as f64 / status.total_bytes as f64
         } else {
             status.completed as f64 / status.total as f64
         });
-        value["progress_text"] = json!(i18n::t_args(
-            "{} of {} files · {}",
-            &[
-                &status.completed.to_string(),
-                &status.total.to_string(),
-                &status.transferred
-            ]
-        ));
+        value["progress_text"] = json!(super::service::transfer_text(status));
+        value["ending"] = self.ending();
+        value["leaving_warning"] = json!(if status.most_leaves() {
+            i18n::t_args("{} of the {} songs this computer keeps there will leave the player.", &[&status.leaving.to_string(), &status.leaving_of.to_string()])
+        } else { String::new() });
         let reviewed = !status.plan.is_empty();
         value["can_sync"] = json!(reviewed && (self.change_count() > 0 || status.adopted > 0 || status.released > 0));
         value["copy_bytes_text"] = json!(super::bytes(status.copy_bytes));
@@ -184,7 +186,7 @@ impl Service {
         value.to_string()
     }
     pub fn changes_json(&self, page: usize) -> String {
-        serde_json::to_string(self.change_page(page.saturating_mul(200), 200))
+        serde_json::to_string(&self.change_page(page.saturating_mul(200), 200))
             .unwrap_or_else(|_| "[]".into())
     }
 }

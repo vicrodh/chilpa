@@ -64,6 +64,10 @@ pub mod qobject {
         #[qinvokable]
         fn change_page(self: Pin<&mut DeviceSync>, page: i32);
         #[qinvokable]
+        fn show_changes(self: Pin<&mut DeviceSync>, kind: &QString);
+        #[qinvokable]
+        fn eject(self: Pin<&mut DeviceSync>);
+        #[qinvokable]
         fn browse(self: Pin<&mut DeviceSync>, source: &QString);
         #[qinvokable]
         fn open_browser_album(self: Pin<&mut DeviceSync>, id: &QString);
@@ -365,11 +369,20 @@ impl qobject::DeviceSync {
         if self.rust().viewers == 0 {
             return;
         }
-        let maximum = self.rust().service.change_count().saturating_sub(1) / 200;
+        let maximum = self.rust().service.shown_count().saturating_sub(1) / 200;
         self.as_mut()
             .set_page((page.max(0) as usize).min(maximum) as i32);
         let rows = QString::from(&self.rust().service.changes_json(*self.page() as usize));
         self.set_page_rows(rows);
+    }
+    pub fn show_changes(mut self: Pin<&mut Self>, kind: &QString) {
+        if self.rust().viewers == 0 { return; }
+        self.as_mut().rust_mut().service.show_changes(&kind.to_string());
+        self.as_mut().set_page(0);
+        self.publish(true);
+    }
+    pub fn eject(self: Pin<&mut Self>) {
+        self.run(Service::eject);
     }
     pub fn browse(self: Pin<&mut Self>, source: &QString) {
         if self.rust().viewers == 0 {

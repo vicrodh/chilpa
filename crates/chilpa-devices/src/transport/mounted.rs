@@ -5,7 +5,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 /// I accept an explicitly selected volume/folder; discovery never chooses a destination for me.
-pub struct Mounted { root: PathBuf, anchor: File, _lease: File, storage: Option<(PathBuf, File, RelativePath)>, whole: bool }
+pub struct Mounted { root: PathBuf, anchor: File, _lease: File, storage: Option<(PathBuf, File, RelativePath)>, whole: bool, uncached: bool }
 
 impl Mounted {
     pub fn open(root: &Path) -> Result<Self> { Self::open_in(root, None) }
@@ -44,7 +44,7 @@ impl Mounted {
                 }
             }
         };
-        Ok(Self { root, anchor, _lease: lease, storage, whole: false })
+        Ok(Self { root, anchor, _lease: lease, storage, whole: false, uncached: false })
     }
     fn base(&self) -> Result<&Path> {
         if !self.whole {
@@ -93,13 +93,19 @@ impl Transport for Mounted {
         Ok(())
     }
     fn read(&mut self, path: &RelativePath, output: &mut dyn Write, cancel: &Cancellation) -> Result<()> {
-        let mut input = File::open(self.path(path)?)?;
-        let mut buffer = vec![0; BUFFER_BYTES];
+        let path = self.path(path)?;
+        let mut input = if self.uncached { native_fs::open_uncached(&path)? } else { File::open(path)? };
+        // Windows reads past its cache only into memory aligned as the card's sectors are.
+        let mut buffer = vec![0u8; BUFFER_BYTES + native_fs::ALIGNMENT];
+        let start = buffer.as_ptr().align_offset(native_fs::ALIGNMENT);
+        let buffer = &mut buffer[start..start + BUFFER_BYTES];
         loop {
             cancel.check()?;
-            let n = input.read(&mut buffer)?;
+            let n = input.read(buffer)?;
             if n == 0 { break; }
             output.write_all(&buffer[..n])?;
+            // Only the end of a file gives part of a sector, and Windows takes no read from there.
+            if cfg!(windows) && self.uncached && n % native_fs::ALIGNMENT != 0 { break; }
         }
         Ok(())
     }
@@ -144,6 +150,25 @@ impl Transport for Mounted {
         let result = use_storage(self, &prefix);
         self.whole = false;
         result.map(|()| true)
+    }
+    fn max_file_bytes(&mut self) -> Result<Option<u64>> {
+        crate::volumes::unchanged(&self.root, &self.anchor)?;
+        native_fs::max_file_bytes(&self.root)
+    }
+    fn remove_empty_dir(&mut self, path: &RelativePath) -> Result<bool> {
+        let path = self.path(path)?;
+        match std::fs::remove_dir(&path) {
+            Ok(()) => { native_fs::drop_companion(&path); native_fs::sync_parent(&path)?; Ok(true) }
+            Err(error) if matches!(error.kind(), std::io::ErrorKind::DirectoryNotEmpty | std::io::ErrorKind::NotFound) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+    /// The system answers a plain read of a fresh copy from memory. This one comes from the card.
+    fn verify(&mut self, path: &RelativePath, cancel: &Cancellation, progress: &mut (dyn FnMut(u64) + Send)) -> Result<Option<chilpa_sync::Fingerprint>> {
+        self.uncached = true;
+        let found = self.fingerprint_with_progress(path, cancel, progress);
+        self.uncached = false;
+        found
     }
     fn capacity_bytes(&mut self) -> Result<Option<u64>> {
         crate::volumes::unchanged(&self.root, &self.anchor)?;
@@ -204,6 +229,58 @@ fn list_bounded(path: &Path, max_entries: usize, max_bytes: usize) -> Result<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_goes_only_when_it_holds_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("Music/A/B")).unwrap();
+        std::fs::write(dir.path().join("Music/A/.hidden"), b"mine").unwrap();
+        let mut device = Mounted::open(dir.path()).unwrap();
+        let path = |text: &str| RelativePath::new(text).unwrap();
+        assert!(!device.remove_empty_dir(&path("Music/A")).unwrap());
+        assert!(device.remove_empty_dir(&path("Music/A/B")).unwrap());
+        assert!(!device.remove_empty_dir(&path("Music/A/B")).unwrap(), "one that is gone is no error");
+        assert!(!device.remove_empty_dir(&path("Music/A")).unwrap(), "a hidden file holds it");
+        assert_eq!(std::fs::read(dir.path().join("Music/A/.hidden")).unwrap(), b"mine");
+    }
+
+    /// Pages of `path` the system holds in memory.
+    #[cfg(target_os = "linux")]
+    fn cached_pages(path: &Path) -> usize {
+        use std::os::fd::AsRawFd;
+        let file = File::open(path).unwrap();
+        let length = file.metadata().unwrap().len() as usize;
+        // SAFETY: the mapping covers the file and `seen` has a byte for each of its pages.
+        unsafe {
+            let page = libc::sysconf(libc::_SC_PAGESIZE) as usize;
+            let map = libc::mmap(std::ptr::null_mut(), length, libc::PROT_READ, libc::MAP_SHARED, file.as_raw_fd(), 0);
+            assert_ne!(map, libc::MAP_FAILED);
+            let mut seen = vec![0u8; length.div_ceil(page)];
+            assert_eq!(libc::mincore(map, length, seen.as_mut_ptr()), 0);
+            libc::munmap(map, length);
+            seen.iter().filter(|flags| **flags & 1 == 1).count()
+        }
+    }
+
+    /// The reader finds nothing in memory when it starts, so every byte it gives is the disk's.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_verification_starts_with_the_copy_out_of_memory() {
+        // Beside the build and not in the system's temporary folder, which can itself be memory.
+        let dir = tempfile::tempdir_in(std::env::current_exe().unwrap().parent().unwrap()).unwrap();
+        let mut device = Mounted::open(dir.path()).unwrap();
+        let (name, bytes) = (RelativePath::new("a.flac").unwrap(), vec![7u8; 4 * 1024 * 1024]);
+        device.write_new(&name, &mut bytes.as_slice(), bytes.len() as u64, &Cancellation::default(), &mut |_| ()).unwrap();
+        let path = dir.path().join("a.flac");
+        assert!(cached_pages(&path) > 1000, "a fresh copy is in memory");
+        drop(native_fs::open_uncached(&path).unwrap());
+        assert_eq!(cached_pages(&path), 0);
+        let mut first = None;
+        let found = device.verify(&name, &Cancellation::default(), &mut |read| { if first.is_none() { first = Some((read, cached_pages(&path))); } }).unwrap();
+        assert_eq!(first, Some((0, 0)), "nothing was read before the first report");
+        assert_eq!(found, device.fingerprint(&name, &Cancellation::default()).unwrap());
+        assert!(!device.uncached);
+    }
 
     #[test]
     fn a_folder_over_the_entry_budget_is_refused_counting_skipped_entries() {
