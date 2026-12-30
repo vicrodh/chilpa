@@ -1,12 +1,11 @@
 //! Pages one device snapshot by view and origin, 200 rows at a time, and holds the person's
 //! removal checks. Rows are built only for the page shown.
-use super::{art::parent, Class, Item, Kind, Snapshot, Space};
+use super::{art::parent, sets::{records, Group}, Class, Item, Kind, Snapshot, Space};
 use crate::{failure, UiError};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 const PAGE: usize = 200;
-struct Group { title: String, artist: String, folder: String, items: Vec<usize> }
 enum Entry { File(usize), Album(usize), Artist(usize), Folder(String) }
 
 pub(crate) struct Inventory {
@@ -28,7 +27,7 @@ pub(crate) struct Inventory {
     checked: BTreeSet<usize>,
 }
 
-fn leaf(path: &str) -> String { path.rsplit('/').next().unwrap_or(path).to_owned() }
+pub(super) fn leaf(path: &str) -> String { path.rsplit('/').next().unwrap_or(path).to_owned() }
 fn unavailable() -> UiError { failure(chilpa_i18n::mark("This album is no longer in the current view."), "") }
 
 impl Inventory {
@@ -37,10 +36,7 @@ impl Inventory {
         for (index, item) in snapshot.items.iter().enumerate() {
             if item.kind == Kind::Media { grouped.entry((parent(&item.full), item.class)).or_default().push(index); }
         }
-        let albums: Vec<Group> = grouped.into_iter().map(|((folder, _), items)| {
-            let first = &snapshot.items[items[0]];
-            Group { title: if first.album.is_empty() { leaf(&folder) } else { first.album.clone() }, artist: first.artist.clone(), folder, items }
-        }).collect();
+        let albums = records(&snapshot.items, grouped);
         let mut artists: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for (index, album) in albums.iter().enumerate() { artists.entry(album.artist.clone()).or_default().push(index); }
         Self { items: snapshot.items, albums, artists: artists.into_iter().collect(), covers: snapshot.covers, space: snapshot.space, kind,
@@ -136,10 +132,15 @@ impl Inventory {
             match self.view { "playlists" => item.kind == Kind::Playlist, "folders" => item.full.starts_with(&prefix), _ => item.kind == Kind::Media }
         }).collect())
     }
-    /// Albums in the list whose folder the player shows without a cover.
+    /// The cover the player shows for a record: none when a disc of it has none, else its first known one.
+    fn cover(&self, album: usize) -> (&'static str, String) {
+        let known = || self.albums[album].folders.iter().filter_map(|(folder, _)| self.covers.get(folder));
+        known().find(|(cover, _)| *cover == "none").or_else(|| known().find(|(_, art)| !art.is_empty())).or_else(|| known().next())
+            .cloned().unwrap_or(("unknown", String::new()))
+    }
+    /// Albums in the list the player shows without a cover, on any of their discs.
     fn without_cover(&self, entries: &[Entry]) -> usize {
-        entries.iter().filter(|entry| matches!(entry, Entry::Album(album)
-            if self.covers.get(&self.albums[*album].folder).is_some_and(|(cover, _)| *cover == "none"))).count()
+        entries.iter().filter(|entry| matches!(entry, Entry::Album(album) if self.cover(*album).0 == "none")).count()
     }
     /// Unchecks the file a removal names by scope and path, so a removal taken back from Changes
     /// does not return the next time the checks are staged.
@@ -201,17 +202,23 @@ impl Inventory {
         let origin = if classes.len() == 1 { classes.first().copied().map_or("mixed", Class::key) } else { "mixed" };
         let instance = indices.iter().map(|index| self.items[*index].instance.as_str()).find(|name| !name.is_empty()).unwrap_or("");
         let count = |one: &str, many: &str, n: usize| chilpa_i18n::tf(one, many, n as i64, &[&n.to_string()]);
-        let joined = |parts: [String; 2]| parts.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
+        let joined = |parts: Vec<String>| parts.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
         let (id, kind, title, detail, cover, art, open, path) = match entry {
             Entry::File(index) => {
                 let item = &self.items[*index];
                 let kind = match item.kind { Kind::Media => "song", Kind::Playlist => "playlist", Kind::Cover => "picture", Kind::Other => "file" };
-                (format!("file:{index}"), kind, item.title.clone(), joined([item.artist.clone(), item.album.clone()]), "", String::new(), false, item.full.clone())
+                // Inside a record of several discs, a song says its disc and not the record again.
+                let disc = self.album.map(|album| &self.albums[album].folders).filter(|folders| folders.len() > 1)
+                    .and_then(|folders| { let folder = parent(&item.full); folders.iter().find(|(name, _)| *name == folder) })
+                    .map(|(_, disc)| chilpa_i18n::t_args("Disc {}", &[&disc.to_string()]));
+                (format!("file:{index}"), kind, item.title.clone(), joined(vec![item.artist.clone(), disc.unwrap_or_else(|| item.album.clone())]), "", String::new(), false, item.full.clone())
             }
             Entry::Album(album) => {
                 let group = &self.albums[*album];
-                let (cover, art) = self.covers.get(&group.folder).cloned().unwrap_or(("unknown", String::new()));
-                (format!("album:{album}"), "album", group.title.clone(), joined([group.artist.clone(), count("{} track", "{} tracks", group.items.len())]), cover, art, true, String::new())
+                let (cover, art) = self.cover(*album);
+                let mut parts = vec![group.artist.clone(), count("{} track", "{} tracks", group.items.len())];
+                if group.folders.len() > 1 { parts.push(count("{} disc", "{} discs", group.folders.len())); }
+                (format!("album:{album}"), "album", group.title.clone(), joined(parts), cover, art, true, String::new())
             }
             Entry::Artist(artist) => {
                 let (name, albums) = &self.artists[*artist];
@@ -363,6 +370,27 @@ mod tests {
         view.set_view("folders").unwrap();
         let folders = view.document();
         assert_eq!((folders["bytes"].as_u64(), folders["no_cover"].as_u64()), (Some(30), Some(0)), "a folder view counts every file under it");
+    }
+
+    #[test]
+    fn a_record_of_several_discs_is_one_album_and_its_songs_say_their_disc() {
+        let items = vec![item("Music/Artist/Box - Disc 2/01.flac", Class::Other, Kind::Media, "Box - Disc 2"), item("Music/Artist/Box/01.flac", Class::Other, Kind::Media, "Box"),
+            item("Music/Artist/Box/02.flac", Class::Other, Kind::Media, "Box")];
+        let covers = BTreeMap::from([("Music/Artist/Box".to_string(), ("embedded", "file:///art.jpg".to_string())), ("Music/Artist/Box - Disc 2".to_string(), ("none", String::new()))]);
+        let mut view = Inventory::new(Snapshot { items, space: Space::default(), covers }, "card");
+        let albums = view.document();
+        assert_eq!((albums["total"].as_u64(), albums["rows"][0]["title"].as_str(), albums["rows"][0]["detail"].as_str()), (Some(1), Some("Box"), Some("Artist · 3 tracks · 2 discs")));
+        assert_eq!((albums["no_cover"].as_u64(), albums["rows"][0]["cover"].as_str()), (Some(1), Some("none")), "a disc without a cover is still said");
+        let id = albums["rows"][0]["id"].as_str().unwrap().to_owned();
+        view.toggle(&id).unwrap();
+        assert_eq!(view.checked().len(), 3, "checking the record checks every disc");
+        view.open(&id).unwrap();
+        let songs: Vec<_> = view.document()["rows"].as_array().unwrap().iter().map(|row| (row["path"].as_str().unwrap().to_owned(), row["detail"].as_str().unwrap().to_owned())).collect();
+        assert_eq!(songs, [("Music/Artist/Box/01.flac".to_owned(), "Artist · Disc 1".to_owned()), ("Music/Artist/Box/02.flac".into(), "Artist · Disc 1".into()),
+            ("Music/Artist/Box - Disc 2/01.flac".into(), "Artist · Disc 2".into())]);
+        view.back();
+        view.set_view("artists").unwrap();
+        assert_eq!(view.document()["rows"][0]["detail"], "1 album");
     }
 
     #[test]

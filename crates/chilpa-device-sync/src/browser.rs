@@ -4,7 +4,7 @@ use super::{
     failure, library, UiError,
 };
 use chilpa_sync::{AssetKind, Cancellation, State, MAX_ASSETS, MAX_METADATA_BYTES};
-use std::{collections::BTreeMap, path::Path};
+use std::{collections::{BTreeMap, BTreeSet}, path::Path};
 
 mod navigation;
 pub(crate) use navigation::Bookmark;
@@ -163,7 +163,7 @@ impl Browser {
                     e,
                 )
             })?;
-        let rows = files
+        let mut rows: Vec<Track> = files
             .into_iter()
             .filter(|f| f.kind != AssetKind::Cover)
             .map(|f| Track {
@@ -181,6 +181,7 @@ impl Browser {
                 playlist: f.kind == AssetKind::Playlist,
             })
             .collect();
+        join_discs(&mut rows);
         Self::new("recorded".into(), profile.name.clone(), true, rows, cancel)
     }
     fn matches(&self, index: usize) -> bool {
@@ -199,6 +200,19 @@ impl Browser {
         self.page = page.min(self.items().len().saturating_sub(1) / PAGE);
     }
 
+}
+/// The history names each disc after the first as an album of its own; I read it back as a disc of
+/// its record, and number the first disc of the records that have others.
+fn join_discs(tracks: &mut [Track]) {
+    let mut several = BTreeSet::new();
+    for track in tracks.iter_mut().filter(|track| !track.playlist) {
+        let Some((record, disc)) = super::inventory::sets::placed(&track.album).map(|(record, disc)| (record.to_owned(), disc)) else { continue };
+        (track.album, track.disc) = (record, disc);
+        several.insert((track.artist.clone(), track.album.clone()));
+    }
+    for track in tracks.iter_mut().filter(|track| track.disc == 0 && !track.playlist) {
+        if several.contains(&(track.artist.clone(), track.album.clone())) { track.disc = 1; }
+    }
 }
 fn limit() -> UiError {
     failure(
@@ -280,6 +294,17 @@ mod tests {
         assert_ne!(rows[0]["id"], rows[1]["id"]);
         assert!(view.back());
         assert!(!view.back());
+    }
+    #[test]
+    fn the_history_shows_the_discs_of_a_record_as_one_album() {
+        let mut tracks = vec![track("Two", "Yes", "Fragile - Disc 2", 0, 0), track("One", "Yes", "Fragile", 0, 0), track("Alone", "Yes", "Relayer", 0, 0)];
+        join_discs(&mut tracks);
+        assert_eq!(tracks.iter().map(|t| (t.album.as_str(), t.disc)).collect::<Vec<_>>(), [("Fragile", 2), ("Fragile", 1), ("Relayer", 0)]);
+        let mut view = Browser::new("recorded".into(), "Player".into(), true, tracks, &Cancellation::default()).unwrap();
+        assert_eq!(view.document()["total"], 2);
+        view.open("album:0").unwrap();
+        let rows = view.document()["rows"].clone();
+        assert_eq!((rows[0]["title"].as_str(), rows[1]["detail"].as_str()), (Some("One"), Some("Yes · Disc 2")));
     }
     #[test]
     fn filtering_and_paging_are_bounded_and_reset_on_navigation() {

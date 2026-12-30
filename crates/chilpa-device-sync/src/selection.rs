@@ -148,7 +148,7 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
             };
             keys.insert(track.id,track.key.clone());
             if let Some(song) = song { songs.insert(track.key.clone(), song); }
-            let album = if track.disc>1 {format!("{} - Disc {}",track.album,track.disc)} else {track.album};
+            let album = super::inventory::sets::disc_album(track.album, track.disc);
             let first = wants.entry((track.artist.clone(), album.clone())).or_insert((u32::MAX, PathBuf::new(), None));
             if track.number < first.0 { *first = (track.number, PathBuf::from(&path), track.artwork.map(PathBuf::from)); }
             inputs.push(Input{id:track.key,source:PathBuf::from(path),artist:track.artist,album,title:track.title,track_number:track.number,position:track.position});

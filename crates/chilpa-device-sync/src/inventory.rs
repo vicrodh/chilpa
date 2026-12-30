@@ -1,6 +1,7 @@
 //! Lists what the paired storage holds by origin, within the sync budgets, for the Device view.
 //! One snapshot lives while the view is open; nothing refreshes it while nobody asks.
 pub(crate) mod art;
+pub(crate) mod sets;
 mod views;
 pub(crate) use views::Inventory;
 
