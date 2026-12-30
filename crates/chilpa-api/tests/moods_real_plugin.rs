@@ -32,7 +32,7 @@ fn until(api: &mut Chilpa, what: &str, done: impl Fn(&mut Chilpa, &Value) -> boo
 /// served once, from here.
 fn offer(bytes: Vec<u8>) {
     let mut packed = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
-    let name = packed.file_names().filter(|name| name.ends_with("manifest.json")).min_by_key(|name| name.len()).unwrap().to_string();
+    let name = packed.file_names().filter_map(Result::ok).filter(|name| name.ends_with("manifest.json")).min_by_key(|name| name.len()).unwrap().to_string();
     let mut text = String::new();
     packed.by_name(&name).unwrap().read_to_string(&mut text).unwrap();
     let manifest: Value = serde_json::from_str(&text).unwrap();
