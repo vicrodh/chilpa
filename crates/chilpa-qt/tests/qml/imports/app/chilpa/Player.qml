@@ -5,6 +5,7 @@ QtObject {
     property string origin: "fixture-origin"
     property bool live: false
     property string path: "/test.wav"
+    property bool steppedBack: false
     property int queueRev: 0
     property bool playing: true
     // The desktop asks for the window: 0 to the front, 1 quit, 2 toggle.

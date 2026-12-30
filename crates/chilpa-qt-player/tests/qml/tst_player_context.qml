@@ -48,6 +48,8 @@ TestCase {
         const title = findChild(lcd, "playerTitleInfo").parent
         const host = findChild(lcd, "trackInfoHost")
         compare(host.active, false)
+        // The words of another track slide in first.
+        tryCompare(findChild(lcd, "trackShown").parent, "turning", false)
         waitForRendering(title)
         mouseClick(title, title.width / 2, title.height / 2)
         tryCompare(host, "active", true)

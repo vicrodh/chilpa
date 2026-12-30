@@ -26,6 +26,8 @@ pub mod qobject {
         #[qproperty(QUrl, art)]
         /// The file playing; lists compare it to mark their row.
         #[qproperty(QString, path)]
+        /// What plays is the one before in the queue: the player slides back.
+        #[qproperty(bool, stepped_back)]
         #[qproperty(bool, playing)]
         #[qproperty(bool, paused)]
         /// A track asked for has not sounded yet; a pause does not end it.
@@ -184,6 +186,7 @@ pub struct PlayerRust {
     album_id: i64,
     art: QUrl,
     path: QString,
+    stepped_back: bool,
     playing: bool,
     paused: bool,
     loading: bool,
@@ -406,6 +409,10 @@ impl qobject::Player {
         self.as_mut().set_ai_generated(now.ai_generated == Some(true));
         if now.path != self.rust().shown || now.artwork_path != self.rust().shown_art || QString::from(&now.title) != self.rust().title || QString::from(&now.format) != self.rust().output_format {
             self.as_mut().read_volume();
+            if now.path != self.rust().shown {
+                let (at, len) = self.rust().queue_at;
+                self.as_mut().set_stepped_back(now.queue_len == len && now.index + 1 == at);
+            }
             self.as_mut().rust_mut().shown = now.path.clone();
             self.as_mut().rust_mut().shown_art = now.artwork_path.clone();
             self.as_mut().set_title(QString::from(&now.title));

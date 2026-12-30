@@ -23,6 +23,13 @@ QtObject {
     readonly property int base: reduced ? 0 : 150
     readonly property int panel: reduced ? 0 : 200
     readonly property int page: reduced ? 0 : 300
+    // The player going from one track to the next: the old cover and words
+    // leave to one side as the new ones come in. It starts at once and
+    // spends most of its time settling.
+    readonly property int trackTurn: reduced ? 0 : 450
+    readonly property var trackCurve: [0.25, 0.1, 0.25, 1, 1, 1]
+    // How long the old cover waits for the new one to be read. Not motion.
+    readonly property int coverWait: 400
     // A placeholder dissolving into what replaces it (QBZ's QbzSkeleton).
     readonly property int handover: reduced ? 0 : 180
     // How long a page may wait for its reveal before it is shown whole

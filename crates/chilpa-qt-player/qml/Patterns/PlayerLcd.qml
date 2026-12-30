@@ -10,6 +10,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/controls/qml/Components" as AudioParts
 import "qrc:/qt/qml/app/chilpa/qml/Components"
+import "../Components"
 
 // The player's "LCD": cover, times, title with its quality, who and from
 // what, and the progress along its lower edge, which seeks.
@@ -35,7 +36,7 @@ Rectangle {
     radius: Metrics.radiusLcd
     color: Theme.color.surfaceLcd
 
-    ArtTile {
+    TurningCover {
         id: cover
         objectName: "playerCover"
         anchors.left: parent.left
@@ -44,6 +45,7 @@ Rectangle {
         width: Metrics.lcdArt
         height: Metrics.lcdArt
         radius: Metrics.radiusArtSmall
+        back: Player.steppedBack === true
         source: lcd.visible ? Player.art : ""
         // Hovered, it grows into a 400 preview; clicked, the immersive view
         // opens on Now Playing (the owner, 2026-10-09).
@@ -82,16 +84,22 @@ Rectangle {
         color: Theme.color.textTertiary
     }
 
-    Column {
+    TurningTrack {
         id: labels
+        key: Player.path
+        back: Player.steppedBack === true
+        contextHeight: context.height
+        originSize: origin.iconSize
+        playing: ({ title: Player.title, artist: Player.artist, album: Player.album, aiGenerated: Player.aiGenerated === true, origin: Player.origin !== "",
+            glyph: indicator.visible ? indicator.glyph : "", glyphFamily: indicator.iconFamily, glyphSize: indicator.size, glyphColor: indicator.color })
         // The seek hit area overlaps the lower text edge; links keep priority.
         z: 1
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
         anchors.left: elapsed.visible ? elapsed.right : cover.right
         anchors.leftMargin: Metrics.gap12
         anchors.right: remaining.visible ? remaining.left : parent.right
         anchors.rightMargin: Metrics.gap12
-        spacing: Metrics.gap2
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
