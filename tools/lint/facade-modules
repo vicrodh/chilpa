@@ -27,9 +27,9 @@ ALLOWED = Path(__file__).resolve().parent / "facade-modules.txt"
 # The modules' own files at the root of the crate, not modules of a feature.
 ROOT_FILES = {"lib"}
 
-# The facade's size on 2026-12-30, when the visualizer left, with the room
+# The facade's size on 2026-12-30, when the stream relay left, with the room
 # the lock had before.
-MAX_LOC_FACADE_RUST = 149_550
+MAX_LOC_FACADE_RUST = 148_150
 
 
 def module_of(name):

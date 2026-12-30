@@ -41,6 +41,8 @@ chilpa-app-updates.workspace = true
 chilpa-graphics-boot.workspace = true
 # What the visualizers draw of the audio.
 chilpa-visualizer.workspace = true
+# A process plugin's own stream, read for the engine through its channel.
+chilpa-stream-relay.workspace = true
 chilpa-plugin-catalogs.workspace = true
 chilpa-plugin-center.workspace = true
 chilpa-revisions.workspace = true

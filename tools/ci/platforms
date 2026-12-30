@@ -39,6 +39,7 @@ ENGINE = [
     "chilpa-app-updates",
     "chilpa-graphics-boot",
     "chilpa-visualizer",
+    "chilpa-stream-relay",
     "chilpa-plugin-catalogs",
     "chilpa-backdrops",
     "chilpa-portraits",

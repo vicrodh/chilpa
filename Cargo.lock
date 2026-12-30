@@ -608,6 +608,7 @@ dependencies = [
  "chilpa-smart-lists",
  "chilpa-sonic",
  "chilpa-stream",
+ "chilpa-stream-relay",
  "chilpa-sync",
  "chilpa-tag-ideas",
  "chilpa-tags",
@@ -1921,6 +1922,19 @@ dependencies = [
  "serde_json",
  "symphonia",
  "ureq",
+ "url",
+]
+
+[[package]]
+name = "chilpa-stream-relay"
+version = "0.1.6"
+dependencies = [
+ "base64 0.22.1",
+ "chilpa-i18n",
+ "chilpa-plugin",
+ "chilpa-stream",
+ "rand 0.10.3",
+ "serde_json",
  "url",
 ]
 
