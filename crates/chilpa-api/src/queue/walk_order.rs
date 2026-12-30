@@ -237,6 +237,7 @@ mod tests {
     #[test]
     fn an_order_is_refused_without_a_player_as_it_was() {
         let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+        api.listen = Default::default();
         api.swap_rows(rows(&["a", "b"]));
         assert!(!api.set_walk_order(vec![1, 0], 2));
         assert!(kept(&api).is_empty());
