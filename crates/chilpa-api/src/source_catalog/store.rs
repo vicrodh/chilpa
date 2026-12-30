@@ -41,6 +41,9 @@ pub(crate) struct Format {
     pub rate: Option<u32>,
     #[serde(default)]
     pub advertised_hires: bool,
+    /// The bitrate of a lossy one, as the stream that was resolved stated it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kbps: Option<u32>,
 }
 
 impl Format {
@@ -64,11 +67,11 @@ impl Format {
             _ => "",
         };
         let rate = q.sample_rate_hz.filter(|r| *r > 0);
-        (!codec.is_empty() || bits.is_some() || rate.is_some()).then(|| Format { codec: codec.into(), bits, rate, advertised_hires: false })
+        (!codec.is_empty() || bits.is_some() || rate.is_some()).then(|| Format { codec: codec.into(), bits, rate, ..Default::default() })
     }
 
     pub fn quality(&self) -> crate::quality::Quality {
-        let mut quality = crate::quality::Quality::of_codec(&self.codec, self.bits, self.rate);
+        let mut quality = crate::quality::Quality::of_codec(&self.codec, self.bits, self.rate).with_kbps(self.kbps);
         if self.advertised_hires && self.bits.is_none() && self.rate.is_none() && quality.tier == crate::quality::Tier::Lossless {
             quality.tier = crate::quality::Tier::HiRes;
             quality.format = format!("{} Hi-Res", quality.format);

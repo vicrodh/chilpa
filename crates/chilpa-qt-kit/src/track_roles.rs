@@ -72,6 +72,7 @@ pub fn track(track: &chilpa_api::TrackRow, role: i32, number: i32, position: &st
             let short = track.quality.short();
             let detail = short.strip_prefix(&track.quality.format).unwrap_or(&short).trim();
             if track.quality.tier.rank() == 4 { text(&short) }
+            else if let Some(kbps) = track.quality.kbps { text(&format!("{kbps} kbps")) }
             else if !detail.is_empty() { text(detail) }
             else { text(&app::t(match track.quality.tier.rank() { 1 => "Lossy", 2 => "Lossless", 3 => "Hi-Res", _ => "Unknown" })) }
         },

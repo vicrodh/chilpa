@@ -122,6 +122,25 @@ fn a_scan_reads_the_tags_and_builds_the_album() {
 }
 
 #[test]
+fn a_lossy_file_keeps_its_bitrate_and_a_lossless_one_has_none() {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, args) in [("a.mp3", &["-b:a", "128k"][..]), ("b.flac", &[][..])] {
+        let made = std::process::Command::new("ffmpeg").args(["-v", "error", "-f", "lavfi", "-i", "anoisesrc=d=2:r=44100"])
+            .args(args).arg(dir.path().join(name)).status();
+        if !made.is_ok_and(|status| status.success()) {
+            eprintln!("no ffmpeg: skipped");
+            return;
+        }
+    }
+    let lib = Library::in_memory().unwrap();
+    scan_root(&lib, dir.path()).unwrap();
+    let path = |name: &str| dir.path().join(name).display().to_string();
+    let rows = lib.tracks_by_paths(&[path("a.mp3"), path("b.flac")]).unwrap();
+    let kbps: Vec<_> = rows.into_iter().map(|row| row.unwrap().bitrate_kbps).collect();
+    assert_eq!(kbps, [Some(128), None]);
+}
+
+#[test]
 fn a_second_scan_does_not_reread_what_did_not_change() {
     let Some(dir) = album("incremental", 4) else {
         eprintln!("no ffmpeg: skipped");

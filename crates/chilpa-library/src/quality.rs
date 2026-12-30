@@ -36,6 +36,8 @@ pub struct Quality {
     /// The bits that carry the signal. `None` on a lossy file.
     pub bits: Option<u8>,
     pub rate_hz: Option<u32>,
+    /// The bitrate of a lossy file, when it is known. `None` on the rest.
+    pub kbps: Option<u32>,
     pub tier: Tier,
 }
 
@@ -81,8 +83,23 @@ impl Quality {
             format: if dsd { "DSD".to_string() } else { format.to_string() },
             bits: if lossy || dsd { None } else { bits },
             rate_hz,
+            kbps: None,
             tier,
         }
+    }
+
+    /// The same with its bitrate, which only a lossy file is told by.
+    pub fn with_kbps(mut self, kbps: Option<u32>) -> Quality {
+        self.kbps = kbps.filter(|kbps| *kbps > 0 && self.tier == Tier::Lossy);
+        self
+    }
+
+    /// What plays, with the bitrate stated for its track. Only when both name
+    /// one format: a server that converts, or a receiver that is sent
+    /// something else, plays another bitrate.
+    pub fn with_bitrate_of(self, stated: Option<&Quality>) -> Quality {
+        let kbps = stated.filter(|stated| stated.format == self.format).and_then(|stated| stated.kbps);
+        self.with_kbps(kbps)
     }
 
     /// A track's quality from what the library knows of it. A server's track
@@ -175,14 +192,14 @@ impl Quality {
         Self::of_file(&format!("track.{ext}"), bits, rate_hz)
     }
 
-    /// For a list column: "FLAC 24/96", "DSD64", "MP3".
+    /// For a list column: "FLAC 24/96", "DSD64", "MP3 320", "MP3".
     pub fn short(&self) -> String {
         if self.tier == Tier::Dsd {
             return self.dsd_name();
         }
         match (self.bits, self.rate_hz) {
             (Some(bits), Some(rate)) => format!("{} {bits}/{}", self.format, khz(rate)),
-            _ => self.format.clone(),
+            _ => self.kbps.map_or_else(|| self.format.clone(), |kbps| format!("{} {kbps}", self.format)),
         }
     }
 
@@ -202,6 +219,10 @@ impl Quality {
     pub fn long(&self) -> String {
         if self.tier == Tier::Dsd {
             return self.dsd_name();
+        }
+        if let Some(kbps) = self.kbps {
+            let rate = self.rate_hz.map(|rate| format!(" · {} kHz", khz(rate))).unwrap_or_default();
+            return format!("{} · {kbps} kbps{rate}", self.format);
         }
         match (self.bits, self.rate_hz) {
             (Some(bits), Some(rate)) => format!("{} · {bits}-bit / {} kHz", self.format, khz(rate)),
@@ -292,6 +313,18 @@ mod tests {
         let q = Quality::of_file("a.mp3", Some(32), Some(44_100));
         assert_eq!((q.tier, q.bits), (Tier::Lossy, None));
         assert_eq!(q.short(), "MP3");
+    }
+
+    #[test]
+    fn a_lossy_file_says_its_bitrate_and_a_lossless_one_does_not() {
+        let q = Quality::of_codec("aac", None, Some(44_100)).with_kbps(Some(96));
+        assert_eq!((q.short(), q.long()), ("AAC 96".into(), "AAC · 96 kbps · 44.1 kHz".into()));
+        assert_eq!(Quality::of_file("a.mp3", None, Some(44_100)).with_kbps(Some(0)).short(), "MP3");
+        let flac = Quality::of_file("a.flac", Some(16), Some(44_100));
+        assert_eq!(flac.clone().with_kbps(Some(900)), flac);
+        let mp3 = Quality::of_codec("mp3", None, None).with_kbps(Some(320));
+        assert_eq!(Quality::of_codec("mp3", None, None).with_bitrate_of(Some(&mp3)).kbps, Some(320));
+        assert_eq!(Quality::of_codec("opus", None, None).with_bitrate_of(Some(&mp3)).kbps, None, "converted on the way");
     }
 
     #[test]

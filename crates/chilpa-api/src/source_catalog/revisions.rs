@@ -196,7 +196,7 @@ mod tests {
         };
         let a = catalog.entity_revision(first);
         let b = catalog.entity_revision(second);
-        catalog.lock().store.tracks.get_mut(&track).unwrap().format = Some(super::super::store::Format { codec:"flac".into(), bits:Some(24), rate:Some(96000), advertised_hires:false });
+        catalog.lock().store.tracks.get_mut(&track).unwrap().format = Some(super::super::store::Format { codec:"flac".into(), bits:Some(24), rate:Some(96000), advertised_hires:false, kbps:None });
         let a_changed = catalog.entity_revision(first);
         let b_changed = catalog.entity_revision(second);
         assert_ne!(a.0, a_changed.0);

@@ -314,7 +314,7 @@ impl Chilpa {
             None => requested_rate,
         };
         let codec = self.remote_codec(&self.now.path.clone()).or_else(|| chilpa_core::cue_tracks::audio_codec(std::path::Path::new(&self.now.path)));
-        self.now.quality = Quality::of_track(&self.now.path, codec.as_deref(), bits, Some(rate));
+        self.now.quality = self.with_bitrate(&self.now.path.clone(), Quality::of_track(&self.now.path, codec.as_deref(), bits, Some(rate)));
         self.load_lyrics(path, lyrics_service::length_ms(total_frames, opened.sample_rate_hz));
         self.load_analysis(path);
         // The player counts over what it was given; the view

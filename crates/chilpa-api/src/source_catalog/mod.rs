@@ -1100,12 +1100,16 @@ impl Catalog {
         let Some(track) = inner.store.track_by_path(path) else { return };
         let id = track.id;
         let codec = crate::Quality::source_codec(codec, || inner.streams.codec(path).or_else(|| inner.store.declared_codec(track))).unwrap_or_default();
+        let kbps = inner.streams.kbps(path);
         let Some(track) = inner.store.tracks.get_mut(&id) else { return };
         let format = track.format.get_or_insert_with(store::Format::default);
-        if format.bits == bits && format.rate == Some(rate) && format.codec == codec {
+        // Another codec is another stream: the bitrate of the last one goes.
+        let kbps = kbps.or(format.kbps.filter(|_| format.codec == codec));
+        if format.bits == bits && format.rate == Some(rate) && format.codec == codec && format.kbps == kbps {
             return;
         }
         format.codec = codec;
+        format.kbps = kbps;
         format.bits = bits;
         format.advertised_hires = false;
         format.rate = Some(rate).filter(|r| *r > 0);

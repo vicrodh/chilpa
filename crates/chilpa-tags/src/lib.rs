@@ -232,6 +232,12 @@ fn open(path: &Path) -> Result<Opened, TagError> {
 
 /// Reads a file's tags and properties.
 pub fn read(path: &Path) -> Result<FileInfo, TagError> {
+    read_with_bitrate(path).map(|(info, _)| info)
+}
+
+/// The same with the average bitrate of its audio in kbps, for a file whose
+/// format keeps no bit depth: a lossy one.
+pub fn read_with_bitrate(path: &Path) -> Result<(FileInfo, Option<u32>), TagError> {
     let opened = if dsf::is_dsf(path) {
         let base = dsf::open(path)?;
         native::OpenedOnce {
@@ -241,6 +247,7 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
             sample_rate_hz: base.sample_rate_hz,
             bit_depth: base.bit_depth,
             channels: base.channels,
+            bitrate_kbps: None,
         }
     } else if dff::is_dff(path) {
         let base = dff::open(path)?;
@@ -251,10 +258,12 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
             sample_rate_hz: base.sample_rate_hz,
             bit_depth: base.bit_depth,
             channels: base.channels,
+            bitrate_kbps: None,
         }
     } else {
         native::read_once(path, true, true)?
     };
+    let bitrate = opened.bitrate_kbps.filter(|kbps| *kbps > 0 && opened.bit_depth.is_none());
     let mut info = FileInfo {
         tags: Tags::default(),
         duration: opened.duration,
@@ -264,7 +273,7 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
     };
 
     let Some(tag) = opened.tag.as_ref() else {
-        return Ok(info);
+        return Ok((info, bitrate));
     };
 
     let explicit = if tag.tag_type() == lofty::tag::TagType::VorbisComments {
@@ -273,7 +282,7 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
         tag.get_string(ItemKey::ParentalAdvisory).and_then(advisory)
     };
     info.tags = tags_of_with_extras(tag, explicit, &opened.extras);
-    Ok(info)
+    Ok((info, bitrate))
 }
 
 /// Only what a file's tag says, read without its audio properties or its

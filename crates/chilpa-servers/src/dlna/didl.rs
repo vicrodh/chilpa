@@ -305,6 +305,7 @@ fn track(
         bits: original.bits,
         rate: original.rate,
         channels: original.channels,
+        kbps: original.kbps,
         isrc: None,
         recording_mbid: None,
         revision: None,
@@ -426,6 +427,7 @@ struct Original {
     rate: Option<u32>,
     bits: Option<u8>,
     channels: Option<u16>,
+    kbps: Option<u32>,
     size: Option<u64>,
 }
 
@@ -464,6 +466,8 @@ fn original(server: &Server, res: roxmltree::Node<'_, '_>) -> Option<Original> {
         rate: attribute("sampleFrequency").and_then(|n| u32::try_from(n).ok()),
         bits: attribute("bitsPerSample").and_then(|n| u8::try_from(n).ok()),
         channels: attribute("nrAudioChannels").and_then(|n| u16::try_from(n).ok()),
+        // UPnP states it in bytes per second.
+        kbps: attribute("bitrate").and_then(|n| u32::try_from(n.saturating_mul(8) / 1000).ok()),
         size: attribute("size"),
     })
 }

@@ -396,7 +396,7 @@ impl Chilpa {
         let known = self.library().and_then(|library| library.tracks_by_paths(&[path.to_string()]).ok()).and_then(|mut rows| rows.pop().flatten());
         let stored = |quality, duration_ms| Technical { quality, duration_ms, ..Default::default() };
         if let Some(row) = known {
-            let quality = crate::Quality::of_track(path, row.codec.as_deref(), row.bit_depth, row.sample_rate_hz);
+            let quality = crate::Quality::of_track(path, row.codec.as_deref(), row.bit_depth, row.sample_rate_hz).with_kbps(row.bitrate_kbps);
             return Subject { path: path.into(), title: row.title, artist: row.artist, album: row.album, duration_ms: row.duration_ms,
                 album_id: row.album_id.unwrap_or(0), stored: stored(quality, row.duration_ms) };
         }

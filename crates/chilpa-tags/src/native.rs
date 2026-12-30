@@ -305,22 +305,24 @@ pub(crate) struct OpenedOnce {
     pub sample_rate_hz: Option<u32>,
     pub bit_depth: Option<u8>,
     pub channels: Option<u8>,
+    pub bitrate_kbps: Option<u32>,
 }
 
 fn finish_tagged(mut file: TaggedFile, extras: Extras) -> OpenedOnce {
     let properties = file.properties();
-    let (duration, sample_rate_hz, bit_depth, channels) = (
+    let (duration, sample_rate_hz, bit_depth, channels, bitrate_kbps) = (
         properties.duration(),
         properties.sample_rate(),
         properties.bit_depth(),
         properties.channels(),
+        properties.audio_bitrate(),
     );
     let primary = file.primary_tag_type();
     let tag = file.remove(primary).or_else(|| {
         let first = file.first_tag()?.tag_type();
         file.remove(first)
     });
-    OpenedOnce { tag, extras, duration, sample_rate_hz, bit_depth, channels }
+    OpenedOnce { tag, extras, duration, sample_rate_hz, bit_depth, channels, bitrate_kbps }
 }
 
 fn read_concrete<R: std::io::Read + std::io::Seek>(

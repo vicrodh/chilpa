@@ -305,6 +305,7 @@ fn track(item: &Value) -> Option<Track> {
         bits: audio.as_ref().and_then(|a| number(a, "BitDepth")).map(|b| b as u8),
         rate: audio.as_ref().and_then(|a| number(a, "SampleRate")).map(|r| r as u32),
         channels: audio.as_ref().and_then(|a| number(a, "Channels")).map(|c| c as u16),
+        kbps: audio.as_ref().and_then(|a| number(a, "BitRate")).map(|b| (b / 1000) as u32),
         isrc: provider("ISRC"),
         recording_mbid: provider("MusicBrainzRecording").or_else(|| provider("MusicBrainzTrack")),
         revision: string(item, "Etag"),

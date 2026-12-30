@@ -748,6 +748,18 @@ impl Chilpa {
         crate::Quality::source_codec(found, || self.declared_codec(path))
     }
 
+    /// A quality with the bitrate the track's source or file states
+    /// (`Quality::with_bitrate_of`).
+    pub(crate) fn with_bitrate(&mut self, path: &str, quality: crate::Quality) -> crate::Quality {
+        let stated = if crate::source_opener::of_plugin(path).is_some() {
+            self.catalog.declared_format(path).map(|format| format.quality())
+        } else {
+            self.library().and_then(|library| library.tracks_by_paths(&[path.to_string()]).ok())
+                .and_then(|mut rows| rows.pop().flatten()).map(|track| crate::browse::row_of(track).quality)
+        };
+        quality.with_bitrate_of(stated.as_ref())
+    }
+
     /// The codec a track's source declared: a plugin's catalog for its own
     /// tracks, the library for a server's. The library keeps no plugin's.
     fn declared_codec(&mut self, path: &str) -> Option<String> {

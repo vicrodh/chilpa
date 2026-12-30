@@ -361,6 +361,7 @@ fn track(meta: &Value) -> Option<Track> {
         bits: audio.as_ref().and_then(|s| number(s, "bitDepth")).map(|b| b as u8),
         rate: audio.as_ref().and_then(|s| number(s, "samplingRate")).map(|r| r as u32),
         channels: audio.as_ref().and_then(|s| number(s, "channels")).or_else(|| number(&media, "audioChannels")).map(|c| c as u16),
+        kbps: audio.as_ref().and_then(|s| number(s, "bitrate")).or_else(|| number(&media, "bitrate")).map(|b| b as u32),
         isrc: None,
         recording_mbid: mbid,
         revision: string(&part, "key"),

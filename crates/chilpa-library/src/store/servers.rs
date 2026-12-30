@@ -104,6 +104,8 @@ pub struct ServerTrack {
     pub credits: ServerCredits,
     /// Its parental advisory: explicit, clean, or nothing said.
     pub explicit: Option<bool>,
+    /// Its bitrate, for a lossy one.
+    pub bitrate_kbps: Option<u32>,
 }
 
 /// Who a server credits a track to besides its artists, and the work the
@@ -371,9 +373,9 @@ impl Library {
                     duration_ms, sample_rate_hz, bit_depth, channels, codec, isrc, recording_mbid,
                     present, reachable, added_at, album_credit, album_title, disc_total,
                     release_year, sync_generation, revision,
-                    replaygain_track, replaygain_track_peak, replaygain_album, replaygain_album_peak, explicit, loudness_read)
+                    replaygain_track, replaygain_track_peak, replaygain_album, replaygain_album_peak, explicit, bitrate_kbps, loudness_read)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
-                         1, 1, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?27, 1)
+                         1, 1, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?27, ?28, 1)
                  ON CONFLICT(source_id, external_id) DO UPDATE SET
                    title = excluded.title, artist = excluded.artist, album_id = excluded.album_id,
                    track_number = excluded.track_number, disc_number = excluded.disc_number,
@@ -389,7 +391,7 @@ impl Library {
                    replaygain_track_peak = excluded.replaygain_track_peak,
                    replaygain_album = excluded.replaygain_album,
                    replaygain_album_peak = excluded.replaygain_album_peak,
-                   explicit = excluded.explicit,
+                   explicit = excluded.explicit, bitrate_kbps = excluded.bitrate_kbps,
                    loudness_read = 1",
                 params![
                     source_id,
@@ -419,6 +421,7 @@ impl Library {
                     track.loudness.album_peak,
                     track.added_at.filter(|at| *at > 0),
                     track.explicit,
+                    track.bitrate_kbps,
                 ],
             )?;
             let track_id: i64 = tx.query_row(

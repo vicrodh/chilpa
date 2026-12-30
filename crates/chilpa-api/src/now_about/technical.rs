@@ -19,7 +19,8 @@ impl Technical {
     /// is not taken.
     pub(super) fn read_file(&mut self, path: &str, file: &chilpa_tags::FileInfo) {
         let quality = Quality::of_file(path, file.bit_depth, file.sample_rate_hz);
-        if !quality.format.is_empty() || quality.rate_hz.is_some() { self.quality = quality; }
+        let kbps = self.quality.kbps;
+        if !quality.format.is_empty() || quality.rate_hz.is_some() { self.quality = quality.with_kbps(kbps); }
         if file.channels.is_some_and(|channels| channels > 0) { self.channels = file.channels; }
         let duration = u64::try_from(file.duration.as_millis()).unwrap_or(u64::MAX);
         if duration > 0 { self.duration_ms = duration; }
@@ -35,6 +36,7 @@ impl Technical {
         let mut facts = Vec::new();
         if !format.is_empty() { facts.push((i18n::mark("Format"), format)); }
         if let Some(bits) = quality.bits { facts.push((i18n::mark("Bit depth"), bits.to_string())); }
+        if let Some(kbps) = quality.kbps { facts.push((i18n::mark("Bitrate"), format!("{kbps} kbps"))); }
         if let Some(rate) = quality.rate_hz.filter(|rate| *rate > 0) { facts.push((i18n::mark("Sample rate"), rate_text(rate))); }
         if let Some(channels) = self.channels.filter(|channels| *channels > 0) { facts.push((i18n::mark("Channels"), channels.to_string())); }
         if self.duration_ms > 0 { facts.push((i18n::mark("Duration"), crate::format::clock(self.duration_ms))); }

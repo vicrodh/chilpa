@@ -7,24 +7,30 @@ use std::collections::VecDeque;
 /// playing and read ahead, with room to spare.
 const STREAMS: usize = 32;
 
-/// The codec each stream resolved last was decoded from, by queue entry. A
+/// What each stream resolved last was decoded from, by queue entry: its
+/// codec, and its bitrate when the plugin states one. A
 /// source plays one track in more than one quality, so what it said of the
 /// track, or what an earlier play measured, may not be what this one is.
 #[derive(Default)]
-pub(super) struct Streams(VecDeque<(String, String)>);
+pub(super) struct Streams(VecDeque<(String, String, Option<u32>)>);
 
 impl Streams {
     pub(super) fn codec(&self, path: &str) -> Option<String> {
-        self.0.iter().find(|(kept, _)| kept == path).map(|(_, codec)| codec.clone())
+        self.0.iter().find(|(kept, ..)| kept == path).map(|(_, codec, _)| codec.clone()).filter(|codec| !codec.is_empty())
     }
 
-    fn keep(&mut self, path: &str, codec: Option<&str>) {
-        self.0.retain(|(kept, _)| kept != path);
-        let Some(codec) = codec.filter(|codec| !codec.is_empty()) else { return };
+    pub(super) fn kbps(&self, path: &str) -> Option<u32> {
+        self.0.iter().find(|(kept, ..)| kept == path).and_then(|(.., kbps)| *kbps)
+    }
+
+    fn keep(&mut self, path: &str, codec: Option<&str>, kbps: Option<u32>) {
+        self.0.retain(|(kept, ..)| kept != path);
+        let codec = codec.unwrap_or_default();
+        if codec.is_empty() && kbps.is_none() { return; }
         if self.0.len() >= STREAMS {
             self.0.pop_front();
         }
-        self.0.push_back((path.to_string(), codec.to_ascii_lowercase()));
+        self.0.push_back((path.to_string(), codec.to_ascii_lowercase(), kbps));
     }
 }
 
@@ -54,7 +60,7 @@ impl Store {
         let measured = Some(own.codec.as_str()).filter(|codec| !codec.is_empty());
         let codec = crate::Quality::source_codec(measured, || Some(record.codec.clone())).unwrap_or_default();
         let resolution = if own.rate.is_none() && crate::Quality::resolution_fits(Some(codec.as_str()), Some(record.codec.as_str())) { record } else { own };
-        Some(Cow::Owned(Format { codec, bits: resolution.bits, rate: resolution.rate, advertised_hires: resolution.advertised_hires }))
+        Some(Cow::Owned(Format { codec, bits: resolution.bits, rate: resolution.rate, advertised_hires: resolution.advertised_hires, kbps: own.kbps }))
     }
 
     /// The codec the source declared for a track, its own or its record's.
@@ -84,10 +90,11 @@ impl super::Catalog {
     }
 
     /// What a plugin said, as it resolved that queue entry, that the audio
-    /// it hands over was decoded from (`format.source_codec`). Nothing said
-    /// leaves the track to its listing.
-    pub(crate) fn stream_codec(&self, path: &str, codec: Option<&str>) {
-        self.lock().streams.keep(path, codec);
+    /// it hands over was decoded from (`format.source_codec`), and its
+    /// bitrate (`format.bitrate_kbps`). Nothing said leaves the track to its
+    /// listing.
+    pub(crate) fn stream_codec(&self, path: &str, codec: Option<&str>, kbps: Option<u32>) {
+        self.lock().streams.keep(path, codec, kbps);
     }
 
     /// The codec a source declared for the track of that queue entry, of the
@@ -271,5 +278,21 @@ mod tests {
         assert_eq!(after.1,before.1);
         assert_eq!(catalog.entity_revision(playlist),after);
         assert!(catalog.lock().store.tracks.get(&unknown).unwrap().format.is_none());
+    }
+
+    #[test]
+    fn a_stream_that_states_its_bitrate_gives_it_to_the_row_until_another_is_played() {
+        let (catalog, _, track, _) = fixture();
+        let path = catalog.lock().store.tracks[&track].path.clone();
+        let shown = || catalog.declared_format(&path).unwrap().quality().short();
+        catalog.stream_codec(&path, Some("aac"), Some(96));
+        catalog.measured(&path, Some("aac"), None, 44_100);
+        assert_eq!(shown(), "AAC 96");
+        catalog.stream_codec(&path, None, None);
+        catalog.measured(&path, Some("aac"), None, 44_100);
+        assert_eq!(shown(), "AAC 96", "a stream that says nothing leaves what is known");
+        catalog.stream_codec(&path, Some("flac"), Some(900));
+        catalog.measured(&path, Some("flac"), Some(16), 44_100);
+        assert_eq!(shown(), "FLAC 16/44.1");
     }
 }

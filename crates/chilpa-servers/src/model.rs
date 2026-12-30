@@ -373,6 +373,8 @@ pub struct Track {
     pub credits: Credits,
     /// Its parental advisory: explicit, clean, or nothing said.
     pub explicit: Option<bool>,
+    /// The bitrate the server states, in kbps, whatever the codec.
+    pub kbps: Option<u32>,
 }
 
 /// Who a server credits a track to besides its artists, and the work the
@@ -392,8 +394,8 @@ pub struct Credits {
 
 impl Track {
     /// The track as a DLNA revision reads it: what it printed before it
-    /// carried a loudness or an advisory, which DLNA never gives, and its
-    /// folders when it has any. Every revision written then stays the same,
+    /// carried a loudness, an advisory or a bitrate, and its folders when it
+    /// has any. Every revision written then stays the same,
     /// and so do the offline copies checked against it.
     pub(crate) fn described(&self) -> String {
         let bare = Track {
@@ -401,10 +403,11 @@ impl Track {
             folder: Vec::new(),
             credits: Credits::default(),
             explicit: None,
+            kbps: None,
             ..self.clone()
         };
         let whole = format!("{bare:?}");
-        let tail = format!(", gain: {:?}, folder: [], credits: {:?}, explicit: None }}", ReplayGain::default(), Credits::default());
+        let tail = format!(", gain: {:?}, folder: [], credits: {:?}, explicit: None, kbps: None }}", ReplayGain::default(), Credits::default());
         let Some(before) = whole.strip_suffix(&tail) else { return whole };
         if self.folder.is_empty() {
             format!("{before} }}")

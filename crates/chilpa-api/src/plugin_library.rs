@@ -81,6 +81,7 @@ fn collect(id: &str, at: &str, mut request: impl FnMut(&str, Value) -> Result<Ve
                 return Err("This collection exceeds the import limit. Choose a smaller collection.".into());
             }
             tracks.push(chilpa_library::ServerTrack {
+                bitrate_kbps: None,
                 external_id: source_opener::entry_of(id, &entry.id),
                 title: if display.title.is_empty() { entry.title } else { display.title.clone() },
                 artist: field("artist"), artists: Vec::new(), album, album_artist: field("artist"), album_key: String::new(),

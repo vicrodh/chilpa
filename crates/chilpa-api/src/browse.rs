@@ -120,7 +120,7 @@ pub struct GroupHeader {
 
 pub(crate) fn row_of(t: chilpa_library::BrowseTrack) -> TrackRow {
     TrackRow {
-        quality: Quality::of_track(&t.external_id, t.codec.as_deref(), t.bit_depth, t.sample_rate_hz),
+        quality: Quality::of_track(&t.external_id, t.codec.as_deref(), t.bit_depth, t.sample_rate_hz).with_kbps(t.bitrate_kbps),
         bit_depth: t.bit_depth,
         available: t.available,
         ai_generated: None,
@@ -1323,7 +1323,7 @@ mod tests {
         let track = |number: u16, position: Option<&str>| chilpa_library::BrowseTrack {
             id: 1, external_id: "/m/a.dff".into(), title: "Dopamine".into(), artist: "Artist".into(), album: "Fused".into(),
             album_id: Some(1), disc_number: None, track_number: Some(number), position: position.map(String::from), duration_ms: 1000,
-            sample_rate_hz: None, bit_depth: None, plays: 0, artwork_path: None, available: true, codec: None, composers: String::new(),
+            sample_rate_hz: None, bit_depth: None, bitrate_kbps: None, plays: 0, artwork_path: None, available: true, codec: None, composers: String::new(),
             disc_subtitle: None, work: None, section: None, root_work_id: None, explicit: None,
         };
         let sided = row_of(track(403, Some("D3")));

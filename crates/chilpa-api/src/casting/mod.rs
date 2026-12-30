@@ -337,7 +337,8 @@ impl Chilpa {
         let named = crate::Quality::source_codec(sent.flatten(), || codec.clone());
         let fits = !chilpa_models::RemoteEntry::is_remote(&path) || crate::Quality::resolution_fits(named.as_deref(), codec.as_deref());
         let (bits, rate) = if fits { (bits, rate) } else { (None, None) };
-        self.now.quality = crate::Quality::of_track(&path, named.as_deref(), self.now.quality.bits.or(bits), self.now.quality.rate_hz.or(rate));
+        let quality = crate::Quality::of_track(&path, named.as_deref(), self.now.quality.bits.or(bits), self.now.quality.rate_hz.or(rate));
+        self.now.quality = self.with_bitrate(&path, quality);
     }
 }
 

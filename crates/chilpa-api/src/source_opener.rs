@@ -239,7 +239,13 @@ impl Openers {
         // or through its channel alone (`stream:`), goes through the relay,
         // or fails now instead of at a timeout.
         let url = crate::stream_relay::playable(natives, plugin, url)?;
-        self.catalog.stream_codec(&entry_of(plugin, reference), answer.pointer("/format/source_codec").and_then(serde_json::Value::as_str));
+        let codec = answer.pointer("/format/source_codec").and_then(serde_json::Value::as_str);
+        let kbps = answer.pointer("/format/bitrate_kbps").and_then(serde_json::Value::as_u64).and_then(|kbps| u32::try_from(kbps).ok()).filter(|kbps| *kbps > 0);
+        let known = |codec: Option<&str>| codec.map(|codec| crate::Quality::of_codec(&codec.to_ascii_lowercase(), None, None).format).filter(|name| !name.is_empty());
+        eprintln!("native-stream: plugin={plugin} purpose={purpose} codec={} kbps={}",
+            known(codec).or_else(|| known(answer.pointer("/format/codec").and_then(serde_json::Value::as_str))).as_deref().unwrap_or("unsaid"),
+            kbps.map_or_else(|| "unsaid".to_string(), |kbps| kbps.to_string()));
+        self.catalog.stream_codec(&entry_of(plugin, reference), codec, kbps);
         Ok(Located {
             normalization: answer["normalization"]["gain_db"].as_f64().map(|gain| chilpa_core::remote::Normalization::track(
                 chilpa_core::loudness::Loudness::from_replaygain(gain as f32, answer["normalization"]["peak"].as_f64().map(|p| p as f32)),

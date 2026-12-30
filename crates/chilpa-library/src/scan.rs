@@ -191,7 +191,7 @@ pub fn reconcile_metadata_file(lib: &Library, id: i64, expected: &str, path: &Pa
          FROM tracks t JOIN sources s ON s.id=t.source_id WHERE t.id=?1 AND s.provider='local'"), [id],
         |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?))).map_err(|error| error.to_string())?;
     if external != expected { return Err(chilpa_i18n::t("The library entry changed while metadata was being edited.")); }
-    let mut info = chilpa_tags::read(path).map_err(|error| error.to_string())?;
+    let (mut info, bitrate) = chilpa_tags::read_with_bitrate(path).map_err(|error| error.to_string())?;
     let home = Home::of(&path.to_string_lossy(),None);
     let sidecar = crate::sidecar::load(&home,&path.to_string_lossy()).map_err(|error| error.to_string())?;
     let presentation = sidecar.as_ref().and_then(|sidecar| chilpa_tags::edit::snapshot(path).ok().and_then(|snapshot|
@@ -204,6 +204,7 @@ pub fn reconcile_metadata_file(lib: &Library, id: i64, expected: &str, path: &Pa
     let before = lib.naming_of(id).map_err(|error| error.to_string())?;
     save_track(lib,source,&external,Some(&info),&name,path,root.as_deref().map(Path::new),now,None)
         .map_err(|error| error.to_string())?;
+    save_bitrate(lib,id,bitrate).map_err(|error| error.to_string())?;
     read_whole_file(lib,id).map_err(|error| error.to_string())?;
     // A credit it stopped naming apart is matched again, as a scan would.
     if before.left_by(&lib.naming_of(id).map_err(|error| error.to_string())?) {
@@ -886,6 +887,12 @@ fn evidence_read(lib: &Library, track: Option<i64>) -> bool {
         .and_then(|mut stmt| stmt.query_row([track], |r| r.get(0))).unwrap_or(false)
 }
 
+/// Keeps a file's bitrate, writing only when it is another.
+fn save_bitrate(lib: &Library, track: i64, kbps: Option<u32>) -> rusqlite::Result<()> {
+    lib.db.prepare_cached("UPDATE tracks SET bitrate_kbps = ?2 WHERE id = ?1 AND bitrate_kbps IS NOT ?2")?.execute(params![track, kbps])?;
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn save_file(
     lib: &Library,
@@ -898,7 +905,7 @@ fn save_file(
     seen: &Seen,
 ) -> rusqlite::Result<(i64, bool)> {
     let external_id = path.display().to_string();
-    let read = chilpa_tags::read(path).ok();
+    let (read, bitrate) = chilpa_tags::read_with_bitrate(path).ok().unzip();
     let read_whole = read.is_some();
     let info = overlaid(read, seen, &home.key(&external_id));
     let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
@@ -906,6 +913,7 @@ fn save_file(
     // A read that failed says nothing of the file's sort tags: the pass
     // tries it again.
     if read_whole {
+        save_bitrate(lib, saved.0, bitrate.flatten())?;
         read_whole_file(lib, saved.0)?;
     }
     seen.cover_onto(lib, home, saved.0)?;

@@ -56,7 +56,8 @@ pub(crate) fn format(item: &Value) -> Option<Format> {
     let rate = quality.get("rate").and_then(Value::as_u64).and_then(|r| u32::try_from(r).ok()).filter(|r| *r > 0);
     let codec = quality.get("codec").and_then(Value::as_str).unwrap_or_default().to_ascii_lowercase();
     let advertised_hires = quality.get("tier").and_then(Value::as_str) == Some("hi_res");
-    (!codec.is_empty() || bits.is_some() || rate.is_some()).then_some(Format { codec, bits, rate, advertised_hires })
+    let kbps = quality.get("bitrate_kbps").and_then(Value::as_u64).and_then(|k| u32::try_from(k).ok()).filter(|k| *k > 0);
+    (!codec.is_empty() || bits.is_some() || rate.is_some()).then_some(Format { codec, bits, rate, advertised_hires, kbps })
 }
 
 impl Store {
@@ -657,7 +658,7 @@ mod tests {
         assert_eq!(store.take_item("p", &record, 11), Some(id), "the same ref is the same card");
         let card = store.cards[&id].clone();
         assert_eq!((card.title.as_str(), card.artist.as_str(), card.year), ("Record", "Band", Some(1999)));
-        assert_eq!(card.format, Some(Format { codec: "flac".into(), bits: Some(24), rate: Some(96000), advertised_hires: false }));
+        assert_eq!(card.format, Some(Format { codec: "flac".into(), bits: Some(24), rate: Some(96000), advertised_hires: false, kbps: None }));
         let track = store.take_item_track("p", &json!({"ref": "track:1", "title": "Song", "duration_ms": 1000, "track_number": 2}), Some(&card), 10).unwrap();
         let track = &store.tracks[&track];
         assert_eq!((track.artist.as_str(), track.album.as_str(), track.album_id, track.number), ("Band", "Record", id, 2));

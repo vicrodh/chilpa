@@ -767,6 +767,7 @@ fn track(song: &Value, album: &Value) -> Option<Track> {
         bits,
         rate: number(song, "samplingRate").map(|r| r as u32),
         channels: number(song, "channelCount").map(|c| c as u16),
+        kbps: number(song, "bitRate").map(|b| b as u32),
         isrc: song.get("isrc").and_then(|v| match v {
             Value::Array(list) => list.iter().filter_map(Value::as_str).find(|s| !s.is_empty()).map(str::to_string),
             Value::String(s) if !s.is_empty() => Some(s.clone()),

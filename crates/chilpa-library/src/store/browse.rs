@@ -214,6 +214,8 @@ pub struct BrowseTrack {
     /// The file's own, not what the device was opened with.
     pub sample_rate_hz: Option<u32>,
     pub bit_depth: Option<u8>,
+    /// Of a lossy track, when its file or its server states it.
+    pub bitrate_kbps: Option<u32>,
     pub plays: usize,
     /// Its cover: the one chosen for its record, else its own disc's, else
     /// its record's.
@@ -343,7 +345,7 @@ const ROW: &str = concat!("SELECT t.id, t.external_id, t.title, t.artist, a.titl
             coalesce(nullif((SELECT rw.title FROM track_works tw JOIN works rw ON rw.id = tw.root_work_id WHERE tw.track_id = t.id AND tw.ordinal = 0), ''), t.work),
             t.explicit, t.position,
             coalesce(nullif((SELECT sw.title FROM track_works tw JOIN works sw ON sw.id = tw.section_work_id WHERE tw.track_id = t.id AND tw.ordinal = 0), ''), nullif(trim(coalesce(t.section, '')), '')),
-            (SELECT tw.root_work_id FROM track_works tw WHERE tw.track_id = t.id AND tw.ordinal = 0)");
+            (SELECT tw.root_work_id FROM track_works tw WHERE tw.track_id = t.id AND tw.ordinal = 0), t.bitrate_kbps");
 
 fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<BrowseTrack> {
     Ok(BrowseTrack {
@@ -369,6 +371,7 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<BrowseTrack> {
         position: r.get(19)?,
         section: r.get(20)?,
         root_work_id: r.get(21)?,
+        bitrate_kbps: r.get(22)?,
     })
 }
 
