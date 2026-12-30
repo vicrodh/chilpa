@@ -439,6 +439,56 @@ TestCase {
         compare(DeviceSync.lastAction, ["preview", false])
         verify(!findChild(progress, "deviceCancel").visible)
     }
+    function test_the_three_numbers_filter_the_list() {
+        const ready = make(readyComponent, { status: test.reviewed, rows: test.changes, document: { page_count: 1, change_shown: "" } })
+        const copy = findChild(ready, "deviceTotal_copy"), update = findChild(ready, "deviceTotal_update"), remove = findChild(ready, "deviceTotal_remove")
+        compare([copy, update, remove].map(item => findChild(item, "deviceTotalCount").text), ["2", "0", "3"])
+        verify(!update.enabled, "a kind with none takes no press")
+        DeviceSync.lastAction = []
+        mouseClick(update)
+        compare(DeviceSync.lastAction, [])
+        mouseClick(remove)
+        compare(DeviceSync.lastAction, ["show", "remove"])
+        verify(!remove.chosen)
+        ready.document = { page_count: 1, change_shown: "remove" }
+        verify(remove.chosen && !copy.chosen)
+        copy.forceActiveFocus()
+        keyClick(Qt.Key_Space)
+        compare(DeviceSync.lastAction, ["show", "copy"])
+    }
+    function test_a_review_warns_of_what_may_be_a_mistake() {
+        const ready = make(readyComponent, { status: test.reviewed, rows: test.changes, document: { page_count: 1 } })
+        verify(!findChild(ready, "deviceReadyLeaving").visible)
+        verify(!findChild(ready, "deviceReadyTooLarge").visible)
+        ready.status = Object.assign({}, test.reviewed, { leaving_warning: "30 of the 40 songs this computer keeps there will leave the player.", too_large: ["A long set"], too_large_count: 2 })
+        verify(findChild(ready, "deviceReadyLeaving").visible)
+        compare(findChild(ready, "deviceReadyTooLarge").text, "2 tracks are over 4 GB, more than this storage's FAT32 format holds in one file, and are not copied: A long set, …")
+        inside(ready, "deviceSyncNow")
+    }
+    function test_the_end_names_what_was_left_out_and_ejects() {
+        const files = [{ title: "A song", path: "Music/a", reason: "The copy did not match the original.", detail: "" }, { title: "", path: "Music/b", reason: "Refused.", detail: "" }]
+        const status = { phase: "done", busy: false, label: "Sync complete, with files left out", summary: "1 copied", total: 3, completed: 3, progress: 1, progress_text: "3 of 3 files", skipped: files, skipped_count: 5,
+            ending: { copied: "3.1 GiB copied", skipped: "5 files were not copied.", next: "Eject the storage before you disconnect it.", can_eject: true } }
+        for (const size of [[360, 558], [1000, 758]]) {
+            const progress = make(progressComponent, { width: size[0], height: size[1], narrow: size[0] < 500, rows: test.changes, document: { page_count: 1, can_review: true }, status: status })
+            compare(findChild(progress, "deviceEndingCopied").text, "3.1 GiB copied")
+            compare(findChild(progress, "deviceEndingFiles").count, 2)
+            compare(findChild(progress, "deviceEndingMore").text, "and 3 more files")
+            compare(findChild(progress, "deviceEndingNext").text, status.ending.next)
+            verify(!findChild(progress, "deviceProgressBar").visible, "a finished sync has no bar")
+            inside(progress, "deviceEject")
+            mouseClick(findChild(progress, "deviceEject"))
+            compare(DeviceSync.lastAction, ["eject"])
+            progress.busy = true
+            progress.status = Object.assign({}, status, { phase: "ejecting", busy: true, ending: Object.assign({}, status.ending, { can_eject: false }) })
+            verify(!findChild(progress, "deviceCancel").visible)
+            verify(findChild(progress, "deviceEndingNext").visible)
+            progress.busy = false
+            progress.status = Object.assign({}, status, { ejected: true, ending: Object.assign({}, status.ending, { can_eject: false }) })
+            verify(!findChild(progress, "deviceEject").visible)
+            verify(!findChild(progress, "deviceSeePlayer").visible, "an ejected storage cannot be read")
+        }
+    }
     function test_an_interrupted_sync_shows_its_details_and_recovers() {
         const progress = make(progressComponent, { rows: [], document: { page_count: 1, can_review: true }, status: { phase: "error", busy: false, label: "Sync needs attention", total: 131, completed: 62, progress: 0.47, progress_text: "62 of 131 files · 1.6 GiB", current: "Music/Miles Davis/Sketches of Spain/01.flac",
             error: { message: "The player is not responding. Reconnect it and try again.", detail: "transport: mtp\nproblem: timeout", recovery: true } } })

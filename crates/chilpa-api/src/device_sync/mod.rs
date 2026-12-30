@@ -17,7 +17,7 @@ pub use catalog::{Catalog, Pick, Profile, Root, Store};
 pub use selection::OptionRow;
 use serde::Serialize;
 pub use servers::Access;
-pub use service::{Service, Status};
+pub use service::{Service, SkippedRow, Status};
 pub use work::{ChangeRow, Destination};
 
 #[derive(Clone, Debug, Serialize)]
@@ -75,9 +75,11 @@ impl From<chilpa_sync::Error> for UiError {
             Error::Cancelled => {
                 chilpa_i18n::mark("Device sync was cancelled. Its progress is saved for recovery.")
             }
-            Error::Space { .. } => chilpa_i18n::mark(
-                "There is not enough space for this selection and its temporary files.",
-            ),
+            Error::Space { required, available } => return UiError {
+                message: chilpa_i18n::t_args("There is not enough space: {} more needed for this selection and its temporary files.",
+                    &[&bytes(required.saturating_sub(*available))]),
+                ..failure("", &error)
+            },
             Error::Transport {
                 problem: Problem::Disconnected | Problem::Timeout,
                 ..

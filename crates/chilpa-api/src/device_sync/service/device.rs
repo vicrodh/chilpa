@@ -322,7 +322,7 @@ mod tests {
         service.stage_device_removals().unwrap();
         finish(&mut service, Err(failure("The player is not responding.", "")));
         assert_eq!(counts(&service), (Some(2), Some(2)), "a failed sync loses nothing the person chose");
-        finish(&mut service, Ok(Outcome::Applied));
+        finish(&mut service, Ok(Outcome::Applied(Default::default())));
         assert_eq!(counts(&service), (Some(0), None));
         let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Card".into(),
             root: Root::Mtp { folder: "Chilpa".into() }, picks: vec![], remove_unselected: false, revision: 0 };

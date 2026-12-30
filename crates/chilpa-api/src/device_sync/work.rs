@@ -29,6 +29,8 @@ pub struct Destination {
 #[derive(Clone, Debug, Serialize)]
 pub struct ChangeRow {
     pub action: String,
+    /// The same, untranslated: `copy`, `update` or `remove`.
+    pub change: &'static str,
     pub playlist: bool,
     /// `media`, `playlist` or `cover`.
     pub kind: String,
@@ -339,7 +341,7 @@ pub(crate) fn apply(
     cancel: &Cancellation,
     progress: &Arc<Mutex<Option<chilpa_sync::Progress>>>,
     fetching: &Arc<Mutex<Option<chilpa_sync::ReviewProgress>>>,
-) -> Result<(), UiError> {
+) -> Result<chilpa_sync::Synced, UiError> {
     let current = store
         .read()?
         .profiles
@@ -375,13 +377,14 @@ pub(crate) fn apply(
             }
         },
     );
-    result.map_err(|error| {
+    let synced = result.map_err(|error| {
         let mut error = UiError::from(error);
         error.recovery = state.interrupted().unwrap_or(false);
         error
     })?;
-    chilpa_device_sources::clear(folder);
-    Ok(())
+    // A song that was skipped is tried again next time, from what already arrived.
+    if synced.skipped.is_empty() { chilpa_device_sources::clear(folder); }
+    Ok(synced)
 }
 pub(crate) fn rows(plan: &Plan) -> Vec<ChangeRow> {
     use chilpa_sync::{Approval, AssetKind, Origin, Reason};
@@ -399,6 +402,7 @@ pub(crate) fn rows(plan: &Plan) -> Vec<ChangeRow> {
             Reason::Staged => ("staged", chilpa_i18n::t("Chosen in Device")),
         };
         ChangeRow {
+            change: match action { Action::Copy { replaces: false, .. } => "copy", Action::Copy { .. } => "update", Action::Remove { .. } => "remove" },
             action: chilpa_i18n::t(label), playlist: info.kind == AssetKind::Playlist,
             kind: match info.kind { AssetKind::Media => "media", AssetKind::Playlist => "playlist", AssetKind::Cover => "cover" }.into(),
             reason: reason.into(), reason_label, origin: origin.into(), origin_label: super::origin_label(origin, name),

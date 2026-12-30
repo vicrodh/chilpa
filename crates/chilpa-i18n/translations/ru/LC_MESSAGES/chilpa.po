@@ -352,6 +352,12 @@ msgstr "О Chilpa"
 msgid "About this composer"
 msgstr ""
 
+msgid "About {} h {} min left"
+msgstr "Осталось около {} ч {} мин"
+
+msgid "About {} min left"
+msgstr "Осталось около {} мин"
+
 msgid "Accent"
 msgstr "Акцент"
 
@@ -1807,6 +1813,9 @@ msgstr "Chilpa не может прочитать эту ссылку"
 msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
 msgstr "Chilpa копирует только в эту папку. Файлы в других местах удаляются, только если вы их выберете и подтвердите."
 
+msgid "Chilpa could not eject the storage. Close what uses it and try again."
+msgstr "Не удалось извлечь накопитель. Закройте программы, которые его используют, и повторите попытку."
+
 msgid "Chilpa could not read the library."
 msgstr "Chilpa не удалось прочитать библиотеку."
 
@@ -2634,6 +2643,9 @@ msgstr "Скопируйте журналы со скрытыми конфиде
 
 msgid "Copy track, album and artist"
 msgstr "Копировать трек, альбом и исполнителя"
+
+msgid "Copying music to a player"
+msgstr "Копирование музыки на плеер"
 
 msgid "Copyright"
 msgstr "Авторские права"
@@ -3483,6 +3495,12 @@ msgstr "Любой из двух жанров: запятая значит «и�
 
 msgid "Eject"
 msgstr "Извлечь"
+
+msgid "Eject the storage before you disconnect it. If the player does not show the new music, update its music library."
+msgstr "Извлеките накопитель, прежде чем отключать его. Если плеер не показывает новую музыку, обновите его медиатеку."
+
+msgid "Ejecting…"
+msgstr "Извлечение…"
 
 msgid "Elevated"
 msgstr "Приподнятый"
@@ -5304,6 +5322,9 @@ msgstr "Правовые сведения"
 
 msgid "Length"
 msgstr "Длительность"
+
+msgid "Less than a minute left"
+msgstr "Осталось меньше минуты"
 
 msgid "Letters"
 msgstr "Буквенная"
@@ -9955,6 +9976,9 @@ msgstr "Синхронизация отменена"
 msgid "Sync complete"
 msgstr "Синхронизация завершена"
 
+msgid "Sync complete, with files left out"
+msgstr "Синхронизация завершена, но часть файлов не скопирована"
+
 msgid "Sync favorites"
 msgstr "Синхронизировать избранное"
 
@@ -10270,6 +10294,9 @@ msgstr "Соединение не зашифровано."
 msgid "The copy could not be put back: {}"
 msgstr "Не удалось вернуть копию: {}"
 
+msgid "The copy did not match the original."
+msgstr "Копия не совпала с оригиналом."
+
 msgid "The copy from before the update is at {}."
 msgstr "Копия, сделанная до обновления, находится в {}."
 
@@ -10368,6 +10395,9 @@ msgstr ""
 
 msgid "The file is no longer in the current selection."
 msgstr ""
+
+msgid "The file on this computer could not be read or changed after the review."
+msgstr "Файл на этом компьютере не удалось прочитать, или он изменился после проверки."
 
 msgid "The file or its sidecar changed after preview. Reopen the selection before saving it."
 msgstr ""
@@ -10909,6 +10939,9 @@ msgstr "Источник отключился. Проверьте плейлис
 msgid "The source library is still loading. Please try again."
 msgstr "Библиотека источника ещё загружается. Повторите попытку."
 
+msgid "The storage does not accept this file's name or size."
+msgstr "Накопитель не принимает имя или размер этого файла."
+
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "Текущая строка подсвечивается целиком. Экономит CPU."
 
@@ -11011,8 +11044,8 @@ msgstr "Больше тем добавить нельзя. Сначала уда
 msgid "There is not enough free space on the disk for this file."
 msgstr "На диске недостаточно свободного места для этого файла."
 
-msgid "There is not enough space for this selection and its temporary files."
-msgstr "Недостаточно места для этой подборки и её временных файлов."
+msgid "There is not enough space: {} more needed for this selection and its temporary files."
+msgstr "Недостаточно места: для выбранного и временных файлов нужно ещё {}."
 
 msgid "There is room for {} smart playlists, and all are taken."
 msgstr "Можно хранить не более {} умных плейлистов, и все места заняты."
@@ -12528,6 +12561,12 @@ msgstr "Вы сами отвечаете за резервные копии. Э�
 
 msgid "You can also tag from the menu of any track or album."
 msgstr "Теги можно назначать и из меню любого трека или альбома."
+
+msgid "You can disconnect the player when no other program uses it. If it does not show the new music, update its music library."
+msgstr "Плеер можно отключить, когда его не использует другая программа. Если он не показывает новую музыку, обновите его медиатеку."
+
+msgid "You can disconnect the storage now. If the player does not show the new music, update its music library."
+msgstr "Теперь накопитель можно отключить. Если плеер не показывает новую музыку, обновите его медиатеку."
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
 msgstr "Этот экран можно закрыть: передача завершится сама. При отмене уже скопированное остаётся, а синхронизацию можно будет восстановить."
@@ -14455,6 +14494,12 @@ msgstr[0] "{} условие"
 msgstr[1] "{} условия"
 msgstr[2] "{} условий"
 
+msgid "{} copied"
+msgstr "Скопировано {}"
+
+msgid "{} copied · {} updated · {} removed · {} unchanged"
+msgstr "Скопировано: {} · обновлено: {} · удалено: {} · без изменений: {}"
+
 msgid "{} copy"
 msgid_plural "{} copies"
 msgstr[0] "{} копия"
@@ -14595,6 +14640,12 @@ msgid_plural "{} files wait to be removed"
 msgstr[0] "{} файл ожидает удаления"
 msgstr[1] "{} файла ожидают удаления"
 msgstr[2] "{} файлов ожидают удаления"
+
+msgid "{} file was not copied. The next review tries it again."
+msgid_plural "{} files were not copied. The next review tries them again."
+msgstr[0] "{} файл не скопирован. Следующая проверка повторит попытку."
+msgstr[1] "{} файла не скопировано. Следующая проверка повторит попытку."
+msgstr[2] "{} файлов не скопировано. Следующая проверка повторит попытку."
 
 msgid "{} file whose tags disagree"
 msgid_plural "{} files whose tags disagree"
@@ -14835,6 +14886,9 @@ msgstr "Из ваших плейлистов уйдут его треки: {1} (
 
 msgid "{} of the list's tracks are gone"
 msgstr "Пропало треков из списка: {}"
+
+msgid "{} of the {} songs this computer keeps there will leave the player."
+msgstr "{} из {} композиций, которые этот компьютер там хранит, будут удалены с плеера."
 
 msgid "{} of the {} tracks it was sent"
 msgstr "Выбрано из отправленных треков: {} из {}"
@@ -15084,6 +15138,12 @@ msgid_plural "{} tracks are not copied this time, their files are not at hand:"
 msgstr[0] "{} трек в этот раз не копируется, его файл недоступен:"
 msgstr[1] "{} трека в этот раз не копируются, их файлы недоступны:"
 msgstr[2] "{} треков в этот раз не копируются, их файлы недоступны:"
+
+msgid "{} track is over 4 GB, more than this storage's FAT32 format holds in one file, and is not copied:"
+msgid_plural "{} tracks are over 4 GB, more than this storage's FAT32 format holds in one file, and are not copied:"
+msgstr[0] "{} дорожка больше 4 ГБ, а формат FAT32 этого накопителя не допускает таких файлов, поэтому она не копируется:"
+msgstr[1] "{} дорожки больше 4 ГБ, а формат FAT32 этого накопителя не допускает таких файлов, поэтому они не копируются:"
+msgstr[2] "{} дорожек больше 4 ГБ, а формат FAT32 этого накопителя не допускает таких файлов, поэтому они не копируются:"
 
 msgid "{} track matches"
 msgid_plural "{} tracks match"

@@ -47,7 +47,7 @@ impl Player {
     }
     fn sync(&self, library: &Path, access: &Access, ready: work::Ready) -> Result<(), UiError> {
         work::apply(&self.store, library, access, &self.staging(), ready, Approvals { managed: true, other: true, foreign: true }, false,
-            &Cancellation::default(), &Arc::new(Mutex::new(None)), &Arc::new(Mutex::new(None)))
+            &Cancellation::default(), &Arc::new(Mutex::new(None)), &Arc::new(Mutex::new(None))).map(|_| ())
     }
     fn files(&self, extension: &str) -> Vec<Vec<u8>> {
         walk(&self.root.path().join("player"), extension).into_iter().map(|path| std::fs::read(path).unwrap()).collect()

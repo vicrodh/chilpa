@@ -351,6 +351,12 @@ msgstr "Sobre o Chilpa"
 msgid "About this composer"
 msgstr ""
 
+msgid "About {} h {} min left"
+msgstr "Faltam cerca de {} h {} min"
+
+msgid "About {} min left"
+msgstr "Faltam cerca de {} min"
+
 msgid "Accent"
 msgstr "Destaque"
 
@@ -1803,6 +1809,9 @@ msgstr "O Chilpa não consegue ler este link"
 msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
 msgstr "O Chilpa copia apenas para esta pasta. Os arquivos de outros locais só são removidos quando você os escolhe e aprova."
 
+msgid "Chilpa could not eject the storage. Close what uses it and try again."
+msgstr "O Chilpa não conseguiu ejetar o armazenamento. Feche o que o está a usar e tente novamente."
+
 msgid "Chilpa could not read the library."
 msgstr "O Chilpa não conseguiu ler a biblioteca."
 
@@ -2630,6 +2639,9 @@ msgstr "Copie os registros com dados sensíveis ocultos para ajudar no diagnóst
 
 msgid "Copy track, album and artist"
 msgstr "Copiar faixa, álbum e artista"
+
+msgid "Copying music to a player"
+msgstr "A copiar música para um leitor"
 
 msgid "Copyright"
 msgstr "Copyright"
@@ -3479,6 +3491,12 @@ msgstr "Um ou outro gênero: a vírgula significa “ou”"
 
 msgid "Eject"
 msgstr "Ejetar"
+
+msgid "Eject the storage before you disconnect it. If the player does not show the new music, update its music library."
+msgstr "Ejete o armazenamento antes de o desligar. Se o leitor não mostrar a música nova, atualize a respetiva biblioteca."
+
+msgid "Ejecting…"
+msgstr "A ejetar…"
 
 msgid "Elevated"
 msgstr "Elevado"
@@ -5293,6 +5311,9 @@ msgstr "Dados legais"
 
 msgid "Length"
 msgstr "Duração"
+
+msgid "Less than a minute left"
+msgstr "Falta menos de um minuto"
 
 msgid "Letters"
 msgstr "Letras"
@@ -9936,6 +9957,9 @@ msgstr "Sincronização cancelada"
 msgid "Sync complete"
 msgstr "Sincronização concluída"
 
+msgid "Sync complete, with files left out"
+msgstr "Sincronização concluída, com ficheiros por copiar"
+
 msgid "Sync favorites"
 msgstr "Sincronizar favoritos"
 
@@ -10249,6 +10273,9 @@ msgstr "A conexão não é criptografada."
 msgid "The copy could not be put back: {}"
 msgstr "Não foi possível restaurar a cópia: {}"
 
+msgid "The copy did not match the original."
+msgstr "A cópia não correspondia ao original."
+
 msgid "The copy from before the update is at {}."
 msgstr "A cópia de antes da atualização está em {}."
 
@@ -10347,6 +10374,9 @@ msgstr ""
 
 msgid "The file is no longer in the current selection."
 msgstr ""
+
+msgid "The file on this computer could not be read or changed after the review."
+msgstr "O ficheiro neste computador não pôde ser lido ou mudou depois da revisão."
 
 msgid "The file or its sidecar changed after preview. Reopen the selection before saving it."
 msgstr ""
@@ -10887,6 +10917,9 @@ msgstr "A fonte se desconectou. Verifique a playlist antes de tentar novamente."
 msgid "The source library is still loading. Please try again."
 msgstr "A biblioteca da fonte ainda está carregando. Tente novamente."
 
+msgid "The storage does not accept this file's name or size."
+msgstr "O armazenamento não aceita o nome ou o tamanho deste ficheiro."
+
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "A linha cantada acende inteira. Economiza CPU."
 
@@ -10988,8 +11021,8 @@ msgstr "Não há espaço para mais temas. Exclua um primeiro."
 msgid "There is not enough free space on the disk for this file."
 msgstr "Não há espaço livre suficiente no disco para este arquivo."
 
-msgid "There is not enough space for this selection and its temporary files."
-msgstr "Não há espaço suficiente para esta seleção e seus arquivos temporários."
+msgid "There is not enough space: {} more needed for this selection and its temporary files."
+msgstr "Não há espaço suficiente: faltam {} para esta seleção e os seus ficheiros temporários."
 
 msgid "There is room for {} smart playlists, and all are taken."
 msgstr "Há espaço para {} playlists inteligentes e todos estão ocupados."
@@ -12502,6 +12535,12 @@ msgstr "Você é responsável pelos seus próprios backups. Isto é uma ajuda, n
 
 msgid "You can also tag from the menu of any track or album."
 msgstr "Você também pode marcar com tags pelo menu de qualquer faixa ou álbum."
+
+msgid "You can disconnect the player when no other program uses it. If it does not show the new music, update its music library."
+msgstr "Pode desligar o leitor quando nenhum outro programa o estiver a usar. Se não mostrar a música nova, atualize a respetiva biblioteca."
+
+msgid "You can disconnect the storage now. If the player does not show the new music, update its music library."
+msgstr "Já pode desligar o armazenamento. Se o leitor não mostrar a música nova, atualize a respetiva biblioteca."
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
 msgstr "Você pode sair desta tela: a transferência termina sozinha. Cancelar mantém o que já foi copiado e pode ser recuperado."
@@ -14413,6 +14452,12 @@ msgid_plural "{} conditions"
 msgstr[0] "{} condição"
 msgstr[1] "{} condições"
 
+msgid "{} copied"
+msgstr "{} copiados"
+
+msgid "{} copied · {} updated · {} removed · {} unchanged"
+msgstr "{} copiados · {} atualizados · {} removidos · {} inalterados"
+
 msgid "{} copy"
 msgid_plural "{} copies"
 msgstr[0] "{} cópia"
@@ -14538,6 +14583,11 @@ msgid "{} file waits to be removed"
 msgid_plural "{} files wait to be removed"
 msgstr[0] "{} arquivo aguarda remoção"
 msgstr[1] "{} arquivos aguardam remoção"
+
+msgid "{} file was not copied. The next review tries it again."
+msgid_plural "{} files were not copied. The next review tries them again."
+msgstr[0] "{} ficheiro não foi copiado. A próxima revisão tenta novamente."
+msgstr[1] "{} ficheiros não foram copiados. A próxima revisão tenta novamente."
 
 msgid "{} file whose tags disagree"
 msgid_plural "{} files whose tags disagree"
@@ -14756,6 +14806,9 @@ msgstr "{} das faixas dele saem de {} das suas playlists."
 
 msgid "{} of the list's tracks are gone"
 msgstr "{} das faixas da lista sumiram"
+
+msgid "{} of the {} songs this computer keeps there will leave the player."
+msgstr "{} das {} músicas que este computador mantém ali sairão do leitor."
 
 msgid "{} of the {} tracks it was sent"
 msgstr "{} das {} faixas enviadas a ele"
@@ -14982,6 +15035,11 @@ msgid "{} track is not copied this time, its file is not at hand:"
 msgid_plural "{} tracks are not copied this time, their files are not at hand:"
 msgstr[0] "{} faixa não é copiada desta vez, o arquivo não está disponível:"
 msgstr[1] "{} faixas não são copiadas desta vez, os arquivos não estão disponíveis:"
+
+msgid "{} track is over 4 GB, more than this storage's FAT32 format holds in one file, and is not copied:"
+msgid_plural "{} tracks are over 4 GB, more than this storage's FAT32 format holds in one file, and are not copied:"
+msgstr[0] "{} faixa tem mais de 4 GB, mais do que o formato FAT32 deste armazenamento permite por ficheiro, e não é copiada:"
+msgstr[1] "{} faixas têm mais de 4 GB, mais do que o formato FAT32 deste armazenamento permite por ficheiro, e não são copiadas:"
 
 msgid "{} track matches"
 msgid_plural "{} tracks match"

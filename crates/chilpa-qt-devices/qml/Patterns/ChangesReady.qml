@@ -6,7 +6,8 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Components"
 import "../Theme"
 
-// A review ready to sync: what it copies, updates and removes, the covers it
+// A review ready to sync: what it copies, updates and removes in three numbers
+// that filter the list, what it warns about, the covers it
 // adds or leaves as they are on the player, the duplicates it clears, the
 // space it leaves, every change with its origin, one approval for each origin
 // it removes from, verification and Sync now. Sync now waits for every
@@ -51,8 +52,21 @@ Item {
             spacing: Metrics.gap6
             Text { objectName: "deviceReadyTitle"; width: parent.width; elide: Text.ElideRight; text: ready.status.label || ""; textFormat: Text.PlainText; font.pointSize: Type.section; font.weight: Type.heading; font.letterSpacing: Type.sectionTracking; color: Theme.color.textPrimary }
             Text { objectName: "deviceReadySummary"; width: parent.width; wrapMode: Text.WordWrap; text: [ready.status.summary, ready.status.required ? I18n.trArgs("{} required", [ready.status.required], I18n.rev) : ""].filter(Boolean).join(" · "); textFormat: Text.PlainText; font.capitalization: Font.AllUppercase; font.pointSize: Type.label; font.weight: Type.semibold; font.letterSpacing: Type.labelTracking; color: Theme.color.textSecondary }
+            ChangeTotals {
+                objectName: "deviceReadyTotals"
+                width: parent.width
+                visible: ready.token !== ""
+                copies: ready.status.copies || 0
+                updates: ready.status.updates || 0
+                removals: ready.status.removals || 0
+                shown: ready.document.change_shown || ""
+                onActivated: kind => ready.backend.showChanges(kind)
+            }
             Repeater {
                 model: [
+                    // What may be a mistake comes first, in the negative color.
+                    { name: "deviceReadyLeaving", warns: true, shown: !!ready.status.leaving_warning, text: ready.status.leaving_warning || "" },
+                    { name: "deviceReadyTooLarge", warns: true, shown: (ready.status.too_large_count || 0) > 0, text: I18n.trCount("{} track is over 4 GB, more than this storage's FAT32 format holds in one file, and is not copied:", "{} tracks are over 4 GB, more than this storage's FAT32 format holds in one file, and are not copied:", ready.status.too_large_count || 0, I18n.rev) + " " + (ready.status.too_large || []).join(", ") + ((ready.status.too_large_count || 0) > (ready.status.too_large || []).length ? ", …" : "") },
                     { name: "deviceReadyCovers", shown: (ready.status.covers || 0) > 0, text: I18n.trCount("{} album gets a cover.jpg: its cover is not inside the files.", "{} albums get a cover.jpg: their cover is not inside the files.", ready.status.covers || 0, I18n.rev) },
                     { name: "deviceReadyCoversMissing", shown: (ready.status.covers_missing || []).length > 0, text: I18n.trArgs("No cover to copy for: {}", [(ready.status.covers_missing || []).join(", ")], I18n.rev) },
                     // Selected music with no file at hand stays off the player this time; the rest goes on.
@@ -63,7 +77,7 @@ Item {
                     // Albums whose folder already holds a picture Chilpa did not place: it stays and nothing is copied.
                     { name: "deviceReadyKeptCovers", shown: (ready.status.kept_covers || 0) > 0, text: I18n.trCount("{} album keeps the picture already on the player", "{} albums keep the picture already on the player", ready.status.kept_covers || 0, I18n.rev) }
                 ]
-                Text { required property var modelData; objectName: modelData.name; visible: modelData.shown; width: head.width; wrapMode: Text.WordWrap; text: modelData.text; textFormat: Text.PlainText; font.pointSize: Type.row; color: Theme.color.textPrimary }
+                Text { required property var modelData; objectName: modelData.name; visible: modelData.shown; width: head.width; wrapMode: Text.WordWrap; text: modelData.text; textFormat: Text.PlainText; font.pointSize: Type.row; color: modelData.warns === true ? Theme.color.statusNegative : Theme.color.textPrimary }
             }
             CapacityBar {
                 objectName: "deviceReadyCapacity"
