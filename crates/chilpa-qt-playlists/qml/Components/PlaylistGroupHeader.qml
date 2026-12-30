@@ -47,5 +47,5 @@ Item {
         color: Theme.color.textTertiary
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: { header.forceActiveFocus(); header.toggled() } }
+    TapHandler { onTapped: header.toggled() }
 }
