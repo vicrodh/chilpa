@@ -138,12 +138,16 @@ fn a_large_one_has_the_same_page_as_when_nobody_helps_to_read_it() {
     assert_eq!(parts(&shelf.page(WITH)), ["moods", "heard after"]);
 }
 
+// Closed to others and not moved away: on a Mac, SQLite stops reading a
+// database that is renamed while it is open.
+#[cfg(unix)]
 #[test]
 fn it_is_read_all_the_same_when_no_other_can_open_it() {
     let folder = tempfile::tempdir().unwrap();
     let shelf = large(folder.path());
     let page = shelf.page(WITH);
-    std::fs::rename(folder.path().join("library.db"), folder.path().join("away.db")).unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(folder.path().join("library.db"), std::fs::Permissions::from_mode(0o000)).unwrap();
     assert_eq!(shelf.page(WITH), page);
 }
 
