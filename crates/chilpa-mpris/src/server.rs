@@ -23,6 +23,7 @@ use crate::types::{MediaEvent, PlaybackStatus, TrackMeta};
 use crate::APP_ID;
 
 const IDENTITY: &str = "Chilpa";
+const MAX_IDENTITY_LEN: usize = 128;
 
 /// Identity published on the session bus for MPRIS (`org.mpris.MediaPlayer2.<app_id>`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +41,66 @@ impl Default for Identity {
             desktop_entry: APP_ID.to_string(),
         }
     }
+}
+
+impl Identity {
+    /// Checks that all fields are safe and valid before registering on D-Bus.
+    pub fn validate(&self) -> Result<(), &'static str> {
+        validate_app_id(&self.app_id)?;
+        validate_desktop_entry(&self.desktop_entry)?;
+        validate_identity_name(&self.identity)?;
+        Ok(())
+    }
+}
+
+fn validate_app_id(app_id: &str) -> Result<(), &'static str> {
+    if app_id.is_empty() {
+        return Err("app_id must not be empty");
+    }
+    if app_id.len() > MAX_IDENTITY_LEN {
+        return Err("app_id exceeds 128 bytes");
+    }
+    if app_id.starts_with('.') || app_id.ends_with('.') || app_id.contains("..") {
+        return Err("app_id has an empty dot-separated element");
+    }
+    for elem in app_id.split('.') {
+        if elem.as_bytes()[0].is_ascii_digit() {
+            return Err("app_id elements must not start with a digit");
+        }
+        if !elem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+            return Err("app_id contains invalid D-Bus name characters");
+        }
+    }
+    Ok(())
+}
+
+fn validate_desktop_entry(desktop_entry: &str) -> Result<(), &'static str> {
+    if desktop_entry.is_empty() {
+        return Err("desktop_entry must not be empty");
+    }
+    if desktop_entry.len() > MAX_IDENTITY_LEN {
+        return Err("desktop_entry exceeds 128 bytes");
+    }
+    if desktop_entry.contains('/') || desktop_entry.contains('\\') || desktop_entry.contains("..") {
+        return Err("desktop_entry must not contain path separators or '..'");
+    }
+    if desktop_entry.chars().any(char::is_control) {
+        return Err("desktop_entry must not contain control characters");
+    }
+    Ok(())
+}
+
+fn validate_identity_name(identity: &str) -> Result<(), &'static str> {
+    if identity.is_empty() {
+        return Err("identity must not be empty");
+    }
+    if identity.len() > MAX_IDENTITY_LEN {
+        return Err("identity exceeds 128 bytes");
+    }
+    if identity.chars().any(char::is_control) {
+        return Err("identity must not contain control characters");
+    }
+    Ok(())
 }
 
 /// Monotonic counter so each track gets a distinct `mpris:trackid` object path
@@ -372,13 +433,19 @@ pub fn spawn(on_event: impl Fn(MediaEvent) + Send + Sync + 'static) -> Option<Ha
 }
 
 /// Starts the MPRIS server on a thread of its own with a custom bus name,
-/// display identity, and desktop entry. `None` if the thread cannot start.
-/// The name is registered on that thread: a failure there is written down,
-/// and the player goes on without media controls.
+/// display identity, and desktop entry. `None` if `identity` is invalid or
+/// the thread cannot start. The name is registered on that thread: a
+/// failure there is written down, and the player goes on without media
+/// controls.
 pub fn spawn_with_identity(
     identity: Identity,
     on_event: impl Fn(MediaEvent) + Send + Sync + 'static,
 ) -> Option<Handle> {
+    if let Err(reason) = identity.validate() {
+        eprintln!("chilpa: mpris: invalid identity: {reason}");
+        return None;
+    }
+
     let (tx, rx) = async_channel::unbounded::<Update>();
     let on_event: EventCb = Arc::new(on_event);
 
@@ -458,5 +525,77 @@ mod tests {
             pollster::block_on(async { (mpris.identity().await.unwrap(), mpris.desktop_entry().await.unwrap()) });
         assert_eq!(identity, "Custom Player");
         assert_eq!(desktop_entry, "org.example.CustomPlayer");
+    }
+
+    fn custom_identity(app_id: &str, identity: &str, desktop_entry: &str) -> Identity {
+        Identity {
+            app_id: app_id.to_string(),
+            identity: identity.to_string(),
+            desktop_entry: desktop_entry.to_string(),
+        }
+    }
+
+    #[test]
+    fn default_and_custom_valid_identities_pass_validation() {
+        assert!(Identity::default().validate().is_ok());
+        assert!(custom_identity("org.example.Player_1-beta", "Custom Player", "org.example.Player").validate().is_ok());
+    }
+
+    #[test]
+    fn invalid_app_id_is_rejected() {
+        let too_long = "a".repeat(MAX_IDENTITY_LEN + 1);
+        let bad_cases = [
+            "",
+            ".leading",
+            "trailing.",
+            "double..dot",
+            "1digit.start",
+            "org.1digit",
+            "bad/slash",
+            "bad space",
+            "bad\nnewline",
+            "bad\x00nul",
+            &too_long,
+        ];
+        for app_id in bad_cases {
+            let id = custom_identity(app_id, "Player", "player");
+            assert!(id.validate().is_err(), "expected app_id {app_id:?} to be rejected");
+        }
+    }
+
+    #[test]
+    fn invalid_desktop_entry_is_rejected() {
+        let too_long = "a".repeat(MAX_IDENTITY_LEN + 1);
+        let bad_cases = [
+            "",
+            "../evil",
+            "a/b",
+            "a\\b",
+            "org..example",
+            "bad\nentry",
+            "bad\x1bentry",
+            "bad\x00entry",
+            &too_long,
+        ];
+        for desktop_entry in bad_cases {
+            let id = custom_identity("org.example.Player", "Player", desktop_entry);
+            assert!(id.validate().is_err(), "expected desktop_entry {desktop_entry:?} to be rejected");
+        }
+    }
+
+    #[test]
+    fn invalid_identity_name_is_rejected() {
+        let too_long = "a".repeat(MAX_IDENTITY_LEN + 1);
+        let bad_cases = ["", "bad\nname", "bad\rname", "bad\tname", "bad\x1bname", "bad\x00name", &too_long];
+        for name in bad_cases {
+            let id = custom_identity("org.example.Player", name, "org.example.Player");
+            assert!(id.validate().is_err(), "expected identity {name:?} to be rejected");
+        }
+    }
+
+    #[test]
+    fn spawn_with_invalid_identity_returns_none() {
+        let id = custom_identity("bad/app", "Player", "player");
+        assert!(spawn_with_identity(id, |_| {}).is_none());
     }
 }
