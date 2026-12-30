@@ -558,7 +558,6 @@ name = "chilpa-api"
 version = "0.1.6"
 dependencies = [
  "async-channel",
- "avif-parse",
  "base64 0.22.1",
  "chilpa-album-details",
  "chilpa-app-updates",
@@ -595,6 +594,7 @@ dependencies = [
  "chilpa-motion-covers",
  "chilpa-mpris",
  "chilpa-output-routing",
+ "chilpa-pictures",
  "chilpa-playlist-files",
  "chilpa-plays",
  "chilpa-plugin",
@@ -624,7 +624,6 @@ dependencies = [
  "libc",
  "native-tls",
  "rand 0.10.3",
- "rav1d",
  "roxmltree 0.21.1",
  "rusqlite",
  "semver",
@@ -635,7 +634,6 @@ dependencies = [
  "tar",
  "tempfile",
  "tiny_http",
- "turbojpeg",
  "ureq",
  "url",
  "wat",
@@ -1157,6 +1155,25 @@ dependencies = [
  "tempfile",
  "windows 0.62.2",
  "windows-core",
+]
+
+[[package]]
+name = "chilpa-pictures"
+version = "0.1.6"
+dependencies = [
+ "avif-parse",
+ "chilpa-core",
+ "chilpa-dirs",
+ "chilpa-label-logos",
+ "chilpa-library",
+ "chilpa-motion-covers",
+ "image",
+ "rav1d",
+ "rusqlite",
+ "sha2",
+ "tempfile",
+ "turbojpeg",
+ "url",
 ]
 
 [[package]]

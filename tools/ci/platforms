@@ -42,6 +42,7 @@ ENGINE = [
     "chilpa-stream-relay",
     "chilpa-scrobble",
     "chilpa-listening",
+    "chilpa-pictures",
     "chilpa-plugin-catalogs",
     "chilpa-backdrops",
     "chilpa-portraits",

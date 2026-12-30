@@ -149,7 +149,7 @@ jobs:
           cargo test --locked -q -p chilpa-tag-ideas
           cargo test --locked -q -p chilpa-moods
           cargo test --locked -q -p chilpa-plays --lib
-          cargo test --locked -q -p chilpa-app-updates -p chilpa-graphics-boot -p chilpa-visualizer -p chilpa-stream-relay -p chilpa-scrobble -p chilpa-listening --lib
+          cargo test --locked -q -p chilpa-app-updates -p chilpa-graphics-boot -p chilpa-visualizer -p chilpa-stream-relay -p chilpa-scrobble -p chilpa-listening -p chilpa-pictures --lib
           cargo test --locked -q -p chilpa-plugin-catalogs --lib
       - name: Build Linux binary
         env:
@@ -289,7 +289,7 @@ jobs:
           cargo test --locked -q -p chilpa-tag-ideas
           cargo test --locked -q -p chilpa-moods
           cargo test --locked -q -p chilpa-plays --lib
-          cargo test --locked -q -p chilpa-app-updates -p chilpa-graphics-boot -p chilpa-visualizer -p chilpa-stream-relay -p chilpa-scrobble -p chilpa-listening --lib
+          cargo test --locked -q -p chilpa-app-updates -p chilpa-graphics-boot -p chilpa-visualizer -p chilpa-stream-relay -p chilpa-scrobble -p chilpa-listening -p chilpa-pictures --lib
           cargo test --locked -q -p chilpa-plugin-catalogs --lib
       - name: Build macOS binary
         env:

@@ -53,14 +53,14 @@ const MATRIX_BT2020_CL: u16 = 10;
 /// Whether the bytes are an AVIF picture: an ISO media file whose leading
 /// `ftyp` box names the `avif` or `avis` brand, as its major brand or as a
 /// compatible one.
-pub(crate) fn is_avif(bytes: &[u8]) -> bool {
+pub fn is_avif(bytes: &[u8]) -> bool {
     brands(bytes).iter().any(|brand| brand == b"avif" || brand == b"avis")
 }
 
 /// The bytes of an AVIF picture as a JPEG. `None` when they are not one this
 /// module reads, or when decoding it would take more than the covers' raster
 /// budget.
-pub(crate) fn to_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
+pub fn to_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
     let picture = decode(bytes)?;
     let mut jpeg = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, QUALITY).encode_image(&picture).ok()?;

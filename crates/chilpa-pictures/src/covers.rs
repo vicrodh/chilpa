@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 use image::ImageDecoder;
 
-pub(crate) mod avif;
+pub mod avif;
 
 /// JPEG quality of a derivative: indistinguishable at the size it is drawn.
 const QUALITY: u8 = 88;
@@ -128,7 +128,7 @@ impl Drop for DecodePermit<'_> {
 
 /// I keep the raster permit through validation or resizing. Decoder scratch
 /// buffers and the small resized output sit outside this raw-pixel budget.
-pub(crate) fn with_decoded<R: std::io::BufRead + std::io::Seek, T>(
+pub fn with_decoded<R: std::io::BufRead + std::io::Seek, T>(
     reader: image::ImageReader<R>, limits: image::Limits,
     use_picture: impl FnOnce(image::DynamicImage) -> T,
 ) -> Option<T> {
@@ -161,12 +161,12 @@ fn decode_image<R: std::io::BufRead + std::io::Seek, T>(
     Some(use_picture(picture))
 }
 
-pub(crate) fn with_cover<T>(path: &Path, use_picture: impl FnOnce(image::DynamicImage) -> T) -> Option<T> {
+pub fn with_cover<T>(path: &Path, use_picture: impl FnOnce(image::DynamicImage) -> T) -> Option<T> {
     with_cover_inner(path, None, false, use_picture)
 }
 
 /// Like `with_cover`, with the file's EXIF orientation applied to the picture handed over.
-pub(crate) fn with_upright_cover<T>(path: &Path, use_picture: impl FnOnce(image::DynamicImage) -> T) -> Option<T> {
+pub fn with_upright_cover<T>(path: &Path, use_picture: impl FnOnce(image::DynamicImage) -> T) -> Option<T> {
     with_cover_inner(path, None, true, use_picture)
 }
 
@@ -295,7 +295,7 @@ fn contain_image(art: &image::RgbImage, size: u32) -> image::RgbImage {
     field
 }
 
-pub(crate) fn derivative_in(dir: &Path, path: &Path, size: u32) -> Option<PathBuf> {
+pub fn derivative_in(dir: &Path, path: &Path, size: u32) -> Option<PathBuf> {
     let size = size.clamp(32, 2048);
     // The file's own date is in the name, so a cover replaced on disk gets
     // a new derivative instead of the old one forever.

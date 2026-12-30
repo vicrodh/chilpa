@@ -6,6 +6,7 @@ use crate::Chilpa;
 use chilpa_library::album_folder::album_folder;
 pub use chilpa_motion_covers::{Film, FilmCover, Frame, MovingCover, Reel};
 use chilpa_motion_covers::{places, Kept};
+use chilpa_pictures::moving::{FOLDER, ROOM};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
@@ -13,16 +14,7 @@ use std::sync::{Arc, LazyLock};
 pub(crate) const MOVES: &str = "appearance.movingCovers";
 /// The one of the videos in the immersive view, which cost more.
 pub(crate) const FILMS: &str = "appearance.movingCoversImmersive";
-/// What the converted covers may take on disk.
-const ROOM: u64 = 512 * 1024 * 1024;
-/// Where they are, beside the covers of the files.
-pub(crate) const FOLDER: &str = "moving-covers";
 static KEPT: LazyLock<Arc<Kept>> = LazyLock::new(|| Arc::new(Kept::new(chilpa_core::artwork_cache().join(FOLDER), ROOM)));
-
-/// Lets go of the converted covers of the cache at `root`.
-pub(crate) fn clear(root: &Path) {
-    Kept::new(root.join("artwork").join(FOLDER), ROOM).clear();
-}
 
 impl Chilpa {
     /// Where to look for the moving cover of a record; `None` when covers do
