@@ -275,8 +275,8 @@ pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transpo
                 discard_stage(transport, pending)?;
                 state.finished(*position)?;
                 left.skip(plan, &path);
-                if let Some(crate::Action::Copy { info, .. }) = plan.actions().get(index) {
-                    synced.skipped.push(crate::Skipped { path:path.clone(), kind:info.kind, title:info.title.clone(), artist:info.artist.clone(), reason, detail:error.to_string() });
+                if let Some(crate::Action::Copy { info, replaces, .. }) = plan.actions().get(index) {
+                    synced.skipped.push(crate::Skipped { path:path.clone(), kind:info.kind, replaces:*replaces, title:info.title.clone(), artist:info.artist.clone(), reason, detail:error.to_string() });
                 }
                 done = done.saturating_add(share);
                 progress(at(index + 1, &path, done, 0, false));

@@ -13,7 +13,16 @@ pub enum SkipReason {
     Verification,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Skipped { pub path: RelativePath, pub kind: AssetKind, pub title: String, pub artist: String, pub reason: SkipReason, pub detail: String }
+pub struct Skipped {
+    pub path: RelativePath,
+    pub kind: AssetKind,
+    /// It was to take the place of an older copy.
+    pub replaces: bool,
+    pub title: String,
+    pub artist: String,
+    pub reason: SkipReason,
+    pub detail: String,
+}
 
 /// What an approved sync did beyond its plan.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
