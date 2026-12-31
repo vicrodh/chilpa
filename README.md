@@ -202,6 +202,7 @@ The plugins, how they run and how to write one: [docs/plugins.md](docs/plugins.m
   - [Plugin SDK](docs/plugin-sdk.md)
   - [Third-party plugins](docs/third-party-plugins.md)
 - [Privacy and offline use](docs/privacy.md)
+- [Code signing policy](docs/code-signing.md)
 - [AI disclosure](docs/ai-disclosure.md)
 - [Contributing](CONTRIBUTING.md)
 - [Roadmap](docs/roadmap.md)

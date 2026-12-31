@@ -17,7 +17,7 @@ def digest(path):
 
 def assemble(source, output, version, commit, notes_root=None):
     release_version(version)
-    expected = []
+    expected, windows_signed = [], False
     for system, assets, architectures in (("linux", linux_assets, ("x86_64", "aarch64")),
                                           ("macos", macos_assets, ("x86_64", "aarch64")),
                                           ("windows", windows_assets, WINDOWS_ARCHITECTURES)):
@@ -39,12 +39,13 @@ def assemble(source, output, version, commit, notes_root=None):
             manifest = json.loads((folder / f"MANIFEST-{system}-{arch}.json").read_text())
             if (manifest["version"], manifest["source_commit"], manifest["platform"]) != (version, commit, f"{system}-{arch}"):
                 raise ValueError(f"Mismatched release identity: {folder}")
+            windows_signed |= manifest.get("signing") == "release-signing"
     output.mkdir(parents=True, exist_ok=True)
     for path in expected:
         shutil.copy2(path, output / path.name)
     root = Path(__file__).resolve().parents[1]
     shutil.copy2(root / "scripts/install.sh", output / "install.sh")
-    (output / "RELEASE-NOTES.md").write_text(release_notes(notes_root or root, version))
+    (output / "RELEASE-NOTES.md").write_text(release_notes(notes_root or root, version, windows_signed))
     (output / "SHA256SUMS").write_text("".join(f"{digest(path)}  {path.name}\n" for path in sorted(output.iterdir()) if path.name != "SHA256SUMS"))
     print(f"I verified {len(expected)} platform assets from {commit}.")
 

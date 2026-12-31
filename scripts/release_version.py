@@ -38,7 +38,7 @@ def not_older(version, published):
     return precedence(version) >= precedence(published)
 
 
-def release_notes(root, version):
+def release_notes(root, version, windows_signed=False):
     """The release page text: the tag details, every download, and a link to
     the full changelog, which stays in the repository at the tag."""
     tag = release_version(version)["tag"]
@@ -47,7 +47,7 @@ def release_notes(root, version):
     if not (folder / "CHANGELOG.md").is_file():
         raise FileNotFoundError(f"The changelog the release links to is missing: {folder / 'CHANGELOG.md'}")
     changelog = f"https://github.com/{REPOSITORY}/blob/{tag}/docs/{tag}/CHANGELOG.md"
-    return f"{details}\n\n{downloads(version)}\n\n[Full changelog]({changelog})\n"
+    return f"{details}\n\n{downloads(version, windows_signed)}\n\n[Full changelog]({changelog})\n"
 
 
 def update_information(repository, version, architecture="x86_64"):

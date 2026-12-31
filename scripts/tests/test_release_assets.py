@@ -68,6 +68,17 @@ class ReleaseAssetsTests(unittest.TestCase):
         self.assertEqual(rows[0], "| System | x86_64 | ARM64 |")
         self.assertTrue(all(row.count(" |") == 3 for row in rows), "three columns in every row")
 
+    def test_release_notes_say_whether_the_windows_packages_are_signed(self):
+        folder = self.source / "chilpa-windows-x86_64"
+        manifest, sums = folder / "MANIFEST-windows-x86_64.json", folder / "SHA256SUMS-windows-x86_64"
+        for policy, said in (("none", "not code-signed yet"), ("test-signing", "not code-signed yet"),
+                             ("release-signing", "signed by SignPath Foundation")):
+            before = hashlib.sha256(manifest.read_bytes()).hexdigest()
+            manifest.write_text(json.dumps(json.loads(manifest.read_text()) | {"signing": policy}))
+            sums.write_text(sums.read_text().replace(before, hashlib.sha256(manifest.read_bytes()).hexdigest()))
+            self.assemble()
+            self.assertIn(said, (self.output / "RELEASE-NOTES.md").read_text(), policy)
+
     def test_release_notes_need_the_changelog_they_link_to(self):
         notes = Path(self.directory.name) / "notes" / "docs" / "v1.2.3"
         notes.mkdir(parents=True)

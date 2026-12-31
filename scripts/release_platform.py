@@ -37,7 +37,7 @@ def windows_assets(version, arch):
 REPOSITORY = "vicrodh/chilpa"
 
 
-def downloads(version):
+def downloads(version, windows_signed=False):
     """The release page's Downloads section. Every file of the asset contract
     above is linked; unpacking fails when the contract changes shape, so a new
     file cannot be left out of the table."""
@@ -64,6 +64,8 @@ def downloads(version):
     def both(command):
         return {"x86_64": command, "aarch64": command}
 
+    signing = ("The Windows builds are signed by SignPath Foundation." if windows_signed else
+               "The Windows builds are not code-signed yet, so SmartScreen asks before the first start.")
     rows = [row("Windows", windows), row("macOS (Intel, Apple Silicon)", macos), row("Linux", linux), row("Debian, Ubuntu", debian),
             row("Fedora, RHEL, openSUSE", fedora), row("Flatpak", flatpak), row("Arch", both("`yay -S chilpa-bin`")),
             row("Gentoo, with the [overlay](https://github.com/vicrodh/chilpa-overlay)", both("`emerge chilpa-bin`"))]
@@ -81,7 +83,7 @@ def downloads(version):
         *rows,
         "",
         "If macOS refuses to open the app, run `xattr -dr com.apple.quarantine ~/Applications/Chilpa.app` once."
-        " The Windows builds are not code-signed yet, so SmartScreen asks before the first start."
+        f" {signing}"
         f" Checksums are in {link('SHA256SUMS', 'SHA256SUMS')} and {link('SHA256SUMS-flatpak', 'SHA256SUMS-flatpak')}."
         f" Repositories, signing keys and uninstalling are in [INSTALL.md](https://github.com/{REPOSITORY}/blob/main/INSTALL.md).",
     ])

@@ -9,6 +9,11 @@ on:
         description: 'Commit or tag to package; empty uses the selected branch'
         type: string
         default: ''
+      windows_signing:
+        description: 'Sign the Windows packages with the SignPath test certificate'
+        type: choice
+        options: [none, test-signing]
+        default: none
 
 permissions:
   contents: read
@@ -24,6 +29,7 @@ jobs:
       commit: ${{ steps.source.outputs.commit }}
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      windows_signing: ${{ steps.signing.outputs.policy }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -45,6 +51,18 @@ jobs:
           RELEASE_REF: ${{ github.ref }}
           RELEASE_EVENT: ${{ github.event_name }}
         run: python3 scripts/release_version.py --github-output "$GITHUB_OUTPUT"
+      # A tag signs once the repository variable WINDOWS_SIGNING says
+      # release-signing; until then its packages stay unsigned. The test
+      # certificate is for manual dispatches, which publish nothing.
+      - name: Choose how the Windows packages are signed
+        id: signing
+        env:
+          POLICY: ${{ github.event_name == 'push' && vars.WINDOWS_SIGNING || inputs.windows_signing || 'none' }}
+        run: |
+          case "$GITHUB_EVENT_NAME:$POLICY" in
+            *:none | push:release-signing | workflow_dispatch:test-signing) echo "policy=$POLICY" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::$POLICY is not a signing policy for $GITHUB_EVENT_NAME"; exit 1 ;;
+          esac
 
   linux:
     needs: identity
@@ -471,22 +489,11 @@ jobs:
           sha256sum --check SHA256SUMS-windows-x86_64
       - name: Install, check and uninstall the MSI
         shell: pwsh
-        run: |
-          $msi = (Resolve-Path "dist/Chilpa-$env:RELEASE_VERSION-windows-x86_64.msi").Path
-          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v install.log" -Wait -PassThru
-          if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "the MSI install failed: $($install.ExitCode)" }
-          $folder = Join-Path $env:LOCALAPPDATA "Programs\Chilpa"
-          foreach ($name in "chilpa-qt.exe", "chilpa-asio-host64.exe", "chilpa-asio-host32.exe", "Qt6Core.dll", "platforms\qwindows.dll", "licenses\LICENSE") {
-            if (-not (Test-Path (Join-Path $folder $name))) { throw "the MSI did not install $name" }
-          }
-          $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Chilpa.lnk"
-          if (-not (Test-Path $shortcut)) { throw "the MSI made no Start menu shortcut" }
-          $uninstall = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
-          if ($uninstall.ExitCode -ne 0) { throw "the MSI uninstall failed: $($uninstall.ExitCode)" }
-          if (Test-Path (Join-Path $folder "chilpa-qt.exe")) { throw "the uninstall left chilpa-qt.exe" }
+        run: ./scripts/check-windows-installer.ps1 -Msi "dist/Chilpa-$env:RELEASE_VERSION-windows-x86_64.msi"
+      # Only the packages of the release are named chilpa-*: assemble takes those.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: chilpa-windows-x86_64
+          name: ${{ needs.identity.outputs.windows_signing == 'none' && 'chilpa' || 'unsigned' }}-windows-x86_64
           path: |
             dist/*.msi
             dist/*.zip
@@ -495,8 +502,80 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # SignPath signs only what jobs on GitHub's own runners made, so nothing
+  # here may depend on the macOS job, which can run on a self-hosted one.
+  # A release waits here until it is approved by hand in SignPath.
+  sign-windows:
+    if: needs.identity.outputs.windows_signing != 'none'
+    needs: [identity, windows]
+    runs-on: windows-2022
+    timeout-minutes: 240
+    permissions:
+      actions: read
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_VERSION: ${{ needs.identity.outputs.version }}
+      SIGNING_POLICY: ${{ needs.identity.outputs.windows_signing }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.identity.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-windows-x86_64
+          path: unsigned
+      - name: Check what will be signed
+        run: |
+          cd unsigned
+          sha256sum --check SHA256SUMS-windows-x86_64
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: request
+        with:
+          name: signing-request-windows-x86_64
+          path: |
+            unsigned/*.msi
+            unsigned/*.zip
+          if-no-files-found: error
+          # A request that was refused or timed out can be asked for again.
+          overwrite: true
+          retention-days: 14
+      - name: Sign with SignPath
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: 741b3254-da99-4d97-bde7-c0f2e09be0ef
+          project-slug: chilpa
+          signing-policy-slug: ${{ needs.identity.outputs.windows_signing }}
+          github-artifact-id: ${{ steps.request.outputs.artifact-id }}
+          output-artifact-directory: signed
+          wait-for-completion-timeout-in-seconds: 12600
+          parameters: |
+            version: "${{ needs.identity.outputs.version }}"
+      - name: Record the signed packages
+        run: |
+          python scripts/record-signed-windows.py --unsigned unsigned --signed signed --output dist \
+            --version "$RELEASE_VERSION" --signing "$SIGNING_POLICY"
+          cd dist
+          sha256sum --check SHA256SUMS-windows-x86_64
+      - name: Install, check and uninstall the signed MSI
+        shell: pwsh
+        run: ./scripts/check-windows-installer.ps1 -Msi "dist/Chilpa-$env:RELEASE_VERSION-windows-x86_64.msi" -Zip "dist/Chilpa-$env:RELEASE_VERSION-windows-x86_64.zip" -Signing $env:SIGNING_POLICY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: chilpa-windows-x86_64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # sign-windows is skipped when nothing is signed, and a skipped job would
+  # skip every job after it: these two ask only that none failed.
   assemble:
-    needs: [identity, linux, macos, windows]
+    if: ${{ !failure() && !cancelled() }}
+    needs: [identity, linux, macos, windows, sign-windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -520,7 +599,7 @@ jobs:
           retention-days: 14
 
   draft:
-    if: github.event_name == 'push'
+    if: ${{ !failure() && !cancelled() && github.event_name == 'push' }}
     needs: [identity, assemble]
     runs-on: ubuntu-24.04
     permissions:

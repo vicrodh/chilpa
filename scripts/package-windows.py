@@ -31,6 +31,9 @@ def stage(deployed, staging, root, qt_version):
     for name in REQUIRED:
         if not (deployed / name).is_file():
             raise SystemExit(f"The deployed folder has no {name}: run scripts/qt-run.sh with NORUN=1 first.")
+    # The installer asks for the x64 Visual C++ runtime alone.
+    if b"vcruntime140" in (deployed / "chilpa-asio-host32.exe").read_bytes().lower():
+        raise SystemExit("chilpa-asio-host32.exe needs the x86 Visual C++ runtime: it is built with +crt-static.")
     for entry in deployed.iterdir():
         if entry.name in BUILD_RECORDS:
             continue
@@ -74,6 +77,13 @@ def build_zip(staging, output):
                 archive.write(path, Path("Chilpa") / path.relative_to(staging))
 
 
+def write_records(manifest, msi, portable, manifest_path):
+    # LF on Windows too: sha256sum --check reads a CR as part of the name.
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", newline="\n")
+    manifest_path.with_name(manifest_path.name.replace("MANIFEST-", "SHA256SUMS-").removesuffix(".json")).write_text(
+        "".join(f"{digest(path)}  {path.name}\n" for path in (msi, portable, manifest_path)), newline="\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--deployed", type=Path, required=True, help="The folder qt-run.sh deployed.")
@@ -106,10 +116,7 @@ def main():
     manifest = dict(version=args.version, source_commit=commit, platform=f"windows-{arch}", qt_version=qt_version,
                     packaged_binary_sha256=binary, files=files, installer="msi-per-user", signing="none",
                     requires="Microsoft Visual C++ Redistributable x64 (checked by the installer)")
-    # LF on Windows too: sha256sum --check reads a CR as part of the name.
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", newline="\n")
-    (args.output / f"SHA256SUMS-windows-{arch}").write_text(
-        "".join(f"{digest(path)}  {path.name}\n" for path in (msi, portable, manifest_path)), newline="\n")
+    write_records(manifest, msi, portable, manifest_path)
     print(json.dumps(manifest, indent=2))
     print(f"I packaged {msi.name} and {portable.name}.")
 
