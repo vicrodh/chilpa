@@ -1,3 +1,3 @@
 review: claude sonnet subagent A (2026-12-30), docs/borradores/release-0.1.7/revisiones-escudo.md: safe; playback unchanged, version resources only
 review: claude sonnet subagent B (2026-12-30), same file, adversarial: safe
-pending: no owner smoke; the ASIO host was not run on a device
+smoke: owner 2026-12-30 98ed317a2a04f58d28dcbdfa9706f8813fbaee5cbfc1e66a448a95603d831c0e the thirteenth binary, on Linux, built without this commit; the owner approved the push knowing that the ASIO host was not run on a device
