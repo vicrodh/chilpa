@@ -1,0 +1,4 @@
+review: claude sonnet subagent 1 (2026-12-30), fresh, reading only: safe
+review: claude sonnet subagent 2 (2026-12-30), fresh, reading only: safe
+test: chilpa-core/tests/dsd_queue.rs
+smoke: owner 2026-12-30 7478e2f77ea6217b6f12df997c0395ad982edd5a19a2f544e6b2ac9cdd2e5051 the twelfth binary, on Linux: everything listed for it tried and well
