@@ -31,6 +31,9 @@ def stage(deployed, staging, root, qt_version):
     for name in REQUIRED:
         if not (deployed / name).is_file():
             raise SystemExit(f"The deployed folder has no {name}: run scripts/qt-run.sh with NORUN=1 first.")
+    # The installer asks for the x64 Visual C++ runtime alone.
+    if b"vcruntime140" in (deployed / "chilpa-asio-host32.exe").read_bytes().lower():
+        raise SystemExit("chilpa-asio-host32.exe needs the x86 Visual C++ runtime: it is built with +crt-static.")
     for entry in deployed.iterdir():
         if entry.name in BUILD_RECORDS:
             continue
