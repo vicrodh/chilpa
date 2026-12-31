@@ -292,8 +292,9 @@ fn removing_what_it_learned_waits_for_the_pass_to_end() {
     open.moods.forget();
     assert_eq!(open.moods.document()["forgetting"], true);
     open.ears.let_hear(1);
-    let gone = open.until("gone", |document| document["forgetting"] == false && document["tracks"]["done"] == 0);
-    assert_eq!((&gone["face"], &gone["bytes"], &gone["trouble"]), (&json!("off"), &json!(0), &json!("")));
+    // A reading between the results and the models still counts these; the next one does not.
+    let gone = open.until("gone", |document| document["forgetting"] == false && document["tracks"]["done"] == 0 && document["bytes"] == 0);
+    assert_eq!((&gone["face"], &gone["trouble"]), (&json!("off"), &json!("")));
     assert!(!open.world.facts().models);
     let mut open = open.reopen();
     open.stays("off");
