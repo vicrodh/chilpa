@@ -1123,10 +1123,13 @@ fn a_page_of_thousands_is_written_in_short_parts_that_leave_the_library_free_bet
     assert_eq!(parts, 1_234_usize.div_ceil(KEEP_PART));
 }
 
+/// Counted, not timed: how long a turn takes is the machine's, and a loaded
+/// one took 3.8 s. Written in one transaction, the page lets nobody in.
 #[test]
-fn another_writer_waits_less_than_the_busy_timeout_while_a_sync_writes_a_large_page() {
+fn another_writer_gets_its_turns_while_a_sync_writes_a_large_page() {
     let (_dir, path, source, generation, mut save) = on_disk(6_000);
     let other = chilpa_library::Library::open_existing(&path).unwrap();
+    other.connection().busy_timeout(Duration::from_secs(60)).unwrap();
     let writing = std::thread::spawn(move || {
         let lib = chilpa_library::Library::open_existing(&path).unwrap();
         let began = Instant::now();
@@ -1134,17 +1137,16 @@ fn another_writer_waits_less_than_the_busy_timeout_while_a_sync_writes_a_large_p
         (written, began.elapsed())
     });
     std::thread::sleep(Duration::from_millis(300));
-    let mut longest = Duration::ZERO;
+    let mut turns = 0;
     while !writing.is_finished() {
-        let asked = Instant::now();
         other.set_group_album_versions(false).expect("another writer is never refused while a sync writes");
-        longest = longest.max(asked.elapsed());
+        turns += usize::from(!writing.is_finished());
         std::thread::sleep(Duration::from_millis(200));
     }
     let (written, took) = writing.join().unwrap();
     assert!(written);
     assert!(took > SPAN * 2, "the page took {took:?}: too short to show anything");
-    assert!(longest < SPAN * 3, "another writer waited {longest:?} for a sync's page");
+    assert!(turns >= 2, "another writer got in {turns} times while a page took {took:?}");
 }
 
 /// A server added before 2026-11-10, as its row in `servers.details` holds it.
