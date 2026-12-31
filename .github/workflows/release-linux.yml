@@ -230,7 +230,8 @@ jobs:
           retention-days: 14
 
   # The repository variable MACOS_ARM_RUNNER sends the Apple Silicon build to a
-  # self-hosted runner; without it GitHub's is used.
+  # self-hosted runner; without it GitHub's is used. SignPath refuses a run with
+  # any job outside GitHub's runners, so a signed release does not use it.
   macos:
     needs: identity
     strategy:
@@ -238,7 +239,7 @@ jobs:
       matrix:
         include:
           - arch: aarch64
-            runner: ${{ vars.MACOS_ARM_RUNNER || 'macos-26' }}
+            runner: ${{ needs.identity.outputs.windows_signing == 'none' && vars.MACOS_ARM_RUNNER || 'macos-26' }}
           - arch: x86_64
             runner: macos-26-intel
     runs-on: ${{ matrix.runner }}
@@ -502,8 +503,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # SignPath signs only what jobs on GitHub's own runners made, so nothing
-  # here may depend on the macOS job, which can run on a self-hosted one.
+  # SignPath signs only when every job of the run is on GitHub's own runners.
   # A release waits here until it is approved by hand in SignPath.
   sign-windows:
     if: needs.identity.outputs.windows_signing != 'none'
