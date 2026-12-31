@@ -230,9 +230,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # The repository variable MACOS_ARM_RUNNER sends the Apple Silicon build to a
-  # self-hosted runner; without it GitHub's is used. SignPath refuses a run with
-  # any job outside GitHub's runners, so a signed release does not use it.
+  # Every job of this workflow runs on GitHub's runners: SignPath refuses to sign
+  # the files of a run with any job outside them.
   macos:
     needs: identity
     strategy:
@@ -240,7 +239,7 @@ jobs:
       matrix:
         include:
           - arch: aarch64
-            runner: ${{ needs.identity.outputs.windows_signing == 'none' && vars.MACOS_ARM_RUNNER || 'macos-26' }}
+            runner: macos-26
           - arch: x86_64
             runner: macos-26-intel
     runs-on: ${{ matrix.runner }}
@@ -262,15 +261,7 @@ jobs:
         run: python3 scripts/release_version.py --github-env "$GITHUB_ENV"
       - name: Install macOS build and deployment dependencies
         run: |
-          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
-            # Both tools are installed there. Its Homebrew libraries ask for a newer
-            # macOS than the app does, so pkg-config must not offer them.
-            command -v pkg-config cmake
-            mkdir -p "$RUNNER_TEMP/empty-pkgconfig"
-            echo "PKG_CONFIG_LIBDIR=$RUNNER_TEMP/empty-pkgconfig" >> "$GITHUB_ENV"
-          else
-            brew install pkg-config cmake
-          fi
+          brew install pkg-config cmake
           python3 -m venv "$RUNNER_TEMP/qt-installer"
           "$RUNNER_TEMP/qt-installer/bin/python" -m pip install aqtinstall==3.3.0
           "$RUNNER_TEMP/qt-installer/bin/python" -m aqt install-qt mac desktop "$QT_VERSION" clang_64 \
@@ -283,7 +274,6 @@ jobs:
           toolchain: '1.96.0'
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: rust-cache
-        if: runner.environment == 'github-hosted'
         with:
           path: |
             ~/.cargo/registry
@@ -331,7 +321,7 @@ jobs:
             exit 1
           fi
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        if: runner.environment == 'github-hosted' && steps.rust-cache.outputs.cache-hit != 'true'
+        if: steps.rust-cache.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.cargo/registry
