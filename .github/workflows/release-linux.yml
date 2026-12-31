@@ -81,7 +81,8 @@ jobs:
             qt_arch: linux_gcc_arm64
             qt_dir: gcc_arm64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    # A cold build took from 55 to 90 minutes in December 2026, by runner speed.
+    timeout-minutes: 150
     env:
       CARGO_BUILD_JOBS: '2'
       QT_VERSION: '6.11.2'
@@ -243,8 +244,8 @@ jobs:
           - arch: x86_64
             runner: macos-26-intel
     runs-on: ${{ matrix.runner }}
-    # The Intel Mac took from 105 to 148 minutes in December 2026, by runner speed.
-    timeout-minutes: 210
+    # The Intel Mac took from 105 to more than 210 minutes in December 2026, by runner speed.
+    timeout-minutes: 330
     env:
       CARGO_BUILD_JOBS: '2'
       QT_VERSION: '6.11.2'
@@ -377,7 +378,7 @@ jobs:
   windows:
     needs: identity
     runs-on: windows-2022
-    timeout-minutes: 120
+    timeout-minutes: 180
     defaults:
       run:
         shell: bash

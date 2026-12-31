@@ -360,7 +360,7 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !github.event.repository.fork
     needs: sign
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 330
     permissions:
       contents: write
     env:
@@ -374,7 +374,7 @@ jobs:
           path: dist
       - name: Wait for the draft release
         run: |
-          for attempt in $(seq 1 160); do
+          for attempt in $(seq 1 310); do
             if draft="$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
               if [[ "$draft" != true ]]; then
                 echo "::warning::$RELEASE_TAG was published before its Flatpak files; publish-flatpak.yml waits for them, or run it again by hand."
@@ -383,7 +383,7 @@ jobs:
             fi
             sleep 60
           done
-          echo "The release for $RELEASE_TAG did not appear within 160 minutes." >&2
+          echo "The release for $RELEASE_TAG did not appear within 310 minutes." >&2
           exit 1
       - name: Attach the bundle, the descriptors and the repository
         run: gh release upload "$RELEASE_TAG" dist/* --clobber
