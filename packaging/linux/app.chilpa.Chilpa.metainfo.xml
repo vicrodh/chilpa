@@ -67,24 +67,39 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.6/assets/captures/04_artist_page_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.7/assets/captures/04_artist_page_light.png</image>
       <caption>An artist page with popular tracks, the latest release and similar artists</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.6/assets/captures/05_refine_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.7/assets/captures/05_refine_light.png</image>
       <caption>The library narrowed with Refine</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.6/assets/captures/02_bit-perfect_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.7/assets/captures/02_bit-perfect_light.png</image>
       <caption>A queue and the route of the current track to the output device</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.6/assets/captures/06_immersive_lyrics.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.7/assets/captures/06_immersive_lyrics.png</image>
       <caption>The immersive view with synchronized lyrics</caption>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="0.1.7" date="2026-12-30">
+      <url type="details">https://github.com/vicrodh/chilpa/releases/tag/v0.1.7</url>
+      <description>
+        <p>Moods, covers of your own and a safer Device Sync.</p>
+        <ul>
+          <li>Moods makes mixes from how your own files sound, on your computer</li>
+          <li>Create covers for playlists and albums, and show animated covers</li>
+          <li>Details shows the people, label and links behind an album</li>
+          <li>Three new themes, and themes can be imported and exported</li>
+          <li>HE-AAC plays at its real sample rate, and lossy tracks show their bitrate</li>
+          <li>Device Sync says what it will do, verifies the copies and ejects the card</li>
+          <li>Plugins start on openSUSE</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.6" date="2026-12-24">
       <url type="details">https://github.com/vicrodh/chilpa/releases/tag/v0.1.6</url>
       <description>
