@@ -16,7 +16,8 @@ packages were signed; `none` means they were not.
 - SignPath checks that the package came from this repository. The signing key never leaves
   SignPath.
 - Each release is approved by hand before it is signed.
-- After signing, the workflow checks that only Chilpa's programs and the installer changed.
+- After signing, the workflow checks that nothing else in the portable ZIP changed, and reads the
+  signature of the installer and of every program in both packages.
 
 ## Roles
 

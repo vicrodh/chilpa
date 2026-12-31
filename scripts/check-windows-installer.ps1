@@ -1,8 +1,8 @@
 # Installs the MSI for this user, checks what it put on disk and removes it.
-# With -Signing it also reads the signatures: "release-signing" must be valid
+# With -Signing it also reads the signatures, those inside -Zip included: "release-signing" must be valid
 # and carry a timestamp, any other policy only has to be there, because a
 # test certificate is trusted by no machine.
-param([Parameter(Mandatory)][string]$Msi, [string]$Signing = "none")
+param([Parameter(Mandatory)][string]$Msi, [string]$Zip, [string]$Signing = "none")
 $ErrorActionPreference = "Stop"
 $programs = "chilpa-qt.exe", "chilpa-asio-host64.exe", "chilpa-asio-host32.exe"
 
@@ -20,6 +20,12 @@ function Assert-Signed([string]$Path) {
 
 $Msi = (Resolve-Path $Msi).Path
 Assert-Signed $Msi
+if ($Zip) {
+  $portable = Join-Path ([IO.Path]::GetTempPath()) "chilpa-portable-$PID"
+  Expand-Archive -LiteralPath $Zip -DestinationPath $portable
+  foreach ($name in $programs) { Assert-Signed (Join-Path $portable "Chilpa\$name") }
+  Remove-Item -Recurse -Force $portable
+}
 $install = Start-Process msiexec.exe -ArgumentList "/i `"$Msi`" /qn /norestart /l*v install.log" -Wait -PassThru
 if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "the MSI install failed: $($install.ExitCode)" }
 $folder = Join-Path $env:LOCALAPPDATA "Programs\Chilpa"

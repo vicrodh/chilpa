@@ -540,6 +540,8 @@ jobs:
             unsigned/*.msi
             unsigned/*.zip
           if-no-files-found: error
+          # A request that was refused or timed out can be asked for again.
+          overwrite: true
           retention-days: 14
       - name: Sign with SignPath
         uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
@@ -561,7 +563,7 @@ jobs:
           sha256sum --check SHA256SUMS-windows-x86_64
       - name: Install, check and uninstall the signed MSI
         shell: pwsh
-        run: ./scripts/check-windows-installer.ps1 -Msi "dist/Chilpa-$env:RELEASE_VERSION-windows-x86_64.msi" -Signing $env:SIGNING_POLICY
+        run: ./scripts/check-windows-installer.ps1 -Msi "dist/Chilpa-$env:RELEASE_VERSION-windows-x86_64.msi" -Zip "dist/Chilpa-$env:RELEASE_VERSION-windows-x86_64.zip" -Signing $env:SIGNING_POLICY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: chilpa-windows-x86_64
