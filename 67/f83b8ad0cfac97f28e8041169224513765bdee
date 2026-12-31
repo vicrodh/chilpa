@@ -1,3 +1,4 @@
-pending: two independent reviews, none done yet
-pending: the owner's smoke of a 96 kbps HE-AAC track on a real DAC, none said yet
-push: to pre-launch on 2026-12-29 by the owner's order, which outranks the shield; reviews and smoke are still owed before main
+review: claude sonnet subagent A (2026-12-30), docs/borradores/release-0.1.7/revisiones-escudo.md: safe, read at 286ec087 with e3afd5ef and c4b15166
+review: claude sonnet subagent B (2026-12-30), same file, adversarial: safe; residual risks listed there
+smoke: owner 2026-12-29 ff468c302a66412e84b8cb0e93e363f24939eecf8a68ea18389df9d72f241c87 a 96 kbps HE-AAC track (Koan) on the DAC: plays, Next and seek well
+push: to pre-launch on 2026-12-29 by the owner's order, before these reviews
