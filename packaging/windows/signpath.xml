@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What SignPath signs, kept here as the reference copy: SignPath reads its own,
+  under Projects > chilpa > Artifact Configurations. Change both together.
+
+  The outer zip-file is the GitHub Actions artifact. Chilpa's three programs
+  are signed inside the MSI and inside the portable ZIP, and then the MSI.
+  Everything else in the packages already carries its publisher's signature.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <msi-file path="Chilpa-${version}-windows-x86_64.msi" subject="Chilpa music player" author="Chilpa">
+      <pe-file-set product-name="Chilpa" product-version="${version}">
+        <include path="**/chilpa-qt.exe" />
+        <include path="**/chilpa-asio-host64.exe" />
+        <include path="**/chilpa-asio-host32.exe" />
+        <for-each>
+          <authenticode-sign />
+        </for-each>
+      </pe-file-set>
+      <authenticode-sign />
+    </msi-file>
+    <zip-file path="Chilpa-${version}-windows-x86_64.zip">
+      <pe-file-set product-name="Chilpa" product-version="${version}">
+        <include path="Chilpa/chilpa-qt.exe" />
+        <include path="Chilpa/chilpa-asio-host64.exe" />
+        <include path="Chilpa/chilpa-asio-host32.exe" />
+        <for-each>
+          <authenticode-sign />
+        </for-each>
+      </pe-file-set>
+    </zip-file>
+  </zip-file>
+</artifact-configuration>

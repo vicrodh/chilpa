@@ -693,6 +693,7 @@ name = "chilpa-asio-host"
 version = "0.1.6"
 dependencies = [
  "windows-sys 0.61.2",
+ "winresource",
 ]
 
 [[package]]

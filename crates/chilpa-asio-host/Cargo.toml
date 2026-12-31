@@ -26,3 +26,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Com",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+# The product and version of the .exe, which its code signature requires.
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1", default-features = false }
