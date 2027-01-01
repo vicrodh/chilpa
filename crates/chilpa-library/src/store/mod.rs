@@ -1006,14 +1006,25 @@ mod repair_tests {
 }
 
 /// Composers, each once, from values that may hold several names: split at
-/// ";", "/" and line breaks, and kept apart at commas.
+/// ";", "/" and line breaks, and kept apart at commas. Non-applicable tokens
+/// containing a slash (such as "N/A" or "[N/A]") stay intact.
 pub fn split_composers(values: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
+    let mut push = |raw: &str| {
+        let name = raw.trim();
+        if !name.is_empty() && !out.iter().any(|n| n.eq_ignore_ascii_case(name)) {
+            out.push(name.to_string());
+        }
+    };
     for value in values {
-        for name in value.split([';', '/', '\0', '\n', '\r']) {
-            let name = name.trim();
-            if !name.is_empty() && !out.iter().any(|n| n.eq_ignore_ascii_case(name)) {
-                out.push(name.to_string());
+        for part in value.split([';', '\0', '\n', '\r']) {
+            let trimmed = part.trim();
+            if crate::classical::is_non_applicable_composer(trimmed) {
+                push(trimmed);
+            } else {
+                for name in part.split('/') {
+                    push(name);
+                }
             }
         }
     }
@@ -1024,8 +1035,8 @@ pub fn split_composers(values: &[String]) -> Vec<String> {
 mod tests {
     #[test]
     fn composers_are_split_at_semicolons_and_slashes_and_kept_at_commas() {
-        let said = vec!["Lennon, McCartney; Martin".to_string(), "Bach / bach".to_string()];
-        assert_eq!(split_composers(&said), ["Lennon, McCartney", "Martin", "Bach"]);
+        let said = vec!["Lennon, McCartney; Martin".to_string(), "Bach / bach".to_string(), "N/A".to_string()];
+        assert_eq!(split_composers(&said), ["Lennon, McCartney", "Martin", "Bach", "N/A"]);
     }
 
     #[test]

@@ -552,12 +552,64 @@ pub fn repeats_title(work: &str, title: &str) -> bool {
     !work.is_empty() && work == folded_words(without_qualifiers(title))
 }
 
+/// Whether a track title names only a non-musical concert artifact such as
+/// applause or orchestra tuning, ignoring trailing live/release qualifiers.
+pub fn is_non_musical_title(title: &str) -> bool {
+    let normalized = fold(without_qualifiers(title)).split_whitespace().collect::<Vec<_>>().join(" ");
+    matches!(
+        normalized.as_str(),
+        "applause"
+            | "applaus"
+            | "applaudissements"
+            | "aplausos"
+            | "applausi"
+            | "audience applause"
+            | "opening applause"
+            | "closing applause"
+            | "final applause"
+            | "orchestra tuning"
+            | "tuning up"
+    )
+}
+
+/// Whether a work tag represents a non-musical artifact, non-royalty marker,
+/// or placeholder composer label rather than a real composition.
+pub fn is_excluded_work(work: &str) -> bool {
+    let trimmed = work.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let normalized = fold(trimmed).split_whitespace().collect::<Vec<_>>().join(" ");
+    matches!(normalized.as_str(), "non-royalty bearing" | "non royalty bearing")
+        || normalized.starts_with("non-royalty bearing:")
+        || normalized.starts_with("non royalty bearing:")
+        || normalized.starts_with("non-royalty bearing -")
+        || normalized.starts_with("non royalty bearing -")
+        || is_non_musical_title(trimmed)
+        || crate::classical::is_placeholder_composer(trimmed)
+}
+
+/// Whether a track's work metadata should be suppressed because its title is
+/// non-musical, its work tag is excluded, or its composers are explicitly non-applicable.
+pub fn suppress_track_work(title: &str, work: &str, raw_composers: &[String]) -> bool {
+    let non_applicable = !raw_composers.is_empty()
+        && raw_composers.iter().all(|name| crate::classical::is_non_applicable_composer(name));
+    non_applicable || is_non_musical_title(title) || is_excluded_work(work)
+}
+
 /// The work a lookup proposes for a track, or `None` when it adds nothing:
 /// a part's work becomes the whole work, and a song's own title is dropped.
 pub fn proposed_work(work: &str, title: &str) -> Option<String> {
     let work = work.trim();
     let whole = work_of_part(work).unwrap_or(work);
-    if whole.is_empty() || repeats_title(whole, title) && !has_catalogue(whole) { return None; }
+    if whole.is_empty()
+        || is_non_musical_title(title)
+        || is_excluded_work(work)
+        || is_excluded_work(whole)
+        || repeats_title(whole, title) && !has_catalogue(whole)
+    {
+        return None;
+    }
     Some(whole.to_string())
 }
 

@@ -170,16 +170,34 @@ impl Release {
 }
 
 /// Computes `album_composers` from a release's tracks: excludes placeholder
-/// names (`[anonymous]`, `[traditional]`, `[unknown]`); if composers appearing
+/// names (`[anonymous]`, `[traditional]`, `[unknown]`, `Non-applicable`,
+/// `Not Applicable`, `N/A`, `Various Composers`, etc.); if composers appearing
 /// on more than one track cover at least half of all tracks (`covered * 2 >= total`),
 /// keeps only those, otherwise keeps all.
 pub fn rollup_album_composers(tracks: &[ReleaseTrack]) -> Vec<String> {
     use std::collections::{HashMap, HashSet};
     let excluded = |name: &str| {
+        let mut trimmed = name.trim();
+        if let Some(inner) = trimmed.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')) {
+            trimmed = inner.trim();
+        }
+        let normalized = trimmed.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase();
+        let plain = normalized.trim_matches(|c: char| !c.is_alphanumeric());
         matches!(
-            name.trim().to_ascii_lowercase().as_str(),
-            "[anonymous]" | "[traditional]" | "[unknown]" | "anonymous" | "traditional" | "unknown"
-        )
+            normalized.as_str(),
+            "unknown"
+                | "unknown composer"
+                | "unknown artist"
+                | "non-applicable"
+                | "non applicable"
+                | "not-applicable"
+                | "not applicable"
+                | "n/a"
+                | "n.a."
+                | "various composers"
+                | "various artists"
+                | "various"
+        ) || matches!(plain, "anonymous" | "anonyme" | "anonymus" | "anonym" | "traditional" | "trad")
     };
     let mut by_key: HashMap<String, (String, HashSet<usize>)> = HashMap::new();
     let mut all_tracks: HashSet<usize> = HashSet::new();
@@ -258,5 +276,21 @@ mod tests {
         assert_eq!(Provider::from_name("Discogs"), None);
         assert_eq!(Provider::MusicBrainz.name(), "musicbrainz");
         assert_eq!(serde_json::to_string(&Provider::MusicBrainz).unwrap(), r#""musicbrainz""#);
+    }
+
+    #[test]
+    fn rollup_excludes_non_applicable_and_various_placeholder_composers() {
+        let track = |composers: &[&str]| ReleaseTrack {
+            composers: composers.iter().map(|name| (*name).to_string()).collect(),
+            ..ReleaseTrack::default()
+        };
+        let rolled = rollup_album_composers(&[
+            track(&["Non-applicable"]),
+            track(&["Not Applicable"]),
+            track(&["[n/a]"]),
+            track(&["Various Composers"]),
+            track(&["Gustav Mahler"]),
+        ]);
+        assert_eq!(rolled, ["Gustav Mahler"]);
     }
 }

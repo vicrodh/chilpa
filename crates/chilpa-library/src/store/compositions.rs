@@ -180,6 +180,12 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
         if classical_flag == 0 { return Ok(None); }
         Ok(crate::work_titles::split_work_section(&work).map(|(_, ord)| i64::from(ord)))
     })?;
+    db.create_scalar_function("chilpa_valid_work", 2, flags, |ctx| {
+        let title: String = ctx.get(0)?;
+        let work: String = ctx.get(1)?;
+        let valid = !crate::work_titles::is_non_musical_title(&title) && !crate::work_titles::is_excluded_work(&work);
+        Ok(i64::from(valid))
+    })?;
     db.create_scalar_function("chilpa_work_key", 3, flags, |ctx| {
         let authors: String = ctx.get(1)?;
         let authors: Vec<String> = serde_json::from_str(&authors).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
@@ -230,7 +236,10 @@ pub(super) const WORKS: &str = "WITH classical_tracks(track_id) AS (
             AND EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
 ), credited AS MATERIALIZED (
     SELECT id, album_id, track_title, disc, number,
-        chilpa_known_work(CASE WHEN work <> '' THEN chilpa_work_base(work, classical_work) ELSE chilpa_title_work(track_title, composers, classical) END, composers) AS title,
+        CASE
+            WHEN chilpa_valid_work(track_title, work) = 0 THEN ''
+            ELSE chilpa_known_work(CASE WHEN work <> '' THEN chilpa_work_base(work, classical_work) ELSE chilpa_title_work(track_title, composers, classical) END, composers)
+        END AS title,
         artist, duration_ms, source, composers, classical,
         work_type, catalogue_number, composed_year, instrumentation, has_section,
         section_title,

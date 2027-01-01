@@ -169,6 +169,7 @@ impl Reader {
         // Each one is a person already (`composer_identity`): never two
         // joined here by a rule the library did not follow.
         for row in local {
+            if chilpa_library::classical::is_placeholder_composer(&row.label) { continue; }
             let key = composer_key(&row.label);
             if key.is_empty() { continue; }
             names.entry(key).or_insert_with(|| (row.label.clone(), 0)).1 += row.albums;
@@ -178,9 +179,9 @@ impl Reader {
         let mut counted = HashSet::new();
         for item in index.items.iter().filter(|item| through.passes(item, &stars)) {
             let inferred;
-            let tags: &[String] = if !item.composers.is_empty() { &item.composers } else { inferred = known_composers_in_artists(&item.artists); &inferred };
+            let tags: &[String] = if !item.composers.is_empty() { &item.composers } else if chilpa_library::work_titles::is_non_musical_title(&item.title) { &[] } else { inferred = known_composers_in_artists(&item.artists); &inferred };
             let classical = chilpa_genres::any_classical(&item.genres);
-            for tag in tags.iter().filter(|tag| !tag.trim().is_empty()) {
+            for tag in tags.iter().filter(|tag| !tag.trim().is_empty() && !chilpa_library::classical::is_placeholder_composer(tag)) {
                 let display = composer_credited_as(tag, classical);
                 let key = composer_key(&display);
                 if key.is_empty() { continue; }

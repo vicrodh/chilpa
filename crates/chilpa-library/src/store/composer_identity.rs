@@ -24,8 +24,7 @@
 //! Only present tracks take part: a file that went away stops shaping its
 //! composer, and comes back with its credits when it does.
 
-use crate::classical::{composer_credited_as, composer_key, full_name, is_table_name};
-use super::classical_records::is_excluded_composer;
+use crate::classical::{composer_credited_as, composer_key, full_name, is_excluded_composer, is_placeholder_composer, is_table_name};
 use rusqlite::{params, Connection};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -34,7 +33,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 /// by another one (or not yet) is rebuilt when it opens; raise it with a
 /// schema step that sets the stored rule to 0, so that happens behind the
 /// upgrade's cover.
-pub(crate) const RULE: i64 = 1;
+pub(crate) const RULE: i64 = 2;
 
 /// Says the composers no longer match the credits: what writes credits,
 /// genres or a track's record calls it, and the next [`rebuild`] settles it.
@@ -377,7 +376,7 @@ fn credits(conn: &Connection) -> rusqlite::Result<Vec<Credit>> {
         let (album, position, spelled, origin) = row?;
         found.push(credit(None, Some(album), position, &spelled, None, None, origin, classical(None, Some(album))));
     }
-    found.retain(|credit| !credit.spelled.is_empty());
+    found.retain(|credit| !credit.spelled.is_empty() && !is_placeholder_composer(&credit.spelled));
     Ok(found)
 }
 

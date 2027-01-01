@@ -834,3 +834,26 @@ fn a_window_s_list_outlives_the_plays_written_while_it_is_scrolled() {
     page(0, 8);
     assert!(!Arc::ptr_eq(&first, &reader.held_works().unwrap()), "the window says when the library changed");
 }
+
+#[test]
+fn discovery_composers_and_compositions_exclude_placeholders_and_applause_works() {
+    let reader = Reader::of(chilpa_library::Library::in_memory().unwrap());
+    let row = |track, album, album_title: &str, title: &str, work: &str, composers: &[&str], artists: &[&str]| SourceItem {
+        track, album, plugin: "guest".into(), album_title: album_title.into(), title: title.into(), work: work.into(),
+        composers: composers.iter().map(|s| (*s).into()).collect(), artists: artists.iter().map(|s| (*s).into()).collect(),
+        genres: vec!["Classical".into()], saved_album: true, playable: true, ..Default::default()
+    };
+    let index = SourceIndex::new(vec![
+        row(-1, -10, "Mahler: Symphonie No.4; Berg: 7 frühe Lieder (Live)", "Symphony No. 4: I. Bedächtig", "Symphony No. 4 in G major", &["Gustav Mahler"], &[]),
+        row(-2, -10, "Mahler: Symphonie No.4; Berg: 7 frühe Lieder (Live)", "Applause (Live From Philharmonie, Berlin 2005)", "Non-Royalty Bearing: Applause", &["Non-applicable"], &["Gustav Mahler"]),
+        row(-3, -11, "Mahler : Symphony No. 6 \"Tragic\" (Live, Berlin 2004)", "Applause", "コウキョウキョクダイ６バン", &["Not Applicable"], &[]),
+        row(-4, -12, "Compilation", "Piece", "Real Work", &["Various Composers"], &[]),
+    ], vec![]);
+    assert_eq!(reader.discovery_names_checked(true, &[], &index).unwrap().into_iter().map(|(name, _)| name).collect::<Vec<_>>(), ["Gustav Mahler"]);
+    for page in [reader.compositions_page("", "", 0, false, false, &index), reader.compositions_page("", "", 0, false, true, &index)] {
+        let items = page["items"].as_array().unwrap();
+        assert_eq!(items.iter().map(|item| item["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Real Work", "Symphony No. 4 in G major"]);
+        assert!(items[0]["composers"].as_array().unwrap().is_empty());
+    }
+    assert_eq!((work_of(&index.items[1]), work_of(&index.items[2])), (None, None));
+}

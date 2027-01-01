@@ -81,7 +81,7 @@ fn record(card: &Card, enrichment: &super::genres::State, at: u64) -> SourceItem
         year: card.year.or_else(|| year(&card.metadata)),
         genres: enrichment.of_card(card, at).into_iter().filter(|g| !g.eq_ignore_ascii_case("music")).collect(),
         label: text(&card.metadata, "label"),
-        composers: chilpa_library::classical::canonicalize_composers(names(&card.metadata, "composers", "composer")),
+        composers: chilpa_library::classical::canonicalize_composers(names(&card.metadata, "composers", "composer")).into_iter().filter(|name| !chilpa_library::classical::is_excluded_composer(name)).collect(),
         added_at: card.metadata["added_at"].as_i64().unwrap_or(0),
         release_type: release_type(&card.metadata),
         duration_ms: card.metadata["duration_ms"].as_u64().unwrap_or(0),
@@ -122,8 +122,11 @@ fn song(track: &Track, card: Option<&Card>, saved: bool, enrichment: &super::gen
     let identity = track.metadata["ref"].as_str().filter(|_| track.metadata["kind"] == "track")
         .map(|reference| super::song_of(reference).to_string())
         .unwrap_or_else(|| track.path.clone());
-    let mut composers = chilpa_library::classical::canonicalize_composers(credits.of_track(track, at));
-    if composers.is_empty() { composers = album_credit; }
+    let raw_composers = credits.of_track(track, at);
+    let had_placeholder = !raw_composers.is_empty() && raw_composers.iter().all(|name| chilpa_library::classical::is_placeholder_composer(name));
+    let work = { let raw = text(&track.metadata, "work"); if chilpa_library::work_titles::suppress_track_work(&track.title, &raw, &raw_composers) { String::new() } else { raw } };
+    let mut composers = chilpa_library::classical::canonicalize_composers(raw_composers);
+    if composers.is_empty() && !had_placeholder && !chilpa_library::work_titles::is_non_musical_title(&track.title) { composers = album_credit; }
     let album_title = album.as_ref().map(|a| a.album_title.clone()).unwrap_or_else(|| track.album.clone());
     let track_names = (artists.first().map(String::as_str).unwrap_or("") != track.artist || album_title != track.album)
         .then(|| Box::new((track.artist.clone(), track.album.clone())));
@@ -144,7 +147,7 @@ fn song(track: &Track, card: Option<&Card>, saved: bool, enrichment: &super::gen
         genres: if own_genres.is_empty() { album.as_ref().map(|a| a.genres.clone()).unwrap_or_default() } else { own_genres },
         label: if own_label.is_empty() { album.as_ref().map(|a| a.label.clone()).unwrap_or_default() } else { own_label },
         composers,
-        work: text(&track.metadata, "work"),
+        work,
         added_at: track.metadata["added_at"].as_i64().or(album.as_ref().map(|a| a.added_at)).unwrap_or(0),
         release_type: album.as_ref().map(|a| a.release_type.clone()).unwrap_or_default(),
         disc: (track.disc > 0).then_some(track.disc as i64),
@@ -612,5 +615,26 @@ mod tests {
             .into_iter().map(|item| (item.track, item.composers)).collect();
         assert_eq!(after[&numbered], before[&numbered], "named track keeps the same composer once the album loads");
         assert_eq!(after[&unnamed], before[&unnamed], "unnamed track keeps the same album composers once the album loads");
+    }
+
+    #[test]
+    fn placeholder_composers_and_applause_tracks_never_inherit_album_composers() {
+        let mut store = Store::default();
+        let album = |s: &mut Store, r: &str, t: &str, c: Value| { let id = s.card_id("guest", r); let card = s.cards.get_mut(&id).unwrap(); (card.kind, card.title, card.metadata) = (CardKind::Album, t.into(), json!({"composers": c})); id };
+        let make = |s: &mut Store, a: i64, r: &str, t: &str, m: Value| { let id = s.track_id(&format!("plugin:guest:{r}")); let tr = s.tracks.get_mut(&id).unwrap(); (tr.plugin, tr.album_id, tr.title, tr.metadata) = ("guest".into(), a, t.into(), m); id };
+        let (mahler_berg, mahler_six, compilation) = (album(&mut store, "album:mb", "Mahler: Symphonie No.4; Berg: 7 frühe Lieder (Live)", json!(["Gustav Mahler", "Alban Berg"])), album(&mut store, "album:m6", "Mahler : Symphony No. 6 \"Tragic\" (Live, Berlin 2004)", json!(["Gustav Mahler"])), album(&mut store, "album:va", "Classical Sampler", json!(["Various Composers"])));
+        let app4 = make(&mut store, mahler_berg, "track:a4", "Applause (Live From Philharmonie, Berlin 2005)", json!({"work":"Non-Royalty Bearing: Applause","composers":["Non-applicable"]}));
+        let app6 = make(&mut store, mahler_six, "track:a6", "Applause", json!({"work":"コウキョウキョクダイ６バン","composers":["Not Applicable"]}));
+        let movement = make(&mut store, mahler_six, "track:m1", "Symphony No. 6 in A minor: I. Allegro energico", json!({}));
+        let sampler = make(&mut store, compilation, "track:s1", "Track 1", json!({"composers":["Various Composers"]}));
+        store.cards.get_mut(&mahler_berg).unwrap().tracks = Some(vec![app4]);
+        store.cards.get_mut(&mahler_six).unwrap().tracks = Some(vec![movement, app6]);
+        store.shelves.insert("guest section:albums".into(), super::super::store::Shelf { cards: vec![mahler_berg, mahler_six, compilation], ..Default::default() });
+        store.shelves.insert("guest section:tracks".into(), super::super::store::Shelf { tracks: vec![sampler], ..Default::default() });
+        let items = items_of(&store, &["guest".into()], &["guest".into()], &Default::default(), &Default::default(), super::super::now());
+        let of = |id: i64| items.iter().find(|item| item.track == id).unwrap();
+        assert!(of(app4).composers.is_empty() && of(app4).work.is_empty() && of(app6).composers.is_empty() && of(app6).work.is_empty());
+        assert_eq!(of(movement).composers, ["Gustav Mahler"]);
+        assert!(of(sampler).composers.is_empty() && items.iter().find(|item| item.track == 0 && item.album == compilation).unwrap().composers.is_empty());
     }
 }
