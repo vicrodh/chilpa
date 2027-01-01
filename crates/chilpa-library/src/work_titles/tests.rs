@@ -240,3 +240,34 @@ fn explicit_work_tags_strip_section_suffixes_only_when_classical() {
         assert_eq!(work_without_section(non_classical, false), non_classical, "{non_classical}");
     }
 }
+
+#[test]
+fn non_musical_titles_and_excluded_works_are_dropped() {
+    for title in [
+        "Applause",
+        "Applause (Live From Philharmonie, Berlin 2005)",
+        "Opening Applause [Live]",
+        "Orchestra Tuning",
+        "Applaus",
+    ] {
+        assert!(is_non_musical_title(title), "{title}");
+        assert_eq!(proposed_work("Symphony No. 4", title), None, "{title}");
+    }
+    for title in ["Symphony No. 4", "Applause for the King", "Seven Early Songs"] {
+        assert!(!is_non_musical_title(title), "{title}");
+    }
+    for work in [
+        "Non-Royalty Bearing: Applause",
+        "Non-Royalty Bearing - Tuning",
+        "Non Royalty Bearing",
+        "Applause",
+        "Non-applicable",
+        "Not Applicable",
+        "Various Composers",
+    ] {
+        assert!(is_excluded_work(work), "{work}");
+        assert_eq!(proposed_work(work, "Track"), None, "{work}");
+    }
+    assert!(!is_excluded_work("Symphony No. 4 in G major"));
+    assert!(!is_excluded_work(""));
+}

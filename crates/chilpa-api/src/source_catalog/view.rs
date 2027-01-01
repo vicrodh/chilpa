@@ -318,9 +318,20 @@ mod work_tests {
         assert_eq!(row.plays, 9);
         assert_eq!(crate::tracks_view::group_of("plays", &row), chilpa_i18n::t("Played"));
     }
+
+    #[test]
+    fn source_row_hides_placeholder_composer_and_excluded_work() {
+        let track = Track { plugin: "fixture".into(), title: "Applause (Live From Philharmonie, Berlin 2005)".into(), metadata: serde_json::json!({"work":"Non-Royalty Bearing: Applause","section":"Part 1","composers":["Non-applicable"]}), ..Track::default() };
+        let row = row_of(&track, String::new());
+        assert!(row.composer.is_empty() && row.work.is_empty() && row.section.is_empty() && row.credits.unwrap().composers.is_empty());
+    }
 }
 
 pub(crate) fn row_of(track: &Track, art: String) -> TrackRow {
+    let raw_composers = super::composers::own_composers(&track.metadata);
+    let raw_work = track.metadata["work"].as_str().unwrap_or_default();
+    let hide_work = chilpa_library::work_titles::suppress_track_work(&track.title, raw_work, &raw_composers);
+    let composer = raw_composers.iter().filter(|name| !chilpa_library::classical::is_placeholder_composer(name)).map(String::as_str).collect::<Vec<_>>().join(", ");
     TrackRow {
         id: track.id,
         path: track.path.clone(),
@@ -340,10 +351,10 @@ pub(crate) fn row_of(track: &Track, art: String) -> TrackRow {
         ai_generated: track.metadata["ai_generated"].as_bool(),
         explicit: track.metadata["explicit"].as_bool(),
         credits: Some(Box::new(crate::credits::TrackCredits::source(&track.artist, &track.metadata, &track.plugin))),
-        composer: super::composers::own_composers(&track.metadata).join(", "),
+        composer,
         disc_subtitle: track.metadata["disc_subtitle"].as_str().unwrap_or_default().to_string(),
-        work: track.metadata["work"].as_str().unwrap_or_default().to_string(),
-        section: track.metadata["section"].as_str().unwrap_or_default().to_string(),
+        work: if hide_work { String::new() } else { raw_work.to_string() },
+        section: if hide_work { String::new() } else { track.metadata["section"].as_str().unwrap_or_default().to_string() },
         root_work_id: 0,
         composer_target: track.metadata["composer_ref"].as_str()
             .filter(|reference| reference.starts_with("artist:") && !track.plugin.is_empty())

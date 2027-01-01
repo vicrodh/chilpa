@@ -11,14 +11,6 @@ use rusqlite::{params, OptionalExtension};
 use serde_json::json;
 use std::collections::HashSet;
 
-/// Placeholder composer names excluded from album composer rollups.
-pub(crate) fn is_excluded_composer(name: &str) -> bool {
-    matches!(
-        name.trim().to_ascii_lowercase().as_str(),
-        "[anonymous]" | "[traditional]" | "[unknown]" | "anonymous" | "traditional" | "unknown"
-    )
-}
-
 /// Inserts or updates a work node in `works`, keyed by `mbid` when present or
 /// `work_key` otherwise. A node found again takes `title` when `titled`: the
 /// file read last says what the work is called now. A part known only by its
@@ -116,13 +108,37 @@ impl Library {
         source: &str,
     ) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
-        let split_names = super::split_composers(&tags.composers);
+        let raw_names = super::split_composers(&tags.composers);
+        let real_composers: Vec<(String, Option<&str>, Option<&str>)> = raw_names
+            .iter()
+            .enumerate()
+            .filter(|(_, name)| !crate::classical::is_placeholder_composer(name))
+            .map(|(ordering, name)| {
+                let mbid = if tags.musicbrainz_composer_ids.len() == raw_names.len() {
+                    tags.musicbrainz_composer_ids.get(ordering).map(String::as_str)
+                } else {
+                    None
+                };
+                let sort_name = if tags.composer_sort.len() == raw_names.len() {
+                    tags.composer_sort.get(ordering).map(String::as_str)
+                } else {
+                    None
+                };
+                (name.clone(), mbid, sort_name)
+            })
+            .collect();
+        let split_names: Vec<String> = real_composers.iter().map(|(name, _, _)| name.clone()).collect();
         replace_track_credits(&tx, track_id, &tags.composers, &tags.musicbrainz_composer_ids, &tags.composer_sort, source)?;
 
         // Replace existing work/credit rows from tags or sidecars.
         clear_classical_rows(&tx, track_id)?;
 
-        if let Some(root_title) = tags.work.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(root_title) = tags
+            .work
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !crate::work_titles::suppress_track_work(tags.title.as_deref().unwrap_or(""), s, &raw_names))
+        {
             let unknown_scope = json!(album_id.unwrap_or(-track_id));
             let root_key = super::compositions::work_key(root_title, &split_names, unknown_scope.clone());
             let root_id = store_work(
@@ -188,21 +204,11 @@ impl Library {
                    sort_name = coalesce(nullif(work_credits.sort_name, ''), excluded.sort_name),
                    source = CASE WHEN excluded.source IN ('tag', 'sidecar') THEN excluded.source ELSE work_credits.source END",
             )?;
-            for (ordering, name) in split_names.iter().enumerate() {
+            for (ordering, (name, mbid, sort_name)) in real_composers.iter().enumerate() {
                 let person_key = canonical_composer_key(name);
                 if person_key.is_empty() {
                     continue;
                 }
-                let mbid = if tags.musicbrainz_composer_ids.len() == split_names.len() {
-                    tags.musicbrainz_composer_ids.get(ordering).map(String::as_str)
-                } else {
-                    None
-                };
-                let sort_name = if tags.composer_sort.len() == split_names.len() {
-                    tags.composer_sort.get(ordering).map(String::as_str)
-                } else {
-                    None
-                };
                 insert_work_credit.execute(params![root_id, person_key, mbid, name, sort_name, "composer", ordering as i64, source])?;
             }
             for (role, list) in [("lyricist", &tags.lyricists), ("arranger", &tags.arrangers)] {
@@ -459,5 +465,73 @@ mod tests {
         store_work(lib.connection(), "Bolero", true, "bolero", None, Some(id), 0, None, None).unwrap();
         let parent: Option<i64> = lib.connection().query_row("SELECT parent_work_id FROM works WHERE id = ?1", [id], |r| r.get(0)).unwrap();
         assert_eq!(parent, None);
+    }
+
+    #[test]
+    fn placeholder_composers_and_applause_works_are_excluded_locally() {
+        let lib = Library::in_memory().unwrap();
+        let source = lib.source_id("local", "default").unwrap();
+        let album = lib.source_edition(source, "live", "Mahler: Symphony No. 6 (Live)", "Orchestra", Some(2004)).unwrap();
+        for (id, title) in [
+            (1, "Symphony No. 6 in A minor: I. Allegro energico"),
+            (2, "Applause (Live From Philharmonie, Berlin 2005)"),
+            (3, "Applause"),
+            (4, "Prelude"),
+            (5, "Interlude"),
+        ] {
+            lib.connection().execute(
+                "INSERT INTO tracks(id, source_id, external_id, title, album_id, track_number, added_at)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?1, 1)",
+                params![id, source, format!("/m/{id}.flac"), title, album],
+            ).unwrap();
+        }
+        lib.save_track_classical_records(1, Some(album), &Tags {
+            title: Some("Symphony No. 6 in A minor: I. Allegro energico".into()),
+            work: Some("Symphony No. 6 in A minor".into()),
+            composers: vec!["Gustav Mahler".into()],
+            ..Default::default()
+        }, "tag").unwrap();
+        lib.save_track_classical_records(2, Some(album), &Tags {
+            title: Some("Applause (Live From Philharmonie, Berlin 2005)".into()),
+            work: Some("Non-Royalty Bearing: Applause".into()),
+            composers: vec!["Non-applicable".into()],
+            ..Default::default()
+        }, "tag").unwrap();
+        lib.save_track_classical_records(3, Some(album), &Tags {
+            title: Some("Applause".into()),
+            work: Some("コウキョウキョクダイ６バン".into()),
+            composers: vec!["Not Applicable".into()],
+            ..Default::default()
+        }, "tag").unwrap();
+        lib.save_track_classical_records(4, Some(album), &Tags {
+            title: Some("Prelude".into()),
+            work: Some("Non-Royalty Bearing: Applause".into()),
+            composers: vec!["N/A".into()],
+            ..Default::default()
+        }, "tag").unwrap();
+        lib.save_track_classical_records(5, Some(album), &Tags {
+            title: Some("Interlude".into()),
+            composers: vec!["Various Composers".into()],
+            ..Default::default()
+        }, "tag").unwrap();
+        lib.connection().execute(
+            "UPDATE tracks SET work = 'Non-Royalty Bearing: Applause' WHERE id = 2",
+            [],
+        ).unwrap();
+        lib.connection().execute(
+            "UPDATE tracks SET work = 'コウキョウキョクダイ６バン' WHERE id = 3",
+            [],
+        ).unwrap();
+        lib.rebuild_composers().unwrap();
+
+        let composers: Vec<String> = lib.connection().prepare("SELECT name FROM composers ORDER BY name").unwrap()
+            .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        assert_eq!(composers, ["Gustav Mahler"]);
+        let album_composers: Vec<String> = lib.connection().prepare(
+            "SELECT c.name FROM album_composers ac JOIN composers c ON c.id = ac.composer_id WHERE ac.album_id = ?1",
+        ).unwrap().query_map([album], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        assert_eq!(album_composers, ["Gustav Mahler"]);
+        let works = lib.compositions("", "", 0).unwrap().0;
+        assert_eq!(works.iter().map(|work| work.title.as_str()).collect::<Vec<_>>(), ["Symphony No. 6 in A minor"]);
     }
 }

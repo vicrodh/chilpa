@@ -88,6 +88,7 @@ impl TrackCredits {
                 if routed.key.contains(" native:artist:") { add(&mut credits.composers, Some(routed)); }
             }
         }
+        credits.composers.retain(|person| !chilpa_library::classical::is_placeholder_composer(&person.name));
         let mut people = 0;
         let mut bytes = 0;
         for group in [&mut credits.artists, &mut credits.featured, &mut credits.composers] {

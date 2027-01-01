@@ -273,15 +273,49 @@ pub fn canonical_composer_key(name: &str) -> String {
         .join(" ")
 }
 
+fn normalized_placeholder(name: &str) -> String {
+    let mut trimmed = name.trim();
+    if let Some(inner) = trimmed.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')) {
+        trimmed = inner.trim();
+    }
+    trimmed.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase()
+}
+
+/// Whether a composer credit explicitly marks the track as having no applicable composer.
+pub fn is_non_applicable_composer(name: &str) -> bool {
+    matches!(
+        normalized_placeholder(name).as_str(),
+        "non-applicable" | "non applicable" | "not-applicable" | "not applicable" | "n/a" | "n.a."
+    )
+}
+
+/// Whether a composer credit is a non-person placeholder that must not appear as a composer.
+/// Leaves `Anonymous` and `Traditional` intact for track-level attribution.
+pub fn is_placeholder_composer(name: &str) -> bool {
+    is_non_applicable_composer(name)
+        || matches!(
+            normalized_placeholder(name).as_str(),
+            "unknown" | "unknown composer" | "unknown artist" | "various composers" | "various artists" | "various"
+        )
+}
+
+/// Whether a composer credit is excluded from album-level composer credits, rollups, and attribution.
+pub fn is_excluded_composer(name: &str) -> bool {
+    let normalized = normalized_placeholder(name);
+    let plain = normalized.trim_matches(|c: char| !c.is_alphanumeric());
+    is_placeholder_composer(name)
+        || matches!(plain, "anonymous" | "anonyme" | "anonymus" | "anonym" | "traditional" | "trad")
+}
+
 /// Canonicalize credited names using the bundled classical composer table,
 /// deduplicating by canonical composer key while preserving first-seen order.
-/// Names outside the table keep their trimmed spelling.
+/// Placeholder credits are dropped; names outside the table keep their trimmed spelling.
 pub fn canonicalize_composers(names: Vec<String>) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
     for raw in names {
         let trimmed = raw.trim();
-        if trimmed.is_empty() {
+        if trimmed.is_empty() || is_placeholder_composer(trimmed) {
             continue;
         }
         let name = composer(trimmed)
@@ -373,6 +407,42 @@ mod tests {
         assert_eq!(
             canonicalize_composers(vec!["  Writer ".into(), "writer".into(), "John Coltrane".into(), "".into()]),
             vec!["Writer".to_string(), "John Coltrane".to_string()]
+        );
+    }
+
+    #[test]
+    fn placeholder_and_excluded_composer_predicates_match_variants() {
+        for name in ["Non-applicable", "non applicable", "Not Applicable", "not-applicable", "N/A", "[n/a]", "[Non-applicable]", "[Not Applicable]", "n.a."] {
+            assert!(is_non_applicable_composer(name), "{name}");
+            assert!(is_placeholder_composer(name), "{name}");
+            assert!(is_excluded_composer(name), "{name}");
+        }
+        for name in ["Unknown", "[unknown]", "Unknown Composer", "Unknown Artist", "Various Composers", "Various Artists", "Various"] {
+            assert!(!is_non_applicable_composer(name), "{name}");
+            assert!(is_placeholder_composer(name), "{name}");
+            assert!(is_excluded_composer(name), "{name}");
+        }
+        for name in ["Anonymous", "[anonymous]", "Anonyme", "Anonymus", "Anonym", "Traditional", "[traditional]", "Trad."] {
+            assert!(!is_non_applicable_composer(name), "{name}");
+            assert!(!is_placeholder_composer(name), "{name}");
+            assert!(is_excluded_composer(name), "{name}");
+        }
+        for name in ["Gustav Mahler", "Alban Berg", ""] {
+            assert!(!is_non_applicable_composer(name), "{name}");
+            assert!(!is_placeholder_composer(name), "{name}");
+            assert!(!is_excluded_composer(name), "{name}");
+        }
+        assert_eq!(
+            canonicalize_composers(vec![
+                "Non-applicable".into(),
+                "Not Applicable".into(),
+                "N/A".into(),
+                "Various Composers".into(),
+                "Anonymous".into(),
+                "Traditional".into(),
+                "G. Mahler".into(),
+            ]),
+            vec!["Anonymous".to_string(), "Traditional".to_string(), "Gustav Mahler".to_string()]
         );
     }
 }

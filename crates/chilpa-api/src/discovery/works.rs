@@ -16,8 +16,9 @@ use std::{collections::{BTreeMap, BTreeSet, HashMap, HashSet}, sync::{Arc, OnceL
 
 #[cfg(test)]
 fn work_of(item: &SourceItem) -> Option<String> {
+    if chilpa_library::work_titles::is_non_musical_title(&item.title) { return None; }
     let tagged = item.work.trim_matches(' ');
-    if !tagged.trim().is_empty() { return Some(tagged.to_string()); }
+    if !tagged.trim().is_empty() { return (!chilpa_library::work_titles::is_excluded_work(tagged)).then(|| tagged.to_string()); }
     chilpa_library::work_titles::work_from_title(&item.title, &item.composers)
 }
 
@@ -27,18 +28,13 @@ fn resolve_source_works(index: &SourceIndex, classical: &Classical) -> HashMap<u
     let mut all_by_album: HashMap<(&str, i64), Vec<(usize, &SourceItem)>> = HashMap::new();
     for (idx, item) in index.items.iter().enumerate().filter(|(_, item)| item.track != 0) {
         if item.album != 0 { all_by_album.entry((item.plugin.as_str(), item.album)).or_default().push((idx, item)); }
+        if chilpa_library::work_titles::is_non_musical_title(&item.title) { continue; }
         let is_classical = classical.work(&item.composers, classical.genre(&item.genres));
         let tagged = item.work.trim();
         if !tagged.is_empty() {
-            let entry = if is_classical {
-                match split_work_section(tagged) {
-                    Some((base, ord)) => (base.to_string(), Some(ord)),
-                    None => (tagged.to_string(), None),
-                }
-            } else {
-                (tagged.to_string(), None)
-            };
-            resolved.insert(idx, entry);
+            if !chilpa_library::work_titles::is_excluded_work(tagged) {
+                resolved.insert(idx, if is_classical { split_work_section(tagged).map_or_else(|| (tagged.to_string(), None), |(base, ord)| (base.to_string(), Some(ord))) } else { (tagged.to_string(), None) });
+            }
             continue;
         }
         if let Some(work) = work_from_part_or_movement(&item.title, &item.composers, is_classical) {
@@ -179,7 +175,7 @@ fn remote<'a>(index: &'a SourceIndex, asked: &Asked<'_>, copies: &WorkCopies, cl
 
 fn owned(((_, key), mut work): ((String, String), Remote<'_>), labels: &HashMap<&str, &str>) -> Composition {
     let recordings = count_recording_runs(&mut work.part_refs);
-    Composition { key, title: work.title, composers: work.first.composers.clone(),
+    Composition { key, title: work.title, composers: work.first.composers.iter().filter(|name| !chilpa_library::classical::is_placeholder_composer(name)).cloned().collect(),
         albums: work.albums.len(), album_ids: work.albums.into_iter().collect(), tracks: work.tracks, recordings, duration_ms: work.duration_ms,
         example_track: work.first.track, sources: work.sources.into_iter().map(|plugin| source_label(labels, plugin).to_owned()).collect(),
         classical_genre: work.classical_genre,

@@ -3,7 +3,7 @@
 //! album title assigns to one composer. A title that names none keeps every
 //! composer of the album.
 
-use super::{canonicalize_composers, composer, key};
+use super::{canonicalize_composers, composer, is_excluded_composer, key};
 use crate::store::query::fold;
 use std::collections::{HashMap, HashSet};
 
@@ -339,8 +339,11 @@ pub struct Attribution {
 
 impl Attribution {
     pub fn new(album_title: &str, album_composers: &[String]) -> Self {
-        let candidates: Vec<Candidate> =
-            canonicalize_composers(album_composers.to_vec()).into_iter().map(Candidate::new).collect();
+        let candidates: Vec<Candidate> = canonicalize_composers(album_composers.to_vec())
+            .into_iter()
+            .filter(|name| !is_excluded_composer(name))
+            .map(Candidate::new)
+            .collect();
         let segments = if candidates.len() > 1 {
             album_title_segments(album_title, &candidates)
                 .into_iter()
@@ -609,5 +612,13 @@ mod tests {
             .is_empty(),
             "ambiguous surname with generational suffix stays unresolved"
         );
+    }
+
+    #[test]
+    fn attribution_ignores_placeholder_and_excluded_album_composers() {
+        let excluded = names(&["Various Composers", "Non-applicable", "Not Applicable", "N/A", "Traditional", "Anonymous"]);
+        let attribution = Attribution::new("Live Concert", &excluded);
+        assert!(attribution.is_empty());
+        assert!(attribution.of_track("Symphony No. 4: I. Bedächtig").is_empty());
     }
 }

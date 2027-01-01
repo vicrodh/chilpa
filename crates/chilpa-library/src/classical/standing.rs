@@ -5,16 +5,12 @@
 
 use super::person_composer;
 
-/// Names that credit nobody: a traditional tune has no composer to list.
-const NOBODY: &[&str] = &["traditional", "trad", "anonymous", "anonyme", "anonymus", "anonym", "unknown"];
-
 /// Whether a track with `genres` makes the composer it credits, by the name
 /// the library shows, a classical one. A track of the Classical family alone
 /// does; one that is of another kind as well does only for a composer the
 /// table knows.
 pub fn stands<S: AsRef<str>>(name: &str, genres: &[S]) -> bool {
-    let plain = name.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-    !NOBODY.contains(&plain.as_str())
+    !super::is_excluded_composer(name)
         && chilpa_genres::any_classical(genres)
         && (person_composer(name).is_some() || !chilpa_genres::any_other_family(genres))
 }
@@ -44,7 +40,7 @@ mod tests {
 
     #[test]
     fn a_tune_with_no_composer_lists_nobody() {
-        for name in ["Traditional", "[traditional]", "Trad.", "Anonymous", "Anonyme"] {
+        for name in ["Traditional", "[traditional]", "Trad.", "Anonymous", "Anonyme", "Non-applicable", "Not Applicable", "N/A", "Various Composers"] {
             assert!(!stands(name, &["Classical"]), "{name}");
         }
     }
