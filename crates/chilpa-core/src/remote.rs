@@ -27,6 +27,8 @@ pub struct Located {
     pub media: Media,
     /// The file's own extension ("flac", "m4a"). The address has none.
     pub extension: Option<String>,
+    /// The exact MIME type of the bytes when the source provides one.
+    pub mime: Option<String>,
     /// The server's name, as Settings shows it: an error names it.
     pub server: String,
     /// An observer bound to this exact resource, including preloaded resources.

@@ -69,7 +69,7 @@ fn an_address_resolved_late_is_consumed_by_the_recreated_player_without_marking_
         entered.send(()).unwrap();
         released.lock().unwrap().recv_timeout(Duration::from_secs(10)).unwrap();
         Ok(Located {
-            normalization: None, playback: Some(observed.clone()), extension: Some("wav".into()), server: String::new(),
+            normalization: None, playback: Some(observed.clone()), extension: Some("wav".into()), mime: None, server: String::new(),
             media: chilpa_core::remote::Media::File { file: std::fs::File::open(&resolved).unwrap(), lease: Arc::new(()) },
         })
     }));
@@ -146,7 +146,7 @@ fn a_source_track_handed_over_as_plain_pcm_plays_and_lists_as_the_codec_it_decla
     let openers = api.installed_openers();
     let served = file.clone();
     *openers.locator.lock().unwrap() = Some(Arc::new(move |_| Ok(Located {
-        normalization: None, playback: None, extension: Some("wav".into()), server: String::new(),
+        normalization: None, playback: None, extension: Some("wav".into()), mime: None, server: String::new(),
         media: chilpa_core::remote::Media::File { file: std::fs::File::open(&served).unwrap(), lease: Arc::new(()) },
     })));
     api.player = Some(player(Arc::new(Mutex::new(Vec::new())), Arc::new(AtomicU64::new(0)), None));
@@ -171,7 +171,7 @@ fn the_open_a_launch_makes_is_the_listeners_and_one_once_it_sounds_is_read_ahead
     let openers = api.installed_openers();
     let served = file.clone();
     *openers.locator.lock().unwrap() = Some(Arc::new(move |_| Ok(Located {
-        normalization: None, playback: None, extension: Some("wav".into()), server: String::new(),
+        normalization: None, playback: None, extension: Some("wav".into()), mime: None, server: String::new(),
         media: chilpa_core::remote::Media::File { file: std::fs::File::open(&served).unwrap(), lease: Arc::new(()) },
     })));
     let path = RemoteEntry::new(SourceId::new(PROVIDER, "app.example.shows"), "ep-1").to_entry();

@@ -181,6 +181,10 @@ with tempfile.TemporaryDirectory(prefix="chilpa-package-", dir=args.output.paren
         raise SystemExit("The Wayland platform plugin is missing.")
     if not (bin_dir / "qt.conf").exists() or not list(appdir.rglob("libeffectsplugin.so")):
         raise SystemExit("The deployed Qt Quick runtime is incomplete.")
+    # linuxdeploy can leave or relink the executable it deployed. The native
+    # packages and AppImage must carry the exact binary the caller supplied.
+    shutil.copy2(args.binary, bin_dir / "chilpa-qt")
+    (bin_dir / "chilpa-qt").chmod(0o755)
     if args.glibc_max:
         for deployed in sorted(appdir.rglob("*")):
             check_glibc(deployed, args.glibc_max)

@@ -101,15 +101,15 @@ pub(super) fn presented(described: chilpa_core::remote::Described, playback: Opt
 pub(super) fn resolve(path: &str) -> Result<(ExternalAsset, Metadata, Presentation), Error> {
     if let Some(entry) = chilpa_models::RemoteEntry::parse(path) {
         let (located, described) = crate::servers::convert::as_originals(|| chilpa_core::remote::external(&entry)).map_err(|_| Error::Asset)?;
-        let mime = mime(located.extension.as_deref().unwrap_or_default());
+        let mime = located.mime.clone().unwrap_or_else(|| mime(located.extension.as_deref().unwrap_or_default()).to_string());
         let (metadata, presentation) = presented(described, located.playback);
         if let chilpa_core::remote::Media::File {file,lease}=located.media {
             let length=file.metadata().map_err(|_| Error::Asset)?.len();
-            return Ok((ExternalAsset {length,mime:mime.into(),source:Arc::new(OpenFile {file:Arc::new(std::sync::Mutex::new(file)),lease})},metadata,presentation));
+            return Ok((ExternalAsset {length,mime,source:Arc::new(OpenFile {file:Arc::new(std::sync::Mutex::new(file)),lease})},metadata,presentation));
         }
         let chilpa_core::remote::Media::Remote(request)=located.media else {return Err(Error::Asset)};
         let length = remote_length(&request)?;
-        return Ok((ExternalAsset { length, mime: mime.into(), source: Arc::new(ServerSource { request, length }) }, metadata, presentation));
+        return Ok((ExternalAsset { length, mime, source: Arc::new(ServerSource { request, length }) }, metadata, presentation));
     }
     let path = Path::new(path);
     // A track of a CUE sheet is a range of a file that is not its own: the

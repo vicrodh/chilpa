@@ -48,6 +48,8 @@ def package_native(appdir, root, nfpm, output, version, arch, glibc):
     native = appdir.parent / "native-package"
     shutil.copytree(appdir / "usr", native / "usr", symlinks=True, copy_function=os.link,
                     ignore=shutil.ignore_patterns("chilpa-appimage-updater.AppImage", "chilpa-restart"))
+    binary = native / "usr/bin/chilpa-qt"
+    subprocess.run(["patchelf", "--set-rpath", "$ORIGIN/../lib", str(binary)], check=True)
     # The system's audio plugins load the system's PipeWire and PulseAudio
     # clients; a copy of our own beside them breaks them, so none ships here.
     strip_host_audio(native / "usr")

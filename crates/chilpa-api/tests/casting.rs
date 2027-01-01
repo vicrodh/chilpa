@@ -3,7 +3,7 @@ use chilpa_api::{CastDevice, CastKind, Chilpa};
 use std::{io::Write, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, time::{Duration, Instant}};
 
 #[derive(Default)]
-struct State { uri: String, playing: bool, paused: bool, finish: bool, loads: usize, bytes: Vec<u8>, mime: String, seeks: usize, volume: u8, muted: bool, position: u32, duration: u32, reject_transport: bool, reject_seek: bool, stop_delay: bool, playing_polls: usize }
+struct State { uri: String, next_uri: String, playing: bool, paused: bool, finish: bool, loads: usize, bytes: Vec<u8>, mime: String, seeks: usize, volume: u8, muted: bool, position: u32, duration: u32, reject_transport: bool, reject_seek: bool, stop_delay: bool, playing_polls: usize }
 struct Renderer { device: CastDevice, state: Arc<Mutex<State>>, done: Arc<AtomicBool>, thread: Option<std::thread::JoinHandle<()>> }
 impl Renderer {
     fn new() -> Self {
@@ -23,6 +23,7 @@ impl Renderer {
                     let answer: String = match action.as_str() {
                         "GetProtocolInfo" => "<Source/><Sink>http-get:*:audio/*:*</Sink>".into(),
                         "SetAVTransportURI" => { state.uri = field("CurrentURI"); state.loads += 1; state.finish = false; "".into() }
+                        "SetNextAVTransportURI" => { state.next_uri = field("NextURI"); "".into() }
                         "Play" => {
                             state.playing = true; state.paused = false;
                             let reply = chilpa_core::call_server(&chilpa_core::Call { method: "GET", url: &state.uri, headers: &[], body: None, timeout: Duration::from_secs(3), max_bytes: 1_000_000 }).unwrap();
@@ -35,7 +36,10 @@ impl Renderer {
                         "SetMute" => { state.muted = field("DesiredMute") == "1"; "".into() }
                         "GetVolume" => format!("<CurrentVolume>{}</CurrentVolume>", state.volume),
                         "GetMute" => format!("<CurrentMute>{}</CurrentMute>", u8::from(state.muted)),
-                        "GetPositionInfo" => format!("<RelTime>00:00:{:02}</RelTime><TrackDuration>00:00:{:02}</TrackDuration>", state.position, state.duration),
+                        "GetPositionInfo" => {
+                            let uri = if state.finish && !state.next_uri.is_empty() { &state.next_uri } else { &state.uri };
+                            format!("<RelTime>00:00:{:02}</RelTime><TrackDuration>00:00:{:02}</TrackDuration><TrackURI>{}</TrackURI>", state.position, state.duration, uri)
+                        }
                         "GetTransportInfo" if state.reject_transport => "<errorCode>501</errorCode>".into(),
                         "GetTransportInfo" => {
                             let word = if state.finish || !state.playing { "STOPPED" } else if state.paused { "PAUSED_PLAYBACK" } else { "PLAYING" };
@@ -119,8 +123,10 @@ fn facade_casts_queue_controls_and_remote_originals_without_local_playback() {
     wait(&mut api, |_| renderer.state.lock().unwrap().playing_polls > polls + 1);
     assert_eq!(api.poll().total_seconds, 1.0);
     assert_eq!(api.queue_paths().len(), 2);
+    let loads = renderer.state.lock().unwrap().loads;
     renderer.state.lock().unwrap().finish = true;
     wait(&mut api, |n| n.index == 1 && n.title == "second");
+    assert_eq!(renderer.state.lock().unwrap().loads, loads, "the renderer advanced to its preloaded URI");
     api.previous_track("file:capture", false); wait(&mut api, |n| n.index == 0 && n.title == "first");
     api.next_track(); wait(&mut api, |n| n.index == 1 && n.title == "second");
     // The position query can work even when the transport query faults.
@@ -267,7 +273,9 @@ fn a_collection_goes_on_arriving_while_casting() {
         let polls = renderer.state.lock().unwrap().playing_polls;
         wait(&mut world.api, |now| !now.paused && renderer.state.lock().unwrap().playing_polls > polls);
         renderer.state.lock().unwrap().finish = true;
-        wait(&mut world.api, |now| now.title == "two" && renderer.state.lock().unwrap().loads == 2);
+        let loads = renderer.state.lock().unwrap().loads;
+        wait(&mut world.api, |now| now.title == "two");
+        assert_eq!(renderer.state.lock().unwrap().loads, loads, "the renderer advanced to the preloaded URI");
     });
 }
 
@@ -437,7 +445,7 @@ impl chilpa_core::playback_events::Observer for Reports {
 struct Opener(String, std::path::PathBuf, Arc<Reports>);
 impl chilpa_core::remote::RemoteOpener for Opener {
     fn locate(&self, _: &chilpa_models::RemoteEntry) -> std::result::Result<chilpa_core::remote::Located, String> {
-        Ok(chilpa_core::remote::Located { normalization: None, playback: Some(self.2.clone()), media: chilpa_core::remote::Media::Remote(chilpa_core::RangedRequest { url: self.0.clone(), headers: vec![("Authorization".into(), "Bearer fixture-only".into())] }), extension: Some("wav".into()), server: "Fixture".into() })
+        Ok(chilpa_core::remote::Located { normalization: None, playback: Some(self.2.clone()), media: chilpa_core::remote::Media::Remote(chilpa_core::RangedRequest { url: self.0.clone(), headers: vec![("Authorization".into(), "Bearer fixture-only".into())] }), extension: Some("wav".into()), mime: None, server: "Fixture".into() })
     }
     fn describe(&self, _: &chilpa_models::RemoteEntry) -> chilpa_core::remote::Described {
         chilpa_core::remote::Described { tags: chilpa_tags::Tags { title: Some("Remote fixture".into()), artists: vec!["Fixture artist".into()], album: Some("Fixture album".into()), ..Default::default() }, artwork: Some(self.1.clone()), duration: Duration::from_secs(30) }

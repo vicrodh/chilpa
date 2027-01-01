@@ -253,6 +253,7 @@ impl Openers {
             playback: answer.get("resolution_id").and_then(serde_json::Value::as_str).and_then(|id| natives.playback(plugin, id)),
             media: chilpa_core::remote::Media::Remote(chilpa_core::RangedRequest { url, headers: Vec::new() }),
             extension: answer.pointer("/format/codec").and_then(serde_json::Value::as_str).filter(|c| !c.is_empty() && *c != "unknown").map(str::to_string),
+            mime: answer.pointer("/format/mime").and_then(serde_json::Value::as_str).filter(|m| !m.is_empty()).map(str::to_string),
             server: self.catalog.name(plugin).unwrap_or_else(|| plugin.to_string()),
         })
     }
@@ -297,6 +298,7 @@ impl Openers {
                 }
             })?, headers: Vec::new() }),
             extension: stream.codec.map(|c| c.to_ascii_lowercase()).filter(|c| !c.is_empty()),
+            mime: None,
             server: name,
         })
     }

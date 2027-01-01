@@ -172,6 +172,22 @@ fn numeric_ids_token_errors_and_latest_publication() {
     assert!(request(&server, &next, "GET", "").0.starts_with("HTTP/1.1 404"));
 }
 #[test]
+fn current_and_next_publications_remain_fetchable_until_promoted() {
+    let _serial = SERVERS.lock().unwrap_or_else(|e| e.into_inner());
+    let server = MediaServer::start("127.0.0.1:9".parse().unwrap()).unwrap();
+    let current = server.publish(asset(vec![1, 2])).unwrap();
+    let next = server.publish_next(asset(vec![3, 4])).unwrap();
+    assert_ne!(current, next);
+    assert_eq!(request(&server, &current, "GET", "").1, [1, 2]);
+    assert_eq!(request(&server, &next, "GET", "").1, [3, 4]);
+
+    server.promote_next();
+    assert!(request(&server, &current, "GET", "").0.starts_with("HTTP/1.1 404"));
+    assert_eq!(request(&server, &next, "GET", "").1, [3, 4]);
+    server.revoke_next();
+    assert_eq!(request(&server, &next, "GET", "").1, [3, 4]);
+}
+#[test]
 fn head_then_get_share_one_keep_alive_connection() {
     let _serial = SERVERS.lock().unwrap_or_else(|e| e.into_inner());
     let server = MediaServer::start("127.0.0.1:9".parse().unwrap()).unwrap();

@@ -147,7 +147,7 @@ impl RemoteOpener for Lab {
             normalization: None,
             playback: Some(Arc::new(Recorded(entry.external_id.clone()))),
             media: chilpa_core::remote::Media::Remote(chilpa_core::RangedRequest { url: format!("{}{}", self.0, entry.external_id), headers: Vec::new() }),
-            extension: None,
+            extension: None, mime: None,
             server: "Lab".into(),
         })
     }
