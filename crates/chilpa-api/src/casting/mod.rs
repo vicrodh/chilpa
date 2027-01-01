@@ -32,6 +32,7 @@ pub(crate) struct Casting {
     /// one paused. A renderer that sounds seconds later was not paused, or goes on.
     held: Option<Instant>,
     status: Status, error: String, pub(crate) order: Vec<usize>, loaded: bool, loading: bool,
+    next_preload_requested: bool,
     /// The loaded track's duration as Chilpa knows it. A renderer can keep
     /// reporting the previous track's for a while after a load, so its own
     /// counts only when this is unknown.
@@ -114,20 +115,27 @@ impl Chilpa {
         self.cast_session_on(None);
         self.casting.advance(); self.casting.send(Order::Disconnect);
         self.casting.selected = None; self.casting.connected = false; self.casting.loaded = false;
-        self.casting.loading = false; self.casting.error.clear();
+        self.casting.loading = false; self.casting.next_preload_requested = false; self.casting.error.clear();
         self.now.playing = false; self.now.paused = false; self.now.bit_perfect = false;
         self.rows.ran_out = false;
     }
     pub fn cast_destination(&self) -> Option<String> { self.casting.selected.as_ref().map(|d| d.name.clone()) }
     pub(crate) fn cast_load(&mut self, index: usize, position: f64, paused: bool) {
+        self.cast_load_order(index, position, paused, false);
+    }
+    fn cast_load_advanced(&mut self, index: usize, position: f64, paused: bool) {
+        self.cast_load_order(index, position, paused, true);
+    }
+    fn cast_load_order(&mut self, index: usize, position: f64, paused: bool, advanced: bool) {
         let Some(path) = self.queue.get(index).cloned() else { return };
         self.restored_at = None; self.rows.ran_out = false;
         self.close_cast_listen(false);
         self.casting.advance(); self.casting.error.clear(); self.casting.loaded = false;
         self.casting.loading = true;
+        self.casting.next_preload_requested = false;
         if self.casting.order.len() != self.queue.len() { self.cast_order(); }
         self.now = NowPlaying { path: path.clone(), index, queue_len: self.queue.len(), seconds: position.max(0.0), playing: true, paused, ..Default::default() }; self.casting.held = paused.then(Instant::now);
-        self.casting.send(Order::Load(path, position.max(0.0), paused));
+        self.casting.send(Order::Load(path, position.max(0.0), paused, advanced));
     }
     pub(crate) fn cast_pause(&mut self, paused: bool) {
         self.casting.error.clear(); self.now.error.clear();
@@ -147,6 +155,7 @@ impl Chilpa {
     pub(crate) fn cast_stop(&mut self) {
         self.end_cast_listens();
         self.casting.advance(); self.casting.loaded = false; self.casting.loading = false; self.now.playing = false; self.now.paused = false; self.now.seconds = 0.0;
+        self.casting.next_preload_requested = false;
         self.casting.send(Order::Action(Action::Stop));
     }
     /// The order the receiver walks the queue in, made again when it no
@@ -165,18 +174,39 @@ impl Chilpa {
         let at = self.casting.order.iter().position(|i| *i == self.now.index).unwrap_or(0);
         self.casting.order.iter().skip(at).copied().filter(|i| !self.removed.get(*i).copied().unwrap_or(false)).collect()
     }
+    fn cast_next_index(&mut self, natural: bool) -> Option<usize> {
+        if self.casting.order.len() != self.queue.len() {
+            let order = if self.shuffle {
+                let walk = self.local_order();
+                let walk = if walk.len() == self.queue.len() { walk } else { (0..self.queue.len()).collect() };
+                self.shuffle_ahead(&walk)
+            } else { (0..self.queue.len()).collect() };
+            let at = order.iter().position(|i| *i == self.now.index).unwrap_or(0);
+            let upcoming = order.iter().skip(at).copied().filter(|i| !self.removed.get(*i).copied().unwrap_or(false)).collect::<Vec<_>>();
+            return upcoming.iter().copied().find(|i| *i != self.now.index).or_else(|| {
+                if natural && self.repeat == Repeat::One { Some(self.now.index) }
+                else if self.repeat == Repeat::All { order.iter().copied().find(|i| !self.removed.get(*i).copied().unwrap_or(false)) }
+                else { None }
+            });
+        }
+        let upcoming = self.cast_upcoming();
+        upcoming.iter().copied().find(|i| *i != self.now.index).or_else(|| {
+            if natural && self.repeat == Repeat::One { Some(self.now.index) }
+            else if self.repeat == Repeat::All { self.casting.order.iter().copied().find(|i| !self.removed.get(*i).copied().unwrap_or(false)) }
+            else { None }
+        })
+    }
     pub(crate) fn cast_next(&mut self, natural: bool) {
         // Next leaves a track heard, not skipped, as it does on this computer.
         self.close_cast_listen(true);
         // A mark keeps the track it stopped on in view, as on this computer
         // (`finish_queue`).
         if natural && self.stop_after == Some(self.now.index) { self.cast_stop(); self.finish_queue(); return; }
-        if natural && self.repeat == Repeat::One { self.cast_load(self.now.index, 0.0, self.casting.held.is_some()); return; }
+        if natural && self.repeat == Repeat::One { self.cast_load_advanced(self.now.index, 0.0, self.casting.held.is_some()); return; }
         if self.casting.order.len() != self.queue.len() { self.cast_order(); }
-        let upcoming = self.cast_upcoming();
-        let next = upcoming.iter().copied().find(|i| *i != self.now.index).or_else(|| if self.repeat == Repeat::All { self.casting.order.iter().copied().find(|i| !self.removed.get(*i).copied().unwrap_or(false)) } else { None });
+        let next = self.cast_next_index(natural);
         match next {
-            Some(index) => self.cast_load(index, 0.0, natural && self.casting.held.is_some()),
+            Some(index) => if natural { self.cast_load_advanced(index, 0.0, self.casting.held.is_some()) } else { self.cast_load(index, 0.0, false) },
             // The end of the queue, as on this computer (`finish_queue`).
             None => {
                 let stopped = !natural && !self.now.playing && !self.rows.ran_out;
@@ -250,6 +280,20 @@ impl Chilpa {
                     self.now.paused = status.state == State::Paused;
                     if let Some(position) = status.position.filter(|p| p.is_finite()) { self.now.seconds = position.max(0.0); self.now.lyrics_line = self.line_at(self.now.seconds); }
                     if self.casting.own_duration <= 0.0 { if let Some(duration) = status.duration.filter(|d| d.is_finite() && *d > 0.0) { self.now.total_seconds = duration; } }
+                    let duration = self.casting.own_duration.max(self.now.total_seconds);
+                    let remaining = duration - status.position.unwrap_or(self.now.seconds).max(0.0);
+                    if !self.casting.next_preload_requested
+                        && duration > 0.0
+                        && remaining <= 10.0
+                        && self.stop_after != Some(self.now.index)
+                    {
+                        if let Some(index) = self.cast_next_index(true) {
+                            if let Some(path) = self.queue.get(index).cloned() {
+                                self.casting.next_preload_requested = true;
+                                self.casting.send(Order::Preload(path));
+                            }
+                        }
+                    }
                 }
                 if status.state == State::Playing && self.casting.held.is_some_and(|at| at.elapsed() >= Duration::from_secs(5)) { self.casting.held = None; }
                 self.casting.status = status;

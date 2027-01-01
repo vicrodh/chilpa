@@ -4,7 +4,7 @@ use std::{collections::VecDeque, sync::{Arc, atomic::{AtomicU64, Ordering}, mpsc
 
 pub(super) enum Action { Pause(bool), Seek(f64), Volume(f64), Mute(bool), Stop }
 pub(super) enum Order {
-    Connect(Device, Option<chilpa_core::player::Player>), Load(String, f64, bool), Action(Action), Disconnect,
+    Connect(Device, Option<chilpa_core::player::Player>), Load(String, f64, bool, bool), Preload(String), Action(Action), Disconnect,
 }
 pub(super) enum Event {
     Connected, Loaded(Metadata, String, asset::Presentation),
@@ -15,6 +15,13 @@ pub(super) enum Event {
     Ended, Failed(String), ControlFailed(String), Disconnected,
 }
 struct Request { generation: u64, sequence: u64, connection: u64, order: Order }
+struct Prepared {
+    path: String,
+    url: String,
+    metadata: Metadata,
+    mime: String,
+    presentation: asset::Presentation,
+}
 pub(super) struct Worker {
     orders: Sender<Request>, events: Receiver<(u64, u64, u64, Event)>, sequence: AtomicU64,
     latest: Arc<AtomicU64>, connection: Arc<AtomicU64>, thread: Option<JoinHandle<()>>,
@@ -72,6 +79,7 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
     let mut failures = 0;
     // The server's request count when the track playing was published.
     let mut published: Option<u64> = None;
+    let mut prepared_next: Option<Prepared> = None;
     let mut pending = VecDeque::<Request>::new();
     loop {
         if chilpa_core::network::current().offline { break; }
@@ -84,7 +92,7 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                 pending.extend(orders.try_iter());
                 let stale_connection = connection != session.load(Ordering::Acquire);
                 let stale_media = stamp != latest.load(Ordering::Acquire);
-                if stale_connection || (stale_media && matches!(&order, Order::Action(_) | Order::Load(..))) {
+                if stale_connection || (stale_media && matches!(&order, Order::Action(_) | Order::Load(..) | Order::Preload(..))) {
                     // Even an abandoned connect must release the previous local DAC.
                     if let Order::Connect(_, Some(mut player)) = order { player.shutdown(); }
                     continue;
@@ -94,10 +102,10 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                 generation = stamp;
                 sequence = serial;
                 let connecting = matches!(&order, Order::Connect(..));
-                let disruptive = !matches!(&order, Order::Action(_)) || matches!(&order, Order::Action(Action::Stop));
+                let disruptive = !matches!(&order, Order::Action(_) | Order::Preload(_)) || matches!(&order, Order::Action(Action::Stop));
                 if disruptive { listening.take(); }
                 let command = match &order {
-                    Order::Connect(..) => "connect", Order::Load(..) => "load", Order::Disconnect => "disconnect",
+                    Order::Connect(..) => "connect", Order::Load(..) => "load", Order::Preload(..) => "preload", Order::Disconnect => "disconnect",
                     Order::Action(action) => match action {
                         Action::Pause(true) => "pause", Action::Pause(false) => "play", Action::Seek(_) => "seek",
                         Action::Volume(_) => "volume", Action::Mute(_) => "mute", Action::Stop => "stop",
@@ -110,6 +118,7 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             end = None;
                             resume = None;
                             published = None;
+                            prepared_next = None;
                             server.take();
                             if let Some(mut old) = remote.take() { let _ = old.disconnect(); }
                             if let Some(mut player) = player { player.shutdown(); }
@@ -128,11 +137,25 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             failures = 0;
                             let _ = events.send((connection, latest.load(Ordering::Acquire), serial, Event::Connected));
                         }
-                        Order::Load(path, position, paused) => {
+                        Order::Load(path, position, paused, advanced) => {
                             end = None;
                             resume = None;
                             let server = server.as_ref().ok_or(chilpa_cast::Error::Network)?;
                             let transport = remote.as_mut().ok_or(chilpa_cast::Error::Network)?;
+                            if let Some(prepared) = advanced.then(|| prepared_next.take()).flatten()
+                                .filter(|prepared| prepared.path == path)
+                            {
+                                server.promote_next();
+                                let Prepared { metadata, mime, mut presentation, .. } = prepared;
+                                listening = Some(super::reporting::Listening::new(presentation.playback.take()).on(kind.word()));
+                                end = Some(End::new(metadata.duration));
+                                let _ = events.send((connection, stamp, serial, Event::Loaded(metadata, mime, presentation)));
+                                if paused {
+                                    if let Err(error) = transport.pause() { let _ = events.send((connection, stamp, serial, Event::ControlFailed(error.to_string()))); }
+                                }
+                                return Ok(());
+                            }
+                            prepared_next = None;
                             // The previous URL is unregistered first, as the reference
                             // player's media command begins. A Cast receiver also stops
                             // before the replacement resolves, so its buffered audio stops
@@ -183,6 +206,63 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             if paused {
                                 if let Err(error) = transport.pause() { let _ = events.send((connection, stamp, serial, Event::ControlFailed(error.to_string()))); }
                             }
+                        }
+                        Order::Preload(path) => {
+                            if kind != Kind::Dlna {
+                                return Ok(());
+                            }
+                            let server = server.as_ref().ok_or(chilpa_cast::Error::Network)?;
+                            let transport = remote.as_mut().ok_or(chilpa_cast::Error::Network)?;
+                            server.revoke_next();
+                            let found = direct::find(kind, originals.as_deref(), &path);
+                            let prepared = if let Some(mut found) = found {
+                                let pictured = found.presentation.artwork.as_deref()
+                                    .and_then(|file| server.publish_cover(file))
+                                    .unwrap_or_default();
+                                found.metadata.artwork = pictured;
+                                let metadata = found.metadata.clone();
+                                let mime = direct::mime_of(&found.res.protocol_info);
+                                match transport.preload_next_from(&found.res.url, &found.res.protocol_info, &metadata) {
+                                    Ok(()) => Some(Prepared {
+                                        path: path.clone(), url: found.res.url,
+                                        metadata, mime, presentation: found.presentation,
+                                    }),
+                                    Err(error) => {
+                                        chilpa_core::trace_playback("cast", "preload_next_refused", format_args!("cause={error:?}"));
+                                        None
+                                    }
+                                }
+                            } else {
+                                match asset::resolve(&path) {
+                                    Ok((asset, mut metadata, presentation)) => {
+                                        let mime = asset.mime.clone();
+                                        metadata.artwork = presentation.artwork.as_deref()
+                                            .and_then(|file| server.publish_cover(file))
+                                            .unwrap_or_default();
+                                        match server.publish_next(asset) {
+                                            Ok(url) => match transport.preload_next(&url, &mime, &metadata) {
+                                                Ok(()) => Some(Prepared {
+                                                    path: path.clone(), url, metadata, mime, presentation,
+                                                }),
+                                                Err(error) => {
+                                                    server.revoke_next();
+                                                    chilpa_core::trace_playback("cast", "preload_next_refused", format_args!("cause={error:?}"));
+                                                    None
+                                                }
+                                            },
+                                            Err(error) => {
+                                                chilpa_core::trace_playback("cast", "preload_next_asset", format_args!("cause={error:?}"));
+                                                None
+                                            }
+                                        }
+                                    }
+                                    Err(error) => {
+                                        chilpa_core::trace_playback("cast", "preload_next_asset", format_args!("cause={error:?}"));
+                                        None
+                                    }
+                                }
+                            };
+                            prepared_next = prepared;
                         }
                         Order::Action(action) => {
                             let transport = remote.as_mut().ok_or(chilpa_cast::Error::Network)?;
@@ -261,13 +341,16 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                     failures = 0;
                     if let Some(report) = &mut listening { report.tick(&status, Instant::now()); }
                     let heard = listening.as_ref().map_or(0, |report| report.heard_ms());
-                    let finished = end.as_mut().is_some_and(|end| end.tick(&status));
+                    let advanced = prepared_next.as_ref().is_some_and(|prepared| status.uri.as_deref() == Some(prepared.url.as_str()));
+                    let finished = advanced || end.as_mut().is_some_and(|end| end.tick(&status));
                     let _ = events.send((active_connection, generation, sequence, Event::Status(status, heard)));
                     if finished {
                         if let Some(mut report) = listening.take() { report.finish("finished"); }
                         end = None;
                         resume = None;
-                        if let Some(server) = &server { server.revoke(); }
+                        if let Some(server) = &server {
+                            if advanced { server.promote_next(); } else { server.revoke(); }
+                        }
                         let _ = events.send((active_connection, generation, sequence, Event::Ended));
                     }
                 }

@@ -57,7 +57,7 @@ pub(super) fn hand_over(transport: &mut dyn RemoteTransport, direct: Direct) -> 
 }
 
 /// The type a `protocolInfo` names: its third field.
-fn mime_of(protocol_info: &str) -> String {
+pub(super) fn mime_of(protocol_info: &str) -> String {
     protocol_info.split(':').nth(2).unwrap_or_default().trim().to_string()
 }
 

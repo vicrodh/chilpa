@@ -99,6 +99,8 @@ pub enum State { Playing, Paused, Buffering, #[default] Stopped, Finished }
 pub struct Status {
     pub state: State, pub position: Option<f64>, pub duration: Option<f64>,
     pub volume: Option<f64>, pub muted: Option<bool>,
+    /// The URI the renderer says it is playing, where it exposes one.
+    pub uri: Option<String>,
     /// The renderer's own transport state word, where it has one (DLNA):
     /// the end of a track is judged on it.
     pub transport: Option<String>,
@@ -113,6 +115,16 @@ pub trait RemoteTransport {
     /// it types it: the renderer fetches it from there, not from this
     /// computer. A transport that cannot says `Unsupported`.
     fn load_from(&mut self, url: &str, protocol_info: &str, metadata: &Metadata) -> Result<()> {
+        let _ = (url, protocol_info, metadata);
+        Err(Error::Unsupported)
+    }
+    /// Arms the next track without replacing or stopping the track playing.
+    fn preload_next(&mut self, url: &str, mime: &str, metadata: &Metadata) -> Result<()> {
+        let _ = (url, mime, metadata);
+        Err(Error::Unsupported)
+    }
+    /// Arms a next track named by its media server's own protocol information.
+    fn preload_next_from(&mut self, url: &str, protocol_info: &str, metadata: &Metadata) -> Result<()> {
         let _ = (url, protocol_info, metadata);
         Err(Error::Unsupported)
     }

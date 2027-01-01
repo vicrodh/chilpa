@@ -143,6 +143,18 @@ impl Dlna {
             }
         }
     }
+    fn preload_next_as(&mut self, url: &str, protocol_info: &str, m: &Metadata) -> Result<()> {
+        let metadata = DlnaMetadata {
+            title: m.title.clone(), artist: m.artist.clone(), album: m.album.clone(),
+            artwork_url: (!m.artwork.is_empty()).then(|| m.artwork.clone()),
+            duration_secs: (m.duration.is_finite() && m.duration > 0.0).then_some(m.duration as u64),
+        };
+        self.run(|c| {
+            let url = url.to_string();
+            let protocol_info = protocol_info.to_string();
+            Box::pin(async move { c.preload_next_as(&url, &metadata, &protocol_info).await })
+        })
+    }
     fn run<T>(&mut self, call: impl FnOnce(&mut DlnaConnection) -> std::pin::Pin<Box<dyn Future<Output = std::result::Result<T, DlnaError>> + '_>>) -> Result<T> {
         let Self { runtime, connection, .. } = self;
         runtime.block_on(call(connection)).map_err(error)
@@ -154,6 +166,12 @@ impl RemoteTransport for Dlna {
     }
     fn load_from(&mut self, url: &str, protocol_info: &str, m: &Metadata) -> Result<()> {
         self.hand_over(url, protocol_info, m)
+    }
+    fn preload_next(&mut self, url: &str, mime: &str, m: &Metadata) -> Result<()> {
+        self.preload_next_as(url, &format!("http-get:*:{mime}:{}", crate::CONTENT_FEATURES), m)
+    }
+    fn preload_next_from(&mut self, url: &str, protocol_info: &str, m: &Metadata) -> Result<()> {
+        self.preload_next_as(url, protocol_info, m)
     }
     fn loaded(&self) -> bool { self.loaded }
     fn play(&mut self) -> Result<()> { self.run(|c| Box::pin(c.play())) }
@@ -219,7 +237,7 @@ impl RemoteTransport for Dlna {
             _ => State::Paused,
         };
         Ok(Status {
-            state, position: Some(position),
+            state, position: Some(position), uri: info.track_uri,
             duration: (info.duration_secs > 0).then_some(info.duration_secs as f64),
             volume: self.volume, muted: self.muted, transport: Some(transport), judged: false,
         })

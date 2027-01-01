@@ -28,6 +28,9 @@ impl Cancellation {
         self.epoch.load(Ordering::Acquire) == self.stamp
             && self.generation.as_ref().is_none_or(|(g, stamp)| g.load(Ordering::Acquire) == *stamp)
     }
+    fn invalidate(&self) {
+        self.epoch.fetch_add(1, Ordering::AcqRel);
+    }
 }
 #[derive(Clone)]
 struct Current { id: u64, asset: ExternalAsset, extension: Option<&'static str>, cancellation: Cancellation }
@@ -44,10 +47,8 @@ pub struct MediaServer {
     next_id: AtomicU64,
     generation: Option<Arc<AtomicU64>>,
     current: Arc<Mutex<Option<Current>>>,
+    next: Arc<Mutex<Option<Current>>>,
     cover: Arc<Mutex<Option<Cover>>>,
-    // One shared epoch cancels current and evicted bodies without retaining a
-    // list of past publications. Each request releases its reader on completion.
-    epoch: Arc<AtomicU64>,
     stopped: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
     /// Requests that reached the server, whatever they asked for.
@@ -89,11 +90,12 @@ impl MediaServer {
         }).map_err(|_| Error::Network)?;
         address.set_port(server.server_addr().to_ip().ok_or(Error::Network)?.port());
         let current = Arc::new(Mutex::new(None));
+        let next = Arc::new(Mutex::new(None));
         let cover = Arc::new(Mutex::new(None));
         let stopped = Arc::new(AtomicBool::new(false));
         let requests = Arc::new(AtomicU64::new(0));
         let pictured = cover.clone();
-        let (entry, done, expected_token, arrived) = (current.clone(), stopped.clone(), token.clone(), requests.clone());
+        let (entry, following, done, expected_token, arrived) = (current.clone(), next.clone(), stopped.clone(), token.clone(), requests.clone());
         let worker = thread::spawn(move || {
             crate::trace::event("cast.http", "started", format_args!("address={address}"));
             while !done.load(Ordering::Acquire) {
@@ -102,10 +104,10 @@ impl MediaServer {
                         arrived.fetch_add(1, Ordering::AcqRel);
                         // A slow body must not block a HEAD probe or another seek.
                         // Match the reference server: one thread per request, no cap.
-                        let (entry, pictured, token) = (entry.clone(), pictured.clone(), expected_token.clone());
+                        let (entry, following, pictured, token) = (entry.clone(), following.clone(), pictured.clone(), expected_token.clone());
                         thread::spawn(move || {
                             let (response, tally) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                                match cover_request(&request, &pictured, &token) { Some(picture) => (picture, None), None => handle_request(&request, &entry, &token) }
+                                match cover_request(&request, &pictured, &token) { Some(picture) => (picture, None), None => handle_request(&request, &entry, &following, &token) }
                             })) {
                                 Ok(answer) => answer,
                                 Err(_) => (failure(500, &request, format_args!("handler panicked")), None),
@@ -123,14 +125,23 @@ impl MediaServer {
             }
             crate::trace::event("cast.http", "stopped", format_args!("address={address}"));
         });
-        Ok(Self { address, token, next_id: AtomicU64::new(1), generation, current, cover, epoch: Arc::new(AtomicU64::new(0)), stopped, worker: Some(worker), requests })
+        Ok(Self { address, token, next_id: AtomicU64::new(1), generation, current, next, cover, stopped, worker: Some(worker), requests })
     }
     pub fn publish(&self, asset: ExternalAsset) -> Result<String> {
+        self.publish_to(asset, &self.current)
+    }
+    /// Publishes a track which the renderer may advance to without replacing
+    /// the track currently published.
+    pub fn publish_next(&self, asset: ExternalAsset) -> Result<String> {
+        self.publish_to(asset, &self.next)
+    }
+    fn publish_to(&self, asset: ExternalAsset, slot: &Arc<Mutex<Option<Current>>>) -> Result<String> {
         if asset.length == 0 || asset.mime.contains(['\r', '\n']) { return Err(Error::Asset); }
-        let mut current = self.current.lock().unwrap_or_else(|e| e.into_inner());
+        let mut slot = slot.lock().unwrap_or_else(|e| e.into_inner());
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        if let Some(previous) = slot.as_ref() { previous.cancellation.invalidate(); }
         let cancellation = Cancellation {
-            epoch: self.epoch.clone(), stamp: self.epoch.load(Ordering::Acquire),
+            epoch: Arc::new(AtomicU64::new(0)), stamp: 0,
             generation: self.generation.as_ref().map(|g| (g.clone(), g.load(Ordering::Acquire))),
         };
         // The address ends in the extension of the bytes served, for renderers
@@ -138,8 +149,16 @@ impl MediaServer {
         let extension = extension(&asset.mime);
         // Only the latest id is addressable. Existing bodies keep their source
         // until completion, revoke, a generation change, or server shutdown.
-        *current = Some(Current { id, asset, extension, cancellation });
+        *slot = Some(Current { id, asset, extension, cancellation });
         Ok(format!("http://{}/audio/{}/{id}{}", self.address, self.token, extension.map(|e| format!(".{e}")).unwrap_or_default()))
+    }
+    /// Makes the published next track the current one. Both the URL and its
+    /// source remain available; only the slot name changes.
+    pub fn promote_next(&self) {
+        let mut current = self.current.lock().unwrap_or_else(|e| e.into_inner());
+        let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(previous) = current.as_ref() { previous.cancellation.invalidate(); }
+        *current = next.take();
     }
     /// The address a renderer fetches this picture at, until the next one or
     /// a revoke. None for a file that is no JPEG or PNG, the two every
@@ -156,8 +175,16 @@ impl MediaServer {
     pub fn revoke(&self) {
         self.cover.lock().unwrap_or_else(|e| e.into_inner()).take();
         let mut current = self.current.lock().unwrap_or_else(|e| e.into_inner());
-        self.epoch.fetch_add(1, Ordering::AcqRel);
+        let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(current) = current.as_ref() { current.cancellation.invalidate(); }
+        if let Some(next) = next.as_ref() { next.cancellation.invalidate(); }
         current.take();
+        next.take();
+    }
+    pub fn revoke_next(&self) {
+        let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(next) = next.as_ref() { next.cancellation.invalidate(); }
+        next.take();
     }
     pub fn address(&self) -> SocketAddr { self.address }
     /// How many requests have reached the server since it started. A
@@ -243,7 +270,7 @@ fn cover_request(request: &Request, cover: &Mutex<Option<Cover>>, expected_token
     let bytes = if request.method() == &Method::Head { Vec::new() } else { cover.bytes.to_vec() };
     Some(Response::new(StatusCode(200), vec![header("Content-Type", cover.mime)], Box::new(io::Cursor::new(bytes)) as Box<dyn Read>, Some(length), None).with_chunked_threshold(usize::MAX))
 }
-fn handle_request(request: &Request, current: &Mutex<Option<Current>>, expected_token: &str) -> (Response<Box<dyn Read>>, Option<Tally>) {
+fn handle_request(request: &Request, current: &Mutex<Option<Current>>, next: &Mutex<Option<Current>>, expected_token: &str) -> (Response<Box<dyn Read>>, Option<Tally>) {
     crate::trace::event("cast.http", "request", format_args!("method={} peer={:?} path={}", request.method(), request.remote_addr(), crate::trace::redact(request.url())));
     let is_head = request.method() == &Method::Head;
     if request.method() != &Method::Get && !is_head {
@@ -254,7 +281,9 @@ fn handle_request(request: &Request, current: &Mutex<Option<Current>>, expected_
     };
     if token != expected_token { return (failure(403, request, format_args!("token mismatch")), None); }
     let entry = current.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
-        .filter(|entry| entry.id == id && entry.cancellation.active()).cloned();
+        .filter(|entry| entry.id == id && entry.cancellation.active()).cloned()
+        .or_else(|| next.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+            .filter(|entry| entry.id == id && entry.cancellation.active()).cloned());
     let Some(entry) = entry else { return (failure(404, request, format_args!("missing or cancelled id={id}")), None); };
     // The address published, or the bare id; never another format's name.
     if asked.is_some() && asked != entry.extension {

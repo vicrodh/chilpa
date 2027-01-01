@@ -68,7 +68,7 @@ impl RemoteTransport for Bluos {
         };
         Ok(Status {
             state, position: Some(now.position), duration: now.duration,
-            volume: now.level.percent.map(|p| f64::from(p) / 100.0), muted: Some(now.level.muted), transport: None, judged: true,
+            volume: now.level.percent.map(|p| f64::from(p) / 100.0), muted: Some(now.level.muted), uri: None, transport: None, judged: true,
         })
     }
 }

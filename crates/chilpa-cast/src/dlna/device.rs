@@ -60,6 +60,8 @@ pub struct DlnaConnection {
     transport_service: Option<Service>,
     rendering_control_service: Option<Service>,
     current_uri: Option<String>,
+    next_uri: Option<String>,
+    next_set_uri_payload: Option<String>,
     // Last SetAVTransportURI payload (URI + DIDL), kept so `play()` can
     // re-assert the content on a 702 "no contents" fault: some renderers clear
     // CurrentURI when a track ends, which would otherwise make a bare Play
@@ -99,7 +101,8 @@ impl DlnaConnection {
         }
         Ok(Self {
             name: name.to_string(), connected: true, linkplay, device_url, transport_service, rendering_control_service,
-            current_uri: None, last_set_uri_payload: None, last_volume_sent: None, uri_freshly_set: false,
+            current_uri: None, next_uri: None, next_set_uri_payload: None,
+            last_set_uri_payload: None, last_volume_sent: None, uri_freshly_set: false,
             is_playing: false, transport_query_failures: AtomicU32::new(0),
         })
     }
@@ -107,6 +110,9 @@ impl DlnaConnection {
     pub fn disconnect(&mut self) {
         self.connected = false;
         self.current_uri = None;
+        self.next_uri = None;
+        self.next_set_uri_payload = None;
+        self.last_set_uri_payload = None;
         self.is_playing = false;
         event("cast.dlna", "disconnected", format_args!("{}", self.name));
     }
@@ -149,9 +155,32 @@ impl DlnaConnection {
                 fault(&e)
             })?;
         self.current_uri = Some(uri.to_string());
+        self.next_uri = None;
+        self.next_set_uri_payload = None;
         // Remembered so play() can re-assert it on a 702 "no contents".
         self.last_set_uri_payload = Some(payload);
         self.uri_freshly_set = true;
+        Ok(())
+    }
+
+    /// Arms the following URI through AVTransport without replacing the
+    /// current URI or starting playback.
+    pub async fn preload_next(&mut self, uri: &str, metadata: &DlnaMetadata, content_type: &str) -> Result<(), DlnaError> {
+        self.preload_next_as(uri, metadata, &protocol_info(content_type)).await
+    }
+
+    pub async fn preload_next_as(&mut self, uri: &str, metadata: &DlnaMetadata, protocol_info: &str) -> Result<(), DlnaError> {
+        let transport = self.transport()?;
+        let didl_metadata = build_didl(uri, metadata, protocol_info);
+        let payload = format!(
+            "<InstanceID>0</InstanceID><NextURI>{}</NextURI><NextURIMetaData>{}</NextURIMetaData>",
+            xml_escape(uri), xml_escape(&didl_metadata)
+        );
+        tokio::time::timeout(Duration::from_secs(10), transport.action(&self.device_url, "SetNextAVTransportURI", &payload)).await
+            .map_err(|_| DlnaError::Timeout("SetNextAVTransportURI timed out".into()))?
+            .map_err(|e| fault(&e))?;
+        self.next_uri = Some(uri.to_string());
+        self.next_set_uri_payload = Some(payload);
         Ok(())
     }
 
@@ -267,6 +296,9 @@ impl DlnaConnection {
         Self::run_action(transport, &self.device_url, "Stop", "<InstanceID>0</InstanceID>", 10).await?;
         self.is_playing = false;
         self.current_uri = None;
+        self.next_uri = None;
+        self.next_set_uri_payload = None;
+        self.last_set_uri_payload = None;
         Ok(())
     }
 
@@ -310,7 +342,7 @@ impl DlnaConnection {
     }
 
     /// Current position and transport state.
-    pub async fn get_position_info(&self) -> Result<DlnaPositionInfo, DlnaError> {
+    pub async fn get_position_info(&mut self) -> Result<DlnaPositionInfo, DlnaError> {
         let transport = self.transport()?;
         let position_response = tokio::time::timeout(Duration::from_secs(5), transport.action(&self.device_url, "GetPositionInfo", "<InstanceID>0</InstanceID>")).await
             .map_err(|_| DlnaError::Timeout("GetPositionInfo timed out".into()))?
@@ -335,6 +367,11 @@ impl DlnaConnection {
             None => "PAUSED_PLAYBACK".to_string(),
         };
         let track_uri = position_response.get("TrackURI").map(|uri| uri.trim().to_string()).filter(|uri| !uri.is_empty());
+        if track_uri.as_deref() == self.next_uri.as_deref() {
+            self.current_uri = self.next_uri.take();
+            self.last_set_uri_payload = self.next_set_uri_payload.take();
+            self.uri_freshly_set = false;
+        }
         Ok(DlnaPositionInfo { position_secs, duration_secs, transport_state, track_uri })
     }
 

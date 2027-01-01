@@ -117,6 +117,17 @@ async fn normal_renderer_v1_preserves_transport_and_volume_wire_contract() { exe
 #[tokio::test]
 async fn normal_renderer_v3_preserves_transport_and_volume_wire_contract() { exercise(3, false, false).await; }
 #[tokio::test]
+async fn a_renderer_can_be_given_a_next_avtransport_uri() {
+    let renderer = Renderer::new(1, false, false);
+    let mut connection = DlnaConnection::connect(&renderer.url(), "Reference renderer").await.unwrap();
+    let metadata = DlnaMetadata { title: "Next".into(), artist: "Artist".into(), album: "Album".into(), artwork_url: None, duration_secs: Some(180) };
+    connection.preload_next("http://127.0.0.1:9876/audio/next", &metadata, "audio/flac").await.unwrap();
+    let calls = renderer.finish();
+    assert_eq!(actions(&calls), ["Stop", "SetNextAVTransportURI"]);
+    assert!(calls[1].body.contains("<NextURI>http://127.0.0.1:9876/audio/next</NextURI>"));
+    assert!(calls[1].body.contains("&lt;dc:title&gt;Next&lt;/dc:title&gt;"));
+}
+#[tokio::test]
 async fn empty_optional_urls_do_not_change_valid_control_actions() { exercise(1, true, false).await; }
 #[tokio::test]
 async fn relative_urls_are_normalized_to_root_relative_control_paths() { exercise(1, false, true).await; }
