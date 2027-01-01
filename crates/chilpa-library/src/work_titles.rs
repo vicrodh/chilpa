@@ -4,8 +4,13 @@
 //! works with catalogue or form identifiers, and shared album prefixes are
 //! also recognized without polluting non-classical releases.
 
+mod identity;
+
+use crate::classical::canonical_composer_key;
 use crate::store::query::fold;
 use std::collections::HashMap;
+
+pub use identity::choose_display_title;
 
 /// Words that open a part when a number or a Roman numeral follows them.
 const PART_WORDS: &[&str] = &[
@@ -372,9 +377,11 @@ fn matches_composer(prefix: &str, composers: &[String]) -> bool {
     let prefix_tokens = composer_tokens(prefix);
     if prefix_tokens.is_empty() { return false; }
     let prefix_folded = folded_words(prefix);
+    let prefix_canon = canonical_composer_key(prefix);
     let prefix_known = crate::classical::composer(prefix).map(|known| known.name);
     composers.iter().any(|name| {
         if name.trim().is_empty() { return false; }
+        if !prefix_canon.is_empty() && canonical_composer_key(name) == prefix_canon { return true; }
         if prefix_known.is_some() && prefix_known == crate::classical::composer(name).map(|known| known.name) {
             return true;
         }
@@ -506,7 +513,7 @@ pub fn common_album_work_prefixes(tracks: &[(i64, &str)], composers: &[String]) 
 
 /// A title without the qualifiers a release adds to it: "(Live in …)",
 /// "[Remastered]", " - Live".
-fn without_qualifiers(text: &str) -> &str {
+pub(crate) fn without_qualifiers(text: &str) -> &str {
     let mut text = text.trim();
     loop {
         let before = text;

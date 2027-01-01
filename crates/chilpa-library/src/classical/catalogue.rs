@@ -43,6 +43,25 @@ pub fn catalogue_number(stored: &str, title: &str, composers: &[String]) -> Opti
     Some(CatalogueNumber { number: chilpa_collate::natural_key(&best.number), ..best })
 }
 
+/// Normalized composer-aware catalogue identifier for identity matching
+/// (e.g. `"bwv:232"`, `"bwv:anh:113"`, `"op:27:2"`, `"hob:16:52"`, `"k:626"`).
+/// Single-letter prefixes only match their owning composer, specialist
+/// catalogues outrank opus numbers, and ranges stay distinct from single works.
+pub fn catalogue_identity(title: &str, composers: &[String]) -> Option<String> {
+    let found = printed(title, composers)?;
+    let prefix = if found.catalogue < CATALOGUE_COMPOSERS.len() {
+        CATALOGUE_COMPOSERS[found.catalogue].0
+    } else {
+        SHARED[found.catalogue - FIRST_SHARED][0]
+    };
+    let number = found.number.replace(' ', ":");
+    if found.appendix {
+        Some(format!("{prefix}:anh:{number}"))
+    } else {
+        Some(format!("{prefix}:{number}"))
+    }
+}
+
 fn printed(text: &str, composers: &[String]) -> Option<CatalogueNumber> {
     let tokens: Vec<&str> = text.split_whitespace().collect();
     numbered(&tokens).into_iter().filter_map(|found| {
@@ -148,5 +167,26 @@ mod tests {
         assert_eq!(of("27", "Moonlight"), of("", "Op. 27"));
         assert!(of("Hess 15", "Fidelio") < of("", "Op. 1") && of("Hess 9", "") < of("Hess 15", ""));
         assert_eq!(of(" ", "Fidelio"), None);
+    }
+
+    #[test]
+    fn catalogue_identity_normalizes_spellings_and_stays_composer_aware() {
+        let id = |title: &str, name: &str| catalogue_identity(title, &[name.to_string()]);
+        assert_eq!(id("Mass in B minor, BWV 232", "Johann Sebastian Bach"), Some("bwv:232".into()));
+        assert_eq!(id("Minuet, BWV Anh. 113", "Johann Sebastian Bach"), Some("bwv:anh:113".into()));
+        assert_ne!(id("The Well-Tempered Clavier, BWV 846–869", "Johann Sebastian Bach"), id("Prelude, BWV 846", "Johann Sebastian Bach"));
+        for op in ["Sonata, Op. 27 No. 2", "Sonata, Op. 27/2", "Sonata, Op.27, Nr. 2"] {
+            assert_eq!(id(op, "Ludwig van Beethoven"), Some("op:27:2".into()), "{op}");
+        }
+        assert_eq!(id("Nocturne, Op. posth. 72 No. 1", "Frédéric Chopin"), id("Nocturne, Op. 72 No. 1", "Frédéric Chopin"));
+        for hob in ["Sonata, Hob. XVI:52", "Sonata, Hob. XVI: 52", "Sonata, Hob. XVI/52"] {
+            assert_eq!(id(hob, "Joseph Haydn"), Some("hob:16:52".into()), "{hob}");
+        }
+        assert_eq!(id("Requiem, K. 626", "Wolfgang Amadeus Mozart"), Some("k:626".into()));
+        assert_eq!(id("Requiem, KV 626", "W.A. Mozart"), Some("k:626".into()));
+        assert_eq!(id("Sonata, D. 960", "Franz Schubert"), Some("d:960".into()));
+        assert_eq!(id("Sonata, D 960", "Franz Schubert"), Some("d:960".into()));
+        assert_eq!(id("Sonata in D 3", "Ludwig van Beethoven"), None);
+        assert_eq!(id("Spring, Op. 8 No. 1, RV 269", "Antonio Vivaldi"), Some("rv:269".into()));
     }
 }

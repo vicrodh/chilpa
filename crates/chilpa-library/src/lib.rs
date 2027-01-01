@@ -25,6 +25,7 @@ pub mod sidecar;
 mod sort_keys;
 pub mod store;
 pub mod work_filter;
+pub mod work_merge;
 pub mod work_order;
 pub mod work_titles;
 
