@@ -108,35 +108,57 @@ pub struct CompositionPart {
     pub soloists: Vec<String>,
 }
 
-/// Work tags share an identity only with the same stated composers. Unicode
-/// casing is defined here, rather than by the host's SQLite extensions.
-pub fn work_key(title: &str, composers: &[String], unknown: Value) -> String {
-    let mut authors: Vec<_> = composers
+fn canonical_authors(composers: &[String]) -> Vec<String> {
+    let mut authors: Vec<String> = composers
         .iter()
         .map(|name| crate::classical::canonical_composer_key(name))
         .filter(|key| !key.is_empty())
         .collect();
     authors.sort();
     authors.dedup();
-    let unknown = if authors.is_empty() { unknown } else { Value::Null };
-    json!([title.trim().to_lowercase(), authors, unknown]).to_string()
+    authors
+}
+
+/// Work tags share an identity across composer aliases and composer-aware
+/// catalogue numbers. Unattributed titles stay scoped to `unknown`.
+pub fn work_key(title: &str, composers: &[String], unknown: Value) -> String {
+    let authors = canonical_authors(composers);
+    let trimmed = title.trim();
+    if authors.is_empty() {
+        return json!([trimmed.to_lowercase(), authors, unknown]).to_string();
+    }
+    let known = crate::classical::known_work(trimmed, composers).unwrap_or(trimmed);
+    let stripped = crate::work_titles::strip_leading_composer(known, composers);
+    let is_classical_author = composers.iter().any(|name| crate::classical::composer(name).is_some());
+    if is_classical_author || crate::work_titles::has_catalogue(stripped) {
+        if let Some(cat) = crate::classical::catalogue_identity(stripped, composers) {
+            return json!(["cat", cat, authors]).to_string();
+        }
+    }
+    json!([known.to_lowercase(), authors, Value::Null]).to_string()
 }
 
 /// Upgrades a persisted work key whose composer entries used raw lowercase
-/// names (for example from a saved open tab or queue origin) to canonical
-/// composer keys. Already-canonical and non-array keys pass through unchanged.
+/// names (or legacy title-keyed format) to canonical composer and catalogue keys.
 pub fn canonical_work_key(key: &str) -> String {
     let Ok(Value::Array(mut parts)) = serde_json::from_str::<Value>(key) else {
         return key.to_string();
     };
     if parts.len() != 3 { return key.to_string(); }
-    let Some(title) = parts[0].as_str().map(str::to_string) else { return key.to_string(); };
-    let Some(authors) = parts[1].as_array().and_then(|list| {
-        list.iter().map(|value| value.as_str().map(str::to_string)).collect::<Option<Vec<_>>>()
-    }) else {
+    let strings = |value: &Value| {
+        value.as_array().and_then(|list| list.iter().map(|v| v.as_str().map(str::to_string)).collect::<Option<Vec<_>>>())
+    };
+    let Some(first) = parts[0].as_str().map(str::to_string) else { return key.to_string(); };
+    if first == "cat" && parts[1].is_string() {
+        if let Some(authors) = strings(&parts[2]) {
+            return json!(["cat", parts[1], canonical_authors(&authors)]).to_string();
+        }
+        return key.to_string();
+    }
+    let Some(authors) = strings(&parts[1]) else {
         return key.to_string();
     };
-    let title = crate::classical::known_work(&title, &authors).map_or(title, str::to_string);
+    let title = crate::classical::known_work(&first, &authors).map_or(first, str::to_string);
     work_key(&title, &authors, parts.pop().unwrap_or(Value::Null))
 }
 
@@ -184,6 +206,19 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
         let authors: String = ctx.get(1)?;
         let authors: Vec<String> = serde_json::from_str(&authors).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
         Ok(work_key(&ctx.get::<String>(0)?, &authors, json!(ctx.get::<i64>(2)?)))
+    })?;
+    db.create_scalar_function("chilpa_choose_title", 2, flags, |ctx| {
+        let titles_json: String = ctx.get(0)?;
+        let authors_json: String = ctx.get(1)?;
+        let titles: Vec<String> = serde_json::from_str(&titles_json).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
+        let authors: Vec<String> = serde_json::from_str(&authors_json).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
+        let mut counts = std::collections::HashMap::<String, usize>::new();
+        for title in &titles {
+            let stripped = crate::work_titles::strip_leading_composer(title.trim(), &authors).trim();
+            let chosen = if stripped.is_empty() { title.trim() } else { stripped };
+            if !chosen.is_empty() { *counts.entry(chosen.to_string()).or_insert(0) += 1; }
+        }
+        Ok(crate::work_titles::choose_display_title(counts.iter().map(|(t, c)| (t.as_str(), *c))))
     })
 }
 
@@ -266,7 +301,7 @@ const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(comp
     AND (?2 = '' OR instr(chilpa_fold(title), chilpa_fold(?2)) > 0 OR EXISTS
         (SELECT 1 FROM json_each(composers) WHERE instr(chilpa_fold(value), chilpa_fold(?2)) > 0))";
 
-const SUMMARY: &str = "SELECT work_key, min(title), composers, count(DISTINCT recording_album), count(*),
+const SUMMARY: &str = "SELECT work_key, chilpa_choose_title(json_group_array(title), composers) AS chosen_title, composers, count(DISTINCT recording_album), count(*),
     count(DISTINCT recording_album || ':' || (SELECT count(*) FROM turns
         WHERE turns.work_key = sequenced.work_key AND turns.recording_album = sequenced.recording_album
             AND (turns.disc, turns.number, turns.id) <= (sequenced.disc, sequenced.number, sequenced.id))),
@@ -324,7 +359,7 @@ impl Library {
         let condition = CONDITION;
         let total = self.composition_count(composer, text)?;
         let sql = format!("{}{RUNS} {SUMMARY}{condition}
-            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER, work_key LIMIT ?4 OFFSET ?5", self.works_in(WorkScope::default())?);
+            GROUP BY work_key ORDER BY chilpa_work_sort(chosen_title) COLLATE NATURAL_ORDER, work_key LIMIT ?4 OFFSET ?5", self.works_in(WorkScope::default())?);
         let mut statement = self.db.prepare(&sql)?;
         let rows = statement.query_map(params![composer, text.trim(), "[]", PAGE_SIZE as i64, page.saturating_mul(PAGE_SIZE).min(i64::MAX as usize) as i64], composition)?.collect::<rusqlite::Result<Vec<_>>>()?;
         Ok((rows, total))
@@ -365,7 +400,7 @@ impl Library {
         };
         let summary = if places { SUMMARY.replacen("'[]'", PLACES, 1) } else { SUMMARY.to_string() };
         let sql = format!("{}{RUNS} {summary}{CONDITION}{role_filter}
-            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER {direction}, work_key {direction}",
+            GROUP BY work_key ORDER BY chilpa_work_sort(chosen_title) COLLATE NATURAL_ORDER {direction}, work_key {direction}",
             self.works_in(scope)?);
         let mut statement = self.db.prepare(&sql)?;
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
@@ -496,7 +531,7 @@ impl Library {
         )?;
         let sql = format!(
             "{}{RUNS} {SUMMARY}{CONDITION}{role_filter}
-             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER, work_key LIMIT ?6 OFFSET ?7",
+             GROUP BY work_key ORDER BY chilpa_work_sort(chosen_title) COLLATE NATURAL_ORDER, work_key LIMIT ?6 OFFSET ?7",
             works
         );
         let mut statement = self.db.prepare(&sql)?;
@@ -1011,5 +1046,22 @@ mod tests {
         assert_eq!(seen, [(1, 1)]);
         let (works, _) = lib.compositions_filtered("", "Baton", "", "", 0).unwrap();
         assert_eq!(works[0].recordings, 1);
+    }
+
+    #[test]
+    fn catalogue_identities_merge_spellings_and_choose_cleanest_title() {
+        let lib = library();
+        lib.db.execute_batch("
+            INSERT INTO composers(id, name) VALUES (10, 'J.S. Bach'), (11, 'Bach, Johann Sebastian');
+            INSERT INTO tracks(id, source_id, external_id, title, album_id, work, added_at) VALUES
+            (50, 1, '/50', 'I', 1, 'Mass in B minor, BWV 232 (Live, 2005)', 1),
+            (51, 1, '/51', 'I', 2, 'Messe h-Moll, BWV 232', 1);
+            INSERT INTO track_composers(track_id, composer_id) VALUES (50, 10), (51, 11);
+        ").unwrap();
+        let (all, _) = lib.compositions("", "", 0).unwrap();
+        let bach: Vec<_> = all.iter().filter(|w| w.key.contains("bwv:232")).collect();
+        assert_eq!(bach.len(), 1);
+        assert_eq!((bach[0].tracks, bach[0].recordings), (2, 2));
+        assert_eq!(bach[0].title, "Messe h-Moll, BWV 232");
     }
 }

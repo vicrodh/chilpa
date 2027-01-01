@@ -9,6 +9,7 @@ use crate::{library_sources::{SourceIndex, SourceItem}, Reader, Snapshot, Totals
 use chilpa_library::store::{compositions::{Composition, Place, work_key}, query::fold, work_copies::{Edition, WorkCopies, WorkScope}};
 use chilpa_library::work_filter::{Chosen, Listed};
 use chilpa_library::classical::known_work;
+use chilpa_library::work_merge::WorkMerger;
 use chilpa_library::work_order;
 use chilpa_library::work_titles::{common_album_work_prefixes, split_work_section, standalone_classical_work, work_from_part_or_movement};
 use serde_json::{json, Value};
@@ -91,10 +92,6 @@ fn key_of(item: &SourceItem, work: &str) -> String {
 #[cfg(test)]
 fn key(item: &SourceItem) -> String { key_of(item, &work_of(item).unwrap_or_default()) }
 
-/// Where a work goes by name, in the order SQL streams the library's: its
-/// numbers count, and the key breaks a tie.
-fn rank(title: &str, key: &str) -> (String, String) { (chilpa_collate::natural_key(&title.to_lowercase()), key.to_string()) }
-
 struct PartRef<'a> {
     plugin: &'a str,
     album: i64,
@@ -108,6 +105,7 @@ struct PartRef<'a> {
 struct Remote<'a> {
     first: &'a SourceItem,
     title: String,
+    title_counts: HashMap<String, usize>,
     albums: HashSet<i64>,
     places: Vec<Place>,
     part_refs: Vec<PartRef<'a>>,
@@ -143,32 +141,25 @@ fn source_label<'a>(labels: &HashMap<&str, &'a str>, plugin: &'a str) -> &'a str
     labels.get(plugin).copied().filter(|label| !label.is_empty()).unwrap_or(plugin)
 }
 
-fn remote<'a>(index: &'a SourceIndex, asked: &Asked<'_>, copies: &WorkCopies, classical: &Classical) -> BTreeMap<(String, String), Remote<'a>> {
+fn remote<'a>(index: &'a SourceIndex, asked: &Asked<'_>, copies: &WorkCopies, classical: &Classical) -> HashMap<String, Remote<'a>> {
     let text = fold(asked.text);
     let composer = classical::composer_key(asked.composer);
     let (resolved, labels) = (resolve_source_works(index, classical), source_labels(index));
-    let mut works = BTreeMap::<(String, String), Remote<'a>>::new();
+    let mut works = HashMap::<String, Remote<'a>>::new();
     for (idx, item) in index.items.iter().enumerate().filter(|(_, item)| item.track != 0 && !copies.hides(item.album) && !left_out(item, asked.excluded)) {
         let context = chilpa_genres::any_classical(&item.genres);
         if !composer.is_empty() && !item.composers.iter().any(|name| classical::composer_key(&classical::composer_credited_as(name, context)) == composer) { continue; }
         let Some((title, section_ordinal)) = resolved.get(&idx).cloned() else { continue };
         if !fold(&title).contains(&text) && !item.composers.iter().any(|name| fold(name).contains(&text)) { continue; }
-        let at = rank(&title, &key_of(item, &title));
-        let work = works.entry(at).or_insert_with(|| Remote { first: item, title: title.clone(), albums: HashSet::new(), places: Vec::new(), part_refs: Vec::new(),
+        let key = key_of(item, &title);
+        let work = works.entry(key).or_insert_with(|| Remote { first: item, title: title.clone(), title_counts: HashMap::new(), albums: HashSet::new(), places: Vec::new(), part_refs: Vec::new(),
             sources: BTreeSet::new(), tracks: 0, duration_ms: 0, classical_genre: false });
-        if title < work.title { work.first = item; work.title = title; }
+        *work.title_counts.entry(title.clone()).or_insert(0) += 1;
+        if item.track < work.first.track { work.first = item; }
         if item.album != 0 { work.albums.insert(item.album); }
         Place { album: item.album, disc: item.disc.unwrap_or(0), number: item.number.unwrap_or(0), track: item.track, tracks: 1, duration_ms: item.duration_ms,
             plugin: item.plugin.clone(), source: source_label(&labels, &item.plugin).to_owned() }.count(&mut work.places);
-        work.part_refs.push(PartRef {
-            plugin: &item.plugin,
-            album: item.album,
-            disc: item.disc.unwrap_or(0),
-            number: item.number.unwrap_or(0),
-            track: item.track,
-            title: item.title.as_str(),
-            section_ordinal,
-        });
+        work.part_refs.push(PartRef { plugin: &item.plugin, album: item.album, disc: item.disc.unwrap_or(0), number: item.number.unwrap_or(0), track: item.track, title: item.title.as_str(), section_ordinal });
         work.sources.insert(&item.plugin);
         work.tracks += 1;
         work.duration_ms += item.duration_ms;
@@ -177,13 +168,13 @@ fn remote<'a>(index: &'a SourceIndex, asked: &Asked<'_>, copies: &WorkCopies, cl
     works
 }
 
-fn owned(((_, key), mut work): ((String, String), Remote<'_>), labels: &HashMap<&str, &str>) -> Composition {
+fn owned((key, mut work): (String, Remote<'_>), labels: &HashMap<&str, &str>) -> (Composition, Vec<(String, usize)>) {
     let recordings = count_recording_runs(&mut work.part_refs);
-    Composition { key, title: work.title, composers: work.first.composers.clone(),
+    let comp = Composition { key, title: work.title, composers: work.first.composers.clone(),
         albums: work.albums.len(), album_ids: work.albums.into_iter().collect(), tracks: work.tracks, recordings, duration_ms: work.duration_ms,
         example_track: work.first.track, sources: work.sources.into_iter().map(|plugin| source_label(labels, plugin).to_owned()).collect(),
-        classical_genre: work.classical_genre,
-        work_type: None, catalogue_number: None, composed_year: None, instrumentation: None, has_sections: false, places: work.places }
+        classical_genre: work.classical_genre, work_type: None, catalogue_number: None, composed_year: None, instrumentation: None, has_sections: false, places: work.places };
+    (comp, work.title_counts.into_iter().collect())
 }
 
 /// Which works a page lists, before a period or a form narrows them.
@@ -427,32 +418,20 @@ impl Reader {
     pub(super) fn compositions_ordered_using(&self, asked: &Asked<'_>, copies: &WorkCopies, index: &SourceIndex, genres: &[String], classical: &Classical) -> Result<Vec<(Composition, bool)>, String> {
         let labels = source_labels(index);
         let role_filtered = !asked.conductor.trim().is_empty() || !asked.ensemble.is_empty();
-        let extra = if role_filtered { BTreeMap::new() } else { remote(index, asked, copies, classical) };
-        let mut extra = extra.into_iter().peekable();
-        let mut rows = Vec::new();
-        let mut take = |work: Composition| {
-            let is_classical = work.classical_genre;
-            if !asked.classical || is_classical { rows.push((work, is_classical)); }
-        };
+        let mut merger = WorkMerger::new();
         let scope = WorkScope { excluded: asked.excluded, every_copy: false };
-        self.lib.visit_compositions_filtered(scope, asked.composer, asked.conductor, asked.ensemble, asked.text, false, genres, asked.by_album, |mut local| {
-            let at = rank(&local.title, &local.key);
-            while extra.peek().is_some_and(|(remote, _)| *remote < at) { take(owned(extra.next().unwrap(), &labels)); }
-            if extra.peek().is_some_and(|(remote, _)| *remote == at) {
-                let mut remote = extra.next().unwrap().1;
-                local.albums += remote.albums.len();
-                local.album_ids.extend(remote.albums.iter().copied());
-                local.places.append(&mut remote.places);
-                local.tracks += remote.tracks;
-                local.recordings += count_recording_runs(&mut remote.part_refs);
-                local.duration_ms += remote.duration_ms;
-                local.classical_genre |= remote.classical_genre;
-                local.sources.extend(remote.sources.into_iter().map(|plugin| source_label(&labels, plugin).to_owned()));
-            }
-            take(local);
+        self.lib.visit_compositions_filtered(scope, asked.composer, asked.conductor, asked.ensemble, asked.text, false, genres, asked.by_album, |local| {
+            let count = local.tracks.max(1);
+            let title = local.title.clone();
+            merger.add(local, vec![(title, count)]);
         }).map_err(|error| error.to_string())?;
-        for work in extra { take(owned(work, &labels)); }
-        Ok(rows)
+        if !role_filtered {
+            for work in remote(index, asked, copies, classical) {
+                let (comp, counts) = owned(work, &labels);
+                merger.add(comp, counts);
+            }
+        }
+        Ok(merger.finish(asked.classical))
     }
 
     fn work_parts(&self, selected: &Selection) -> Result<Vec<Part>, String> {

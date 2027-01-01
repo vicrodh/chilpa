@@ -240,3 +240,22 @@ fn explicit_work_tags_strip_section_suffixes_only_when_classical() {
         assert_eq!(work_without_section(non_classical, false), non_classical, "{non_classical}");
     }
 }
+
+#[test]
+fn display_title_prefers_catalogue_and_clean_titles_and_keeps_subtitles() {
+    assert_eq!(
+        choose_display_title([
+            ("Symphony No. 5", 5),
+            ("Symphony No. 5 in C minor, Op. 67 (Live, 2005)", 2),
+            ("Symphony No. 5 in C minor, Op. 67", 1),
+        ]),
+        "Symphony No. 5 in C minor, Op. 67"
+    );
+    assert_eq!(
+        choose_display_title([
+            ("Symphony No. 9 (Choral)", 2),
+            ("Symphony No. 9 (Live in Berlin, 2001)", 3),
+        ]),
+        "Symphony No. 9 (Choral)"
+    );
+}

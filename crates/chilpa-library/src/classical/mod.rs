@@ -11,7 +11,7 @@ pub mod facts;
 mod known_works;
 mod standing;
 pub use attribution::Attribution;
-pub use catalogue::{catalogue_number, CatalogueNumber};
+pub use catalogue::{catalogue_identity, catalogue_number, CatalogueNumber};
 pub use known_works::known_work;
 pub use standing::stands;
 

@@ -834,3 +834,19 @@ fn a_window_s_list_outlives_the_plays_written_while_it_is_scrolled() {
     page(0, 8);
     assert!(!Arc::ptr_eq(&first, &reader.held_works().unwrap()), "the window says when the library changed");
 }
+
+#[test]
+fn local_and_remote_catalogue_works_merge_by_key() {
+    let reader = reader();
+    reader.lib.connection().execute_batch("
+        INSERT INTO albums(id, title, album_artist) VALUES (9, 'Local Mass', 'Choir');
+        INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, work, added_at) VALUES (90, 1, '/90', 'I', 'Choir', 9, 'Mass in B minor, BWV 232', 1);").unwrap();
+    reader.lib.set_track_genres(90, &["Classical".into()]).unwrap();
+    reader.lib.set_track_composers(90, &["J.S. Bach".into()]).unwrap();
+    reader.lib.rebuild_composers().unwrap();
+    let index = SourceIndex::new(vec![SourceItem { track: -91, album: -9, plugin: "guest".into(), album_title: "Remote Mass".into(), work: "Messe h-Moll, BWV 232".into(), composers: vec!["Bach, Johann Sebastian".into()], genres: vec!["Classical".into()], saved_album: true, playable: true, ..Default::default() }], vec![]);
+    let page = reader.compositions_page("", "", 0, false, true, &index);
+    assert_eq!((&page["total"], &page["items"][0]["recordings"]), (&json!(1), &json!(2)));
+    let sel = Selection { kind: "work".into(), work: page["items"][0]["work"].as_str().unwrap().into(), ..Default::default() };
+    assert_eq!(snapshot(reader.work_parts_using(&sel, &index).unwrap()).ids, [90, -91]);
+}
