@@ -80,6 +80,7 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
     // The server's request count when the track playing was published.
     let mut published: Option<u64> = None;
     let mut prepared_next: Option<Prepared> = None;
+    let mut promoted_next: Option<Prepared> = None;
     let mut pending = VecDeque::<Request>::new();
     loop {
         if chilpa_core::network::current().offline { break; }
@@ -119,6 +120,7 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             resume = None;
                             published = None;
                             prepared_next = None;
+                            promoted_next = None;
                             server.take();
                             if let Some(mut old) = remote.take() { let _ = old.disconnect(); }
                             if let Some(mut player) = player { player.shutdown(); }
@@ -142,10 +144,9 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             resume = None;
                             let server = server.as_ref().ok_or(chilpa_cast::Error::Network)?;
                             let transport = remote.as_mut().ok_or(chilpa_cast::Error::Network)?;
-                            if let Some(prepared) = advanced.then(|| prepared_next.take()).flatten()
+                            if let Some(prepared) = advanced.then(|| promoted_next.take()).flatten()
                                 .filter(|prepared| prepared.path == path)
                             {
-                                server.promote_next();
                                 let Prepared { metadata, mime, mut presentation, .. } = prepared;
                                 listening = Some(super::reporting::Listening::new(presentation.playback.take()).on(kind.word()));
                                 end = Some(End::new(metadata.duration));
@@ -156,6 +157,7 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                                 return Ok(());
                             }
                             prepared_next = None;
+                            promoted_next = None;
                             // The previous URL is unregistered first, as the reference
                             // player's media command begins. A Cast receiver also stops
                             // before the replacement resolves, so its buffered audio stops
@@ -341,7 +343,11 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                     failures = 0;
                     if let Some(report) = &mut listening { report.tick(&status, Instant::now()); }
                     let heard = listening.as_ref().map_or(0, |report| report.heard_ms());
-                    let advanced = prepared_next.as_ref().is_some_and(|prepared| status.uri.as_deref() == Some(prepared.url.as_str()));
+                    let advanced = prepared_next.as_ref()
+                        .is_some_and(|prepared| status.uri.as_deref() == Some(prepared.url.as_str()));
+                    if advanced {
+                        promoted_next = prepared_next.take();
+                    }
                     let finished = advanced || end.as_mut().is_some_and(|end| end.tick(&status));
                     let _ = events.send((active_connection, generation, sequence, Event::Status(status, heard)));
                     if finished {

@@ -193,7 +193,7 @@ fn an_address_resolved_ahead_clears_the_outage_before_it() {
     assert!(openers.locate(&remote(&track(0))).is_err());
     let file = tempfile::tempfile().unwrap();
     openers.ahead.lock().unwrap().insert(track(0), (std::time::Instant::now(), Located {
-        normalization: None, playback: None, extension: None, server: String::new(),
+        normalization: None, playback: None, extension: None, mime: None, server: String::new(),
         media: chilpa_core::remote::Media::File { file, lease: Arc::new(()) },
     }));
     assert!(openers.locate(&remote(&track(0))).is_ok(), "the address read ahead is used");

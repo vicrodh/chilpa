@@ -168,7 +168,7 @@ impl RemoteOpener for Opener {
             normalization: None,
             playback: None,
             media: Media::Remote(chilpa_core::RangedRequest { url, headers: Vec::new() }),
-            extension: Some("wav".into()),
+            extension: Some("wav".into()), mime: None,
             server: "Lab".into(),
         })
     }

@@ -98,7 +98,7 @@ impl chilpa_core::remote::RemoteOpener for Opener {
                 url: self.0.clone(),
                 headers: Vec::new(),
             }),
-            extension: None,
+            extension: None, mime: None,
             server: "Local test".into(),
             playback: None,
             normalization: None,

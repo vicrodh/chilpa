@@ -31,7 +31,7 @@ impl RemoteOpener for Cached {
                 file: std::fs::File::open(path).unwrap(),
                 lease: Arc::new(()),
             },
-            extension: Some("wav".into()),
+            extension: Some("wav".into()), mime: None,
             server: "Fixture".into(),
             playback: None,
         })

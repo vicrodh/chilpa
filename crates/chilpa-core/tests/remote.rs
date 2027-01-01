@@ -129,7 +129,7 @@ impl RemoteOpener for Fake {
             media: if entry.external_id.starts_with("offline-") {
                 chilpa_core::remote::Media::File {file:self.local.reopen().map_err(|error| error.to_string())?,lease:Arc::new(())}
             } else {chilpa_core::remote::Media::Remote(chilpa_core::RangedRequest { url, headers: vec![("X-Token".into(), "letmein".into())] })},
-            extension: Some("wav".into()),
+            extension: Some("wav".into()), mime: None,
             server: "Lab".into(),
         })
     }

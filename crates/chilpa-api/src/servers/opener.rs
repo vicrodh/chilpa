@@ -150,7 +150,7 @@ impl RemoteOpener for Opener {
                 .and_then(|item| chilpa_tags::read(std::path::Path::new(&item.path)).ok())
                 .and_then(|info| chilpa_core::loudness::told_by(&info.tags).valid())
                 .or_else(|| told(loudness));
-            return Ok(Located {normalization,playback:None,media:Media::File {file,lease},extension:copy.as_ref().map(|item| item.extension.clone()),server:stored.label});
+            return Ok(Located {normalization,playback:None,media:Media::File {file,lease},extension:copy.as_ref().map(|item| item.extension.clone()),mime:None,server:stored.label});
         }
         if chilpa_core::network::current().offline {
             return Err(chilpa_i18n::t("This track has no verified offline copy. Download it while connected."));
@@ -167,7 +167,7 @@ impl RemoteOpener for Opener {
         // original stands in when it is not.
         if let Some(file) = self.converter.converted(&super::net::Network, stored.source_id, &server, &key, &written, &entry.external_id, codec.as_deref(), revision.as_deref(), duration_ms) {
             let lease: Arc<dyn Send + Sync> = Arc::new(());
-            return Ok(Located { normalization: told(loudness), playback: None, media: Media::File { file, lease }, extension: Some("opus".into()), server: stored.label });
+            return Ok(Located { normalization: told(loudness), playback: None, media: Media::File { file, lease }, extension: Some("opus".into()), mime: None, server: stored.label });
         }
         let mut stream = chilpa_servers::stream(&server, &key, &entry.external_id, codec.as_deref(), revision.as_deref()).map_err(|failure| failure.to_string())?;
         // A proxy in front of the server asks the same of its streams.
@@ -177,6 +177,7 @@ impl RemoteOpener for Opener {
             playback: None,
             media: chilpa_core::remote::Media::Remote(chilpa_core::RangedRequest { url: stream.url, headers: stream.headers }),
             extension: stream.extension,
+            mime: None,
             server: stored.label.clone(),
         })
     }
